@@ -172,7 +172,7 @@ SceneId showCutSplinter(void) {
     clearScene();                     // fundido a negro
     SPR_end();
     SPR_initEx(752);                  // lo que esperan las demas escenas
-    return SCENE_DOJO;
+    return gameModeSkip(SCENE_DOJO);   // (03/11) en modo ARCADE no hay dojo
 }
 
 // ---------------------------------------------------------------------------

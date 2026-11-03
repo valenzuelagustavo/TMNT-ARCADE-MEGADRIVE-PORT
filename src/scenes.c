@@ -3,6 +3,7 @@
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
 #include "intro.h"   // sega_logo_spr, rocksteady_spr
 #include "menus.h"   // title_menu_bg, title_cursor, char_select_bg/badge/head
+#include "mode_select.h"   // (03/11) ms_banner, ms_mega, ms_arcade (rescomp)
 #include "level1.h"  // bg_level1 (IMAGE, 1376x224 — nivel completo), fire_tiles (TILESET, 8 frames de 64x64), hud_1p/hud_2p (SPRITE, 72x32, 4 anims), title_font, title_font_pal
 #include "level2.h"  // bg_test (IMAGE, 440x192 — sala del nivel 2), smoke_tiles (TILESET, 8 frames de 64x64)
 #include "audio.h"   // music_sega, golpe, music_level1, music_level2, music_boss, music_charselect, music_profiles, music_credits, music_ending
@@ -325,6 +326,8 @@ u8 personaje2Seleccionado = 2;  // P2: 0=Leo 1=Mike 2=Don 3=Raph (columnas de pa
 // Con 4 no se pasa por la seleccion de personaje -- cada joystick tiene su
 // tortuga fija (P1 Leo, P2 Mike, P3 Don, P4 Raph, ver showPlayerSelect).
 u8 cantidadJugadores      = 1;  // 1..4 jugadores
+// (03/11) Modo de juego elegido en showModeSelect (GAME_MODE_MEGA / GAME_MODE_ARCADE, scenes.h).
+u8 gameMode               = GAME_MODE_MEGA;
 u8 personaje3Seleccionado = 2;  // P3: Don  (fijo, solo se usa en modo 4P)
 u8 personaje4Seleccionado = 3;  // P4: Raph (fijo, solo se usa en modo 4P)
 
@@ -2120,20 +2123,177 @@ SceneId showPlayerSelect() {
     // En 4 jugadores se SALTEA la seleccion de tortuga: cada joystick ya tiene
     // la suya. OPCIONES es siempre la ultima fila.
     if (selectedOption == optOptions) return SCENE_OPTIONS;
+    // (03/11) Despues de la cantidad de jugadores se elige el MODO (MEGA / ARCADE).
+    // De ahi sale a la seleccion de personaje, o directo a la cinematica con Slash o
+    // con 4 jugadores (showModeSelect).
+    return SCENE_MODE_SELECT;
+}
+
+// ---------------------------------------------------------------------------
+// 5a. SELECCION DE MODO (03/11): MEGA / ARCADE
+// ---------------------------------------------------------------------------
+// Va entre la cantidad de jugadores y la seleccion de personaje (tambien con Slash y con
+// 4 jugadores, que se saltean esa seleccion). Dos paneles (res/mode_select.res, arte
+// convertido por tools/gen_mode_select.py): el elegido en pleno color y el otro al ~45%
+// (se baja la paleta de su linea: PAL0 el panel MEGA, PAL1 el ARCADE; PAL2 el banner, PAL3 el
+// texto). El cambio de brillo es gradual (MS_DIM_STEPS cuadros) y va por la cola de DMA.
+//   Izquierda/derecha: elegir.  A, C o START: confirmar (el panel parpadea).  B: volver.
+//   MEGA   = el juego tal cual esta (todos los niveles, dificultad NORMAL).
+//   ARCADE = sin Central Park, ni la cutscene de la ciudad, ni el dojo (gameModeSkip), y la
+//            dificultad ARCADE (dificultad = DIFICULTAD_ARCADE; la opcion GAME LEVEL de
+//            OPCIONES se saco, ahora la fija el modo).
+// Textos en INGLES, como el resto del juego (el arte trae "MODO MEGA / MODO ARCADE").
+// ---------------------------------------------------------------------------
+#define MS_BANNER_COL    5      // banner de 30x4 tiles, centrado
+#define MS_BANNER_ROW    1
+#define MS_PANEL_ROW     6      // paneles de 18x18 tiles
+#define MS_MEGA_COL      1
+#define MS_ARCADE_COL   21
+#define MS_DESC_ROW     25
+#define MS_HINT_ROW     27
+#define MS_DIM_STEPS     4      // 0 = oscuro ... MS_DIM_STEPS = color completo
+#define MS_DIM_BASE      9      // brillo del oscuro, sobre 20 (45%)
+#define MS_BLINK_T       4      // frames por paso del parpadeo de la confirmacion
+#define MS_BLINKS        6
+
+static u16 msPalBuf[2][16];     // static: la cola de DMA lee el buffer recien en el VBlank
+
+// Un color 0x0BGR (3 bits por canal) al brillo 'step' (0..MS_DIM_STEPS).
+static u16 msShade(u16 c, u8 step) {
+    u16 f = (u16)(MS_DIM_BASE + (u16)((20 - MS_DIM_BASE) * step) / MS_DIM_STEPS);   // sobre 20
+    u16 r = (u16)((((c >> 1) & 7) * f + 10) / 20);
+    u16 g = (u16)((((c >> 5) & 7) * f + 10) / 20);
+    u16 b = (u16)((((c >> 9) & 7) * f + 10) / 20);
+    return (u16)((b << 9) | (g << 5) | (r << 1));
+}
+
+static void msApply(u8 panel, const u16* src, u8 step) {
+    for (u8 i = 0; i < 16; i++) msPalBuf[panel][i] = msShade(src[i], step);
+    PAL_setPalette(panel ? PAL1 : PAL0, msPalBuf[panel], DMA_QUEUE);
+}
+
+static void msDrawCentered(const char* t, u16 row) {
+    u16 n = 0;
+    while (t[n]) n++;
+    VDP_clearText(0, row, 40);
+    VDP_drawText(t, (u16)((40 - n) / 2), row);
+}
+
+SceneId showModeSelect() {
+    clearScene();
+    VDP_setPlaneSize(BG_PLANE_W, 32, TRUE);
+    VDP_setScrollingMode(HSCROLL_PLANE, VSCROLL_PLANE);
+    VDP_setHorizontalScroll(BG_A, 0);
+    VDP_setHorizontalScroll(BG_B, 0);
+    VDP_setVerticalScroll(BG_A, 0);
+    VDP_setVerticalScroll(BG_B, 0);
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_clearPlane(BG_B, TRUE);
+    VDP_setBackgroundColor(0);
+    SYS_doVBlankProcess();
+
+    // clearScene dejo las paletas en negro: se arma todo y se revela con fade.
+    u16 tile = TILE_USER_INDEX;
+    VDP_drawImageEx(BG_B, &ms_banner, TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, tile),
+                    MS_BANNER_COL, MS_BANNER_ROW, FALSE, TRUE);
+    tile = (u16)(tile + ms_banner.tileset->numTile);
+    VDP_drawImageEx(BG_B, &ms_mega, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, tile),
+                    MS_MEGA_COL, MS_PANEL_ROW, FALSE, TRUE);
+    tile = (u16)(tile + ms_mega.tileset->numTile);
+    VDP_drawImageEx(BG_B, &ms_arcade, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, tile),
+                    MS_ARCADE_COL, MS_PANEL_ROW, FALSE, TRUE);
+
+    // Texto en PAL3 con la fuente de siempre (glifo = indice 15, blanco).
+    VDP_loadFont(&font_default, DMA);
+    VDP_setTextPalette(PAL3);
+    VDP_setTextPriority(0);
+    msDrawCentered("A/C/START: SELECT    B: BACK", MS_HINT_ROW);
+
+    static const char* const desc[2] = {
+        "FULL ROUTE WITH THE NEW LEVELS",
+        "ORIGINAL ARCADE ROUTE AND DIFFICULTY",
+    };
+    const u16* pal[2] = { ms_mega.palette->data, ms_arcade.palette->data };
+
+    u8 sel = (gameMode == GAME_MODE_ARCADE) ? 1 : 0;
+    u8 cur[2] = { (u8)(sel == 0 ? MS_DIM_STEPS : 0), (u8)(sel == 1 ? MS_DIM_STEPS : 0) };
+    msDrawCentered(desc[sel], MS_DESC_ROW);
+
+    u16 target[64];
+    for (u8 i = 0; i < 16; i++) {
+        target[i]      = msShade(pal[0][i], cur[0]);
+        target[16 + i] = msShade(pal[1][i], cur[1]);
+        target[32 + i] = ms_banner.palette->data[i];
+        target[48 + i] = 0x0200;            // = indice 0 de las otras (el fondo)
+    }
+    target[48 + 15] = 0x0EEE;               // el texto
+    PAL_fadeIn(0, 63, target, 20, FALSE);
+
+    // Soltar lo que venga apretado de la pantalla de players (START / el confirmar).
+    while (JOY_readJoypad(playerJoy(0)) & (BUTTON_START | BUTTON_A | BUTTON_B | BUTTON_C))
+        SYS_doVBlankProcess();
+
+    u16 prev = 0;
+    bool back = FALSE;
+    while (1) {
+        u16 value = JOY_readJoypad(playerJoy(0));
+        if (justPressedJoy(value, prev, BUTTON_LEFT) && sel != 0) { sel = 0; msDrawCentered(desc[0], MS_DESC_ROW); }
+        if (justPressedJoy(value, prev, BUTTON_RIGHT) && sel != 1) { sel = 1; msDrawCentered(desc[1], MS_DESC_ROW); }
+
+        // Brillo gradual hacia el objetivo de cada panel.
+        for (u8 k = 0; k < 2; k++) {
+            u8 want = (k == sel) ? MS_DIM_STEPS : 0;
+            if (cur[k] == want) continue;
+            cur[k] = (cur[k] < want) ? (u8)(cur[k] + 1) : (u8)(cur[k] - 1);
+            msApply(k, pal[k], cur[k]);
+        }
+
+        if (value & (BUTTON_START | BUTTON_A | BUTTON_C)) break;
+        if (value & BUTTON_B) { back = TRUE; break; }
+        prev = value;
+        SYS_doVBlankProcess();
+    }
+
+    if (back) return SCENE_PLAYER_SELECT;
+
+    gameMode  = sel;
+    dificultad = (sel == GAME_MODE_ARCADE) ? DIFICULTAD_ARCADE : DIFICULTAD_NORMAL;
+
+    // Parpadeo del panel elegido (apaga y prende) y a la partida.
+    for (u8 i = 0; i < MS_BLINKS; i++) {
+        msApply(sel, pal[sel], (i & 1) ? MS_DIM_STEPS : 0);
+        for (u8 t = 0; t < MS_BLINK_T; t++) SYS_doVBlankProcess();
+    }
+    msApply(sel, pal[sel], MS_DIM_STEPS);
+    SYS_doVBlankProcess();
+
+    // Los cierres que antes hacia showPlayerSelect: con Slash o con 4 jugadores no hay
+    // seleccion de personaje (partida nueva, igual que al confirmar showCharSelect).
     if (slashMode) {
-        // (26/10) Slash: sin seleccion de personaje (mismo cierre que el modo de 4).
         personajeSeleccionado = 0;
         playerPersistReset();
         continuesLeft = continuesIniciales;
         return SCENE_CINEMATIC_FIRE;
     }
     if (cantidadJugadores == 4) {
-        // Mismo cierre que hace showCharSelect al confirmar: partida nueva.
         playerPersistReset();
         continuesLeft = continuesIniciales;
         return SCENE_CINEMATIC_FIRE;
     }
     return SCENE_CHAR_SELECT;
+}
+
+// (03/11) Recorrido del modo ARCADE: en lugar de Central Park (y de la cutscene de la ciudad,
+// que todavia no existe) se va al garage, y en lugar del dojo (5-2, tampoco existe), a la
+// cutscene del Technodrome. En MEGA no cambia nada.
+SceneId gameModeSkip(SceneId s) {
+    if (gameMode != GAME_MODE_ARCADE) return s;
+    switch (s) {
+        case SCENE_SNOW:
+        case SCENE_CUT_CITY: return SCENE_4_1;
+        case SCENE_DOJO:     return SCENE_CUT_TECHNODROME;
+        default:             return s;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2146,7 +2306,7 @@ SceneId showPlayerSelect() {
 // personaje): Leo, Mike, Don y Raph, parpadeando.
 //
 // Filas (y en px, grilla de 16):
-//   GAME LEVEL    NORMAL / ARCADE        -> dificultad      (player.c)
+//   (GAME LEVEL NORMAL / ARCADE se saco el 03/11: la dificultad la fija el modo, showModeSelect)
 //   PLAYER REST   01..09                 -> vidasIniciales  (player.c)
 //   CONTINUE      00..09                 -> continuesIniciales
 //   CONTROL PAD   TYPE A / B / C / D     -> controlTipo     (player.c)
@@ -2159,13 +2319,14 @@ SceneId showPlayerSelect() {
 // corrido 4 px a la derecha: en el arte las columnas arrancan en x = 60 y
 // x = 196, que no caen en la grilla de 8.
 // ---------------------------------------------------------------------------
-#define OPT_ROW_LEVEL      0
-#define OPT_ROW_REST       1
-#define OPT_ROW_CONTINUE   2
-#define OPT_ROW_PAD        3
-#define OPT_ROW_SOUNDTEST  4
-#define OPT_ROW_SALIR      5
-#define OPT_ROW_COUNT      6
+// (03/11) Se saco GAME LEVEL (NORMAL / ARCADE): ahora la dificultad la fija el MODO que se elige
+// despues de la cantidad de jugadores (showModeSelect). Las filas suben un lugar.
+#define OPT_ROW_REST       0
+#define OPT_ROW_CONTINUE   1
+#define OPT_ROW_PAD        2
+#define OPT_ROW_SOUNDTEST  3
+#define OPT_ROW_SALIR      4
+#define OPT_ROW_COUNT      5
 
 #define OPT_TEXT_HSCROLL   4    // BG_A corrido 4 px (columnas en x = 8c + 4)
 #define OPT_LABEL_COL      7    // x = 60
@@ -2179,10 +2340,10 @@ SceneId showPlayerSelect() {
 #define OPT_BLINK_SHUT      8   // frames con los ojos cerrados
 
 // Fila de texto (en tiles) de cada opcion. CONTROL PAD ocupa 4 renglones
-// (TYPE + los tres botones), por eso SOUND TEST salta a la 20.
-static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 12, 20, 22 };
+// (TYPE + los tres botones), por eso SOUND TEST salta a la 18.
+static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20 };
 static const char* const optLabels[OPT_ROW_COUNT] = {
-    "GAME LEVEL", "PLAYER REST", "CONTINUE", "CONTROL PAD", "SOUND TEST", "EXIT"
+    "PLAYER REST", "CONTINUE", "CONTROL PAD", "SOUND TEST", "EXIT"
 };
 static const s16 optHeadX[4] = { 45, 73, 227, 255 };
 
@@ -2240,10 +2401,6 @@ static void optDrawValue(u8 row, const char* text) {
 static void optDraw2Digits(u8 row, u8 n) {
     char buf[3] = { (char)('0' + n / 10), (char)('0' + n % 10), 0 };
     optDrawValue(row, buf);
-}
-
-static void optDrawLevel(void) {
-    optDrawValue(OPT_ROW_LEVEL, (dificultad == DIFICULTAD_ARCADE) ? "ARCADE" : "NORMAL");
 }
 
 static void optDrawPad(void) {
@@ -2319,7 +2476,6 @@ SceneId showOptions() {
     // Z80 y tarda ~1 frame en reflejar un play/stop (el indicador mentiria).
     bool sndPlaying = FALSE;
 
-    optDrawLevel();
     optDraw2Digits(OPT_ROW_REST, vidasIniciales);
     optDraw2Digits(OPT_ROW_CONTINUE, continuesIniciales);
     optDrawPad();
@@ -2351,9 +2507,6 @@ SceneId showOptions() {
         if (justPressedJoy(value, prev, BUTTON_RIGHT)) dir = +1;
 
         switch (sel) {
-            case OPT_ROW_LEVEL:
-                if (dir) { dificultad ^= 1; optDrawLevel(); }
-                break;
             case OPT_ROW_REST:
                 if (dir) {
                     vidasIniciales = optWrap(vidasIniciales, dir, 1, 9);
@@ -3066,7 +3219,12 @@ static SceneId showStageTitle(const char* line1, const char* line2, SceneId next
     return next;
 }
 
-SceneId showSceneS3Title() { return showStageTitle("SCENE 3", SCENE_S3_LINE2, SCENE_SNOW); }
+SceneId showSceneS3Title() {
+    // (03/11) En modo ARCADE no hay Central Park: el titulo ("LET'S MELT THE SNOW...") se saltea
+    // y se sigue al garage (gameModeSkip).
+    if (gameMode == GAME_MODE_ARCADE) return gameModeSkip(SCENE_SNOW);
+    return showStageTitle("SCENE 3", SCENE_S3_LINE2, SCENE_SNOW);
+}
 SceneId showSceneS4Title() { return showStageTitle("SCENE 4", SCENE_S4_LINE2, SCENE_5_1); }
 SceneId showSceneS5Title() { return showStageTitle("SCENE 5", SCENE_S5_LINE2, SCENE_7_1); }
 SceneId showSceneS6Title() { return showStageTitle("SCENE 6", SCENE_S6_LINE2, SCENE_8_1); }

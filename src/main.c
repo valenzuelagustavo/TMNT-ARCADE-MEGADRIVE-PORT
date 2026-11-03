@@ -57,6 +57,9 @@ int main()
         case SCENE_OPTIONS:
             currentScene = showOptions();
             break;
+        case SCENE_MODE_SELECT:             // (03/11) MEGA / ARCADE
+            currentScene = showModeSelect();
+            break;
         case SCENE_CHAR_SELECT:
             currentScene = showCharSelect(); // Retorna SCENE_CINEMATIC_FIRE
             break;

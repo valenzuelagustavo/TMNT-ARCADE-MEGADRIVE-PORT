@@ -15,6 +15,7 @@ typedef enum {
     SCENE_PLAYER_SELECT,
     SCENE_PROFILES,     // Modo atracto: perfil de una tortuga al azar (30s sin tocar nada)
     SCENE_OPTIONS,      // Opciones (10/10): GAME LEVEL, PLAYER REST, CONTINUE, CONTROL PAD, SOUND TEST, EXIT
+    SCENE_MODE_SELECT,  // (03/11) MEGA / ARCADE, entre la cantidad de players y la seleccion de personaje
     SCENE_CHAR_SELECT,
     SCENE_CINEMATIC_FIRE,
     // Nomenclatura del ARCADE, no del orden interno: la "Scene 1" del arcade
@@ -63,6 +64,17 @@ typedef enum {
     SCENE_HISCORE_BOARD // (20/10) "BEST 10 PLAYERS"
 } SceneId;
 
+// (03/11) MODO DE JUEGO (pantalla showModeSelect, scenes.c).
+//   MEGA   = el recorrido completo tal cual esta (con los niveles nuevos del port de NES) y la
+//            dificultad NORMAL.
+//   ARCADE = el recorrido del arcade: se saltean Central Park, la cutscene de la ciudad y el dojo,
+//            y la dificultad es la ARCADE (la que antes se elegia en OPCIONES).
+#define GAME_MODE_MEGA    0
+#define GAME_MODE_ARCADE  1
+extern u8 gameMode;
+// Aplica el modo al recorrido: devuelve a donde hay que ir en lugar de 's' (o 's' mismo).
+SceneId gameModeSkip(SceneId s);
+
 // Prototipos de las funciones de cada escena
 SceneId showSegaIntro();
 SceneId showKonamiIntro();
@@ -72,6 +84,7 @@ SceneId showArcadeIntro();
 SceneId showVramClear();
 SceneId showPlayerSelect();
 SceneId showProfiles();
+SceneId showModeSelect();
 SceneId showOptions();
 SceneId showCharSelect();
 SceneId showFireCinematic();
