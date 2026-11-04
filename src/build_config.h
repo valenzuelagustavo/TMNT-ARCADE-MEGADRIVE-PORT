@@ -33,4 +33,10 @@
   #define TMNT_EDITION  "LITE"
 #endif
 
+// (04/11) 1 = el juego arranca en la escena de prueba de Shadow/Highlight (src/sh_test.c) y
+// START pasa al arranque normal. Dejar en 0 para publicar.
+#ifndef TMNT_SH_TEST
+#define TMNT_SH_TEST 0
+#endif
+
 #endif // BUILD_CONFIG_H

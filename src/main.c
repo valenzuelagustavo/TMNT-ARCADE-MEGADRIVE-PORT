@@ -2,6 +2,8 @@
 #include "scenes.h"
 #include "hiscore.h"     // (20/10) iniciales y tabla de puntajes
 #include "resources.h"
+#include "build_config.h"
+#include "sh_test.h"      // (04/11) prueba de Shadow/Highlight (TMNT_SH_TEST)
 
 int main()
 {
@@ -25,6 +27,9 @@ int main()
     // con -md.input.multitap tp1). Asi que no se toca.
 
     SceneId currentScene = SCENE_SEGA; // Empezamos por Sega
+#if TMNT_SH_TEST
+    showShTest();                      // (04/11) prueba; START sigue al arranque normal
+#endif
 
     while (1)
     {
