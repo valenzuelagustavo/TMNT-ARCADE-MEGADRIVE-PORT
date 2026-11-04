@@ -235,9 +235,11 @@ typedef enum {
 // Los frames del giro duran PLAYER_RAPH_SPIN_TICKS y la patada final
 // PLAYER_RAPH_KICK_TICKS; mientras rueda avanza PLAYER_RAPH_SPIN_VX px por
 // frame hacia donde mira (frena contra los limites del nivel, como caminar).
-#define PLAYER_RAPH_SPIN_TICKS    4
-#define PLAYER_RAPH_KICK_TICKS   14
-#define PLAYER_RAPH_SPIN_VX       3
+// (03/11) Mas rapido: giro 4 -> 3 ticks, patada 14 -> 10, avance 3 -> 4 px.
+// Durante todo el especial (este y B+C) Raph no recibe daño (playerCanBeHit).
+#define PLAYER_RAPH_SPIN_TICKS    3
+#define PLAYER_RAPH_KICK_TICKS   10
+#define PLAYER_RAPH_SPIN_VX       4
 // (20/10) Patada en el aire de Raph SIN direccion: por debajo de esta altura
 // (px) usa su patada baja (ANIM_JUMP_KICK, el 2do "Jump Attack" del rip); de
 // aca hasta PLAYER_AJ_SPIN_MIN_Z, la patada voladora (ANIM_JUMP_KICK_DIR, el

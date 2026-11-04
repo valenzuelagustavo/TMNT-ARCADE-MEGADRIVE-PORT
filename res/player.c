@@ -390,6 +390,10 @@ static const u8 specialFrameTicks[] = { 5, 9, 9, 9, 10 };
 // tick mas cada uno, y el remate otro, para acompanar special_attack_sfx.
 static const u8 specialFrameTicksNew[] = { 4, 4, 5, 5, 4, 7, 5 };
 #define SPECIAL_TICK_TABLE_NEW ((u16)(sizeof(specialFrameTicksNew) / sizeof(specialFrameTicksNew[0])))
+// (03/11) Raph: su especial B+C (el sai) es ~20% mas rapido que el de los demas
+// (34 -> 26 ticks); el frame del golpe (6to) sigue siendo el mas largo.
+static const u8 specialFrameTicksRaph[] = { 3, 3, 4, 4, 3, 5, 4 };
+#define SPECIAL_TICK_TABLE_RAPH ((u16)(sizeof(specialFrameTicksRaph) / sizeof(specialFrameTicksRaph[0])))
 
 // (20/10) Raph, boton A: el giro (ANIM_ATTACK_4 de su hoja). Todos los frames
 // menos el ultimo ruedan; el ultimo es la patada y dura mas.
@@ -406,6 +410,8 @@ static u16 specialTicksOf(const Player* p, u16 f) {
         u16 nf = p->sprite->definition->animations[ANIM_ATTACK_4]->numFrame;
         return (f + 1 >= nf) ? PLAYER_RAPH_KICK_TICKS : PLAYER_RAPH_SPIN_TICKS;
     }
+    if (p->charIndex == 3 && playerHasNewSheet(p))
+        return specialFrameTicksRaph[(f < SPECIAL_TICK_TABLE_RAPH) ? f : (SPECIAL_TICK_TABLE_RAPH - 1)];
     if (playerHasNewSheet(p))
         return specialFrameTicksNew[(f < SPECIAL_TICK_TABLE_NEW) ? f : (SPECIAL_TICK_TABLE_NEW - 1)];
     return specialFrameTicks[(f < SPECIAL_TICK_TABLE) ? f : (SPECIAL_TICK_TABLE - 1)];
@@ -2108,6 +2114,8 @@ bool playerCanBeHit(const Player* p) {
     // Dentro de la boca de tormenta no la alcanza nada (esta bajo tierra).
     if (p->mhPhase != 0) return FALSE;
     if (p->isSlash && p->slashGuard) return FALSE;   // (26/10) Slash cubriendose
+    // (03/11) Los especiales de Raph (giro con patada y sai) lo hacen intocable.
+    if (p->charIndex == 3 && p->state == STATE_ATTACKING && p->attackIsSpecial) return FALSE;
     // Saltando no se recibe daño (esquive aéreo estilo arcade). KO = ya está
     // en el piso. AGARRADO SÍ se puede: los otros foot soldiers le pegan a la
     // tortuga inmovilizada (damagePlayer lo resuelve mostrando el frame 3 del
@@ -2129,6 +2137,7 @@ bool playerCanBeHitAir(const Player* p) {
     if (p->invincible > 0) return FALSE;
     if (p->mhPhase != 0) return FALSE;
     if (p->isSlash && p->slashGuard) return FALSE;
+    if (p->charIndex == 3 && p->state == STATE_ATTACKING && p->attackIsSpecial) return FALSE;   // (03/11)
     if (p->state == STATE_HURT || p->state == STATE_KO ||
         p->state == STATE_KNOCKED_DOWN || p->state == STATE_DEMUTANT || p->state == STATE_FROZEN)
         return FALSE;
