@@ -5,10 +5,15 @@ gen_snow_boss.py (23/10) -- el jefe de Central Park (TORA) y su utileria
 Arte del artista (res/images/lvl_central_park/, la MISMA paleta en los tres:
 va en PAL3):
 
-  Tora_Boss.png  filas: 0 camina (4), 1 espera la esfera / la lanza (2),
+  new_tora_spritesheet.png (03/11; reemplaza a Tora_Boss.png, el lobo)
+                 filas: 0 camina (4), 1 espera la esfera / la lanza (2),
                  2 golpe cuerpo a cuerpo (2), 3 recibe un golpe (1),
-                 4 muere (3). Mira a la DERECHA.
-  ice_ball.png   la esfera de hielo (0), se rompe (1-2) y su sombra.
+                 4 muere (3). Mira a la DERECHA. Mismas ubicaciones que la hoja
+                 vieja, el sprite es un poco mas chico. Las filas quedan a 3
+                 filas de pixeles una de otra: segment() con ygap=2.
+  new_ice_ball.png (03/11; reemplaza a ice_ball.png)
+                 la esfera de hielo (0), agrietada (1), en pedazos (2),
+                 esquirlas (3) y su sombra (la hecha por el artista).
   DISCO.png      la esfera que flota al final del nivel (3) y su sombra
                  (la fila de arriba es la muestra de colores).
 
@@ -18,7 +23,7 @@ medio del cuerpo) en x 52 de la celda y por los pies en el borde de abajo.
 
 Salidas (res/images/lvl_central_park/):
   snow_tora.png       celdas 104x104, una fila por animacion
-  snow_iceball.png    80x72: 0 esfera, 1-2 se rompe (centrada)
+  snow_iceball.png    96x64: 0 esfera, 1 agrietada, 2-3 se rompe (centrada)
   snow_iceshadow.png  56x24: la sombra (la que avisa donde cae)
   snow_disco.png      64x64: 3 cuadros
   snow_disco_sh.png   56x16: su sombra
@@ -33,18 +38,19 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 D = os.path.join(ROOT, 'res', 'images', 'lvl_central_park')
 
 
-def segment(a, y_from=0, gap=3, minpx=30):
+def segment(a, y_from=0, gap=3, minpx=30, ygap=None):
     """Filas de cuadros: lista de filas, cada una lista de (x0, x1, y0, y1)."""
     m = a != 0
     m[:y_from] = False
     rows = m.any(1)
+    ygap = gap if ygap is None else ygap
     bands, y, H = [], 0, a.shape[0]
     while y < H:
         if rows[y]:
             y0 = y
             while y < H and rows[y]:
                 y += 1
-            if bands and y0 - bands[-1][1] <= gap:
+            if bands and y0 - bands[-1][1] <= ygap:
                 bands[-1] = (bands[-1][0], y)
             else:
                 bands.append((y0, y))
@@ -91,9 +97,9 @@ def paste(cell, part, ax, ay):
 
 
 def tora():
-    src = Image.open(os.path.join(D, 'Tora_Boss.png'))
+    src = Image.open(os.path.join(D, 'new_tora_spritesheet.png'))
     a = np.array(src)
-    rows = segment(a)
+    rows = segment(a, ygap=2)      # (03/11) hoja nueva: entre filas hay solo 3-4 px
     assert [len(r) for r in rows] == [4, 2, 2, 1, 3], [len(r) for r in rows]
     CW, CH, AX = 104, 104, 52
     grid = np.zeros((CH * len(rows), CW * 4), np.uint8)
@@ -129,23 +135,36 @@ def soft_shadow(W, H, rx, ry, ink=(2, 3, 4)):
     return sh
 
 
+# (03/11) new_ice_ball.png: 4 cuadros y la sombra, en columnas fijas (la esquirla chica de
+# la derecha del cuadro 2 queda a 4 px y la sombra a 4 px de las esquirlas: no se
+# pueden separar por huecos). Cada cuadro se recorta a su caja y se centra en la celda.
+ICE_COLS = [(0, 72), (72, 137), (137, 234), (234, 325)]
+ICE_SHADOW_COLS = (325, 387)
+
+
+def trim(a, x0, x1):
+    sub = a[:, x0:x1]
+    ys = np.nonzero(sub.any(1))[0]
+    xs = np.nonzero(sub.any(0))[0]
+    return sub[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
 def iceball():
-    src = Image.open(os.path.join(D, 'ice_ball.png'))
+    src = Image.open(os.path.join(D, 'new_ice_ball.png'))
     a = np.array(src)
-    fr = segment(a)[0]
-    assert len(fr) == 4, len(fr)
-    CW, CH = 80, 72
-    grid = np.zeros((CH, CW * 3), np.uint8)
-    for c, (x0, x1, y0, y1) in enumerate(fr[:3]):
-        part = a[y0:y1, x0:x1]
+    CW, CH = 96, 64
+    grid = np.zeros((CH, CW * len(ICE_COLS)), np.uint8)
+    for c, (x0, x1) in enumerate(ICE_COLS):
+        part = trim(a, x0, x1)
         h, w = part.shape
         paste(grid[:, c * CW:(c + 1) * CW], part, (CW - w) // 2, (CH - h) // 2)
-    save(grid, src.getpalette()[:48], 'snow_iceball.png')
-    # (23/10) La sombra del arte (fr[3]) esta escalada x3 y tiene bordes en
-    # escalon: se dibuja una elipse suave del mismo tamano, con degrade de
-    # grises de la paleta (2 oscuro, 3 medio, 4 claro) y el ultimo anillo
-    # tramado contra lo transparente (no hay transparencia parcial).
-    save(soft_shadow(56, 24, 27.5, 9.0), src.getpalette()[:48], 'snow_iceshadow.png')
+    pal = src.getpalette()[:48]
+    save(grid, pal, 'snow_iceball.png')
+    # La sombra es la del artista (56x17, un solo color): se centra en una celda de 56x24.
+    sh = trim(a, *ICE_SHADOW_COLS)
+    cell = np.zeros((24, 56), np.uint8)
+    paste(cell, sh, (56 - sh.shape[1]) // 2, (24 - sh.shape[0]) // 2)
+    save(cell, pal, 'snow_iceshadow.png')
 
 
 def disco():

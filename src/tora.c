@@ -46,19 +46,22 @@ void toraLoadPal(void) {
 
 // ---------------------------------------------------------------------------
 // ESFERAS DE HIELO
-// Celda 80x72 con la esfera centrada en (40,36); sombra 56x24 centrada en
+// Celda 96x64 con la esfera centrada en (48,32); sombra 56x24 centrada en
 // (28,12). z = altura del CENTRO de la esfera sobre el piso (lane).
 // ---------------------------------------------------------------------------
-#define ICE_CELL_CX    40
-#define ICE_CELL_CY    36
+#define ICE_CELL_CX    48
+#define ICE_CELL_CY    32
 #define ICE_SH_CX      28
 #define ICE_SH_CY      12
 #define ICE_FALL_V0Q   32      // Q4: 2 px/f al empezar a caer
 #define ICE_FALL_GQ     4      // Q4: +0,25 px/f por frame
 #define ICE_HELD_VQ    96      // Q4: 6 px/f cayendo a las manos
 #define ICE_ARC_H      10      // panza del arco (23/10: 40 -> 10, no se mete en el HUD)
-#define ICE_BRK1        6
-#define ICE_BRK2       14
+// Rotura en 3 cuadros (1 esfera rajada, 2 pedazos, 3 esquirlas):
+// cuadro 1 al romper, 2 en ICE_BRK1, 3 en ICE_BRK2, libre en ICE_BRK3.
+#define ICE_BRK1        4
+#define ICE_BRK2        9
+#define ICE_BRK3       16
 
 enum { ICE_FREE, ICE_WARN, ICE_FALL, ICE_HELD, ICE_THROWN, ICE_BREAK };
 
@@ -233,7 +236,8 @@ void toraIceUpdate(Player** pls, u8 nPl, s16 camX) {
         }
         case ICE_BREAK:
             if (ice[i].t == ICE_BRK1 && ice[i].s) SPR_setFrame(ice[i].s, 2);
-            if (ice[i].t >= ICE_BRK2) { iceFree(i); continue; }
+            if (ice[i].t == ICE_BRK2 && ice[i].s) SPR_setFrame(ice[i].s, 3);
+            if (ice[i].t >= ICE_BRK3) { iceFree(i); continue; }
             break;
         default: break;
         }

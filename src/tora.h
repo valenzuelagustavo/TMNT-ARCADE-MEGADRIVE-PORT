@@ -46,7 +46,7 @@
 
 // Hurtbox (sobre los pies)
 #define TORA_BODY_HALF_W    20
-#define TORA_BODY_TOP       84
+#define TORA_BODY_TOP       82
 #define TORA_BODY_BOT        8
 #define TORA_BODY_TOP_AIR  100
 #define TORA_HIT_DY_UP      10
@@ -82,7 +82,7 @@
 #define TORA_EDGE_IN        28     // se para a esto del borde de la arena
 #define TORA_CATCH_LANE    194     // (23/10) atrapa adelante: la esfera en alto queda debajo del HUD
 #define TORA_HUD_BOTTOM     32     // filas 0-3: el HUD
-#define TORA_HOLD_Z        122     // centro de la esfera sobre los pies (en las manos)
+#define TORA_HOLD_Z        117     // centro de la esfera sobre los pies (en las manos)
 #define TORA_HOLD_DX         3
 #define TORA_HOLD_T         20     // con la esfera arriba antes de lanzarla
 #define TORA_THROW_T        24     // pose de lanzar
@@ -99,7 +99,7 @@
 #define TORA_SAY_TAIL_X     71     // la punta del globo, en x del globo
 #define TORA_SAY_W          96
 #define TORA_SAY_H          32
-#define TORA_SAY_DY         92     // la boca, sobre los pies
+#define TORA_SAY_DY         90     // la boca, sobre los pies
 #define TORA_SAY_TOP_MIN    34     // debajo del HUD
 #define TORA_HURT_TICKS     12
 #define TORA_STREAK_MAX      4
@@ -109,12 +109,12 @@
 
 // Esferas
 #define TORA_ICE_MAX         3
-#define TORA_ICE_R          32     // radio: apoyada en el piso, centro a esto
+#define TORA_ICE_R          27     // radio: apoyada en el piso, centro a esto
 #define TORA_ICE_SKY_Z     210
 #define TORA_ICE_WARN       44     // la sombra sola, avisando
-#define TORA_ICE_HIT_DX     24
+#define TORA_ICE_HIT_DX     21
 #define TORA_ICE_HIT_DY     10
-#define TORA_ICE_HIT_Z      52     // borde de abajo por debajo de esto: pega
+#define TORA_ICE_HIT_Z      45     // borde de abajo por debajo de esto: pega
 #define TORA_RAIN_DMG        2
 #define TORA_RAIN_DMG_ARCADE 3
 
