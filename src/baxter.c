@@ -289,7 +289,11 @@ bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomD
         r->dir = -1; r->timer = 0;
         r->accX = r->accY = r->accZ = 0;
         r->anim = 0xFF; r->victim = NULL;
-        r->chaser = (ratChaserCount() < RAT_CHASERS) ? 1 : 0;
+        // (03/11) Los Mousers de la cloaca y la fabrica SIEMPRE persiguen a la
+        // tortuga (antes solo las dos primeras: el resto deambulaba por
+        // puntos al azar y se quedaba caminando perdido). Las ratas de la nave
+        // de Baxter siguen con RAT_CHASERS.
+        r->chaser = 1;
         // (16/10) Primero sale del hueco caminando (fila 8, 3 poses a mano) y
         // recien despues cae en la pose del salto (ver RAT_FALL).
         ratSetAnim(r, RAT_ANIM_EMERGE, FALSE);
