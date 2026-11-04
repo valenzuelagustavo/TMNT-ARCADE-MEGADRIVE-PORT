@@ -32,6 +32,7 @@
 
 #define SCREEN_W            320
 #define LVL71_W            2024
+#define FOOT_DX  (PLAYER_SPRITE_W / 2)   // de x (borde del frame) al eje de los pies
 
 // (18/10) OLEADAS segun el video del arcade (seg_04 3:48 - seg_05 2:36). La
 // camara del arcade se midio cuadro a cuadro (se frena en 0, 57, 185, 263,
@@ -379,12 +380,116 @@ static void pizzaUpdate71(Player** pls, u8 nPl, s16 camX) {
 }
 
 // ---------------------------------------------------------------------------
+// (03/11) SALIDA: las tortugas saltan al hueco del ascensor
+// ---------------------------------------------------------------------------
+// Con Granitor desarmado no se corta en seco: cada tortuga camina (si esta
+// lejos) hasta un punto delante del ascensor, SALTA al hueco oscuro que hay al
+// pie de su puerta (centro x 1872, pies en la fila 97, el borde del piso) y se
+// hunde con los cuadros de la caida del pozo (anim 21: cae con los brazos
+// arriba y queda solo la mirada), como la salida del 2-1. Saltan de a una.
+// Cuando no queda ninguna, EX71_HOLD frames de sala vacia y recien ahi el jingle.
+#define EX71_X           1872   // centro del hueco (mundo)
+#define EX71_Y             97   // lane de caida: el borde de arriba del piso
+#define EX71_SPREAD        10   // separacion entre una tortuga y otra al caer
+#define EX71_DX            64   // punto de salto: a este costado del hueco...
+#define EX71_PRE_Y        114   // ...y a esta lane (mas adelante)
+#define EX71_RANGE_X       88   // mas cerca que esto: salta sin caminar
+#define EX71_RANGE_Y       32
+#define EX71_JUMP_F        44
+#define EX71_SETTLE_MAX   120
+#define EX71_WALK_MAX     360
+#define EX71_HOLD          60
+typedef enum { EX_WAIT = 0, EX_WALK, EX_READY, EX_JUMP, EX_SINK, EX_GONE } ExState71;
+static u8  ex71On;
+static u8  ex71St[MAX_PLAYERS];
+static u16 ex71T, ex71Hold;
+
+static bool bossExit71(Player** pls, u8 nPl) {
+    if (!ex71On) {
+        ex71On = TRUE; ex71T = 0; ex71Hold = 0;
+        for (u8 k = 0; k < MAX_PLAYERS; k++) ex71St[k] = (k < nPl) ? EX_WAIT : EX_GONE;
+    }
+    if (ex71T < 0xFFF0) ex71T++;
+    bool busy = FALSE, allGone = TRUE;
+    for (u8 k = 0; k < nPl; k++)
+        if (ex71St[k] == EX_JUMP || ex71St[k] == EX_SINK) busy = TRUE;
+
+    for (u8 k = 0; k < nPl; k++) {
+        Player* p = pls[k];
+        if (ex71St[k] != EX_GONE && (isPlayerGameOver(p) || !p->sprite)) ex71St[k] = EX_GONE;
+        if (ex71St[k] != EX_GONE && ex71St[k] != EX_WAIT) p->invincible = 2;   // nada las toca
+
+        switch (ex71St[k]) {
+        case EX_WAIT:
+            // Termina lo que estaba haciendo (golpe, salto, levantarse...).
+            if (((p->state == STATE_IDLE || p->state == STATE_WALKING) && !isPlayerJumping(p)) ||
+                ex71T >= EX71_SETTLE_MAX) {
+                p->state = STATE_IDLE;
+                p->jumpZ = 0; p->jumpZq = 0;
+                p->invincible = 2;
+                stageScriptMask |= (u8)(1 << k);
+                ex71St[k] = EX_WALK;
+            }
+            break;
+
+        case EX_WALK: {
+            s16 fx = (s16)(p->x + FOOT_DX);
+            s16 dx = (s16)(fx - EX71_X); if (dx < 0) dx = (s16)-dx;
+            s16 dy = (s16)(p->y - EX71_Y); if (dy < 0) dy = (s16)-dy;
+            if (dx <= EX71_RANGE_X && dy <= EX71_RANGE_Y + (EX71_PRE_Y - EX71_Y)) {
+                playerCutsceneStand(p);
+                ex71St[k] = EX_READY;
+                break;
+            }
+            s16 side = (fx <= EX71_X) ? -1 : 1;
+            if (playerCutsceneWalkTo(p, (s16)(EX71_X + side * EX71_DX - FOOT_DX), EX71_PRE_Y) ||
+                ex71T >= EX71_SETTLE_MAX + EX71_WALK_MAX)
+                ex71St[k] = EX_READY;
+            break;
+        }
+
+        case EX_READY:
+            if (!busy) {
+                playerExitJumpStart(p, (s16)(EX71_X - FOOT_DX + (s16)k * EX71_SPREAD - (s16)((nPl - 1) * EX71_SPREAD) / 2),
+                                    EX71_Y, EX71_JUMP_F, PLAYER_EXIT_JUMP_PEAK);
+                ex71St[k] = EX_JUMP;
+                busy = TRUE;
+            } else {
+                playerCutsceneStand(p);              // espera su turno
+            }
+            break;
+
+        case EX_JUMP:
+            if (playerExitJumpStep(p)) {
+                playerManholeEnter(p);               // cae por el hueco (anim 21)
+                ex71St[k] = EX_SINK;
+            }
+            break;
+
+        case EX_SINK:
+            // (stage_level ya corre playerManholeStep de quien esta en el pozo)
+            if (playerManholeGone(p)) {
+                if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
+                ex71St[k] = EX_GONE;
+            }
+            break;
+
+        default: break;
+        }
+        if (ex71St[k] != EX_GONE) allGone = FALSE;
+    }
+    if (!allGone) { ex71Hold = 0; return FALSE; }
+    return ++ex71Hold >= EX71_HOLD;
+}
+
+// ---------------------------------------------------------------------------
 // Jefe: Granitor y sus llamas
 // ---------------------------------------------------------------------------
 static Granitor granitor;
 
 static void bossInit71(void) {
     granitorInit(&granitor);
+    ex71On = 0;
 }
 
 static void bossStart71(s16 camX, s16 levelW) {
@@ -437,7 +542,9 @@ static bool bossUpdate71(Player** pls, u8 nPl, s16 camX) {
     s8 killer = -1;
     if (granitorPlayerHits(&granitor, pls, nPl, &killer) && killer >= 0)
         addPlayerScore(pls[(u8)killer], 5);
-    return granitorIsGone(&granitor);
+    // (03/11) Desarmado: las tortugas saltan al hueco del ascensor (bossExit71).
+    if (!granitorIsGone(&granitor)) return FALSE;
+    return bossExit71(pls, nPl);
 }
 
 static bool bossDying71(void) {
