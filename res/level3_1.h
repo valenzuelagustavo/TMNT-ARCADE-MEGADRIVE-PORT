@@ -14,6 +14,7 @@ extern const SpriteDefinition sewer_mis_splash;
 extern const SpriteDefinition sewer_explosao;
 extern const SpriteDefinition sewer_mouser;
 extern const SpriteDefinition sewer_mouser_boom;
+extern const SpriteDefinition sewer_mouser_latch;
 extern const SpriteDefinition sewer_hole_0;
 extern const SpriteDefinition sewer_hole_1;
 extern const SpriteDefinition sewer_hole_2;

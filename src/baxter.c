@@ -3,6 +3,10 @@
 #include "audio.h"    // hit_turtles, foot_soldier_explode, mouser_hit_sfx
 #include "enemy.h"    // sprVramFits / sprDefragLock (30/09)
 
+// (03/11) Hojas de la cloaca (res/level3_1.res), para el Mouser prendido.
+extern const SpriteDefinition sewer_mouser;
+extern const SpriteDefinition sewer_mouser_latch;
+
 // ===========================================================================
 // BAXTER + RATAS — ver baxter.h
 // ===========================================================================
@@ -77,6 +81,8 @@ typedef struct {
     u16      drain;        // frames hasta la proxima barra que saca
     Sprite*  boomSprite;
     const SpriteDefinition* boomDef;   // (13/10) la de Baxter o la de la cloaca
+    Sprite*  latchSprite;              // (03/11) Mouser prendido del brazo (3 poses)
+    const SpriteDefinition* latchDef;  //   NULL: usa la pose del salto de siempre
     u8       boomFrame;
     u8       boomTick;
 } BaxterRat;
@@ -104,6 +110,8 @@ void baxterRatInitAll(void) {
         rats[i].state      = RAT_INACTIVE;
         rats[i].sprite     = NULL;
         rats[i].boomSprite = NULL;
+        rats[i].latchSprite = NULL;
+        rats[i].latchDef   = NULL;
         rats[i].victim     = NULL;
         rats[i].boomDef    = &rat_boom;
     }
@@ -185,8 +193,52 @@ static void ratStartBoom(BaxterRat* r, s16 camX) {
     }
 }
 
+// (03/11) MOUSER PRENDIDO DEL BRAZO, como el arcade (3 capturas): la tortuga
+// muestra ANIM_MOUSER_BITE (frame = heldFrame, avanza con el mash) y el Mouser
+// es un sprite aparte (sewer_mouser_latch, 48x40, 3 frames) pegado a la celda
+// de la tortuga. LATCH_OX/OY = esquina del Mouser en la celda de 104x104 sin
+// espejar (de tools/gen_sewer_mouser_latch.py, medidas sobre Mike); CHAR_DX =
+// cuanto se corre el arte de la mordida en cada hoja (Leo y Don lo dibujan
+// 12/8/5 px mas a la derecha que Mike y Raph). El arte mira a la IZQUIERDA:
+// con la rata a la derecha todo se espeja (la celda se espeja entera: la
+// esquina izquierda del sprite espejado queda en 56 - ox).
+static const s16 latchOX[3] = { -18, -15, -5 };
+static const s16 latchOY[3] = {  21,  50, 53 };
+static const s16 latchCharDX[4][3] = { { 12, 8, 5 }, { 0, 0, 0 }, { 12, 8, 5 }, { 0, 0, 0 } };
+
+static void ratLatchOff(BaxterRat* r) {
+    if (r->latchSprite) { SPR_releaseSprite(r->latchSprite); r->latchSprite = NULL; }
+    if (r->sprite) SPR_setVisibility(r->sprite, VISIBLE);
+}
+
+// TRUE si dibujo el Mouser prendido; FALSE: se queda con la pose del salto.
+static bool ratLatchShow(BaxterRat* r, Player* p) {
+    if (!r->latchDef || !playerHasBiteAnim(p)) return FALSE;
+    if (!r->latchSprite) {
+        if (!sprVramFits(r->latchDef->maxNumTile)) return FALSE;
+        r->latchSprite = SPR_addSprite(r->latchDef, -64, -64,
+                                       TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+        if (!r->latchSprite) return FALSE;
+        SPR_setAutoAnimation(r->latchSprite, FALSE);
+        if (r->sprite) SPR_setVisibility(r->sprite, HIDDEN);
+    }
+    bool flip = (r->dir < 0);                 // rata a la derecha
+    playerMouserFace(p, flip);
+    u8 f = (u8)(p->heldFrame % 3);
+    u8 c = (p->charIndex < 4) ? p->charIndex : 0;
+    s16 ox = (s16)(latchOX[f] + latchCharDX[c][f]);
+    s16 cx = (s16)(p->x - p->cameraOffsetX);
+    s16 cy = (s16)(p->y - PLAYER_FOOT_OFFSET - stageCamY);
+    SPR_setFrame(r->latchSprite, f);
+    SPR_setHFlip(r->latchSprite, flip);
+    SPR_setPosition(r->latchSprite, (s16)(cx + (flip ? (56 - ox) : ox)), (s16)(cy + latchOY[f]));
+    SPR_setDepth(r->latchSprite, (s16)(-(p->y) - 2));   // por delante de la tortuga
+    return TRUE;
+}
+
 // Suelta a la tortuga si la estaba mordiendo.
 static void ratLetGo(BaxterRat* r) {
+    ratLatchOff(r);
     if (r->victim && playerIsGrabbed(r->victim)) playerReleaseGrab(r->victim);
     r->victim = NULL;
 }
@@ -244,6 +296,7 @@ static void ratSpawnFromShip(s16 x, s16 shipTop) {
         if (!r->sprite) return;
         r->state = RAT_FALL;
         r->boomDef = &rat_boom;
+        r->latchDef = NULL; r->latchSprite = NULL;     // (03/11) las de la nave: pose del salto
         r->x     = x;
         // (14/10) Sale de la PORTEZUELA (la panza de la nave) y cae derecho a
         // una lane por debajo de ella: antes la lane era al azar en toda la
@@ -284,6 +337,8 @@ bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomD
         if (!r->sprite) return FALSE;
         r->state   = RAT_FALL;
         r->boomDef = boomDef;
+        r->latchSprite = NULL;
+        r->latchDef = (def == &sewer_mouser) ? &sewer_mouser_latch : NULL;   // (03/11)
         r->x = x; r->y = landY; r->landY = landY;
         r->z = (fallZ > 0) ? fallZ : 0;
         r->dir = -1; r->timer = 0;
@@ -440,7 +495,8 @@ void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
             r->x = (s16)(getPlayerHurtCX(p) - r->dir * RAT_LATCH_DX);
             r->y = getPlayerY(p);
             r->z = RAT_LATCH_Z;
-            if (r->sprite) SPR_setFrame(r->sprite, RAT_JUMP_FRAMES - 1);
+            if (!ratLatchShow(r, p) && r->sprite)
+                SPR_setFrame(r->sprite, RAT_JUMP_FRAMES - 1);
             if (--r->drain == 0) { r->drain = RAT_DRAIN_T; playerElectroDrain(p); }
             break;
         }
@@ -516,6 +572,7 @@ void baxterRatPlayerHits(Player** pls, u8 nPl) {
 void baxterRatReleaseAll(void) {
     for (u16 i = 0; i < MAX_BAXTER_RATS; i++) {
         ratLetGo(&rats[i]);
+        if (rats[i].latchSprite) { SPR_releaseSprite(rats[i].latchSprite); rats[i].latchSprite = NULL; }
         if (rats[i].sprite)     { SPR_releaseSprite(rats[i].sprite);     rats[i].sprite = NULL; }
         if (rats[i].boomSprite) { SPR_releaseSprite(rats[i].boomSprite); rats[i].boomSprite = NULL; }
         rats[i].state = RAT_INACTIVE;

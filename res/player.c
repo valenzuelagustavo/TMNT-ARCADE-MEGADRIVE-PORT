@@ -223,6 +223,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->hitBtnT       = 0;
     p->bossKickSpent = 0;
     p->heldFrame     = 0;
+    p->biteFlip      = 0;
     p->heldTimer     = 0;
     p->heldHit       = 0;
     p->demutT        = 0;
@@ -1640,6 +1641,11 @@ void updatePlayer(Player* p) {
     // suelo, menos jumpZ (altura visual del salto, 0 si no está saltando).
     // Durante el ESPECIAL el sprite se dibuja unos px más arriba (el arte es
     // un saltito en el lugar) — offset solo visual, la Y lógica no cambia.
+    // (03/11) Terminada la mordida del Mouser, vuelve a mirar segun p->dir.
+    if (p->biteFlip && !(p->state == STATE_GRABBED && p->grabType == GRAB_TYPE_MOUSER)) {
+        p->biteFlip = 0;
+        SPR_setHFlip(p->sprite, p->dir < 0);
+    }
     s16 drawY = p->y - PLAYER_FOOT_OFFSET - playerDrawZ(p);
     playerSetSpritePos(p, p->x - p->cameraOffsetX, drawY - stageCamY);
 
@@ -2634,6 +2640,13 @@ void playerMouserGrab(Player* p) {
 
 bool playerIsGrabbed(const Player* p) {
     return (p->state == STATE_GRABBED);
+}
+
+// (03/11) Ver player.h. Solo vale durante la mordida del Mouser.
+void playerMouserFace(Player* p, bool flip) {
+    if (p->state != STATE_GRABBED || p->grabType != GRAB_TYPE_MOUSER || !p->sprite) return;
+    SPR_setHFlip(p->sprite, flip);
+    p->biteFlip = 1;
 }
 
 bool playerIsFootGrabbed(const Player* p) {

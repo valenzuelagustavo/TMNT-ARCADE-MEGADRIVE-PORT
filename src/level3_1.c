@@ -85,14 +85,16 @@ static const StageWave waves31[] = {
     // Rosa y blanco por la derecha.
     {  372, 200, 2, { H, KN }, { +1, +1 }, { 0 } },
     // La grande (arcade 7:16-8:06): de los dos lados y dos morados del agua.
-    // (13/10) + los Mousers del hueco bajo (4) y del alto (2) (arcade 7:37).
-    {  444, 272, 8, { H, KN, P, MO, KN, H, P, MO }, { +1, -1, WA, 4, -1, -1, WA, 2 },
+    // (13/10) + los Mousers del hueco bajo y del alto (arcade 7:37).
+    // (03/11) 5 por hueco, y cada hueco suelta una sola vez (swHoleUsed).
+    {  444, 272, 8, { H, KN, P, MO, KN, H, P, MO }, { +1, -1, WA, 5, -1, -1, WA, 5 },
                     { 0, 0, 550, 0, 0, 0, 470, 1 } },
     // Dos morados, uno por cada lado (en el arcade se trepan a los caños).
-    // (13/10) + 4 Mousers del hueco bajo (arcade 7:51).
-    {  548, 376, 3, { P, MO, P }, { +1, 4, -1 }, { 0, 0, 0 } },
-    // (13/10) Antes de las rejas: 7 Mousers del hueco alto (arcade 8:05).
-    {  692, 520, 1, { MO }, { 7 }, { 2 } },
+    // (03/11) Sin Mousers: el hueco bajo ya soltó los suyos en la anterior.
+    {  548, 376, 2, { P, P }, { +1, -1 }, { 0, 0 } },
+    // (13/10) Antes de las rejas: Mousers del hueco alto (arcade 8:05).
+    // (03/11) 5 (eran 7).
+    {  692, 520, 1, { MO }, { 5 }, { 2 } },
     // Las rejas: cuatro blancos.
     {  822, 650, 4, { KN, KN, KN, KN }, { +1, +1, +1, -1 }, { 0 } },
     // Blancos por la izquierda, un rosa por la derecha, dos morados del agua.
@@ -207,6 +209,7 @@ static const s16 swHoles[SW_HOLES_N][2] = {
     { 1045, 45 },   // alto, en la sala de Baxter
 };
 static struct { u8 on, hole, left; u16 t; } swHole[SW_HOLE_MAX];
+static u8 swHoleUsed;       // (03/11) bit por hueco ya usado: no vuelve a soltar
 
 // ---------------------------------------------------------------------------
 // RATAS DECORATIVAS (18/10)
@@ -711,8 +714,10 @@ static void swPatchesUpdate(s16 camX) {
 
 static bool swHoleStart(u8 hole, u8 count) {
     if (hole >= SW_HOLES_N || !count) return TRUE;
+    if (swHoleUsed & (u8)(1 << hole)) return TRUE;     // (03/11) una sola vez
     for (u16 i = 0; i < SW_HOLE_MAX; i++) {
         if (swHole[i].on) continue;
+        swHoleUsed |= (u8)(1 << hole);
         swHole[i].on = 1; swHole[i].hole = hole; swHole[i].left = count;
         swHole[i].t = SW_HOLE_GAP - SW_HOLE_FIRST;
         s8 k = swPatchOf(hole);             // se raja (si estaba sano)
@@ -767,6 +772,7 @@ static void swInit(void) {
     for (u16 i = 0; i < MAX_PLAYERS; i++) swWater[i] = 0;
     for (u16 i = 0; i < SW_MIS_MAX; i++) { swMis[i].spr = NULL; swBoom[i].spr = NULL; swSplash[i].spr = NULL; }
     for (u16 i = 0; i < SW_HOLE_MAX; i++) swHole[i].on = 0;
+    swHoleUsed = 0;
     for (u16 k = 0; k < SW_PATCH_N; k++) {
         swPatch[k].st = PATCH_CLOSED; swPatch[k].frame = 0; swPatch[k].tick = 0; swPatch[k].spr = NULL;
     }

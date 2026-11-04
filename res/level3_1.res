@@ -54,6 +54,9 @@ SPRITE  sewer_explosao "sprites/sewer_explosao.png" 4 4 FAST 0
 // explosion.
 SPRITE  sewer_mouser      "sprites/sewer_mouser.png"      5 5 FAST 5
 SPRITE  sewer_mouser_boom "sprites/sewer_mouser_boom.png" 4 4 FAST 0
+// (03/11) Mouser prendido del brazo: 3 poses de las capturas del arcade, 48x40
+// (tools/gen_sewer_mouser_latch.py). El frame lo fija el mash de la tortuga.
+SPRITE  sewer_mouser_latch "sprites/sewer_mouser_latch.png" 6 5 FAST 0
 
 // (13/10) La pared sana sobre los huecos de los Mousers, y como se raja
 // (tools/gen_sewer_holes.py): 3 frames cada uno (sana, rajadura chica,

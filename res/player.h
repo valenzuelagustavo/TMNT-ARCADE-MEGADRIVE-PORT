@@ -661,6 +661,7 @@ typedef struct {
     u8          idleTwice;   // 1 = ya reproduciendo ANIM_IDLE2 (esperando que termine)
     u8          grabType;    // GRAB_TYPE_WHIP (látigo del robot) o GRAB_TYPE_FOOT
     u8          heldFrame;   // Frame actual del loop manual de ANIM_HELD (0-2)
+    u8          biteFlip;    // (03/11) la mordida del Mouser espejo el sprite: restaurar al soltar
     u8          heldTimer;   // Ticks hasta el próximo paso del loop de HELD
     u8          heldHit;     // Frames restantes del frame 3 de HELD (golpe en el agarre)
     u16         demutT;      // (25/10) Frames en STATE_DEMUTANT
@@ -823,6 +824,9 @@ bool playerAttackHitsFlying(const Player* p, s16 targetCX, s16 top, s16 bot,
 // niveles que reposicionan el sprite a mano (2-1, por la camara vertical)
 // tienen que usar esto y no jumpZ solo.
 s16  playerDrawZ(const Player* p);
+// (03/11) Espeja a la tortuga mordida hacia el Mouser (el arte de ANIM_MOUSER_BITE
+// mira a la izquierda). Se restaura sola al dejar STATE_GRABBED.
+void playerMouserFace(Player* p, bool flip);
 // (09/10) Ubica el sprite de la tortuga en pantalla ((sx, sy) = esquina del
 // frame) sumando el desplazamiento en X del frame actual (playerFrameDXTab).
 // Usarla en vez de SPR_setPosition para los sprites de las tortugas.
