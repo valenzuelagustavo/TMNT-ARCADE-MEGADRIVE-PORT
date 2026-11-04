@@ -273,6 +273,10 @@ SceneId showCutShredderApril(void) {
         skip = swrTalk(mouth, (u16)(((u32)sizeof(shell_brain_vo) * fps) / SWR_VO_RATE), &prev);
     }
     if (bubble) SPR_setVisibility(bubble, HIDDEN);
+    // (03/11) Despues del dialogo de Rocksteady, la risa de Shredder (2,4 s: entra
+    // entera en el instante de la boca + los SWR_POST_SECS finales).
+    if (!skip)
+        XGM2_playPCMEx(shredder_laugh_sfx, sizeof(shredder_laugh_sfx), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
     if (!skip) {                      // sin globo, la boca abierta un instante y se cierra
         if (mouth) SPR_setFrame(mouth, 1);
         skip = swrWait(SWR_END_OPEN, &prev);
