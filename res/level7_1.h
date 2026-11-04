@@ -15,6 +15,7 @@ extern const SpriteDefinition factory_bee_shot;
 extern const SpriteDefinition factory_laser;
 extern const SpriteDefinition van_roof;
 extern const SpriteDefinition van_bumper;
+extern const SpriteDefinition factory_hole;
 extern const SpriteDefinition factory_pizza;
 
 #endif // _RES_LEVEL7_1_H_

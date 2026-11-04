@@ -54,15 +54,17 @@
 #define K ENEMY_TYPE_FOOT_SOLDIER_KNIFE
 #define M SP_MOUSER
 #define C SP_CAPSULE
-#define SP_MOUSER   (STAGE_SPECIAL | 1)     // un Mouser por el borde (side)
+#define SP_MOUSER   (STAGE_SPECIAL | 1)     // (03/11) side = cuantos salen del hueco del piso
 #define SP_CAPSULE  (STAGE_SPECIAL | 2)     // la capsula en x[] con 4 abejas
 #define CAP_X       1340
 #define CAP_BASE_Y   100
 #define CAP_BEES       8            // (18/10) 8 a la vez
 static const StageWave waves71[] = {
     {  140,    0, 3, { P, P, P },             { +1, -1, +1 },                 { 0 } },
-    {  240,   54, 5, { P, M, P, M, M },       { +1, +1, -1, +1, -1 },         { 0 } },
-    {  360,  175, 4, { O, M, M, M },          { +1, +1, -1, +1 },             { 0 } },
+    // (03/11) Los Mousers salen SOLO del hueco del piso (hole71*): 5 en total,
+    // todos en esta oleada (antes 3 + 3 entrando por los bordes).
+    {  240,   54, 3, { P, P, M },             { +1, -1, 5 },                  { 0 } },
+    {  360,  175, 1, { O },                   { +1 },                         { 0 } },
     {  430,  247, 3, { O, O, P },             { +1, -1, +1 },                 { 0 } },
     {  545,  363, 6, { S, P, S, P, S, P },    { +1, -1, +1, +1, -1, +1 },     { 0 } },
     {  685,  502, 4, { P, S, O, P },          { +1, +1, -1, +1 },             { 0 } },
@@ -104,20 +106,71 @@ static s16 walkTopLow71(s16 fx) {
     return stageWalkTopAt(fx);
 }
 
-static bool special71(u8 type, s8 side, s16 x, s16 camX) {
-    if (type == SP_CAPSULE) return ffxCapsuleStart(x, CAP_BASE_Y, CAP_BEES);
-    if (type == SP_MOUSER) {
-        // Entra por el borde (en el arcade salen caminando de los costados).
-        s16 mx = (s16)((side > 0) ? camX + SCREEN_W - 20 : camX + 20);
-        s16 top = walkTopLow71(mx);
-        s16 land = (s16)(top + 8 + (s16)(random() % (u16)(200 - top - 8)));
-        return baxterRatSpawnAt(&sewer_mouser, &sewer_mouser_boom, mx, land, 0);
+// (03/11) HUECO DE LOS MOUSERS. Captura del arcade: un hueco negro (19x11) en el
+// piso, al fondo, a la izquierda de la caja (centro x 213, y 81 del fondo; la
+// camara de la captura se midio contra el fondo, +-5 px). Se abre cuando
+// arranca la oleada (3 poses) y suelta HL71_N Mousers de a uno, una sola vez;
+// no entra ninguno por otro lado. Caen desde la boca a una lane del piso.
+#define HL71_X        213
+#define HL71_Y         81
+#define HL71_GROW_T     8      // frames por pose al abrirse
+#define HL71_FIRST     12      // del hueco abierto al primer Mouser
+#define HL71_GAP       40      // entre un Mouser y el siguiente
+#define HL71_ALIVE      3      // a lo sumo estos vivos a la vez
+static Sprite* hl71Spr;
+static bool    hl71Used;       // ya se abrio: no vuelve a soltar
+static u8      hl71Left;       // Mousers que faltan
+static u8      hl71Frame;      // 0..2 abriendose
+static u16     hl71T;
+
+static void hole71Start(u8 count) {
+    if (hl71Used || !count) return;
+    hl71Used = TRUE; hl71Left = count; hl71Frame = 0; hl71T = 0;
+}
+
+static void hole71Update(s16 camX) {
+    if (!hl71Used) return;
+    if (!hl71Spr) {
+        if (!sprVramFits(factory_hole.maxNumTile)) return;
+        hl71Spr = SPR_addSprite(&factory_hole, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+        if (!hl71Spr) return;
+        SPR_setAutoAnimation(hl71Spr, FALSE);
+        SPR_setFrame(hl71Spr, 0);
+        SPR_setDepth(hl71Spr, SPR_MAX_DEPTH);          // detras de todos
     }
+    s16 sx = (s16)(HL71_X - 12 - camX);
+    if (sx < -30 || sx > SCREEN_W + 6) SPR_setVisibility(hl71Spr, HIDDEN);
+    else { SPR_setVisibility(hl71Spr, VISIBLE); SPR_setPosition(hl71Spr, sx, (s16)(HL71_Y - 8)); }
+    if (hl71Frame < 2) {                               // abriendose
+        if (++hl71T >= HL71_GROW_T) {
+            hl71T = 0; hl71Frame++;
+            SPR_setFrame(hl71Spr, hl71Frame);
+            if (hl71Frame == 2) hl71T = (u16)(HL71_GAP - HL71_FIRST);
+        }
+        return;
+    }
+    if (!hl71Left) return;
+    if (++hl71T < HL71_GAP) return;
+    if (baxterRatAliveCount() >= HL71_ALIVE) return;
+    s16 top = walkTopLow71(HL71_X);
+    s16 land = (s16)(top + 4 + (s16)(random() % 24));
+    if (land > 200) land = 200;
+    s16 x = (s16)(HL71_X - 6 + (s16)(random() % 12));
+    s16 fz = (s16)(land - (HL71_Y + 3));               // pies en la boca del hueco
+    if (fz < 0) fz = 0;
+    if (!baxterRatSpawnAt(&sewer_mouser, &sewer_mouser_boom, x, land, fz)) return;
+    hl71T = 0; hl71Left--;
+}
+
+static bool special71(u8 type, s8 side, s16 x, s16 camX) {
+    (void)camX;
+    if (type == SP_CAPSULE) return ffxCapsuleStart(x, CAP_BASE_Y, CAP_BEES);
+    if (type == SP_MOUSER) { hole71Start((u8)side); return TRUE; }
     return TRUE;
 }
 
 static u16 specialAlive71(void) {
-    return (u16)(baxterRatAliveCount() + ffxAlive());
+    return (u16)(baxterRatAliveCount() + ffxAlive() + ((hl71Used && hl71Left) ? 1 : 0));
 }
 
 // ---------------------------------------------------------------------------
@@ -507,6 +560,7 @@ static void bossStart71(s16 camX, s16 levelW) {
 // ---------------------------------------------------------------------------
 static void levelInit71(void) {
     vanRoof = NULL; vanBumper = NULL;            // (30/10) los sprites los libera clearScene
+    hl71Spr = NULL; hl71Used = FALSE; hl71Left = 0;   // (03/11) hueco de los Mousers
     vanUpdate71(0);                              // ya estan durante la intro
     splinterInit71();
     ffxInit();
@@ -521,6 +575,7 @@ static void levelUpdate71(Player** pls, u8 nPl, s16 camX) {
     ffxLasersUpdate(pls, nPl, camX);
     ffxUpdate(pls, nPl, camX, 96, 208);
     baxterRatSetArena(camX, (s16)(camX + SCREEN_W), LVL71_TOP_MIN, 216);
+    hole71Update(camX);                          // (03/11)
     baxterRatUpdateAll(pls, nPl, camX, walkTopLow71);
     baxterRatPlayerHits(pls, nPl);
     thPillarsUpdate(pls, nPl, camX, 0);
@@ -532,6 +587,7 @@ static void levelRelease71(void) {
     splinterRelease71();
     ffxRelease();
     baxterRatReleaseAll();
+    if (hl71Spr) { SPR_releaseSprite(hl71Spr); hl71Spr = NULL; }   // (03/11)
     thRelease();
     pizzaRelease71();
 }

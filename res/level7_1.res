@@ -62,4 +62,7 @@ SPRITE van_bumper "images/lvl_7_factory/van_bumper_gen.png" 8 8 FAST 0
 
 // (03/11) Las DOS cajas de pizza de la pelea con Granitor (cuadros de 40x48: 0 cerrada, 1-2 abriendo, 3 con
 // "ENERGY"), con los grises/amarillo de la paleta del fondo (PAL0). tools/gen_factory_pizza.py (desde fw_pizza.png).
+// (03/11) Hueco del piso de donde salen los Mousers (tools/gen_factory_hole.py):
+// 3 poses (se abre), negro de la paleta del blanco (PAL3).
+SPRITE factory_hole "images/lvl_7_factory/factory_hole.png" 3 2 FAST 0
 SPRITE factory_pizza "images/lvl_7_factory/factory_pizza.png" 5 6 FAST 0
