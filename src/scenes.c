@@ -5615,15 +5615,15 @@ SceneId showScene12() {
                 if (bossFlashTick == 0) {
                     bossFlashTick = interval;
                     bossFlashOn ^= 1;
-                    PAL_setPalette(PAL3, bossFlashOn ? flashPal : bossPal, DMA);
+                    PAL_setPalette(PAL3, bossFlashOn ? flashPal : bossPal, DMA_QUEUE);
                 }
             } else if (bossFlashOn) {
                 bossFlashOn = 0;
-                PAL_setPalette(PAL3, bossPal, DMA);
+                PAL_setPalette(PAL3, bossPal, DMA_QUEUE);
             }
         } else if (bossFlashOn) {
             bossFlashOn = 0;
-            PAL_setPalette(PAL3, bossPal, DMA);
+            PAL_setPalette(PAL3, bossPal, DMA_QUEUE);
         }
 
         // 6. Colisiones: ataque del jugador → enemigos.

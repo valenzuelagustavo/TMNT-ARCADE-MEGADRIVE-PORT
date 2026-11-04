@@ -226,12 +226,12 @@ SceneId showKonamiIntro(void) {
     u16 txtShift = KL_TXT_SHIFT0;
     while (!skip) {
         klCyclePal(pal, klPalTopColor, klCycTop, klBaseTop, KL_TOP_MOVE, KL_TOP_CYCLE, (u16)topShift);
-        PAL_setColors(16, pal, 16, DMA);
+        PAL_setColors(16, pal, 16, DMA_QUEUE_COPY);   // (03/11) por la cola: un DMA a CRAM en pleno cuadro deja puntitos
         klCyclePal(pal, klPalBotColor, klCycBot, klBaseBot, KL_BOT_MOVE, KL_BOT_CYCLE, (u16)botShift);
-        PAL_setColors(32, pal, 16, DMA);
+        PAL_setColors(32, pal, 16, DMA_QUEUE_COPY);
         if (txtLeft >= 0) {
             klCyclePal(pal, klPalTxtColor, klCycTxt, klBaseTxt, KL_TXT_MOVE, KL_TXT_CYCLE, txtShift);
-            PAL_setColors(0, pal, 16, DMA);
+            PAL_setColors(0, pal, 16, DMA_QUEUE_COPY);
         }
         SYS_doVBlankProcess();
         skip = klSkip();
@@ -254,7 +254,10 @@ SceneId showKonamiIntro(void) {
 
     // --- 4. El fondo de negro a gris claro ---
     for (u16 lv = 1; lv <= KL_BG_MAX && !skip; lv++) {
-        PAL_setColor(63, (u16)((lv << 9) | (lv << 5) | (lv << 1)));
+        {   // (03/11) por la cola (PAL_setColor escribe CRAM a mano, en pleno cuadro)
+            u16 bgc = (u16)((lv << 9) | (lv << 5) | (lv << 1));
+            PAL_setColors(63, &bgc, 1, DMA_QUEUE_COPY);
+        }
         for (u16 t = 0; t < KL_T_BG_STEP && !skip; t++) {
             SYS_doVBlankProcess();
             skip = klSkip();

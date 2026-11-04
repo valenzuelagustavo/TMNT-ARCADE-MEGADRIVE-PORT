@@ -126,7 +126,7 @@ static void bebopFlashApply(Bebop* b) {
     if (line) {
         if (b->sprite) SPR_setPalette(b->sprite, b->flashOn ? line : PAL3);
     } else {
-        PAL_setPalette(PAL3, b->flashOn ? bebopFlashPal : bebopPal, DMA);
+        PAL_setPalette(PAL3, b->flashOn ? bebopFlashPal : bebopPal, DMA_QUEUE);
     }
 }
 

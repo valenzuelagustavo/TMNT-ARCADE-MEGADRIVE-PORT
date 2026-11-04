@@ -526,7 +526,7 @@ bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
         if (k->hp <= 0) {
             k->hp = 0;
             enter(k, KRANG_DEATH);
-            PAL_setPalette(PAL2, krangPal, DMA);
+            PAL_setPalette(PAL2, krangPal, DMA_QUEUE);
             XGM2_stop();               // el tema se corta con el ultimo golpe
             XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
             if (killer) *killer = (s8)i;
@@ -768,7 +768,7 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
 
     // Parpadeo de vida baja (PAL2 es solo suya mientras pelea).
     if (k->state != KRANG_DEATH && bossFlashStep(&k->flashLow, k->hp, diffBossHp(KRANG_HP)))
-        PAL_setPalette(PAL2, k->flashLow.on ? krangPalBurn : krangPal, DMA);
+        PAL_setPalette(PAL2, k->flashLow.on ? krangPalBurn : krangPal, DMA_QUEUE);
 
     x = kclamp((s16)(k->xq >> 2), k->arenaL, k->arenaR);
     k->xq = (s16)(x * 4);

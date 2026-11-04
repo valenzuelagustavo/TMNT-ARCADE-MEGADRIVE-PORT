@@ -604,7 +604,7 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
 
     // Parpadeo de vida baja (PAL3 es solo suya y de sus bombas).
     if (g->state != TRAAG_DEATH && bossFlashStep(&g->flashLow, g->hp, diffBossHp(TRAAG_HP)))
-        PAL_setPalette(PAL3, g->flashLow.on ? traagPalBurn : traagPal, DMA);
+        PAL_setPalette(PAL3, g->flashLow.on ? traagPalBurn : traagPal, DMA_QUEUE);
 
     // Arena y lane (con la pared del nivel).
     x = gclamp((s16)(g->xq >> 2), g->arenaLeft, g->arenaRight);

@@ -586,7 +586,7 @@ void toraUpdate(Tora* t, Player** pls, u8 nPl, s16 camX) {
     }
 
     if (t->state != TORA_DEATH && bossFlashStep(&t->flashLow, t->hp, diffBossHp(TORA_HP)))
-        PAL_setPalette(PAL3, t->flashLow.on ? toraPalBurn : toraPal, DMA);
+        PAL_setPalette(PAL3, t->flashLow.on ? toraPalBurn : toraPal, DMA_QUEUE);
 
     if (t->state != TORA_ENTER) {
         x = tclamp((s16)(t->xq >> 2), t->arenaLeft, t->arenaRight);
