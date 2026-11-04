@@ -1274,7 +1274,8 @@ void hudPlayerUpdate(HudPlayer* h) {
 // (music_continue, 35 s, sin loop) y la cuenta dura lo mismo para que suene
 // entero: 34..0 a un digito por segundo (el 0 tambien dura 1 s) = 35 s. Si se
 // cambia el vgm, ajustar esto (segundos del vgm - 1).
-#define CONT_SOLO_START_SECONDS 34
+// (03/11) Arranca en 15: el vgm ya no tiene que sonar entero (se corta con la cuenta).
+#define CONT_SOLO_START_SECONDS 15
 // El texto del continue se dibuja CENTRADO en el hueco entre los dos marcos
 // del HUD (pantalla de 40 columnas; los marcos ocupan 5..13 y 26..34, el
 // centro queda ~20): "CONTINUE?" (9 chars) + el dígito de la cuenta van
