@@ -236,7 +236,7 @@ typedef enum {
 // PLAYER_RAPH_KICK_TICKS; mientras rueda avanza PLAYER_RAPH_SPIN_VX px por
 // frame hacia donde mira (frena contra los limites del nivel, como caminar).
 // (03/11) Mas rapido: giro 4 -> 3 ticks, patada 14 -> 10, avance 3 -> 4 px.
-// Durante todo el especial (este y B+C) Raph no recibe daño (playerCanBeHit).
+// Durante este giro Raph no recibe daño (playerCanBeHit); el sai (B+C) queda como estaba.
 #define PLAYER_RAPH_SPIN_TICKS    3
 #define PLAYER_RAPH_KICK_TICKS   10
 #define PLAYER_RAPH_SPIN_VX       4
