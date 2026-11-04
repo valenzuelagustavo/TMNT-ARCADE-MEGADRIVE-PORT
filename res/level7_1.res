@@ -59,3 +59,7 @@ SPRITE factory_laser    "images/lvl_7_factory/factory_laser_gen.png"    1 4 FAST
 // los colores de las tortugas (PAL1). Ver vanInit71 en level7_1.c.
 SPRITE van_roof   "images/lvl_7_factory/van_roof_gen.png"   8 4 FAST 0
 SPRITE van_bumper "images/lvl_7_factory/van_bumper_gen.png" 8 8 FAST 0
+
+// (03/11) Las DOS cajas de pizza de la pelea con Granitor (cuadros de 40x48: 0 cerrada, 1-2 abriendo, 3 con
+// "ENERGY"), con los grises/amarillo de la paleta del fondo (PAL0). tools/gen_factory_pizza.py (desde fw_pizza.png).
+SPRITE factory_pizza "images/lvl_7_factory/factory_pizza.png" 5 6 FAST 0

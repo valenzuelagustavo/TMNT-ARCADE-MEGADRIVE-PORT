@@ -44,7 +44,7 @@
 //   985   2 amarillos (boomerang) + 2 morados
 //   1208  5 morados                    1247 la CAPSULA del taladro: 4 abejas
 //   1363  3 amarillos + 4 blancos del monociclo (aca: los del cuchillo)
-//   1536  2 columnas con laser (techno_hazards) y la pizza (sin arte)
+//   1536  2 columnas con laser (techno_hazards) (la pizza: ver las 2 cajas de la pelea, PZ71_*)
 //   1806  Granitor cae del techo
 #define P ENEMY_TYPE_FOOT_SOLDIER
 #define O ENEMY_TYPE_FOOT_SOLDIER_ORANGE
@@ -301,6 +301,84 @@ static void splinterRelease71(void) {
 }
 
 // ---------------------------------------------------------------------------
+// (03/11) LAS DOS CAJAS DE PIZZA de la pelea con Granitor
+// ---------------------------------------------------------------------------
+// En el arcade hay dos cajas tiradas al costado izquierdo de la sala, contra
+// la rampa (captura medida: arcade x 0..287 = mundo 1737..2024, es decir la
+// pantalla del port va 1704..2024). Aparecen cuando arranca el jefe y quedan
+// hasta que una tortuga las toca: le recupera toda la vida, la caja se abre
+// con "ENERGY" y desaparece (mismo esquema que la del garage 4-1; sprite
+// factory_pizza en PAL0, la del fondo).
+#define PZ71_N            2
+#define PZ71_FEET_DY     46    // la caja apoya en la fila 46 de la celda de 40x48
+#define PZ71_BOX_X0       4    // la caja dentro de la celda
+#define PZ71_BOX_X1      35
+#define PZ71_PICK_DX     14
+#define PZ71_PICK_DY     14
+#define PZ71_OPEN_TICKS   8
+#define PZ71_SHOW_TICKS  68
+static const s16 pz71X[PZ71_N]    = { 1748, 1765 };   // celda (mundo)
+static const s16 pz71Feet[PZ71_N] = {  116,  140 };   // pies de la caja (mundo)
+enum { PZ_OFF = 0, PZ_WAIT, PZ_OPEN, PZ_DONE };
+static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
+static u8      pz71St[PZ71_N];
+static u16     pz71T[PZ71_N];
+static Sprite* pz71Spr[PZ71_N];
+static bool    pz71On;
+
+static void pizzaInit71(void) {
+    pz71On = FALSE;
+    for (u8 i = 0; i < PZ71_N; i++) { pz71St[i] = PZ_OFF; pz71T[i] = 0; pz71Spr[i] = NULL; }
+}
+
+static void pizzaRelease71(void) {
+    for (u8 i = 0; i < PZ71_N; i++) {
+        if (pz71Spr[i]) { SPR_releaseSprite(pz71Spr[i]); pz71Spr[i] = NULL; }
+    }
+}
+
+static void pizzaUpdate71(Player** pls, u8 nPl, s16 camX) {
+    if (!pz71On) return;
+    for (u8 i = 0; i < PZ71_N; i++) {
+        if (pz71St[i] == PZ_DONE) continue;
+        if (pz71St[i] == PZ_OFF) {
+            if (!sprVramFits(factory_pizza.maxNumTile)) continue;   // se reintenta
+            pz71Spr[i] = SPR_addSprite(&factory_pizza, 0, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+            if (!pz71Spr[i]) continue;
+            SPR_setAutoAnimation(pz71Spr[i], FALSE);
+            pz71St[i] = PZ_WAIT;
+        }
+        if (pz71St[i] == PZ_WAIT) {
+            for (u8 k = 0; k < nPl; k++) {
+                Player* p = pls[k];
+                if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+                s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
+                if (fx < pz71X[i] + PZ71_BOX_X0 - PZ71_PICK_DX || fx > pz71X[i] + PZ71_BOX_X1 + PZ71_PICK_DX) continue;
+                if (a16((s16)(p->y - pz71Feet[i])) > PZ71_PICK_DY) continue;
+                p->health = PLAYER_MAX_HEALTH;            // toda la vida
+                XGM2_playPCMEx(get_pizza_sfx, sizeof(get_pizza_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                pz71St[i] = PZ_OPEN; pz71T[i] = 0;
+                break;
+            }
+        } else if (pz71St[i] == PZ_OPEN) {
+            if (++pz71T[i] >= 2 * PZ71_OPEN_TICKS + PZ71_SHOW_TICKS) {
+                SPR_releaseSprite(pz71Spr[i]); pz71Spr[i] = NULL;
+                pz71St[i] = PZ_DONE;
+                continue;
+            }
+        }
+        if (pz71Spr[i]) {
+            s16 f = 0;
+            if (pz71St[i] == PZ_OPEN)
+                f = (pz71T[i] < PZ71_OPEN_TICKS) ? 1 : (pz71T[i] < 2 * PZ71_OPEN_TICKS) ? 2 : 3;
+            SPR_setAnimAndFrame(pz71Spr[i], 0, f);
+            SPR_setPosition(pz71Spr[i], (s16)(pz71X[i] - camX), (s16)(pz71Feet[i] - PZ71_FEET_DY - stageCamY));
+            SPR_setDepth(pz71Spr[i], (s16)(-pz71Feet[i]));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Jefe: Granitor y sus llamas
 // ---------------------------------------------------------------------------
 static Granitor granitor;
@@ -315,6 +393,7 @@ static void bossStart71(s16 camX, s16 levelW) {
     // GRAN_DROP_DX = la x 200 de pantalla).
     granitorSpawn(&granitor, (s16)(camX + 24), (s16)(camX + SCREEN_W - 24),
                   LVL71_TOP_MIN, 216, walkTopLow71);
+    pz71On = TRUE;                               // (03/11) las dos cajas de pizza
 }
 
 // ---------------------------------------------------------------------------
@@ -328,6 +407,7 @@ static void levelInit71(void) {
     ffxInit();
     baxterRatInitAll();
     thInit(stageExtraVram(), pillars71, 2, 78);   // 78: sin camara vertical
+    pizzaInit71();
 }
 
 static void levelUpdate71(Player** pls, u8 nPl, s16 camX) {
@@ -339,6 +419,7 @@ static void levelUpdate71(Player** pls, u8 nPl, s16 camX) {
     baxterRatUpdateAll(pls, nPl, camX, walkTopLow71);
     baxterRatPlayerHits(pls, nPl);
     thPillarsUpdate(pls, nPl, camX, 0);
+    pizzaUpdate71(pls, nPl, camX);               // (03/11) ya activas con el jefe
 }
 
 static void levelRelease71(void) {
@@ -347,6 +428,7 @@ static void levelRelease71(void) {
     ffxRelease();
     baxterRatReleaseAll();
     thRelease();
+    pizzaRelease71();
 }
 
 static bool bossUpdate71(Player** pls, u8 nPl, s16 camX) {
