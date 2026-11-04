@@ -5982,9 +5982,14 @@ SceneId showEnding() {
         SYS_doVBlankProcess();
     }
 
-    // Mantener ~3 segundos (START adelanta). La risa de Shredder NO suena al
-    // entrar a la escena: arranca ~1.5s después de verse la imagen.
-    u16 timer      = (IS_PAL_SYSTEM ? 50 : 60) * 3;
+    // (03/11) La escena dura lo que el vgm (music_ending, "April is Kidnapped"):
+    // se sale cuando el tema termina (corte de MUSIC_ENDING_LEN mas abajo) o con
+    // START. Tope de seguridad de 12 s; si la musica ya no suena al entrar, se
+    // queda ~3 s como antes. La risa de Shredder arranca ~0,5 s despues de verse
+    // la imagen.
+    const u16 fpsEnd = IS_PAL_SYSTEM ? 50 : 60;
+    bool musicOn   = XGM2_isPlaying();
+    u16 timer      = (u16)(fpsEnd * (musicOn ? 12 : 3));
     u16 laughDelay = 30;   // ~0.5s después de verse la imagen (reducido 1s)
     bool laughed   = FALSE;
     u16  fireTick  = 0, fireStep = 0;
@@ -6007,6 +6012,7 @@ SceneId showEnding() {
         // showScene12 sumen más que la duración del tema.
         if (XGM2_isPlaying() && XGM2_getElapsed() >= MUSIC_ENDING_LEN)
             XGM2_stop();
+        if (musicOn && !XGM2_isPlaying()) break;     // (03/11) termino el vgm
         if (JOY_readJoypad(JOY_1) & BUTTON_START) break;
         SPR_update();
         SYS_doVBlankProcess();
