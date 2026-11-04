@@ -870,8 +870,20 @@ SceneId showScene81() {
                                     TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
             if (doorSpr) SPR_setDepth(doorSpr, SPR_MAX_DEPTH);   // detras de todos
         }
-        if (doorSpr)
-            SPR_setPosition(doorSpr, (s16)(L8_DOOR_X - cameraX), (s16)(L8_DOOR_Y - cameraY));
+        // (03/11) BUG: el sprite se crea con la camara en 4000, cuando la puerta
+        // todavia esta a 580 px de la pantalla; la X de un sprite del VDP es de
+        // 9 bits, asi que pasados ~464 px "da la vuelta" y aparecia un fantasma
+        // de la puerta en la esquina izquierda hasta que la camara la alcanzaba.
+        // Solo se muestra cuando de verdad entra en pantalla.
+        if (doorSpr) {
+            s16 dx = (s16)(L8_DOOR_X - cameraX);
+            if (dx >= SCREEN_W || dx <= -48) {
+                SPR_setVisibility(doorSpr, HIDDEN);
+            } else {
+                SPR_setVisibility(doorSpr, VISIBLE);
+                SPR_setPosition(doorSpr, dx, (s16)(L8_DOOR_Y - cameraY));
+            }
+        }
 
         // --- Jefe: Traag -------------------------------------------------------
         if (!bossStarted && phase == PH_BOTTOM && botFired && botIdx == BOT_WAVES - 1 &&
@@ -904,8 +916,13 @@ SceneId showScene81() {
                 SPR_releaseSprite(doorFly);
                 doorFly = NULL;
             } else {
-                SPR_setPosition(doorFly, (s16)(doorFlyX - cameraX),
-                                (s16)(L8_DOORFLY_Y - cameraY));
+                s16 fx = (s16)(doorFlyX - cameraX);       // (03/11) mismo cuidado que doorSpr
+                if (fx >= SCREEN_W) {
+                    SPR_setVisibility(doorFly, HIDDEN);
+                } else {
+                    SPR_setVisibility(doorFly, VISIBLE);
+                    SPR_setPosition(doorFly, fx, (s16)(L8_DOORFLY_Y - cameraY));
+                }
             }
         }
         if (bossStarted) {
