@@ -12,6 +12,10 @@ Uso:  python tools/mapper/check_edition.py full|lite
 Sale con codigo 1 si la cabecera no coincide con la edicion pedida o si LITE pasa de 4 MB.
 Si todo esta bien copia out/rom.bin a out/tmnt_megadrive_port_<version>_<edicion>.bin
 (la version sale de GAME_VERSION en src/scenes.c). Esa copia es la que se publica.
+
+(04/11) La copia FULL sale rellena con 0xFF hasta 5 MB (0x500000): el Everdrive MD v2.6
+solo activa el bank switching con ROMs de mas de 4 MB, y los testers que la rellenaban a
+mano la corrompian. Los bytes de relleno nunca se leen; out/rom.bin queda tal cual.
 """
 import os
 import re
@@ -22,6 +26,7 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 ROM = os.path.join(ROOT, 'out', 'rom.bin')
 LIMIT_4MB = 0x400000
+FULL_PAD_SIZE = 0x500000      # (04/11) tamano publicado de FULL (Everdrive MD v2.6)
 EXPECT = {
     'full': ('SEGA SSF', 0x7FFFFF),
     'lite': ('SEGA MEGA DRIVE', 0x3FFFFF),
@@ -60,7 +65,21 @@ def main():
         print('(si los .o de out/ son de la otra edicion: hacer "clean"; los scripts ya lo hacen)')
         return 1
     dst = os.path.join(ROOT, 'out', 'tmnt_megadrive_port_%s_%s.bin' % (game_version(), ed))
-    shutil.copyfile(ROM, dst)
+    if ed == 'full':
+        if len(d) > FULL_PAD_SIZE:
+            print('ERROR: FULL pasa de 5 MB (%d KB): no se puede rellenar' % (len(d) // 1024))
+            return 1
+        out = d + b'\xff' * (FULL_PAD_SIZE - len(d))
+        with open(dst, 'wb') as f:
+            f.write(out)
+        # Relectura: que el archivo escrito mida 5 MB y empiece igual que la ROM.
+        chk = open(dst, 'rb').read()
+        if len(chk) != FULL_PAD_SIZE or chk[:len(d)] != d:
+            print('ERROR: el archivo rellenado no coincide con la ROM')
+            return 1
+        print('FULL: %d KB de ROM + relleno 0xFF hasta %d KB' % (len(d) // 1024, FULL_PAD_SIZE // 1024))
+    else:
+        shutil.copyfile(ROM, dst)
     print('OK -> %s' % os.path.relpath(dst, ROOT))
     return 0
 

@@ -86,6 +86,15 @@ void contBigForget(void) {
 
 static bool goShown;
 
+// (04/11) Buffers de paleta ESTATICOS, no en el stack. El stack de SGDK es de
+// 2,5 KB (STACK_SIZE 0xA00) y el cartel se llama desde adentro de los niveles
+// (2-2, 4-2...), cuyas funciones ya llevan ~1,7 KB: con base[64] + buf[64]
+// (256 bytes) mas las llamadas de abajo (SPR_update, PAL_*) el stack pisaba el
+// final del heap, corrompia el bloque centinela y el MEM_pack del siguiente
+// SPR_initEx (iniciales/tabla) giraba para siempre: pantalla negra sin sonido.
+static u16 goBase[64];
+static u16 goBuf[64];
+
 bool gameOverTakeShown(void) {
     bool s = goShown;
     goShown = FALSE;
@@ -155,10 +164,9 @@ static void goRunSign(Sprite* sign, u16 fps) {
     if (sign) {
         const u16 n = (u16)(fps * GO_FADE_OUT_T10 / 10);
         for (u16 i = 1; i <= n; i++) {
-            u16 buf[15];
             for (u16 c = 0; c < 15; c++)
-                buf[c] = goScale(goPalFrames[pf][c], (u16)(64 - 64 * i / n));
-            PAL_setColors(GO_PAL_LINE * 16 + 1, buf, 15, CPU);
+                goBuf[c] = goScale(goPalFrames[pf][c], (u16)(64 - 64 * i / n));
+            PAL_setColors(GO_PAL_LINE * 16 + 1, goBuf, 15, CPU);
             SPR_update();
             SYS_doVBlankProcess();
         }
@@ -188,18 +196,16 @@ void gameOverPlayInLevel(void) {
     const u16 fps = (u16)(IS_PAL_SYSTEM ? 50 : 60);
 
     PAL_interruptFade();             // por si quedo un fade asincrono
-    u16 base[64];
-    PAL_getColors(0, base, 64);
+    PAL_getColors(0, goBase, 64);
 
     Sprite* sign = goSignCreate();   // oculto; NULL si no hay VRAM de sprites
     goPlayJingle();
 
     const u16 n = (u16)(fps * GO_FADE_IN_T10 / 10);
     for (u16 i = 1; i <= n; i++) {
-        u16 buf[64];
         const u16 k = (u16)(64 - 64 * i / n);
-        for (u16 c = 0; c < 64; c++) buf[c] = goScale(base[c], k);
-        PAL_setColors(0, buf, 64, CPU);
+        for (u16 c = 0; c < 64; c++) goBuf[c] = goScale(goBase[c], k);
+        PAL_setColors(0, goBuf, 64, CPU);
         SPR_update();
         SYS_doVBlankProcess();
     }
