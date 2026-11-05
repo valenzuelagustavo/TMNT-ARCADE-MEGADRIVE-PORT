@@ -1295,6 +1295,7 @@ void hudPlayerUpdate(HudPlayer* h) {
 // plano del nivel no se toca). contSolo lo fija continuePoll antes de dibujar;
 // si no hay VRAM de sprites se cae al texto del HUD.
 static bool contSolo;
+static u16  contBigFail;      // (04/11) cuadros seguidos sin poder dibujar la cuenta grande
 
 // (02/11) Tema del CONTINUE: suena mientras la cuenta va grande en el centro (un
 // solo jugador) y, al terminar (START, o el compañero vuelve), se reanuda el
@@ -1316,10 +1317,20 @@ static void contMusic(bool on) {
 static void contDrawText(HudPlayer* h, s8 seconds) {
     (void)h;
     VDP_clearText(CONT_MSG_COL, HUD_SCORE_ROW, CONT_MSG_TOTAL_W);
-    if (seconds < 0) { contBigHide(); contMusic(FALSE); return; }
-    if (contSolo && contBigShow(seconds)) { contMusic(TRUE); return; }
+    if (seconds < 0) { contBigHide(); contMusic(FALSE); contBigFail = 0; return; }
+    if (contSolo) {
+        // (04/11) Un solo jugador: SOLO la cuenta grande, nunca la chica del
+        // HUD. Si no hay VRAM de sprites todavia (nivel lleno), no se dibuja
+        // nada y continuePoll reintenta cada cuadro (contBigShow desfragmenta
+        // la VRAM). Recien despues de ~3 s sin lograrlo cae al texto del HUD.
+        contMusic(TRUE);
+        if (contBigShow(seconds)) { contBigFail = 0; return; }
+        if (contBigFail < 180) { contBigFail++; return; }
+    } else {
+        contBigFail = 0;
+    }
     contBigHide();
-    contMusic(FALSE);
+    if (!contSolo) contMusic(FALSE);
     VDP_drawText("CONTINUE?", CONT_MSG_COL, HUD_SCORE_ROW);
     // (02/11) hasta 2 digitos: la cuenta del continue grande arranca en 34 y
     // puede pasar al HUD si el companero vuelve a entrar.
@@ -1478,6 +1489,8 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
             c->big = solo;
             contDrawText(h, (s8)c->seconds);
         }
+        // (04/11) La cuenta grande todavia no se pudo dibujar: reintentar cada cuadro.
+        if (solo && c->big && !contBigShown()) contDrawText(h, (s8)c->seconds);
         c->tick++;
         if (c->tick >= fps) {
             c->tick = 0;
@@ -1556,9 +1569,19 @@ bool continueStepAll(ContPlayer* conts, Player** pls, HudPlayer* huds,
     for (u8 k = 0; k < nPl; k++) {
         // (02/11) "Solo": ningun otro jugador sigue en la partida (todos los
         // demas estan fuera). Entonces la cuenta va grande, en el centro.
+        // (04/11) El otro cuenta como "fuera" tambien si todavia no paso por
+        // continuePoll (state NONE) pero ya esta fuera de juego sin cuenta
+        // (sin continues, o venia fuera del nivel anterior: el slot del P2
+        // que nunca entro). Antes, el primer cuadro con el P2 aun en NONE
+        // dibujaba la cuenta chica del HUD y recien despues pasaba a la grande.
         bool solo = TRUE;
-        for (u8 j = 0; j < nPl; j++)
-            if (j != k && conts[j].state != CONT_OUT) solo = FALSE;
+        for (u8 j = 0; j < nPl; j++) {
+            if (j == k) continue;
+            const bool out = conts[j].state == CONT_OUT ||
+                (conts[j].state == CONT_NONE && isPlayerGameOver(pls[j]) &&
+                 (continuesLeft == 0 || pls[j]->outCarried));
+            if (!out) solo = FALSE;
+        }
         if (!continuePoll(&conts[k], pls[k], &huds[k], contFrameSpr(k), k,
                           playerJoy(k), contCharSel(k),
                           contOtherChar(k, nPl), fps, solo))

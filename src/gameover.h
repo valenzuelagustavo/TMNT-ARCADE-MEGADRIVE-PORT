@@ -23,6 +23,8 @@ void gameOverScreen(void);
 // el llamador cae al texto del HUD.
 bool contBigShow(s8 seconds);
 void contBigHide(void);
+// TRUE si el rotulo y el digito grandes estan puestos.
+bool contBigShown(void);
 // SPR_reset/SPR_end ya los liberaron: solo se olvidan los punteros.
 void contBigForget(void);
 

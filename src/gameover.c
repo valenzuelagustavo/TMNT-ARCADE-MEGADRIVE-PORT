@@ -5,6 +5,7 @@
 #include "gameover_res.h"
 #include "gameover_pal.h"      // goPalFrames: las 5 paletas del cartel
 #include "audio.h"             // music_gameover
+#include "enemy.h"             // (04/11) sprVramFits: hace lugar en la VRAM de sprites
 
 // ===========================================================================
 // CONTINUE grande
@@ -20,6 +21,10 @@ static Sprite* cbLabel;
 static Sprite* cbDig[2];             // [0] decenas (solo si >= 10), [1] unidades
 
 static Sprite* cbAdd(const SpriteDefinition* def, s16 x, s16 y) {
+    // (04/11) Si la VRAM esta fragmentada, sprVramFits la desfragmenta (si el
+    // total alcanza): antes, en niveles llenos de sprites el cartel grande no
+    // entraba y salia la cuenta chica del HUD hasta que se liberaba lugar.
+    if (!sprVramFits(def->maxNumTile)) return NULL;
     Sprite* s = SPR_addSprite(def, x, y, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (s) SPR_setDepth(s, SPR_MIN_DEPTH);   // (02/11) por encima de TODOS los sprites
     return s;
@@ -53,6 +58,10 @@ bool contBigShow(s8 seconds) {
         cbDig[0] = NULL;
     }
     return TRUE;
+}
+
+bool contBigShown(void) {
+    return cbLabel && cbDig[1];
 }
 
 void contBigHide(void) {
@@ -110,6 +119,7 @@ static u16 goScale(u16 c, u16 k) {
 }
 
 static Sprite* goSignCreate(void) {
+    if (!sprVramFits(gameover_sign.maxNumTile)) return NULL;   // (04/11) ver cbAdd
     Sprite* s = SPR_addSprite(&gameover_sign, -GO_SIGN_W, -GO_SIGN_H,
                               TILE_ATTR(GO_PAL_LINE, TRUE, FALSE, FALSE));
     if (s) SPR_setVisibility(s, HIDDEN);
