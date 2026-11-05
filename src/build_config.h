@@ -39,4 +39,11 @@
 #define TMNT_SH_TEST 0
 #endif
 
+// (04/11) Fuego de primer plano del 1-1: 1 = TRASLUCIDO por tramado (res/sprites/
+// fire_strip_dither.png, tools/gen_fire_dither.py), 0 = el macizo de siempre
+// (fire_strip_new.png). Los dos estan en la ROM: cambiar este numero y recompilar.
+#ifndef FIRE_DITHER
+#define FIRE_DITHER 1
+#endif
+
 #endif // BUILD_CONFIG_H

@@ -648,6 +648,13 @@ static void bgUpdate(s16 cameraX) {
 #define SMOKE_SCROLL_NUM     1
 #define SMOKE_SCROLL_DEN     2
 
+// (04/11) Que fuego se usa (ver FIRE_DITHER en build_config.h).
+#if FIRE_DITHER
+  #define FIRE_TILESET  fire_tiles_dither
+#else
+  #define FIRE_TILESET  fire_tiles
+#endif
+
 static u16 fireVramInd;  // Primer tile de VRAM de la celda del fuego
 static u16 fireFrame;    // Frame de animación actual (0..7)
 static u16 fireTimer;    // Contador hasta el próximo paso
@@ -663,7 +670,7 @@ static void fireInit(u16 vramInd) {
     // La paleta PAL2 (fuego + foot soldiers) la carga levelFadeIn al final
     // del setup; acá solo se preparan tiles y tilemap.
     // Frame 0 a VRAM (64 tiles)
-    VDP_loadTileData(fire_tiles.tiles, vramInd, FIRE_CELL_TILES, DMA);
+    VDP_loadTileData(FIRE_TILESET.tiles, vramInd, FIRE_CELL_TILES, DMA);
 
     // Tilemap: la celda de 8x8 tiles repetida en las 64 columnas del plano.
     // fillTileMapRectInc incrementa el índice tile a tile en el mismo orden
@@ -695,7 +702,7 @@ static void fireUpdate(s16 cameraX) {
         // Pisar los MISMOS 64 tiles de VRAM con el frame siguiente. Cada tile
         // son 8 longwords → el frame N arranca en tiles + N*64*8. DMA_QUEUE:
         // la transferencia real (2KB) se hace en el próximo vblank.
-        VDP_loadTileData(fire_tiles.tiles + (fireFrame * FIRE_CELL_TILES * 8),
+        VDP_loadTileData(FIRE_TILESET.tiles + (fireFrame * FIRE_CELL_TILES * 8),
                          fireVramInd, FIRE_CELL_TILES, DMA_QUEUE);
     }
 

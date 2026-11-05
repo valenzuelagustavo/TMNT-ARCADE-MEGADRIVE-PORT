@@ -67,6 +67,10 @@ IMAGE bg_level1 "images/lvl_1_scene/Arcade---Teenage-Mutant-Ninja-Turtles---Back
 // ventana de 64 px que menos costura deja al repetirse y la pega abajo de la
 // celda. Los 7 colores del fuego son un subconjunto de la paleta de enemigos.
 TILESET fire_tiles "sprites/fire_strip_new.png" NONE NONE
+// (04/11) Variante TRASLUCIDA por tramado (tools/gen_fire_dither.py): mismo
+// fuego con pixeles transparentes en un patron Bayer, para ver a traves. Se
+// elige con FIRE_DITHER en build_config.h; la macisa de arriba sigue intacta.
+TILESET fire_tiles_dither "sprites/fire_strip_dither.png" NONE NONE
 
 // --- HUD: marcos de vidas / puntos / barra de vida (72x32 cada uno) ---
 // (09/10) Arte de la seleccion de personaje (tools/gen_hud_select.py desde
