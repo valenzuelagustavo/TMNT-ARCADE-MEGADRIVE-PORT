@@ -5,7 +5,6 @@
 
 extern const Image bg_level1;
 extern const TileSet fire_tiles;
-extern const TileSet fire_tiles_dither;
 extern const SpriteDefinition hud_1p;
 extern const SpriteDefinition hud_2p;
 extern const SpriteDefinition hud4_outline;
