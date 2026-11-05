@@ -6,7 +6,9 @@
 // Motor: stage_level.c, con el esquema de BANDAS del 3-1 (level_snow.c):
 //   BG_A  el FRENTE (todo el dojo; el vidrio de las 3 ventanas es transparente
 //         salvo las franjas del reflejo, que se mueven con la camara).
-//   BG_B  una banda con el SKYLINE de la ciudad, a 1/2 de la camara.
+//   BG_B  banda 0: el SKYLINE de la ciudad, a 1/2 de la camara.
+//         banda 1: las filas 0-3 del arte (canerias) a la camara: el HUD va en
+//         WINDOW y tapa BG_A ahi; sin esto quedaba una franja negra arriba.
 //   HUD   en WINDOW (filas 0-3).
 // tools/gen_level_dojo.py arma todo desde res/images/lvl_dojo/.
 // ===========================================================================
@@ -27,12 +29,15 @@ static const SbgRaw dojoBg = {
     NULL,
 };
 
-static const StageBand dojoBandList[1] = {
+static const StageBand dojoBandList[2] = {
     { LVLDOJO_SKY_ROW0, LVLDOJO_SKY_ROWS, LVLDOJO_SKY_W, LVLDOJO_SKY_NUM, LVLDOJO_SKY_DEN,
       (const u16*) bg_dojo_band0_map },
+    // Las filas del HUD (WINDOW tapa BG_A): las canerias del arte van en BG_B, con la camara
+    { LVLDOJO_TOP_ROW0, LVLDOJO_TOP_ROWS, LVLDOJO_TOP_W, LVLDOJO_TOP_NUM, LVLDOJO_TOP_DEN,
+      (const u16*) bg_dojo_band1_map },
 };
 static const StageBands dojoBands = {
-    (const u32*) bg_dojo_bands_tiles, LVLDOJO_BAND_TILES, 1, dojoBandList,
+    (const u32*) bg_dojo_bands_tiles, LVLDOJO_BAND_TILES, 2, dojoBandList,
     LVLDOJO_BAND_WORST + 8,         // cache: solo lo que se ve
 };
 

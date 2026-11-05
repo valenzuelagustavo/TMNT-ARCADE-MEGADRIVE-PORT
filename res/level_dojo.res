@@ -10,9 +10,10 @@
 //             ancho de stage_bg, streameado por columnas con el cache. El vidrio
 //             de las 3 ventanas es transparente (indice 0), salvo las franjas del
 //             reflejo, que quedan pintadas: dejan ver BG_B. PAL0.
-// bg_dojo_bands_tiles / bg_dojo_band0_map
+// bg_dojo_bands_tiles / bg_dojo_band0_map / bg_dojo_band1_map
 //             La BANDA de BG_B (StageBands en stage_level.h): el skyline de las
-//             ventanas (filas 5-12), a 1/2 de la camara.
+//             ventanas (filas 5-12), a 1/2 de la camara; band1: las filas 0-3 del
+//             arte (el HUD las tapa en BG_A), a la camara.
 // =============================================================================
 // NEAR: lectura directa de la ROM (ver tools/mapper/README.md)
 NEAR
@@ -22,3 +23,4 @@ BIN     bg_dojo_tiles  "images/lvl_dojo/bg_dojo_tiles.bin"       2 2 0 NONE
 BIN     bg_dojo_map    "images/lvl_dojo/bg_dojo_map.bin"         2 2 0 NONE
 BIN     bg_dojo_bands_tiles "images/lvl_dojo/bg_dojo_bands_tiles.bin" 2 2 0 NONE
 BIN     bg_dojo_band0_map   "images/lvl_dojo/bg_dojo_band0_map.bin"   2 2 0 NONE
+BIN     bg_dojo_band1_map   "images/lvl_dojo/bg_dojo_band1_map.bin"   2 2 0 NONE

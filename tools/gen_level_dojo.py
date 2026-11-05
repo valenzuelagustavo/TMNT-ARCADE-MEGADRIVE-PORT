@@ -53,6 +53,12 @@ SKY_PERIOD = 136                # largo de la tira (multiplo de 8) antes del pin
 # Banda de BG_B: filas de tile 5..12 (y 40..103 cubre el vidrio y.40..100)
 SKY_ROWS = (5, 13)
 SKY_NUM, SKY_DEN = 1, 2         # velocidad del skyline: la mitad de la camara
+# (04/11) Las filas 0-3 (y 0..31) son del HUD, que va en el plano WINDOW: ahi BG_A
+# no se ve (la ventana lo reemplaza) y, sin nada en BG_B, quedaba una franja
+# NEGRA arriba. Esas 4 filas del arte (las canerias) van en una segunda banda de
+# BG_B, a la velocidad de la camara (1/1), y se sacan del frente.
+TOP_ROWS = (0, 4)
+TOP_NUM, TOP_DEN = 1, 1
 
 WALK_Y_MIN, WALK_Y_MAX = 146, 216   # franja caminable (pies); el piso de madera arranca en 138
 
@@ -136,6 +142,8 @@ def main():
     for x in PANES:
         pane_area[PANE_Y:PANE_Y + PANE_H, x:x + PANE_W] = True
     assert not (holes & ~pane_area).any(), 'hay pixeles transparentes fuera del vidrio'
+    top = front[TOP_ROWS[0] * 8:TOP_ROWS[1] * 8].copy()   # las filas del HUD
+    front[TOP_ROWS[0] * 8:TOP_ROWS[1] * 8] = 0              # fuera del frente (WINDOW lo tapa)
     W = LEVEL_W
     assert W % 8 == 0
     cam_max = W - 320
@@ -166,22 +174,30 @@ def main():
         return ((320 + cam_max * num // den) // 8 + 2) * 8
     wb = band_w(SKY_NUM, SKY_DEN)
     band = np.hstack([band_unit] * (wb // P + 1))[:, :wb]
-    btiles, bmaps = tiles_and_maps([band])
+    wt = band_w(TOP_NUM, TOP_DEN)
+    topb = np.hstack([top] * (wt // top.shape[1] + 1))[:, :wt]
+    btiles, bmaps = tiles_and_maps([band, topb])
     assert len(btiles) <= BAND_MAX_TILES, 'banda: %d tiles' % len(btiles)
     m = bmaps[0]
     wc, rows = wb // 8, SKY_ROWS[1] - SKY_ROWS[0]
-    cols = [set(m[r * wc + c] & 0x1FFF for r in range(rows)) - {0} for c in range(wc)]
+    wtc, trows = wt // 8, TOP_ROWS[1] - TOP_ROWS[0]
+    bcols = []
+    for (num, den), mm, w, rr in (((SKY_NUM, SKY_DEN), bmaps[0], wc, rows),
+                                  ((TOP_NUM, TOP_DEN), bmaps[1], wtc, trows)):
+        bcols.append(([set(mm[r * w + c] & 0x1FFF for r in range(rr)) - {0} for c in range(w)], num, den, w))
     band_worst = 0
     for cx in range(0, cam_max + 1, 2):
-        l = (cx * SKY_NUM // SKY_DEN) >> 3
         seen = set()
-        for c in range(l, l + 42):
-            seen |= cols[c % wc]
+        for cols, num, den, w in bcols:
+            l = (cx * num // den) >> 3
+            for c in range(l, l + 42):
+                seen |= cols[c % w]
         band_worst = max(band_worst, len(seen))
-    assert band_worst + 8 <= BAND_MAX_SLOTS
+    assert band_worst + 8 <= BAND_MAX_SLOTS, 'bandas: peor caso %d' % band_worst
     write_tiles(os.path.join(D, 'bg_dojo_bands_tiles.bin'), btiles)
-    with open(os.path.join(D, 'bg_dojo_band0_map.bin'), 'wb') as f:
-        f.write(struct.pack('>%dH' % len(m), *m))
+    for k, mm in enumerate(bmaps):
+        with open(os.path.join(D, 'bg_dojo_band%d_map.bin' % k), 'wb') as f:
+            f.write(struct.pack('>%dH' % len(mm), *mm))
 
     # --- Preview: camara 0 / mitad / final ---
     shots = []
@@ -190,6 +206,7 @@ def main():
         bg = np.zeros((H, 320), np.uint8)
         bb = np.hstack([band] * 2)[:, bx:bx + 320]
         bg[SKY_ROWS[0] * 8:SKY_ROWS[1] * 8] = bb
+        bg[TOP_ROWS[0] * 8:TOP_ROWS[1] * 8] = topb[:, cx * TOP_NUM // TOP_DEN:][:, :320]
         fr = front[:, cx:cx + 320]
         shots.append(np.where(fr != 0, fr, bg))
     pv = np.vstack(shots)
@@ -212,7 +229,10 @@ def main():
         f.write('#define LVLDOJO_BAND_WORST %d   // con cache: peor caso en pantalla\n' % band_worst)
         f.write('#define LVLDOJO_SKY_ROW0   %d\n#define LVLDOJO_SKY_ROWS   %d\n' % (SKY_ROWS[0], rows))
         f.write('#define LVLDOJO_SKY_W      %d   // celdas\n' % wc)
-        f.write('#define LVLDOJO_SKY_NUM    %d\n#define LVLDOJO_SKY_DEN    %d\n\n#endif\n' % (SKY_NUM, SKY_DEN))
+        f.write('#define LVLDOJO_SKY_NUM    %d\n#define LVLDOJO_SKY_DEN    %d\n' % (SKY_NUM, SKY_DEN))
+        f.write('#define LVLDOJO_TOP_ROW0   %d   // filas del HUD (WINDOW): las canerias del arte\n#define LVLDOJO_TOP_ROWS   %d\n' % (TOP_ROWS[0], trows))
+        f.write('#define LVLDOJO_TOP_W      %d   // celdas\n' % wtc)
+        f.write('#define LVLDOJO_TOP_NUM    %d\n#define LVLDOJO_TOP_DEN    %d\n\n#endif\n' % (TOP_NUM, TOP_DEN))
 
     print('nivel %d px; frente: %d tiles, peor caso %d' % (W, n_front, worst))
     print('skyline: ventanas corridas %s, tira %d px, %d px sin ver sin reflejo; banda %d px (%d tiles, peor caso %d) a %d/%d'
