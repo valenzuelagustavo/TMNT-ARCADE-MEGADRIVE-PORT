@@ -1,0 +1,59 @@
+// ===========================================================================
+// level_dojo.c - Scene 5-2: THE DOJO (nivel exclusivo de NES) (04/11)
+// ===========================================================================
+// Por ahora SOLO EL FONDO: se camina de punta a punta, sin enemigos (el nivel
+// se gana al llegar al final del fondo y sigue la cutscene del Technodrome).
+// Motor: stage_level.c, con el esquema de BANDAS del 3-1 (level_snow.c):
+//   BG_A  el FRENTE (todo el dojo; el vidrio de las 3 ventanas es transparente
+//         salvo las franjas del reflejo, que se mueven con la camara).
+//   BG_B  una banda con el SKYLINE de la ciudad, a 1/2 de la camara.
+//   HUD   en WINDOW (filas 0-3).
+// tools/gen_level_dojo.py arma todo desde res/images/lvl_dojo/.
+// ===========================================================================
+#include <genesis.h>
+#include "scenes.h"
+#include "level_dojo.h"        // pal_dojo, bg_dojo_* (rescomp)
+#include "level_dojo_bg.h"     // medidas y banda (generado)
+#include "stage_level.h"
+#include "audio.h"             // music_shogun
+
+#define LVLDOJO_END_FEET_X   (LVLDOJO_W - 200)
+
+static const SbgRaw dojoBg = {
+    (const u32*) bg_dojo_tiles,
+    (const u16*) bg_dojo_map,
+    LVLDOJO_BG_W, LVLDOJO_BG_ROWS,
+    &pal_dojo,
+    NULL,
+};
+
+static const StageBand dojoBandList[1] = {
+    { LVLDOJO_SKY_ROW0, LVLDOJO_SKY_ROWS, LVLDOJO_SKY_W, LVLDOJO_SKY_NUM, LVLDOJO_SKY_DEN,
+      (const u16*) bg_dojo_band0_map },
+};
+static const StageBands dojoBands = {
+    (const u32*) bg_dojo_bands_tiles, LVLDOJO_BAND_TILES, 1, dojoBandList,
+    LVLDOJO_BAND_WORST + 8,         // cache: solo lo que se ve
+};
+
+static const StageLevel levelDojo = {
+    .bgRaw        = &dojoBg,
+    .bands        = &dojoBands,     // parallax de las ventanas
+    .fg           = NULL,
+    .bgSlots      = LVLDOJO_BG_WORST + 8,
+    .levelW       = LVLDOJO_W,
+    .walkTop      = NULL,           // sin obstaculos: tope parejo (walkYMin)
+    .walkCols     = 0,
+    .walkYMin     = LVLDOJO_WALK_Y_MIN,
+    .walkYMax     = LVLDOJO_WALK_Y_MAX,
+    .waves        = NULL,           // sin enemigos
+    .nWaves       = 0,
+    .bossFeetX    = LVLDOJO_END_FEET_X,
+    .music        = music_shogun,
+    .musicVol     = 80,
+    .nextScene    = SCENE_CUT_TECHNODROME,
+};
+
+SceneId showSceneDojo() {
+    return stageLevelRun(&levelDojo);
+}

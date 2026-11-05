@@ -3276,7 +3276,7 @@ static const PendingScene pendingScenes[] = {
     { SCENE_CUT_CITY,           "THE CITY IS BACK TO NORMAL",    "(CUTSCENE COMING SOON)", SCENE_4_1 },
     // (23/10) SCENE_CUT_VAN ya tiene su imagen: showCutVan (cut_scenes.c).
     { SCENE_CUT_SPLINTER,       "SPLINTER HAS SOMETHING TO SAY", "(CUTSCENE COMING SOON)", SCENE_DOJO },
-    { SCENE_DOJO,               "SCENE 5-2: THE DOJO",           "(LEVEL COMING SOON)",    SCENE_CUT_TECHNODROME },
+    // (04/11) SCENE_DOJO ya tiene su fondo: showSceneDojo (level_dojo.c).
     // (29/10) SCENE_CUT_TECHNODROME ya tiene su imagen: showCutTechnodrome (cut_scenes.c).
 };
 #define PENDING_COUNT  ((u16)(sizeof(pendingScenes) / sizeof(pendingScenes[0])))

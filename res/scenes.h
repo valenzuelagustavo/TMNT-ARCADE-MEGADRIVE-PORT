@@ -101,6 +101,7 @@ SceneId showScene61();
 SceneId showScene71();
 SceneId showScene81();
 SceneId showScene91();
+SceneId showSceneDojo();   // (04/11) 5-2 el dojo (level_dojo.c)
 SceneId showSceneSnow();   // (21/10) 3-1 Central Park con nieve (level_snow.c)
 // (18/10) Recorrido nuevo: titulos de SCENE 3..6 y pantallas intermedias /
 // niveles que todavia no existen (scenes.c), epilogo y creditos (ending.c).
