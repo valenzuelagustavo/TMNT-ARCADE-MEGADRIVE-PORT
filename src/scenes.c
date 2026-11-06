@@ -2384,7 +2384,6 @@ static const s16 optHeadX[4] = { 45, 73, 227, 255 };
 //   BGM06 06 Fight! (jefes)        BGM15 15 It's Technodrome
 //   BGM07 07 April is Kidnapped    BGM16 16 The Technodrome
 //   BGM17 17 VS. Krank (17/10)     BGM18 18 VS. Shredder (17/10)
-//   BGM29 29 The Technodrome (Hyperstone Heist Drum Samples) (02/11)
 //   BGM08 08 Downtown
 //   BGM09 09 Scene Clear Theme 1
 static const u8* const soundTracks[] = {
@@ -2393,14 +2392,12 @@ static const u8* const soundTracks[] = {
     music_stage2_1, music_scene_clear, music_level3, music_garage,
     music_scene_clear2, music_freeway, music_skate, music_techno_cutscene,
     music_technodrome, music_vs_krang, music_vs_shredder,   // (17/10) BGM17, BGM18
-    music_technodrome_hs,            // (02/11) BGM29: Technodrome con las muestras de bateria
     music_shogun, music_winter,      // (20/10) BGM20, BGM21: solo con A B A C A B B
 };
 // (02/11) Numero BGM de cada pista = el del archivo de res/music (ya no es
-// correlativo: 29 va antes de las extra).
+// correlativo: falta el 19).
 static const u8 soundNums[] = {
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
-    29,
     20, 21,
 };
 typedef char soundNumsCheck[(sizeof(soundNums) == sizeof(soundTracks) / sizeof(soundTracks[0])) ? 1 : -1];
