@@ -1,12 +1,12 @@
 // ===========================================================================
-// level_dojo.c - Scene 5-2: THE DOJO (nivel exclusivo de NES) (04/11)
+// level_dojo.c - Scene 5-2: THE DOJO (nivel exclusivo de NES) (04/11, fondo final 05/11)
 // ===========================================================================
 // Por ahora SOLO EL FONDO: se camina de punta a punta, sin enemigos (el nivel
 // se gana al llegar al final del fondo y sigue la cutscene del Technodrome).
 // Motor: stage_level.c, con el esquema de BANDAS del 3-1 (level_snow.c):
-//   BG_A  el FRENTE (todo el dojo; el vidrio de las 3 ventanas es transparente
+//   BG_A  el FRENTE (todo el dojo; el vidrio de las 6 ventanas (2 grupos de 3) es transparente
 //         salvo las franjas del reflejo, que se mueven con la camara).
-//   BG_B  banda 0: el SKYLINE de la ciudad, a 1/2 de la camara.
+//   BG_B  banda 0: el SKYLINE de la ciudad de cada grupo, a 1/2 de la camara.
 //         banda 1: las filas 0-3 del arte (canerias) a la camara: el HUD va en
 //         WINDOW y tapa BG_A ahi; sin esto quedaba una franja negra arriba.
 //   HUD   en WINDOW (filas 0-3).
