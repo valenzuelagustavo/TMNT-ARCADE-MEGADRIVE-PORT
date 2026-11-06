@@ -127,3 +127,27 @@ o de la lectura FAR a traves del mapper (ver arriba: DMA en cola con datos FAR s
 Pendiente: pedir cuando/donde aparecen (captura o escena) y descartar un bug del reparto NEAR/FAR.
 **Desde ahora `build_sgdk_lib_ssf.bat` SIEMPRE compila con `-DSSF_BANKS_6_7_ONLY=1`** (ya viene asi).
 
+## Graficos corruptos pasados los 4 MB: LZ4W_LOOKBACK (05/11)
+
+**Sintoma:** con la ROM > 4 MB, los globos del intro del 1-1 ("Fire!", "Hang on April!") salian
+con rayas negras. Pasaba en el 23/10 y el 28/10 y se "arreglaba" achicando la ROM.
+
+**Causa (reproducida en Genesis Plus GX con la `_full.bin` real):** el descompresor LZ4W de SGDK
+(`.lm_rom` en `src/tools_a.s`) puede copiar bytes **de la ROM** con un offset de 16 bits *con
+signo*: hasta ~32 KB **antes** del stream (rescomp deduplica contra recursos anteriores). Con la
+ROM plana eso funciona, pero con bank switch lo que hay debajo del inicio de la ventana NO es lo
+que hay antes en la ROM. `roof_baloon` queda en 0x40211C (pagina 8, a 8 KB del inicio); SGDK la
+mapeo en la region 6 (0x300000) y la copia leyo de la region 5 (pagina 5) en vez de la 7. Solo
+afecta datos en los primeros 64 KB de una pagina >= 6 (con la ROM < 4 MB las paginas 6 y 7
+quedan con su vecina de abajo mapeada, por eso nunca se vio).
+
+**Arreglo:** `C:\SGDK\src\mapper.c` (parche `tools\mapper\sgdk_mapper_lz4w_lookback.patch`): si el dato
+esta en los primeros 64 KB de la pagina N, se mapea N-1 en la region 6 y N en la 7 y se devuelve
+la ventana alta (0x380000). Costo: a lo sumo 1 escritura de mas por acceso. Limite: dos punteros
+FAR vivos a la vez solo se garantizan si el segundo NO esta cerca del inicio de otra pagina.
+
+Para aplicarlo: copiar/aplicar el parche en `C:\SGDK\src\mapper.c` y correr
+`tools\mapper\build_sgdk_lib_ssf.bat` (recompila `lib_ssf`). `check_mapper.py` falla si la ROM pasa
+de 4 MB y el parche no esta aplicado o `lib_ssf` es mas vieja que `mapper.c`.
+Verificado en emulador *modelando* el mapeo (no se recompilo SGDK ahi): con la region 5 viendo la
+pagina anterior los tiles del globo salen identicos a los de una ROM que anda.

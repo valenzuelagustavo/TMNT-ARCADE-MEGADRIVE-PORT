@@ -12,7 +12,16 @@ Lee out/symbol.txt, out/rom.bin y los res/*.res y dice:
   - cuanto ocupa la ROM y si pasa de 4 MB (ahi el mapper deja de ser opcional);
   - donde termina lo NEAR y cuanto queda hasta 0x300000;
   - cuanto hay en FAR y que .res lo aportan.
-Sale con codigo 1 si la ROM pasa de 4 MB y lo NEAR no entra en 3 MB.
+Sale con codigo 1 si la ROM pasa de 4 MB y (a) lo NEAR no entra en 3 MB, o (b) el
+SGDK no tiene el arreglo de LZ4W_LOOKBACK en src/mapper.c (ver mas abajo).
+
+LZ4W_LOOKBACK (05/11): los sprites/imagenes FAR comprimidos (LZ4W) pueden copiar bytes de
+la ROM que quedaron hasta ~32 KB ANTES del stream. Si el dato esta en los primeros 64 KB
+de una pagina de 512 KB que SGDK mapeo en la region 6, esos bytes se leen de la region 5
+(otra cosa) y el grafico sale corrupto (globos del 1-1 en el 0x40211C). Pasa solo con
+datos pasados los 4 MB (paginas 8+), por eso "lo que pasa de 4 MB se ve roto". El arreglo
+vive en C:\SGDK\src\mapper.c (setBankPair: mapea la pagina N-1 en la region 6 y la N en
+la 7) y hay que recompilar lib_ssf (build_sgdk_lib_ssf.bat). Parche: sgdk_mapper_lz4w_lookback.patch.
 
 Uso (desde la raiz del proyecto, despues de compilar):
     python tools/mapper/check_mapper.py
@@ -45,6 +54,18 @@ def res_files():
                 names.append((m.group(1), m.group(2)))
         out[os.path.basename(f)] = (near, names)
     return out
+
+
+def sgdk_fix_state():
+    """(tiene_el_arreglo, lib_desactualizada); None si no se encuentra C:\\SGDK."""
+    gdk = os.environ.get('GDK_WIN', 'C:\\SGDK')
+    src = os.path.join(gdk, 'src', 'mapper.c')
+    lib = os.path.join(gdk, 'lib_ssf', 'libmd.a')
+    if not os.path.isfile(src):
+        return None
+    has = 'LZ4W_LOOKBACK' in open(src, encoding='latin1').read()
+    stale = (not os.path.isfile(lib)) or os.path.getmtime(lib) < os.path.getmtime(src)
+    return has, stale
 
 
 def main():
@@ -95,8 +116,8 @@ def main():
 
     print('ROM usada      : %7.1f KB (%s 4 MB)' % (used / 1024, 'MAS de' if used > ROM_4MB else 'dentro de'))
     if used > ROM_4MB:
-        print('*** ATENCION: pasa de 4 MB (%.1f KB de mas). En los emuladores probados lo que queda' % ((used - ROM_4MB) / 1024))
-        print('*** pasado el 0x400000 se ve roto (globos, cuadros de sprites). Sacar recursos.')
+        print('*** Pasa de 4 MB (%.1f KB de mas): lo que queda pasado el 0x400000 depende del arreglo' % ((used - ROM_4MB) / 1024))
+        print('*** LZ4W_LOOKBACK del mapper de SGDK (sin el, globos y cuadros de sprites salen corruptos).')
     print('NEAR hasta     : 0x%06X = %7.1f KB  (limite 3 MB: quedan %.1f KB)'
           % (near_end, near_end / 1024, (NEAR_LIMIT - near_end) / 1024))
     print('FAR            : %7.1f KB desde 0x%06X' % (sum(far_kb.values()) / 1024, far_start or 0))
@@ -112,6 +133,20 @@ def main():
         print('AVISO: ' + msg + '. Mientras la ROM no pase de 4 MB funciona igual, pero hay que bajarlo antes de crecer.')
     else:
         print('OK')
+    if used > ROM_4MB:
+        st = sgdk_fix_state()
+        if st is None:
+            print('AVISO: no encuentro SGDK (GDK_WIN / C:\\SGDK): no pude comprobar el arreglo LZ4W_LOOKBACK de src\\mapper.c.')
+        elif not st[0]:
+            print('ERROR: la ROM pasa de 4 MB y C:\\SGDK\\src\\mapper.c NO tiene el arreglo LZ4W_LOOKBACK:')
+            print('       los graficos comprimidos cerca del inicio de una pagina (>= 0x400000) salen corruptos.')
+            print('       Aplicar tools\\mapper\\sgdk_mapper_lz4w_lookback.patch y correr build_sgdk_lib_ssf.bat.')
+            return 1
+        elif st[1]:
+            print('ERROR: mapper.c tiene el arreglo pero lib_ssf\\libmd.a es mas vieja: correr tools\\mapper\\build_sgdk_lib_ssf.bat y recompilar.')
+            return 1
+        else:
+            print('SGDK: arreglo LZ4W_LOOKBACK presente y lib_ssf actualizada.')
     return 0
 
 

@@ -1,0 +1,58 @@
+--- a/src/mapper.c	2026-11-06 02:54:32.560917823 +0000
++++ b/src/mapper.c	2026-11-06 02:54:32.563917823 +0000
+@@ -64,11 +64,45 @@
+     return (mask >= 0x0030) && (mask < 0xE0E0);
+ }
+ 
++
++// (TMNT MD, 05/11) LZ4W puede copiar bytes "de ROM" (.lm_rom en tools_a.s): la fuente es
++// a0 + offset de 16 bits CON SIGNO, o sea hasta ~32 KB ANTES del stream que se esta
++// descomprimiendo (rescomp deduplica contra recursos que quedaron antes en la ROM).
++// Con la ROM mapeada "plana" eso siempre anda, pero en una ventana de bank switch lo
++// que hay debajo del inicio de la ventana NO es lo que hay antes en la ROM: si el dato
++// esta en los primeros 64 KB de una pagina de 512 KB (y la pagina esta en la region 6)
++// la copia lee de la region 5 (basura) y el sprite/imagen sale corrupto. Se vio en los
++// globos del 1-1 (roof_baloon, 0x40211C, pagina 8). Solucion: para datos cerca del
++// inicio de la pagina N se mapea N-1 en la region 6 y N en la region 7, asi la ROM se
++// ve continua alrededor del dato y se devuelve siempre la ventana alta (0x380000).
++#define LZ4W_LOOKBACK   0x10000
++
++static bool nearPageStart(u32 addr)
++{
++    return (addr & BANK_IN_MASK) < LZ4W_LOOKBACK;
++}
++
++static u32 setBankPair(u32 addr)
++{
++    const u16 bankIndex = (addr >> 19) & 0x3F;
++
++    if (banks[6] != (bankIndex - 1)) SYS_setBank(6, bankIndex - 1);
++    if (banks[7] != bankIndex) SYS_setBank(7, bankIndex);
++
++    // la proxima vez se arranca por la region baja (se pisa la 6, ya no hace falta)
++    region = FALSE;
++
++    return 0x380000;
++}
++
+ static u32 setBank(u32 addr)
+ {
+     // get 512 KB bank index
+     const u16 bankIndex = (addr >> 19) & 0x3F;
+ 
++    // dato cerca del inicio de la pagina: ver LZ4W_LOOKBACK
++    if (nearPageStart(addr)) return setBankPair(addr);
++
+     // low region set last time ?
+     if (region)
+     {
+@@ -126,6 +160,9 @@
+     // get 512 KB bank index
+     const u16 bankIndex = (addr >> 19) & 0x3F;
+ 
++    // dato cerca del inicio de la pagina: ver LZ4W_LOOKBACK (ignora 'high')
++    if (nearPageStart(addr)) return setBankPair(addr);
++
+     // check if bank is already set ?
+     if (high)
+     {
