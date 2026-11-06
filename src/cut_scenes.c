@@ -27,6 +27,7 @@
 #include <genesis.h>
 #include "scenes.h"
 #include "cutscenes.h"   // cut_accident, cut_splinter_* (rescomp)
+#include "cut_kiss_near.h"  // (05/11) kiss_tiles / kiss_map / kiss_delta (NEAR: se leen crudos)
 #include "audio.h"       // thank_you_vo, come_get_vo, shell_brain_vo
 #include "cut_techno_pal.h"  // (29/10) animacion por paleta del fondo del Technodrome (generado)
 #include "cut_kiss.h"        // (30/10) medidas de la cutscene del beso (generado)

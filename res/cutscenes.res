@@ -55,9 +55,8 @@ SPRITE cut_sewer_bubble "images/lvl_3_sewer/cut_rock_bubble.png" 12 4 FAST 0
 // los tiles que cambian (kiss_delta). Capa de la tortuga en BG_B (kiss_pal_t, PAL0: los indices 10 y 11
 // son la bandana y las munequeras, que el codigo repinta), April en BG_A (kiss_pal_a, PAL1) y el
 // globo "I owe you one" como sprite (PAL2 = copia de kiss_pal_t, asi no cambia con la bandana).
-BIN     kiss_tiles "images/lvl_4_garage/kiss/kiss_tiles.bin" 2 2 0 NONE
-BIN     kiss_map   "images/lvl_4_garage/kiss/kiss_map.bin"   2 2 0 NONE
-BIN     kiss_delta "images/lvl_4_garage/kiss/kiss_delta.bin" 2 2 0 NONE
+// (05/11) kiss_tiles / kiss_map / kiss_delta se movieron a cut_kiss_near.res (NEAR): el codigo
+// los lee crudos (DMA_queueDma y punteros) y en este archivo FAR quedaban pasados los 3 MB.
 PALETTE kiss_pal_t "images/lvl_4_garage/kiss/kiss_pal_t.png"
 PALETTE kiss_pal_a "images/lvl_4_garage/kiss/kiss_pal_a.png"
 SPRITE  kiss_bubble "images/lvl_4_garage/kiss/kiss_bubble.png" 8 4 FAST 0
