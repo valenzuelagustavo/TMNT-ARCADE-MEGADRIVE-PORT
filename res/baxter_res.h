@@ -8,5 +8,6 @@ extern const SpriteDefinition baxter_boss;
 extern const SpriteDefinition baxter_rat;
 extern const SpriteDefinition baxter_boom;
 extern const SpriteDefinition rat_boom;
+extern const SpriteDefinition baxter_yippee_bubble;
 
 #endif // _RES_BAXTER_RES_H_
