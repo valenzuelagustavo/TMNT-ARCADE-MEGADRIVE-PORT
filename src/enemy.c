@@ -1635,6 +1635,40 @@ static void manholeStep(Enemy* e) {
     if (e->sprite) SPR_setFrame(e->sprite, frame);
 }
 
+// (05/11) Salida de un HUECO del piso (Dojo). Spawn en la lane del hueco; el
+// salto es solo visual (jumpZ), la lane no se toca. t cuenta desde 0.
+bool initEnemyHoleSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette) {
+    initEnemySpawn(e, spawnX, y, 0, palette, ENEMY_TYPE_FOOT_SOLDIER);
+    if (!e->sprite || !e->sprite->definition ||
+        ENEMY_LEDGE_ANIM_PURPLE >= (s16)e->sprite->definition->numAnimation)
+        return FALSE;
+    e->state    = ENEMY_STATE_SPAWNING;
+    e->timer    = ENEMY_HOLE_TIME;
+    e->dir      = dir;
+    e->lidThrow = 2;
+    e->jumpZ    = 0;
+    e->anim     = ENEMY_LEDGE_ANIM_PURPLE;
+    SPR_setAnimAndFrame(e->sprite, ENEMY_LEDGE_ANIM_PURPLE, 1);
+    SPR_setAnimationLoop(e->sprite, FALSE);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+    return TRUE;
+}
+
+static void holeStep(Enemy* e) {
+    s16 t = (s16)(ENEMY_HOLE_TIME - (s16)e->timer);       // 0..43
+    s16 frame;
+    if (t < ENEMY_HOLE_JUMP) {
+        // parabola: 0 -> APEX -> 0. Cuadro 1 al despegar y al caer, 2 arriba.
+        s32 J = ENEMY_HOLE_JUMP;
+        e->jumpZ = (s16)(((s32)ENEMY_HOLE_APEX * 4 * t * (J - t)) / (J * J));
+        frame = (t < 5 || t >= ENEMY_HOLE_JUMP - 4) ? 1 : 2;
+    } else {
+        e->jumpZ = 0;
+        frame = 3;                                          // aterrizaje
+    }
+    if (e->sprite) SPR_setFrame(e->sprite, frame);
+}
+
 void setEnemyBounds(Enemy* e, s16 laneTop, s16 laneBottom,
                     s16 wallXTop, s16 wallXBottom, s16 levelW) {
     e->laneTop     = laneTop;
@@ -2101,6 +2135,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                 e->lidThrow = 0;      // una sola vez, nunca mas
             }
         }
+        if (e->lidThrow == 2) holeStep(e);   // (05/11) salida de un hueco (Dojo)
         // Voltereta de entrada: avanza en X durante TODO el SPAWNING (más rápido
         // que el walk; el sprite hace la voltereta sola con la anim 15).
         if (e->somersault == 2) {                 // (29/09) entrada caminando
@@ -2116,6 +2151,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         else {
             e->state = ENEMY_STATE_CHASE;
             e->jumpZ = 0;
+            e->lidThrow = 0;
             // La salida por alcantarilla corre con la animacion automatica
             // APAGADA (ver manholeStep): si no se vuelve a prender, el soldier
             // se queda congelado en el ultimo frame para el resto del nivel.

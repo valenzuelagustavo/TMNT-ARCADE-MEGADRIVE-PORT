@@ -847,6 +847,27 @@ bool stageSpawnManhole(s16 holeX, s16 holeY, s8 dir) {
     return TRUE;
 }
 
+// (05/11) Igual, pero de un hueco del piso: sin tapa y en la lane del hueco.
+bool stageSpawnHole(s16 holeX, s16 holeY, s8 dir) {
+    if (!cur || !stageEnemyList) return FALSE;
+    if (stageAliveEnemies() >= stageMaxAliveV) return FALSE;
+    u16 i;
+    for (i = 0; i < MAX_ENEMIES; i++)
+        if (stageEnemyList[i].state == ENEMY_STATE_INACTIVE) break;
+    if (i >= MAX_ENEMIES) return FALSE;
+    if (!sprVramFits(foot_soldier.maxNumTile)) return FALSE;
+    Enemy* e = &stageEnemyList[i];
+    eStepZ[i] = 0; ljT[i] = 0;
+    if (!initEnemyHoleSpawn(e, (s16)(holeX - ENEMY_SPRITE_W_PURPLE / 2), holeY, dir, PAL2)) {
+        if (e->sprite) { SPR_releaseSprite(e->sprite); e->sprite = NULL; }
+        e->state = ENEMY_STATE_INACTIVE;
+        return FALSE;
+    }
+    if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
+    setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    return TRUE;
+}
+
 // ===========================================================================
 // El nivel
 // ===========================================================================

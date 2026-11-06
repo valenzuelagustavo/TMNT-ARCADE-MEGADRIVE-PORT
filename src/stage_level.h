@@ -283,6 +283,9 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y);
 // (23/10) Un morado que sale por una alcantarilla (agujero de centro x, y de
 // mundo) con la tapa y la tira hacia 'dir' (como en el 2-1). FALSE = ahora no.
 bool stageSpawnManhole(s16 holeX, s16 holeY, s8 dir);
+// (05/11) Un morado que sale de un HUECO del piso (Dojo) saltando con los
+// brazos arriba (sin tapa), mirando hacia 'dir'. FALSE = ahora no.
+bool stageSpawnHole(s16 holeX, s16 holeY, s8 dir);
 // (18/10) Carga los ovW*ovH tiles de un frame del overlay (ver ovW).
 void stageOverlayFrame(const u32* tiles);
 // (18/10) Primer tile de los extraTiles del nivel en curso.

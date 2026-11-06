@@ -25,3 +25,12 @@ BIN     bg_dojo_map    "images/lvl_dojo/bg_dojo_map.bin"         2 2 0 NONE
 BIN     bg_dojo_bands_tiles "images/lvl_dojo/bg_dojo_bands_tiles.bin" 2 2 0 NONE
 BIN     bg_dojo_band0_map   "images/lvl_dojo/bg_dojo_band0_map.bin"   2 2 0 NONE
 BIN     bg_dojo_band1_map   "images/lvl_dojo/bg_dojo_band1_map.bin"   2 2 0 NONE
+
+// (05/11) Utileria (tools/gen_dojo_props.py, desde "sprites_bambu e vela.png"), PAL0:
+//   dojo_candle  32x64  anim 0: candelabro con la llama (3 cuadros); anim 1: el inclinado
+//                       con el apagavelas, sale volando
+//   dojo_bamboo  32x72  4 canas pegadas: cuadro 0 = agujerito, 1..5 = subiendo (a mano)
+//   dojo_hole    32x16  hueco del piso: 0 = recien abierto, 1 = circulo negro completo
+SPRITE  dojo_candle  "images/lvl_dojo/dojo_candle.png" 4 8 FAST 10
+SPRITE  dojo_bamboo  "images/lvl_dojo/dojo_bamboo.png" 4 9 FAST 0
+SPRITE  dojo_hole    "images/lvl_dojo/dojo_hole.png"   4 2 FAST 0

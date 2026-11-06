@@ -1,8 +1,10 @@
 // ===========================================================================
 // level_dojo.c - Scene 5-2: THE DOJO (nivel exclusivo de NES) (04/11, fondo final 05/11)
 // ===========================================================================
-// Por ahora SOLO EL FONDO: se camina de punta a punta, sin enemigos (el nivel
-// se gana al llegar al final del fondo y sigue la cutscene del Technodrome).
+// Fondo + utileria (05/11, dojo_props.c): huecos de los que salen soldiers (y en los
+// que se cae), candelabros que salen volando y canas de bambu que suben del piso.
+// Sin oleadas: el nivel se gana al llegar al final del fondo y sigue la cutscene
+// del Technodrome.
 // Motor: stage_level.c, con el esquema de BANDAS del 3-1 (level_snow.c):
 //   BG_A  el FRENTE (todo el dojo; el vidrio de las 6 ventanas (2 grupos de 3) es transparente
 //         salvo las franjas del reflejo, que se mueven con la camara).
@@ -18,6 +20,7 @@
 #include "level_dojo_bg.h"     // medidas y banda (generado)
 #include "stage_level.h"
 #include "audio.h"             // music_shogun
+#include "dojo_props.h"        // (05/11) huecos, candelabros y bambu
 
 #define LVLDOJO_END_FEET_X   (LVLDOJO_W - 200)
 
@@ -51,12 +54,15 @@ static const StageLevel levelDojo = {
     .walkCols     = 0,
     .walkYMin     = LVLDOJO_WALK_Y_MIN,
     .walkYMax     = LVLDOJO_WALK_Y_MAX,
-    .waves        = NULL,           // sin enemigos
+    .waves        = NULL,           // sin oleadas: los soldiers salen de los huecos (dojo_props.c)
     .nWaves       = 0,
     .bossFeetX    = LVLDOJO_END_FEET_X,
     .music        = music_shogun,
     .musicVol     = 80,
     .nextScene    = SCENE_CUT_TECHNODROME,
+    .levelInit    = dojoPropsInit,
+    .levelUpdate  = dojoPropsUpdate,
+    .levelRelease = dojoPropsRelease,
 };
 
 SceneId showSceneDojo() {

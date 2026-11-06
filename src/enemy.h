@@ -681,6 +681,14 @@
 // a 0, asi que termina posado HOP_DROP px mas abajo sin haber movido la lane.
 #define ENEMY_MANHOLE_HOP_APEX      24   // px que se eleva en el salto
 #define ENEMY_MANHOLE_HOP_DROP      14   // px por debajo del agujero donde cae
+
+// (05/11) SALIDA DE UN HUECO DEL PISO (Dojo, 5-2): el morado se asoma de un
+// hueco que cavo, sale de un salto con el cuadro 2 de la fila del salto del
+// escalon (ENEMY_LEDGE_ANIM_PURPLE, brazos arriba), cae y se recompone. Sin
+// tapa. Los cuadros y la altura (jumpZ, visual) los pone holeStep() a mano.
+#define ENEMY_HOLE_TIME     44   // 30 de salto + 14 de aterrizaje
+#define ENEMY_HOLE_JUMP     30   // ticks en el aire (cuadros 1 -> 2 -> 1)
+#define ENEMY_HOLE_APEX     26   // px que se eleva
 #define ENEMY_GRAB_RANGE       44   // Distancia (centro de frame a centro) para agarrar por la espalda
 // Agarre por la espalda: distancia centro-a-centro al sostener al jugador
 // (el soldier queda justo detrás de la espalda del jugador agarrado).
@@ -812,6 +820,7 @@ typedef struct {
     u8          lidThrow;     // 1 = spawn guionado de ALCANTARILLA: reproduce la
                               // anim 17 y suelta la tapa en el frame 4. Se apaga
                               // al soltarla: no vuelve a tirar nunca.
+                              // (05/11) 2 = salida de un HUECO del Dojo (holeStep).
     u8          grabTarget;   // Jugador agarrado (0/1) durante ENEMY_STATE_GRAB
     Player*     grabbed;      // Puntero al jugador agarrado (liberado en damageEnemy)
     u8          grabTimer;    // Tope de seguridad del agarre (frames restantes)
@@ -919,6 +928,10 @@ void initEnemyTntSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette,
 // CHASE como cualquier otro. 'spawnX' es el borde izquierdo del frame y 'y' la
 // lane (pies), o sea el centro del agujero: ver LVL21_MANHOLE_* en level2_1.c.
 void initEnemyManholeSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette);
+// (05/11) Salida de un HUECO del piso (Dojo): salta con los brazos arriba,
+// aterriza y pasa a CHASE. 'spawnX' = borde izquierdo del frame, 'y' = lane
+// (pies) = el centro del hueco. FALSE si la hoja no trae la fila del salto.
+bool initEnemyHoleSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette);
 // Entrada saltando del BLANCO (arco de 107px, sin hitbox) -> ver enemy.c
 void initEnemyWhiteJumpSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette);
 // (29/09) Entrada CAMINANDO desde fuera de pantalla, para cualquier tipo: la

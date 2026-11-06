@@ -1,0 +1,366 @@
+#include "dojo_props.h"
+#include "level_dojo.h"        // dojo_candle, dojo_bamboo, dojo_hole (rescomp)
+#include "stage_level.h"
+#include "enemy.h"
+#include "audio.h"
+#include "level1.h"            // light_out_bubble (el globo del pozo)
+
+// ===========================================================================
+// UTILERIA DEL DOJO -- ver dojo_props.h
+// ===========================================================================
+#define DP_SCREEN_W     320
+#define DP_MARGIN        64            // crear sprites a esta distancia de pantalla
+#define DP_FOOT_DX      (PLAYER_SPRITE_W / 2)
+
+static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
+
+// Pies del que va adelante (mundo). -32000 si no hay ninguno en juego.
+static s16 leadFeetX(Player** pls, u8 nPl) {
+    s16 lead = -32000;
+    for (u8 k = 0; k < nPl; k++) {
+        if (isPlayerGameOver(pls[k])) continue;
+        s16 f = (s16)(pls[k]->x + DP_FOOT_DX);
+        if (f > lead) lead = f;
+    }
+    return lead;
+}
+
+static void hitSfx(void) {
+    XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+}
+
+// ===========================================================================
+// HUECOS en el piso
+// ===========================================================================
+#define HOLE_N          5
+#define HOLE_W         32              // celda de dojo_hole
+#define HOLE_H         16
+#define HOLE_DIG_TICKS 24              // 12 chico + 12 completo, y sale el morado
+#define HOLE_HALF_W    11              // la trampa (pies de la tortuga)
+#define HOLE_HALF_H     7
+#define HOLE_OUT_DY    22              // donde reaparece la tortuga, debajo del hueco
+#define HOLE_BUBBLE_W  96
+#define HOLE_BUBBLE_DY (-40)
+
+typedef struct { s16 x, y, trigX; } DojoHole;
+// x = centro, y = lane (pies del soldier que sale). y <= 192: la tortuga sale
+// HOLE_OUT_DY mas abajo y tiene que quedar dentro del piso (walkYMax 216).
+static const DojoHole holes[HOLE_N] = {
+    //  x     y   trigX
+    {  430, 185,  270 },
+    {  860, 175,  700 },
+    { 1330, 190, 1170 },
+    { 1780, 180, 1620 },
+    { 2150, 190, 1990 },
+};
+enum { HS_DORMANT = 0, HS_DIG, HS_PENDING, HS_DONE };
+static u8      hSt[HOLE_N];
+static u8      hT[HOLE_N];
+static Sprite* hSpr[HOLE_N];
+static u8      hLook[HOLE_N];          // cuadro dibujado + 1 (0 = sin sprite)
+static Sprite* hBubble;
+
+static void holeRelease(u16 i) {
+    if (hSpr[i]) { SPR_releaseSprite(hSpr[i]); hSpr[i] = NULL; }
+    hLook[i] = 0;
+}
+
+static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
+    for (u16 i = 0; i < HOLE_N; i++) {
+        const DojoHole* h = &holes[i];
+        if (hSt[i] == HS_DORMANT && lead >= h->trigX) { hSt[i] = HS_DIG; hT[i] = 0; }
+        if (hSt[i] == HS_DIG) {
+            if (++hT[i] >= HOLE_DIG_TICKS) hSt[i] = HS_PENDING;
+        }
+        if (hSt[i] == HS_PENDING) {
+            s8 dir = (lead < h->x) ? -1 : 1;
+            if (stageSpawnHole(h->x, h->y, dir)) hSt[i] = HS_DONE;   // si no, se reintenta
+        }
+
+        s16 sx = (s16)(h->x - camX);
+        bool near = (sx > -DP_MARGIN && sx < DP_SCREEN_W + DP_MARGIN);
+        u8 frame = (hSt[i] == HS_DIG && hT[i] < HOLE_DIG_TICKS / 2) ? 0 : 1;
+        if (hSt[i] == HS_DORMANT || !near) { holeRelease(i); continue; }
+        if (!hSpr[i]) {
+            if (!sprVramFits(dojo_hole.maxNumTile)) continue;
+            hSpr[i] = SPR_addSprite(&dojo_hole, -64, -64, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+            if (!hSpr[i]) continue;
+            SPR_setAutoAnimation(hSpr[i], FALSE);
+            SPR_setDepth(hSpr[i], SPR_MAX_DEPTH);          // en el piso, detras de todo
+            hLook[i] = 0;
+        }
+        if (hLook[i] != frame + 1) { SPR_setFrame(hSpr[i], frame); hLook[i] = (u8)(frame + 1); }
+        SPR_setPosition(hSpr[i], (s16)(sx - HOLE_W / 2), (s16)(h->y - HOLE_H / 2 - stageCamY));
+    }
+
+    // Caerse en un hueco abierto (saltando no: playerManholeFall se apoya en
+    // playerCanBeHit, igual que en el 2-1).
+    for (u8 k = 0; k < nPl; k++) {
+        if (playerInManhole(pls[k])) continue;
+        s16 fx = (s16)(pls[k]->x + DP_FOOT_DX), fy = pls[k]->y;
+        for (u16 i = 0; i < HOLE_N; i++) {
+            if (hSt[i] < HS_PENDING) continue;       // abierto = ya salio (o esta por salir)
+            if (a16((s16)(fx - holes[i].x)) > HOLE_HALF_W) continue;
+            if (a16((s16)(fy - holes[i].y)) > HOLE_HALF_H) continue;
+            playerManholeFall(pls[k], (s16)(holes[i].x - DP_FOOT_DX),
+                              (s16)(holes[i].y + HOLE_OUT_DY));
+            break;
+        }
+    }
+
+    // Globo "Duuuh, who put the light out" mientras alguna esta en el fondo.
+    s8 talking = -1;
+    for (u8 k = 0; k < nPl; k++) if (playerManholeSpeaking(pls[k])) { talking = (s8)k; break; }
+    if (talking < 0) {
+        if (hBubble) { SPR_releaseSprite(hBubble); hBubble = NULL; }
+    } else {
+        if (!hBubble && sprVramFits(light_out_bubble.maxNumTile)) {
+            hBubble = SPR_addSprite(&light_out_bubble, -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+            XGM2_playPCMEx(who_put_light_vo, sizeof(who_put_light_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+        }
+        if (hBubble) {
+            s16 bx = (s16)(pls[(u8)talking]->x + DP_FOOT_DX - HOLE_BUBBLE_W / 2 - camX);
+            if (bx < 4) bx = 4;
+            if (bx > DP_SCREEN_W - HOLE_BUBBLE_W - 4) bx = DP_SCREEN_W - HOLE_BUBBLE_W - 4;
+            s16 by = (s16)(pls[(u8)talking]->y + HOLE_BUBBLE_DY - stageCamY);
+            if (by < 36) by = 36;
+            SPR_setPosition(hBubble, bx, by);
+            SPR_setDepth(hBubble, SPR_MIN_DEPTH);
+        }
+    }
+}
+
+// ===========================================================================
+// CANDELABROS
+// ===========================================================================
+#define CND_N            6
+#define CND_W           32              // celda de dojo_candle (32x64, pies abajo)
+#define CND_H           64
+#define CND_HALF_W       7              // lo que se le puede pegar
+#define CND_BODY_H      56
+#define CND_HIT_TICKS    6              // "recibe el golpe" antes de salir
+#define CND_SPEED        5              // px/f volando (= parquimetro)
+#define CND_FLY_HALF_W  20              // caja del que vuela contra los soldiers
+#define CND_TOL_Y       20
+#define CND_MARGIN      40
+
+typedef struct { s16 x, y; } DojoCandle;
+static const DojoCandle candles[CND_N] = {
+    //  x    y (pies)
+    {  360, 160 },
+    {  700, 166 },
+    { 1040, 160 },
+    { 1480, 166 },
+    { 1960, 160 },
+    { 2330, 166 },
+};
+enum { CS_STAND = 0, CS_HIT, CS_FLY, CS_GONE };
+static struct {
+    Sprite* s;
+    s16     x;
+    s8      dir, owner;
+    u8      st, t, hitMask;
+} cnd[CND_N];
+
+static void candleRelease(u16 i) {
+    if (cnd[i].s) { SPR_releaseSprite(cnd[i].s); cnd[i].s = NULL; }
+}
+
+static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
+    Enemy* en = stageEnemies();
+    for (u16 i = 0; i < CND_N; i++) {
+        if (cnd[i].st == CS_GONE) continue;
+        const s16 y = candles[i].y;
+        s16 sx = (s16)(cnd[i].x - camX);
+        bool near = (sx > -DP_MARGIN && sx < DP_SCREEN_W + DP_MARGIN);
+
+        if (cnd[i].st == CS_STAND) {
+            if (!near) { candleRelease(i); continue; }
+            if (!cnd[i].s) {
+                if (!sprVramFits(dojo_candle.maxNumTile)) continue;
+                cnd[i].s = SPR_addSprite(&dojo_candle, -64, -64, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+                if (!cnd[i].s) continue;
+                SPR_setAnimAndFrame(cnd[i].s, 0, (u16)(i % 3));    // llamas desfasadas
+            }
+            for (u8 k = 0; k < nPl; k++) {
+                if (!playerAttackHitsBox(pls[k], cnd[i].x, y, CND_HALF_W, CND_BODY_H)) continue;
+                hitSfx();
+                // Sale alejandose de la tortuga (por el lado en que esta, no por
+                // hacia donde mira), como el parquimetro.
+                s16 pcx = (s16)(pls[k]->x + DP_FOOT_DX);
+                cnd[i].dir = (cnd[i].x > pcx) ? 1 : (cnd[i].x < pcx ? -1 : (pls[k]->dir >= 0 ? 1 : -1));
+                cnd[i].owner = (s8)k;
+                cnd[i].hitMask = 0;
+                cnd[i].t = CND_HIT_TICKS;
+                cnd[i].st = CS_HIT;
+                SPR_setAnimAndFrame(cnd[i].s, 1, 0);       // el inclinado con el apagavelas
+                SPR_setAutoAnimation(cnd[i].s, FALSE);
+                break;
+            }
+        } else if (cnd[i].st == CS_HIT) {
+            if (cnd[i].t) cnd[i].t--;
+            if (!cnd[i].t) cnd[i].st = CS_FLY;
+        } else {                                            // CS_FLY
+            cnd[i].x = (s16)(cnd[i].x + cnd[i].dir * CND_SPEED);
+            sx = (s16)(cnd[i].x - camX);
+            for (u16 e = 0; en && e < MAX_ENEMIES && e < 8; e++) {
+                if (cnd[i].hitMask & (1 << e)) continue;
+                if (!enemyCanBeHit(&en[e])) continue;
+                if (a16((s16)(getEnemyCenterX(&en[e]) - cnd[i].x)) > CND_FLY_HALF_W + enemyBodyHalfW(&en[e])) continue;
+                if (a16((s16)(getEnemyCenterY(&en[e]) - y)) > CND_TOL_Y) continue;
+                cnd[i].hitMask |= (u8)(1 << e);
+                damageEnemy(&en[e], (s16)(en[e].hp > 0 ? en[e].hp : ENEMY_HP));
+                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
+                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                if (cnd[i].owner >= 0 && cnd[i].owner < (s8)nPl) addPlayerScore(pls[(u8)cnd[i].owner], 1);
+            }
+            if (sx < -(CND_W + CND_MARGIN) || sx > DP_SCREEN_W + CND_W + CND_MARGIN) {
+                candleRelease(i);
+                cnd[i].st = CS_GONE;
+                continue;
+            }
+        }
+        if (cnd[i].s) {
+            // El arte inclinado mira como un golpe hacia la IZQUIERDA: se espeja
+            // cuando sale volando a la derecha (igual que el parquimetro).
+            if (cnd[i].st != CS_STAND) SPR_setHFlip(cnd[i].s, cnd[i].dir > 0);
+            SPR_setPosition(cnd[i].s, (s16)(sx - CND_W / 2), (s16)(y - CND_H - stageCamY));
+            SPR_setDepth(cnd[i].s, (s16)(-y));
+        }
+    }
+}
+
+// ===========================================================================
+// BAMBU
+// ===========================================================================
+#define BMB_N            4
+#define BMB_W           32              // celda de dojo_bamboo (32x72)
+#define BMB_CELL_H      72
+#define BMB_FOOT_ROW    70              // fila de la celda donde apoyan las canas
+#define BMB_HALF_W      16              // 4 canas pegadas
+#define BMB_HALF_D      10              // tolerancia de lane
+#define BMB_FRAMES       6              // 0 = agujero, 1..5 = subiendo
+#define BMB_WAIT_TICKS  60              // descanso (oculto)
+#define BMB_WARN_TICKS  45              // agujerito de aviso
+#define BMB_STEP_TICKS   2              // por cuadro al subir / bajar
+#define BMB_UP_TICKS    50              // arriba
+#define BMB_HIT_FRAMES   3              // se pega solo en los primeros cuadros de la subida
+#define BMB_KD_BARS      1
+
+typedef struct { s16 x, y; u8 phase; } DojoBamboo;
+static const DojoBamboo bamboos[BMB_N] = {
+    //  x    y  desfase inicial (ticks de descanso que ya pasaron)
+    {  600, 185,  0 },
+    { 1000, 200, 30 },
+    { 1560, 185, 15 },
+    { 2060, 200, 45 },
+};
+enum { BS_WAIT = 0, BS_WARN, BS_RISE, BS_UP, BS_FALL };
+static struct {
+    Sprite* s;
+    u8      st, frame, t;
+    u8      hitMask;                    // jugadores ya golpeados en esta subida
+} bmb[BMB_N];
+
+static void bambooRelease(u16 i) {
+    if (bmb[i].s) { SPR_releaseSprite(bmb[i].s); bmb[i].s = NULL; }
+}
+
+static void bambooReset(u16 i) {
+    bambooRelease(i);
+    bmb[i].st = BS_WAIT;
+    bmb[i].t = bamboos[i].phase;
+    bmb[i].frame = 0;
+    bmb[i].hitMask = 0;
+}
+
+static void bamboosUpdate(Player** pls, u8 nPl, s16 camX) {
+    for (u16 i = 0; i < BMB_N; i++) {
+        const s16 y = bamboos[i].y;
+        s16 sx = (s16)(bamboos[i].x - camX);
+        bool near = (sx > -DP_MARGIN && sx < DP_SCREEN_W + DP_MARGIN);
+        if (!near) { if (bmb[i].st != BS_WAIT || bmb[i].s) bambooReset(i); continue; }
+
+        switch (bmb[i].st) {
+        case BS_WAIT:
+            if (bmb[i].t < BMB_WAIT_TICKS) { bmb[i].t++; break; }
+            bmb[i].st = BS_WARN; bmb[i].t = 0; bmb[i].frame = 0; bmb[i].hitMask = 0;
+            break;
+        case BS_WARN:
+            if (!bmb[i].s) break;               // sin sprite (VRAM) no corre el aviso
+            if (++bmb[i].t >= BMB_WARN_TICKS) { bmb[i].st = BS_RISE; bmb[i].t = 0; bmb[i].frame = 1; }
+            break;
+        case BS_RISE:
+            if (++bmb[i].t >= BMB_STEP_TICKS) {
+                bmb[i].t = 0;
+                if (bmb[i].frame >= BMB_FRAMES - 1) { bmb[i].st = BS_UP; }
+                else bmb[i].frame++;
+            }
+            break;
+        case BS_UP:
+            if (++bmb[i].t >= BMB_UP_TICKS) { bmb[i].st = BS_FALL; bmb[i].t = 0; }
+            break;
+        default:                                // BS_FALL
+            if (++bmb[i].t >= BMB_STEP_TICKS) {
+                bmb[i].t = 0;
+                if (bmb[i].frame <= 1) { bambooRelease(i); bmb[i].st = BS_WAIT; bmb[i].t = 0; bmb[i].frame = 0; }
+                else bmb[i].frame--;
+            }
+            break;
+        }
+
+        // El golpe: al empezar a subir, a quien este parado encima.
+        if (bmb[i].st == BS_RISE && bmb[i].frame <= BMB_HIT_FRAMES) {
+            for (u8 k = 0; k < nPl; k++) {
+                if (bmb[i].hitMask & (1 << k)) continue;
+                if (!playerCanBeHit(pls[k])) continue;      // saltando / en el pozo / tirada: no
+                s16 fx = (s16)(pls[k]->x + DP_FOOT_DX);
+                if (a16((s16)(fx - bamboos[i].x)) > BMB_HALF_W + PLAYER_BODY_HALF_W / 2) continue;
+                if (a16((s16)(pls[k]->y - y)) > BMB_HALF_D) continue;
+                bmb[i].hitMask |= (u8)(1 << k);
+                hitSfx();
+                playerHitBarsKnockdown(pls[k], bamboos[i].x, BMB_KD_BARS);
+            }
+        }
+
+        // Sprite: solo del aviso a que bajen.
+        if (bmb[i].st != BS_WAIT) {
+            if (!bmb[i].s) {
+                if (sprVramFits(dojo_bamboo.maxNumTile)) {
+                    bmb[i].s = SPR_addSprite(&dojo_bamboo, -64, -96, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+                    if (bmb[i].s) SPR_setAutoAnimation(bmb[i].s, FALSE);
+                }
+            }
+            if (bmb[i].s) {
+                SPR_setFrame(bmb[i].s, bmb[i].frame);
+                SPR_setPosition(bmb[i].s, (s16)(sx - BMB_W / 2), (s16)(y - BMB_FOOT_ROW - stageCamY));
+                // Solo el agujero: en el piso, detras de todo. Con las canas, por lane.
+                SPR_setDepth(bmb[i].s, bmb[i].frame ? (s16)(-y) : SPR_MAX_DEPTH);
+            }
+        }
+    }
+}
+
+// ===========================================================================
+void dojoPropsInit(void) {
+    for (u16 i = 0; i < HOLE_N; i++) { hSt[i] = HS_DORMANT; hT[i] = 0; hSpr[i] = NULL; hLook[i] = 0; }
+    hBubble = NULL;
+    for (u16 i = 0; i < CND_N; i++) {
+        cnd[i].s = NULL; cnd[i].x = candles[i].x; cnd[i].dir = 1; cnd[i].owner = -1;
+        cnd[i].st = CS_STAND; cnd[i].t = 0; cnd[i].hitMask = 0;
+    }
+    for (u16 i = 0; i < BMB_N; i++) { bmb[i].s = NULL; bambooReset(i); }
+}
+
+void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX) {
+    holesUpdate(pls, nPl, camX, leadFeetX(pls, nPl));
+    candlesUpdate(pls, nPl, camX);
+    bamboosUpdate(pls, nPl, camX);
+}
+
+void dojoPropsRelease(void) {
+    for (u16 i = 0; i < HOLE_N; i++) holeRelease(i);
+    if (hBubble) { SPR_releaseSprite(hBubble); hBubble = NULL; }
+    for (u16 i = 0; i < CND_N; i++) candleRelease(i);
+    for (u16 i = 0; i < BMB_N; i++) bambooRelease(i);
+}
