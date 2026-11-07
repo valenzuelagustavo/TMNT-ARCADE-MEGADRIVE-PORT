@@ -39,6 +39,7 @@
 #include "audio.h"
 #include "boss_vo.h"           // (01/10)
 #include "enemies.h"           // explosion_sprite (13/10)
+#include "sfx_mix.h"
 
 #ifndef IS_PAL_SYSTEM
 #define IS_PAL_SYSTEM IS_PALSYSTEM
@@ -104,8 +105,7 @@ static void drawPlayers(Player** pls, u8 nPl, s16 camX, s16 camY) {
 static struct { Sprite* s; s16 x, y; u16 t; } tdBoom[TD_BOOMS];
 
 static void tdBoomAt(s16 x, s16 y) {
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+    sfxBoom(15);
     for (u16 i = 0; i < TD_BOOMS; i++) {
         if (tdBoom[i].s) continue;
         if (SPR_getLargestFreeVRAMBlock() < explosion_sprite.maxNumTile) return;

@@ -3,6 +3,7 @@
 #include "level5_1.h"           // fw_bomb_boom: la explosion de Baxter en PAL2
 #include "enemy.h"              // sprVramFits
 #include "audio.h"              // foot_soldier_explode
+#include "sfx_mix.h"
 
 // ===========================================================================
 // Ver idle_missile.h
@@ -48,8 +49,7 @@ static Sprite* imMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
 }
 
 static void imBoomAt(s16 cx, s16 feet) {
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+    sfxBoom(15);
     imBoomRelease();
     const u16 T = fw_bomb_boom.maxNumTile;
     if (!sprVramFits(T)) return;                  // sin lugar: solo el sonido

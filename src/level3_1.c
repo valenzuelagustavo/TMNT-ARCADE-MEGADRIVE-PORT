@@ -39,6 +39,7 @@
 #include "boss_vo.h"           // (01/10)
 #include "audio.h"
 #include "player.h"
+#include "sfx_mix.h"
 
 #define SCREEN_W            320
 // (18/10) Tope de la vereda: 96 + los 8 px que se bajo la colision (ver
@@ -723,8 +724,7 @@ static bool swHoleStart(u8 hole, u8 count) {
         s8 k = swPatchOf(hole);             // se raja (si estaba sano)
         if (k >= 0 && swPatch[(u8)k].st == PATCH_CLOSED) {
             swPatch[(u8)k].st = PATCH_CRACKING; swPatch[(u8)k].tick = 0;
-            XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                           SOUND_PCM_CH3, 10, TRUE, FALSE);
+            sfxBoom(10);
         }
         return TRUE;
     }
@@ -850,8 +850,7 @@ static void swBoomAt(s16 x, s16 lane, s8 dir) {
         swBoom[i].lane  = lane;
         swBoom[i].frame = 0;
         swBoom[i].tick  = 0;
-        XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                       SOUND_PCM_CH3, 13, TRUE, FALSE);
+        sfxBoom(13);
         return;
     }
 }

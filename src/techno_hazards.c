@@ -15,6 +15,7 @@
 #include "level8_1.h"      // techno_pillar_head/seg, techno_laser(_sh), techno_pillar_sh, techno_ball
 #include "audio.h"
 #include "enemy.h"         // sprVramFits
+#include "sfx_mix.h"
 
 #define SCREEN_W        320
 
@@ -334,8 +335,7 @@ void thPillarsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
                     s16 mx = (s16)(d->x + p->dir * PIL_HALF_W);
                     laserFire(mx, lane, (s16)(z + PIL_MUZZLE_Z), p->dir);
                     if (!firedSfx && p->burst == 0) {
-                        XGM2_playPCMEx(rodney_shoot_sfx, sizeof(rodney_shoot_sfx),
-                                       SOUND_PCM_CH3, 6, TRUE, FALSE);
+                        sfxShot(6);
                         firedSfx = TRUE;
                     }
                     p->fireT = PIL_FIRE_T;

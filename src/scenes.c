@@ -16,6 +16,7 @@
 #include "boss_vo.h"     // (01/10) voz de entrada de los jefes antes del tema
 #include "gameover.h"    // (02/11) CONTINUE grande y cartel de GAME OVER
 #include "rocksteady.h"  // jefe final del nivel 2 (cápsula del taladro; rocksteady_boss, boss_bullet)
+#include "sfx_mix.h"
 
 // Compatibilidad entre versiones de SGDK (el macro cambió de nombre)
 #ifndef IS_PAL_SYSTEM
@@ -4236,8 +4237,7 @@ SceneId showScene11() {
         //     el frame del impacto, que es cuando va el SFX. La explosión se
         //     libera sola al terminar su animación.
         if (tntUpdate(cameraX)) {
-            XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                           SOUND_PCM_CH3, 15, TRUE, FALSE);
+            sfxBoom(15);
             tntHitMask = 0;
         }
         // Daño de la explosión: sólo a las tortugas (los foot soldiers no se
@@ -4285,7 +4285,7 @@ SceneId showScene11() {
                 // El enemigo pasó enemyCanBeHit (estaba vivo). Si este golpe lo
                 // dejó en DEAD, es una baja: +1 punto al jugador que lo remató.
                 if (attacker && enemies[i].state == ENEMY_STATE_DEAD) {
-                    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    sfxBoom(15);
                     addPlayerScore(attacker, 1);
                     // (27/09) El golpe que lo mata lo lanza (ver ENEMY_DEATH_PUSH).
                     enemyDeathPush(&enemies[i], (s16)(attacker->x + PLAYER_SPRITE_W / 2),
@@ -5666,7 +5666,7 @@ SceneId showScene12() {
             if (dmg > 0) {
                 damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
                 if (attacker && enemies[i].state == ENEMY_STATE_DEAD) {
-                    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    sfxBoom(15);
                     addPlayerScore(attacker, 1);
                     // (27/09) El golpe que lo mata lo lanza (ver ENEMY_DEATH_PUSH).
                     enemyDeathPush(&enemies[i], (s16)(attacker->x + PLAYER_SPRITE_W / 2),

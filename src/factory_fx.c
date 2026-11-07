@@ -18,6 +18,7 @@
 #include "stage_level.h"   // stageShake
 #include "enemy.h"         // sprVramFits
 #include "audio.h"
+#include "sfx_mix.h"
 
 #define SCREEN_W   320
 
@@ -270,7 +271,7 @@ static void shotFire(const Bee* b, const Player* t) {
         shots[i].t = 0;
         s16 dx = (s16)(shots[i].x1 - shots[i].x0);
         SPR_setFrame(shots[i].s, (dx < -12) ? 0 : ((dx > 12) ? 2 : 1));
-        XGM2_playPCMEx(rodney_shoot_sfx, sizeof(rodney_shoot_sfx), SOUND_PCM_CH3, 6, TRUE, FALSE);
+        sfxShot(6);
         return;
     }
 }
@@ -361,8 +362,7 @@ static void beesUpdate(Player** pls, u8 nPl, s16 camX, s16 laneTop, s16 laneBot)
                 XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
                 if (--b->hp == 0) {
                     addPlayerScore(pls[k], 1);
-                    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    sfxBoom(15);
                     SPR_releaseSprite(b->s);
                     b->s = SPR_addSprite(&sewer_mouser_boom, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
                     if (b->sh) { SPR_releaseSprite(b->sh); b->sh = NULL; }

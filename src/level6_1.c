@@ -39,6 +39,7 @@
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits, enemySkateMode
 #include "enemies.h"           // explosion_sprite
 #include "audio.h"
+#include "sfx_mix.h"
 
 #define SCREEN_W            320
 #define LVL61_WALK_Y_MIN    134
@@ -62,8 +63,7 @@ static void sfxHit(void) {
 static struct { Sprite* s; s16 x, y; u16 t; } boom[BOOM_MAX];
 
 static void boomAt(s16 cx, s16 y) {
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+    sfxBoom(15);
     for (u16 i = 0; i < BOOM_MAX; i++) {
         if (boom[i].s) continue;
         if (!sprVramFits(explosion_sprite.maxNumTile)) return;

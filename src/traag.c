@@ -3,6 +3,7 @@
 #include "audio.h"    // boss_hit, hit_turtles, foot_soldier_explode
 #include "enemy.h"    // sprDefragLock
 #include "baxter_res.h"  // baxter_boom (la explosion del misil)
+#include "sfx_mix.h"
 
 // ===========================================================================
 // TRAAG + BOMBAS — ver traag.h
@@ -160,8 +161,7 @@ static void boomAtEx(s16 x, s16 lane, s16 dz, bool harmless) {
     booms[i].dz      = dz;
     booms[i].hitMask = harmless ? 0xFF : 0;    // 0xFF: no alcanza a nadie
     boomCreate(i);
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 13, TRUE, FALSE);
+    sfxBoom(13);
 }
 
 static void boomAt(s16 x, s16 lane) { boomAtEx(x, lane, 0, FALSE); }
@@ -586,8 +586,7 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
                 g->dPhase = 2;
                 g->timer = 0;
                 SPR_setFrame(g->sprite, TRAAG_DMG_PILE);
-                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                sfxBoom(15);
             }
         } else if (g->timer > TRAAG_DEATH_PILE_T) {
             g->state = TRAAG_GONE;

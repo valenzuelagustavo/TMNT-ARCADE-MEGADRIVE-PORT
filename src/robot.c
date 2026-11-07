@@ -1,5 +1,6 @@
 #include "robot.h"
 #include "audio.h"   // electric_shock_sfx (electrocución del látigo)
+#include "sfx_mix.h"
 
 // ===========================================================================
 // ROBOT DEL LÁTIGO — implementación (sheet nuevo: 13 anims, frame 184x80)
@@ -62,7 +63,7 @@ static void robotFireLaser(Robot* r) {
     if (r->laserActive) return;
     r->laserActive = TRUE;
     // (16/10) "rodney shoot" del arcade. CH3: CH2 es de los golpes.
-    XGM2_playPCMEx(rodney_shoot_sfx, sizeof(rodney_shoot_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+    sfxShot(14);
     r->laserDir = r->dir;
     r->laserAcc = 0;
     // Sale de la posición del arma (centro del cuerpo) hacia 'dir'.

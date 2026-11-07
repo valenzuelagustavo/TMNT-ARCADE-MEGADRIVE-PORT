@@ -9,6 +9,7 @@
 #include "audio.h"            // baxter_hit_sfx, foot_soldier_explode
 #include "enemy.h"            // sprVramFits, sprDefragLock
 #include "stage_level.h"      // stageWalkTopAt, stageAliveEnemies
+#include "sfx_mix.h"
 
 #define SCREEN_W        320
 
@@ -261,8 +262,7 @@ static void boomAt(s16 x, s16 y, s16 lane) {
     Boom* b = &booms[i];
     b->on = TRUE; b->x = x; b->y = y; b->lane = lane; b->f = 0; b->tk = 0;
     boomCreate(b);
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+    sfxBoom(15);
 }
 
 static void boomsUpdate(void) {

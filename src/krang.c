@@ -2,6 +2,7 @@
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // hit_turtles, boss_hit, electric_shock_sfx, ...
 #include "enemy.h"    // sprDefragLock (las explosiones comparten tiles)
+#include "sfx_mix.h"
 
 // ===========================================================================
 // KRANG — ver krang.h
@@ -195,8 +196,7 @@ static void boomStart(u16 i) {
     booms[i].state = 2;
     booms[i].frame = 0;
     booms[i].tick = 0;
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+    sfxBoom(15);
     if (SPR_getLargestFreeVRAMBlock() < T) return;
     sp[0] = boomMaster(0);
     if (!sp[0]) return;
@@ -743,8 +743,7 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
         } else if (t < 210) {
             setFrame(k, KRANG_ANIM_DEATH, (u8)(2 + ((t / 6) % 5)));
             if ((t % 30) == 0)
-                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                               SOUND_PCM_CH3, 14, TRUE, FALSE);
+                sfxBoom(14);
             visible = ((t >> 1) & 3) != 0;
         } else {
             setFrame(k, KRANG_ANIM_DEATH, 7);

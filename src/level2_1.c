@@ -114,6 +114,7 @@
 #include "pause_menu.h" // pausa con START del control 1 + selector de niveles (26/09)
 #include "audio.h"    // music_stage2_1, music_scene_clear, music_boss, boss_scream_bebop_vo
 #include "boss_vo.h"  // (01/10) voz de entrada de Bebop antes del tema
+#include "sfx_mix.h"
 
 #ifndef IS_PAL_SYSTEM
 #define IS_PAL_SYSTEM IS_PALSYSTEM
@@ -2054,8 +2055,7 @@ SceneId showScene21() {
             if (dmg > 0) {
                 damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
                 if (att && enemies[i].state == ENEMY_STATE_DEAD) {
-                    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    sfxBoom(15);
                     addPlayerScore(att, 1);
                     // (27/09) El golpe que lo mata lo lanza (ver ENEMY_DEATH_PUSH).
                     enemyDeathPush(&enemies[i], (s16)(att->x + PLAYER_SPRITE_W / 2),
@@ -2091,8 +2091,7 @@ SceneId showScene21() {
         // Dinamita: mismo bloque que el 1-1, pero con tntUpdateEx porque aca la
         // camara tambien baja. Devuelve TRUE el frame exacto del impacto.
         if (tntUpdateEx(cameraX, cameraY))
-            XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                           SOUND_PCM_CH3, 15, TRUE, FALSE);
+            sfxBoom(15);
         // Un jugador se come UN solo golpe por explosion: el estallido dura 24
         // frames quieto, asi que sin la mascara le sacaria una barra por frame.
         if (tntBlastActive()) {
@@ -2137,8 +2136,7 @@ SceneId showScene21() {
                               enemyBodyHalfW(&enemies[i]), &owner)) continue;
             damageEnemy(&enemies[i], LID_ENEMY_DMG);    // (16/10) suena hit_foot adentro
             if (enemies[i].state == ENEMY_STATE_DEAD) {
-                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                sfxBoom(15);
                 if (owner >= 0 && owner < (s8)nPl) addPlayerScore(pls[owner], 1);
             }
         }
@@ -2182,8 +2180,7 @@ SceneId showScene21() {
                                 enemyBodyHalfW(&enemies[i]), &owner, &kill)) continue;
             damageEnemy(&enemies[i], kill ? (s16)(enemies[i].hp > 0 ? enemies[i].hp : ENEMY_HP) : 1);
             if (enemies[i].state == ENEMY_STATE_DEAD) {
-                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                sfxBoom(15);
                 if (owner >= 0 && owner < (s8)nPl) addPlayerScore(pls[owner], 1);
             }
         }
@@ -2194,8 +2191,7 @@ SceneId showScene21() {
                                 getEnemyCenterY(&enemies[i]),
                                 enemyBodyHalfW(&enemies[i]), &owner)) continue;
             damageEnemy(&enemies[i], (s16)(enemies[i].hp > 0 ? enemies[i].hp : ENEMY_HP));
-            XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                           SOUND_PCM_CH3, 15, TRUE, FALSE);
+            sfxBoom(15);
             if (owner >= 0 && owner < (s8)nPl) addPlayerScore(pls[owner], 1);
         }
 

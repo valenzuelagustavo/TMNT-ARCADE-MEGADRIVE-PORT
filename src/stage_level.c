@@ -17,6 +17,7 @@
 #include "pause_menu.h"
 #include "audio.h"
 #include "boss_vo.h"           // (01/10) voz de entrada de los jefes
+#include "sfx_mix.h"
 
 #ifndef IS_PAL_SYSTEM
 #define IS_PAL_SYSTEM IS_PALSYSTEM
@@ -1289,8 +1290,7 @@ SceneId stageLevelRun(const StageLevel* L) {
             if (dmg > 0) {
                 damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
                 if (att && enemies[i].state == ENEMY_STATE_DEAD) {
-                    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    sfxBoom(15);
                     addPlayerScore(att, 1);
                     // (27/09) El golpe que lo mata lo lanza (ver ENEMY_DEATH_PUSH).
                     enemyDeathPush(&enemies[i], (s16)(att->x + PLAYER_SPRITE_W / 2),

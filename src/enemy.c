@@ -2,6 +2,7 @@
 #include "difficulty.h"  // (20/10) atacantes y esperas segun jugadores
 #include "hud.h"     // (31/10) hudHealSoon
 #include "audio.h"   // foot_soldier_explode (la llave), hit_foot_sfx, shuriken_throw_sfx
+#include "sfx_mix.h"
 
 // Ancho visible de la MegaDrive en píxeles. Se redefine localmente (igual
 // que en scenes.c/intro_arcade.c) para no acoplar enemy.c a un header de
@@ -1885,8 +1886,7 @@ static void thrownStep(Enemy* e) {
             SPR_setAutoAnimation(e->sprite, TRUE);
             SPR_setAnimationLoop(e->sprite, FALSE);
             SPR_setAnimAndFrame(e->sprite, e->anim, 1);
-            XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                           SOUND_PCM_CH3, 15, TRUE, FALSE);
+            sfxBoom(15);
         } else {
             e->jumpZ = (s16)(e->jumpZq >> 8);
         }

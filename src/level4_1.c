@@ -59,6 +59,7 @@
 #include "boss_vo.h"           // (01/10)
 #include "garage_van.h"        // (30/10) la camioneta de las tortugas
 #include "props_2_1.h"         // (12/10) pizza_time_bubble (el globo del 2-1)
+#include "sfx_mix.h"
 
 #define SCREEN_W            320
 #define LVL41_W            1288
@@ -412,8 +413,7 @@ static bool signFly(Prop* p, Player** pls, u8 nPl, s16 camX, s16 base) {
         if (a16((s16)(getEnemyCenterY(&en[e]) - base)) > SIGN_FLY_TOL_Y) continue;
         p->hitMask |= (u8)(1 << e);
         damageEnemy(&en[e], (s16)(en[e].hp > 0 ? en[e].hp : ENEMY_HP));
-        XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                       SOUND_PCM_CH3, 15, TRUE, FALSE);
+        sfxBoom(15);
         if (p->owner >= 0 && p->owner < (s8)nPl) addPlayerScore(pls[(u8)p->owner], 1);
     }
     signPlace(p, camX, base);
@@ -478,8 +478,7 @@ static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
                 damageEnemy(&en[e], CONE_ENEMY_DMG);    // (16/10) suena hit_foot adentro
                 p->hitMask |= (u8)(1 << e);
                 if (en[e].state == ENEMY_STATE_DEAD) {
-                    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    sfxBoom(15);
                     if (p->owner >= 0 && p->owner < (s8)nPl) addPlayerScore(pls[(u8)p->owner], 1);
                 }
             }
@@ -505,8 +504,7 @@ static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
                     SPR_setFrame(p->boom, 0);
                     SPR_setDepth(p->boom, (s16)(-base - 1));
                 }
-                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                sfxBoom(15);
             }
             break;
         case PS_BOOM: {

@@ -52,6 +52,7 @@
 #include "frosty.h"             // (27/10) el muneco de nieve robot
 #include "baxter_res.h"         // (23/10) baxter_boom / rat_boom: el disco explota
 #include "boss_vo.h"            // (24/10) la voz de Tora antes del tema
+#include "sfx_mix.h"
 
 #define SCREEN_W              320
 static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
@@ -555,8 +556,7 @@ static void mhUpdate(Player** pls, u8 nPl, s16 camX) {
                           enemyBodyHalfW(&en[i]), &owner)) continue;
         damageEnemy(&en[i], LID_ENEMY_DMG);
         if (en[i].state == ENEMY_STATE_DEAD) {
-            XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                           SOUND_PCM_CH3, 15, TRUE, FALSE);
+            sfxBoom(15);
             if (owner >= 0 && owner < (s8)nPl) addPlayerScore(pls[(u8)owner], 1);
         }
     }
@@ -629,8 +629,7 @@ static void trashUpdate(Player** pls, u8 nPl, s16 camX) {
             damageEnemy(&en[e], TRASH_ENEMY_DMG);
             trash.hitMask |= (u8)(1 << e);
             if (en[e].state == ENEMY_STATE_DEAD) {
-                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                sfxBoom(15);
                 if (trash.owner >= 0 && trash.owner < (s8)nPl) addPlayerScore(pls[(u8)trash.owner], 1);
             }
         }
@@ -816,7 +815,7 @@ static void endBigStart(s16 x, s16 y) {
     sprDefragLock = 1;
     endBig.on = TRUE;
     endBig.x = x; endBig.y = y; endBig.f = 0; endBig.tk = 0;
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode), SOUND_PCM_CH3, 14, TRUE, FALSE);
+    sfxBoom(14);
     stageShake(12);
     const u16 T = baxter_boom.maxNumTile;
     if (SPR_getFreeVRAM() >= 2 * T) {

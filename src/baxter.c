@@ -2,6 +2,7 @@
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // hit_turtles, foot_soldier_explode, mouser_hit_sfx
 #include "enemy.h"    // sprVramFits / sprDefragLock (30/09)
+#include "sfx_mix.h"
 
 // (03/11) Hojas de la cloaca (res/level3_1.res), para el Mouser prendido.
 extern const SpriteDefinition sewer_mouser;
@@ -249,8 +250,7 @@ static void ratKill(BaxterRat* r) {
     r->timer = 0;
     r->z     = 0;
     ratSetAnim(r, RAT_ANIM_DEAD, FALSE);   // tirada en el piso hasta explotar
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 12, TRUE, FALSE);
+    sfxBoom(12);
 }
 
 // Golpeada: sale despedida y despues muere (un golpe la mata).
@@ -745,8 +745,7 @@ static void baxterKill(Baxter* b) {
     if (b->sprite) { SPR_releaseSprite(b->sprite); b->sprite = NULL; }
     baxterBoomCreate(b);
     baxterBoomPlace(b, b->camX);
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+    sfxBoom(15);
     // Con la nave explotan todas las ratas (tambien la que muerde).
     for (u16 i = 0; i < MAX_BAXTER_RATS; i++)
         if (rats[i].state != RAT_INACTIVE && rats[i].state != RAT_BOOM &&

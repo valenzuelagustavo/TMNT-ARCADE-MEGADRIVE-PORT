@@ -4,6 +4,7 @@
 #include "boss_flash.h"
 #include "stage_level.h"   // (18/10) stageShake
 #include "enemy.h"         // sprDefragLock (las explosiones comparten tiles)
+#include "sfx_mix.h"
 
 // ===========================================================================
 // GRANITOR + LLAMAS — ver granitor.h
@@ -180,8 +181,7 @@ static void gBoomStart(u16 i) {
     gBooms[i].state = 2;
     gBooms[i].frame = 0;
     gBooms[i].tick = 0;
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+    sfxBoom(15);
     stageShake(10);
     if (SPR_getLargestFreeVRAMBlock() < T) return;
     sp[0] = gBoomMaster(0);
@@ -488,8 +488,7 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
                 g->landed = 1;
                 g->timer = 0;
                 stageShake(GRAN_SHAKE_LAND);
-                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                sfxBoom(15);
                 granManual(g, GRAN_ANIM_IDLE1, 0);
             }
             g->z = (s16)(g->zq >> 8);
@@ -585,8 +584,7 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
                 g->landed = 1;
                 g->timer = 0;
                 stageShake(GRAN_SHAKE_LAND);       // (18/10)
-                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                sfxBoom(15);
                 for (u8 k = 0; k < nPl; k++) {
                     if (!playerCanBeHit(pls[k])) continue;      // saltando no le llega
                     playerHitBars(pls[k], x, GRAN_QUAKE_DMG);
@@ -624,8 +622,7 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
                 g->dPhase = 2;
                 g->timer = 0;
                 SPR_setFrame(g->sprite, GRAN_DMG_PILE);
-                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                sfxBoom(15);
             }
         } else if (g->timer > GRAN_DEATH_PILE_T) {
             gBoomsReleaseAll();                  // (18/10)

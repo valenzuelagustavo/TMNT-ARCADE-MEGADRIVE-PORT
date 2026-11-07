@@ -4,6 +4,7 @@
 #include "enemy.h"
 #include "audio.h"
 #include "level1.h"            // light_out_bubble (el globo del pozo)
+#include "sfx_mix.h"
 
 // ===========================================================================
 // UTILERIA DEL DOJO -- ver dojo_props.h
@@ -210,8 +211,7 @@ static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
                 if (a16((s16)(getEnemyCenterY(&en[e]) - y)) > CND_TOL_Y) continue;
                 cnd[i].hitMask |= (u8)(1 << e);
                 damageEnemy(&en[e], (s16)(en[e].hp > 0 ? en[e].hp : ENEMY_HP));
-                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                sfxBoom(15);
                 if (cnd[i].owner >= 0 && cnd[i].owner < (s8)nPl) addPlayerScore(pls[(u8)cnd[i].owner], 1);
             }
             if (sx < -(CND_W + CND_MARGIN) || sx > DP_SCREEN_W + CND_W + CND_MARGIN) {

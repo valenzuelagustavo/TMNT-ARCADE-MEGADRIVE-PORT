@@ -46,6 +46,7 @@
 #include "enemies.h"           // explosion_sprite
 #include "props_2_1.h"         // pizza_time_bubble
 #include "audio.h"
+#include "sfx_mix.h"
 
 #define SCREEN_W           320
 #define LVL51_W            2104
@@ -89,8 +90,7 @@ static void sfxHitFoot(void) {
 static struct { Sprite* s; s16 x, y; u16 t; } boom[BOOM_MAX];
 
 static void boomAt(s16 cx, s16 feet) {
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+    sfxBoom(15);
     for (u16 i = 0; i < BOOM_MAX; i++) {
         if (boom[i].s) continue;
         if (!sprVramFits(explosion_sprite.maxNumTile)) return;
@@ -571,8 +571,7 @@ static Sprite* bigBoomMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
 static void bigBoomAt(s16 cx, s16 feet) {
     const u16 T = fw_bomb_boom.maxNumTile;
     if (bigBoom.s[0] || !sprVramFits(T)) { boomAt(cx, feet); return; }
-    XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
-                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+    sfxBoom(15);
     Sprite** sp = bigBoom.s;
     sp[0] = bigBoomMaster(0);
     if (!sp[0]) return;
