@@ -23,3 +23,18 @@ SPRITE  dojo_shogun    "images/lvl_dojo/dojo_shogun.png"   16 16 FAST 0
 SPRITE  dojo_head      "images/lvl_dojo/dojo_head.png"     7 6   FAST 0
 SPRITE  dojo_head_sh   "images/lvl_dojo/dojo_head_sh.png"  4 2   FAST 0
 SPRITE  dojo_boom      "images/lvl_dojo/dojo_boom.png"     7 7   FAST 0
+
+// (07/11) El PORTA TIGRE (tools/gen_dojo_tiger.py, desde "PORTA TIGRE.png"). Todo
+// en la paleta del fondo (PAL0; el parpadeo de color usa PAL3 por codigo).
+//   dojo_tdoor    80x80  2 cuadros: la puerta con el tigre pintado (78x80, calza
+//                        exacta con el arte en x 1319 / 1561, y 31)
+//   dojo_tsil     64x64  silueta blanca / gris (el aviso)
+//   dojo_tiger    104x72 anim 0 agazapado (mira a la IZQUIERDA), 1 salto, 2 corre
+//                        (3 cuadros); pies = borde de abajo, centrado en X
+//   dojo_tshadow  80x8   sombra del salto
+//   dojo_tflame   16x24  3 llamas
+SPRITE  dojo_tdoor     "images/lvl_dojo/dojo_tdoor.png"    10 10 FAST 0
+SPRITE  dojo_tsil      "images/lvl_dojo/dojo_tsil.png"     8 8   FAST 0
+SPRITE  dojo_tiger     "images/lvl_dojo/dojo_tiger.png"    13 9  FAST 0
+SPRITE  dojo_tshadow   "images/lvl_dojo/dojo_tshadow.png"  10 1  FAST 0
+SPRITE  dojo_tflame    "images/lvl_dojo/dojo_tflame.png"   2 3   FAST 0

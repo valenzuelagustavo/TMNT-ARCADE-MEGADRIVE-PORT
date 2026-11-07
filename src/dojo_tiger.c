@@ -1,0 +1,428 @@
+#include "dojo_tiger.h"
+#include "level_dojo.h"        // pal_dojo (rescomp)
+#include "level_dojo_far.h"    // dojo_tdoor, dojo_tsil, dojo_tiger, dojo_tshadow, dojo_tflame
+#include "level_dojo_bg.h"     // LVLDOJO_WALK_Y_MIN / MAX
+#include "stage_level.h"
+#include "enemy.h"             // sprVramFits
+#include "audio.h"
+#include "sfx_mix.h"           // sfxBoom
+
+// ===========================================================================
+// PORTA TIGRE -- ver dojo_tiger.h (07/11)
+// ===========================================================================
+#define CELL_TIGER_W   104
+#define CELL_TIGER_H    72
+#define CELL_SH_W       80
+#define CELL_SH_H        8
+#define CELL_FLAME_W    16
+#define CELL_FLAME_H    24
+
+static s16 tabs(s16 v)                 { return (v < 0) ? -v : v; }
+static s16 tclamp(s16 v, s16 a, s16 b) { return (v < a) ? a : ((v > b) ? b : v); }
+
+// Las puertas (x = borde izquierdo del sprite = borde izquierdo en el arte).
+static const s16 doorX[TG_N] = { 1319, 1561 };
+
+enum { TS_DORMANT, TS_FLASH, TS_CROUCH, TS_LEAP, TS_RUN, TS_POUNCE, TS_DYING, TS_GONE };
+enum { TA_CROUCH = 0, TA_LEAP = 1, TA_RUN = 2 };
+static const u8 runSeq[4] = { 0, 1, 2, 1 };
+
+typedef struct {
+    u8      st;
+    u16     t;
+    Sprite* door;
+    Sprite* sil;
+    Sprite* spr;
+    Sprite* sh;
+    Sprite* fl[3];
+    s16     x, lane, z;        // pies (mundo) y altura sobre el piso
+    s8      dir;
+    s16     hp;
+    u8      invuln;
+    u8      flash;             // frames que le quedan parpadeando de color
+    s16     x0, l0, x1, l1;    // arco
+    s16     peak;
+    u16     arcT;
+    u8      hitMask;
+    u8      cd;                // espera para volver a embestir
+    u8      anim;              // animacion puesta (0xFF = ninguna)
+    u8      look;              // cuadro puesto + 1 (0 = ninguno)
+    u8      pal;               // linea de paleta del sprite del tigre
+} Tiger;
+
+static Tiger tg[TG_N];
+static u16   frameCnt;
+
+// ---------------------------------------------------------------------------
+// PARPADEO DE COLOR (paleta PAL3): el tigre es de grises (los de PAL0); al
+// recibir un golpe se dibuja con PAL3, que durante el parpadeo alterna una
+// version naranja y otra verde. Se guarda y se devuelve lo que tenia PAL3
+// (los foot soldiers la cargan al nacer).
+// ---------------------------------------------------------------------------
+static u16  palSave[16], palOrange[16], palGreen[16];
+static bool palOn;
+static u8   palPhase;
+
+static void buildFlashPals(void) {
+    for (u16 i = 0; i < 16; i++) {
+        u16 c = pal_dojo.data[i];
+        s16 r = (s16)(c & 0x00E), g = (s16)((c >> 4) & 0xE), b = (s16)((c >> 8) & 0xE);
+        if (i != 0 && r == g && g == b && r != 0) {
+            // gris -> rampa de naranja / de verde (r = 2..14: la luminosidad)
+            s16 l = r;
+            s16 oR = (l + 4 > 14) ? 14 : (l + 4);
+            s16 oG = (l * 9) / 14;
+            s16 oB = (l * 2) / 14;
+            s16 gR = (l * 5) / 14;
+            s16 gG = (l + 2 > 14) ? 14 : (l + 2);
+            s16 gB = (l * 3) / 14;
+            palOrange[i] = (u16)((oB & 0xE) << 8 | (oG & 0xE) << 4 | (oR & 0xE));
+            palGreen[i]  = (u16)((gB & 0xE) << 8 | (gG & 0xE) << 4 | (gR & 0xE));
+        } else {
+            palOrange[i] = palGreen[i] = c;
+        }
+    }
+}
+
+static void flashPalUpdate(bool want) {
+    if (want && !palOn) {
+        PAL_getColors(PAL3 * 16, palSave, 16);
+        palOn = TRUE;
+        palPhase = 0;
+        PAL_setPalette(PAL3, palOrange, DMA_QUEUE);
+    } else if (!want && palOn) {
+        PAL_setPalette(PAL3, palSave, DMA_QUEUE);
+        palOn = FALSE;
+    } else if (want) {
+        u8 ph = (u8)((frameCnt >> 2) & 1);
+        if (ph != palPhase) {
+            palPhase = ph;
+            PAL_setPalette(PAL3, ph ? palGreen : palOrange, DMA_QUEUE);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+static void sprFree(Sprite** s) {
+    if (*s) { SPR_releaseSprite(*s); *s = NULL; }
+}
+
+static void tigerFreeAll(Tiger* t) {
+    sprFree(&t->door);
+    sprFree(&t->sil);
+    sprFree(&t->spr);
+    sprFree(&t->sh);
+    for (u8 i = 0; i < 3; i++) sprFree(&t->fl[i]);
+}
+
+static Player* nearestPlayer(Player** pls, u8 nPl, s16 x) {
+    Player* best = NULL;
+    s16 bestD = 0x7FFF;
+    for (u8 k = 0; k < nPl; k++) {
+        if (isPlayerGameOver(pls[k])) continue;
+        s16 d = tabs((s16)(getPlayerHurtCX(pls[k]) - x));
+        if (d < bestD) { bestD = d; best = pls[k]; }
+    }
+    return best;
+}
+
+void dojoTigerInit(void) {
+    memset(tg, 0, sizeof(tg));
+    for (u8 i = 0; i < TG_N; i++) { tg[i].st = TS_DORMANT; tg[i].anim = 0xFF; }
+    frameCnt = 0;
+    palOn = FALSE;
+    buildFlashPals();
+}
+
+void dojoTigerRelease(void) {
+    for (u8 i = 0; i < TG_N; i++) tigerFreeAll(&tg[i]);
+    if (palOn) { PAL_setPalette(PAL3, palSave, DMA); palOn = FALSE; }
+}
+
+// ---------------------------------------------------------------------------
+static void tigerAnim(Tiger* t, u8 a, u8 f) {
+    if (t->anim != a || t->look != f + 1) {
+        t->anim = a;
+        t->look = (u8)(f + 1);
+        SPR_setAutoAnimation(t->spr, FALSE);
+        SPR_setAnimAndFrame(t->spr, a, f);
+    }
+}
+
+static void tigerRender(Tiger* t, s16 camX) {
+    if (!t->spr) return;
+    // El agazapado mira a la IZQUIERDA en el arte; el salto y la corrida a la derecha.
+    bool flip = (t->anim == TA_CROUCH) ? (t->dir > 0) : (t->dir < 0);
+    SPR_setHFlip(t->spr, flip);
+    SPR_setPosition(t->spr, (s16)(t->x - camX - CELL_TIGER_W / 2),
+                    (s16)(t->lane - t->z - CELL_TIGER_H - stageCamY));
+    SPR_setDepth(t->spr, (s16)(-t->lane));
+    u8 want = (t->flash > 0) ? PAL3 : PAL0;
+    if (t->pal != want) { SPR_setPalette(t->spr, want); t->pal = want; }
+    if (t->sh) {
+        bool air = (t->st == TS_LEAP || t->st == TS_POUNCE);
+        SPR_setVisibility(t->sh, air ? VISIBLE : HIDDEN);
+        if (air) {
+            SPR_setPosition(t->sh, (s16)(t->x - camX - CELL_SH_W / 2),
+                            (s16)(t->lane - CELL_SH_H / 2 - stageCamY));
+            SPR_setDepth(t->sh, (s16)(-t->lane + 1));
+        }
+    }
+}
+
+// Arco: ground (x, lane) interpolado, z en parabola.
+static void arcStart(Tiger* t, s16 x1, s16 l1, s16 peak, u16 T) {
+    t->x0 = t->x;  t->l0 = t->lane;
+    t->x1 = x1;    t->l1 = l1;
+    t->peak = peak;
+    t->arcT = T;
+    t->t = 0;
+    t->hitMask = 0;
+}
+
+static void arcStep(Tiger* t) {
+    s32 tt = t->t, T = t->arcT;
+    t->x    = (s16)(t->x0 + (s32)(t->x1 - t->x0) * tt / T);
+    t->lane = (s16)(t->l0 + (s32)(t->l1 - t->l0) * tt / T);
+    t->z    = (s16)((s32)4 * t->peak * tt * (T - tt) / (T * T));
+}
+
+// Le pega a las tortugas que toca (en el piso, no saltando).
+static void tigerHurtsPlayers(Tiger* t, Player** pls, u8 nPl, u8 dmg) {
+    if (t->z >= TG_HIT_Z) return;
+    for (u8 k = 0; k < nPl; k++) {
+        u8 bit = (u8)(1 << k);
+        if ((t->hitMask & bit) || !playerCanBeHit(pls[k])) continue;
+        if (tabs((s16)(getPlayerHurtCX(pls[k]) - t->x)) >= TG_HIT_HALF_W) continue;
+        if (tabs((s16)(getPlayerY(pls[k]) - t->lane)) > TG_HIT_DY) continue;
+        t->hitMask |= bit;
+        XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        playerHitBarsKnockdown(pls[k], t->x, dmg);
+    }
+}
+
+// Las tortugas le pegan.
+static void tigerGetsHit(Tiger* t, Player** pls, u8 nPl) {
+    if (t->invuln) return;
+    for (u8 k = 0; k < nPl; k++) {
+        if (!playerAttackHitsBossBand(pls[k], t->x, t->lane, TG_BODY_HALF_W,
+                                      (s16)(-(t->z + TG_BODY_H)), (s16)(-(t->z + 2)),
+                                      TG_HIT_DY, TG_HIT_DY)) continue;
+        s16 dmg = isPlayerSpecialAttack(pls[k]) ? TG_SPECIAL_DMG
+                : (isPlayerJumpKicking(pls[k]) ? TG_JUMPKICK_DMG : 1);
+        XGM2_playPCMEx(hit_foot_sfx, sizeof(hit_foot_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+        t->hp -= dmg;
+        t->invuln = TG_INVULN;
+        t->flash = TG_FLASH_HIT;
+        if (t->hp <= 0) {
+            t->st = TS_DYING;
+            t->t = 0;
+            t->flash = 255;
+            addPlayerScore(pls[k], TG_SCORE);
+            sfxBoom(12);
+        }
+        return;
+    }
+}
+
+static void dyingFlames(Tiger* t, s16 camX) {
+    if (t->t < TG_DEATH_BLINK_AT) return;
+    if (!t->fl[0] && t->t == TG_DEATH_BLINK_AT && sprVramFits((u16)(dojo_tflame.maxNumTile * 3))) {
+        for (u8 i = 0; i < 3; i++) {
+            t->fl[i] = SPR_addSprite(&dojo_tflame, -32, -32, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+            if (t->fl[i]) SPR_setAutoAnimation(t->fl[i], FALSE);
+        }
+    }
+    static const s8 off[3] = { -24, 0, 24 };
+    for (u8 i = 0; i < 3; i++) {
+        if (!t->fl[i]) continue;
+        SPR_setFrame(t->fl[i], (s16)(((t->t >> 2) + i) % 3));
+        SPR_setPosition(t->fl[i], (s16)(t->x + off[i] - camX - CELL_FLAME_W / 2),
+                        (s16)(t->lane - CELL_FLAME_H - stageCamY + ((i == 1) ? 0 : 4)));
+        SPR_setDepth(t->fl[i], (s16)(-t->lane - 2));
+    }
+}
+
+// Pasa de silueta a tigre agazapado.
+static bool startCrouch(Tiger* t, u8 i, Player** pls, u8 nPl) {
+    sprFree(&t->sil);
+    if (!sprVramFits((u16)(dojo_tiger.maxNumTile + dojo_tshadow.maxNumTile))) return FALSE;
+    t->spr = SPR_addSpriteSafe(&dojo_tiger, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    if (!t->spr) return FALSE;
+    t->sh = SPR_addSprite(&dojo_tshadow, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    if (t->sh) SPR_setVisibility(t->sh, HIDDEN);
+    t->x = (s16)(doorX[i] + TG_CROUCH_CX);
+    t->lane = TG_CROUCH_FEET;
+    t->z = 0;
+    t->anim = 0xFF;
+    t->look = 0;
+    t->pal = PAL0;
+    t->hp = TG_HP;
+    t->invuln = 0;
+    t->flash = 0;
+    Player* np = nearestPlayer(pls, nPl, t->x);
+    t->dir = (np && getPlayerHurtCX(np) > t->x) ? 1 : -1;
+    tigerAnim(t, TA_CROUCH, 0);
+    return TRUE;
+}
+
+static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX, s16 lead) {
+    s16 dx = doorX[i];
+    s16 sx = (s16)(dx - camX);
+    t->t++;
+
+    switch (t->st) {
+
+    case TS_DORMANT: {
+        bool onScr = (sx > -96 && sx < 320 + 96);
+        if (lead >= dx - TG_TRIG_DX) {
+            // Se activa: se saca la puerta pintada y queda la silueta.
+            sprFree(&t->door);
+            if (sprVramFits(dojo_tsil.maxNumTile)) {
+                t->sil = SPR_addSpriteSafe(&dojo_tsil, -64, -64, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+                if (t->sil) {
+                    SPR_setAutoAnimation(t->sil, FALSE);
+                    SPR_setDepth(t->sil, SPR_MAX_DEPTH);
+                }
+            }
+            t->st = TS_FLASH;
+            t->t = 0;
+            break;
+        }
+        if (!onScr) { sprFree(&t->door); break; }
+        if (!t->door) {
+            if (!sprVramFits(dojo_tdoor.maxNumTile)) break;
+            t->door = SPR_addSprite(&dojo_tdoor, -96, -96, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+            if (!t->door) break;
+            SPR_setAutoAnimation(t->door, FALSE);
+            SPR_setDepth(t->door, SPR_MAX_DEPTH);   // detras de todo, delante del fondo
+            t->look = 0;
+        }
+        u8 f = (u8)((frameCnt / TG_BREATH_T) & 1);
+        if (t->look != f + 1) { SPR_setFrame(t->door, f); t->look = (u8)(f + 1); }
+        SPR_setPosition(t->door, sx, (s16)(TG_DOOR_Y - stageCamY));
+        break;
+    }
+
+    case TS_FLASH: {
+        if (t->sil) {
+            u8 f = (u8)((t->t / TG_FLASH_STEP) & 1);
+            if (t->look != f + 1) { SPR_setFrame(t->sil, f); t->look = (u8)(f + 1); }
+            SPR_setPosition(t->sil, (s16)(sx + TG_SIL_DX), (s16)(TG_DOOR_Y + TG_SIL_DY - stageCamY));
+        }
+        if (t->t >= TG_FLASH_T) {
+            if (startCrouch(t, i, pls, nPl)) { t->st = TS_CROUCH; t->t = 0; }
+            else { tigerFreeAll(t); t->st = TS_GONE; }
+        }
+        break;
+    }
+
+    case TS_CROUCH:
+        if (t->t >= TG_CROUCH_T) {
+            Player* np = nearestPlayer(pls, nPl, t->x);
+            s16 lane = np ? getPlayerY(np) : (s16)((LVLDOJO_WALK_Y_MIN + LVLDOJO_WALK_Y_MAX) / 2);
+            lane = tclamp(lane, LVLDOJO_WALK_Y_MIN, LVLDOJO_WALK_Y_MAX);
+            arcStart(t, (s16)(t->x + t->dir * TG_LEAP_DX), lane, TG_LEAP_PEAK, TG_LEAP_T);
+            t->st = TS_LEAP;
+            tigerAnim(t, TA_LEAP, 0);
+        }
+        break;
+
+    case TS_LEAP:
+        arcStep(t);
+        tigerHurtsPlayers(t, pls, nPl, TG_POUNCE_DMG);
+        tigerGetsHit(t, pls, nPl);
+        if (t->st == TS_DYING) break;
+        if (t->t >= t->arcT) {
+            t->x = t->x1; t->lane = t->l1; t->z = 0;
+            t->st = TS_RUN;
+            t->t = 0;
+            t->cd = 40;
+            t->hitMask = 0;
+            tigerAnim(t, TA_RUN, 0);
+        }
+        break;
+
+    case TS_RUN: {
+        t->x = (s16)(t->x + t->dir * TG_RUN_PX);
+        tigerAnim(t, TA_RUN, runSeq[(t->t / TG_RUN_TICKS) & 3]);
+        tigerHurtsPlayers(t, pls, nPl, TG_RUN_DMG);
+        tigerGetsHit(t, pls, nPl);
+        if (t->st == TS_DYING) break;
+        if (t->cd) t->cd--;
+        // Embiste: una tortuga adelante, a tiro y en su lane (y en el piso).
+        if (!t->cd) {
+            for (u8 k = 0; k < nPl; k++) {
+                if (isPlayerGameOver(pls[k]) || isPlayerJumping(pls[k])) continue;
+                s16 d = (s16)((getPlayerHurtCX(pls[k]) - t->x) * t->dir);
+                if (d < TG_POUNCE_MIN || d > TG_POUNCE_NEAR) continue;
+                if (tabs((s16)(getPlayerY(pls[k]) - t->lane)) > TG_POUNCE_DY) continue;
+                arcStart(t, (s16)(t->x + t->dir * TG_POUNCE_DX), t->lane, TG_POUNCE_PEAK, TG_POUNCE_T);
+                t->st = TS_POUNCE;
+                tigerAnim(t, TA_LEAP, 0);
+                break;
+            }
+        }
+        // Salio de pantalla.
+        if ((t->dir < 0 && t->x < camX - TG_EXIT_MARGIN) ||
+            (t->dir > 0 && t->x > camX + 320 + TG_EXIT_MARGIN)) {
+            tigerFreeAll(t);
+            t->st = TS_GONE;
+        }
+        break;
+    }
+
+    case TS_POUNCE:
+        arcStep(t);
+        tigerHurtsPlayers(t, pls, nPl, TG_POUNCE_DMG);
+        tigerGetsHit(t, pls, nPl);
+        if (t->st == TS_DYING) break;
+        if (t->t >= t->arcT) {
+            t->x = t->x1; t->z = 0;
+            t->st = TS_RUN;
+            t->t = 0;
+            t->cd = TG_POUNCE_CD;
+            t->hitMask = 0;
+            tigerAnim(t, TA_RUN, 0);
+        }
+        break;
+
+    case TS_DYING: {
+        // Se frena (y baja si estaba en el aire), parpadea en llamas y se va.
+        if (t->t < TG_DEATH_SLIDE) {
+            s16 v = (s16)(TG_RUN_PX - (TG_RUN_PX * t->t) / TG_DEATH_SLIDE);
+            t->x = (s16)(t->x + t->dir * v);
+        }
+        if (t->z > 0) { t->z = (s16)(t->z - 4); if (t->z < 0) t->z = 0; }
+        if (t->anim == TA_LEAP && t->z == 0) tigerAnim(t, TA_RUN, 0);
+        t->flash = 255;
+        if (t->t >= TG_DEATH_BLINK_AT && t->spr)
+            SPR_setVisibility(t->spr, ((t->t >> 2) & 1) ? HIDDEN : VISIBLE);
+        if (t->sh) SPR_setVisibility(t->sh, HIDDEN);
+        dyingFlames(t, camX);
+        if (t->t >= TG_DEATH_END) {
+            tigerFreeAll(t);
+            t->flash = 0;
+            t->st = TS_GONE;
+        }
+        break;
+    }
+
+    default: break;
+    }
+
+    if (t->invuln) t->invuln--;
+    if (t->flash && t->flash != 255) t->flash--;
+    if (t->spr && t->st != TS_GONE) tigerRender(t, camX);
+}
+
+void dojoTigerUpdate(Player** pls, u8 nPl, s16 camX, s16 leadFeetX) {
+    frameCnt++;
+    bool flashing = FALSE;
+    for (u8 i = 0; i < TG_N; i++) {
+        if (tg[i].st == TS_GONE) continue;
+        tigerUpdate(&tg[i], i, pls, nPl, camX, leadFeetX);
+        if (tg[i].st != TS_GONE && tg[i].flash) flashing = TRUE;
+    }
+    flashPalUpdate(flashing);
+}

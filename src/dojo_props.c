@@ -5,6 +5,7 @@
 #include "audio.h"
 #include "level1.h"            // light_out_bubble (el globo del pozo)
 #include "sfx_mix.h"
+#include "dojo_tiger.h"       // (07/11) los tigres de las puertas
 
 // ===========================================================================
 // UTILERIA DEL DOJO -- ver dojo_props.h
@@ -350,10 +351,13 @@ void dojoPropsInit(void) {
         cnd[i].st = CS_STAND; cnd[i].t = 0; cnd[i].hitMask = 0;
     }
     for (u16 i = 0; i < BMB_N; i++) { bmb[i].s = NULL; bambooReset(i); }
+    dojoTigerInit();
 }
 
 void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX) {
-    holesUpdate(pls, nPl, camX, leadFeetX(pls, nPl));
+    s16 lead = leadFeetX(pls, nPl);
+    holesUpdate(pls, nPl, camX, lead);
+    dojoTigerUpdate(pls, nPl, camX, lead);
     candlesUpdate(pls, nPl, camX);
     bamboosUpdate(pls, nPl, camX);
 }
@@ -363,4 +367,5 @@ void dojoPropsRelease(void) {
     if (hBubble) { SPR_releaseSprite(hBubble); hBubble = NULL; }
     for (u16 i = 0; i < CND_N; i++) candleRelease(i);
     for (u16 i = 0; i < BMB_N; i++) bambooRelease(i);
+    dojoTigerRelease();
 }
