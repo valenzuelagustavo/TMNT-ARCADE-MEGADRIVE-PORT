@@ -85,8 +85,8 @@ void shogunSpawn(Shogun* s, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 lane
     s->hp = diffBossHp(SHOGUN_HP); diffBossTrack(&s->hp);
     s->arenaLeft = arenaLeft;   s->arenaRight = arenaRight;
     s->laneTop = laneTop;       s->laneBot = laneBot;
-    // Entra caminando desde afuera, por la derecha, en el medio de la franja.
-    s->xq = (s16)((arenaRight + 90) * 4);
+    // (07/11) Aparece YA ADENTRO, a la derecha, en el medio de la franja (titilando).
+    s->xq = (s16)((arenaRight - SHOGUN_ENTER_DX) * 4);
     s->yq = (s16)(((laneTop + laneBot) / 2) * 4);
     s->dir = -1;
     s->headless = FALSE;
@@ -100,8 +100,8 @@ void shogunSpawn(Shogun* s, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 lane
     s->anim = 0xFF;
     sgEnter(s, SHOGUN_ENTER);
     if (s->sprite) {
-        SPR_setVisibility(s->sprite, VISIBLE);
-        sgWalk(s);
+        sgPlay(s, SHOGUN_ANIM_WALK, 0);           // parado
+        SPR_setVisibility(s->sprite, HIDDEN);     // arranca invisible: titila al aparecer
     }
 }
 
@@ -327,10 +327,9 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
     switch (s->state) {
 
     case SHOGUN_ENTER:
-        sgWalk(s);
-        s->dir = -1;
-        s->xq -= 4;                                   // 1 px/f
-        if ((s->xq >> 2) <= s->arenaRight - SHOGUN_ENTER_DX) {
+        // (07/11) Aparece titilando, quieto, mirando a la tortuga mas cercana.
+        s->dir = (dX >= 0) ? 1 : -1;
+        if (s->timer >= SHOGUN_APPEAR_T) {
             s->anim = 0xFF;
             sgEnter(s, SHOGUN_CHASE);
         }
@@ -447,7 +446,11 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
     y = sclamp((s16)(s->yq >> 2), s->laneTop, s->laneBot);
     s->yq = (s16)(y * 4);
 
-    if (s->state != SHOGUN_DEATH)
+    if (s->state == SHOGUN_ENTER) {
+        // Visible una parte del ciclo que crece de 1/8 a 8/8: titila cada vez menos.
+        u16 on = (u16)(1 + (u32)s->timer * SHOGUN_APPEAR_STEP / SHOGUN_APPEAR_T);
+        SPR_setVisibility(s->sprite, ((s->timer % SHOGUN_APPEAR_STEP) < on) ? VISIBLE : HIDDEN);
+    } else if (s->state != SHOGUN_DEATH)
         SPR_setVisibility(s->sprite, (s->flash & 1) ? HIDDEN : VISIBLE);
     shogunRender(s);
     headUpdate(s, pls, nPl, x, y);

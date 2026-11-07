@@ -22,7 +22,9 @@
 //             toda la arena. La cabeza NO se puede golpear pero si lastima
 //             (SHOGUN_HEAD_DMG): se esquiva saltando. Solo el cuerpo recibe
 //             dano. Sin cabeza el cuerpo camina mas rapido y ataca mas seguido.
-//   Recibe dano siempre (menos entrando, separandose y muriendo); solo se
+//   APARECE   (07/11) ya adentro de la arena, quieto, titilando cada vez menos
+//             (SHOGUN_APPEAR_T) hasta quedar solido; ahi empieza la pelea.
+//   Recibe dano siempre (menos apareciendo, separandose y muriendo); solo se
 //   frena (HURT) persiguiendo o alzando la lanza. ANTI-TRABADO: pasada la
 //   racha de golpes, el siguiente lo absorbe y contraataca de inmediato.
 //   MUERTE    los 3 cuadros de la fila 3, una explosion encima, parpadea y
@@ -57,7 +59,9 @@
 #define SHOGUN_WALK_HL_Q   290    // 1,1 px/f sin cabeza
 #define SHOGUN_LANE_Q      160
 #define SHOGUN_MIN_DIST     44    // no se acerca mas que esto
-#define SHOGUN_ENTER_DX     60    // entra desde el borde derecho hasta aca adentro
+#define SHOGUN_ENTER_DX     60    // aparece a esto del borde derecho de la arena
+#define SHOGUN_APPEAR_T     90    // (07/11) frames titilando hasta quedar solido
+#define SHOGUN_APPEAR_STEP   8    // ciclo del titileo (se ve cada vez mas parte del ciclo)
 #define SHOGUN_WALK_TICKS   10    // frames por cuadro caminando
 #define SHOGUN_WALK_HL_TICKS 7
 
