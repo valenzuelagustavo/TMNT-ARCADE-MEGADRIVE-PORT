@@ -62,14 +62,14 @@ static void robotKillLaser(Robot* r) {
 static void robotFireLaser(Robot* r) {
     if (r->laserActive) return;
     r->laserActive = TRUE;
-    // (16/10) "rodney shoot" del arcade. CH3: CH2 es de los golpes.
+    // (16/10) "rodney shoot" del arcade. (06/11) CH2 con caida a CH3: ver sfx_mix.h.
     sfxShot(14);
     r->laserDir = r->dir;
     r->laserAcc = 0;
     // Sale de la posición del arma (centro del cuerpo) hacia 'dir'.
     r->laserX = (r->dir > 0) ? r->x : (r->x - WHIP_SPRITE_W);
     r->laserY = r->y;
-    s16 drawY = (r->y - ROBOT_FOOT_OFFSET) + 40;   // a la altura del arma
+    s16 drawY = (r->y - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY;   // a la altura de la punta del arma
     // (16/10) PAL3: el arte nuevo (gen_robot_enemies.py) va en la paleta del
     // foot blanco, que el 1-1 ya tiene cargada en PAL3.
     r->laserSpr = SPR_addSprite(&whip_waves, r->laserX - r->cameraOffsetX, drawY,
@@ -108,7 +108,7 @@ static void robotUpdateLaser(Robot* r, Player** ps, u8 n) {
     }
     if (r->laserSpr)
         SPR_setPosition(r->laserSpr, r->laserX - r->cameraOffsetX,
-                        (r->laserY - ROBOT_FOOT_OFFSET) + 40);
+                        (r->laserY - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY);
 }
 
 // Alcance actual del látigo según el frame del lanzamiento.

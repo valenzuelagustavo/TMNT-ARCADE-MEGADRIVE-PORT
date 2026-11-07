@@ -162,6 +162,12 @@
 #define ROBOT_LASER_Q       2048   // (11/10) 8 px/f, medido en el video
 #define ROBOT_LASER_DMG        1   // barras de vida al impactar
 #define ROBOT_LASER_TOL_Y      5
+// (06/11) Y del sub-sprite del rayo (whip_waves, 96x16) respecto al TOPE del frame del
+// robot (celda 184x80). En el ultimo cuadro de la anim [9] la punta del arma / el rayo
+// estan en la fila ~32 de la celda (medido sobre robot_whip.png) y la linea del rayo
+// dentro de whip_waves es la fila 7 (6..8): 32 - 7 = 25. Con 40 (antes) salia unos 15 px
+// mas abajo que la punta del arma.
+#define ROBOT_LASER_DY        25
 #define ROBOT_LASER_FIRE_DELAY 8   // frames de la anim [9] antes de soltar el rayo
 
 // (11/10) Globo "Do not resist us" (robot_resist_bubble, 64x32, PAL1).
