@@ -357,7 +357,7 @@ void dojoPropsInit(void) {
 void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX) {
     s16 lead = leadFeetX(pls, nPl);
     holesUpdate(pls, nPl, camX, lead);
-    dojoTigerUpdate(pls, nPl, camX, lead);
+    dojoTigerUpdate(pls, nPl, camX);
     candlesUpdate(pls, nPl, camX);
     bamboosUpdate(pls, nPl, camX);
 }

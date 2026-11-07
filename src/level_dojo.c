@@ -23,6 +23,7 @@
 #include "audio.h"             // music_shogun
 #include "dojo_props.h"        // (05/11) huecos, candelabros y bambu
 #include "shogun.h"            // (07/11) el jefe
+#include "dojo_tiger.h"        // (07/11) los tigres de las puertas (oleadas)
 
 #define LVLDOJO_END_FEET_X   (LVLDOJO_W - 200)
 #define SCREEN_W             320
@@ -48,8 +49,8 @@ static const StageBands dojoBands = {
 };
 
 // ---------------------------------------------------------------------------
-// (07/11) Jefe: SHOGUN (shogun.c). Arena = la ultima pantalla. Sigue sonando
-// music_shogun (no hay tema de jefe aparte).
+// (07/11) Jefe: SHOGUN (shogun.c). Arena = la ultima pantalla. Al entrar
+// suena music_boss (stage_level la arranca en el bossStart).
 // ---------------------------------------------------------------------------
 static Shogun shogun;
 
@@ -73,6 +74,31 @@ static bool bossDyingDojo(void) { return shogunIsDying(&shogun); }
 
 static void bossReleaseDojo(void) { shogunRelease(&shogun); }
 
+// ---------------------------------------------------------------------------
+// (07/11) OLEADAS: solo los dos PORTA TIGRE (actores del nivel, STAGE_SPECIAL).
+// Cada una activa su puerta y clava la camara con la puerta en el medio hasta
+// matar al tigre (que vuelve a cruzar la pantalla hasta morir). Los soldiers
+// siguen saliendo de los huecos (dojo_props.c); los vivos tambien traban.
+// x = numero de puerta.
+// ---------------------------------------------------------------------------
+#define SP_TIGER  (STAGE_SPECIAL | 1)
+static const StageWave dojoWaves[] = {
+    { TG_DOOR0_X - TG_TRIG_DX, TG_DOOR0_X - TG_LOCK_DX, 1, { SP_TIGER }, { +1 }, { 0 } },
+    { TG_DOOR1_X - TG_TRIG_DX, TG_DOOR1_X - TG_LOCK_DX, 1, { SP_TIGER }, { +1 }, { 1 } },
+};
+
+static bool dojoSpecialSpawn(u8 type, s8 side, s16 x, s16 camX) {
+    (void)side; (void)camX;
+    if (type == SP_TIGER) return dojoTigerStart((u8)x);
+    return TRUE;
+}
+
+static u16 dojoSpecialAlive(void) { return dojoTigerAlive(); }
+
+// Con un tigre en juego la oleada de la otra puerta no se dispara (si no, la
+// camara se iria a la puerta 2 con el tigre 1 todavia vivo).
+static bool dojoWaveBusy(void) { return dojoTigerAlive() > 0; }
+
 static const StageLevel levelDojo = {
     .bgRaw        = &dojoBg,
     .bands        = &dojoBands,     // parallax de las ventanas
@@ -83,11 +109,16 @@ static const StageLevel levelDojo = {
     .walkCols     = 0,
     .walkYMin     = LVLDOJO_WALK_Y_MIN,
     .walkYMax     = LVLDOJO_WALK_Y_MAX,
-    .waves        = NULL,           // sin oleadas: los soldiers salen de los huecos (dojo_props.c)
-    .nWaves       = 0,
+    .waves        = dojoWaves,      // (07/11) los tigres; los soldiers salen de los huecos (dojo_props.c)
+    .nWaves       = sizeof(dojoWaves) / sizeof(dojoWaves[0]),
+    .specialSpawn = dojoSpecialSpawn,
+    .specialAlive = dojoSpecialAlive,
+    .waveBusy     = dojoWaveBusy,
     .bossFeetX    = LVLDOJO_END_FEET_X,
     .music        = music_shogun,
     .musicVol     = 80,
+    .bossMusic    = music_boss,     // (07/11) el tema de jefe al entrar el Shogun
+    .bossMusicVol = 80,
     .bossInit     = bossInitDojo,
     .bossStart    = bossStartDojo,
     .bossUpdate   = bossUpdateDojo,

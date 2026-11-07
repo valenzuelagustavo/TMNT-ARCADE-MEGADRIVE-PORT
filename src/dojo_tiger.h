@@ -12,8 +12,9 @@
 // artista redibujo con el tigre pintado (calzan EXACTO con el arte: x 1319 y
 // 1561, y 31, 78x80): el sprite de la puerta se dibuja encima del fondo.
 //
-//   PINTADO   la puerta con el tigre pintado (respira: 2 cuadros). Cuando los
-//             pies del que va adelante pasan DOOR_X - TG_TRIG_DX se activa.
+//   PINTADO   la puerta con el tigre pintado (respira: 2 cuadros). (07/11) Lo
+//             activa una OLEADA del nivel (level_dojo.c, dojoTigerStart): la
+//             camara queda clavada con la puerta en pantalla hasta matarlo.
 //   PARPADEO  se saca la puerta pintada y el tigre queda como SILUETA blanca /
 //             gris que parpadea (TG_FLASH_T frames: el aviso).
 //   AGAZAPADO el tigre aparece agazapado en la puerta (TG_CROUCH_T frames).
@@ -22,7 +23,9 @@
 //   CORRE     corre cruzando la pantalla (TG_RUN_PX px/f). Si tiene una tortuga
 //             adelante a tiro y en su lane, SALTA en arco (embiste). Tocar al
 //             tigre (corriendo o saltando, sin estar saltando uno) saca barras
-//             y derriba. Sale de pantalla y desaparece.
+//             y derriba. (07/11) Al salir de pantalla espera TG_REENTER_T y
+//             VUELVE a entrar por el mismo lado corriendo hacia el otro
+//             extremo (en la lane de la tortuga mas cercana), hasta que lo maten.
 //   GOLPES    aguanta TG_HP: al recibir un golpe parpadea naranja / verde
 //             (cambio de paleta, PAL3) y sigue corriendo (no se frena).
 //   MUERTE    se frena, parpadea en llamas (dojo_tflame) y desaparece.
@@ -33,7 +36,10 @@
 #define TG_DOOR_Y        31       // arriba de la puerta (mundo = pantalla, camara Y = 0)
 #define TG_DOOR_W        78
 #define TG_DOOR_H        80
-#define TG_TRIG_DX      230       // se activa con los pies del que va adelante a esto de la puerta
+#define TG_DOOR0_X     1319       // borde izquierdo de las puertas (= el arte)
+#define TG_DOOR1_X     1561
+#define TG_TRIG_DX      100       // la oleada se dispara con el que va adelante a esto de la puerta
+#define TG_LOCK_DX      121       // camara clavada en DOOR_X - esto (la puerta en el medio)
 #define TG_SIL_DX         7       // silueta / tigre agazapado dentro de la puerta (celda de 64: -1)
 #define TG_SIL_DY        18       // (celda de 64x64: bbox en (1,3), el tigre en (8,21))
 #define TG_CROUCH_CX     39       // centro del tigre agazapado, desde el borde izquierdo de la puerta
@@ -56,7 +62,10 @@
 #define TG_POUNCE_DX    110
 #define TG_POUNCE_PEAK   30
 #define TG_POUNCE_CD     70
-#define TG_EXIT_MARGIN   90       // desaparece a esto fuera de pantalla
+#define TG_EXIT_MARGIN   90       // sale de escena a esto fuera de pantalla
+#define TG_REENTER_T     45       // frames afuera antes de volver a entrar
+#define TG_REENTER_X     60       // vuelve a aparecer a esto fuera del borde
+#define TG_CROUCH_RETRY 150       // sin VRAM para el tigre: reintenta hasta esto y se rinde
 
 #define TG_HIT_HALF_W    30       // lo que le pega a la tortuga (X) y lo que se le puede pegar
 #define TG_HIT_DY        10
@@ -78,7 +87,11 @@
 #define TG_DEATH_END     70
 
 void dojoTigerInit(void);
-void dojoTigerUpdate(Player** pls, u8 nPl, s16 camX, s16 leadFeetX);
+void dojoTigerUpdate(Player** pls, u8 nPl, s16 camX);
+// (07/11) La oleada del nivel activa la puerta 'door' (0 / 1). Siempre TRUE.
+bool dojoTigerStart(u8 door);
+// Tigres activados que siguen en juego (la camara no se suelta).
+u16  dojoTigerAlive(void);
 void dojoTigerRelease(void);
 
 #endif

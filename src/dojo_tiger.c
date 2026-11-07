@@ -21,14 +21,15 @@ static s16 tabs(s16 v)                 { return (v < 0) ? -v : v; }
 static s16 tclamp(s16 v, s16 a, s16 b) { return (v < a) ? a : ((v > b) ? b : v); }
 
 // Las puertas (x = borde izquierdo del sprite = borde izquierdo en el arte).
-static const s16 doorX[TG_N] = { 1319, 1561 };
+static const s16 doorX[TG_N] = { TG_DOOR0_X, TG_DOOR1_X };
 
-enum { TS_DORMANT, TS_FLASH, TS_CROUCH, TS_LEAP, TS_RUN, TS_POUNCE, TS_DYING, TS_GONE };
+enum { TS_DORMANT, TS_FLASH, TS_CROUCH, TS_LEAP, TS_RUN, TS_POUNCE, TS_OFF, TS_DYING, TS_GONE };
 enum { TA_CROUCH = 0, TA_LEAP = 1, TA_RUN = 2 };
 static const u8 runSeq[4] = { 0, 1, 2, 1 };
 
 typedef struct {
     u8      st;
+    bool    armed;             // (07/11) la oleada lo activo
     u16     t;
     Sprite* door;
     Sprite* sil;
@@ -266,7 +267,7 @@ static bool startCrouch(Tiger* t, u8 i, Player** pls, u8 nPl) {
     return TRUE;
 }
 
-static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX, s16 lead) {
+static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
     s16 dx = doorX[i];
     s16 sx = (s16)(dx - camX);
     t->t++;
@@ -275,7 +276,7 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX, s16 lead
 
     case TS_DORMANT: {
         bool onScr = (sx > -96 && sx < 320 + 96);
-        if (lead >= dx - TG_TRIG_DX) {
+        if (t->armed) {
             // Se activa: se saca la puerta pintada y queda la silueta.
             sprFree(&t->door);
             if (sprVramFits(dojo_tsil.maxNumTile)) {
@@ -312,7 +313,8 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX, s16 lead
         }
         if (t->t >= TG_FLASH_T) {
             if (startCrouch(t, i, pls, nPl)) { t->st = TS_CROUCH; t->t = 0; }
-            else { tigerFreeAll(t); t->st = TS_GONE; }
+            else if (t->t >= TG_FLASH_T + TG_CROUCH_RETRY) { tigerFreeAll(t); t->st = TS_GONE; }
+            // si no, sin VRAM: reintenta el frame siguiente (la silueta ya no se ve)
         }
         break;
     }
@@ -363,14 +365,34 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX, s16 lead
                 break;
             }
         }
-        // Salio de pantalla.
+        // (07/11) Salio de pantalla: se esconde y despues vuelve a entrar.
         if ((t->dir < 0 && t->x < camX - TG_EXIT_MARGIN) ||
             (t->dir > 0 && t->x > camX + 320 + TG_EXIT_MARGIN)) {
-            tigerFreeAll(t);
-            t->st = TS_GONE;
+            t->st = TS_OFF;
+            t->t = 0;
+            if (t->spr) SPR_setVisibility(t->spr, HIDDEN);
+            if (t->sh)  SPR_setVisibility(t->sh, HIDDEN);
         }
         break;
     }
+
+    case TS_OFF:
+        // Vuelve por el MISMO lado, corriendo hacia el otro extremo.
+        if (t->t >= TG_REENTER_T) {
+            t->dir = (s8)-t->dir;
+            t->x = (t->dir > 0) ? (s16)(camX - TG_REENTER_X) : (s16)(camX + 320 + TG_REENTER_X);
+            Player* np = nearestPlayer(pls, nPl, t->x);
+            if (np) t->lane = tclamp(getPlayerY(np), LVLDOJO_WALK_Y_MIN, LVLDOJO_WALK_Y_MAX);
+            t->z = 0;
+            t->st = TS_RUN;
+            t->t = 0;
+            t->cd = 30;
+            t->hitMask = 0;
+            t->anim = 0xFF;
+            tigerAnim(t, TA_RUN, 0);
+            if (t->spr) SPR_setVisibility(t->spr, VISIBLE);
+        }
+        break;
 
     case TS_POUNCE:
         arcStep(t);
@@ -413,15 +435,26 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX, s16 lead
 
     if (t->invuln) t->invuln--;
     if (t->flash && t->flash != 255) t->flash--;
-    if (t->spr && t->st != TS_GONE) tigerRender(t, camX);
+    if (t->spr && t->st != TS_GONE && t->st != TS_OFF) tigerRender(t, camX);
 }
 
-void dojoTigerUpdate(Player** pls, u8 nPl, s16 camX, s16 leadFeetX) {
+bool dojoTigerStart(u8 door) {
+    if (door < TG_N && tg[door].st == TS_DORMANT) tg[door].armed = TRUE;
+    return TRUE;
+}
+
+u16 dojoTigerAlive(void) {
+    u16 n = 0;
+    for (u8 i = 0; i < TG_N; i++) if (tg[i].armed && tg[i].st != TS_GONE) n++;
+    return n;
+}
+
+void dojoTigerUpdate(Player** pls, u8 nPl, s16 camX) {
     frameCnt++;
     bool flashing = FALSE;
     for (u8 i = 0; i < TG_N; i++) {
         if (tg[i].st == TS_GONE) continue;
-        tigerUpdate(&tg[i], i, pls, nPl, camX, leadFeetX);
+        tigerUpdate(&tg[i], i, pls, nPl, camX);
         if (tg[i].st != TS_GONE && tg[i].flash) flashing = TRUE;
     }
     flashPalUpdate(flashing);
