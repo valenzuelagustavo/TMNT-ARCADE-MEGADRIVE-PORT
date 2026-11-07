@@ -3,8 +3,9 @@
 // ===========================================================================
 // Fondo + utileria (05/11, dojo_props.c): huecos de los que salen soldiers (y en los
 // que se cae), candelabros que salen volando y canas de bambu que suben del piso.
-// Sin oleadas: el nivel se gana al llegar al final del fondo y sigue la cutscene
-// del Technodrome.
+// Sin oleadas: al llegar al final del fondo (camara clavada) entra el jefe SHOGUN
+// (07/11, shogun.c: lanza, y a los ~15 s se le separa la cabeza, que levita en
+// circulos) y al derrotarlo sigue la cutscene del Technodrome.
 // Motor: stage_level.c, con el esquema de BANDAS del 3-1 (level_snow.c):
 //   BG_A  el FRENTE (todo el dojo; el vidrio de las 6 ventanas (2 grupos de 3) es transparente
 //         salvo las franjas del reflejo, que se mueven con la camara).
@@ -21,8 +22,10 @@
 #include "stage_level.h"
 #include "audio.h"             // music_shogun
 #include "dojo_props.h"        // (05/11) huecos, candelabros y bambu
+#include "shogun.h"            // (07/11) el jefe
 
 #define LVLDOJO_END_FEET_X   (LVLDOJO_W - 200)
+#define SCREEN_W             320
 
 static const SbgRaw dojoBg = {
     (const u32*) bg_dojo_tiles,
@@ -44,6 +47,32 @@ static const StageBands dojoBands = {
     LVLDOJO_BAND_WORST + 8,         // cache: solo lo que se ve
 };
 
+// ---------------------------------------------------------------------------
+// (07/11) Jefe: SHOGUN (shogun.c). Arena = la ultima pantalla. Sigue sonando
+// music_shogun (no hay tema de jefe aparte).
+// ---------------------------------------------------------------------------
+static Shogun shogun;
+
+static void bossInitDojo(void) { shogunInit(&shogun); }
+
+static void bossStartDojo(s16 camX, s16 levelW) {
+    (void)levelW;
+    shogunSpawn(&shogun, (s16)(camX + 24), (s16)(camX + SCREEN_W - 24),
+                LVLDOJO_WALK_Y_MIN, LVLDOJO_WALK_Y_MAX);
+}
+
+static bool bossUpdateDojo(Player** pls, u8 nPl, s16 camX) {
+    shogunUpdate(&shogun, pls, nPl, camX);
+    s8 killer = -1;
+    if (shogunPlayerHits(&shogun, pls, nPl, &killer) && killer >= 0)
+        addPlayerScore(pls[(u8)killer], 5);
+    return shogunIsFinished(&shogun);
+}
+
+static bool bossDyingDojo(void) { return shogunIsDying(&shogun); }
+
+static void bossReleaseDojo(void) { shogunRelease(&shogun); }
+
 static const StageLevel levelDojo = {
     .bgRaw        = &dojoBg,
     .bands        = &dojoBands,     // parallax de las ventanas
@@ -59,6 +88,11 @@ static const StageLevel levelDojo = {
     .bossFeetX    = LVLDOJO_END_FEET_X,
     .music        = music_shogun,
     .musicVol     = 80,
+    .bossInit     = bossInitDojo,
+    .bossStart    = bossStartDojo,
+    .bossUpdate   = bossUpdateDojo,
+    .bossDying    = bossDyingDojo,
+    .bossRelease  = bossReleaseDojo,
     .nextScene    = SCENE_CUT_TECHNODROME,
     .levelInit    = dojoPropsInit,
     .levelUpdate  = dojoPropsUpdate,
