@@ -1761,6 +1761,20 @@ void enemyDeathPush(Enemy* e, s16 fromX, s8 facing, bool special) {
     e->deathDir   = dir;
     e->deathSpeed = special ? ENEMY_DEATH_PUSH_SPECIAL : ENEMY_DEATH_PUSH;
     e->deathTick  = 0;
+    if (!e->sprite || e->thrown) { sfxBoom(15); return; }
+    // (08/11) Vuela en arco como en el arcade (ver ENEMY_KILL_*). La explosion
+    // y su sonido llegan al caer (deathFlyStep).
+    e->thrown  = 3;
+    e->flyT    = 0;
+    e->flyXq   = (s32)e->x << 8;
+    e->flyVx   = special ? ENEMY_KILL_VX_SPECIAL_Q : ENEMY_KILL_VX_Q;
+    e->jumpZq  = (s32)e->jumpZ << 8;
+    e->jumpVel = ENEMY_KILL_VZ_Q;
+    e->dir     = (s8)-dir;                      // mira a la tortuga: sale de espaldas
+    s16 sx = (s16)(cx - e->cameraOffsetX);
+    e->flyWall = (sx > enemyBodyHalfW(e) && sx < 320 - enemyBodyHalfW(e));
+    SPR_setAutoAnimation(e->sprite, FALSE);
+    SPR_setAnimAndFrame(e->sprite, e->anim, 0);  // la pose del golpe que mata
 }
 
 bool enemyCanBeHit(const Enemy* e) {
@@ -1844,6 +1858,90 @@ bool enemyThrowStart(void* target, Player* p) {
 // el VFLIP da vuelta el frame entero y los pies pasan arriba de la celda.
 static s16 thrownVFlipShift(const Enemy* e) {
     return (s16)(2 * e->footOffset - e->h - enemyBodyH(e));
+}
+
+// (08/11) Termina la muerte en el piso: sigue la animacion de muerte desde el
+// frame tirado, con la explosion y su sonido (como la llave al caer).
+static void deathFlyFinish(Enemy* e) {
+    e->thrown  = 0;
+    e->jumpZ   = 0;
+    e->jumpZq  = 0;
+    e->jumpVel = 0;
+    e->deathDir = 0;
+    e->deathSpeed = 0;
+    e->timer   = (u16)(enemyExplodeTime(e) - enemyExplodeTime(e) / 6);
+    SPR_setAutoAnimation(e->sprite, TRUE);
+    SPR_setAnimationLoop(e->sprite, FALSE);
+    SPR_setAnimAndFrame(e->sprite, e->anim, 1);
+    sfxBoom(15);
+}
+
+// (08/11) La muerte del arcade: vuelo en arco, pared, tirado (ver ENEMY_KILL_*).
+static void deathFlyStep(Enemy* e) {
+    s16 half = enemyBodyHalfW(e);
+    switch (e->thrown) {
+    case 3: {                                           // volando
+        if (e->flyVx > ENEMY_KILL_DRAG_Q) e->flyVx -= ENEMY_KILL_DRAG_Q; else e->flyVx = 0;
+        s32 nq = e->flyXq + (s32)e->deathDir * e->flyVx;
+        s16 nx = (s16)(nq >> 8);
+        s16 ncx = (s16)(nx + e->w / 2);
+        bool wall = FALSE;
+        if (e->flyWall) {
+            s16 wl = (s16)(e->cameraOffsetX + half);
+            s16 wr = (s16)(e->cameraOffsetX + 320 - half);
+            if (e->deathDir < 0 && ncx < wl) { nx = (s16)(wl - e->w / 2); wall = TRUE; }
+            if (e->deathDir > 0 && ncx > wr) { nx = (s16)(wr - e->w / 2); wall = TRUE; }
+        }
+        if (e->deathDir > 0 && nx > enemyMaxX(e)) { nx = enemyMaxX(e); wall = TRUE; }   // pared del nivel
+        e->x = nx;
+        e->flyXq = wall ? ((s32)nx << 8) : nq;
+        if (wall) {
+            // Contra la pared: pegado un momento, con el golpe seco.
+            e->thrown = 4;
+            e->flyT   = 0;
+            e->flyVx  = 0;
+            XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 13, TRUE, FALSE);
+            break;
+        }
+        e->jumpVel -= ENEMY_KILL_GRAV_Q;
+        if (e->jumpVel < ENEMY_KILL_VZ_MIN_Q) e->jumpVel = ENEMY_KILL_VZ_MIN_Q;
+        e->jumpZq += e->jumpVel;
+        if (e->jumpZq <= 0) {                           // cayo: tirado
+            e->jumpZq = 0;
+            e->thrown = 6;
+            e->flyT   = 0;
+            SPR_setFrame(e->sprite, 1);
+        }
+        break;
+    }
+    case 4:                                             // pegado a la pared
+        if (++e->flyT >= ENEMY_WALL_STICK_T) { e->thrown = 5; e->flyT = 0; }
+        break;
+    case 5:                                             // baja por la pared
+        e->jumpZq -= ENEMY_WALL_SLIDE_Q;
+        if (e->jumpZq <= 0) {
+            e->jumpZq = 0;
+            e->thrown = 6;
+            e->flyT   = 0;
+            SPR_setFrame(e->sprite, 1);
+        }
+        break;
+    case 6:                                             // tirado, deslizandose
+        if (e->flyVx > 0) {
+            if (e->flyVx > ENEMY_LIE_DRAG_Q) e->flyVx -= ENEMY_LIE_DRAG_Q; else e->flyVx = 0;
+            e->flyXq += (s32)e->deathDir * e->flyVx;
+            e->x = clampS16((s16)(e->flyXq >> 8), enemyMinX(e), enemyMaxX(e));
+        }
+        if (++e->flyT >= ENEMY_LIE_T) { deathFlyFinish(e); return; }
+        break;
+    default: break;
+    }
+    e->jumpZ = (s16)(e->jumpZq >> 8);
+    SPR_setVFlip(e->sprite, FALSE);
+    SPR_setHFlip(e->sprite, (e->dir < 0));
+    SPR_setPosition(e->sprite, e->x - e->cameraOffsetX + enemyShakeX(e),
+                    e->y - e->footOffset - e->jumpZ - stageCamY);
+    SPR_setDepth(e->sprite, (s16)(-(e->y) - 1));
 }
 
 static void thrownStep(Enemy* e) {
@@ -2036,6 +2134,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     u16 explodeTime = enemyExplodeTime(e);
 
     if (e->state == ENEMY_STATE_DEAD) {
+        if (e->thrown >= 3) { deathFlyStep(e); return; }   // (08/11) muerte del arcade
         if (e->thrown) { thrownStep(e); return; }   // (09/10) la llave
         // (27/09) Empuje de la muerte (ver ENEMY_DEATH_PUSH): se desliza
         // frenando, dentro de los limites del nivel.

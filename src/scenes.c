@@ -878,8 +878,7 @@ static void ironBallUpdate(IronBall* b, s16 cameraX, Player** pls, u8 nPl, Enemy
         if (!ironBallHits(b, ecx, e->y)) continue;
         damageEnemy(e, (s16)(e->hp > 0 ? e->hp : ENEMY_HP));   // suena hit_foot adentro
         if (e->state == ENEMY_STATE_DEAD) {
-            enemyDeathPush(e, b->x, 1, FALSE);
-            sfxBoom(15);
+            enemyDeathPush(e, b->x, 1, FALSE);   // (08/11) la explosion suena al caer
         }
     }
 
@@ -4316,7 +4315,7 @@ SceneId showScene11() {
                 // El enemigo pasó enemyCanBeHit (estaba vivo). Si este golpe lo
                 // dejó en DEAD, es una baja: +1 punto al jugador que lo remató.
                 if (attacker && enemies[i].state == ENEMY_STATE_DEAD) {
-                    sfxBoom(15);
+                    // (08/11) sin sfxBoom: la explosion suena al caer (enemyDeathPush)
                     addPlayerScore(attacker, 1);
                     // (27/09) El golpe que lo mata lo lanza (ver ENEMY_DEATH_PUSH).
                     enemyDeathPush(&enemies[i], (s16)(attacker->x + PLAYER_SPRITE_W / 2),
@@ -5698,7 +5697,7 @@ SceneId showScene12() {
             if (dmg > 0) {
                 damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
                 if (attacker && enemies[i].state == ENEMY_STATE_DEAD) {
-                    sfxBoom(15);
+                    // (08/11) sin sfxBoom: la explosion suena al caer (enemyDeathPush)
                     addPlayerScore(attacker, 1);
                     // (27/09) El golpe que lo mata lo lanza (ver ENEMY_DEATH_PUSH).
                     enemyDeathPush(&enemies[i], (s16)(attacker->x + PLAYER_SPRITE_W / 2),

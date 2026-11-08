@@ -2055,7 +2055,7 @@ SceneId showScene21() {
             if (dmg > 0) {
                 damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
                 if (att && enemies[i].state == ENEMY_STATE_DEAD) {
-                    sfxBoom(15);
+                    // (08/11) sin sfxBoom: la explosion suena al caer (enemyDeathPush)
                     addPlayerScore(att, 1);
                     // (27/09) El golpe que lo mata lo lanza (ver ENEMY_DEATH_PUSH).
                     enemyDeathPush(&enemies[i], (s16)(att->x + PLAYER_SPRITE_W / 2),

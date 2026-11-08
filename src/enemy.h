@@ -609,6 +609,29 @@
 #define ENEMY_DEATH_PUSH        5   // px/frame iniciales del empuje de la muerte
 #define ENEMY_DEATH_PUSH_SPECIAL 6
 #define ENEMY_DEATH_PUSH_STEP   4   // frames entre cada px/frame que pierde
+// (08/11) MUERTE COMO EN EL ARCADE (numeros sacados de la ROM 'tmnt' de MAME con la
+// decompilacion tmntarcade-decomp / tmnt-port de Sebastian Toyos, BSD-3):
+//   enemy_killed_back_arc (049EA0): sale volando de espaldas alejandose de la
+//   tortuga a 4,5 px/f (freno 8/256 por frame), sube a 4 px/f con gravedad
+//   0,25 px/f2 (tope de caida 6 px/f): ~32 frames de vuelo, apice ~32 px.
+//   Al caer: tirado ENEMY_LIE_T frames (enemy_knocked_back_fly_animation: 4+16+4+1)
+//   deslizandose con freno 16/256 (enemy_knocked_back_arc), y despues la
+//   explosion de siempre (y su sonido, ahora al explotar y no al morir).
+//   CONTRA LA PARED (enemy_killed_back_fly: los costados bloqueados; aca los
+//   bordes de la pantalla y la pared diagonal del 1-1): queda PEGADO
+//   ENEMY_WALL_STICK_T frames (enemy_spin_animation 6+6+18) con un golpe seco,
+//   baja deslizandose a 1 px/f (height -= 0x100) y queda tirado.
+// Q8: 256 = 1 px/f.
+#define ENEMY_KILL_VX_Q          1152
+#define ENEMY_KILL_VX_SPECIAL_Q  1408   // el especial lo tira un poco mas lejos (no es del arcade)
+#define ENEMY_KILL_DRAG_Q           8
+#define ENEMY_KILL_VZ_Q          1024
+#define ENEMY_KILL_GRAV_Q          64
+#define ENEMY_KILL_VZ_MIN_Q     (-1536)
+#define ENEMY_LIE_DRAG_Q           16
+#define ENEMY_LIE_T                25
+#define ENEMY_WALL_STICK_T         30
+#define ENEMY_WALL_SLIDE_Q        256
 // (09/10) LA LLAVE (gameplayARCADE/tmnt.avi, video 2: frames 2106..2160 con el
 // naranja y 4206..4258 con el blanco). La tortuga agarra al soldier que tiene
 // pegado y lo tira por encima del hombro hacia atras; lo mata. El soldier:
@@ -858,6 +881,12 @@ typedef struct {
     u8          spearThrow;   // 1 = todavia tiene la lanza para tirar
     // --- La LLAVE de la tortuga (09/10, ver ENEMY_THROWN_*) ---
     u8          thrown;       // 0 = no; 1 = en manos de la tortuga; 2 = volando
+                              // (08/11) 3 = muerto volando (arco del arcade), 4 = pegado
+                              // a la pared, 5 = bajando por la pared, 6 = tirado
+    s32         flyXq;        // (08/11) X (borde izq de la celda) en Q8 durante el vuelo
+    s16         flyVx;        // (08/11) velocidad en X, Q8, siempre >= 0 (la direccion es deathDir)
+    u8          flyT;
+    bool        flyWall;      // (08/11) puede pegar contra la pared (arranco adentro de la pantalla)
     u8          throwT;       // frames desde que lo agarraron
     s8          throwDir;     // hacia donde mira la tortuga (vuela al reves)
     Player*     thrower;      // la tortuga que lo agarro (se lleva el punto)
@@ -968,6 +997,8 @@ s16 enemyShakeX(const Enemy* e);
 // alejandolo de 'fromX' (el centro de la tortuga; si coinciden, hacia donde
 // ella mira). 'special' = el especial, que lo lanza mas lejos.
 void enemyDeathPush(Enemy* e, s16 fromX, s8 facing, bool special);
+// (08/11) La muerte vuela en arco (ver ENEMY_KILL_*) y la EXPLOSION (y su sonido)
+// llega al caer: los que llaman a enemyDeathPush ya no tocan sfxBoom.
 bool enemyCanBeHit(const Enemy* e);
 
 // (28/10) SALTO DEL ESCALON. Cada hoja de soldier tiene como ULTIMA fila (4 cuadros) el salto con el
