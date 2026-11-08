@@ -38,9 +38,11 @@
 // tiles, arte en la parte baja del frame). Mantener sincronizado con el
 // .res (enemies.res) y con PLAYER_SPRITE_W / PLAYER_FOOT_OFFSET de player.h.
 // ---------------------------------------------------------------------------
-#define ENEMY_SPRITE_W_PURPLE   64   // Ancho del frame morado (px)
-#define ENEMY_SPRITE_H_PURPLE   80   // Alto del frame morado (px)
-#define ENEMY_FOOT_OFFSET_PURPLE 80  // Pies en el borde inferior del frame morado
+// (08/11) El morado pasa a la hoja del ARCADE (tools/gen_foot_purple_md.py):
+// la grilla del naranja, 104x104 con los pies en (52, 96). Era 64x80.
+#define ENEMY_SPRITE_W_PURPLE  104   // Ancho del frame morado (px)
+#define ENEMY_SPRITE_H_PURPLE  104   // Alto del frame morado (px)
+#define ENEMY_FOOT_OFFSET_PURPLE 96  // Pies a 96 px del borde de arriba
 #define ENEMY_SPRITE_W_ORANGE  104   // Ancho del frame naranja (px)
 #define ENEMY_SPRITE_H_ORANGE  104   // Alto del frame naranja (px)
 #define ENEMY_FOOT_OFFSET_ORANGE 96  // Pies ~96px bajo el borde superior (naranja)
@@ -128,6 +130,16 @@
                                    // planta, tira el cartucho y se recompone.
                                    // El TNT sale en el frame 11 (ver
                                    // ENEMY_TNT_RELEASE_TIMER).
+// (08/11) HOJA DEL ARCADE (tools/gen_foot_purple_md.py): los indices de arriba
+// siguen valiendo; la mayoria son ahora los cuadros del arcade (HIT_1..3 son
+// los 3 golpeados del arcade, de 4-5 cuadros; GUARD = agachado, STANCE =
+// guardia). BREAK_DOOR, TNT y MANHOLE son los de la hoja vieja con cada cuadro
+// DOBLE (la hoja va a FAST 4): cuadro viejo k = 2k. Filas nuevas:
+#define ENEMY_ANIM_SWING      19   // swing (4)
+#define ENEMY_ANIM_HIGHKICK   20   // patada alta (5)
+#define ENEMY_ANIM_RUN        21   // corre (dash, 8)
+#define ENEMY_ANIM_WALL       22   // contra la pared (2)
+#define ENEMY_ANIM_WALL_SLIDE 23   // baja por la pared (3)
 #define ENEMY_ANIM_MANHOLE    17   // (18/09) Salir por la ALCANTARILLA (6f).
                                    // (19/09) EN USO en el 2-1: el morado sale
                                    // de la boca de tormenta y tira la TAPA.
@@ -784,6 +796,11 @@
 //   dx 32..40  30%: uppercut 30 / directo 30 / uppercut 30 / patada alta 10 (uppercut)
 //   dx 48..56  20%: patada voladora 30 / patada alta 30 (uppercut) / uppercut 40
 //   dx 64..72  15%: patada voladora
+// (08/11) Con la hoja del arcade cada ataque es el suyo, con los cuadros y
+// tiempos de la ROM (tablas purpleArc* en enemy.c): dx 1..31 agarre 80 /
+// swing 20; dx 32..40 jab 30 / chop 30 / swing 30 / patada alta 10; dx 48..56
+// patada voladora 30 / patada alta 30 / swing 40; dx 64..72 patada voladora.
+// Lo de arriba sobre chop/swing/jab/high kick quedo viejo.
 // (chop y swing del arcade -> nuestro uppercut, jab -> directo, high kick ->
 // uppercut: no hay fila de patada alta.) Un golpe por ataque (sin cadena).
 #define PURPLE_ARCADE_AI        1
@@ -1238,7 +1255,7 @@ void tntReleaseAll(void);
 #define TNT_FLIGHT_FRAMES     42   // duración del vuelo (0,7 s)
 #define TNT_ARC_APEX          72   // altura extra del arco sobre la recta
 #define TNT_HAND_Z            56   // altura de la mano sobre los pies del que tira
-#define TNT_HAND_DX           54   // x de la mano dentro del frame de 64px (mirando a la derecha)
+#define TNT_HAND_DX           74   // x de la mano dentro del frame (mirando a la derecha; 08/11: 54 + 20 de la celda nueva)
 #define TNT_W                 24   // ancho/alto del sprite del cartucho
 #define TNT_EXPLOSION_W       64   // ancho/alto del sprite de la explosión
 #define TNT_EXPLOSION_FRAMES  42   // 7 frames x 6 ticks
@@ -1302,7 +1319,7 @@ void lidReleaseAll(void);
 #define LID_H             24   // alto
 #define LID_SPEED          5   // px de mundo por frame
 #define LID_HAND_Z        46   // altura de salida sobre los pies del que tira
-#define LID_HAND_DX       46   // x de las manos dentro del frame de 64px
+#define LID_HAND_DX       66   // x de las manos dentro del frame (08/11: 46 + 20 de la celda nueva)
                                // (mirando a la derecha; espejado si dir < 0)
 #define LID_HIT_HALF_W    13   // media anchura de la hitbox (el arte son 32px
                                // pero los bordes son la elipse en perspectiva)

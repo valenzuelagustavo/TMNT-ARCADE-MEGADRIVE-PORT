@@ -55,7 +55,10 @@
 // 13x18 frames de 64x80) pero repintado sobre la PALETA UNICA de enemigos, la
 // que tambien usan el naranja y el fuego. tools/gen_enemy_palette.py le dejo el
 // indice 0 libre (transparente) y los 15 colores reales en 1..15.
-SPRITE foot_soldier "sprites/foot_soldier_purple_13x13.png" 8 10 FAST 8
+// (08/11) HOJA DEL ARCADE: tools/gen_foot_purple_md.py, 104x104 (13x13 tiles), pies en
+// (52, 96), 24 filas (ENEMY_ANIM_* en enemy.h), FAST 4. Lo de arriba describe la vieja
+// (queda en sprites/orig/foot_soldier_purple_13x13_antes_arcade.png).
+SPRITE foot_soldier "sprites/foot_soldier_purple_13x13.png" 13 13 FAST 4
 
 // Foot Soldier Naranja: sheet de 416x936 = grilla 4x9 de frames de 104x104px.
 // Misma grilla que las tortugas/regular. Usa PAL2 (la paleta unica de enemigos).

@@ -351,6 +351,12 @@ static const ComboStep orangeComboSwing[] = { { ORANGE_ANIM_SWING,       24,  8,
 static const ComboStep orangeComboHigh[]  = { { ORANGE_ANIM_HIGHKICK,    34, 14, 25, 33, 0, PSEQ(orangeSeqHigh) } };
 static const ComboStep orangeComboKick[]  = { { ORANGE_ANIM_KICK,        42,  8, 21, 30, 0, PSEQ(orangeSeqKick) } };
 static const ComboStep orangeComboLong[]  = { { ORANGE_ANIM_KICK,        42,  8, 21, 30, 0, PSEQ(orangeSeqLong) } };
+// (08/11) Los mismos ataques del arcade en la hoja del morado.
+static const ComboStep purpleArcJab[]   = { { ENEMY_ANIM_PUNCH_FRONT, 24,  8, 15, 31, 0, PSEQ(orangeSeqHand) } };
+static const ComboStep purpleArcChop[]  = { { ENEMY_ANIM_PUNCH,       24,  8, 15, 30, 0, PSEQ(orangeSeqHand) } };
+static const ComboStep purpleArcSwing[] = { { ENEMY_ANIM_SWING,       24,  8, 15, 28, 0, PSEQ(orangeSeqHand) } };
+static const ComboStep purpleArcHigh[]  = { { ENEMY_ANIM_HIGHKICK,    34, 14, 25, 33, 0, PSEQ(orangeSeqHigh) } };
+static const ComboStep purpleArcKick[]  = { { ENEMY_ANIM_KICK,        42,  8, 21, 30, 0, PSEQ(orangeSeqKick) } };
 static const ComboStep orangeComboThrow[] = { { ORANGE_ANIM_SHURIKEN,    ORANGE_SHURIKEN_TIME, 0, 0, 0, 0, PSEQ(orangeSeqThrow) } };
 
 static bool enemyHasWeapon(u8 type) {
@@ -387,6 +393,15 @@ static const ComboStep* comboStepsFor(u8 type, u8 attackType) {
         return (attackType == ENEMY_ATTACK_PUNCH) ? whiteComboPunch
                                                   : whiteComboFront;
     }
+    if (type == ENEMY_TYPE_FOOT_SOLDIER) {                  // (08/11) hoja del arcade
+        switch (attackType) {
+            case ENEMY_ATTACK_KICK:     return purpleArcKick;
+            case ENEMY_ATTACK_SWING:    return purpleArcSwing;
+            case ENEMY_ATTACK_HIGHKICK: return purpleArcHigh;
+            case ENEMY_ATTACK_FRONT:    return purpleArcJab;
+            default:                    return purpleArcChop;   // PUNCH
+        }
+    }
     switch (attackType) {
         case ENEMY_ATTACK_KICK:  return purpleComboKick;
         case ENEMY_ATTACK_PUNCH: return purpleComboPunch;
@@ -395,7 +410,8 @@ static const ComboStep* comboStepsFor(u8 type, u8 attackType) {
 }
 
 static u8 comboLengthFor(u8 type, u8 attackType) {
-    if (type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) return 1;   // (08/11) un golpe por ataque
+    if (type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
+        type == ENEMY_TYPE_FOOT_SOLDIER) return 1;           // (08/11) un golpe por ataque (arcade)
     if (enemyHasWeapon(type) || type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) return 1;
     if (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) {
         // El salto va por fuera del motor de combos (necesita el arco en Z).
@@ -1508,7 +1524,7 @@ void initEnemyDoorSpawn(Enemy* e, s16 doorCenterX, u8 palette) {
     e->dir   = 1;
 
     e->anim = ENEMY_ANIM_BREAK_DOOR;
-    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_BREAK_DOOR, 1);
+    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_BREAK_DOOR, 2);   // (08/11) cuadros dobles: el 1 viejo
     SPR_setAnimationLoop(e->sprite, FALSE);
 }
 
@@ -1520,7 +1536,7 @@ void initEnemyElevatorSpawn(Enemy* e, s16 doorCenterX, u8 palette) {
     e->dir   = 1;
 
     e->anim = ENEMY_ANIM_BREAK_DOOR;
-    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_BREAK_DOOR, 3);
+    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_BREAK_DOOR, 6);   // (08/11) cuadros dobles: el 3 viejo
     SPR_setAnimationLoop(e->sprite, FALSE);
 }
 
@@ -1669,7 +1685,7 @@ static void manholeStep(Enemy* e) {
         if (frame > 5) frame = 5;
         e->jumpZ = 0;
     }
-    if (e->sprite) SPR_setFrame(e->sprite, frame);
+    if (e->sprite) SPR_setFrame(e->sprite, (s16)(frame * 2));   // (08/11) cuadros dobles
 }
 
 // (05/11) Salida de un HUECO del piso (Dojo). Spawn en la lane del hueco; el
@@ -1937,9 +1953,11 @@ static void deathFlyStep(Enemy* e) {
             e->flyT   = 0;
             e->flyVx  = 0;
             XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 13, TRUE, FALSE);
-            if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) {   // (08/11) su cuadro contra la pared
+            if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
+                e->type == ENEMY_TYPE_FOOT_SOLDIER) {          // (08/11) su cuadro contra la pared
                 SPR_setAutoAnimation(e->sprite, TRUE);
-                SPR_setAnimAndFrame(e->sprite, ORANGE_ANIM_WALL, 0);
+                SPR_setAnimAndFrame(e->sprite, (e->type == ENEMY_TYPE_FOOT_SOLDIER)
+                                    ? ENEMY_ANIM_WALL : ORANGE_ANIM_WALL, 0);
                 SPR_setAnimationLoop(e->sprite, TRUE);
             }
             break;
@@ -1958,8 +1976,10 @@ static void deathFlyStep(Enemy* e) {
     case 4:                                             // pegado a la pared
         if (++e->flyT >= ENEMY_WALL_STICK_T) {
             e->thrown = 5; e->flyT = 0;
-            if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) {
-                SPR_setAnimAndFrame(e->sprite, ORANGE_ANIM_WALL_SLIDE, 0);
+            if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
+                e->type == ENEMY_TYPE_FOOT_SOLDIER) {
+                SPR_setAnimAndFrame(e->sprite, (e->type == ENEMY_TYPE_FOOT_SOLDIER)
+                                    ? ENEMY_ANIM_WALL_SLIDE : ORANGE_ANIM_WALL_SLIDE, 0);
                 SPR_setAnimationLoop(e->sprite, FALSE);
             }
         }
@@ -1970,7 +1990,8 @@ static void deathFlyStep(Enemy* e) {
             e->jumpZq = 0;
             e->thrown = 6;
             e->flyT   = 0;
-            if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) {   // vuelve a la fila de la muerte
+            if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
+                e->type == ENEMY_TYPE_FOOT_SOLDIER) {          // vuelve a la fila de la muerte
                 SPR_setAutoAnimation(e->sprite, FALSE);
                 SPR_setAnimAndFrame(e->sprite, e->anim, 1);
             } else {
@@ -2292,10 +2313,14 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         if (band != 0xFF && (u16)(random() % 100) < chance) {
             u16 r = (u16)(random() % 100);
             s8 atk = -1;                    // -2 = agarre
+            // (08/11) Movidas del arcade (definicion 053EFE): 0 jab, 1 chop,
+            // 2 swing, 3 patada alta, 4 patada voladora, 8 agarre.
             switch (band) {
-            case 0: atk = (r < 80) ? -2 : ENEMY_ATTACK_PUNCH; break;
-            case 1: atk = (r < 30) ? ENEMY_ATTACK_PUNCH : (r < 60) ? ENEMY_ATTACK_FRONT : ENEMY_ATTACK_PUNCH; break;
-            case 2: atk = (r < 30) ? ENEMY_ATTACK_KICK : ENEMY_ATTACK_PUNCH; break;
+            case 0: atk = (r < 80) ? -2 : ENEMY_ATTACK_SWING; break;
+            case 1: atk = (r < 30) ? ENEMY_ATTACK_FRONT : (r < 60) ? ENEMY_ATTACK_PUNCH
+                        : (r < 90) ? ENEMY_ATTACK_SWING : ENEMY_ATTACK_HIGHKICK; break;
+            case 2: atk = (r < 30) ? ENEMY_ATTACK_KICK : (r < 60) ? ENEMY_ATTACK_HIGHKICK
+                        : ENEMY_ATTACK_SWING; break;
             default: atk = ENEMY_ATTACK_KICK; break;
             }
             if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
@@ -2445,9 +2470,9 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         if (orange) enemySetAnim(e, crouch ? ORANGE_ANIM_GUARD : ORANGE_ANIM_IDLE, TRUE);
         else if (crouch) enemySetAnim(e, ENEMY_ANIM_GUARD, TRUE);
         else enemySetAnim(e, (enemiesAttacking > 0) ? ENEMY_ANIM_STANCE : ENEMY_ANIM_IDLE, TRUE);
-    } else if (orange && (e->paMove == PA_MV_CHARGE || e->paMove == PA_MV_CIRCLE ||
-                          e->paMove == PA_MV_RUN)) {
-        enemySetAnim(e, ORANGE_ANIM_RUN, TRUE);           // (08/11) corre (dash del arcade)
+    } else if (e->paMove == PA_MV_CHARGE || e->paMove == PA_MV_CIRCLE ||
+               e->paMove == PA_MV_RUN) {
+        enemySetAnim(e, orange ? ORANGE_ANIM_RUN : ENEMY_ANIM_RUN, TRUE);   // (08/11) corre (dash del arcade)
     } else if (e->paVy < 0 && absS16(e->paVy) > absS16(e->paVx)) {
         enemySetAnim(e, enemyAnimWalkUp(e), TRUE);
     } else {
