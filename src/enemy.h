@@ -851,6 +851,17 @@
 // Cajas (ROM, px hacia adelante): punalada cuadro 2 (ticks 12-23): 28..34;
 // patada alta cuadro 1 (8-13): 11..18 y cuadro 2 (14-19): 11..22.
 #define KNIFE_ARCADE_AI         1
+// (08/11) LA LANZA (kind 05, definicion 05411E): igual. Acercamientos como el cuchillo.
+// Ataques (lane <= 4 px): dx 1..63 estocada (50% por cuadro); dx 80..96 tira la lanza
+// (3% por cuadro, solo si todavia la tiene). Estocada: 4 cuadros x 6 ticks con caja en cada
+// uno (hacia adelante 23..33 / 39..49 / 50..60 / 23..33). Con 3 estocadas que PEGAN
+// (hits_left) tira la lanza y pasa a ser un morado. Tiro: 6 cuadros 5/10/5/5/5/5, la
+// lanza sale a los 20 ticks.
+#define SPEAR_ARCADE_AI         1
+#define SPEAR_ARC_THRUST_TIME  24
+#define SPEAR_ARC_THROW_TIME   35
+#define SPEAR_ARC_RELEASE      15
+#define SPEAR_ARC_HITS          3
 #define KNIFE_STAB_TIME        30    // 6+6+12+6
 #define KNIFE_KICK_TIME        34    // 8+6+6+6+8
 #define WHITE_ARC_TIME         20    // tajo y tajo bajo: 5 cuadros x 4 ticks
@@ -1004,6 +1015,7 @@ typedef struct {
     s8          boomSlot;     // boomerang propio en vuelo (-1 = en la mano)
     // --- Foot soldier de la LANZA (06/10) ---
     u8          spearThrow;   // 1 = todavia tiene la lanza para tirar
+    u8          spearHits;    // (08/11) estocadas que le quedan antes de tirar la lanza (arcade: 3)
     // --- La LLAVE de la tortuga (09/10, ver ENEMY_THROWN_*) ---
     u8          thrown;       // 0 = no; 1 = en manos de la tortuga; 2 = volando
                               // (08/11) 3 = muerto volando (arco del arcade), 4 = pegado
