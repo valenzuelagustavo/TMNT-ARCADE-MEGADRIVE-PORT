@@ -2443,6 +2443,20 @@ void playerDemutantHit(Player* p, s16 attackerX) {
     SPR_setAnimAndFrame(p->sprite, ANIM_DEMUTANT, 0);
 }
 
+// (07/11) Rayo de Shredder en NORMAL (ver player.h): barras exactas + electrocutada.
+void playerBeamHitBars(Player* p, s16 attackerX, u8 bars) {
+    if (!playerCanBeHit(p)) return;
+    playerTakeHitEx(p, attackerX, bars, FALSE, TRUE);
+    if (p->state != STATE_HURT || !playerHasElectroAnim(p)) return;   // KO, o sin la fila
+    p->hurtDir    = 0;
+    p->hurtTimer  = PLAYER_ELECTRO_FRAMES;
+    if (p->invincible < PLAYER_ELECTRO_FRAMES + PLAYER_HURT_INVINCIBLE)
+        p->invincible = PLAYER_ELECTRO_FRAMES + PLAYER_HURT_INVINCIBLE;
+    SPR_setAutoAnimation(p->sprite, FALSE);
+    SPR_setAnimationLoop(p->sprite, FALSE);
+    SPR_setAnimAndFrame(p->sprite, ANIM_ELECTRO, 0);
+}
+
 // (25/10) Spray del tubo del Technodrome: ver FREEZE_* en player.h.
 void playerFreezeHit(Player* p, s16 attackerX, u8 bars) {
     if (!playerCanBeHit(p)) return;

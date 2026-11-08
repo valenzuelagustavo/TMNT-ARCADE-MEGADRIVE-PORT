@@ -30,6 +30,8 @@
 //   RAYO         junta chispas en la espada (41), llamarada (15) y dispara el
 //                TRIDENTE de rayos (40): a la tortuga de su lane que alcance
 //                la convierte en tortuga comun = pierde la vida entera.
+//                (07/11) En NORMAL no: le saca SHRED_BEAM_NORMAL_BARS barras
+//                exactas y queda electrocutada.
 //   GOLPEADO 24  al cuarto golpe seguido contraataca con la estocada; despues
 //                del golpe tiene el rayo cargado; con 2 golpes seguidos, si
 //                lo siguen atacando de cerca, se cubre.
@@ -106,6 +108,7 @@
 #define SHRED_RAY_HOLD      60     // espada al frente (el rayo dura 40)
 #define SHRED_BEAM_T        40
 #define SHRED_BEAM_DY        3
+#define SHRED_BEAM_NORMAL_BARS 5   // (07/11) en NORMAL el rayo saca esto (no la vida entera)
 #define SHRED_TIP_UP_DX      2     // punta de la espada en alto
 #define SHRED_TIP_UP_DZ     81
 #define SHRED_TIP_DX        32     // punta de la espada al frente

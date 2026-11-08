@@ -916,6 +916,10 @@ void playerElectroHit(Player* p, s16 attackerX, u8 bars);
 #define DEMUT_FRAMES        6
 #define DEMUT_FRAME_TICKS   8
 void playerDemutantHit(Player* p, s16 attackerX);
+// (07/11) Rayo de Shredder en dificultad NORMAL: en vez de desmutar (vida
+// entera) resta 'bars' barras EXACTAS (sin la reduccion de NORMAL) y la deja
+// electrocutada como playerElectroHit (si le queda vida y la hoja trae la fila).
+void playerBeamHitBars(Player* p, s16 attackerX, u8 bars);
 
 // (25/10) Spray del tubo: resta 'bars' barras y la CONGELA en el lugar: 4
 // cuadros de hielo a FREEZE_TICK cada uno, FREEZE_LOOPS vueltas; despues el

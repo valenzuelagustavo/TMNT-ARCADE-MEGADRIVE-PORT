@@ -395,7 +395,8 @@ static void beamUpdate(ShredderBoss* s, Player** pls, u8 nPl) {
     u16 acc = 0;
     while (f < 9 && s->beamT >= acc + beamTicks[f]) { acc += beamTicks[f]; f++; }
     if (s->beamT >= SHRED_BEAM_T) { hideExtras(s); return; }
-    // A la tortuga de su lane que alcance: pierde la vida entera.
+    // A la tortuga de su lane que alcance: pierde la vida entera (ARCADE).
+    // (07/11) En NORMAL: SHRED_BEAM_NORMAL_BARS barras exactas, electrocutada.
     for (u8 k = 0; k < nPl; k++) {
         u8 bit = (u8)(1 << k);
         if ((s->hitMask & bit) || !playerCanBeHit(pls[k])) continue;
@@ -404,7 +405,10 @@ static void beamUpdate(ShredderBoss* s, Player** pls, u8 nPl) {
         if (!beamCrosses(s, pls[k], fwd)) continue;
         s->hitMask |= bit;
         XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        playerDemutantHit(pls[k], s->beamX);
+        if (dificultad == DIFICULTAD_NORMAL)
+            playerBeamHitBars(pls[k], s->beamX, SHRED_BEAM_NORMAL_BARS);
+        else
+            playerDemutantHit(pls[k], s->beamX);
         // (16/10) El rayo electrocuta: "turtles shock pain" (CH1, voz).
         XGM2_playPCMEx(shock_pain_vo, sizeof(shock_pain_vo), SOUND_PCM_CH2, 12, TRUE, FALSE);
     }
