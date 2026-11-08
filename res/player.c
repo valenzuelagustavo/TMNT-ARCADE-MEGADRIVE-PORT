@@ -227,6 +227,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->heldTimer     = 0;
     p->heldHit       = 0;
     p->demutT        = 0;
+    p->demutSurvive  = 0;
     p->frozenT       = 0;
     p->mhPhase       = 0;
     p->mhTimer       = 0;
@@ -1467,7 +1468,15 @@ void updatePlayer(Player* p) {
             if (f >= DEMUT_FRAMES) f = DEMUT_FRAMES - 1;
             SPR_setFrame(p->sprite, (s16)f);
             if (p->demutT < 0xFFFF) p->demutT++;
-            if (p->demutT >= (u16)(DEMUT_FRAMES * DEMUT_FRAME_TICKS) + hold) {
+            if (p->demutT >= (u16)(DEMUT_FRAMES * DEMUT_FRAME_TICKS) + hold && p->demutSurvive) {
+                // (08/11) Rayo en NORMAL: vuelve a ser la tortuga de siempre.
+                p->demutSurvive = 0;
+                p->state        = STATE_IDLE;
+                p->invincible   = PLAYER_HURT_INVINCIBLE;
+                SPR_setAutoAnimation(p->sprite, TRUE);
+                SPR_setAnimationLoop(p->sprite, TRUE);
+                SPR_setAnim(p->sprite, ANIM_IDLE);
+            } else if (p->demutT >= (u16)(DEMUT_FRAMES * DEMUT_FRAME_TICKS) + hold) {
                 p->health    = 0;
                 p->hurtDir   = 0;
                 p->invincible = 0;
@@ -2460,24 +2469,33 @@ void playerDemutantHit(Player* p, s16 attackerX) {
     p->hurtDir         = 0;
     p->hurtTimer       = 0;
     p->demutT          = 0;
+    p->demutSurvive    = 0;
     p->state           = STATE_DEMUTANT;
     SPR_setAutoAnimation(p->sprite, FALSE);
     SPR_setAnimationLoop(p->sprite, FALSE);
     SPR_setAnimAndFrame(p->sprite, ANIM_DEMUTANT, 0);
 }
 
-// (07/11) Rayo de Shredder en NORMAL (ver player.h): barras exactas + electrocutada.
+// (07/11) Rayo de Shredder en NORMAL (ver player.h): barras exactas.
+// (08/11) Con la animacion de DESMUTACION de siempre; si le quedan barras no muere al terminar.
 void playerBeamHitBars(Player* p, s16 attackerX, u8 bars) {
     if (!playerCanBeHit(p)) return;
-    playerTakeHitEx(p, attackerX, bars, FALSE, TRUE);
-    if (p->state != STATE_HURT || !playerHasElectroAnim(p)) return;   // KO, o sin la fila
-    p->hurtDir    = 0;
-    p->hurtTimer  = PLAYER_ELECTRO_FRAMES;
-    if (p->invincible < PLAYER_ELECTRO_FRAMES + PLAYER_HURT_INVINCIBLE)
-        p->invincible = PLAYER_ELECTRO_FRAMES + PLAYER_HURT_INVINCIBLE;
-    SPR_setAutoAnimation(p->sprite, FALSE);
-    SPR_setAnimationLoop(p->sprite, FALSE);
-    SPR_setAnimAndFrame(p->sprite, ANIM_ELECTRO, 0);
+    if (!playerHasDemutAnim(p)) {                       // sin la fila: la electrocutada de antes
+        playerTakeHitEx(p, attackerX, bars, FALSE, TRUE);
+        if (p->state != STATE_HURT || !playerHasElectroAnim(p)) return;
+        p->hurtDir    = 0;
+        p->hurtTimer  = PLAYER_ELECTRO_FRAMES;
+        if (p->invincible < PLAYER_ELECTRO_FRAMES + PLAYER_HURT_INVINCIBLE)
+            p->invincible = PLAYER_ELECTRO_FRAMES + PLAYER_HURT_INVINCIBLE;
+        SPR_setAutoAnimation(p->sprite, FALSE);
+        SPR_setAnimationLoop(p->sprite, FALSE);
+        SPR_setAnimAndFrame(p->sprite, ANIM_ELECTRO, 0);
+        return;
+    }
+    if (p->health <= (s16)bars) { playerDemutantHit(p, attackerX); return; }   // sin barras: muere
+    p->health -= (s16)bars;
+    playerDemutantHit(p, attackerX);                    // misma desmutacion ...
+    p->demutSurvive = 1;                                // ... pero vuelve a ser tortuga
 }
 
 // (25/10) Spray del tubo del Technodrome: ver FREEZE_* en player.h.

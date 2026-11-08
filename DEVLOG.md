@@ -5541,3 +5541,8 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 - No se tocaron ratas (kind 23), caiman (24), postes (52), pizza (26) ni lanzador de misiles (51): ya existen en el port con otra logica.
 - Baxter: el arcade usa y GRANDE = al fondo (arriba en pantalla; el agua es y 16..48, la vereda 96..124). La proyeccion de la nave estaba al reves: corregida (BAXTER_D_MAX - d), el seguimiento vertical y la entrada (spawnea en y 32, abajo).
 - gcc -fsyntax-only limpio; sin probar en emulador.
+
+## 08/11 - Rayo de Shredder en Mega Mode: desmutacion sin morir
+- En NORMAL el rayo (commit 35816ff) mostraba la electrocucion; tiene que seguir mostrando la tortuga desmutada (ANIM_DEMUTANT) pero sin matar al jugador.
+- res/player.c: playerBeamHitBars ahora resta las 5 barras exactas, arranca la misma desmutacion que playerDemutantHit y marca demutSurvive (campo nuevo en Player); al terminar el cuadro final STATE_DEMUTANT vuelve a STATE_IDLE con la invulnerabilidad de siempre en vez de KO. Si el rayo la deja sin barras: desmuta y muere como en el arcade. Sin la fila ANIM_DEMUTANT: la electrocutada de antes.
+- ARCADE sigue igual (playerDemutantHit: pierde la vida entera). gcc -fsyntax-only limpio; sin probar en emulador.

@@ -665,6 +665,7 @@ typedef struct {
     u8          heldTimer;   // Ticks hasta el próximo paso del loop de HELD
     u8          heldHit;     // Frames restantes del frame 3 de HELD (golpe en el agarre)
     u16         demutT;      // (25/10) Frames en STATE_DEMUTANT
+    u8          demutSurvive; // (08/11) 1 = rayo en NORMAL: desmuta pero NO muere al terminar
     u16         frozenT;     // (25/10) Frames en STATE_FROZEN
     bool        isSlash;     // (26/10) es SLASH (personaje secreto, ver slashStep)
     u8          slashGuard;  // (26/10) 1 mientras se cubre (mantiene A): intocable
@@ -916,9 +917,12 @@ void playerElectroHit(Player* p, s16 attackerX, u8 bars);
 #define DEMUT_FRAMES        6
 #define DEMUT_FRAME_TICKS   8
 void playerDemutantHit(Player* p, s16 attackerX);
-// (07/11) Rayo de Shredder en dificultad NORMAL: en vez de desmutar (vida
-// entera) resta 'bars' barras EXACTAS (sin la reduccion de NORMAL) y la deja
-// electrocutada como playerElectroHit (si le queda vida y la hoja trae la fila).
+// (07/11) Rayo de Shredder en dificultad NORMAL: en vez de desmutar y morir
+// resta 'bars' barras EXACTAS (sin la reduccion de NORMAL).
+// (08/11) Muestra la MISMA animacion de desmutacion (ANIM_DEMUTANT) pero, si le
+// quedan barras, al terminar vuelve a ser la tortuga de siempre (no pierde la
+// vida). Si el rayo la deja sin barras: desmuta y muere como en el arcade. Sin
+// la fila ANIM_DEMUTANT en la hoja: la electrocutada de antes.
 void playerBeamHitBars(Player* p, s16 attackerX, u8 bars);
 
 // (25/10) Spray del tubo: resta 'bars' barras y la CONGELA en el lugar: 4
