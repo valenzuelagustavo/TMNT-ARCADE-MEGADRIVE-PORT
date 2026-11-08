@@ -889,7 +889,7 @@ static bool roofSceneC(void) {
     // por eso alcanza con la de Leo, igual que en el nivel). PAL2 arranca
     // como COPIA de PAL0 (mismo puntero de origen): la usa fireCIsolate
     // para la columna de la llama, ver defines FIRE_C_* mas arriba.
-    roofBuildPal(roof_bg_c.palette->data, leo_player.palette->data,
+    roofBuildPal(roof_bg_c.palette->data, playerSheetPalette(),   // (08/11) o la del Arcade
                  roof_bg_c.palette->data, NULL);
     PAL_setColors(0, roofPal, 64, DMA);
 

@@ -1862,8 +1862,31 @@ bool isPlayerJumpKicking(const Player* p) {
     return (p->state == STATE_JUMPING && p->isJumpKicking != JUMPKICK_NONE);
 }
 
+// (08/11) Paleta de las tortugas y el HUD en GAME LEVEL = ARCADE (la de Ray,
+// tools/gen_turtles_arcade.py). Las hojas usan los mismos indices en los dos
+// modos; en NORMAL va la paleta embebida en las hojas.
+static const u16 turtleArcadePal[16] = {
+    RGB24_TO_VDPCOLOR(0x000000),
+    RGB24_TO_VDPCOLOR(0x000000),
+    RGB24_TO_VDPCOLOR(0x006A00),
+    RGB24_TO_VDPCOLOR(0x6C4800),
+    RGB24_TO_VDPCOLOR(0x575757),
+    RGB24_TO_VDPCOLOR(0x6AA400),
+    RGB24_TO_VDPCOLOR(0xAE7700),
+    RGB24_TO_VDPCOLOR(0xFFCE00),
+    RGB24_TO_VDPCOLOR(0xA4DE00),
+    RGB24_TO_VDPCOLOR(0x00BDFF),
+    RGB24_TO_VDPCOLOR(0x929292),
+    RGB24_TO_VDPCOLOR(0x9C0083),
+    RGB24_TO_VDPCOLOR(0xE600FF),
+    RGB24_TO_VDPCOLOR(0xFFFFFF),
+    RGB24_TO_VDPCOLOR(0xCE0000),
+    RGB24_TO_VDPCOLOR(0xFF5700),
+};
+
 const u16* playerSheetPalette(void) {
-    return slashMode ? slash_player.palette->data : leo_player.palette->data;
+    if (slashMode) return slash_player.palette->data;
+    return (dificultad == DIFICULTAD_ARCADE) ? turtleArcadePal : leo_player.palette->data;
 }
 
 bool isPlayerKillAttack(const Player* p) {
