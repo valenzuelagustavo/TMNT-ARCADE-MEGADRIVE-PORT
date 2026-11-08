@@ -10,15 +10,32 @@ UNA hoja indexada de 16 colores (indice 0 transparente):
     parecidos empezando por los menos usados (los del cuerpo quedan exactos).
 Salida: foot_<color>_sheet.png + foot_<color>_sheet.json (fila, cuadros, secuencia
 [cuadro, ticks] del arcade) + foot_<color>_sheet_preview.png (con nombres).
-Uso:  python3 tools/gen_foot_sheet_arcade.py orange
+Con --pal=PNG (08/11) usa en cambio la paleta de 16 colores de ese PNG (la del
+juego): cada color del arcade va al mas parecido (indice 1..15) y la salida es
+foot_<color>_sheet_md.png (+ _md.json / _md_preview.png).
+Uso:  python3 tools/gen_foot_sheet_arcade.py orange [--pal=res/sprites/Foot_Soldier_Orange_new.png]
 """
 import json, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-NAME = sys.argv[1] if len(sys.argv) > 1 else 'orange'
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
+OPTS = dict(a[2:].split('=', 1) for a in sys.argv[1:] if a.startswith('--'))
+NAME = ARGS[0] if ARGS else 'orange'
+SUF = '_md' if 'pal' in OPTS else ''
 D = ROOT / 'res/images/rip_arcade' / ('foot_' + NAME)
+
+
+# Indices (de la paleta del juego) por color del arcade, donde no va el mas parecido.
+OVERRIDE = {'orange': {
+    (0xFF, 0x83, 0x00): 7,     # naranja claro -> F79C00 (el medio DE7B00 va a FF7300)
+    (0xFF, 0xB4, 0x00): 6,     # brillo -> FFD642
+    (0x5A, 0x5A, 0x5A): 14,    # grises: los 2 oscuros -> 404040,
+    (0x62, 0x62, 0x62): 14,
+    (0x83, 0x83, 0x83): 13,    #         el medio -> 606060,
+    (0x9C, 0x9C, 0x9C): 12,    #         los claros -> C0C0C0
+}}
 
 
 def main():
@@ -56,25 +73,41 @@ def main():
     idx = {}
     for k, g in groups.items():
         for c in g: idx[c] = 1 + pal.index(k)
+    if 'pal' in OPTS:
+        gp = Image.open(ROOT / OPTS['pal']).getpalette()[:48]
+        game = [tuple(gp[i:i + 3]) for i in range(0, 48, 3)]
+        def near(c):   # distancia con peso de luminancia (verde > rojo > azul)
+            return 1 + min(range(15), key=lambda i: 3 * (game[i + 1][0] - c[0]) ** 2 +
+                           4 * (game[i + 1][1] - c[1]) ** 2 + 2 * (game[i + 1][2] - c[2]) ** 2)
+        idx = {c: near(c) for c in cnt}
+        # A mano donde el mas parecido aplasta el sombreado: el arcade tiene 3
+        # naranjas y 5 grises, el juego 2 naranjas (+1 amarillo) y 3 grises.
+        for c, i in OVERRIDE.get(NAME, {}).items():
+            if c in idx: idx[c] = i
+        pal = game[1:]
+        groups = {}
+        for c in cnt: groups.setdefault(game[idx[c]], []).append(c)
+        for c, i in sorted(idx.items(), key=lambda x: -cnt[x[0]]):
+            print('  #%02X%02X%02X (%6d px) -> %2d #%02X%02X%02X' % (c + (cnt[c], i) + game[i]))
     out = Image.new('P', sheet.size, 0); op = out.load()
     for y in range(sheet.height):
         for x in range(sheet.width):
             p = px[x, y]
             if p[3]: op[x, y] = idx[p[:3]]
-    flat = [255, 0, 255] + [v for c in pal for v in c]
+    flat = ([v for v in game[0]] if 'pal' in OPTS else [255, 0, 255]) + [v for c in pal for v in c]
     out.putpalette(flat + [0] * (48 - len(flat)))
-    out.save(D / ('foot_%s_sheet.png' % NAME), transparency=0, bits=4)
-    meta['palette'] = ['#%02X%02X%02X' % c for c in [(255, 0, 255)] + pal]
+    out.save(D / ('foot_%s_sheet%s.png' % (NAME, SUF)), transparency=0, bits=4)
+    meta['palette'] = ['#%02X%02X%02X' % c for c in [tuple(flat[0:3])] + pal]
     meta['merged'] = {'#%02X%02X%02X' % k: ['#%02X%02X%02X' % c for c in g if c != k]
                       for k, g in groups.items() if len(g) > 1}
-    json.dump(meta, open(D / ('foot_%s_sheet.json' % NAME), 'w'), indent=1)
+    json.dump(meta, open(D / ('foot_%s_sheet%s.json' % (NAME, SUF)), 'w'), indent=1)
     # preview con nombres
     pv = Image.new('RGBA', (sheet.width + 150, sheet.height), (40, 60, 40, 255))
     out.info['transparency'] = 0
     pv.alpha_composite(out.convert('RGBA'), (150, 0)); d = ImageDraw.Draw(pv)
     for r, n in enumerate(names):
         d.text((4, r * ch + 4), '%d %s' % (r, n), fill=(255, 255, 255, 255))
-    pv.save(D / ('foot_%s_sheet_preview.png' % NAME))
+    pv.save(D / ('foot_%s_sheet%s_preview.png' % (NAME, SUF)))
     print('hoja %dx%d, celdas %dx%d (%dx%d tiles), pies en (%d,%d), %d animaciones, %d colores (de %d)'
           % (sheet.width, sheet.height, cw, ch, cw // 8, ch // 8, half, fy, len(names), len(pal), len(cnt)))
     print('juntados:', meta['merged'])
