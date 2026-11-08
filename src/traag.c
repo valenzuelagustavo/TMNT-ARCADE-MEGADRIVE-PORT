@@ -1,12 +1,12 @@
 #include "traag.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
-#include "audio.h"    // boss_hit, hit_turtles, foot_soldier_explode
+#include "audio.h"    // boss_hit, hit_turtles, mouser_hit_sfx
 #include "enemy.h"    // sprDefragLock
 #include "baxter_res.h"  // baxter_boom (la explosion del misil)
 #include "sfx_mix.h"
 
 // ===========================================================================
-// TRAAG + BOMBAS — ver traag.h
+// TRAAG + MISILES -- ver traag.h (08/11: IA y cuadros del arcade)
 // ===========================================================================
 
 static s16 gabs(s16 v)                 { return (v < 0) ? -v : v; }
@@ -18,45 +18,65 @@ static s16 tStep(u8* acc, u16 q) {
     return (s16)(t >> 8);
 }
 
-static s16 tToward(s16 v, s16 to, s16 step) {
-    if (v < to) return (to - v < step) ? to : (s16)(v + step);
-    if (v > to) return (v - to < step) ? to : (s16)(v - step);
-    return v;
-}
-
-// El jugador EN JUEGO mas cercano; si no queda ninguno, el P1.
-static Player* nearestPlayer(Player** pls, u8 nPl, s16 x) {
-    Player* best = pls[0];
-    s16 bestD = 0x7FFF;
-    for (u8 k = 0; k < nPl; k++) {
-        if (isPlayerGameOver(pls[k])) continue;
-        s16 d = gabs((s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2 - x));
-        if (d < bestD) { bestD = d; best = pls[k]; }
-    }
-    return best;
-}
+static u16 rnd(u16 n) { return (u16)(random() % n); }
 
 // ---------------------------------------------------------------------------
-// BOMBAS: salen del brazo, suben un poco y caen en arco hacia adelante; al
-// tocar el piso revientan y la explosion voltea a la tortuga que este cerca.
+// Tablas del arcade (ROM: 012338, 01234C, 01255E, 012486, 012628, 011EF2)
+// ---------------------------------------------------------------------------
+// Chance (de 64) de tirar el culatazo con una tortuga cerca, por jugadores en
+// juego (1..4) y culatazos seguidos (0..3); la segunda, debil.
+static const u8 REACH[4][4]  = { { 0x10, 0x10, 0x08, 0x08 }, { 0x1E, 0x1E, 0x10, 0x08 },
+                                 { 0x28, 0x28, 0x20, 0x10 }, { 0x30, 0x30, 0x20, 0x10 } };
+static const u8 REACH2[4][4] = { { 0x24, 0x18, 0x10, 0x08 }, { 0x30, 0x28, 0x20, 0x08 },
+                                 { 0x34, 0x30, 0x2C, 0x10 }, { 0x38, 0x34, 0x30, 0x10 } };
+// Variante del culatazo (0 = a05, 1 = a08, 2 = a09, 3 = a10, 4 = a11), igual indice.
+static const u8 BLOWV[4][4]  = { { 4, 1, 2, 3 }, { 4, 0, 2, 3 }, { 0, 0, 1, 3 }, { 0, 0, 0, 3 } };
+// Proxima movida segun la anterior (fila): pesos de 16 para
+// [camina, sigue, parado, burla]. Filas: 0 entra, 1 camino, 2 siguio,
+// 3 parado, 4 burla, 5 disparo / culatazo, 6 golpeado.
+static const u8 NEXTM[7][4]  = { { 0x00, 0x00, 0x10, 0x00 }, { 0x04, 0x0A, 0x04, 0x00 },
+                                 { 0x06, 0x06, 0x04, 0x00 }, { 0x08, 0x00, 0x03, 0x05 },
+                                 { 0x0A, 0x00, 0x06, 0x00 }, { 0x0C, 0x00, 0x04, 0x00 },
+                                 { 0x0A, 0x00, 0x06, 0x00 } };
+static const u8 MOVE_T[8]    = { 24, 32, 40, 48, 56, 64, 96, 128 };
+// 16 direcciones del arcade (primer cuadrante): X y lane.
+static const s16 DIR_X[5]    = { 256, 237, 181,  98,   0 };
+static const s16 DIR_Y[5]    = {   0, 294, 543, 711, 768 };
+
+// Animaciones (cuadro, frames): tiempos del arcade
+static const TraagStep SQ_STAND[1]  = { { 0, 1 } };
+static const TraagStep SQ_WALK[6]   = { { 0, 6 }, { 1, 6 }, { 2, 6 }, { 3, 6 }, { 4, 6 }, { 5, 6 } };
+static const TraagStep SQ_TAUNT[4]  = { { 0, 4 }, { 1, 18 }, { 2, 14 }, { 1, 40 } };
+static const TraagStep SQ_FIRE[9]   = { { 0, 4 }, { 1, 4 }, { 2, 4 }, { 3, 4 }, { 4, 4 },
+                                        { 5, 4 }, { 6, 4 }, { 7, 4 }, { 8, 48 } };
+static const TraagStep SQ_BLOW[5][5] = {
+    { { 0,  3 }, { 1, 3 }, { 2, 4 }, { 3, 6 }, { 3, 16 } },    // a05
+    { { 0,  4 }, { 1, 4 }, { 2, 4 }, { 3, 6 }, { 3, 16 } },    // a08
+    { { 0, 20 }, { 1, 4 }, { 2, 4 }, { 3, 6 }, { 3, 16 } },    // a09
+    { { 0, 24 }, { 1, 4 }, { 2, 4 }, { 3, 7 }, { 3, 16 } },    // a10
+    { { 0,  2 }, { 1, 2 }, { 2, 4 }, { 3, 6 }, { 3, 16 } },    // a11
+};
+// Cajas del culatazo por paso 1..3: adelante (desde los pies, mirando hacia
+// donde mira), altura del centro, medio ancho, media altura.
+static const s8 BLOW_BOX[3][4] = { { 45, 84, 23, 8 }, { 43, 61, 22, 22 }, { -6, 37, 29, 15 } };
+
+// ---------------------------------------------------------------------------
+// MISILES: van derecho a TRAAG_MIS_SPD a TRAAG_MIS_Z de altura.
 // ---------------------------------------------------------------------------
 static struct {
     bool    active;
     Sprite* sprite;
     s16     x;             // centro (mundo)
-    s16     lane;          // lane de Traag al tirarla
+    s16     lane;          // lane de Traag al disparar
     s8      dir;
-    s16     zq, vz;        // altura y velocidad vertical, Q8
-    u8      accX;
-} bombs[MAX_TRAAG_MISSILES];
+    u8      hitMask;
+} miss[MAX_TRAAG_MISSILES];
 
 // (21/10) La explosion es la de la muerte de Baxter: 128x128 en cuatro
-// cuartos de 64x64 (baxter_boom, fila = cuarto). (21/10) Con su PROPIA
-// paleta en PAL2: en el Technodrome PAL2 es la de los soldiers, y la pelea
-// con Traag arranca recien sin soldiers vivos y no entran mas (traagSpawn la
-// carga). Se arma con los dos de la
-// izquierda y sus espejos (128 tiles), o si no entra con uno solo y sus tres
-// espejos (64): los
+// cuartos de 64x64 (baxter_boom, fila = cuarto), con su PROPIA paleta en PAL2
+// (en el Technodrome PAL2 es la de los soldiers, y la pelea con Traag arranca
+// sin soldiers vivos; traagSpawn la carga). Se arma con los dos de la
+// izquierda y sus espejos, o si no entra con uno solo y sus tres espejos: los
 // espejos apuntan a la VRAM de su dueno, asi que mientras haya explosiones no
 // se desfragmenta (sprDefragLock).
 #define BOOM_PARTS 4
@@ -65,13 +85,13 @@ static struct {
     Sprite* part[BOOM_PARTS];
     u8      anim[BOOM_PARTS];
     s16     x, lane;
-    s16     dz;            // (22/10) cuanto mas arriba del piso (las de la muerte)
+    s16     dz;            // (22/10) cuanto mas arriba del piso
     u8      frame, tick, t;
-    u8      hitMask;       // jugadores ya alcanzados
+    u8      hitMask;       // jugadores ya alcanzados (0xFF: no lastima)
 } booms[MAX_TRAAG_EXPLOSIONS];
 
 static void missileInitAll(void) {
-    for (u16 i = 0; i < MAX_TRAAG_MISSILES; i++) { bombs[i].active = FALSE; bombs[i].sprite = NULL; }
+    for (u16 i = 0; i < MAX_TRAAG_MISSILES; i++) { miss[i].active = FALSE; miss[i].sprite = NULL; }
     for (u16 i = 0; i < MAX_TRAAG_EXPLOSIONS; i++) {
         booms[i].active = FALSE;
         for (u16 q = 0; q < BOOM_PARTS; q++) booms[i].part[q] = NULL;
@@ -121,8 +141,7 @@ static void boomCreate(u16 i) {
     sprDefragLock = 1;
     const u16 T = baxter_boom.maxNumTile;
     // Arranca en la mitad (no los 4 cuartos como Baxter): en el Technodrome
-    // la cola de DMA ya va cargada con el mapa, y 4 cuartos son 8 KB por
-    // cambio de frame (se vio un frame con la explosion a pedazos).
+    // la cola de DMA ya va cargada con el mapa.
     if (SPR_getFreeVRAM() >= 2 * T) {
         sp[0] = boomMaster(0);
         sp[2] = boomMaster(2);
@@ -159,19 +178,15 @@ static void boomAtEx(s16 x, s16 lane, s16 dz, bool harmless) {
     booms[i].tick    = 0;
     booms[i].t       = 0;
     booms[i].dz      = dz;
-    booms[i].hitMask = harmless ? 0xFF : 0;    // 0xFF: no alcanza a nadie
+    booms[i].hitMask = harmless ? 0xFF : 0;
     boomCreate(i);
     sfxBoom(13);
 }
 
-static void boomAt(s16 x, s16 lane) { boomAtEx(x, lane, 0, FALSE); }
-
-// (22/10) EXPLOSIONES de la muerte de Traag, como las de Granitor: en cadena
-// sobre el cuerpo, una cada TRAAG_DBOOM_GAP cuadros, con las explosiones del
-// misil (baxter_boom, PAL2) pero sin dano. Con 2 lugares y 40 cuadros cada
-// una, el GAP de 20 deja que la siguiente entre justo cuando se va la vieja.
+// (22/10) EXPLOSIONES de la muerte, como las de Granitor: en cadena sobre el
+// cuerpo, una cada TRAAG_DBOOM_GAP frames, sin dano.
 static const s8 tDeathOff[TRAAG_DBOOMS][2] = {
-    { 0, 0 }, { -28, -26 }, { 26, 18 }, { 8, -46 }, { -18, 22 }
+    { 0, 0 }, { -28, -26 }, { 26, 18 }, { 8, -46 }, { -18, 22 }, { 20, -20 }
 };
 static u8  tDeathN;        // cuantas faltan
 static u16 tDeathWait;
@@ -188,59 +203,95 @@ static void traagDeathBoomsStep(void) {
     if (!tDeathN) return;
     if (tDeathWait) { tDeathWait--; return; }
     u8 k = (u8)(TRAAG_DBOOMS - tDeathN);
-    // Centro de la explosion: TRAAG_DBOOM_DZ sobre los pies, mas el corrimiento
-    // (y negativo = mas arriba; boomAtEx ya la centra 40 px sobre el piso).
     boomAtEx((s16)(tDeathX + tDeathOff[k][0]), tDeathY,
              (s16)(TRAAG_DBOOM_DZ - 40 - tDeathOff[k][1]), TRUE);
     tDeathN--;
     tDeathWait = TRAAG_DBOOM_GAP;
 }
 
-static void bombHide(u16 i) {
-    bombs[i].active = FALSE;
-    if (bombs[i].sprite) SPR_setVisibility(bombs[i].sprite, HIDDEN);
+static void missHide(u16 i) {
+    miss[i].active = FALSE;
+    if (miss[i].sprite) SPR_setVisibility(miss[i].sprite, HIDDEN);
 }
 
-static void bombThrow(s16 x, s16 lane, s8 dir) {
+// Revienta (sin dano, como el arcade: la explosion es solo visual).
+static void missBurst(u16 i) {
+    boomAtEx(miss[i].x, miss[i].lane, (s16)(TRAAG_MIS_Z - 40), TRUE);
+    missHide(i);
+}
+
+static bool missAnyActive(void) {
+    for (u16 i = 0; i < MAX_TRAAG_MISSILES; i++) if (miss[i].active) return TRUE;
+    return FALSE;
+}
+
+static void missFire(s16 x, s16 lane, s8 dir) {
     for (u16 i = 0; i < MAX_TRAAG_MISSILES; i++) {
-        if (bombs[i].active) continue;
-        if (!bombs[i].sprite)
-            bombs[i].sprite = SPR_addSprite(&traag_missil, -80, -80,
-                                            TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
-        bombs[i].active = TRUE;
-        bombs[i].x      = x;
-        bombs[i].lane   = lane;
-        bombs[i].dir    = dir;
-        bombs[i].zq     = (s16)(TRAAG_GUN_DY << 8);   // sale a la altura del brazo
-        bombs[i].vz     = TRAAG_BOMB_VQ;
-        bombs[i].accX   = 0;
-        if (bombs[i].sprite) {
-            SPR_setAutoAnimation(bombs[i].sprite, TRUE);
-            SPR_setAnim(bombs[i].sprite, 0);
-            SPR_setAnimationLoop(bombs[i].sprite, TRUE);
-            SPR_setHFlip(bombs[i].sprite, dir < 0);   // el arte mira a la derecha
-            SPR_setVisibility(bombs[i].sprite, VISIBLE);
+        if (miss[i].active) continue;
+        if (!miss[i].sprite)
+            miss[i].sprite = SPR_addSprite(&traag_missil, -80, -80,
+                                           TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+        miss[i].active  = TRUE;
+        miss[i].x       = x;
+        miss[i].lane    = lane;
+        miss[i].dir     = dir;
+        miss[i].hitMask = 0;
+        if (miss[i].sprite) {
+            SPR_setAutoAnimation(miss[i].sprite, TRUE);
+            SPR_setAnim(miss[i].sprite, 0);
+            SPR_setAnimationLoop(miss[i].sprite, TRUE);
+            SPR_setHFlip(miss[i].sprite, dir < 0);   // el arte mira a la derecha
+            SPR_setVisibility(miss[i].sprite, VISIBLE);
         }
         return;
     }
 }
 
+// Solape de alturas: la tortuga (pies a pz, TRAAG_TURTLE_H de alto) con una
+// caja centrada en z de media altura hh.
+static bool zOverlap(s16 pz, s16 z, s16 hh) {
+    return pz <= z + hh && pz + TRAAG_TURTLE_H >= z - hh;
+}
+
 void traagMissileUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
     for (u16 i = 0; i < MAX_TRAAG_MISSILES; i++) {
-        if (!bombs[i].active) continue;
-        bombs[i].x  += bombs[i].dir * tStep(&bombs[i].accX, TRAAG_BOMB_XQ);
-        bombs[i].zq += bombs[i].vz;
-        bombs[i].vz -= TRAAG_BOMB_GRAV_Q;
-        if (bombs[i].zq <= 0) {                   // toco el piso: revienta
-            boomAt(bombs[i].x, bombs[i].lane);
-            bombHide(i);
+        if (!miss[i].active) continue;
+        miss[i].x += miss[i].dir * TRAAG_MIS_SPD;
+        // Arcade: revienta al llegar al borde de la pantalla.
+        s16 sx = (s16)(miss[i].x - camX);
+        if (sx < 0 || sx > 320) {
+            miss[i].x = (s16)(camX + gclamp(sx, 8, 312));
+            missBurst(i);
             continue;
         }
-        if (bombs[i].x < camX - 40 || bombs[i].x > camX + 360) { bombHide(i); continue; }
-        if (bombs[i].sprite) {
-            SPR_setPosition(bombs[i].sprite, bombs[i].x - camX - 32,
-                            bombs[i].lane - (bombs[i].zq >> 8) - camY - 16);
-            SPR_setDepth(bombs[i].sprite, (s16)(-(bombs[i].lane) - 1));
+        bool burst = FALSE;
+        for (u8 k = 0; k < nPl; k++) {
+            if (isPlayerGameOver(pls[k])) continue;
+            if (gabs((s16)(getPlayerY(pls[k]) - miss[i].lane)) > TRAAG_HIT_DY_DOWN) continue;
+            // Una tortuga le pega: revienta.
+            if (playerAttackHitsBand(pls[k], miss[i].x, miss[i].lane, TRAAG_MIS_HALF_W,
+                                     (s16)(-TRAAG_MIS_Z - TRAAG_MIS_Z_OFF - TRAAG_MIS_HALF_H - 6),
+                                     (s16)(-TRAAG_MIS_Z - TRAAG_MIS_Z_OFF + TRAAG_MIS_HALF_H + 6))) {
+                XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                burst = TRUE;
+                break;
+            }
+            u8 bit = (u8)(1 << k);
+            if ((miss[i].hitMask & bit) || !playerCanBeHitAir(pls[k])) continue;
+            if (gabs((s16)(getPlayerY(pls[k]) - miss[i].lane)) > TRAAG_MIS_DY) continue;
+            if (gabs((s16)(getPlayerHurtCX(pls[k]) - miss[i].x)) >
+                TRAAG_MIS_HALF_W + TRAAG_TURTLE_HALF_W) continue;
+            if (!zOverlap(getPlayerJumpZ(pls[k]), TRAAG_MIS_Z + TRAAG_MIS_Z_OFF, TRAAG_MIS_HALF_H))
+                continue;
+            miss[i].hitMask |= bit;
+            XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            playerHitBarsKnockdown(pls[k], miss[i].x, TRAAG_MIS_DMG);
+        }
+        if (burst) { missBurst(i); continue; }
+        if (miss[i].sprite) {
+            SPR_setPosition(miss[i].sprite, miss[i].x - camX - 40,
+                            miss[i].lane - TRAAG_MIS_Z - camY - 8);
+            SPR_setDepth(miss[i].sprite, (s16)(-(miss[i].lane) - 1));
         }
     }
     for (u16 i = 0; i < MAX_TRAAG_EXPLOSIONS; i++) {
@@ -253,8 +304,7 @@ void traagMissileUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
                 if (booms[i].part[q])
                     SPR_setAnimAndFrame(booms[i].part[q], booms[i].anim[q], booms[i].frame);
         }
-        // La explosion alcanza al principio (una vez a cada tortuga).
-        if (booms[i].t <= TRAAG_EXPL_HIT_T) {
+        if (booms[i].t <= TRAAG_EXPL_HIT_T && booms[i].hitMask != 0xFF) {
             for (u8 k = 0; k < nPl; k++) {
                 u8 bit = (u8)(1 << k);
                 if ((booms[i].hitMask & bit) || !playerCanBeHit(pls[k])) continue;
@@ -280,8 +330,8 @@ void traagMissileUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
 
 void traagMissileReleaseAll(void) {
     for (u16 i = 0; i < MAX_TRAAG_MISSILES; i++) {
-        if (bombs[i].sprite) { SPR_releaseSprite(bombs[i].sprite); bombs[i].sprite = NULL; }
-        bombs[i].active = FALSE;
+        if (miss[i].sprite) { SPR_releaseSprite(miss[i].sprite); miss[i].sprite = NULL; }
+        miss[i].active = FALSE;
     }
     for (u16 i = 0; i < MAX_TRAAG_EXPLOSIONS; i++) boomRelease(i);
 }
@@ -296,16 +346,48 @@ void traagInit(Traag* g) {
     g->sprite = NULL;
     g->state = TRAAG_INACTIVE;
     g->dir = -1;
-    g->hp = diffBossHp(TRAAG_HP); diffBossTrack(&g->hp);
-    g->anim = 0xFF;
+    g->hpMax = diffBossHp(TRAAG_HP);
+    g->hp = g->hpMax; diffBossTrack(&g->hp);
     g->laneTop = 142; g->laneBot = 196;
     g->topAt = NULL;
     missileInitAll();
     tDeathN = 0;
 }
 
+// --- animacion a mano ------------------------------------------------------
+static void seqStart(Traag* g, u8 row, const TraagStep* s, u8 n, bool loop) {
+    g->row = row;
+    g->seq = s;
+    g->seqN = n;
+    g->step = 0;
+    g->stepT = s[0].t ? s[0].t : 1;
+    g->seqLoop = loop;
+    g->seqDone = FALSE;
+    if (g->sprite) SPR_setAnimAndFrame(g->sprite, row, s[0].f);
+}
+
+// Un frame. Devuelve TRUE si cambio de paso.
+static bool seqTick(Traag* g) {
+    if (g->seqDone || !g->seq) return FALSE;
+    if (g->stepT > 1) { g->stepT--; return FALSE; }
+    if (++g->step >= g->seqN) {
+        if (!g->seqLoop) { g->step = (u8)(g->seqN - 1); g->seqDone = TRUE; return FALSE; }
+        g->step = 0;
+    }
+    g->stepT = g->seq[g->step].t ? g->seq[g->step].t : 1;
+    if (g->sprite) SPR_setAnimAndFrame(g->sprite, g->row, g->seq[g->step].f);
+    return TRUE;
+}
+
+static void seqStill(Traag* g, u8 row, u8 f) {
+    g->row = row;
+    g->seq = NULL;
+    g->seqDone = TRUE;
+    if (g->sprite) SPR_setAnimAndFrame(g->sprite, row, f);
+}
+
 void traagSpawn(Traag* g, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
-                   TraagTopAtFn topAt) {
+                TraagTopAtFn topAt) {
     for (u16 i = 0; i < 16; i++) traagPal[i] = traag_boss.palette->data[i];
     bossFlashBurn(traagPal, traagPalBurn);
     PAL_setPalette(PAL3, traagPal, DMA);
@@ -316,28 +398,27 @@ void traagSpawn(Traag* g, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBo
     if (!g->sprite)
         g->sprite = SPR_addSpriteSafe(&traag_boss, -160, -160,
                                       TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+    if (g->sprite) {
+        SPR_setAutoAnimation(g->sprite, FALSE);
+        SPR_setVisibility(g->sprite, VISIBLE);
+    }
     g->state = TRAAG_ENTER;
-    g->hp = diffBossHp(TRAAG_HP); diffBossTrack(&g->hp);
+    g->hpMax = diffBossHp(TRAAG_HP);
+    g->hp = g->hpMax; diffBossTrack(&g->hp);
     g->xq = (s16)((arenaRight + 56) * 4);
     g->yq = (s16)(((laneTop + laneBot) / 2) * 4);
     g->dir = -1;
-    g->anim = 0xFF;
-    g->flash = 0;
     g->invuln = 0;
     g->timer = 0;
+    g->blows = 0;
     g->enterHold = 0;
+    g->accX = g->accY = 0;
     g->arenaLeft = arenaLeft;
     g->arenaRight = arenaRight;
     g->laneTop = laneTop;
     g->laneBot = laneBot;
     g->topAt = topAt;
-    if (g->sprite) {
-        SPR_setVisibility(g->sprite, VISIBLE);
-        SPR_setAutoAnimation(g->sprite, TRUE);
-        SPR_setAnim(g->sprite, TRAAG_ANIM_WALK);
-        SPR_setAnimationLoop(g->sprite, TRUE);
-        g->anim = TRAAG_ANIM_WALK;
-    }
+    seqStart(g, TRAAG_ANIM_WALK, SQ_WALK, 6, TRUE);
 }
 
 void traagSpawnDoor(Traag* g, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
@@ -346,28 +427,18 @@ void traagSpawnDoor(Traag* g, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 la
     g->xq = (s16)(x * 4);
     g->yq = (s16)(footY * 4);
     g->enterHold = hold;
+    if (hold) seqStill(g, TRAAG_ANIM_CROUCH, 0);   // arcade: aparece agachado
 }
 
 bool traagIsGone(const Traag* g)  { return g->state == TRAAG_GONE; }
 bool traagIsDying(const Traag* g) { return g->state == TRAAG_DEATH || g->state == TRAAG_GONE; }
 
 bool traagCanBeHit(const Traag* g) {
-    // Solo quieto o caminando.
-    return (g->state == TRAAG_IDLE || g->state == TRAAG_WALK) && g->sprite;
-}
-
-static void traagSetAnim(Traag* g, u8 a, bool loop) {
-    if (g->anim == a) return;
-    g->anim = a;
-    SPR_setAutoAnimation(g->sprite, TRUE);
-    SPR_setAnimAndFrame(g->sprite, a, 0);
-    SPR_setAnimationLoop(g->sprite, loop);
-}
-
-static void traagManual(Traag* g, u8 a, u8 f) {
-    g->anim = a;
-    SPR_setAutoAnimation(g->sprite, FALSE);
-    SPR_setAnimAndFrame(g->sprite, a, f);
+    // Arcade: se le pega en todas sus movidas y disparando; no golpeado ni
+    // en el hit_delay. (08/11) Tampoco en el culatazo (anti-trabado).
+    if (!g->sprite || g->invuln) return FALSE;
+    return g->state == TRAAG_STAND || g->state == TRAAG_WALK || g->state == TRAAG_WALK_ON ||
+           g->state == TRAAG_TAUNT || g->state == TRAAG_FIRE;
 }
 
 // Tope de la lane en esta X: el de la arena y el de la pared del nivel.
@@ -380,31 +451,169 @@ static s16 traagLaneTop(const Traag* g, s16 x) {
     return (t > g->laneBot) ? g->laneBot : t;
 }
 
-static void traagEnter(Traag* g, TraagState s) {
-    g->state = s;
-    g->timer = 0;
+static u8 playersInPlay(Player** pls, u8 nPl) {
+    u8 n = 0;
+    for (u8 k = 0; k < nPl; k++) if (!isPlayerGameOver(pls[k])) n++;
+    return n;
 }
 
-static void traagToIdle(Traag* g) { traagEnter(g, TRAAG_IDLE); }
-static void traagToWalk(Traag* g) { traagEnter(g, TRAAG_WALK); g->accX = g->accY = 0; }
+static s16 plX(Player* p) { return (s16)(getPlayerWorldX(p) + PLAYER_SPRITE_W / 2); }
+
+// --- movidas -----------------------------------------------------------------
+static void traagAim(Traag* g, Player** pls) {
+    Player* t = pls[g->tgt];
+    s16 dX = (s16)(plX(t) - (g->xq >> 2));
+    s16 dY = (s16)(getPlayerY(t) - (g->yq >> 2));
+    s32 ax = gabs(dX), ay = gabs(dY);
+    // Arcade (boss_direction_to_target): 16 direcciones por la razon lane / X.
+    u8 a;
+    if      (ay * 1000 < ax * 199)  a = 0;
+    else if (ay * 1000 < ax * 668)  a = 1;
+    else if (ay * 1000 < ax * 1497) a = 2;
+    else if (ay * 1000 < ax * 5027) a = 3;
+    else                            a = 4;
+    g->vx = (s16)(((dX < 0) ? -DIR_X[a] : DIR_X[a]) / 2);
+    g->vy = (s16)(((dY < 0) ? -DIR_Y[a] : DIR_Y[a]) / 4);
+    if (g->vx > 0) g->dir = 1;
+    else if (g->vx < 0) g->dir = -1;
+}
+
+static bool traagPickTarget(Traag* g, Player** pls, u8 nPl) {
+    u8 c[4], n = 0;
+    for (u8 k = 0; k < nPl && k < 4; k++)
+        if (!isPlayerGameOver(pls[k])) c[n++] = k;
+    if (!n) return FALSE;
+    g->tgt = c[rnd(n)];
+    traagAim(g, pls);
+    return TRUE;
+}
+
+static void traagTauntStart(Traag* g) {
+    g->state = TRAAG_TAUNT;
+    seqStart(g, TRAAG_ANIM_TAUNT, SQ_TAUNT, 4, FALSE);
+}
+
+static void traagWalkStart(Traag* g, Player** pls, u8 nPl) {
+    if (!traagPickTarget(g, pls, nPl)) { traagTauntStart(g); return; }
+    g->moveT = MOVE_T[rnd(8)];
+    g->state = TRAAG_WALK;
+    g->timer = 0;
+    seqStart(g, TRAAG_ANIM_WALK, SQ_WALK, 6, TRUE);
+}
+
+static void traagWalkOnStart(Traag* g, Player** pls) {
+    g->moveT = MOVE_T[rnd(8)];
+    g->state = TRAAG_WALK_ON;
+    g->timer = 0;
+    if (isPlayerGameOver(pls[g->tgt])) { g->vx = g->vy = 0; }
+    if (g->row != TRAAG_ANIM_WALK) seqStart(g, TRAAG_ANIM_WALK, SQ_WALK, 6, TRUE);
+}
+
+static void traagStandStart(Traag* g) {
+    g->moveT = MOVE_T[rnd(4)];
+    g->state = TRAAG_STAND;
+    seqStart(g, TRAAG_ANIM_STAND, SQ_STAND, 1, FALSE);
+}
+
+static void traagNextMove(Traag* g, Player** pls, u8 nPl, u8 last) {
+    s16 roll = (s16)rnd(16);
+    s8 c;
+    for (c = 3; c >= 0; c--) {
+        roll -= NEXTM[last][(u8)c];
+        if (roll < 0) break;
+    }
+    switch (c) {
+    case 0:  traagWalkStart(g, pls, nPl); break;
+    case 1:  traagWalkOnStart(g, pls); break;
+    case 3:  traagTauntStart(g); break;
+    default: traagStandStart(g); break;
+    }
+}
+
+// Una tortuga ADELANTE, en su lane y a TRAAG_AHEAD_DX o mas.
+static bool traagTurtleAhead(const Traag* g, Player** pls, u8 nPl) {
+    s16 x = (s16)(g->xq >> 2), y = (s16)(g->yq >> 2);
+    for (u8 k = 0; k < nPl; k++) {
+        if (isPlayerGameOver(pls[k])) continue;
+        if (gabs((s16)(getPlayerY(pls[k]) - y)) > TRAAG_AHEAD_DY) continue;
+        if ((s16)((plX(pls[k]) - x) * g->dir) >= TRAAG_AHEAD_DX) return TRUE;
+    }
+    return FALSE;
+}
+
+// Termino una movida: a veces el misil, si no la proxima.
+static void traagMoveDone(Traag* g, Player** pls, u8 nPl, u8 last) {
+    if (!missAnyActive() && traagTurtleAhead(g, pls, nPl) && rnd(16) < TRAAG_FIRE_IN_16) {
+        g->state = TRAAG_FIRE;
+        g->fired = FALSE;
+        seqStart(g, TRAAG_ANIM_FIRE, SQ_FIRE, 9, FALSE);
+        return;
+    }
+    traagNextMove(g, pls, nPl, last);
+}
+
+// Una tortuga cerca (a los lados) -> su indice, o -1.
+static s8 traagCloseTurtle(const Traag* g, Player** pls, u8 nPl) {
+    s16 x = (s16)(g->xq >> 2), y = (s16)(g->yq >> 2);
+    for (u8 k = 0; k < nPl; k++) {
+        if (isPlayerGameOver(pls[k])) continue;
+        if (gabs((s16)(getPlayerY(pls[k]) - y)) > TRAAG_CLOSE_DY) continue;
+        if (gabs((s16)(plX(pls[k]) - x)) >= TRAAG_CLOSE_DX) continue;
+        return (s8)k;
+    }
+    return -1;
+}
+
+// Arcade (rock_soldier_technodrome_think): con una tortuga cerca, cada frame
+// una chance de culatazo. TRUE si lo tiro.
+static bool traagThink(Traag* g, Player** pls, u8 nPl) {
+    s8 k = traagCloseTurtle(g, pls, nPl);
+    if (k < 0) return FALSE;
+    u8 pi = playersInPlay(pls, nPl);
+    pi = (pi < 1) ? 0 : (u8)((pi > 4 ? 4 : pi) - 1);
+    bool weak = g->hp * 2 < g->hpMax;
+    u8 chance = weak ? REACH2[pi][g->blows] : REACH[pi][g->blows];
+    if (rnd(64) >= chance) return FALSE;
+    g->dir = (plX(pls[(u8)k]) >= (g->xq >> 2)) ? 1 : -1;
+    g->blowV = BLOWV[pi][g->blows];
+    if (++g->blows > 3) g->blows = 3;
+    g->hitMask = 0;
+    g->state = TRAAG_BLOW;
+    seqStart(g, TRAAG_ANIM_BLOW, SQ_BLOW[g->blowV], 5, FALSE);
+    return TRUE;
+}
+
+static void traagBlowHits(Traag* g, Player** pls, u8 nPl) {
+    if (g->step < 1 || g->step > 3) return;
+    const s8* b = BLOW_BOX[g->step - 1];
+    s16 x = (s16)(g->xq >> 2), y = (s16)(g->yq >> 2);
+    for (u8 k = 0; k < nPl; k++) {
+        u8 bit = (u8)(1 << k);
+        if ((g->hitMask & bit) || !playerCanBeHitAir(pls[k])) continue;
+        if (gabs((s16)(getPlayerY(pls[k]) - y)) > TRAAG_BLOW_DY) continue;
+        s16 fwd = (s16)((getPlayerHurtCX(pls[k]) - x) * g->dir);
+        if (gabs((s16)(fwd - b[0])) > b[2] + TRAAG_TURTLE_HALF_W) continue;
+        if (!zOverlap(getPlayerJumpZ(pls[k]), b[1], b[3])) continue;
+        g->hitMask |= bit;
+        XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        playerHitBarsKnockdown(pls[k], x, TRAAG_BLOW_DMG);
+    }
+}
 
 static void traagKill(Traag* g) {
     g->hp = 0;
-    traagEnter(g, TRAAG_DEATH);
-    g->dPhase = 0;
-    g->blinks = 0;
+    g->state = TRAAG_DEATH;
+    g->timer = 0;
     PAL_setPalette(PAL3, traagPal, DMA);
-    traagManual(g, TRAAG_ANIM_DAMAGE, TRAAG_DMG_FLASH);
+    seqStill(g, TRAAG_ANIM_DEFEAT, 0);
     XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
-    // (22/10) Explosiones en cadena sobre el cuerpo (como Granitor). Los
-    // misiles que quedaban en el aire se van: la cadena usa sus lugares.
-    for (u16 i = 0; i < MAX_TRAAG_MISSILES; i++) bombHide(i);
+    // Los misiles que quedaban en el aire se van: la cadena usa sus lugares.
+    for (u16 i = 0; i < MAX_TRAAG_MISSILES; i++) missHide(i);
     for (u16 i = 0; i < MAX_TRAAG_EXPLOSIONS; i++) boomRelease(i);
-    traagDeathBoomsStart((s16)(g->xq >> 2), (s16)(g->yq >> 2));
 }
 
 bool traagPlayerHits(Traag* g, Player** pls, u8 nPl, s8* killer) {
-    if (!traagCanBeHit(g) || g->invuln) return FALSE;
+    if (!traagCanBeHit(g)) return FALSE;
     s16 gx = (s16)(g->xq >> 2);
     s16 gy = (s16)(g->yq >> 2);
     for (u8 k = 0; k < nPl; k++) {
@@ -412,21 +621,20 @@ bool traagPlayerHits(Traag* g, Player** pls, u8 nPl, s8* killer) {
                                   TRAAG_HIT_DY_UP, TRAAG_HIT_DY_DOWN)) continue;
         s16 dmg = isPlayerSpecialAttack(pls[k]) ? TRAAG_SPECIAL_DMG
                 : (isPlayerJumpKicking(pls[k]) ? TRAAG_JUMPKICK_DMG : 1);
-        // (22/10) Gustavo: el mismo sonido que los robots del latigo (Roadkill
-        // Rodney, robot.c) cuando les pegas. Antes: hit_foot_sfx (rock soldier).
+        // (22/10) El mismo sonido que los robots del latigo (robot.c).
         XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
         g->hp -= dmg;
-        g->flash = 8;
-        g->invuln = TRAAG_HURT_TICKS;
-        if (g->chain < 255) g->chain++;      // (21/10) golpes seguidos
-        g->chainT = 0;
         if (g->hp <= 0) {
             traagKill(g);
             if (killer) *killer = (s8)k;
             return TRUE;
         }
-        traagEnter(g, TRAAG_HURT);
-        traagManual(g, TRAAG_ANIM_DAMAGE, TRAAG_DMG_FLASH);
+        // Arcade (rock_soldier_struck): 28 frames golpeado, sin dano, y los
+        // culatazos vuelven a contar desde 0.
+        g->state = TRAAG_STRUCK;
+        g->timer = 0;
+        g->blows = 0;
+        seqStill(g, TRAAG_ANIM_STRUCK, 0);
         XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 12, TRUE, FALSE);
         return FALSE;
     }
@@ -437,16 +645,18 @@ static void traagRender(Traag* g) {
     s16 x = (s16)(g->xq >> 2);
     s16 y = (s16)(g->yq >> 2);
     SPR_setHFlip(g->sprite, (g->dir < 0));
-    SPR_setPosition(g->sprite, x - g->camX - TRAAG_FRAME_W / 2, y - g->camY - TRAAG_FOOT_OFFSET);
+    SPR_setPosition(g->sprite, x - g->camX - TRAAG_FOOT_X, y - g->camY - TRAAG_FOOT_OFFSET);
     SPR_setDepth(g->sprite, (s16)(-y));
-    SPR_setVisibility(g->sprite, (g->flash & 1) ? HIDDEN : VISIBLE);
 }
 
-// Al terminar el golpe, la recarga o el golpeado.
-static void traagAfterAction(Traag* g, bool aligned) {
-    if (aligned) traagToWalk(g);
-    else if (random() & 1) traagToWalk(g);
-    else traagToIdle(g);
+// Camina con sus velocidades (no se mete encima de la tortuga en X).
+static void traagMove(Traag* g, Player** pls) {
+    s16 sx = tStep(&g->accX, (u16)gabs(g->vx));
+    s16 sy = tStep(&g->accY, (u16)gabs(g->vy));
+    s16 dX = (s16)(plX(pls[g->tgt]) - (g->xq >> 2));
+    if (gabs(dX) > TRAAG_MIN_DIST || (dX >= 0) != (g->vx >= 0))
+        g->xq += (g->vx < 0) ? -sx * 4 : sx * 4;
+    g->yq += (g->vy < 0) ? -sy * 4 : sy * 4;
 }
 
 void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
@@ -454,145 +664,81 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
 
     g->camX = camX;
     g->camY = camY;
-    s16 x  = (s16)(g->xq >> 2);
-    s16 y  = (s16)(g->yq >> 2);
-    Player* tgt = nearestPlayer(pls, nPl, x);
-    s16 px = (s16)(getPlayerWorldX(tgt) + PLAYER_SPRITE_W / 2);
-    s16 py = getPlayerY(tgt);
-    s16 dX = (s16)(px - x);
-    s16 dY = (s16)(py - y);
-    bool alignY = (gabs(dY) <= TRAAG_ALIGN_DY);
-    // (07/11) Para el culatazo alcanza con la lane desde la que la tortuga le pega.
-    bool hitLane = (dY >= -TRAAG_HIT_DY_UP && dY <= TRAAG_HIT_DY_DOWN);
-    bool alNear = hitLane && gabs(dX) <= TRAAG_NEAR_DX;
-    bool alFar  = alignY && gabs(dX) >  TRAAG_FAR_DX;
-    bool gameOn = !isPlayerGameOver(tgt);
-
     g->timer++;
-    if (g->flash)    g->flash--;
-    if (g->invuln)   g->invuln--;
-    if (g->chainT < 0xFFFF) g->chainT++;
-    if (g->chainT > TRAAG_CHAIN_RESET_T) g->chain = 0;
+    if (g->invuln) g->invuln--;
+    bool anyone = playersInPlay(pls, nPl) > 0;
 
     switch (g->state) {
 
     case TRAAG_ENTER:
         g->dir = -1;
-        if (g->enterHold) {                 // (29/10) recien salido por la puerta
+        if (g->enterHold) {                 // (29/10) agachado en la puerta
             g->enterHold--;
-            traagManual(g, TRAAG_ANIM_WALK, 0);
-            if (!g->enterHold) g->anim = 0xFF;   // despues camina de verdad
+            if (!g->enterHold) seqStart(g, TRAAG_ANIM_WALK, SQ_WALK, 6, TRUE);
             break;
         }
-        traagSetAnim(g, TRAAG_ANIM_WALK, TRUE);
-        g->xq -= tStep(&g->accX, TRAAG_WALK_Q) * 4;
-        if ((s16)(g->xq >> 2) <= g->arenaRight - 60) {
-            g->xq = (s16)((g->arenaRight - 60) * 4);
-            traagToIdle(g);
+        seqTick(g);
+        g->xq -= tStep(&g->accX, TRAAG_ENTER_Q) * 4;
+        if ((s16)(g->xq >> 2) <= g->arenaRight - TRAAG_ENTER_X) {
+            g->xq = (s16)((g->arenaRight - TRAAG_ENTER_X) * 4);
+            traagNextMove(g, pls, nPl, 0);     // arcade: la primera, parado
         }
         break;
 
-    case TRAAG_IDLE:
-        traagSetAnim(g, TRAAG_ANIM_IDLE1, TRUE);
-        g->dir = (dX >= 0) ? 1 : -1;
-        if (g->timer < TRAAG_IDLE_T || !gameOn) break;
-        if (alNear) {
-            traagEnter(g, TRAAG_PUNCH);
-            traagManual(g, TRAAG_ANIM_PUNCH, 0);
-        } else {
-            traagToWalk(g);
+    case TRAAG_WALK:
+    case TRAAG_WALK_ON:
+        seqTick(g);
+        if (anyone && traagThink(g, pls, nPl)) break;
+        if ((g->timer % TRAAG_AIM_EVERY) == 0) {
+            if (isPlayerGameOver(pls[g->tgt])) { if (!traagPickTarget(g, pls, nPl)) g->vx = g->vy = 0; }
+            else traagAim(g, pls);
         }
+        traagMove(g, pls);
+        if (g->moveT) { g->moveT--; break; }
+        traagMoveDone(g, pls, nPl, (g->state == TRAAG_WALK) ? 1 : 2);
         break;
 
-    case TRAAG_WALK: {
-        traagSetAnim(g, TRAAG_ANIM_WALK, TRUE);
-        g->dir = (dX >= 0) ? 1 : -1;
-        s16 sx = tStep(&g->accX, TRAAG_WALK_Q);
-        s16 sy = tStep(&g->accY, TRAAG_WALK_Q);
-        if (gabs(dX) > TRAAG_MIN_DIST) g->xq += (dX >= 0) ? sx * 4 : -sx * 4;
-        g->yq = (s16)(tToward(y, py, sy) * 4);
-        if (!gameOn) break;
-        if (alNear) {
-            traagEnter(g, TRAAG_PUNCH);
-            traagManual(g, TRAAG_ANIM_PUNCH, 0);
-        } else if (alFar && (random() % 3) != 0) {
-            traagEnter(g, TRAAG_FIRE);
-            traagManual(g, TRAAG_ANIM_FIRE, 0);
-        } else if (g->timer > TRAAG_WALK_MAX) {
-            traagToIdle(g);
-        }
+    case TRAAG_STAND:
+        if (anyone && traagThink(g, pls, nPl)) break;
+        if (g->moveT) { g->moveT--; break; }
+        traagMoveDone(g, pls, nPl, 3);
         break;
-    }
+
+    case TRAAG_TAUNT:
+        seqTick(g);
+        if (g->seqDone) traagMoveDone(g, pls, nPl, 4);
+        break;
 
     case TRAAG_FIRE:
-        // Tira la bomba con el brazo (f0) y despues recarga (f1).
-        if (g->timer == 1)
-            bombThrow((s16)(x + g->dir * TRAAG_GUN_DX), y, g->dir);
-        if (g->timer == TRAAG_THROW_T) SPR_setFrame(g->sprite, 1);
-        if (g->timer >= TRAAG_THROW_T + TRAAG_RELOAD_T) traagAfterAction(g, alignY);
+        seqTick(g);
+        if (!g->fired && g->step >= TRAAG_MIS_SPAWN_STEP) {
+            g->fired = TRUE;
+            missFire((s16)((g->xq >> 2) + g->dir * TRAAG_MIS_DX), (s16)(g->yq >> 2), g->dir);
+        }
+        if (g->seqDone) traagNextMove(g, pls, nPl, 5);
         break;
 
-    case TRAAG_PUNCH: {
-        // 23 frames repartidos en los 6 del sheet; el impacto es el frame 4.
-        static const u8 cut[6] = { 3, 6, 9, 12, 18, 23 };
-        u8 f = 0;
-        while (f < 5 && g->timer >= cut[f]) f++;
-        SPR_setFrame(g->sprite, f);
-        if (f == 4 && g->timer < cut[3] + TRAAG_PUNCH_HIT_T) {
-            for (u8 k = 0; k < nPl; k++) {
-                if (!playerCanBeHit(pls[k])) continue;
-                // (07/11) Delante hasta el borde de la caja y TAMBIEN pegada al
-                // cuerpo (hasta TRAAG_PUNCH_BACK detras del centro).
-                s16 fwd = (s16)((getPlayerHurtCX(pls[k]) - x) * g->dir);
-                if (fwd < -TRAAG_PUNCH_BACK ||
-                    fwd >= TRAAG_PUNCH_HIT_DX + TRAAG_PUNCH_HIT_W) continue;
-                s16 ky = (s16)(getPlayerY(pls[k]) - y);
-                if (ky < -TRAAG_HIT_DY_UP || ky > TRAAG_HIT_DY_DOWN) continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-                playerHitBarsKnockdown(pls[k], x, TRAAG_PUNCH_DMG);
-            }
-        }
-        if (g->timer >= TRAAG_PUNCH_T) traagAfterAction(g, alignY);
+    case TRAAG_BLOW:
+        traagBlowHits(g, pls, nPl);
+        seqTick(g);
+        if (g->seqDone) traagNextMove(g, pls, nPl, 5);
         break;
-    }
 
-    case TRAAG_HURT:
-        if (g->timer < TRAAG_HURT_TICKS) break;
-        if (g->chain >= TRAAG_COUNTER_HITS && gameOn) {
-            // (21/10) CONTRAATAQUE: se da vuelta hacia el que tiene mas
-            // cerca y le tira el culatazo ya levantando el arma (mientras
-            // dura el culatazo no se le puede pegar: ver traagCanBeHit).
-            g->chain = 0;
-            g->dir = (dX >= 0) ? 1 : -1;
-            traagEnter(g, TRAAG_PUNCH);
-            g->timer = TRAAG_COUNTER_SKIP;
-            traagManual(g, TRAAG_ANIM_PUNCH, 0);
-            break;
-        }
-        traagAfterAction(g, alignY);
+    case TRAAG_STRUCK:
+        if (g->timer < TRAAG_STRUCK_T) break;
+        g->invuln = TRAAG_HIT_DELAY;
+        traagNextMove(g, pls, nPl, 6);
         break;
 
     case TRAAG_DEATH:
-        g->flash = 0;
-        traagDeathBoomsStep();                   // (22/10)
-        if (g->dPhase == 0) {
-            if (g->timer > 8) {
-                g->timer = 0;
-                g->blinks++;
-                SPR_setFrame(g->sprite, (g->blinks & 1) ? TRAAG_DMG_FLASH : TRAAG_DMG_BREAK);
-                if (g->blinks >= TRAAG_DEATH_BLINK * 2) {
-                    g->dPhase = 1;
-                    SPR_setFrame(g->sprite, TRAAG_DMG_BREAK);
-                }
-            }
-        } else if (g->dPhase == 1) {
-            if (g->timer > TRAAG_DEATH_BREAK_T) {
-                g->dPhase = 2;
-                g->timer = 0;
-                SPR_setFrame(g->sprite, TRAAG_DMG_PILE);
-                sfxBoom(15);
-            }
-        } else if (g->timer > TRAAG_DEATH_PILE_T) {
+        if (g->timer == TRAAG_DEFEAT_WAIT)
+            traagDeathBoomsStart((s16)(g->xq >> 2), (s16)(g->yq >> 2));
+        if (g->timer >= TRAAG_DEFEAT_WAIT) traagDeathBoomsStep();
+        if (g->timer == TRAAG_DEFEAT_HEAP) {
+            seqStill(g, TRAAG_ANIM_DEFEAT, 1);     // el montoncito
+            sfxBoom(15);
+        }
+        if (g->timer >= TRAAG_DEFEAT_END) {
             g->state = TRAAG_GONE;
             SPR_releaseSprite(g->sprite);
             g->sprite = NULL;
@@ -605,14 +751,14 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
         break;
     }
 
-    // Parpadeo de vida baja (PAL3 es solo suya y de sus bombas).
-    if (g->state != TRAAG_DEATH && bossFlashStep(&g->flashLow, g->hp, diffBossHp(TRAAG_HP)))
+    // Parpadeo de vida baja (PAL3 es solo suya y de sus misiles).
+    if (g->state != TRAAG_DEATH && bossFlashStep(&g->flashLow, g->hp, g->hpMax))
         PAL_setPalette(PAL3, g->flashLow.on ? traagPalBurn : traagPal, DMA_QUEUE);
 
     // Arena y lane (con la pared del nivel).
-    x = gclamp((s16)(g->xq >> 2), g->arenaLeft, g->arenaRight);
+    s16 x = gclamp((s16)(g->xq >> 2), g->arenaLeft, g->arenaRight);
     if (g->state != TRAAG_ENTER) g->xq = (s16)(x * 4);
-    y = gclamp((s16)(g->yq >> 2), traagLaneTop(g, x), g->laneBot);
+    s16 y = gclamp((s16)(g->yq >> 2), traagLaneTop(g, x), g->laneBot);
     g->yq = (s16)(y * 4);
 
     traagRender(g);
