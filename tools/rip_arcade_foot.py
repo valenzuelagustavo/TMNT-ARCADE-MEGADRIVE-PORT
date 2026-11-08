@@ -50,6 +50,8 @@ XO=[0,1,4,5,16,17,20,21]; YO=[0,2,8,10,32,34,40,42]
 SIZES=0x04716E
 def frames_of(a):
     out=[]
+    if prog[a]==0 and prog[a+1]!=0xFF:
+        return [(a,0)]                      # un solo cuadro fijo (tiempo 0)
     while True:
         t=prog[a]
         if t==0: return out
@@ -89,13 +91,30 @@ def draw_frame(fa, objcol, pals, canvas, ox, oy, oflip=False):
 import json
 base,pals=sprite_palettes(0)
 COL=4   # purple
-A=[('run_in',0x054908),('run_a',0x054954),('run_b',0x054978),('run_c',0x05499C),('run_d',0x0549C0),('dash',0x054A78),('crouch_walk',0x0549E4),('shuffle_start',0x054A18),
-   ('shuffle_step',0x054A38),('shuffle_turn',0x054A62),('high_kick',0x054D76),
-   ('wall_spin',0x054EAC),('wall_slide_down',0x054ECC),('knocked_back',0x054C54),('knocked_back_fly',0x054C6A)]
+A=[('run_in',0x054908),('run_a',0x054954),('run_b',0x054978),('run_c',0x05499C),('run_d',0x0549C0),
+   ('dash',0x054A78),('crouch_walk',0x0549E4),('shuffle_start',0x054A18),('shuffle_step',0x054A38),
+   ('shuffle_turn',0x054A62),('high_kick',0x054D76),('wall_spin',0x054EAC),('wall_slide_down',0x054ECC),
+   ('knocked_back',0x054C54),('knocked_back_fly',0x054C6A),
+   # (08/11) el resto
+   ('walk',0x0547C6),('walk_turn',0x05481C),('grab',0x054872),
+   ('flinch_back',0x054B4E),('flinch_bent',0x054B82),('flinch_reel',0x054BAC),('flinch_hunched',0x054BD6),
+   ('knocked_forward',0x054BEC),('knocked_forward_fly',0x054BF6),('knocked_forward_lie_getup',0x054C16),
+   ('knocked_back_lie_getup',0x054C94),
+   ('jab',0x054CC8),('chop',0x054D02),('swing',0x054D3C),('jump_kick',0x054B1C),
+   ('die',0x054DBA),('die_on_back',0x054E16),
+   ('wall_forward',0x054E62),('wall_forward_slide_down',0x054E82),
+   ('throw_low',0x054F36),('crouch',0x054ACE),('leap',0x054ADA),
+   ('dive_in_uncurl',0x054AE4),('dive_in_curl',0x054AEE),('dive_in_dive',0x05C566),
+   ('hang_in_start',0x05C52C),('hang_in',0x04CF68),('walk_in_walk',0x05C5A4),
+   ('step_out',0x04C7B2),('step_out_bomber',0x0547F8),('step_down',0x04C444),
+   ('drop',0x04CB1E),('hop_up',0x04CF5E),('crouch_to_hop',0x04CF3E)]
+import os
+ONLY=os.environ.get('RIP_ONLY','').split(',') if os.environ.get('RIP_ONLY') else None
 out=Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
-info={}
+info=json.load(open(out/'foot_purple_anims.json')) if (out/'foot_purple_anims.json').exists() else {}
 sheet_rows=[]
 for name,addr in A:
+    if ONLY and name not in ONLY: continue
     frs=frames_of(addr)
     # unique frames in order (same sprite list -> same picture)
     imgs=[]; seq=[]; seen={}
@@ -125,9 +144,10 @@ for name,addr in A:
 json.dump(info,open(out/'foot_purple_anims.json','w'),indent=1)
 # preview: 2x on dark background with labels
 from PIL import ImageDraw
-W=max(s.width for _,s in sheet_rows)*2+140; Hh=sum(s.height*2+10 for _,s in sheet_rows)
+sheet_rows=[(n,Image.open(out/f'foot_purple_{n}.png')) for n,_ in A if (out/f'foot_purple_{n}.png').exists()]
+W=max(s.width for _,s in sheet_rows)*2+170; Hh=sum(s.height*2+10 for _,s in sheet_rows)
 pv=Image.new('RGBA',(W,Hh),(40,60,40,255)); d=ImageDraw.Draw(pv); y=0
 for n,s in sheet_rows:
     d.text((4,y+4),n,fill=(255,255,255,255))
-    pv.alpha_composite(s.resize((s.width*2,s.height*2),Image.NEAREST),(140,y)); y+=s.height*2+10
+    pv.alpha_composite(s.resize((s.width*2,s.height*2),Image.NEAREST),(170,y)); y+=s.height*2+10
 pv.save(out/'_preview.png')
