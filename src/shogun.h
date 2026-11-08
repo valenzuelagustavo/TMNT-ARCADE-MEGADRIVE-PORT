@@ -2,7 +2,7 @@
 #define _SHOGUN_H_
 
 #include <genesis.h>
-#include "level_dojo_far.h"   // dojo_shogun, dojo_head, dojo_head_sh, dojo_boom (rescomp, FAR)
+#include "level_dojo_far.h"   // dojo_shogun, dojo_head, dojo_head_sh, dojo_boom_big (rescomp, FAR)
 #include "player.h"
 #include "boss_flash.h"
 
@@ -87,10 +87,11 @@
 #define SHOGUN_BACK_PX       3    // px/f
 #define SHOGUN_DEATH_STEP   12    // frames por cuadro de la muerte
 #define SHOGUN_DEATH_BLINK   6
-#define SHOGUN_BOOMS         7    // (07/11) explosiones en cadena al morir
-#define SHOGUN_BOOM_GAP      9    // frames entre una y la siguiente
-#define SHOGUN_BOOM_TICKS    6    // frames por cuadro (3 cuadros: chica, media, grande)
-#define SHOGUN_BOOM_POOL     3    // sprites a la vez (con GAP 9 y 18 de vida alcanzan)
+#define SHOGUN_BOOMS          5    // (08/11) explosiones en cadena al morir (como Granitor)
+#define SHOGUN_BOOM_GAP      14    // frames entre una y la siguiente
+#define SHOGUN_BOOM_FRAMES    8    // cuadros de cada explosion
+#define SHOGUN_BOOM_TICKS     4    // frames por cuadro
+#define SHOGUN_BOOM_HALF     64    // lado de cada cuarto (la explosion es 128x128)
 #define SHOGUN_GONE_WAIT    45    // frames despues de desaparecer, antes de ganar
 
 // Cabeza

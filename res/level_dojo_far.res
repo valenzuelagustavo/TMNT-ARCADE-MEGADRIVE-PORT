@@ -22,7 +22,9 @@
 SPRITE  dojo_shogun    "images/lvl_dojo/dojo_shogun.png"   16 16 FAST 0
 SPRITE  dojo_head      "images/lvl_dojo/dojo_head.png"     7 6   FAST 0
 SPRITE  dojo_head_sh   "images/lvl_dojo/dojo_head_sh.png"  4 2   FAST 0
-SPRITE  dojo_boom      "images/lvl_dojo/dojo_boom.png"     7 7   FAST 0
+// (08/11) dojo_boom_big 64x64 x8 cuadros x2 anims (arriba/abajo): la explosion grande de Granitor
+// (tools/gen_dojo_boom_big.py) en la paleta del Shogun. Es la que usa la muerte.
+SPRITE  dojo_boom_big  "images/lvl_dojo/dojo_boom_big.png" 8 8   FAST 0
 
 // (07/11) El PORTA TIGRE (tools/gen_dojo_tiger.py, desde "PORTA TIGRE.png"). Todo
 // en la paleta del fondo (PAL0; el parpadeo de color usa PAL3 por codigo).

@@ -123,78 +123,137 @@ static bool shogunCanBeHit(const Shogun* s) {
 #define HEAD_CELL_CY   24
 #define HEAD_SH_CX     16
 #define HEAD_SH_CY      8
-#define BOOM_CELL      28
 
 // ---------------------------------------------------------------------------
-// (07/11) EXPLOSIONES EN CADENA de la muerte (como Granitor): SHOGUN_BOOMS
-// explosiones de dojo_boom (3 cuadros: chica -> grande), una cada
-// SHOGUN_BOOM_GAP frames, repartidas sobre el cuerpo. Cada una toma un sprite
-// del pool al empezar y lo suelta al terminar; sin VRAM esa no se ve (suena).
+// (08/11) EXPLOSIONES EN CADENA de la muerte, iguales a las de Granitor: cada
+// una son 4 cuartos de 64x64 (dojo_boom_big, 8 cuadros x 4 ticks); los de la
+// izquierda con su arte (anim 0 arriba, 1 abajo) y los de la derecha espejados
+// apuntando a sus tiles. Sin VRAM para dos cuartos: uno y 3 espejos; sin
+// nada, esa no se ve (suena y tiembla igual). sprDefragLock evita que el
+// desfragmentador mueva los tiles de los que apuntan los espejos.
 // ---------------------------------------------------------------------------
-static const s8 boomOff[SHOGUN_BOOMS][2] = {   // (dx, altura sobre los pies)
-    {   0, 54 }, { -22, 78 }, {  20, 30 }, { -16, 26 },
-    {  24, 82 }, { -26, 50 }, {   6, 64 },
+static const s8 boomOff[SHOGUN_BOOMS][2] = {   // (dx, altura del centro sobre los pies)
+    {   0, 64 }, { -26, 90 }, {  24, 40 }, {  -8, 110 }, { -20, 44 },
 };
 static struct {
     u8      state;           // 0 libre, 1 esperando, 2 explotando
-    u16     t;
+    u16     wait;
+    Sprite* s[4];
+    u8      owner[4];
     s16     x, y;            // centro (mundo)
-    Sprite* s;
+    u8      frame, tick;
 } booms[SHOGUN_BOOMS];
 
 // Al arrancar el nivel: punteros de una partida anterior ya no valen (clearScene).
 static void boomsReset(void) { memset(booms, 0, sizeof(booms)); }
 
+static void boomFree(u16 i) {
+    for (u16 q = 0; q < 4; q++)
+        if (booms[i].s[q]) { SPR_releaseSprite(booms[i].s[q]); booms[i].s[q] = NULL; }
+}
+
 static void boomsRelease(void) {
+    bool had = FALSE;
     for (u16 i = 0; i < SHOGUN_BOOMS; i++) {
-        if (booms[i].s) { SPR_releaseSprite(booms[i].s); booms[i].s = NULL; }
+        if (booms[i].state) had = TRUE;
+        boomFree(i);
         booms[i].state = 0;
+    }
+    if (had) sprDefragLock = 0;
+}
+
+static Sprite* boomMaster(u16 anim) {
+    Sprite* s = SPR_addSprite(&dojo_boom_big, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+    if (s) SPR_setAnimAndFrame(s, (s16)anim, 0);
+    return s;
+}
+
+static Sprite* boomMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
+    if (!m) return NULL;
+    Sprite* s = SPR_addSpriteEx(&dojo_boom_big, -128, -128,
+                                TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE,
+                                               m->attribut & TILE_INDEX_MASK), 0);
+    if (!s) return NULL;
+    SPR_setAnimAndFrame(s, (s16)anim, 0);
+    SPR_setHFlip(s, hf);
+    SPR_setVFlip(s, vf);
+    return s;
+}
+
+static void boomStart(u16 i) {
+    const u16 T = dojo_boom_big.maxNumTile;
+    Sprite** sp = booms[i].s;
+    booms[i].state = 2;
+    booms[i].frame = 0;
+    booms[i].tick = 0;
+    sfxBoom(15);
+    stageShake(10);
+    if (SPR_getLargestFreeVRAMBlock() < T) return;
+    sp[0] = boomMaster(0);
+    if (!sp[0]) return;
+    if (SPR_getLargestFreeVRAMBlock() >= T) sp[2] = boomMaster(1);
+    if (sp[2]) {
+        sp[1] = boomMirror(sp[0], 0, TRUE, FALSE);
+        sp[3] = boomMirror(sp[2], 1, TRUE, FALSE);
+        booms[i].owner[1] = 0; booms[i].owner[2] = 2; booms[i].owner[3] = 2;
+    } else {
+        sp[1] = boomMirror(sp[0], 0, TRUE,  FALSE);
+        sp[2] = boomMirror(sp[0], 0, FALSE, TRUE);
+        sp[3] = boomMirror(sp[0], 0, TRUE,  TRUE);
+        booms[i].owner[1] = booms[i].owner[2] = booms[i].owner[3] = 0;
+    }
+    booms[i].owner[0] = 0;
+    for (u16 q = 0; q < 4; q++) if (sp[q]) {
+        SPR_setAutoAnimation(sp[q], FALSE);
+        SPR_setDepth(sp[q], (s16)(SPR_MIN_DEPTH + 1 + (SHOGUN_BOOMS - i)));
     }
 }
 
 static void boomsChain(s16 x, s16 y) {
-    boomsRelease();
+    sprDefragLock = 1;
     for (u16 i = 0; i < SHOGUN_BOOMS; i++) {
+        boomFree(i);
         booms[i].state = 1;
-        booms[i].t = (u16)(i * SHOGUN_BOOM_GAP);       // espera
+        booms[i].wait = (u16)(i * SHOGUN_BOOM_GAP);
         booms[i].x = (s16)(x + boomOff[i][0]);
         booms[i].y = (s16)(y - boomOff[i][1]);
     }
 }
 
 static void boomsUpdate(s16 camX) {
-    u16 live = 0;
-    for (u16 i = 0; i < SHOGUN_BOOMS; i++) if (booms[i].s) live++;
+    bool live = FALSE, any = FALSE;
     for (u16 i = 0; i < SHOGUN_BOOMS; i++) {
+        if (!booms[i].state) continue;
+        any = TRUE;
         if (booms[i].state == 1) {
-            if (booms[i].t) { booms[i].t--; continue; }
-            booms[i].state = 2;
-            booms[i].t = 0;
-            sfxBoom(12);
-            if (live < SHOGUN_BOOM_POOL && sprVramFits(dojo_boom.maxNumTile)) {
-                booms[i].s = SPR_addSprite(&dojo_boom, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
-                if (booms[i].s) {
-                    live++;
-                    SPR_setAutoAnimation(booms[i].s, FALSE);
-                    SPR_setAnimAndFrame(booms[i].s, 0, 0);
-                    SPR_setDepth(booms[i].s, (s16)(SPR_MIN_DEPTH + 1 + i));
-                }
-            }
-        } else if (booms[i].state == 2) {
-            booms[i].t++;
-            u16 f = booms[i].t / SHOGUN_BOOM_TICKS;
-            if (f >= 3) {
-                if (booms[i].s) { SPR_releaseSprite(booms[i].s); booms[i].s = NULL; live--; }
+            if (booms[i].wait) { booms[i].wait--; live = TRUE; continue; }
+            boomStart(i);
+        } else if (++booms[i].tick >= SHOGUN_BOOM_TICKS) {
+            booms[i].tick = 0;
+            if (++booms[i].frame >= SHOGUN_BOOM_FRAMES) {
+                boomFree(i);
                 booms[i].state = 0;
                 continue;
             }
-            if (booms[i].s) {
-                if (booms[i].t % SHOGUN_BOOM_TICKS == 0) SPR_setFrame(booms[i].s, (s16)f);
-                SPR_setPosition(booms[i].s, (s16)(booms[i].x - camX - BOOM_CELL),
-                                (s16)(booms[i].y - BOOM_CELL - stageCamY));
-            }
+            for (u16 q = 0; q < 4; q++)
+                if (booms[i].s[q]) SPR_setFrame(booms[i].s[q], booms[i].frame);
         }
+        live = TRUE;
+        Sprite** sp = booms[i].s;
+        for (u16 q = 1; q < 4; q++) {
+            Sprite* m = sp[booms[i].owner[q]];
+            if (!sp[q] || !m || booms[i].owner[q] == q) continue;
+            u16 idx = m->attribut & TILE_INDEX_MASK;
+            if ((sp[q]->attribut & TILE_INDEX_MASK) != idx) SPR_setVRAMTileIndex(sp[q], idx);
+        }
+        s16 x0 = (s16)(booms[i].x - SHOGUN_BOOM_HALF - camX);
+        s16 y0 = (s16)(booms[i].y - SHOGUN_BOOM_HALF - stageCamY);
+        for (u16 q = 0; q < 4; q++)
+            if (sp[q])
+                SPR_setPosition(sp[q], (s16)(x0 + (q & 1) * SHOGUN_BOOM_HALF),
+                                       (s16)(y0 + (q >> 1) * SHOGUN_BOOM_HALF));
     }
+    if (any && !live) sprDefragLock = 0;
 }
 
 static void headFree(Shogun* s) {

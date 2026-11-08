@@ -5552,3 +5552,9 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 - La ROM (animacion 0x54DBA, compartida por todos los foot soldiers): 9 cuadros x 4 ticks = 36. tools/gen_foot_weapons_md.py ahora arma la fila con los 9 cuadros (seq('die', 0, 8)); la hoja pasa a 9 columnas (celdas iguales). foot_hammer_mega.png regenerada.
 - enemy.c/.h: FW_DEATH_FRAMES 9 / FW_DEATH_TICKS 4 / FW_DEATH_TIME 36; el martillo y la lanza muestran el cuadro a mano segun los ticks transcurridos (enemyDeathManual) y retoman desde el cuadro tirado (enemyExplodeResume, antes "tiempo - tiempo/6").
 - rescomp OK, gcc -fsyntax-only limpio; sin probar en emulador.
+
+## 08/11 - Dojo: la muerte del Shogun con explosiones sucesivas como las de Granitor
+- Antes: 7 explosiones chicas (dojo_boom 56x56, 3 cuadros x 6 ticks, sin temblor). Ahora igual que Granitor: 5 explosiones de 128x128 (4 cuartos de 64x64, los de la derecha espejados sobre los mismos tiles), 8 cuadros x 4 ticks, una cada 14 frames, sfxBoom(15) + stageShake(10) en cada una y sprDefragLock mientras dura la cadena.
+- Arte: tools/gen_dojo_boom_big.py recolorea granitor_boom_gen.png a la paleta del Shogun (PAL3): blanco->2, amarillo->12 (ambar), naranja->10, rojo->11. Nuevo res/images/lvl_dojo/dojo_boom_big.png declarado en level_dojo_far.res; se quito dojo_boom (ya no se usa).
+- src/shogun.c (boomsChain/boomsUpdate/boomsRelease reescritos) y shogun.h (SHOGUN_BOOMS 5, GAP 14, FRAMES 8, TICKS 4, HALF 64). La liberacion al terminar el parpadeo y en shogunRelease no cambia.
+- rescomp OK, gcc -fsyntax-only limpio; sin probar en emulador.
