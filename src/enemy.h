@@ -140,15 +140,28 @@
 // Animaciones del foot soldier NARANJA (orden de filas en foot_soldier_orange.png).
 // El orden es DISTINTO al regular: las constantes no coinciden.
 // ---------------------------------------------------------------------------
-#define ORANGE_ANIM_IDLE          0   // Quietoa (1 frame)
-#define ORANGE_ANIM_WALK          1   // Caminar (4 frames)
-#define ORANGE_ANIM_WALK_UP       2   // Caminar hacia arriba (4 frames)
-#define ORANGE_ANIM_SHURIKEN      3   // Lanzar shuriken (3 frames) — spawnea proyectil
-#define ORANGE_ANIM_PUNCH_FRONT   4   // Puñetazo de frente (2 frames)
-#define ORANGE_ANIM_UPPERCUT      5   // Uppercut, menor alcance (3 frames)
-#define ORANGE_ANIM_EXPLODE       6   // Muerte (4 frames)
-#define ORANGE_ANIM_HIT           7   // Golpe recibido (1 frame, sin alternancia)
-#define ORANGE_ANIM_KICK          8   // Patada con salto (4 frames, desplaza en X)
+// (08/11) HOJA DEL ARCADE (tools/gen_foot_orange_md.py): cuadros de la ROM,
+// celdas de 104x104, pies en (52, 96). Los ataques van con frames a mano y los
+// tiempos del arcade (orangeCombo* en enemy.c); el resto con la auto-animacion
+// (FAST 4).
+#define ORANGE_ANIM_IDLE          0   // parado (1er cuadro de la caminata, como el arcade)
+#define ORANGE_ANIM_WALK          1   // camina (8)
+#define ORANGE_ANIM_WALK_UP       2   // camina (8; el arcade no tiene otra)
+#define ORANGE_ANIM_SHURIKEN      3   // tira el shuriken (5)
+#define ORANGE_ANIM_PUNCH_FRONT   4   // jab (4)
+#define ORANGE_ANIM_UPPERCUT      5   // chop (4)
+#define ORANGE_ANIM_EXPLODE       6   // 0 volando, 1 tirado, 2-10 muere (explota)
+#define ORANGE_ANIM_HIT           7   // golpeado: hacia atras (5)
+#define ORANGE_ANIM_KICK          8   // 0 agachado, 1-3 patada voladora
+#define ORANGE_ANIM_LEDGE         9   // salto del escalon (4, ver ENEMY_LEDGE_ANIM_ORANGE)
+#define ORANGE_ANIM_HIT2         10   // golpeado: doblado (4)
+#define ORANGE_ANIM_HIT3         11   // golpeado: tambaleando (4)
+#define ORANGE_ANIM_SWING        12   // swing (4: adelante y arriba por atras)
+#define ORANGE_ANIM_HIGHKICK     13   // patada alta (5)
+#define ORANGE_ANIM_GUARD        14   // agachado esperando (la tortuga en el piso)
+#define ORANGE_ANIM_RUN          15   // corre (8: carga y rodeo)
+#define ORANGE_ANIM_WALL         16   // contra la pared, de espaldas (2)
+#define ORANGE_ANIM_WALL_SLIDE   17   // baja por la pared (3)
 
 // ---------------------------------------------------------------------------
 // Animaciones del foot soldier BLANCO (orden de filas en el sheet de espada).
@@ -406,7 +419,10 @@
 #define ENEMY_ATTACK_SPEAR_THROW 9 // (06/10) tira la lanza (a distancia)
 #define ENEMY_ATTACK_KNIFE_THROW 10 // (10/10) tira el cuchillo (a distancia)
 #define ENEMY_ATTACK_FLYKICK 11  // (15/10) patada voladora del blanco y del
-                                 // cuchillo (la misma del morado)
+                                 // cuchillo (la misma del morado); (08/11) en el
+                                 // naranja, la patada voladora LARGA
+#define ENEMY_ATTACK_SWING   12  // (08/11) naranja: swing del arcade
+#define ENEMY_ATTACK_HIGHKICK 13 // (08/11) naranja: patada alta del arcade
 
 // ===========================================================================
 // FOOT SOLDIERS CON ARMA (06/10): FUSIL, MARTILLO y LANZA
@@ -546,7 +562,7 @@
                                     // balas del fusil y la lanza tirada)
 #define ORANGE_SHURIKEN_SPEED   3   // px/frame de desplazamiento en X
 #define ORANGE_SHURIKEN_DMG     1   // barras de vida al impactar
-#define ORANGE_SHURIKEN_SPAWN_TIMER 16  // timer del ataque al que se spawnea (frame 1 de 3)
+#define ORANGE_SHURIKEN_SPAWN_TIMER 14  // (08/11) arcade: sale a los 20 frames del tiro (35)
 // Desplazamiento del spawn respecto del CENTRO del frame: borde del frame
 // (w/2 = 52px) quedaba lejos del cuerpo → el shuriken "nacía" pegado a la
 // punta del frame. Ahora nace 2 tiles (16px) más cerca del soldier (52-16=36).
@@ -777,12 +793,22 @@
 #define PA_NEAR                64    // toma un costado con |dx| y |dy| < esto (0x40)
 #define PA_FAR                 80    // lo suelta con |dx| o |dy| >= esto (0x50)
 
+// (08/11) EL NARANJA DE LOS SHURIKEN (kind 0D del arcade, definicion 05433E):
+// la misma IA, con su tabla. Acercamiento 1: 80% a su costado / 20% corre
+// alrededor (no hace pasitos). No agarra. Ataques (lane <= 4 px):
+//   dx 1..31   40%: jab 20 / chop 20 / swing 50 / patada alta 10
+//   dx 32..40  30%: patada voladora LARGA 30 / chop 30 / swing 30 / patada alta 10
+//   dx 48..56  20%: patada voladora 30 / patada alta 30 / swing 40
+//   dx 64..96  40%: SHURIKEN
+#define ORANGE_ARCADE_AI        1
+
 // --- Duraciones del foot soldier naranja (frames x 8 ticks) ---
-#define ORANGE_SHURIKEN_TIME    24   // 3 frames x 8 = lanzamiento de shuriken
-#define ORANGE_UPPERCUT_TIME    24   // 3 frames x 8
-#define ORANGE_PUNCH_TIME       16   // 2 frames x 8
-#define ORANGE_EXPLODE_TIME     32   // 4 frames x 8
-#define ORANGE_KICK_TIME        32   // 4 frames x 8
+// (08/11) Tiempos del ARCADE (los ataques los manda la tabla orangeCombo*).
+#define ORANGE_SHURIKEN_TIME    35   // tiro del shuriken
+#define ORANGE_UPPERCUT_TIME    24   // chop
+#define ORANGE_PUNCH_TIME       24   // jab
+#define ORANGE_EXPLODE_TIME     46   // tirado (2) + 9 cuadros de la muerte x 4
+#define ORANGE_KICK_TIME        42   // patada voladora
 #define ORANGE_KICK_LUNGE       16   // frames iniciales con desplazamiento
 
 // --- Hitbox de los ataques (contra el jugador) ---

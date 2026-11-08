@@ -67,7 +67,11 @@ SPRITE foot_soldier "sprites/foot_soldier_purple_13x13.png" 8 10 FAST 8
 // (24/09) SHEET NUEVO: Foot_Soldier_Orange_new.png, misma grilla que el viejo.
 // Comparte la paleta EXACTA del morado, asi que ya no gasta una linea propia:
 // se dibuja con PAL2 y PAL3 queda para el blanco (ver scenes.c).
-SPRITE foot_soldier_orange "sprites/Foot_Soldier_Orange_new.png" 13 13 FAST 8
+// (08/11) HOJA DEL ARCADE: tools/gen_foot_orange_md.py la arma con los cuadros de la
+// ROM (rip_arcade_foot.py + gen_foot_sheet_arcade.py --pal, ver DEVLOG), misma grilla
+// de 104x104 y la misma paleta; 18 filas (ORANGE_ANIM_* en enemy.h). Lo de arriba
+// describe la hoja vieja. Los ataques van con frames a mano (tiempos del arcade).
+SPRITE foot_soldier_orange "sprites/Foot_Soldier_Orange_new.png" 13 13 FAST 4
 
 // Foot Soldier BLANCO (espada larga): sheet de 832x1040 = grilla 8x10 de
 // frames de 104x104px. Misma grilla que el naranja y las tortugas.
