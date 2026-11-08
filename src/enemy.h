@@ -841,6 +841,18 @@
 // Cada caja se cruza con el cuerpo de la tortuga (centro +- PLAYER_BODY_HALF_W);
 // lane: attack_depth 5 del arcade + la de la tortuga = WHITE_ARC_TOL_Y.
 #define WHITE_ARCADE_AI         1
+
+// (08/11) EL BLANCO DEL CUCHILLO (kind 03, definicion 054096): igual. Acercamientos: 0 camina,
+// 1 a su costado 80 / corre alrededor 20, 2 guarda distancia (80..112), 3 se aleja,
+// 4 esquiva. Ataques (80% por cuadro; lane <= 4 px):
+//   dx  1..48  punalada
+//   dx 49..63  patada alta 50 / patada voladora 50
+//   dx 64..80  tira el cuchillo
+// Cajas (ROM, px hacia adelante): punalada cuadro 2 (ticks 12-23): 28..34;
+// patada alta cuadro 1 (8-13): 11..18 y cuadro 2 (14-19): 11..22.
+#define KNIFE_ARCADE_AI         1
+#define KNIFE_STAB_TIME        30    // 6+6+12+6
+#define KNIFE_KICK_TIME        34    // 8+6+6+6+8
 #define WHITE_ARC_TIME         20    // tajo y tajo bajo: 5 cuadros x 4 ticks
 #define WHITE_ARC_TOL_Y        10
 

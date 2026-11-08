@@ -337,6 +337,20 @@ static const AtkFrame knifeSeqThrow[] = { {0, 5, 0}, {1, 10, 0}, {2, 5, 0}, {3, 
                                           {4, 5, 0}, {5, 5, 0} };
 static const AtkFrame knifeSeqStab[]  = { {0, 5, 0}, {1, 6, 0}, {2, 12, 0}, {0, 6, 0} };
 static const AtkFrame knifeSeqKick[]  = { {0, 8, 0}, {1, 6, 16}, {2, 6, 16}, {1, 4, 0} };
+// (08/11) Arcade: punalada 6/6/12/6 y patada alta de 5 cuadros 8/6/6/6/8, con cajas por cuadro.
+static const AtkFrame knifeArcStabSeq[] = { {0, 6, 0}, {1, 6, 0}, {2, 12, 0}, {0, 6, 0} };
+static const AtkFrame knifeArcKickSeq[] = { {0, 8, 0}, {1, 6, 0}, {2, 6, 0}, {3, 6, 0}, {4, 8, 0} };
+// timer = time - 1 - transcurrido
+static const AtkBox knifeArcStabBox[] = { {17, 6, 28, 34} };
+static const AtkBox knifeArcKickBox[] = { {25, 20, 11, 18}, {19, 14, 11, 22} };
+static const ComboStep knifeArcStab[] = {
+    { KNIFE_ANIM_STAB, KNIFE_STAB_TIME, 0, 0, 0, 0, PSEQ(knifeArcStabSeq),
+      knifeArcStabBox, (u8)(sizeof(knifeArcStabBox) / sizeof(AtkBox)) }
+};
+static const ComboStep knifeArcKick[] = {
+    { KNIFE_ANIM_KICK, KNIFE_KICK_TIME, 0, 0, 0, 0, PSEQ(knifeArcKickSeq),
+      knifeArcKickBox, (u8)(sizeof(knifeArcKickBox) / sizeof(AtkBox)) }
+};
 static const ComboStep knifeComboThrow[] = {
     { KNIFE_ANIM_THROW, 35, 0, 0, 0, 0, PSEQ(knifeSeqThrow) }
 };
@@ -408,6 +422,8 @@ static const ComboStep* comboStepsFor(u8 type, u8 attackType) {
     if (type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) {
         if (attackType == ENEMY_ATTACK_KNIFE_THROW) return knifeComboThrow;
         if (attackType == ENEMY_ATTACK_FLYKICK)     return knifeComboFlyKick;
+        if (KNIFE_ARCADE_AI)
+            return (attackType == ENEMY_ATTACK_KICK) ? knifeArcKick : knifeArcStab;
         return (attackType == ENEMY_ATTACK_KICK) ? knifeComboKick : knifeComboStab;
     }
     if (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) {
@@ -2272,7 +2288,8 @@ static bool paTurtleDown(Player* p) { return !playerCanBeHitAir(p) && !isPlayerG
 static inline bool enemyArcadeAI(const Enemy* e) {
     return (PURPLE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER) ||
            (ORANGE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) ||
-           (WHITE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE);
+           (WHITE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) ||
+           (KNIFE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE);
 }
 
 // Piensa (arcade enemy_think). Devuelve el estado nuevo.
@@ -2323,6 +2340,30 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     s16 sx = (s16)(ecx - e->cameraOffsetX);
     bool orange = (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE);
     bool sword  = (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE);
+    bool knife  = (e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE);
+    if (knife && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
+        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        // (08/11) Cuchillo: su tabla del arcade (ver KNIFE_ARCADE_AI).
+        u8 band = 0xFF;
+        if      (adx <= 48)               band = 0;
+        else if (adx >= 49 && adx <= 63)  band = 1;
+        else if (adx >= 64 && adx <= 80)  band = 2;
+        if (band != 0xFF && (u16)(random() % 100) < 80) {
+            u16 r = (u16)(random() % 100);
+            u8 atk = (band == 0) ? ENEMY_ATTACK_FRONT
+                   : (band == 1) ? ((r < 50) ? ENEMY_ATTACK_KICK : ENEMY_ATTACK_FLYKICK)
+                                 : ENEMY_ATTACK_KNIFE_THROW;
+            if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
+            e->attackType = atk;
+            if (!attackIsRanged(atk)) enemiesAttacking++;
+            e->attackHit  = 0;
+            e->comboLen   = 1;
+            e->comboStep  = 0;
+            e->atkAcc     = 0;
+            e->timer      = comboStepsFor(e->type, atk)->time;
+            return ENEMY_STATE_ATTACK;
+        }
+    }
     if (sword && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
         ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
         // (08/11) Espada: su tabla del arcade (ver WHITE_ARCADE_AI).
@@ -2383,7 +2424,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
             return ENEMY_STATE_ATTACK;
         }
     }
-    if (!orange && !sword && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
+    if (!orange && !sword && !knife && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
         ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
         u8 chance = 0, band = 0xFF;
         if      (adx <= 31)               { chance = 60; band = 0; }
@@ -2435,9 +2476,9 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         e->paSub = 0;
         switch (e->paApp) {
         case 0:  e->paMove = (sword || r < 90) ? PA_MV_WALK : PA_MV_CHARGE; break;
-        case 1:  e->paMove = sword ? PA_MV_SIDE : orange ? ((r < 80) ? PA_MV_SIDE : PA_MV_CIRCLE)
+        case 1:  e->paMove = sword ? PA_MV_SIDE : (orange || knife) ? ((r < 80) ? PA_MV_SIDE : PA_MV_CIRCLE)
                                     : (r < 60) ? PA_MV_SIDE : (r < 80) ? PA_MV_CIRCLE : PA_MV_SHUFFLE; break;
-        case 2:  e->paMove = (!sword && r < 70) ? PA_MV_KEEP : PA_MV_ACROSS; break;
+        case 2:  e->paMove = knife ? PA_MV_KEEP : (!sword && r < 70) ? PA_MV_KEEP : PA_MV_ACROSS; break;
         case 3:  e->paMove = PA_MV_BACKOFF; break;
         default: e->paMove = PA_MV_RUN; break;
         }
@@ -2547,13 +2588,13 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     // --- mira a la tortuga y anima ---
     if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
     if (crouch || (mx == 0 && my == 0 && e->paVx == 0 && e->paVy == 0)) {
-        if (sword) enemySetAnim(e, WHITE_ANIM_IDLE, TRUE);
+        if (sword || knife) enemySetAnim(e, enemyAnimIdle(e), TRUE);
         else if (orange) enemySetAnim(e, crouch ? ORANGE_ANIM_GUARD : ORANGE_ANIM_IDLE, TRUE);
         else if (crouch) enemySetAnim(e, ENEMY_ANIM_GUARD, TRUE);
         else enemySetAnim(e, (enemiesAttacking > 0) ? ENEMY_ANIM_STANCE : ENEMY_ANIM_IDLE, TRUE);
     } else if (e->paMove == PA_MV_CHARGE || e->paMove == PA_MV_CIRCLE ||
                e->paMove == PA_MV_RUN) {
-        enemySetAnim(e, sword ? WHITE_ANIM_WALK : orange ? ORANGE_ANIM_RUN : ENEMY_ANIM_RUN, TRUE);   // (08/11) corre (dash del arcade)
+        enemySetAnim(e, (sword || knife) ? enemyAnimWalk(e) : orange ? ORANGE_ANIM_RUN : ENEMY_ANIM_RUN, TRUE);   // (08/11) corre (dash del arcade)
     } else if (e->paVy < 0 && absS16(e->paVy) > absS16(e->paVx)) {
         enemySetAnim(e, enemyAnimWalkUp(e), TRUE);
     } else {

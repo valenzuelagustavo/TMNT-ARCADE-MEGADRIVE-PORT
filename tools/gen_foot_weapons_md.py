@@ -41,7 +41,7 @@ SPEC = {
     seq('knife_soldier_1', 0, 7),                                      # 2 WALK_UP
     seq('throw_knife', 0, 5),                                          # 3 THROW (6f x 5 = 30 ~ 31 cuadros)
     seq('knife_stab', 0, 2),                                           # 4 STAB
-    [('high_kick_knife', 0), ('high_kick_knife', 2), ('high_kick_knife', 3)],   # 5 KICK
+    seq('high_kick_knife', 0, 4),                                      # 5 KICK: patada alta (5f)
     seq('flinch_back_knife', 0, 3),                                    # 6 HIT
     [('die', 1), ('die', 3), ('die', 5), ('die', 8)],                  # 7 EXPLODE
     [('knife_crouch', 0)] + seq('jump_kick_knife', 0, 2),              # 8 FLYKICK
