@@ -237,6 +237,10 @@ static s16 enemyAttackReach(const Enemy* e) {
 // 16 = 1 px/f).
 typedef struct AtkFrame { u8 frame; u8 dur; u8 spdQ4; } AtkFrame;
 
+// (08/11) Caja de golpe por tramo del paso: activa con timer entre lo y hi
+// (inclusive), cubre x0..x1 px hacia ADELANTE desde los pies (arcade attack_x).
+typedef struct AtkBox { u8 hi, lo; s8 x0, x1; } AtkBox;
+
 typedef struct {
     u8   anim;      // Índice de animación (ENEMY_ANIM_* del morado)
     u16  time;      // Duración total del paso (ticks, calzada a FAST 8 del sheet)
@@ -246,6 +250,8 @@ typedef struct {
     u16  lunge;     // Frames iniciales con desplazamiento en X (patada; 0 = fijo)
     const struct AtkFrame* fseq;   // (10/10) frames a mano (NULL = auto)
     u8   nseq;
+    const struct AtkBox* box;      // (08/11) cajas por cuadro (NULL = hitStart/hitEnd/reach)
+    u8   nbox;
 } ComboStep;
 
 // (10/10) REHECHOS con el video del arcade (ver MORADO_* en enemy.h). Los
@@ -294,6 +300,21 @@ static const ComboStep whiteComboPunch[] = {
       WHITE_MID_HIT_START, WHITE_MID_HIT_END, WHITE_SLASH_MID_REACH,  0, NULL, 0 },
     { WHITE_ANIM_SLASH_MID2, WHITE_SLASH_TIME,
       WHITE_MID_HIT_START, WHITE_MID_HIT_END, WHITE_SLASH_MID2_REACH, 0, NULL, 0 }
+};
+
+// (08/11) ESPADA DEL ARCADE: un tajo por ataque, cuadros y cajas de la ROM
+// (slash_sword 055948 / low_slash_sword 05598C: 5 cuadros x 4 ticks).
+static const AtkFrame whiteArcSeq[] = { {0, 4, 0}, {1, 4, 0}, {2, 4, 0}, {3, 4, 0}, {4, 4, 0} };
+// timer = time - 1 - transcurrido: cuadro 2 = transcurrido 8..11 -> timer 11..8; cuadro 3 = 12..15 -> 7..4
+static const AtkBox whiteArcSlashBox[] = { {11, 8, 32, 43}, {7, 4, 15, 21} };
+static const AtkBox whiteArcLowBox[]   = { {11, 8, 46, 61} };
+static const ComboStep whiteArcSlash[] = {
+    { WHITE_ANIM_SLASH_MID, WHITE_ARC_TIME, 0, 0, 0, 0, PSEQ(whiteArcSeq),
+      whiteArcSlashBox, (u8)(sizeof(whiteArcSlashBox) / sizeof(AtkBox)) }
+};
+static const ComboStep whiteArcLow[] = {
+    { WHITE_ANIM_SLASH_LONG, WHITE_ARC_TIME, 0, 0, 0, 0, PSEQ(whiteArcSeq),
+      whiteArcLowBox, (u8)(sizeof(whiteArcLowBox) / sizeof(AtkBox)) }
 };
 
 // ---------------------------------------------------------------------------
@@ -390,6 +411,8 @@ static const ComboStep* comboStepsFor(u8 type, u8 attackType) {
         return (attackType == ENEMY_ATTACK_KICK) ? knifeComboKick : knifeComboStab;
     }
     if (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) {
+        if (WHITE_ARCADE_AI)                                        // (08/11) arcade
+            return (attackType == ENEMY_ATTACK_PUNCH) ? whiteArcSlash : whiteArcLow;
         if (attackType == ENEMY_ATTACK_FLYKICK) return whiteComboFlyKick;
         return (attackType == ENEMY_ATTACK_PUNCH) ? whiteComboPunch
                                                   : whiteComboFront;
@@ -417,6 +440,7 @@ static u8 comboLengthFor(u8 type, u8 attackType) {
     if (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) {
         // El salto va por fuera del motor de combos (necesita el arco en Z).
         if (attackType == ENEMY_ATTACK_JUMP) return 0;
+        if (WHITE_ARCADE_AI) return 1;                               // un tajo por ataque
         return (attackType == ENEMY_ATTACK_PUNCH)
                ? (u8)(sizeof(whiteComboPunch) / sizeof(ComboStep))
                : (u8)(sizeof(whiteComboFront) / sizeof(ComboStep));
@@ -2247,7 +2271,8 @@ static bool paTurtleDown(Player* p) { return !playerCanBeHitAir(p) && !isPlayerG
 // (08/11) El naranja piensa igual (ORANGE_ARCADE_AI), con su tabla.
 static inline bool enemyArcadeAI(const Enemy* e) {
     return (PURPLE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER) ||
-           (ORANGE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE);
+           (ORANGE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) ||
+           (WHITE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE);
 }
 
 // Piensa (arcade enemy_think). Devuelve el estado nuevo.
@@ -2297,6 +2322,36 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     // --- ataques (arcade: 4 franjas por distancia, lane <= 4 px) ---
     s16 sx = (s16)(ecx - e->cameraOffsetX);
     bool orange = (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE);
+    bool sword  = (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE);
+    if (sword && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
+        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        // (08/11) Espada: su tabla del arcade (ver WHITE_ARCADE_AI).
+        u8 chance = 0, band = 0xFF;
+        if      (adx <= 31)               { chance = 40; band = 0; }
+        else if (adx >= 32 && adx <= 40)  { chance = 30; band = 1; }
+        else if (adx >= 48 && adx <= 56)  { chance = 20; band = 2; }
+        else if (adx >= 62 && adx <= 70)  { chance = 10; band = 3; }
+        if (band != 0xFF && (u16)(random() % 100) < chance) {
+            u16 r = (u16)(random() % 100);
+            u8 atk;
+            switch (band) {
+            case 0:
+            case 1:  atk = (r < 50) ? ENEMY_ATTACK_PUNCH : ENEMY_ATTACK_FRONT; break;   // tajo / tajo bajo
+            case 2:  atk = (r < 30) ? ENEMY_ATTACK_PUNCH : (r < 60) ? ENEMY_ATTACK_FRONT
+                         : ENEMY_ATTACK_JUMP; break;
+            default: atk = ENEMY_ATTACK_JUMP; break;
+            }
+            if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
+            e->attackType = atk;
+            enemiesAttacking++;
+            e->attackHit  = 0;
+            e->comboLen   = (atk == ENEMY_ATTACK_JUMP) ? 0 : 1;
+            e->comboStep  = 0;
+            e->atkAcc     = 0;
+            e->timer      = enemyAttackTime(e);
+            return ENEMY_STATE_ATTACK;
+        }
+    }
     if (orange && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
         ady <= PA_LANE && adx >= 1) {
         // (08/11) Naranja: su tabla del arcade (ver ORANGE_ARCADE_AI).
@@ -2328,7 +2383,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
             return ENEMY_STATE_ATTACK;
         }
     }
-    if (!orange && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
+    if (!orange && !sword && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
         ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
         u8 chance = 0, band = 0xFF;
         if      (adx <= 31)               { chance = 60; band = 0; }
@@ -2379,10 +2434,10 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         u16 r = (u16)(random() % 100);
         e->paSub = 0;
         switch (e->paApp) {
-        case 0:  e->paMove = (r < 90) ? PA_MV_WALK : PA_MV_CHARGE; break;
-        case 1:  e->paMove = orange ? ((r < 80) ? PA_MV_SIDE : PA_MV_CIRCLE)
+        case 0:  e->paMove = (sword || r < 90) ? PA_MV_WALK : PA_MV_CHARGE; break;
+        case 1:  e->paMove = sword ? PA_MV_SIDE : orange ? ((r < 80) ? PA_MV_SIDE : PA_MV_CIRCLE)
                                     : (r < 60) ? PA_MV_SIDE : (r < 80) ? PA_MV_CIRCLE : PA_MV_SHUFFLE; break;
-        case 2:  e->paMove = (r < 70) ? PA_MV_KEEP : PA_MV_ACROSS; break;
+        case 2:  e->paMove = (!sword && r < 70) ? PA_MV_KEEP : PA_MV_ACROSS; break;
         case 3:  e->paMove = PA_MV_BACKOFF; break;
         default: e->paMove = PA_MV_RUN; break;
         }
@@ -2492,12 +2547,13 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     // --- mira a la tortuga y anima ---
     if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
     if (crouch || (mx == 0 && my == 0 && e->paVx == 0 && e->paVy == 0)) {
-        if (orange) enemySetAnim(e, crouch ? ORANGE_ANIM_GUARD : ORANGE_ANIM_IDLE, TRUE);
+        if (sword) enemySetAnim(e, WHITE_ANIM_IDLE, TRUE);
+        else if (orange) enemySetAnim(e, crouch ? ORANGE_ANIM_GUARD : ORANGE_ANIM_IDLE, TRUE);
         else if (crouch) enemySetAnim(e, ENEMY_ANIM_GUARD, TRUE);
         else enemySetAnim(e, (enemiesAttacking > 0) ? ENEMY_ANIM_STANCE : ENEMY_ANIM_IDLE, TRUE);
     } else if (e->paMove == PA_MV_CHARGE || e->paMove == PA_MV_CIRCLE ||
                e->paMove == PA_MV_RUN) {
-        enemySetAnim(e, orange ? ORANGE_ANIM_RUN : ENEMY_ANIM_RUN, TRUE);   // (08/11) corre (dash del arcade)
+        enemySetAnim(e, sword ? WHITE_ANIM_WALK : orange ? ORANGE_ANIM_RUN : ENEMY_ANIM_RUN, TRUE);   // (08/11) corre (dash del arcade)
     } else if (e->paVy < 0 && absS16(e->paVy) > absS16(e->paVx)) {
         enemySetAnim(e, enemyAnimWalkUp(e), TRUE);
     } else {
@@ -3543,6 +3599,22 @@ bool enemyTryHitPlayerBox(Enemy* e, s16 px, s16 py, s16 targetHalfW) {
     if (e->comboLen > 0) {
         // Combo del morado: la ventana y el alcance los da el paso actual.
         const ComboStep* step = &comboStepsFor(e->type, e->attackType)[e->comboStep];
+        if (step->nbox) {
+            // (08/11) Cajas por cuadro (espada del arcade): cada tramo tiene su
+            // rango x0..x1 hacia adelante; se cruza con el cuerpo de la tortuga.
+            s16 ex  = getEnemyCenterX(e);
+            s16 pcx = px + PLAYER_SPRITE_W / 2;
+            s16 dx  = (e->dir >= 0) ? (pcx - ex) : (ex - pcx);
+            bool hit = FALSE;
+            for (u8 i = 0; i < step->nbox; i++) {
+                const AtkBox* b = &step->box[i];
+                if (e->timer <= b->hi && e->timer >= b->lo &&
+                    dx - targetHalfW <= b->x1 && dx + targetHalfW >= b->x0) { hit = TRUE; break; }
+            }
+            if (!hit || absS16(py - e->y) > WHITE_ARC_TOL_Y) return FALSE;
+            e->attackHit = 1;
+            return TRUE;
+        }
         active = (e->timer >= step->hitStart && e->timer <= step->hitEnd);
         reach  = step->reach;
     } else if (e->attackType == ENEMY_ATTACK_JUMP) {

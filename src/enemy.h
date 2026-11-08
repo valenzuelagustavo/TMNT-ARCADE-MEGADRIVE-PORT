@@ -358,7 +358,7 @@
 // vuelo total no se estire (la caida ahora dura 21 frames en vez de 14).
 // 14*3 + 21*2 = 84 px, practicamente los mismos 84 de antes (28*3).
 #define WHITE_FALL_SPEED_X       2
-#define WHITE_AIR_SLASH_REACH   20   // hitbox mientras cae con la espada (24/10: era 30; la punta del arte llega a 19 px del centro y se suma el ancho de la tortuga)
+#define WHITE_AIR_SLASH_REACH   23   // hitbox mientras cae con la espada (24/10: era 30; la punta del arte llega a 19 px del centro y se suma el ancho de la tortuga)
 
 // Rango en el que el blanco decide atacar: MAS que el generico de 60 porque
 // su estocada llega a 50 y si usara el rango comun desperdiciaria el arma.
@@ -825,6 +825,24 @@
 //   dx 48..56  20%: patada voladora 30 / patada alta 30 / swing 40
 //   dx 64..96  40%: SHURIKEN
 #define ORANGE_ARCADE_AI        1
+
+// (08/11) EL BLANCO DE LA ESPADA (kind 01 del arcade, definicion 053F86): la misma
+// IA que el morado, con su tabla. Acercamientos: 0 camina hacia ella, 1 a su
+// costado, 2 pasa de largo, 3 se aleja (ella caida), 4 esquiva; sin agarre ni
+// patadas ni rodeos. Ataques (lane <= 4 px):
+//   dx  1..31  40%: tajo 50 / tajo bajo (estocada) 50
+//   dx 32..40  30%: tajo 50 / tajo bajo 50
+//   dx 48..56  20%: tajo 30 / tajo bajo 30 / salto con tajo 40
+//   dx 62..70  10%: salto largo con tajo (el "leaping" y el "flying" del arcade)
+// CAJAS DE GOLPE por cuadro (ROM, attack_x/width, en px hacia ADELANTE desde los pies):
+//   tajo      cuadro 2 (ticks 8-11): 32..43   | cuadro 3 (12-15): 15..21 (punta abajo)
+//   tajo bajo cuadro 2 (ticks 8-11): 46..61   (la estocada larga)
+//   salto     cuadros de la bajada: 13..23
+// Cada caja se cruza con el cuerpo de la tortuga (centro +- PLAYER_BODY_HALF_W);
+// lane: attack_depth 5 del arcade + la de la tortuga = WHITE_ARC_TOL_Y.
+#define WHITE_ARCADE_AI         1
+#define WHITE_ARC_TIME         20    // tajo y tajo bajo: 5 cuadros x 4 ticks
+#define WHITE_ARC_TOL_Y        10
 
 // --- Duraciones del foot soldier naranja (frames x 8 ticks) ---
 // (08/11) Tiempos del ARCADE (los ataques los manda la tabla orangeCombo*).

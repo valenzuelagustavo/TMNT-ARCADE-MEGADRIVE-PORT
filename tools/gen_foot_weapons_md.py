@@ -25,9 +25,9 @@ SPEC = {
     seq('sword_ready', 0),                                             # 0 IDLE
     seq('sword_soldier', 0, 4),                                        # 1 WALK (5f, igual que antes)
     seq('sword_soldier_1', 0, 7),                                      # 2 WALK_UP
-    seq('low_slash_sword', 1, 3),                                      # 3 SLASH_LONG: estocada
-    seq('slash_sword', 1, 3),                                          # 4 SLASH_MID
-    [('slash_sword', 0), ('slash_sword', 3), ('slash_sword', 4)],      # 5 SLASH_MID2 (descendente)
+    seq('low_slash_sword', 0, 4),                                      # 3 SLASH_LONG: tajo bajo / estocada (5f x 4 ticks)
+    seq('slash_sword', 0, 4),                                          # 4 SLASH_MID: tajo (5f x 4 ticks)
+    seq('jump_slash_sword', 0, 2),                                     # 5 (sin uso: era SLASH_MID2)
     fr(seq('leaping_slash_sword_start', 0, 1), seq('leaping_slash_sword_leap', 0, 2)),   # 6 JUMP
     [('leaping_slash_sword_leap', 3), ('leaping_slash_sword_fly', 0)], # 7 AIR_SLASH
     seq('flinch_back_sword', 0, 3),                                    # 8 HIT
