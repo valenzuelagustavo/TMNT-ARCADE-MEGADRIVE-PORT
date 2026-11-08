@@ -198,10 +198,24 @@ static u16 enemyExplodeTime(const Enemy* e) {
         // (29/10) La lanza y (31/10) el martillo mueren con la muerte del
         // purple (6 frames x 8 ticks, armada en la fila de explosion de su
         // hoja por tools/spear_purple_death.py / hammer_purple_death.py).
+        // (08/11) Ahora con los 9 cuadros de la muerte del arcade (el ultimo, el mas
+        // grande, faltaba) a 4 ticks cada uno, como la ROM: FW_DEATH_TIME = 36.
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER:
-        case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return ENEMY_EXPLODE_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return FW_DEATH_TIME;
         default:                             return ENEMY_EXPLODE_TIME;
     }
+}
+
+// (08/11) Los de martillo y lanza llevan sus cuadros de la muerte a mano (9 x 4 ticks): la
+// hoja va a 6 ticks por cuadro y se veia lenta y se cortaba antes del ultimo cuadro.
+static bool enemyDeathManual(const Enemy* e) {
+    return e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER || e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR;
+}
+
+// Ticks que le quedan a la muerte despues de la caida (se retoma desde el cuadro tirado, el 1).
+static u16 enemyExplodeResume(const Enemy* e) {
+    u16 t = enemyExplodeTime(e);
+    return (u16)(t - t / (enemyDeathManual(e) ? FW_DEATH_FRAMES : 6));
 }
 
 // (22/10) El del fusil muere con la hoja del naranja: el cuerpo tirado va
@@ -2076,7 +2090,7 @@ static void deathFlyFinish(Enemy* e) {
     e->jumpVel = 0;
     e->deathDir = 0;
     e->deathSpeed = 0;
-    e->timer   = (u16)(enemyExplodeTime(e) - enemyExplodeTime(e) / 6);
+    e->timer   = enemyExplodeResume(e);
     SPR_setAutoAnimation(e->sprite, TRUE);
     SPR_setAnimationLoop(e->sprite, FALSE);
     SPR_setAnimAndFrame(e->sprite, e->anim, 1);
@@ -2208,7 +2222,7 @@ static void thrownStep(Enemy* e) {
             e->jumpZ   = 0;
             e->jumpZq  = 0;
             e->jumpVel = 0;
-            e->timer   = (u16)(enemyExplodeTime(e) - enemyExplodeTime(e) / 6);
+            e->timer   = enemyExplodeResume(e);
             SPR_setAutoAnimation(e->sprite, TRUE);
             SPR_setAnimationLoop(e->sprite, FALSE);
             SPR_setAnimAndFrame(e->sprite, e->anim, 1);
@@ -2804,6 +2818,14 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                 e->state = ENEMY_STATE_INACTIVE;
                 return;
             }
+        }
+        // (08/11) Martillo y lanza: cuadro de la muerte segun los ticks transcurridos.
+        if (enemyDeathManual(e) && e->timer > 0) {
+            u16 el = (u16)(enemyExplodeTime(e) - e->timer);
+            u16 f  = (u16)(el / FW_DEATH_TICKS);
+            if (f >= FW_DEATH_FRAMES) f = FW_DEATH_FRAMES - 1;
+            SPR_setAutoAnimation(e->sprite, FALSE);
+            SPR_setFrame(e->sprite, (s16)f);
         }
         // (06/10) Los de arma no tienen explosion en la hoja: quedan tirados y
         // parpadean hasta desaparecer.

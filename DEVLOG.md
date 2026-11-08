@@ -5546,3 +5546,9 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 - En NORMAL el rayo (commit 35816ff) mostraba la electrocucion; tiene que seguir mostrando la tortuga desmutada (ANIM_DEMUTANT) pero sin matar al jugador.
 - res/player.c: playerBeamHitBars ahora resta las 5 barras exactas, arranca la misma desmutacion que playerDemutantHit y marca demutSurvive (campo nuevo en Player); al terminar el cuadro final STATE_DEMUTANT vuelve a STATE_IDLE con la invulnerabilidad de siempre en vez de KO. Si el rayo la deja sin barras: desmuta y muere como en el arcade. Sin la fila ANIM_DEMUTANT: la electrocutada de antes.
 - ARCADE sigue igual (playerDemutantHit: pierde la vida entera). gcc -fsyntax-only limpio; sin probar en emulador.
+
+## 08/11 - Martillo y lanza: la muerte a la velocidad del arcade
+- Problema: la fila de la muerte llevaba 8 cuadros a 6 ticks (la hoja va a FAST 6) y el soldado se sacaba a los 40 ticks desde la caida: se veia lenta y se cortaba antes del cuadro grande (el 8vo) y del ultimo (anillo de humo).
+- La ROM (animacion 0x54DBA, compartida por todos los foot soldiers): 9 cuadros x 4 ticks = 36. tools/gen_foot_weapons_md.py ahora arma la fila con los 9 cuadros (seq('die', 0, 8)); la hoja pasa a 9 columnas (celdas iguales). foot_hammer_mega.png regenerada.
+- enemy.c/.h: FW_DEATH_FRAMES 9 / FW_DEATH_TICKS 4 / FW_DEATH_TIME 36; el martillo y la lanza muestran el cuadro a mano segun los ticks transcurridos (enemyDeathManual) y retoman desde el cuadro tirado (enemyExplodeResume, antes "tiempo - tiempo/6").
+- rescomp OK, gcc -fsyntax-only limpio; sin probar en emulador.

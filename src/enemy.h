@@ -480,7 +480,7 @@
 #define HAMMER_ANIM_WALK_UP      2    // 8f
 #define HAMMER_ANIM_SWING        3    // 6f: sube, baja, golpea el piso (4to y 5to)
 #define HAMMER_ANIM_HIT          4    // 3f
-#define HAMMER_ANIM_EXPLODE      5    // 8f: (31/10) la muerte del purple (6 frames,
+#define HAMMER_ANIM_EXPLODE      5    // 9f (08/11, a mano: FW_DEATH_TICKS): (31/10) la muerte del purple (6 frames,
                                       // repartidos en 8 casillas de 6 ticks; ver
                                       // tools/hammer_purple_death.py)
 
@@ -490,7 +490,7 @@
 #define SPEAR_ANIM_THRUST        3    // 5f: estocada (pega en el 3ro y 4to)
 #define SPEAR_ANIM_THROW         4    // 6f: la lanza sale al empezar el 4to
 #define SPEAR_ANIM_HIT           5    // 1f
-#define SPEAR_ANIM_EXPLODE       6    // 8f: (29/10) la muerte del purple (6 frames,
+#define SPEAR_ANIM_EXPLODE       6    // 9f (08/11, a mano: FW_DEATH_TICKS): (29/10) la muerte del purple (6 frames,
                                       // repartidos en 8 casillas de 6 ticks; ver
                                       // tools/spear_purple_death.py)
 
@@ -516,6 +516,10 @@
 
 // Muerte: la caida de la hoja y despues parpadea hasta desaparecer.
 #define FW_EXPLODE_TIME         48
+// (08/11) Muerte del martillo y la lanza: 9 cuadros del arcade x 4 ticks (la ROM: 0x54DBA).
+#define FW_DEATH_FRAMES          9
+#define FW_DEATH_TICKS           4
+#define FW_DEATH_TIME           36
 #define FW_BLINK_TIME           24
 // (22/10) El del FUSIL muere con la muerte del naranja (vuela, cae y EXPLOTA):
 // 5 frames x FW_TICKS, sin parpadeo (la explosion lo termina). El cuerpo

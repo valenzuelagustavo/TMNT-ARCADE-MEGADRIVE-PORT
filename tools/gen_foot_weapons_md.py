@@ -81,7 +81,7 @@ SPEC = {
     seq('hammer_soldier_1', 0, 7),                                     # 2 WALK_UP
     [('smash_hammer', i) for i in (0, 1, 2, 3, 4, 6)],                 # 3 SWING (6f, pega en 4to y 5to)
     seq('flinch_back_hammer', 0, 2),                                   # 4 HIT
-    seq('die', 0, 7),                                                  # 5 EXPLODE (8f)
+    seq('die', 0, 8),                                                  # 5 EXPLODE (9f, 4 ticks a mano)
     seq('flinch_bent_hammer', 0, 3),                                   # 6
  ]),
  'spear': ('spear', 'foot_spear_gen.png', [
@@ -91,7 +91,7 @@ SPEC = {
     [('spear_thrust', i) for i in (0, 1, 2, 2, 1)],                    # 3 THRUST (pega en el 3ro y 4to)
     [('spear_throw', i) for i in (0, 0, 1, 2, 3, 4)],                  # 4 THROW (sale al empezar el 4to)
     seq('flinch_back_spear', 0),                                       # 5 HIT
-    seq('die', 0, 7),                                                  # 6 EXPLODE
+    seq('die', 0, 8),                                                  # 6 EXPLODE (9f, 4 ticks a mano)
     seq('flinch_bent_spear', 0, 3),                                    # 7
  ]),
 }
