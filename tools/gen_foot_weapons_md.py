@@ -57,6 +57,11 @@ SPEC = {
     seq('flinch_back', 1),                                             # 6 HIT_1
     seq('flinch_bent', 1),                                             # 7 HIT_2
     seq('flinch_reel', 1),                                             # 8 HIT_3
+    seq('jab', 0, 3),                                                  # 9 JAB (arcade, igual que el naranja)
+    seq('chop', 0, 3),                                                 # 10 CHOP
+    seq('swing', 0, 3),                                                # 11 SWING
+    seq('high_kick', 0, 4),                                            # 12 HIGHKICK (5f)
+    [('crouch', 0)] + seq('jump_kick', 0, 2),                          # 13 KICK (agachado + patada voladora)
     seq('flinch_back', 0, 3),                                          # 9
  ]),
  'gun': ('gun', 'foot_gun_gen.png', [

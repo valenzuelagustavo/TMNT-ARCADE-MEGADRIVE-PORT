@@ -248,10 +248,16 @@
 #define YELLOW_ANIM_HIT_1       6   // (29/09) Golpe recibido, 1f cada una: se
 #define YELLOW_ANIM_HIT_2       7   // alternan 6/7/8 en cada golpe, igual que
 #define YELLOW_ANIM_HIT_3       8   // las tres del morado (hitToggle)
+#define YELLOW_ANIM_PUNCH_FRONT 9   // (08/11) jab (4f), como el naranja
+#define YELLOW_ANIM_UPPERCUT   10   // chop (4f)
+#define YELLOW_ANIM_SWING      11   // swing (4f)
+#define YELLOW_ANIM_HIGHKICK   12   // patada alta (5f)
+#define YELLOW_ANIM_KICK       13   // agachado + patada voladora (4f)
+// 14 = salto del escalon (ENEMY_LEDGE_ANIM_YELLOW)
 
-#define ENEMY_SPRITE_W_YELLOW   96   // (08/11) hoja del ARCADE: 96x72, pies en la fila 64
-#define ENEMY_SPRITE_H_YELLOW   72
-#define ENEMY_FOOT_OFFSET_YELLOW 64
+#define ENEMY_SPRITE_W_YELLOW   96   // (08/11) hoja del ARCADE: 96x96, pies en la fila 88
+#define ENEMY_SPRITE_H_YELLOW   96
+#define ENEMY_FOOT_OFFSET_YELLOW 88
 // Cuerpo medido sobre el arte (idle y walk): x 18..43 del frame, tope y=17.
 #define ENEMY_BODY_HALF_W_YELLOW 14
 #define ENEMY_BODY_H_YELLOW      60
@@ -868,6 +874,12 @@
 // 2 c/u; cajas ROM (hacia adelante): cuadro 2 (ticks 8-9) 31..41 [altura 65..76],
 // cuadros 3 y 4 (ticks 10-13) 43..49 [piso]. Despues queda apoyado vibrando hasta el tick 58.
 #define HAMMER_ARCADE_AI        1
+// (08/11) EL AMARILLO DEL BOOMERANG (definicion 0542B6): piensa como el naranja. Acercamientos
+// iguales; ataques (lane <= 4 px): 1-31 al 40% jab/chop/swing/patada alta (20/20/50/10),
+// 32-40 al 30% patada larga/chop/swing/alta (30/30/30/10), 48-56 al 20% patada/alta/swing
+// (30/30/40) y 64-96 al 40% tira el boomerang (si no tiene otro en el aire). Mismos
+// cuadros y cajas que el naranja (hoja nueva: filas 9..13).
+#define YELLOW_ARCADE_AI        1
 #define HAMMER_ARC_TIME        58
 #define HAMMER_ARC_SHAKE_TIMER 47    // al caer el martillo al piso (tick 10)
 #define HAMMER_ARC_SHAKE       24
@@ -1152,7 +1164,7 @@ bool enemyCanBeHit(const Enemy* e);
 // aire (sube y baja), 3 aterrizaje. Devuelve el indice de esa fila para el tipo del soldier, o -1
 // si la hoja cargada no la tiene (entonces el escalon se sigue "caminando"). Lo maneja stage_level.c.
 #define ENEMY_LEDGE_ANIM_PURPLE   18
-#define ENEMY_LEDGE_ANIM_YELLOW    9
+#define ENEMY_LEDGE_ANIM_YELLOW    14
 #define ENEMY_LEDGE_ANIM_ORANGE    9
 #define ENEMY_LEDGE_ANIM_GUN       8
 #define ENEMY_LEDGE_ANIM_WHITE    11

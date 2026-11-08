@@ -143,7 +143,7 @@ SPRITE shuriken_sprite "sprites/shuriken_anim.png" 2 2 FAST 4
 //   [5] Muerte (6f)
 //   [6] [7] [8] Golpe recibido (1f cada una, se alternan en cada golpe)
 // Va a 6 ticks por frame (ver YELLOW_TICKS en enemy.h).
-SPRITE foot_soldier_yellow "sprites/Foot_Soldier_Yellow_boomerang.png" 12 9 FAST 6
+SPRITE foot_soldier_yellow "sprites/Foot_Soldier_Yellow_boomerang.png" 12 12 FAST 6
 
 // El boomerang: 32x32 = 4x4 tiles, PAL2. [0] girando (8f, en loop)
 // [1] le pega a una tortuga (2f) | [2] roto por un golpe de tortuga (3f).
