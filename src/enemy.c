@@ -967,6 +967,7 @@ typedef struct {
     u8      state;       // BoomState
     u8      timer;       // impacto / roto: frames hasta soltarlo
     u8      back;        // 1 = ya se dio vuelta (volviendo)
+    u8      tick;        // (08/11) cuadro del giro: 1 por tick, como el arcade
 } Boomerang;
 
 #define BOOM_ANIM_SPIN   0
@@ -1042,7 +1043,8 @@ static s8 boomSpawn(Enemy* e) {
                                   e->y - BOOM_Z - 16 - stageCamY,
                                   TILE_ATTR(e->palette, FALSE, FALSE, FALSE));
         if (!b->sprite) return -1;
-        SPR_setAnim(b->sprite, BOOM_ANIM_SPIN);
+        SPR_setAutoAnimation(b->sprite, FALSE);       // el cuadro lo manda boomerangStep (1 tick c/u)
+        SPR_setAnimAndFrame(b->sprite, BOOM_ANIM_SPIN, 0);
         SPR_setHFlip(b->sprite, (e->dir < 0));
         SPR_setDepth(b->sprite, -(e->y) - 1);
         b->owner = e;
@@ -1053,6 +1055,7 @@ static s8 boomSpawn(Enemy* e) {
         b->state = BOOM_FLY;
         b->timer = 0;
         b->back  = 0;
+        b->tick  = 0;
         return (s8)i;
     }
     return -1;
@@ -1088,12 +1091,17 @@ u8 boomerangStep(Player** pls, u8 nPl, s16 camX, s16 camY) {
         if (b->state != BOOM_FLY) {
             if (b->timer > 0) b->timer--;
             if (b->timer == 0) { boomFree(i); continue; }
+            {   // (08/11) struck del arcade: 2 ticks por cuadro
+                u8 tot = (b->state == BOOM_IMPACT) ? BOOM_IMPACT_TIME : BOOM_BROKEN_TIME;
+                SPR_setFrame(b->sprite, (s16)((tot - b->timer - 1) / 2));
+            }
             SPR_setPosition(b->sprite, (s16)((b->xq >> 8) - 16 - camX),
                             (s16)(b->lane - BOOM_Z - 16 - camY));
             continue;
         }
 
         // --- Vuelo ---
+        SPR_setFrame(b->sprite, (s16)(b->tick++ & 7));    // giro del arcade: 8 cuadros, 1 tick c/u
         Enemy* o = b->owner;
         if (o && (o->boomSlot != (s8)i || o->state == ENEMY_STATE_DEAD ||
                   o->state == ENEMY_STATE_INACTIVE || !o->sprite)) {

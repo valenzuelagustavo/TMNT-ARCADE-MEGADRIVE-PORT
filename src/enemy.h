@@ -311,8 +311,8 @@
 #define BOOM_HIT_X              20   // contra el centro de la tortuga
 #define BOOM_HIT_Y              16   // lanes
 #define BOOM_LIFE              360   // frames de vuelo como maximo (seguridad)
-#define BOOM_IMPACT_TIME        12   // anim [1] (2f x 4) y un poquito quieto
-#define BOOM_BROKEN_TIME        14   // anim [2] (3f x 4) y un poquito quieto
+#define BOOM_IMPACT_TIME         5   // (08/11) arcade: 2 cuadros x 2 ticks (frame = elapsed/2)
+#define BOOM_BROKEN_TIME         7   // (08/11) arcade: 3 cuadros x 2 ticks
 
 // --- Tiempos (el sheet va a FAST 8: 8 ticks por frame) ---
 #define WHITE_SLASH_TIME       24   // 3 frames x 8 (vale para las 3 anims 3/4/5)
