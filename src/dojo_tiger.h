@@ -26,8 +26,10 @@
 //             y derriba. (07/11) Al salir de pantalla espera TG_REENTER_T y
 //             VUELVE a entrar por el mismo lado corriendo hacia el otro
 //             extremo (en la lane de la tortuga mas cercana), hasta que lo maten.
-//   GOLPES    aguanta TG_HP: al recibir un golpe parpadea naranja / verde
-//             (cambio de paleta, PAL3) y sigue corriendo (no se frena).
+//   GOLPES    (07/11) aguanta TG_HP=5 GOLPES (cada golpe cuenta 1, sea cual
+//             sea). Al recibir uno parpadea naranja / verde (cambio de paleta,
+//             PAL3), RETROCEDE un poco (TG_KNOCK_T frames, ~TG_KNOCK_PX px; si
+//             estaba en el aire cae) y sigue corriendo en la direccion que iba.
 //   MUERTE    se frena, parpadea en llamas (dojo_tflame) y desaparece.
 // Cada puerta suelta un solo tigre y queda lisa (la pintura no vuelve).
 // ===========================================================================
@@ -76,8 +78,8 @@
 #define TG_BODY_H        46
 
 #define TG_HP             5
-#define TG_SPECIAL_DMG    5
-#define TG_JUMPKICK_DMG   2
+#define TG_KNOCK_T       14       // (07/11) retroceso al recibir un golpe
+#define TG_KNOCK_V0       4       // px/f al empezar (frena hasta 0: ~28 px)
 #define TG_INVULN        10
 #define TG_FLASH_HIT     40       // frames parpadeando de color tras un golpe
 #define TG_SCORE          2

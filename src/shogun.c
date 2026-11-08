@@ -44,8 +44,11 @@ static void shogunLoadPal(void) {
     PAL_setPalette(PAL3, sgPal, DMA);
 }
 
+static void boomsReset(void);   // (07/11) explosiones de la muerte, mas abajo
+
 void shogunInit(Shogun* s) {
     memset(s, 0, sizeof(Shogun));
+    boomsReset();
     s->state = SHOGUN_INACTIVE;
     s->dir = -1;
     s->anim = 0xFF;
@@ -121,6 +124,78 @@ static bool shogunCanBeHit(const Shogun* s) {
 #define HEAD_SH_CX     16
 #define HEAD_SH_CY      8
 #define BOOM_CELL      28
+
+// ---------------------------------------------------------------------------
+// (07/11) EXPLOSIONES EN CADENA de la muerte (como Granitor): SHOGUN_BOOMS
+// explosiones de dojo_boom (3 cuadros: chica -> grande), una cada
+// SHOGUN_BOOM_GAP frames, repartidas sobre el cuerpo. Cada una toma un sprite
+// del pool al empezar y lo suelta al terminar; sin VRAM esa no se ve (suena).
+// ---------------------------------------------------------------------------
+static const s8 boomOff[SHOGUN_BOOMS][2] = {   // (dx, altura sobre los pies)
+    {   0, 54 }, { -22, 78 }, {  20, 30 }, { -16, 26 },
+    {  24, 82 }, { -26, 50 }, {   6, 64 },
+};
+static struct {
+    u8      state;           // 0 libre, 1 esperando, 2 explotando
+    u16     t;
+    s16     x, y;            // centro (mundo)
+    Sprite* s;
+} booms[SHOGUN_BOOMS];
+
+// Al arrancar el nivel: punteros de una partida anterior ya no valen (clearScene).
+static void boomsReset(void) { memset(booms, 0, sizeof(booms)); }
+
+static void boomsRelease(void) {
+    for (u16 i = 0; i < SHOGUN_BOOMS; i++) {
+        if (booms[i].s) { SPR_releaseSprite(booms[i].s); booms[i].s = NULL; }
+        booms[i].state = 0;
+    }
+}
+
+static void boomsChain(s16 x, s16 y) {
+    boomsRelease();
+    for (u16 i = 0; i < SHOGUN_BOOMS; i++) {
+        booms[i].state = 1;
+        booms[i].t = (u16)(i * SHOGUN_BOOM_GAP);       // espera
+        booms[i].x = (s16)(x + boomOff[i][0]);
+        booms[i].y = (s16)(y - boomOff[i][1]);
+    }
+}
+
+static void boomsUpdate(s16 camX) {
+    u16 live = 0;
+    for (u16 i = 0; i < SHOGUN_BOOMS; i++) if (booms[i].s) live++;
+    for (u16 i = 0; i < SHOGUN_BOOMS; i++) {
+        if (booms[i].state == 1) {
+            if (booms[i].t) { booms[i].t--; continue; }
+            booms[i].state = 2;
+            booms[i].t = 0;
+            sfxBoom(12);
+            if (live < SHOGUN_BOOM_POOL && sprVramFits(dojo_boom.maxNumTile)) {
+                booms[i].s = SPR_addSprite(&dojo_boom, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+                if (booms[i].s) {
+                    live++;
+                    SPR_setAutoAnimation(booms[i].s, FALSE);
+                    SPR_setAnimAndFrame(booms[i].s, 0, 0);
+                    SPR_setDepth(booms[i].s, (s16)(SPR_MIN_DEPTH + 1 + i));
+                }
+            }
+        } else if (booms[i].state == 2) {
+            booms[i].t++;
+            u16 f = booms[i].t / SHOGUN_BOOM_TICKS;
+            if (f >= 3) {
+                if (booms[i].s) { SPR_releaseSprite(booms[i].s); booms[i].s = NULL; live--; }
+                booms[i].state = 0;
+                continue;
+            }
+            if (booms[i].s) {
+                if (booms[i].t % SHOGUN_BOOM_TICKS == 0) SPR_setFrame(booms[i].s, (s16)f);
+                SPR_setPosition(booms[i].s, (s16)(booms[i].x - camX - BOOM_CELL),
+                                (s16)(booms[i].y - BOOM_CELL - stageCamY));
+            }
+        }
+    }
+}
 
 static void headFree(Shogun* s) {
     if (s->head)   { SPR_releaseSprite(s->head);   s->head   = NULL; }
@@ -240,14 +315,8 @@ static void shogunKill(Shogun* s) {
         s->headState = HEAD_DROP;
         SPR_setAnimAndFrame(s->head, 3, 0);       // tirada
     }
-    // La explosion que lo cubre (si hay VRAM).
-    if (!s->boom && sprVramFits(dojo_boom.maxNumTile)) {
-        s->boom = SPR_addSprite(&dojo_boom, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
-        if (s->boom) {
-            SPR_setAutoAnimation(s->boom, FALSE);
-            SPR_setAnimAndFrame(s->boom, 0, 0);
-        }
-    }
+    // (07/11) Explosiones en cadena sobre el cuerpo (como Granitor).
+    boomsChain((s16)(s->xq >> 2), (s16)(s->yq >> 2));
     XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
     // El mismo grito de Tora (Rocksteady), por CH2 para que el golpe de CH3 no lo corte.
     XGM2_playPCMEx(boss_scream_rocksteady_vo, sizeof(boss_scream_rocksteady_vo),
@@ -404,7 +473,7 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
                 SPR_releaseSprite(s->sprite);
                 s->sprite = NULL;
                 headFree(s);
-                if (s->boom) { SPR_releaseSprite(s->boom); s->boom = NULL; }
+                boomsRelease();
                 s->headState = HEAD_DONE;
                 s->state = SHOGUN_GONE;
                 s->goneT = 0;
@@ -415,20 +484,7 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
             if (s->head)   SPR_setVisibility(s->head,   vis ? VISIBLE : HIDDEN);
             if (s->headSh) SPR_setVisibility(s->headSh, HIDDEN);
         }
-        // La explosion: 3 cuadros y despues se va.
-        if (s->boom) {
-            if (s->timer == 10) sfxBoom(12);
-            if (s->timer >= SHOGUN_BOOM_T) {
-                SPR_releaseSprite(s->boom);
-                s->boom = NULL;
-            } else {
-                s16 bx = (s16)((s->xq >> 2) - camX - BOOM_CELL);
-                s16 by = (s16)((s->yq >> 2) - SHOGUN_BOOM_Z - BOOM_CELL - stageCamY);
-                SPR_setFrame(s->boom, (s16)(s->timer * 3 / SHOGUN_BOOM_T));
-                SPR_setPosition(s->boom, bx, by);
-                SPR_setDepth(s->boom, (s16)(-(s->yq >> 2) - 3));
-            }
-        }
+        boomsUpdate(camX);
         break;
 
     default:
@@ -459,7 +515,7 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
 void shogunRelease(Shogun* s) {
     if (s->sprite) { SPR_releaseSprite(s->sprite); s->sprite = NULL; }
     headFree(s);
-    if (s->boom) { SPR_releaseSprite(s->boom); s->boom = NULL; }
+    boomsRelease();
     s->headState = HEAD_NONE;
     s->state = SHOGUN_INACTIVE;
 }

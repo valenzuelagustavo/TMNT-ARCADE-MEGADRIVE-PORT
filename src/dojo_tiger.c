@@ -23,7 +23,7 @@ static s16 tclamp(s16 v, s16 a, s16 b) { return (v < a) ? a : ((v > b) ? b : v);
 // Las puertas (x = borde izquierdo del sprite = borde izquierdo en el arte).
 static const s16 doorX[TG_N] = { TG_DOOR0_X, TG_DOOR1_X };
 
-enum { TS_DORMANT, TS_FLASH, TS_CROUCH, TS_LEAP, TS_RUN, TS_POUNCE, TS_OFF, TS_DYING, TS_GONE };
+enum { TS_DORMANT, TS_FLASH, TS_CROUCH, TS_LEAP, TS_RUN, TS_POUNCE, TS_OFF, TS_KNOCK, TS_DYING, TS_GONE };
 enum { TA_CROUCH = 0, TA_LEAP = 1, TA_RUN = 2 };
 static const u8 runSeq[4] = { 0, 1, 2, 1 };
 
@@ -202,28 +202,32 @@ static void tigerHurtsPlayers(Tiger* t, Player** pls, u8 nPl, u8 dmg) {
     }
 }
 
-// Las tortugas le pegan.
-static void tigerGetsHit(Tiger* t, Player** pls, u8 nPl) {
-    if (t->invuln) return;
+// Las tortugas le pegan. TRUE si recibio un golpe (pasa a TS_KNOCK o TS_DYING).
+// (07/11) Cada golpe cuenta 1: aguanta TG_HP golpes.
+static bool tigerGetsHit(Tiger* t, Player** pls, u8 nPl) {
+    if (t->invuln) return FALSE;
     for (u8 k = 0; k < nPl; k++) {
         if (!playerAttackHitsBossBand(pls[k], t->x, t->lane, TG_BODY_HALF_W,
                                       (s16)(-(t->z + TG_BODY_H)), (s16)(-(t->z + 2)),
                                       TG_HIT_DY, TG_HIT_DY)) continue;
-        s16 dmg = isPlayerSpecialAttack(pls[k]) ? TG_SPECIAL_DMG
-                : (isPlayerJumpKicking(pls[k]) ? TG_JUMPKICK_DMG : 1);
         XGM2_playPCMEx(hit_foot_sfx, sizeof(hit_foot_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
-        t->hp -= dmg;
-        t->invuln = TG_INVULN;
+        t->hp--;
         t->flash = TG_FLASH_HIT;
+        t->t = 0;
         if (t->hp <= 0) {
             t->st = TS_DYING;
-            t->t = 0;
             t->flash = 255;
             addPlayerScore(pls[k], TG_SCORE);
             sfxBoom(12);
+        } else {
+            // Retrocede (en contra de su direccion) y despues sigue corriendo.
+            t->st = TS_KNOCK;
+            t->invuln = (TG_INVULN > TG_KNOCK_T) ? TG_INVULN : TG_KNOCK_T;
+            tigerAnim(t, TA_RUN, 0);
         }
-        return;
+        return TRUE;
     }
+    return FALSE;
 }
 
 static void dyingFlames(Tiger* t, s16 camX) {
@@ -333,8 +337,7 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
     case TS_LEAP:
         arcStep(t);
         tigerHurtsPlayers(t, pls, nPl, TG_POUNCE_DMG);
-        tigerGetsHit(t, pls, nPl);
-        if (t->st == TS_DYING) break;
+        if (tigerGetsHit(t, pls, nPl)) break;
         if (t->t >= t->arcT) {
             t->x = t->x1; t->lane = t->l1; t->z = 0;
             t->st = TS_RUN;
@@ -349,8 +352,7 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
         t->x = (s16)(t->x + t->dir * TG_RUN_PX);
         tigerAnim(t, TA_RUN, runSeq[(t->t / TG_RUN_TICKS) & 3]);
         tigerHurtsPlayers(t, pls, nPl, TG_RUN_DMG);
-        tigerGetsHit(t, pls, nPl);
-        if (t->st == TS_DYING) break;
+        if (tigerGetsHit(t, pls, nPl)) break;
         if (t->cd) t->cd--;
         // Embiste: una tortuga adelante, a tiro y en su lane (y en el piso).
         if (!t->cd) {
@@ -376,6 +378,21 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
         break;
     }
 
+    case TS_KNOCK: {
+        // (07/11) Retrocede frenando; si estaba en el aire, cae.
+        s16 v = (s16)(TG_KNOCK_V0 - (TG_KNOCK_V0 * (s16)t->t) / TG_KNOCK_T);
+        if (v > 0) t->x = (s16)(t->x - t->dir * v);
+        if (t->z > 0) { t->z = (s16)(t->z - 4); if (t->z < 0) t->z = 0; }
+        if (t->t >= TG_KNOCK_T) {
+            t->z = 0;
+            t->st = TS_RUN;
+            t->t = 0;
+            if (t->cd < 20) t->cd = 20;
+            tigerAnim(t, TA_RUN, 0);
+        }
+        break;
+    }
+
     case TS_OFF:
         // Vuelve por el MISMO lado, corriendo hacia el otro extremo.
         if (t->t >= TG_REENTER_T) {
@@ -397,8 +414,7 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
     case TS_POUNCE:
         arcStep(t);
         tigerHurtsPlayers(t, pls, nPl, TG_POUNCE_DMG);
-        tigerGetsHit(t, pls, nPl);
-        if (t->st == TS_DYING) break;
+        if (tigerGetsHit(t, pls, nPl)) break;
         if (t->t >= t->arcT) {
             t->x = t->x1; t->z = 0;
             t->st = TS_RUN;

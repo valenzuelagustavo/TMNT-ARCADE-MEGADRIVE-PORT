@@ -27,8 +27,10 @@
 //   Recibe dano siempre (menos apareciendo, separandose y muriendo); solo se
 //   frena (HURT) persiguiendo o alzando la lanza. ANTI-TRABADO: pasada la
 //   racha de golpes, el siguiente lo absorbe y contraataca de inmediato.
-//   MUERTE    los 3 cuadros de la fila 3, una explosion encima, parpadea y
-//             desaparece (la cabeza cae al piso y se va con el).
+//   MUERTE    los 3 cuadros de la fila 3 con EXPLOSIONES EN CADENA sobre el
+//             cuerpo (07/11, como Granitor: SHOGUN_BOOMS, una cada
+//             SHOGUN_BOOM_GAP frames), parpadea y desaparece (la cabeza cae al
+//             piso y se va con el).
 // Vida: SHOGUN_HP, escalada por diffBossHp (como Tora / Granitor).
 // ===========================================================================
 
@@ -82,8 +84,10 @@
 #define SHOGUN_STREAK_RESET 50
 #define SHOGUN_DEATH_STEP   12    // frames por cuadro de la muerte
 #define SHOGUN_DEATH_BLINK   6
-#define SHOGUN_BOOM_T       32    // explosion encima: 3 cuadros
-#define SHOGUN_BOOM_Z       52    // altura de la explosion sobre los pies
+#define SHOGUN_BOOMS         7    // (07/11) explosiones en cadena al morir
+#define SHOGUN_BOOM_GAP      9    // frames entre una y la siguiente
+#define SHOGUN_BOOM_TICKS    6    // frames por cuadro (3 cuadros: chica, media, grande)
+#define SHOGUN_BOOM_POOL     3    // sprites a la vez (con GAP 9 y 18 de vida alcanzan)
 #define SHOGUN_GONE_WAIT    45    // frames despues de desaparecer, antes de ganar
 
 // Cabeza
@@ -113,7 +117,6 @@ typedef struct {
     Sprite*     sprite;
     Sprite*     head;
     Sprite*     headSh;
-    Sprite*     boom;
     ShogunState state;
     s16         xq, yq;       // pies (mundo), 1/4 px
     s16         camX;
