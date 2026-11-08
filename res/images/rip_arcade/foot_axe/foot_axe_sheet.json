@@ -1,0 +1,1419 @@
+{
+ "cell_w": 96,
+ "cell_h": 120,
+ "feet_x": 48,
+ "feet_y": 96,
+ "rows": {
+  "run_in": {
+   "row": 0,
+   "frames": 7,
+   "rom_animation": "0x54908",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     6,
+     6
+    ]
+   ]
+  },
+  "run_a": {
+   "row": 1,
+   "frames": 3,
+   "rom_animation": "0x54954",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     6
+    ]
+   ]
+  },
+  "run_b": {
+   "row": 2,
+   "frames": 3,
+   "rom_animation": "0x54978",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     6
+    ]
+   ]
+  },
+  "run_c": {
+   "row": 3,
+   "frames": 3,
+   "rom_animation": "0x5499c",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     6
+    ]
+   ]
+  },
+  "run_d": {
+   "row": 4,
+   "frames": 3,
+   "rom_animation": "0x549c0",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     6
+    ]
+   ]
+  },
+  "dash": {
+   "row": 5,
+   "frames": 8,
+   "rom_animation": "0x54a78",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     3,
+     3
+    ],
+    [
+     4,
+     3
+    ],
+    [
+     5,
+     3
+    ],
+    [
+     6,
+     3
+    ],
+    [
+     7,
+     3
+    ]
+   ]
+  },
+  "crouch_walk": {
+   "row": 6,
+   "frames": 5,
+   "rom_animation": "0x549e4",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     8
+    ],
+    [
+     2,
+     24
+    ],
+    [
+     3,
+     8
+    ],
+    [
+     4,
+     24
+    ]
+   ]
+  },
+  "shuffle_start": {
+   "row": 7,
+   "frames": 3,
+   "rom_animation": "0x54a18",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     24
+    ]
+   ]
+  },
+  "shuffle_step": {
+   "row": 8,
+   "frames": 4,
+   "rom_animation": "0x54a38",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     8
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     8
+    ]
+   ]
+  },
+  "shuffle_turn": {
+   "row": 9,
+   "frames": 2,
+   "rom_animation": "0x54a62",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ]
+   ]
+  },
+  "high_kick": {
+   "row": 10,
+   "frames": 5,
+   "rom_animation": "0x54d76",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     4,
+     8
+    ]
+   ]
+  },
+  "wall_spin": {
+   "row": 11,
+   "frames": 2,
+   "rom_animation": "0x54eac",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     0,
+     18
+    ]
+   ]
+  },
+  "wall_slide_down": {
+   "row": 12,
+   "frames": 3,
+   "rom_animation": "0x54ecc",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     8
+    ],
+    [
+     2,
+     8
+    ]
+   ]
+  },
+  "knocked_back": {
+   "row": 13,
+   "frames": 2,
+   "rom_animation": "0x54c54",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     1
+    ]
+   ]
+  },
+  "knocked_back_fly": {
+   "row": 14,
+   "frames": 3,
+   "rom_animation": "0x54c6a",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     16
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     2,
+     1
+    ]
+   ]
+  },
+  "walk": {
+   "row": 15,
+   "frames": 8,
+   "rom_animation": "0x547c6",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     5,
+     4
+    ],
+    [
+     6,
+     4
+    ],
+    [
+     7,
+     4
+    ]
+   ]
+  },
+  "walk_turn": {
+   "row": 16,
+   "frames": 8,
+   "rom_animation": "0x5481c",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     5,
+     4
+    ],
+    [
+     6,
+     4
+    ],
+    [
+     7,
+     4
+    ]
+   ]
+  },
+  "grab": {
+   "row": 17,
+   "frames": 8,
+   "rom_animation": "0x54872",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     5
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     3,
+     3
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     5,
+     3
+    ],
+    [
+     6,
+     3
+    ],
+    [
+     7,
+     3
+    ]
+   ]
+  },
+  "flinch_back": {
+   "row": 18,
+   "frames": 5,
+   "rom_animation": "0x54b4e",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     8
+    ],
+    [
+     4,
+     6
+    ]
+   ]
+  },
+  "flinch_bent": {
+   "row": 19,
+   "frames": 4,
+   "rom_animation": "0x54b82",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     6
+    ]
+   ]
+  },
+  "flinch_reel": {
+   "row": 20,
+   "frames": 4,
+   "rom_animation": "0x54bac",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     6
+    ]
+   ]
+  },
+  "flinch_hunched": {
+   "row": 21,
+   "frames": 2,
+   "rom_animation": "0x54bd6",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     14
+    ]
+   ]
+  },
+  "knocked_forward": {
+   "row": 22,
+   "frames": 1,
+   "rom_animation": "0x54bec",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "knocked_forward_fly": {
+   "row": 23,
+   "frames": 3,
+   "rom_animation": "0x54bf6",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     1
+    ]
+   ]
+  },
+  "knocked_forward_lie_getup": {
+   "row": 24,
+   "frames": 6,
+   "rom_animation": "0x54c16",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     8
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     8
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     5,
+     8
+    ]
+   ]
+  },
+  "knocked_back_lie_getup": {
+   "row": 25,
+   "frames": 5,
+   "rom_animation": "0x54c94",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     8
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     8
+    ],
+    [
+     4,
+     8
+    ]
+   ]
+  },
+  "jab": {
+   "row": 26,
+   "frames": 4,
+   "rom_animation": "0x54cc8",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     8
+    ]
+   ]
+  },
+  "chop": {
+   "row": 27,
+   "frames": 4,
+   "rom_animation": "0x54d02",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     8
+    ]
+   ]
+  },
+  "swing": {
+   "row": 28,
+   "frames": 4,
+   "rom_animation": "0x54d3c",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     8
+    ]
+   ]
+  },
+  "jump_kick": {
+   "row": 29,
+   "frames": 3,
+   "rom_animation": "0x54b1c",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     14
+    ],
+    [
+     1,
+     8
+    ]
+   ]
+  },
+  "die": {
+   "row": 30,
+   "frames": 9,
+   "rom_animation": "0x54dba",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     4
+    ],
+    [
+     5,
+     4
+    ],
+    [
+     6,
+     4
+    ],
+    [
+     7,
+     4
+    ],
+    [
+     8,
+     4
+    ]
+   ]
+  },
+  "die_on_back": {
+   "row": 31,
+   "frames": 7,
+   "rom_animation": "0x54e16",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     4
+    ],
+    [
+     5,
+     4
+    ],
+    [
+     6,
+     4
+    ]
+   ]
+  },
+  "wall_forward": {
+   "row": 32,
+   "frames": 2,
+   "rom_animation": "0x54e62",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     0,
+     18
+    ]
+   ]
+  },
+  "wall_forward_slide_down": {
+   "row": 33,
+   "frames": 4,
+   "rom_animation": "0x54e82",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     3,
+     6
+    ]
+   ]
+  },
+  "throw_low": {
+   "row": 34,
+   "frames": 3,
+   "rom_animation": "0x54f36",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     6
+    ]
+   ]
+  },
+  "crouch": {
+   "row": 35,
+   "frames": 1,
+   "rom_animation": "0x54ace",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ]
+   ]
+  },
+  "leap": {
+   "row": 36,
+   "frames": 1,
+   "rom_animation": "0x54ada",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "dive_in_uncurl": {
+   "row": 37,
+   "frames": 1,
+   "rom_animation": "0x54ae4",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "dive_in_curl": {
+   "row": 38,
+   "frames": 4,
+   "rom_animation": "0x54aee",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     3,
+     3
+    ]
+   ]
+  },
+  "dive_in_dive": {
+   "row": 39,
+   "frames": 2,
+   "rom_animation": "0x5c566",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ]
+   ]
+  },
+  "hang_in_start": {
+   "row": 40,
+   "frames": 2,
+   "rom_animation": "0x5c52c",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     8
+    ]
+   ]
+  },
+  "hang_in": {
+   "row": 41,
+   "frames": 1,
+   "rom_animation": "0x4cf68",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  "walk_in_walk": {
+   "row": 42,
+   "frames": 3,
+   "rom_animation": "0x5c5a4",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     1,
+     6
+    ]
+   ]
+  },
+  "step_out": {
+   "row": 43,
+   "frames": 6,
+   "rom_animation": "0x4c7b2",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     4
+    ],
+    [
+     5,
+     4
+    ]
+   ]
+  },
+  "step_out_bomber": {
+   "row": 44,
+   "frames": 3,
+   "rom_animation": "0x547f8",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ]
+   ]
+  },
+  "step_down": {
+   "row": 45,
+   "frames": 1,
+   "rom_animation": "0x4c444",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "drop": {
+   "row": 46,
+   "frames": 2,
+   "rom_animation": "0x4cb1e",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ]
+   ]
+  },
+  "hop_up": {
+   "row": 47,
+   "frames": 2,
+   "rom_animation": "0x4cf5e",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ]
+   ]
+  },
+  "crouch_to_hop": {
+   "row": 48,
+   "frames": 3,
+   "rom_animation": "0x4cf3e",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     20
+    ],
+    [
+     2,
+     4
+    ]
+   ]
+  },
+  "axe_soldier": {
+   "row": 49,
+   "frames": 8,
+   "rom_animation": "0x575aa",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     5,
+     4
+    ],
+    [
+     6,
+     4
+    ],
+    [
+     7,
+     4
+    ]
+   ]
+  },
+  "axe_soldier_1": {
+   "row": 50,
+   "frames": 8,
+   "rom_animation": "0x57600",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     5,
+     4
+    ],
+    [
+     6,
+     4
+    ],
+    [
+     7,
+     4
+    ]
+   ]
+  },
+  "axe_soldier_2": {
+   "row": 51,
+   "frames": 8,
+   "rom_animation": "0x57656",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     3,
+     3
+    ],
+    [
+     4,
+     3
+    ],
+    [
+     5,
+     3
+    ],
+    [
+     6,
+     3
+    ],
+    [
+     7,
+     3
+    ]
+   ]
+  },
+  "throw_axes": {
+   "row": 52,
+   "frames": 5,
+   "rom_animation": "0x576ac",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     4
+    ]
+   ]
+  },
+  "axe_crouch_walk": {
+   "row": 53,
+   "frames": 1,
+   "rom_animation": "0x576e4",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ]
+   ]
+  },
+  "axe_start": {
+   "row": 54,
+   "frames": 4,
+   "rom_animation": "0x576f0",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  "high_kick_axe": {
+   "row": 55,
+   "frames": 5,
+   "rom_animation": "0x5773a",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     4,
+     8
+    ]
+   ]
+  },
+  "flinch_back_axe": {
+   "row": 56,
+   "frames": 5,
+   "rom_animation": "0x5777e",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     8
+    ],
+    [
+     4,
+     6
+    ]
+   ]
+  },
+  "flinch_bent_axe": {
+   "row": 57,
+   "frames": 4,
+   "rom_animation": "0x577b2",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     6
+    ]
+   ]
+  },
+  "flinch_reel_axe": {
+   "row": 58,
+   "frames": 4,
+   "rom_animation": "0x577dc",
+   "sequence_[frame,ticks]": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     6
+    ]
+   ]
+  }
+ },
+ "palette": [
+  "#FF00FF",
+  "#000000",
+  "#626262",
+  "#C50000",
+  "#DE7B00",
+  "#FF8300",
+  "#838383",
+  "#9C9C9C",
+  "#CDCDCD",
+  "#F6D594",
+  "#9C7B00",
+  "#FFE662",
+  "#FFFFFF",
+  "#FF8B7B",
+  "#C56A6A",
+  "#FFFF00"
+ ],
+ "merged": {
+  "#F6D594": [
+   "#FFFFA4"
+  ],
+  "#9C9C9C": [
+   "#739CC5"
+  ],
+  "#626262": [
+   "#415A94",
+   "#5A5A5A"
+  ],
+  "#FF8300": [
+   "#FFB400"
+  ],
+  "#C56A6A": [
+   "#A45A6A"
+  ],
+  "#FF8B7B": [
+   "#FFAC83"
+  ],
+  "#FFE662": [
+   "#FFBD62"
+  ]
+ }
+}

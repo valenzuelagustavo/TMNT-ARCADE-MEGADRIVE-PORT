@@ -116,6 +116,10 @@ A=[('run_in',0x054908),('run_a',0x054954),('run_b',0x054978),('run_c',0x05499C),
 EXTRA={'orange':[('throw_shuriken',0x055A24),('shuriken_spin',0x055A62,None),
                  ('shuriken_fly',0x055AA8,None),('shuriken_struck',0x055A9E,None)]}
 A=A+EXTRA.get(NAME,[])
+# (08/11) FOOT_ADD = JSON [[nombre, direccion, color|null], ...]: animaciones propias del tipo (armas),
+# se suman a las comunes (tools/rip_arcade_foot_weapons.py las arma). null = el color del propio sprite.
+if os.environ.get('FOOT_ADD'):
+    A=A+[tuple(x) for x in json.load(open(os.environ['FOOT_ADD']))]
 ONLY=os.environ.get('RIP_ONLY','').split(',') if os.environ.get('RIP_ONLY') else None
 out=Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 JF=out/f'foot_{NAME}_anims.json'
