@@ -21,15 +21,16 @@
 //     PARADO     24..48 frames
 //     BURLA      los brazos arriba (76 frames)
 //   Al terminar una movida, si tiene una tortuga ADELANTE a 70 px o mas y en
-//   su lane, 1 de cada 4 veces DISPARA el MISIL (uno a la vez): sale 64 px
-//   adelante a 56 de altura y va derecho a 3 px/f; derriba (1 barra) y
-//   revienta al salir de pantalla o si una tortuga le pega.
+//   su lane, 1 de cada 4 veces DISPARA el MISIL (uno a la vez). (08/11) El
+//   misil es el de antes: sale del cano, sube un poco y cae en arco hacia
+//   adelante; revienta al tocar el piso y la explosion voltea.
 //   CULATAZO   con una tortuga CERCA (60 px a los lados, 12 de lane) tira
 //              cada frame una chance (de 64) que depende de los jugadores, de
 //              los culatazos seguidos y de si esta debil (menos de la mitad):
 //              se da vuelta y pega (5 variantes de tiempos, 3 cajas: arriba
-//              adelante, al medio y abajo pegado al cuerpo). No se lo puede
-//              interrumpir (anti-trabado).
+//              adelante, al medio y abajo pegado al cuerpo). Se lo puede
+//              interrumpir solo mientras levanta el arma, y no despues de
+//              TRAAG_STREAK_MAX golpes seguidos (anti-trabado).
 //   GOLPEADO   cada golpe lo deja 28 frames en el cuadro amarillo, sin recibir
 //              dano, y 8 mas sin poder ser golpeado. Despues sigue con otra
 //              movida (y los culatazos vuelven a su chance mas alta).
@@ -50,9 +51,13 @@
 #define TRAAG_FRAME_W       160
 #define TRAAG_FRAME_H       112
 #define TRAAG_FOOT_X         80
-#define TRAAG_FOOT_OFFSET    96
+// (08/11) Las suelas llegan a la fila 102 de la celda (el origen del arcade es
+// la 96): con 96 se lo veia una lane mas abajo de donde estaba y la tortuga
+// alineada a ojo no le pegaba.
+#define TRAAG_FOOT_OFFSET   102
+// Arcade (body_boxes + 0x7C): medio ancho 10, alto 90. Aca mas ancho.
 #define TRAAG_BODY_HALF_W    24     // hurtbox
-#define TRAAG_BODY_H         80
+#define TRAAG_BODY_H         90
 #define TRAAG_HIT_DY_UP       5     // lane de la tortuga respecto de la suya
 #define TRAAG_HIT_DY_DOWN     7
 
@@ -81,19 +86,17 @@
 // Golpeado
 #define TRAAG_STRUCK_T       28
 #define TRAAG_HIT_DELAY       8
+#define TRAAG_STREAK_MAX      3     // golpes seguidos -> culatazo sin interrupcion
 
 // Misil
 #define MAX_TRAAG_MISSILES    2
 #define MAX_TRAAG_EXPLOSIONS  2
-#define TRAAG_MIS_DX         64     // sale a esto delante de los pies ...
-#define TRAAG_MIS_Z          56     // ... a esta altura
-#define TRAAG_MIS_SPD         3     // px/f
-#define TRAAG_MIS_HALF_W      8
-#define TRAAG_MIS_HALF_H     10
-#define TRAAG_MIS_Z_OFF       4     // la caja esta 4 px arriba del centro
-#define TRAAG_MIS_DY          5
-#define TRAAG_MIS_DMG         1
+#define TRAAG_MIS_DX         66     // sale del cano: delante de los pies ...
+#define TRAAG_MIS_Z          62     // ... a esta altura
 #define TRAAG_MIS_SPAWN_STEP  1     // sale con el fogonazo (cuadro 1 del disparo)
+#define TRAAG_BOMB_XQ       352     // 1,375 px/f hacia adelante (como antes)
+#define TRAAG_BOMB_VQ       373     // 1,46 px/f para arriba al salir
+#define TRAAG_BOMB_GRAV_Q    27     // 0,104 px/f2
 #define TRAAG_EXPL_HIT_T      8     // (las explosiones de la muerte no lastiman)
 #define TRAAG_EXPL_HALF_W    36
 #define TRAAG_EXPL_TOL_Y     16
@@ -147,6 +150,8 @@ typedef struct {
     u8               blows;        // culatazos seguidos (0..3)
     u8               blowV;        // variante del culatazo
     u8               hitMask;      // tortugas ya golpeadas por este culatazo
+    u8               streak;       // golpes recibidos desde el ultimo culatazo terminado
+    bool             armor;        // este culatazo no se interrumpe
     bool             fired;
     BossFlash        flashLow;     // parpadeo de vida baja
     s16              arenaLeft, arenaRight;

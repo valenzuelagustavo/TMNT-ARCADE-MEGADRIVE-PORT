@@ -58,7 +58,7 @@ def frames_of(a):
         out.append((a,t)); ad=s16(a+8); a+=10+(8 if ad>=0 else 0)
 def draw_frame(fa, objcol, pals, canvas, ox, oy, oflip=False):
     last=prog[fa+1]; sp=r32(fa+2)
-    for i in range(last+1):
+    for i in reversed(range(last+1)):   # (08/11) el primero de la lista queda ARRIBA
         s=sp+8*i
         size_code=prog[s]; code=prog[s+1]; col=prog[s+2]; flips=prog[s+3]; x=s16(s+4); y=s16(s+6)
         sz=(size_code&0xE0)>>5; w=W[sz]; h=H[sz]
