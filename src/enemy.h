@@ -1166,6 +1166,9 @@ void enemySpearSpawn(s16 cx, s16 lane, s8 dir);
 // (06/10) Hoja y ancho de celda de cada tipo (para los spawns de las escenas
 // y el chequeo de VRAM antes de crear el sprite).
 const SpriteDefinition* enemySheetDef(u8 type);
+// (08/11) Paleta de PAL2 (foot soldiers). MEGA MODE: la del juego (la de las hojas).
+// ARCADE MODE: los colores del arcade (la paleta de 16 colores sacada de la ROM).
+const u16* enemySheetPalette(void);
 s16 enemySpriteW(u8 type);
 
 // ---------------------------------------------------------------------------

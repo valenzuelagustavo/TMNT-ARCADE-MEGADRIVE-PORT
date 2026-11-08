@@ -471,7 +471,7 @@ SceneId showScene81() {
     ttInit();                  // (25/10)
     // (26/10) El hielo de la tortuga congelada va en PAL2 con su propia paleta;
     // al romperse PAL2 vuelve a la de los soldiers.
-    playerSetFreezePalette(pal_frozen.data, PAL2, foot_soldier.palette->data);
+    playerSetFreezePalette(pal_frozen.data, PAL2, enemySheetPalette());
     techPalInit();
     stageCamY = cameraY;
     s16 elevFine = elevUpdate((s16)(elevX - cameraX), DMA);
@@ -545,7 +545,7 @@ SceneId showScene81() {
     for (u16 i = 0; i < 16; i++) {
         target[i]      = pal_techno.data[i];
         target[16 + i] = playerSheetPalette()[i];
-        target[32 + i] = foot_soldier.palette->data[i];
+        target[32 + i] = enemySheetPalette()[i];
         target[48 + i] = foot_soldier_white.palette->data[i];
     }
     for (u8 k = 0; k < nPl; k++) updatePlayer(pls[k]);

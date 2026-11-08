@@ -1658,7 +1658,7 @@ SceneId showScene21() {
     for (u16 i = 0; i < 16; i++) {
         target[i]      = lvl21_pal.data[i];
         target[16 + i] = playerSheetPalette()[i];
-        target[32 + i] = foot_soldier.palette->data[i];
+        target[32 + i] = enemySheetPalette()[i];
         // (24/09) PAL3 es la del JEFE. En este nivel no hay foot soldier
         // blanco ni naranja, asi que la linea estaba en negro y Bebop se la
         // queda entera. Se carga desde el fade y no al aparecer el jefe: son

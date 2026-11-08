@@ -3735,7 +3735,7 @@ SceneId showScene11() {
     // PAL1 = paleta unificada de las tortugas (la misma que cargaba initPlayer).
     levelFadeIn(bg_level1.palette->data,
                 playerSheetPalette(),
-                foot_soldier.palette->data,
+                enemySheetPalette(),
                 foot_soldier_white.palette->data);
 
     // --- Intro scriptada: se dispara YA, apenas arranca el nivel ---
@@ -5119,7 +5119,7 @@ SceneId showScene12() {
     // invisible. Acá se revela la escena. ---
     levelFadeIn(bg_test.palette->data,
                 playerSheetPalette(),
-                foot_soldier.palette->data,
+                enemySheetPalette(),
                 foot_soldier_white.palette->data);
 
     // "Help me!" de April apenas se revela la sala (2da parte del nivel 1).

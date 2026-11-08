@@ -1354,6 +1354,25 @@ void lidReleaseAll(void) {
 // ---------------------------------------------------------------------------
 // SPAWN DE ENEMIGOS
 // ---------------------------------------------------------------------------
+// (08/11) Paleta de los foot soldiers en el ARCADE MODE. Las hojas (morado, naranja
+// y las de arma) ya traen sus pixeles indexados a la paleta del juego; en ARCADE
+// MODE se cambian las entradas de PAL2 por el color del arcade que cae en cada una
+// (tools/gen_foot_arcade_pal.py: el mas usado por indice). Morado: 1-3; naranja:
+// 7, 9 y 10; el resto se comparte. El 4 mezcla el blanco del ojo con el brillo de
+// la piel (promedio); el 11 no lo usan ni el morado ni el naranja (queda el del juego).
+static const u16 footArcadePal[16] = {
+    RGB24_TO_VDPCOLOR(0xFF00FF), RGB24_TO_VDPCOLOR(0xA400D5), RGB24_TO_VDPCOLOR(0xCD83FF),
+    RGB24_TO_VDPCOLOR(0xE69CFF), RGB24_TO_VDPCOLOR(0xFBEED4), RGB24_TO_VDPCOLOR(0xF6D594),
+    RGB24_TO_VDPCOLOR(0xFFE662), RGB24_TO_VDPCOLOR(0xFF8300), RGB24_TO_VDPCOLOR(0x9C7B00),
+    RGB24_TO_VDPCOLOR(0xDE7B00), RGB24_TO_VDPCOLOR(0xC50000), RGB24_TO_VDPCOLOR(0x990000),
+    RGB24_TO_VDPCOLOR(0x9C9C9C), RGB24_TO_VDPCOLOR(0x838383), RGB24_TO_VDPCOLOR(0x626262),
+    RGB24_TO_VDPCOLOR(0x000000)
+};
+
+const u16* enemySheetPalette(void) {
+    return (dificultad == DIFICULTAD_ARCADE) ? footArcadePal : foot_soldier.palette->data;
+}
+
 // (06/10) Hoja y ancho de celda de cada tipo.
 const SpriteDefinition* enemySheetDef(u8 type) {
     switch (type) {
