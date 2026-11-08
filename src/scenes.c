@@ -248,7 +248,7 @@ static Sprite* sparksAddSprite(const SpriteDefinition* sizeDef, u16 vramInd,
 // dibuja TNT_THROWER_Z px mas arriba, que es lo que lo pone sobre el escalon.
 // Al soltar el cartucho el offset baja de a 1px por frame: se "baja" de la
 // escalera mientras se recompone.
-#define TNT_THROWER_X    487    // x de mundo del frame (pantalla 187 con la camara en 300)
+#define TNT_THROWER_X    467    // x de mundo del frame (pantalla 167 con la camara en 300). (08/11) 487 - 20: la celda del morado paso de 64 a 104 px (centro 32 -> 52), el mismo centro de antes
 #define TNT_THROWER_Y    ENEMY_LANE_TOP
 #define TNT_THROWER_Z     10    // pies dibujados en 132 (142 - 10)
 #define TNT_LAND_X       420    // punto FIJO de caida (screen x 120 con la camara en 300)
