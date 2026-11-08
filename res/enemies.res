@@ -104,7 +104,7 @@ SPRITE foot_soldier_orange "sprites/Foot_Soldier_Orange_new.png" 13 13 FAST 4
 // 219,36,0) y quedaba como un charco; pasa al indice 10 (146,109,146), lo mas
 // parecido al marron de la sombra del morado que hay en PAL3. Si se
 // actualiza el sheet, hay que volver a correr el generador.
-SPRITE foot_soldier_white "sprites/foot_soldier_white_gen.png" 13 13 FAST 8
+SPRITE foot_soldier_white "sprites/foot_soldier_white_gen.png" 19 12 FAST 8
 
 // (10/10) Foot Soldier BLANCO DEL CUCHILLO. El rip (foot_soldier_white_sword.png)
 // trae debajo de la espada las poses del cuchillo SUELTAS (sin grilla);
@@ -116,7 +116,7 @@ SPRITE foot_soldier_white "sprites/foot_soldier_white_gen.png" 13 13 FAST 8
 // [4] punalada (3f, a mano) | [5] patada (3f, a mano) | [6] golpe (2f) |
 // [7] muerte (la de la espada, 4f). time 5: el caminar del arcade va a 4-6
 // cuadros por pose.
-SPRITE foot_soldier_knife "sprites/foot_soldier_knife_gen.png" 13 13 FAST 5
+SPRITE foot_soldier_knife "sprites/foot_soldier_knife_gen.png" 10 10 FAST 5
 
 // (10/10) Cuchillo tirado por el blanco del cuchillo: 3 frames de 40x24
 // (5x3 tiles), sin auto-animacion: [0] en vuelo, [1] chispazo, [2] pedazos.
@@ -143,7 +143,7 @@ SPRITE shuriken_sprite "sprites/shuriken_anim.png" 2 2 FAST 4
 //   [5] Muerte (6f)
 //   [6] [7] [8] Golpe recibido (1f cada una, se alternan en cada golpe)
 // Va a 6 ticks por frame (ver YELLOW_TICKS en enemy.h).
-SPRITE foot_soldier_yellow "sprites/Foot_Soldier_Yellow_boomerang.png" 8 10 FAST 6
+SPRITE foot_soldier_yellow "sprites/Foot_Soldier_Yellow_boomerang.png" 12 9 FAST 6
 
 // El boomerang: 32x32 = 4x4 tiles, PAL2. [0] girando (8f, en loop)
 // [1] le pega a una tortuga (2f) | [2] roto por un golpe de tortuga (3f).
@@ -163,9 +163,9 @@ SPRITE boomerang_sprite "sprites/boomerang.png" 4 4 FAST 4
 //                        [3] martillazo 6f [4] golpe 3f [5] cae 4f
 //   foot_spear   136x104 [0] idle [1] walk 8f [2] walk up 8f [3] estocada 5f
 //                        [4] tira la lanza 6f [5] golpe [6] cae 4f
-SPRITE foot_gun "sprites/foot_gun_gen.png" 15 9 FAST 6
-SPRITE foot_hammer "sprites/foot_hammer_gen.png" 13 12 FAST 6
-SPRITE foot_spear "sprites/foot_spear_gen.png" 17 13 FAST 6
+SPRITE foot_gun "sprites/foot_gun_gen.png" 18 9 FAST 6
+SPRITE foot_hammer "sprites/foot_hammer_gen.png" 14 12 FAST 6
+SPRITE foot_spear "sprites/foot_spear_gen.png" 18 9 FAST 6
 // Proyectiles: la bala del fusil ([0] en vuelo, [1] chispas en el piso, 6f)
 // en celdas de 16x24, y la lanza tirada (96x8).
 SPRITE foot_gun_fx "sprites/foot_gun_fx.png" 2 3 FAST 4

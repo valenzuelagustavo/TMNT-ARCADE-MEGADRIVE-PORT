@@ -50,9 +50,12 @@
 // mas abajo dentro de la celda: el pixel mas bajo de los frames de caminata
 // esta en y=103 (el naranja los tiene en ~97), asi que los pies van 6px mas
 // abajo o el sprite queda flotando.
-#define ENEMY_SPRITE_W_WHITE   104
-#define ENEMY_SPRITE_H_WHITE   104
-#define ENEMY_FOOT_OFFSET_WHITE 102
+#define ENEMY_SPRITE_W_WHITE   152   // (08/11) hoja del ARCADE: 152x96, pies en la fila 88
+#define ENEMY_SPRITE_H_WHITE    96
+#define ENEMY_FOOT_OFFSET_WHITE 88
+#define ENEMY_SPRITE_W_KNIFE    80   // (08/11) cuchillo: 80x80, pies en la fila 72
+#define ENEMY_SPRITE_H_KNIFE    80
+#define ENEMY_FOOT_OFFSET_KNIFE 72
 #define ENEMY_HP            4    // Daño que mata a CUALQUIER foot soldier de un
                                  // golpe (especial de la tortuga, bola de hierro)
 // ---------------------------------------------------------------------------
@@ -219,7 +222,7 @@
 #define KNIFE_THROW_MIN        64   // tira el cuchillo entre estas distancias
 #define KNIFE_THROW_MAX       230
 #define KNIFE_ALIGN_Y           4   // lane para tirar
-#define KNIFE_THROW_RELEASE    12   // valor del timer cuando sale el cuchillo
+#define KNIFE_THROW_RELEASE    15   // valor del timer cuando sale el cuchillo (08/11: 35 cuadros, sale con el 4to paso)
 #define KNIFE_THROW_DX         30   // la mano, adelante del centro
 #define KNIFE_PROJ_Q         1024   // 4 px/f
 #define KNIFE_PROJ_Z           40
@@ -246,9 +249,9 @@
 #define YELLOW_ANIM_HIT_2       7   // alternan 6/7/8 en cada golpe, igual que
 #define YELLOW_ANIM_HIT_3       8   // las tres del morado (hitToggle)
 
-#define ENEMY_SPRITE_W_YELLOW   64
-#define ENEMY_SPRITE_H_YELLOW   80
-#define ENEMY_FOOT_OFFSET_YELLOW 80  // pixel mas bajo en y=79 en todas las filas
+#define ENEMY_SPRITE_W_YELLOW   96   // (08/11) hoja del ARCADE: 96x72, pies en la fila 64
+#define ENEMY_SPRITE_H_YELLOW   72
+#define ENEMY_FOOT_OFFSET_YELLOW 64
 // Cuerpo medido sobre el arte (idle y walk): x 18..43 del frame, tope y=17.
 #define ENEMY_BODY_HALF_W_YELLOW 14
 #define ENEMY_BODY_H_YELLOW      60
@@ -295,7 +298,7 @@
 #define BOOM_ACC                36   // 0,14 px/frame2 -> se da vuelta a 128 px
 #define BOOM_LANE_SPEED          1   // px/frame que corrige la lane al volver
 #define BOOM_Z                  50   // altura del CENTRO sobre los pies (la mano)
-#define BOOM_SPAWN_DX           24   // sale del centro del soldier + dir*24
+#define BOOM_SPAWN_DX           28   // sale del centro del soldier + dir*24
 #define BOOM_HAND_DX            16   // donde lo agarra: centro + dir*16 (frame 3)
 #define BOOM_CATCH_X            10   // tolerancia de la atrapada
 #define BOOM_CATCH_Y            10
@@ -486,12 +489,16 @@
                                       // tools/spear_purple_death.py)
 
 // Celdas (px). Pies en el borde de abajo.
-#define ENEMY_SPRITE_W_GUN     120
+// (08/11) Hojas del ARCADE (tools/gen_foot_weapons_md.py): los pies ya no estan en el borde de abajo.
+#define ENEMY_SPRITE_W_GUN     144
 #define ENEMY_SPRITE_H_GUN      72
-#define ENEMY_SPRITE_W_HAMMER  104
+#define ENEMY_FOOT_OFFSET_GUN   64
+#define ENEMY_SPRITE_W_HAMMER  112
 #define ENEMY_SPRITE_H_HAMMER   96
-#define ENEMY_SPRITE_W_SPEAR   136
-#define ENEMY_SPRITE_H_SPEAR   104
+#define ENEMY_FOOT_OFFSET_HAMMER 88
+#define ENEMY_SPRITE_W_SPEAR   144
+#define ENEMY_SPRITE_H_SPEAR    72
+#define ENEMY_FOOT_OFFSET_SPEAR 64
 // Cuerpo (como el morado: el arma no cuenta como cuerpo).
 #define ENEMY_BODY_HALF_W_FW     14
 #define ENEMY_BODY_H_GUN         56
@@ -509,7 +516,7 @@
 // tirado baja mas que los pies y en la celda de 72 px va GUN_DEATH_DROP px mas
 // arriba: mientras muere, el sprite se dibuja esos px mas abajo.
 #define GUN_EXPLODE_TIME        30
-#define GUN_DEATH_DROP           8
+#define GUN_DEATH_DROP           0    // (08/11) la muerte del arcade ya va en la misma celda
 
 // Distancias de decision (centro a centro, px)
 #define GUN_SHOOT_RANGE        100    // rafaga a esto o menos ...
@@ -555,8 +562,8 @@
 // La bala del fusil: avanza GUN_BULLET_Q y baja GUN_BULLET_DZQ desde la
 // altura del cano hasta el piso, donde salta en chispas (no pega). En vuelo
 // le pega a la tortuga de su lane.
-#define GUN_MUZZLE_DX           30
-#define GUN_MUZZLE_Z            30
+#define GUN_MUZZLE_DX           36   // (08/11) medido en el fogonazo de la hoja del arcade
+#define GUN_MUZZLE_Z            28
 #define GUN_BULLET_Q           960    // 3,75 px/f (Q8)
 #define GUN_BULLET_DZQ         320    // 1,25 px/f hacia abajo
 #define GUN_SPARK_TIME          24    // chispas: 6 frames x 4

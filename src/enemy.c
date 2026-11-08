@@ -209,7 +209,7 @@ static u16 enemyExplodeTime(const Enemy* e) {
 // pies "dentro del frame" quedan mas arriba). Lo resetea el spawn.
 static void enemyDeathPose(Enemy* e) {
     if (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN)
-        e->footOffset = ENEMY_SPRITE_H_GUN - GUN_DEATH_DROP;
+        e->footOffset = ENEMY_FOOT_OFFSET_GUN - GUN_DEATH_DROP;
 }
 
 // Devuelve el rango del hitbox del ataque actual según el tipo.
@@ -311,12 +311,13 @@ static const ComboStep spearComboThrust[] = {
 
 // (10/10) Blanco del CUCHILLO: frames a mano medidos en el video del arcade
 // (ver KNIFE_* en enemy.h). Cada ataque es un paso solo.
-static const AtkFrame knifeSeqThrow[] = { {0, 4, 0}, {1, 10, 0}, {0, 4, 0}, {2, 4, 0},
-                                          {3, 5, 0}, {4, 4, 0} };
+// (08/11) Cuadros del arcade (throw_knife): 0,1,2,3,4,5 a 5/10/5/5/5/5 ticks; el cuchillo sale con el 3.
+static const AtkFrame knifeSeqThrow[] = { {0, 5, 0}, {1, 10, 0}, {2, 5, 0}, {3, 5, 0},
+                                          {4, 5, 0}, {5, 5, 0} };
 static const AtkFrame knifeSeqStab[]  = { {0, 5, 0}, {1, 6, 0}, {2, 12, 0}, {0, 6, 0} };
 static const AtkFrame knifeSeqKick[]  = { {0, 8, 0}, {1, 6, 16}, {2, 6, 16}, {1, 4, 0} };
 static const ComboStep knifeComboThrow[] = {
-    { KNIFE_ANIM_THROW, 31, 0, 0, 0, 0, PSEQ(knifeSeqThrow) }
+    { KNIFE_ANIM_THROW, 35, 0, 0, 0, 0, PSEQ(knifeSeqThrow) }
 };
 static const ComboStep knifeComboStab[] = {
     { KNIFE_ANIM_STAB, 29, 6, 17, KNIFE_STAB_REACH, 0, PSEQ(knifeSeqStab) }
@@ -1391,7 +1392,7 @@ s16 enemySpriteW(u8 type) {
     switch (type) {
         case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return ENEMY_SPRITE_W_ORANGE;
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:
-        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return ENEMY_SPRITE_W_WHITE;
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return ENEMY_SPRITE_W_KNIFE;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return ENEMY_SPRITE_W_YELLOW;
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return ENEMY_SPRITE_W_GUN;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return ENEMY_SPRITE_W_HAMMER;
@@ -1473,8 +1474,11 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
         e->w          = ENEMY_SPRITE_W_ORANGE;
         e->h          = ENEMY_SPRITE_H_ORANGE;
         e->footOffset = ENEMY_FOOT_OFFSET_ORANGE;
-    } else if (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE ||
-               type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) {
+    } else if (type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) {
+        e->w          = ENEMY_SPRITE_W_KNIFE;
+        e->h          = ENEMY_SPRITE_H_KNIFE;
+        e->footOffset = ENEMY_FOOT_OFFSET_KNIFE;
+    } else if (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) {
         e->w          = ENEMY_SPRITE_W_WHITE;
         e->h          = ENEMY_SPRITE_H_WHITE;
         e->footOffset = ENEMY_FOOT_OFFSET_WHITE;
@@ -1488,7 +1492,9 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
         e->h          = (type == ENEMY_TYPE_FOOT_SOLDIER_GUN)    ? ENEMY_SPRITE_H_GUN :
                         (type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) ? ENEMY_SPRITE_H_HAMMER :
                                                                    ENEMY_SPRITE_H_SPEAR;
-        e->footOffset = e->h;
+        e->footOffset = (type == ENEMY_TYPE_FOOT_SOLDIER_GUN)    ? ENEMY_FOOT_OFFSET_GUN :
+                        (type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) ? ENEMY_FOOT_OFFSET_HAMMER :
+                                                                   ENEMY_FOOT_OFFSET_SPEAR;
     } else {
         e->w          = ENEMY_SPRITE_W_PURPLE;
         e->h          = ENEMY_SPRITE_H_PURPLE;

@@ -45,6 +45,10 @@ OVERRIDE = {'orange': {
     (0x9C, 0x9C, 0x9C): 12,
 }}
 
+# (08/11) los de arma comparten color de traje: martillo / pistola / hacha = naranja, lanza = morado.
+for _k in ('hammer', 'gun', 'axe'): OVERRIDE[_k] = OVERRIDE['orange']
+OVERRIDE['spear'] = OVERRIDE['purple']
+
 
 def main():
     info = json.load(open(D / ('foot_%s_anims.json' % NAME)))
