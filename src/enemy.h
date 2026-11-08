@@ -862,6 +862,15 @@
 #define SPEAR_ARC_THROW_TIME   35
 #define SPEAR_ARC_RELEASE      15
 #define SPEAR_ARC_HITS          3
+// (08/11) EL MARTILLO (kind 02, definicion 05400E): igual. Acercamientos: 0 camina, 1 a su
+// costado, 2 guarda distancia, 3 y 4 se aleja. Un solo ataque (lane <= 5 px): dx 1..48,
+// 50% por cuadro -> smash_hammer (58 ticks en total). Cuadros (ticks): 2,6 (levanta), luego
+// 2 c/u; cajas ROM (hacia adelante): cuadro 2 (ticks 8-9) 31..41 [altura 65..76],
+// cuadros 3 y 4 (ticks 10-13) 43..49 [piso]. Despues queda apoyado vibrando hasta el tick 58.
+#define HAMMER_ARCADE_AI        1
+#define HAMMER_ARC_TIME        58
+#define HAMMER_ARC_SHAKE_TIMER 47    // al caer el martillo al piso (tick 10)
+#define HAMMER_ARC_SHAKE       24
 #define KNIFE_STAB_TIME        30    // 6+6+12+6
 #define KNIFE_KICK_TIME        34    // 8+6+6+6+8
 #define WHITE_ARC_TIME         20    // tajo y tajo bajo: 5 cuadros x 4 ticks

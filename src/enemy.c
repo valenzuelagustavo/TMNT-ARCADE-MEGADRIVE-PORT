@@ -333,6 +333,12 @@ static const ComboStep spearComboThrust[] = {
 static const AtkFrame spearArcThrustSeq[] = { {0, 6, 0}, {1, 6, 0}, {2, 6, 0}, {1, 6, 0} };
 static const AtkFrame spearArcThrowSeq[]  = { {0, 5, 0}, {1, 10, 0}, {2, 5, 0}, {3, 5, 0}, {4, 5, 0}, {5, 5, 0} };
 static const AtkBox spearArcThrustBox[] = { {23, 18, 23, 33}, {17, 12, 39, 49}, {11, 6, 50, 60}, {5, 0, 23, 33} };
+static const AtkFrame hammerArcSeq[] = { {0, 2, 0}, {1, 6, 0}, {2, 2, 0}, {3, 2, 0}, {4, 2, 0}, {5, 44, 0} };
+static const AtkBox hammerArcBox[] = { {49, 48, 31, 41}, {47, 44, 43, 49} };
+static const ComboStep hammerArcSmash[] = {
+    { HAMMER_ANIM_SWING, HAMMER_ARC_TIME, 0, 0, 0, 0, PSEQ(hammerArcSeq),
+      hammerArcBox, (u8)(sizeof(hammerArcBox) / sizeof(AtkBox)) }
+};
 static const ComboStep spearArcThrust[] = {
     { SPEAR_ANIM_THRUST, SPEAR_ARC_THRUST_TIME, 0, 0, 0, 0, PSEQ(spearArcThrustSeq),
       spearArcThrustBox, (u8)(sizeof(spearArcThrustBox) / sizeof(AtkBox)) }
@@ -428,7 +434,7 @@ static const ComboStep* comboStepsFor(u8 type, u8 attackType) {
         }
     }
     if (type == ENEMY_TYPE_FOOT_SOLDIER_GUN)    return gunComboButt;
-    if (type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) return hammerComboSwing;
+    if (type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) return HAMMER_ARCADE_AI ? hammerArcSmash : hammerComboSwing;
     if (type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR) {
         if (SPEAR_ARCADE_AI)
             return (attackType == ENEMY_ATTACK_SPEAR_THROW) ? spearArcThrow : spearArcThrust;
@@ -2306,7 +2312,8 @@ static inline bool enemyArcadeAI(const Enemy* e) {
            (ORANGE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) ||
            (WHITE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) ||
            (KNIFE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ||
-           (SPEAR_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR);
+           (SPEAR_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR) ||
+           (HAMMER_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER);
 }
 
 // Piensa (arcade enemy_think). Devuelve el estado nuevo.
@@ -2359,6 +2366,21 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     bool sword  = (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE);
     bool knife  = (e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE);
     bool spear  = (e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR);
+    bool hammer = (e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER);
+    if (hammer && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
+        ady <= PA_LANE + 1 && adx >= 1 && adx <= 48 && !playerIsGrabbed(p) &&
+        (u16)(random() % 100) < 50) {
+        // (08/11) Martillo: su tabla del arcade (ver HAMMER_ARCADE_AI).
+        if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
+        e->attackType = ENEMY_ATTACK_FRONT;
+        enemiesAttacking++;
+        e->attackHit  = 0;
+        e->comboLen   = 1;
+        e->comboStep  = 0;
+        e->atkAcc     = 0;
+        e->timer      = HAMMER_ARC_TIME;
+        return ENEMY_STATE_ATTACK;
+    }
     if (spear && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
         ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
         // (08/11) Lanza: su tabla del arcade (ver SPEAR_ARCADE_AI).
@@ -2461,7 +2483,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
             return ENEMY_STATE_ATTACK;
         }
     }
-    if (!orange && !sword && !knife && !spear && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
+    if (!orange && !sword && !knife && !spear && !hammer && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
         ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
         u8 chance = 0, band = 0xFF;
         if      (adx <= 31)               { chance = 60; band = 0; }
@@ -2512,12 +2534,12 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         u16 r = (u16)(random() % 100);
         e->paSub = 0;
         switch (e->paApp) {
-        case 0:  e->paMove = (sword || spear || r < 90) ? PA_MV_WALK : PA_MV_CHARGE; break;
-        case 1:  e->paMove = sword ? PA_MV_SIDE : (orange || knife || spear) ? ((r < 80) ? PA_MV_SIDE : PA_MV_CIRCLE)
+        case 0:  e->paMove = (sword || spear || hammer || r < 90) ? PA_MV_WALK : PA_MV_CHARGE; break;
+        case 1:  e->paMove = sword ? PA_MV_SIDE : (orange || knife || spear || hammer) ? ((r < 80) ? PA_MV_SIDE : PA_MV_CIRCLE)
                                     : (r < 60) ? PA_MV_SIDE : (r < 80) ? PA_MV_CIRCLE : PA_MV_SHUFFLE; break;
-        case 2:  e->paMove = (knife || spear) ? PA_MV_KEEP : (!sword && r < 70) ? PA_MV_KEEP : PA_MV_ACROSS; break;
+        case 2:  e->paMove = (knife || spear || hammer) ? PA_MV_KEEP : (!sword && r < 70) ? PA_MV_KEEP : PA_MV_ACROSS; break;
         case 3:  e->paMove = PA_MV_BACKOFF; break;
-        default: e->paMove = PA_MV_RUN; break;
+        default: e->paMove = hammer ? PA_MV_BACKOFF : PA_MV_RUN; break;
         }
         switch (e->paMove) {
         case PA_MV_WALK:    e->paT = 8;   paAim(e, dxs, dys, 256); break;
@@ -3360,8 +3382,8 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                     // enemyShakeX; solo visual).
                     if (step->anim == HAMMER_ANIM_SWING &&
                         e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER &&
-                        e->timer == HAMMER_HIT_END)
-                        e->shake = HAMMER_SHAKE_FRAMES;
+                        e->timer == (HAMMER_ARCADE_AI ? HAMMER_ARC_SHAKE_TIMER : HAMMER_HIT_END))
+                        e->shake = HAMMER_ARCADE_AI ? HAMMER_ARC_SHAKE : HAMMER_SHAKE_FRAMES;
                     // Patada con salto: desplazamiento en X durante el lunge
                     if (step->lunge > 0 && e->timer > (step->time - step->lunge)) {
                         e->x += e->dir * ENEMY_KICK_SPEED;
