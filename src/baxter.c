@@ -28,7 +28,7 @@ static const u8 bxQuarter[65] = {
     255, 255
 };
 // (12/10) Sin uso desde el vuelo por grilla (era de la Lissajous).
-__attribute__((unused)) static s16 bxSin(u8 ph) {
+static s16 bxSin(u8 ph) {
     u8 q = (u8)(ph & 63);
     switch (ph >> 6) {
         case 0:  return (s16)bxQuarter[q];
@@ -592,6 +592,7 @@ void baxterInit(Baxter* b) {
     b->anim       = 0xFF;
 }
 
+static void bxPlace(Baxter* b);
 void baxterSpawn(Baxter* b, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot) {
     if (!b->sprite)
         b->sprite = SPR_addSprite(&baxter_boss, -80, -80,
@@ -604,35 +605,33 @@ void baxterSpawn(Baxter* b, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 lane
     ratLaneBot = laneBot;
     ratArenaL  = arenaLeft;
     ratArenaR  = arenaRight;
-    // Centro del vuelo: el medio de la arena, a media altura.
     b->cx = (s16)((arenaLeft + arenaRight) / 2);
     b->cy = (s16)((BAXTER_Y_MIN + bxYMax) / 2);
-    b->ampY = (s16)((bxYMax - BAXTER_Y_MIN) / 2);
-    if (b->ampY > BAXTER_AMP_Y) b->ampY = BAXTER_AMP_Y;
-    // Entra en diagonal desde abajo a la derecha.
     b->state = BAXTER_ENTER;
+    b->phase = BAXTER_PH_FLY;
     b->hp    = diffBossHp(BAXTER_HP);
     diffBossTrack(&b->hp);
-    b->x     = (s16)(arenaRight + 40);
-    b->y     = (s16)(b->cy + BAXTER_ENTER_DY);
-    b->accX = b->accY = 0;
+    // (08/11) Arcade: entra por la derecha de la arena, a media profundidad.
+    b->axq   = (s32)(BAXTER_AX_CENTER + (arenaRight + 40 - b->cx)) << 8;
+    b->adq   = (s32)72 << 8;
+    b->phaseT = 0; b->bob = 0; b->target = -1;
     b->timer = 0;
     b->flightT = 0;
     b->dropT   = 0;
     b->hurtFlash = 0;
     b->invuln = 0;
-    b->anim = 0xFF;
+    b->anim = 0xFF; b->animT = 0xFF;
+    bxPlace(b);
     if (b->sprite) {
-        SPR_setAutoAnimation(b->sprite, TRUE);
-        SPR_setAnim(b->sprite, BAXTER_ANIM_FLY);
-        SPR_setAnimationLoop(b->sprite, TRUE);
-        SPR_setHFlip(b->sprite, TRUE);        // el arte mira a la izquierda
+        SPR_setAutoAnimation(b->sprite, FALSE);
+        SPR_setAnimAndFrame(b->sprite, BAXTER_ANIM_FLY, 0);
+        SPR_setHFlip(b->sprite, FALSE);       // el arte de la hoja ya mira como el arcade
     }
 }
 
 bool baxterIsGone(const Baxter* b)   { return b->state == BAXTER_GONE; }
 bool baxterCanBeHit(const Baxter* b) {
-    return (b->state == BAXTER_FLY);
+    return (b->state == BAXTER_FLY && b->phase != BAXTER_PH_HURT && b->phase != BAXTER_PH_LEAVE);
 }
 
 // Junta los 4 cuartos de la explosion alrededor del centro de la nave.
@@ -764,6 +763,8 @@ bool baxterPlayerHits(Baxter* b, Player** pls, u8 nPl, s8* killer) {
         b->hp -= 1;
         b->hurtFlash = BAXTER_INVULN;
         b->invuln    = BAXTER_INVULN;
+        b->phase     = BAXTER_PH_HURT;     // (08/11) sacudon de 30 cuadros
+        b->phaseT    = 0;
         if (b->hp <= 0) {
             baxterKill(b);
             if (killer) *killer = (s8)k;
@@ -774,33 +775,82 @@ bool baxterPlayerHits(Baxter* b, Player** pls, u8 nPl, s8* killer) {
     return FALSE;
 }
 
-// (12/10) Siguiente punto de la grilla: columna vecina (o la misma 1 de cada
-// 4) y otra altura; arriba de todo a veces cruza en horizontal.
-static s16 bxRowY(u8 row) {
-    if (row == 0) return BAXTER_Y_MIN;
-    if (row == 2) return bxYMax;
-    return (s16)((BAXTER_Y_MIN + bxYMax) / 2);
+// ---------------------------------------------------------------------------
+// (08/11) IA DEL ARCADE (objects/stockman.c). Ver el bloque de baxter.h.
+// ---------------------------------------------------------------------------
+// 16 direcciones, Q8 (x, y de profundidad): dir 0 = derecha, 4 = abajo,
+// 8 = izquierda, 12 = arriba.
+static const s16 bxDirX[16] = {  512,  474,  362,  196,    0, -196, -362, -474,
+                                -512, -474, -362, -196,    0,  196,  362,  474 };
+static const s16 bxDirY[16] = {    0,  294,  543,  711,  768,  711,  543,  294,
+                                   0, -294, -543, -711, -768, -711, -543, -294 };
+static const u8 bxDropTimes[8]  = { 96, 64, 32, 24, 20, 16, 14, 12 };
+static const u8 bxFlyMoves[4]   = { 6, 7, 8, 9 };    // enemigos en pantalla maximos
+static const u8 bxFlySeq[8]     = { 0, 1, 2, 3, 2, 3, 2, 3 };
+static const u8 bxClawFrame[7]  = { 0, 1, 2, 1, 2, 3, 0 };
+static const u8 bxClawEnd[7]    = { 3, 7, 11, 15, 19, 22, 25 };   // acumulado de ticks
+static const u8 bxShake[4]      = { 5, 8, 2, 7 };
+
+static void bxRollDrop(Baxter* b) {
+    s16 t = (s16)bxDropTimes[random() & 7] - (s16)(diffTier * 8);
+    b->dropTimer = (u8)((t < 1) ? 1 : t);
 }
-static void bxNextPoint(Baxter* b) {
-    u8 c = b->col, r = b->row;
-    u8 rr = (u8)(random() & 3);
-    if (rr != 0 || c == 1) {
-        if (c == 0) c = 1;
-        else if (c == 2) c = 1;
-        else c = (random() & 1) ? 0 : 2;
+
+static void bxPickTarget(Baxter* b, Player** pls, u8 nPl) {
+    u8 ok[4]; u8 n = 0;
+    for (u8 k = 0; k < nPl && k < 4; k++)
+        if (!isPlayerGameOver(pls[k])) ok[n++] = k;
+    b->target = (n == 0) ? (s8)-1 : (s8)ok[random() % n];
+}
+
+// Mapea (X arcade, profundidad) a mundo: b->x centro, b->y borde de arriba.
+static void bxPlace(Baxter* b) {
+    s16 ax = (s16)(b->axq >> 8);
+    b->x = (s16)(b->cx + (ax - BAXTER_AX_CENTER));
+    s16 d = (s16)(b->adq >> 8);
+    s16 off;
+    if (b->phase == BAXTER_PH_HURT) off = (s16)-bxShake[(b->timer & 6) >> 1] + 6;
+    else                            off = (s16)(12 - ((bxSin((u8)(b->bob << 2)) + 256) * 24) / 512);
+    s16 top = (s16)(BAXTER_SCREEN_TOP + ((d - BAXTER_D_MIN) * 5) / 4 + off);
+    if (b->state == BAXTER_ENTER) {                    // sube mientras entra
+        s16 low = (s16)((ax - BAXTER_AX_MAX) / BAXTER_ENTER_SPEED);
+        if (low > 44) low = 44;
+        if (low > 0) top = (s16)(top + low);
     }
-    if (b->row == 0 && (random() & 3) == 0 && c != b->col) r = 0;      // cruce por arriba
-    else if (b->row == 0) r = (random() % 3 == 0) ? 1 : 2;
-    else r = (random() % 3 == 0) ? (u8)(3 - b->row) : 0;
-    if (r > 2) r = 1;
-    if (c == b->col && r == b->row) r = (u8)((r + 1) % 3);
-    b->col = c; b->row = r;
-    b->tx = (s16)(b->arenaLeft + c * BAXTER_COL_DX);
-    b->ty = bxRowY(r);
+    if (b->phase == BAXTER_PH_LEAVE) top = (s16)(top - b->leaveRise);
+    else if (top < 22) top = 22;
+    b->y = (s16)(stageCamY + top);
+}
+
+static void bxSteer(Baxter* b, Player** pls, u8 nPl) {
+    if ((b->timer & 0x3F) == 0) bxPickTarget(b, pls, nPl);
+    if (b->target < 0 || isPlayerGameOver(pls[(u8)b->target])) {
+        if (b->target >= 0) bxPickTarget(b, pls, nPl);
+        if (b->target < 0) return;                     // sin objetivo: no se mueve
+    }
+    Player* t = pls[(u8)b->target];
+    bool tgtLeft = (b->x < getPlayerHurtCX(t));        // ella esta a la derecha
+    u16 h = b->heading;
+    u8 dir;
+    if (tgtLeft) {
+        if (b->turning) { h = (u16)((h - BAXTER_TURN_SPEED) & 0xFFF); dir = (u8)((h >> 8) & 15); if (dir == 12) b->turning = 0; }
+        else            { h = (u16)((h + BAXTER_TURN_SPEED) & 0xFFF); dir = (u8)((h >> 8) & 15); if (dir == 4)  b->turning = 1; }
+    } else {
+        if (b->turning) { h = (u16)((h - BAXTER_TURN_SPEED) & 0xFFF); dir = (u8)((h >> 8) & 15); if (dir == 4)  b->turning = 0; }
+        else            { h = (u16)((h + BAXTER_TURN_SPEED) & 0xFFF); dir = (u8)((h >> 8) & 15); if (dir == 12) b->turning = 1; }
+    }
+    b->heading = h;
+    // 1 px/f de profundidad hacia la altura de la tortuga (sus pies vs el origen de la nave)
+    if (getPlayerY(t) <= (s16)(b->y + BAXTER_FEET_Y)) b->adq -= 256; else b->adq += 256;
+    b->axq += bxDirX[dir];
+    b->adq += bxDirY[dir];
+    if (b->axq < ((s32)BAXTER_AX_MIN << 8)) b->axq = ((s32)BAXTER_AX_MIN << 8);
+    if (b->axq > ((s32)BAXTER_AX_MAX << 8)) b->axq = ((s32)BAXTER_AX_MAX << 8);
+    if (b->adq < ((s32)BAXTER_D_MIN << 8))  b->adq = ((s32)BAXTER_D_MIN << 8);
+    if (b->adq > ((s32)BAXTER_D_MAX << 8))  b->adq = ((s32)BAXTER_D_MAX << 8);
 }
 
 void baxterUpdate(Baxter* b, Player** pls, u8 nPl, s16 camX) {
-    (void)pls; (void)nPl;
     if (b->state == BAXTER_INACTIVE || b->state == BAXTER_GONE) return;
     b->camX = camX;
     b->timer++;
@@ -810,61 +860,58 @@ void baxterUpdate(Baxter* b, Player** pls, u8 nPl, s16 camX) {
     switch (b->state) {
 
     case BAXTER_ENTER:
-        // En diagonal hacia arriba a la izquierda hasta el centro del vuelo.
-        b->x -= bxStep(&b->accX, BAXTER_ENTER_XQ);
-        b->y -= bxStep(&b->accY, BAXTER_ENTER_YQ);
-        if (b->x <= b->cx || b->y <= b->cy) {
-            b->state = BAXTER_FLY;
-            b->timer = 0;
-            // (12/10) Arranca la grilla desde el punto mas cercano.
-            b->flightT = 0;
-            b->dropT = 0;
-            b->hoverLeft = 0;
-            b->col = 2; b->row = 1;
-            bxNextPoint(b);
+        // Entra por la derecha a 3 px/f hasta el borde de su zona.
+        b->axq -= (s32)BAXTER_ENTER_SPEED << 8;
+        bxPlace(b);
+        if ((b->axq >> 8) < BAXTER_AX_MAX) {
+            b->state    = BAXTER_FLY;
+            b->phase    = BAXTER_PH_FLY;
+            b->timer    = 0;
+            b->heading  = 0x800;
+            b->turning  = 1;
+            b->bob      = 0;
+            b->timeLeft = BAXTER_TIME_LEFT;
+            b->target   = -1;
+            bxRollDrop(b);
         }
         break;
 
     case BAXTER_FLY: {
-        // (12/10) Grilla del arcade: va al punto (tx, ty); al llegar, a veces
-        // flota un rato y despues elige otro punto (ver bxNextPoint).
-        if (b->hoverLeft) {
-            if (++b->hoverT >= ((b->hoverPh & 1) ? BAXTER_BOB_HOLD : BAXTER_BOB_MOVE)) {
-                b->hoverT = 0;
-                b->hoverPh = (u8)((b->hoverPh + 1) & 3);
-                b->hoverLeft--;
-            }
-            s16 off;
-            if (b->hoverPh == 0)      off = (s16)-((BAXTER_BOB_DY * b->hoverT) / BAXTER_BOB_MOVE);
-            else if (b->hoverPh == 1) off = -BAXTER_BOB_DY;
-            else if (b->hoverPh == 2) off = (s16)(-BAXTER_BOB_DY + (BAXTER_BOB_DY * b->hoverT) / BAXTER_BOB_MOVE);
-            else                      off = 0;
-            if (b->row == 0) off = (s16)-off;   // arriba de todo flota hacia abajo (el HUD)
-            b->y = (s16)(b->hoverY0 + off);
-            if (!b->hoverLeft) { b->y = b->hoverY0; bxNextPoint(b); }
-        } else {
-            s16 sx = bxStep(&b->accX, BAXTER_FLY_XQ);
-            s16 sy = bxStep(&b->accY, BAXTER_FLY_YQ);
-            if (b->x < b->tx) b->x = (s16)((b->tx - b->x < sx) ? b->tx : b->x + sx);
-            else if (b->x > b->tx) b->x = (s16)((b->x - b->tx < sx) ? b->tx : b->x - sx);
-            if (b->y < b->ty) b->y = (s16)((b->ty - b->y < sy) ? b->ty : b->y + sy);
-            else if (b->y > b->ty) b->y = (s16)((b->y - b->ty < sy) ? b->ty : b->y - sy);
-            if (b->x == b->tx && b->y == b->ty) {
-                if ((u8)(random() % 100) < BAXTER_HOVER_PCT) {
-                    b->hoverLeft = (u8)(4 * (2 + (random() % 3)));   // 2 a 4 vueltas
-                    b->hoverPh = 0; b->hoverT = 0; b->hoverY0 = b->y;
-                } else {
-                    bxNextPoint(b);
+        b->bob = (u8)((b->bob + 1) & 0x3F);
+        if (b->phase != BAXTER_PH_LEAVE) {
+            bxSteer(b, pls, nPl);
+            b->phaseT++;
+            if (b->phase == BAXTER_PH_HURT) {
+                if (b->phaseT >= BAXTER_RECOVER) { b->phase = BAXTER_PH_FLY; b->phaseT = 0; }
+            } else if (b->phase == BAXTER_PH_CLAW) {
+                if (b->phaseT >= BAXTER_CLAW_TIME) { b->phase = BAXTER_PH_FLY; b->phaseT = 0; }
+            } else if (b->dropTimer) {
+                b->dropTimer--;
+            } else {
+                u8 idx = (u8)((nPl > 0 ? nPl : 1) - 1); if (idx > 3) idx = 3;
+                s16 d = (s16)(b->adq >> 8);
+                bool midBand = (d >= BAXTER_D_MID_LO && d < BAXTER_D_MID_HI);
+                if (!midBand && (baxterRatAliveCount() + 1) <= bxFlyMoves[idx]) {
+                    ratSpawnFromShip(b->x, (s16)(b->y - 8));
+                    b->phase = BAXTER_PH_CLAW;
+                    b->phaseT = 0;
                 }
+                bxRollDrop(b);
             }
+#if BAXTER_LEAVE_ARCADE
+            if (b->phase != BAXTER_PH_HURT && b->timeLeft && --b->timeLeft == 0) {
+                b->phase = BAXTER_PH_LEAVE;
+                b->leaveRise = 0;
+            }
+#endif
+        } else {
+            b->leaveRise++;                              // se va para arriba, 1 px/f
         }
-        b->x = xclamp(b->x, (s16)(b->arenaLeft), (s16)(b->arenaRight - 8));
-        b->y = xclamp(b->y, BAXTER_Y_MIN, bxYMax);
-        // Suelta un Mouser cada BAXTER_DROP_T (abre la portezuela un rato).
-        if (++b->dropT >= BAXTER_DROP_T) {
-            b->dropT = 0;
-            if (baxterRatAliveCount() < BAXTER_RATS_ALIVE)
-                ratSpawnFromShip(b->x, b->y);
+        bxPlace(b);
+        if (b->phase == BAXTER_PH_LEAVE && b->y < (s16)(stageCamY - BAXTER_FRAME_H)) {
+            if (b->sprite) { SPR_releaseSprite(b->sprite); b->sprite = NULL; }
+            b->state = BAXTER_GONE;
+            return;
         }
         break;
     }
@@ -891,33 +938,23 @@ void baxterUpdate(Baxter* b, Player** pls, u8 nPl, s16 camX) {
 
     if (!b->sprite) return;
 
-    // Golpe: flash rojo. Poca vida: parpadea alternando con el vuelo.
+    // Hoja del arcade (64x72): fila 0 vuelo, 1 garras, 2 golpe. Todo a mano.
+    u8 row = BAXTER_ANIM_FLY, fr;
     bool lowHp = (b->hp > 0 && b->hp <= BAXTER_LOW_HP);
-    // La portezuela se abre BAXTER_DOOR_T frames antes de cada Mouser
-    // (primero entreabierta, despues abierta).
-    s16 toDrop = (s16)(BAXTER_DROP_T - b->dropT);
-    // (14/10) ...y queda abierta BAXTER_DOOR_AFTER frames despues de
-    // soltarlo, asi se lo ve salir de la nave.
-    bool door  = (b->state == BAXTER_FLY &&
-                  (toDrop <= BAXTER_DOOR_T || b->dropT < BAXTER_DOOR_AFTER));
-    u8 doorFr  = (toDrop <= BAXTER_DOOR_T / 2 || b->dropT < BAXTER_DOOR_AFTER) ? 1 : 0;
-    u8 want;
-    if (b->hurtFlash || (lowHp && ((b->timer >> 3) & 1))) want = BAXTER_ANIM_HURT;
-    else if (door) want = BAXTER_ANIM_DOOR;
-    else want = BAXTER_ANIM_FLY;
-
-    if (want == BAXTER_ANIM_FLY) {
-        if (b->anim != BAXTER_ANIM_FLY) {
-            SPR_setAutoAnimation(b->sprite, TRUE);
-            SPR_setAnimationLoop(b->sprite, TRUE);
-            SPR_setAnim(b->sprite, BAXTER_ANIM_FLY);
-        }
+    if (b->phase == BAXTER_PH_HURT) {
+        row = BAXTER_ANIM_HURT; fr = (b->phaseT < 8) ? 0 : 1;
+    } else if (lowHp && ((b->timer >> 3) & 1)) {
+        row = BAXTER_ANIM_HURT; fr = 0;                  // parpadeo rojo con poca vida
+    } else if (b->phase == BAXTER_PH_CLAW) {
+        row = BAXTER_ANIM_DOOR; fr = 0;
+        for (u8 q = 0; q < 7; q++) if (b->phaseT < bxClawEnd[q]) { fr = bxClawFrame[q]; break; }
     } else {
-        SPR_setAutoAnimation(b->sprite, FALSE);
-        SPR_setAnimAndFrame(b->sprite, want, (want == BAXTER_ANIM_DOOR) ? doorFr : 0);
+        fr = bxFlySeq[(b->timer / 3) & 7];
     }
-    b->anim = want;
-    SPR_setHFlip(b->sprite, TRUE);
+    if (b->anim != row || b->animT != fr) {
+        SPR_setAnimAndFrame(b->sprite, row, fr);
+        b->anim = row; b->animT = fr;
+    }
     SPR_setPosition(b->sprite, b->x - camX - BAXTER_FRAME_W / 2, b->y - stageCamY);
     SPR_setDepth(b->sprite, SPR_MIN_DEPTH);      // por encima de ratas y tortugas
 }

@@ -3,7 +3,7 @@
 // =============================================================================
 // Arte del proyecto del companero (Ray Project). Los cuatro PNG comparten UNA
 // paleta y se dibujan con PAL3 (baxterSpawn la carga).
-//   baxter_boss 48x72: fila 0 volando · 1 portezuela (f0 abriendo, f1 abierta)
+//   baxter_boss 64x72 (08/11: arcade; tools/gen_baxter_boss_md.py): fila 0 volando · 1 portezuela (f0 abriendo, f1 abierta)
 //               · 2 dano. time 6: el vuelo se mueve solo; portezuela y dano
 //               los pone el codigo a mano.
 //   baxter_rat  40x40 (Mouser), 7 frames por fila. (01/10)
@@ -20,7 +20,7 @@
 //   rat_boom    32x32: explosion de la rata (7 frames, a mano)
 // Se llama baxter_res (y no baxter) para que su .h no choque con src/baxter.h.
 // =============================================================================
-SPRITE baxter_boss "sprites/baxter_boss.png" 6 9 FAST 6
+SPRITE baxter_boss "sprites/baxter_boss.png" 8 9 FAST 0
 // (16/10) baxter_rat.png es el Mouser ROJO de la hoja "Robot Enemies"
 // (tools/gen_robot_enemies.py), pasado a la paleta de Baxter. 9 filas (la 8,
 // salir del hueco, solo la usan los azules).

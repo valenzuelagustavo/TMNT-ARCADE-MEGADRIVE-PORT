@@ -64,7 +64,8 @@
 #define RAT_EMERGE_TICKS    10   // frames de juego por pose al salir del hueco
 #define RAT_JUMP_FRAMES      7   // frames de la fila del salto (se reparten a mano)
 
-#define BAXTER_FRAME_W      48
+#define BAXTER_FRAME_W      64   // (08/11) hoja del arcade: celda 64x72, origen (pies) en (32, 52)
+#define BAXTER_FEET_Y       52
 #define BAXTER_FRAME_H      72
 // (30/09) Explosion de la nave: 8 frames de hasta 128x128, partidos en 4
 // cuartos de 64x64 (tools/gen_baxter_boom.py). Un Sprite por cuarto, todos
@@ -124,6 +125,35 @@
 #define RAT_FLING_Q        853     // ... a 3,33 px/f
 #define RAT_DEAD_T          22     // tirada antes de explotar
 
+// ---------------------------------------------------------------------------
+// (08/11) LA IA DEL ARCADE (objects/stockman.c de la decompilacion; tablas de la ROM)
+// ---------------------------------------------------------------------------
+// Mueve la nave en las unidades del arcade (px; X 960..1136 -- centrado en la arena --
+// y PROFUNDIDAD 24..120 que aca se proyecta a pantalla) y la "rumbo" (heading) de 16
+// direcciones: cada tick gira BAXTER_TURN_SPEED/256 de direccion hacia la tortuga que eligio
+// (una al azar cada 64 cuadros) zigzagueando entre las direcciones 12 y 4 (arriba y abajo
+// pasando por la que mira a ella), mas 1 px/f de profundidad hacia la altura de la tortuga.
+// Se balancea (bob de 24 px en 64 cuadros). Cada BAXTER_DROP_TIMES[rand] (menos 8 por nivel de
+// dificultad) cuadros intenta soltar un Mouser: solo si hay lugar (6 a 9 enemigos en pantalla,
+// segun los jugadores) y solo fuera de la franja del medio (profundidad 56..104); abre las
+// garras 25 cuadros. Un golpe lo sacude 30 cuadros sin poder pegarle. A los 3600 cuadros de
+// vuelo se va para arriba.
+#define BAXTER_AX_MIN      960
+#define BAXTER_AX_MAX     1136     // entra por la derecha y queda dentro de [960,1136]
+#define BAXTER_AX_CENTER  1048
+#define BAXTER_D_MIN        24
+#define BAXTER_D_MAX       120
+#define BAXTER_D_MID_LO     56     // sobre el medio de la cloaca no suelta Mousers
+#define BAXTER_D_MID_HI    104
+#define BAXTER_TURN_SPEED 0x20
+#define BAXTER_TIME_LEFT  3600     // cuadros de vuelo antes de irse (BAXTER_LEAVE_ARCADE)
+#define BAXTER_LEAVE_ARCADE  1
+#define BAXTER_RECOVER      30
+#define BAXTER_CLAW_TIME    25     // garras: 3,4,4,4,4,3,3 ticks
+#define BAXTER_ENTER_SPEED   3     // px/f hacia la izquierda al entrar
+#define BAXTER_SCREEN_TOP   26     // borde de arriba (pantalla) con profundidad 24 ...
+#define BAXTER_SCREEN_SPAN 120     // ... y 120 px mas abajo con profundidad 120
+
 typedef enum {
     BAXTER_INACTIVE,
     BAXTER_ENTER,
@@ -160,7 +190,23 @@ typedef struct {
     u8          boomAnim[BAXTER_BOOM_PARTS];     // anim (arte) de cada cuarto
     u8          boomFrame;
     u8          boomTick;
+    // (08/11) IA del arcade
+    s32         axq, adq;     // X y profundidad del arcade en Q8 (px * 256)
+    u16         heading;      // rumbo: direccion = (heading >> 8) & 15
+    u8          turning;
+    u8          bob;
+    s8          target;       // tortuga elegida (-1 = ninguna)
+    u16         timeLeft;
+    u8          dropTimer;
+    u8          phase;        // BAXTER_PH_*
+    u8          phaseT;
+    u8          animT;
+    u16         leaveRise;    // px que subio yendose
 } Baxter;
+#define BAXTER_PH_FLY   0
+#define BAXTER_PH_CLAW  1
+#define BAXTER_PH_HURT  2
+#define BAXTER_PH_LEAVE 3     // se va para arriba (fin del tiempo)
 
 // Tope caminable por X de mundo (las ratas no se meten en la pared).
 typedef s16 (*BaxterTopAtFn)(s16 worldX);

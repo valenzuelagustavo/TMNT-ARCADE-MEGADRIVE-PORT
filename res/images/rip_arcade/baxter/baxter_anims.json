@@ -1,0 +1,118 @@
+{
+ "fly": {
+  "rom_animation": "0x15c80",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 52,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    3
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    3,
+    3
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    3,
+    3
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    3,
+    3
+   ]
+  ]
+ },
+ "drop": {
+  "rom_animation": "0x15cd6",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 52,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    3
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    3
+   ],
+   [
+    0,
+    3
+   ]
+  ]
+ },
+ "hurt": {
+  "rom_animation": "0x15d1e",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 52,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    48
+   ]
+  ]
+ },
+ "defeated": {
+  "rom_animation": "0x15d34",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 52,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    32
+   ],
+   [
+    1,
+    80
+   ]
+  ]
+ }
+}

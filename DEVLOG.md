@@ -1,0 +1,5525 @@
+# Diario de desarrollo — TMNT: The Arcade Game (port para Sega Mega Drive)
+
+**Desarrollo:** Gustavo Valenzuela · **Herramientas:** SGDK (C), Aseprite, VS Code + Genesis Code, emuladores Gens/BlastEm · **Sprites:** ripeos del arcade original por Napalm
+
+> Este diario fue reconstruido retroactivamente el 19/07/2026 a partir del
+> historial de git, las fechas de los assets del repositorio y las notas de
+> las sesiones de trabajo. A partir de acá, la idea es mantenerlo al día
+> agregando una entrada por sesión de trabajo.
+
+---
+
+## Febrero 2025 — Los primeros experimentos
+
+Antes de que existiera el repo, el proyecto arrancó como una serie de
+prototipos sueltos en SGDK. De esta época sobreviven los assets más viejos:
+el logo de TMNT y la pantalla de selección de personaje (retratos en escala
+de grises que se "encienden" al seleccionar, el cursor con forma de
+tortuga, la sheet de caras del HUD), la música de selección convertida a
+VGM desde el arcade, y las primeras pruebas de concepto del nivel 1:
+`bg_test.png` y `firetest.png` — ya desde el principio la idea fue que la
+Escena 1 (el departamento en llamas donde está atrapada April) tuviera el
+fuego animado en primer plano como protagonista.
+
+## Abril–Mayo 2026 — Se retoma: intro y arquitectura de escenas
+
+Después de una pausa larga, el proyecto se retomó con dos frentes:
+
+- **Intro estilo arcade:** el logo de SEGA no podía ser un logo estático —
+  Rocksteady entra corriendo y lo choca (sprites de abril de 2026), con
+  efecto de sonido de golpe y música de intro en VGM.
+- **Máquina de estados de escenas** (`scenes.h`, mayo 2026): cada pantalla
+  del juego es una función `showXxx()` que devuelve el `SceneId` siguiente,
+  y `main.c` es un simple switch que va encadenando escenas. Esta decisión
+  temprana resultó clave: agregar pantallas nuevas después fue siempre
+  trivial.
+
+También de esta época: la música del nivel 1 (`fire_v3.vgm`) y la
+configuración del emulador Gens para probar.
+
+## 25 de junio de 2026 — Nace el repositorio
+
+Primer commit y README. El proyecto se formaliza: estructura estándar de
+SGDK (`src/`, `res/`, `out/`), licencia de proyecto fan no comercial, y
+créditos a Konami, a Stéphane Dallongeville (SGDK) y a la comunidad de
+preservación.
+
+## 26–27 de junio — Selección de personaje y módulo del jugador
+
+- La selección de personaje pasa de ser una maqueta a funcionar de verdad:
+  el sprite de la tortuga elegida se muestra en pantalla (commit del 26/06).
+- **Refactor importante** (27/06): el código del jugador se separa en un
+  módulo propio (`player.c/h`) con máquina de estados para las animaciones
+  (IDLE, WALKING, ATTACKING, JUMPING, HURT, GRABBED). El diseño es
+  multi-instancia desde el día uno — todas las funciones reciben un
+  `Player*` — pensando en el modo de 2 jugadores.
+
+## 30 de junio — Los assets definitivos
+
+Día grande de arte: las cuatro tortugas quedan en spritesheets de grilla
+13×13 tiles (frames de 104×104 px, 18 animaciones cada una: idle, patada,
+combo de 3 golpes, salto, patada en salto, caminatas, especial, hits de
+frente y de espalda, levantarse, agarrado) y el fondo completo del nivel 1
+queda armado: **1376×224 px**, más ancho que cualquier plano que la Mega
+Drive pueda dibujar. Ese ancho forzó una de las técnicas centrales del
+proyecto (ver 15/07).
+
+## 15 de julio — Fuente arcade y streaming del fondo
+
+- **Fuente del arcade** ripeada y adaptada (ASCII 32..126) para el título
+  del nivel: "SCENE 1 — FIRE! WE GOTTA GET APRIL OUT!!" apareciendo letra
+  por letra (efecto typewriter con skip por START). Lección aprendida: la
+  fuente se exporta con `TILESET ... NONE NONE` porque la deduplicación de
+  rescomp rompe el mapeo 1:1 entre caracter ASCII y tile.
+- **Streaming de columnas del fondo:** como el nivel (1376 px) no entra en
+  ningún plano, el tileset completo (~495 tiles únicos) se carga una sola
+  vez a VRAM y el plano BG_B funciona como ventana circular de 64 columnas:
+  a medida que la cámara avanza se dibujan columnas nuevas por el borde
+  derecho pisando las que ya salieron por el izquierdo. Como el beat-em-up
+  nunca retrocede, solo hay que revelar hacia adelante. El tilemap va sin
+  comprimir (`NONE`) para poder indexarlo directo desde ROM.
+
+Además: selección de 1 o 2 jugadores, cámara con dead-zone, XGM2 como
+driver de audio (permite control de volumen — la música del nivel saturaba
+y se bajó al 40%).
+
+## 16–17 de julio — Primeros enemigos
+
+Primer foot soldier (sheet provisional de 7×8 tiles, solo idle y caminata)
+con IA básica de patrulla/persecución/ataque, spawns por trigger de cámara
+y el **flash blanco al recibir golpe**: en vez de parpadear la visibilidad
+(que se notaba poco), el sprite cambia su atributo de paleta a una línea
+PAL3 cargada toda en blanco — cero DMA por golpe. También se fijó el mapa
+de paletas del nivel: PAL0 fondo, PAL1 tortugas (las 4 comparten paleta
+unificada), PAL2 enemigos, PAL3 flash.
+
+## 18 de julio — El fuego, el sheet nuevo del foot soldier y la VRAM
+
+Sesión intensa. Entra el spritesheet definitivo del foot soldier (grilla
+5×5 de 104×104, la misma que las tortugas: idle, walk, kick con salto,
+uppercut, walk_up) y el fuego del primer plano. Tres batallas técnicas:
+
+1. **El fuego por scroll no entraba en VRAM.** El plan original era el
+   truco clásico: dibujar la tira de 8 frames (512 px = ancho exacto del
+   plano circular) y correr el scroll de BG_A de a -64 px para animar sin
+   costo. Pero al medir el asset real: ~400 tiles únicos de fuego + ~495
+   del fondo + ~540 de sprites (2 tortugas + 4 foot soldiers de 104×104)
+   = ~1550 tiles sobre ~1400 disponibles. No entraba ni en modo 1 jugador.
+   **Solución final: animación por streaming de tiles** — un solo frame
+   (64 tiles) vive en VRAM, el tilemap lo repite a lo ancho de la pantalla,
+   y cada 8 frames de juego se pisa con el frame siguiente vía cola DMA
+   (2 KB por paso, nada para el presupuesto de vblank). Bonus: todas las
+   celdas de fuego quedan en fase y el scroll de BG_A queda libre para el
+   HUD. La tira se reorganizó en vertical (`fire_strip.png`, 64×512) para
+   que los 64 tiles de cada frame queden contiguos en ROM.
+2. **El build que "no cambiaba nada":** los fuentes nuevos no estaban donde
+   el makefile los tomaba y el emulador relanzaba la ROM vieja. Y al
+   arreglarlo apareció un bug fantasma: rescomp (Java) lee los `.res` con
+   charset Cp1252, y una "Í" mayúscula en un comentario UTF-8 (byte 0x8D,
+   indefinido en Cp1252) tiraba `Input length = 1`. **Regla desde entonces:
+   comentarios de los `.res` siempre en ASCII.**
+3. **Presupuesto de sprites:** el default de `SPR_init()` (420 tiles) no
+   alcanza para 2 tortugas + 4 foot soldiers grandes → `SPR_initEx(600)`.
+   De acá salió también el tope de diseño: máximo 4 foot soldiers
+   simultáneos en pantalla.
+
+Con el sheet nuevo, la IA se completó: movimiento vertical para alinearse
+en profundidad con el jugador, ataques kick (con lunge de ~30 px) y
+uppercut elegidos al azar, walk_up cuando sube, flip según dirección real.
+
+## 18–19 de julio — De demo técnica a juego jugable
+
+Tanda grande de game feel, en fases:
+
+- **Daño enemigo → tortuga (Fase 1):** hasta acá los enemigos "atacaban"
+  sin colisión. Se implementó hitbox activa solo durante la ventana real
+  del golpe (el lunge del kick, el tramo medio del uppercut), un golpe por
+  swing, y la reacción del jugador: animación correcta según de dónde vino
+  (HIT_1/HIT_2 alternados de frente, HIT_BEHIND por la espalda), knockback
+  de ~20 px, 45 frames de invulnerabilidad con parpadeo, y esquive aéreo
+  (saltando no te pegan).
+- **Agresividad (Fase 2):** los enemigos se encimaban y atacaban sin pausa.
+  Ahora cada uno tiene cooldown personal entre ataques (60-91 frames, con
+  azar para que no sean un metrónomo), hay cupo global de 2 atacantes
+  simultáneos (el resto rodea a distancia en un "anillo de espera" de
+  ~72 px, el circling clásico del género), distancia de frenado de 36 px y
+  separación de a pares para que no se apilen entre ellos.
+- **Targeting en 2P (Fase 3):** el bug de que "ignoran al player 2" venía
+  de elegir al jugador más cercano cada frame — el target oscilaba y en la
+  práctica quedaban clavados en P1. Ahora cada enemigo tiene un target
+  asignado al spawnear (al jugador con menos enemigos encima) y re-evalúa
+  cada 32 frames con histéresis de 48 px.
+- **Hitbox de las tortugas y combos:** pegarle a los enemigos era casi
+  imposible por dos bugs: la ventana de golpe se medía desde el borde del
+  frame (pegaba "arriba" del personaje, no adelante, justo donde los
+  enemigos ya no se paran) y el combo B-B-B solo encadenaba si apretabas B
+  en el frame exacto de fin de animación (ventana de 1/60 s). Solución:
+  hitbox medida desde el centro con 64 px de alcance frontal (más que el
+  rango de ataque enemigo: le pegás antes de que te pegue) y tolerancia
+  simétrica en profundidad; y para el combo, buffer de input durante todo
+  el swing + ventana de enlace de 20 frames. De paso apareció un regalo:
+  la patada en salto no golpeaba (nunca se chequeaba) — ahora sí.
+- **Cámara:** el scroll ahora arranca cuando el personaje pasa apenas la
+  mitad de la pantalla (dead-zone 120), y en 2P la cámara —que la mueve el
+  jugador más adelantado— se topea antes de dejar al rezagado fuera de
+  pantalla; el adelantado choca contra el borde visible en vez de salirse.
+- **Spawner por oleadas:** en vez de un enemigo por trigger, cada punto
+  del nivel manda una oleada: 3 en el primero (2 de frente + 1 por la
+  espalda) y 4 en el resto (2 y 2), con lanes de profundidad variadas para
+  que no entren en fila india. Nacen fuera de pantalla por ambos flancos,
+  ya persiguiendo. Si no hay cupo, quedan pendientes y gotean a medida que
+  el jugador libera lugar. Total del nivel: 23 foot soldiers.
+- **Pantalla de créditos SGDK:** se habilitó la escena reservada, bilingüe
+  ES/EN con la fuente arcade: el juego fue creado con SGDK (obra de
+  Stéphane Dallongeville), gracias a Napalm por el ripeo de los sprites,
+  desarrollo de Gustavo Valenzuela.
+- **Marcos del HUD:** `hud_1p`/`hud_2p` (72×32) en la franja superior de
+  32 px que el fondo deja libre, dibujados en BG_A con prioridad alta (por
+  encima de la acción, estilo arcade) y compartiendo la paleta de las
+  tortugas para no gastar línea. Falta llenarlos: vidas, puntos y barra.
+
+## 19 de julio (tarde) — Recalibración del salto y el especial
+
+Sesión de game feel sobre el control de las tortugas:
+
+- **Salto por fases:** la animación del salto ya no corre sola — se apaga la
+  auto-animación del sprite (`SPR_setAutoAnimation`) y los frames se
+  eligen a mano según la física: frame 0 durante la subida, loop del frame
+  1 al anteúltimo en el ápice y la caída, y el último frame aparece recién
+  ~2 frames antes de tocar el suelo (predicho con la velocidad actual).
+- **Jump kick con dos variantes:** golpe solo = frame 0, vuelo normal;
+  golpe + dirección en X = frame 1 y la tortuga viaja sola con ímpetu a
+  4 px/frame (el doble del control aéreo normal) con la trayectoria
+  comprometida — llega bastante más lejos.
+- **Botón A remapeado al ESPECIAL:** antes disparaba ANIM_KICK (que queda
+  reservada); ahora A y B+C ejecutan el especial, que mata foot soldiers
+  de un solo golpe (aplica el HP completo como daño). Pendiente: cuando
+  exista el sistema de HP, usar el especial debe restar vida al jugador,
+  como en el arcade.
+- **Saltito visual del especial:** el arte del ESPECIAL ya se lee como un
+  salto en el lugar, así que mientras dura la animación el sprite se
+  dibuja `PLAYER_SPECIAL_LIFT` (8 px, constante ajustable en `player.h`)
+  más arriba en pantalla. Es un offset puramente de RENDER: se aplica solo
+  en el `SPR_setPosition` final de `updatePlayer()`, la `p->y` lógica
+  (lane de profundidad, hitbox, Y-sorting) no se toca para nada.
+
+## 19 de julio (noche) — Movilidad en el aire y piso más amplio
+
+Ajuste fino de fidelidad al arcade, a partir de revisar el original:
+
+- **Salto con movimiento en Y:** en el arcade, saltando la tortuga se puede
+  seguir reposicionando también en profundidad (arriba/abajo), no solo en
+  X. Antes acá el salto solo dejaba mover X porque la física del salto
+  usaba directamente `p->y` para simular el arco vertical (crecía/decrecía
+  con `jumpVel`+gravedad), y tocarlo con input hubiera roto esa cuenta.
+  **Refactor:** se separó la altura del salto a un campo nuevo, `jumpZ`
+  (offset puramente VISUAL que se resta al dibujar), dejando `p->y` libre
+  para representar siempre la lane real de profundidad — igual en el aire
+  que caminando. Efecto colateral bueno: el Y-sorting (`SPR_setDepth`) y el
+  alcance del jump kick (`playerAttackHits`) quedaron más simples y más
+  correctos, porque ya no hace falta ningún caso especial para el estado
+  de salto (antes usaban `groundY` como parche).
+- **Piso más ancho:** los límites de la lane (`BOUND_LANE_TOP/BOTTOM`,
+  antes 150/192) se ampliaron 1 tile (8px) en cada extremo → 142/200.
+  Se replicó el mismo ajuste en `ENEMY_LANE_TOP/BOTTOM` (`enemy.h`) para
+  no dejar franjas de la vereda sin cobertura de la IA enemiga.
+
+## 19 de julio (noche, cont.) — Pared diagonal del final del nivel
+
+Comparando contra el arcade original apareció un bug de colisión: al final
+del nivel hay un hueco de escalera/fire escape dibujado en el fondo en
+PERSPECTIVA (diagonal), pero el límite de movimiento era una línea vertical
+recta. Resultado: en las lanes de atrás (más cerca del fondo) el personaje
+podía caminar "sobre" la pared dibujada, quedando visualmente parado en el
+aire encima de la estructura diagonal.
+
+**Solución:** se midió el borde sólido real directamente sobre
+`bg01_completa.png` (script en Python, detectando dónde el color de piso
+deja de ser piso) — dio un punto de referencia en cada extremo de la lane:
+X≈1308 en la lane del fondo (Y=142) y X≈1352 en la lane del frente (Y=200).
+Con esos dos puntos se interpola linealmente (`levelEndWallX` en
+`player.c`, `enemyMaxX` en `enemy.c`) para obtener el tope de X real según
+la profundidad de cada personaje, en vez de un límite fijo. Se aplicó
+tanto al jugador (reemplaza el límite derecho en los clamps de caminar,
+patada en salto y knockback) como a los foot soldiers (persecución,
+lunge del kick y separación de grupo) — nadie puede ya cruzar la pared,
+en ninguna lane.
+
+## 21 de julio de 2026 — Contenido del HUD: barra de vida, vidas y puntaje
+
+Se llenó el marco del HUD con sus tres indicadores, estilo arcade, sin
+tocar el tamaño del marco: todo entra en el `hud_1p.png`/`hud_2p.png`
+original (72x32), en las 2 filas de tiles de interior útil:
+
+- **Distribución compacta (como el arcade):** fila superior = "1UP" (pintado
+  en el arte) + PUNTAJE alineado a la derecha; fila inferior = VIDAS a la
+  izquierda + BARRA a la derecha. Nada pisa el fondo del nivel: todo queda
+  en la franja negra superior. (Un primer intento agrandó el marco a 72x48,
+  pero quedó demasiado alto; se volvió al 72x32 achicando la barra.)
+- **Barra de vida (`hp_bar.png`, 11 frames de 32x8):** frame 0 = 10 barras,
+  frame 10 = 0 barras. El arte original era 32x16; se recortó por script a
+  32x8 (una fila de tiles) aprovechando que los segmentos son columnas
+  uniformes, para que quepa junto al puntaje en las 2 filas del marco.
+  Comparte la paleta de las tortugas (PAL1). Se dibuja como **TILES en BG_A**
+  (prioridad alta, igual que el marco), NO como sprite: no gasta presupuesto
+  de `SPR_initEx` ni pelea con el layering sprite/plano. Un frame (4x1 = 4
+  tiles) vive en VRAM por jugador y, al recibir un golpe, se pisa con el
+  frame siguiente vía DMA — la misma técnica de streaming que el fuego. En
+  `.res` va `NONE NONE` para indexar cada frame directo desde ROM
+  (`frame N -> tile N*4`).
+- **Vida / vidas / puntaje en el jugador:** `Player` ganó `health` (0..10,
+  arranca lleno), `lives` (arranca en 3) y `score`. Cada golpe de un foot
+  soldier resta una barra (`damagePlayer`); al vaciarse se pierde una vida y
+  la barra se recarga. Matar un foot soldier suma 1 al puntaje del jugador
+  que lo remató (se detecta la transición a `ENEMY_STATE_DEAD` en el bucle
+  de colisiones de `scenes.c`).
+- **Vidas y puntaje como TEXTO** (fuente por defecto, `VDP_drawText`) sobre
+  BG_A. Se dibujan en **PAL3** aprovechando que la paleta "flash" es blanco
+  puro en todos sus índices → texto blanco sin gastar una línea propia. El
+  HUD cachea lo último dibujado y solo reescribe VRAM cuando algo cambia.
+- **Knockout al perder una vida:** cuando se agota la barra, la tortuga entra
+  en `STATE_KO` y muestra el último frame de `ANIM_HIT_BEHIND_2` (la pose
+  tirada) durante `PLAYER_KO_FRAMES` (~1.2s) antes de revivir. Al revivir se
+  recarga la barra y arranca la invulnerabilidad de respawn.
+- **Parpadeo sólo al revivir:** se separó la invulnerabilidad "lógica"
+  (`invincible`, sin efecto visual) del parpadeo (`blinkTimer`). Un golpe
+  normal ya NO hace parpadear al sprite (queda visible durante sus i-frames);
+  el parpadeo clásico quedó reservado para el respawn tras perder una vida.
+- **Game over:** al llegar a 0 vidas se muestra la pose de knockeado y recién
+  ahí se corta el nivel (`isPlayerGameOver` devuelve el flag `gameOver`, que
+  se activa al final del KO).
+
+## 21 de julio (cont.) — Ajustes del KO, escena de Game Over y bug de scroll
+
+Tres correcciones tras probar el HUD y la muerte:
+
+- **Frame exacto del KO:** la pose de tortuga tirada es el frame 11 (la "12a")
+  de `ANIM_HIT_BEHIND_2`. Antes se reproducía la animación entera (loop off) y,
+  como los 12 frames a FAST 7 tardan ~84 frames pero el KO dura 70, la tortuga
+  revivía ANTES de llegar a la pose. Ahora se salta DIRECTO al frame 11 con la
+  auto-animación apagada (`SPR_setAutoAnimation(FALSE)` + `SPR_setAnimAndFrame`)
+  y se congela ahí; al revivir se reactiva la auto-animación.
+- **Escena de Game Over:** nueva `SCENE_GAME_OVER` (`showGameOver` en
+  `scenes.c`, caso en `main.c`). Muestra "GAME OVER" en blanco sobre negro
+  (fuente por defecto, blanco puesto en el índice 15 de PAL0), espera ~4s o
+  START, y reinicia desde el logo de SEGA. El nivel ahora sale a esta escena
+  en vez de ir directo a SEGA.
+- **Bug de scroll heredado:** al reiniciar tras un game over, el logo TMNT del
+  menú aparecía corrido a la derecha. Causa: `clearScene()` limpiaba los planos
+  pero NO reseteaba el scroll, y el nivel deja BG_B en `-cameraX`. Se agregó el
+  reset de scroll H/V de ambos planos en `clearScene()`.
+
+## 22 de julio — Voz de arranque, globo de diálogo y puertas que escupen enemigos
+
+Sesión larga con tres frentes: darle voz al inicio del nivel, y convertir las
+puertas del fondo en puntos de spawn.
+
+**Voice over + globo "Attack!!" al arrancar el nivel.**
+
+- El grito va como sample **PCM del driver XGM2**: recurso `WAV attack_vo` en
+  `audio.res` (rescomp lo resamplea a 13.3 kHz y lo alinea a 256 bytes), disparado
+  con `XGM2_playPCMEx` en el canal PCM 2 con prioridad 15 — así suena por encima
+  de la música del nivel (canal 1) sin que ésta lo pise.
+- **Lección a los golpes:** al principio no se escuchaba nada. No era el canal ni
+  el código: el WAV venía grabado bajísimo (pico al 22%, RMS ~4.5% de la escala).
+  En el DAC de 8 bits y con la música arriba, un sample flojo es lisa y llanamente
+  inaudible. Se normalizó con compresión + makeup a ~24% RMS y apareció. **Regla
+  nueva:** preparar los WAV (normalizar/comprimir) antes de meterlos, y verificar
+  la AMPLITUD, no sólo el formato.
+- El **globo de diálogo** (`attack_bubble`, 64x32) comparte la paleta de las
+  tortugas (PAL1): el PNG ya venía indexado sobre ella, así que se dibuja con
+  `TILE_ATTR(PAL1,...)` sin gastar una línea de paleta (mismo truco que el HUD y
+  la barra de vida). Va en posición FIJA de pantalla, independiente del jugador y
+  la cámara, con ciclo aparecer → fijo → parpadeo → desaparecer, todo por tiempo.
+- Se dispara TODO apenas arranca el nivel (sin esperar). De paso: el jugador ahora
+  nace a 5 tiles del borde izquierdo y el primer foot soldier ya queda spawneado y
+  visible pegado al borde derecho, entrando hacia el player.
+
+**Sheet ampliado del foot soldier + muerte con explosión.**
+
+- El spritesheet pasó de 5 a **8 animaciones** (grilla 5x8, frames 104x104):
+  además de idle/walk/patada/uppercut/walk-up, ahora hay **explosión** (5),
+  **golpe de frente / directo** (6) y **rotura de puerta** (7). rescomp detecta
+  las filas solo: no hubo que tocar `enemies.res` (el grid ya era `13 13`).
+- **Muerte con explosión:** al morir, el foot soldier reproduce `ANIM_EXPLODE`
+  (una vez, sin loop) en vez de quedarse en idle; se saltea el flash blanco en el
+  golpe fatal para que se vean los colores de la explosión. Tacha un ítem viejo
+  del backlog.
+- El **directo** se sumó a la rotación de ataques: al atacar, el enemigo elige al
+  azar entre uppercut, patada con salto y directo (misma duración/hitbox que el
+  uppercut).
+
+**Puertas como spawn points.**
+
+- `door_lvl_1` (40x80) se dibuja sobre cada uno de los 3 huecos de puerta abierta
+  del fondo (centros de mundo **429, 718, 846**, medidos sobre `bg01_completa.png`;
+  los otros dos huecos, más anchos, son los ascensores). Comparte la paleta del
+  **FONDO** (PAL0) reindexada — mismo truco de siempre, cero líneas de paleta.
+- **Trigger por cercanía:** cuando el player pasa cerca, la puerta queda "armada"
+  (aunque después se aleje); en cuanto hay cupo de activos (respeta
+  `MAX_ACTIVE_ENEMIES`), se remueve el sprite de la puerta y aparece un foot
+  soldier que la ROMPE con `ANIM_BREAK_DOOR` arrancando desde el 2do frame (el 1ro
+  es la puerta cerrada, que ya mostraba el sprite). Al terminar la animación pasa a
+  ser un enemigo normal. Cada puerta dispara una sola vez.
+- Nuevo estado `ENEMY_STATE_SPAWNING`: sin IA ni colisión mientras rompe la puerta.
+- **VRAM:** los sprites de puerta se crean/sueltan según visibilidad (no gastar
+  tiles con puertas fuera de pantalla). Peor caso en 2 jugadores medido en ~544 de
+  600 tiles de sprite: entra sin tocar el presupuesto de `SPR_initEx`.
+
+## Estado al 22/07/2026 y próximos pasos
+
+**Jugable hoy:** intro SEGA → créditos SGDK → selección de jugadores y de
+tortuga → título de la Escena 1 → nivel 1 completo con scroll, fuego
+animado, voice over + globo de diálogo al arrancar, oleadas de foot soldiers
+con IA de grupo (que además ahora entran rompiendo las puertas del nivel y
+explotan al morir), daño bidireccional, combos, HUD con vida/vidas/puntaje y
+modo 2 jugadores cooperativo.
+
+**Backlog:** alcance y poder de ataque por tortuga · el ESPECIAL debería
+restar vida al usarlo (como en el arcade) · animación de muerte de la
+tortuga · agarre (`STATE_GRABBED`) · afinar a ojo en emulador la posición del
+globo y el calce del frame de rotura de puerta con el hueco · PAL3 va a
+reasignarse (el flash de golpe y también el texto del HUD deberán mudarse o
+reemplazarse).
+
+**Reglas de la casa aprendidas a los golpes:**
+
+- Comentarios de `.res` en ASCII puro (Cp1252 en rescomp).
+- Medir tiles únicos ANTES de elegir técnica gráfica: la VRAM (~1400
+  tiles) se agota entre fondo, efectos y sprites grandes mucho antes de lo
+  que parece.
+- La fuente arcade solo cubre ASCII: textos de pantalla sin acentos.
+- Tilemaps que se indexan desde ROM: compresión `NONE`; tiles que se
+  streamean: además sin dedup (`NONE NONE`).
+
+## 26 de julio — Scroll del fuego, la bola de hierro y ajustes del robot
+
+Sesión de pulido sobre el nivel 1: hacer que el fuego por fin scrollee, un
+obstáculo nuevo (la esfera de metal que baja por la escalera) y dos arreglos al
+robot del látigo. (Entre medio de esta entrada y la anterior el proyecto ya
+sumó el **robot del látigo** como mini-jefe del final —máquina de estados propia
+con patrulla, láser a distancia y agarre con electrocución— y la **cutscene
+final** `SCENE_ENDING`; quedan mencionados acá al pasar, su desarrollo no está
+documentado en detalle en este diario.)
+
+**El fuego ahora scrollea con el mundo (parallax por tile).**
+
+- Hasta acá el fuego estaba clavado a la pantalla: `BG_A` tenía el scroll H fijo
+  en 0. En el arcade el fuego es parte del mundo y se desplaza al avanzar. Pero
+  `BG_A` también lleva el HUD (franja superior), así que no se puede scrollear el
+  plano entero sin arrastrar el HUD.
+- **Solución:** scroll horizontal **por tile** (`VDP_setScrollingMode(HSCROLL_TILE,
+  VSCROLL_PLANE)`). Las filas del HUD (0-3) quedan en scroll 0 y las 8 filas de la
+  banda del fuego se desplazan solas. Como el modo de scroll H es **global a los
+  dos planos**, `bgUpdate()` ahora también alimenta la tabla completa de `BG_B`
+  (28 filas al mismo `-cameraX`) en vez de un solo `VDP_setHorizontalScroll`.
+- La celda del fuego (64px) se repite en todo el plano circular (512px = 8×64),
+  así que el scroll envuelve sin costura. Parallax tuneable con `FIRE_SCROLL_NUM/
+  DEN` (1/2 = deriva suave, 1/1 = anclado al mundo). `clearScene()` vuelve a
+  `HSCROLL_PLANE` para no romper el scroll de las otras escenas.
+
+**Bola de hierro: obstáculo que baja rebotando por la escalera.**
+
+- Sprite nuevo `iron_ball` (32×32, 2 frames girando) que aparece cada ~6s en lo
+  alto de la escalera del nivel y baja rebotando en diagonal hasta salir por
+  abajo. Si toca a una tortuga le resta 1 barra (vía `damagePlayer`, con sus
+  i-frames → un solo golpe por pasada); si toca a un foot soldier, lo aplasta.
+- **Coordenadas** como el resto del motor: `x` de mundo (anclada al mundo,
+  scrollea con la cámara), `y` = línea de contacto (misma escala que la lane/
+  pies) que desciende, y `z` = altura del rebote (offset visual sobre un
+  "escalón" en z=0, mismo concepto que el `jumpZ` del jugador). Colisión por
+  profundidad (`|feetY - y|`) + X, ignorando `z`. Profundidad del Y-sorting = `y`.
+- **La paleta fue el detalle fino.** El PNG venía indexado en grises genéricos
+  (índices 11-15), pero en la paleta REAL de las tortugas (PAL1) esos slots son
+  lavanda/rojo/magenta → la bola habría salido de colores. PAL1 sí tiene grises,
+  pero en los índices 1/4/10/13. Se re-indexó el PNG a esos slots por cercanía de
+  brillo (quedan 4 tonos en vez de 5) y se le puso la paleta de las tortugas.
+- **Primera versión spawneaba en X random**; comparando contra el GIF del arcade
+  se corrigió: la bola SIEMPRE baja por la escalera. Se midió sobre
+  `bg01_completa.png` que la escalera ocupa mundo X ≈ 508-620, y trackeando la
+  esfera en el GIF cuadro a cuadro se confirmó que nace arriba y rueda en
+  **diagonal a la derecha**. Ahora spawnea en X de mundo fija (`IRON_BALL_STAIRS_X`),
+  con deriva diagonal (`IRON_BALL_ROLL`) y sólo cuando el alto de la escalera está
+  en pantalla. Cadencia por `IRON_BALL_PERIOD`.
+- Toda la lógica vive en `scenes.c` (funciones `ironBall*` estáticas, misma casa
+  que el fuego y el HUD). `SPR_initEx` subió a 620 por los 16 tiles de la bola.
+
+**Robot del látigo: frame de electrocución por distancia + más velocidad.**
+
+- **Bug del frame congelado:** al atrapar a la tortuga, el látigo electrificado no
+  quedaba a la longitud correcta. El cálculo escalaba con la cantidad de frames
+  del *throw* pero lo aplicaba a la anim de *electro* (otra cantidad de frames →
+  índice fuera de rango) y medía la distancia con el borde del sprite en vez del
+  centro. Se reemplazó por un helper `robotElectroFrame()` que usa el `throwFrame`
+  con el que **realmente enganchó** (= la distancia exacta robot→player en ese
+  instante) escalado al `numFrame` REAL de la anim de electro, y se recalcula en
+  cada alternancia A↔B por si difieren.
+- **Más velocidad:** movimiento `ROBOT_SPEED` 2→3 (patrulla + alineado en Y);
+  animaciones auto (aparición, giro, caminata, windup, láser) bajando el `time`
+  del sprite `robot_whip` de 8 a 6; látigo (lanzar/recoger, a mano)
+  `ROBOT_THROW_TICKS` 5→3; y `ROBOT_LASER_FIRE_DELAY` 12→8 para que el rayo salga
+  antes y calce dentro de la anim ya acelerada.
+
+**Regla nueva de la casa:** un sprite que "comparte la paleta de X" (PAL1/PAL2/…)
+tiene que estar indexado sobre los índices REALES de esa paleta, no sobre una
+paleta de grises cualquiera. Antes de dibujarlo con `TILE_ATTR(PALx,...)` hay que
+verificar los slots contra la paleta destino — no alcanza con que "sean grises".
+## 31 de julio de 2026 - Phase A: foot soldier morado rediseñado (64x80), hojas de tortuga nuevas y sistema de agarre
+
+- **Foot soldier morado rediseñado:** nueva hoja `foot_soldier_16colors.png` de
+  448x1280 (7x16 celdas de 64x80). Nueva fila por animación, documentada en el
+  `.res`: 0 idle (1f), 1 caminar (5f), 2 patada (4f), 3 uppercut (2f), 4
+  caminar de frente (4f), 5 explosión (6f), 6 golpe frontal (2f), 7 romper
+  puerta (4f), 8-10 golpe recibido 1-3 (1f cada una), 11 giro (2f, flip-aware),
+  12 guardia (3f), 13 stance / postura de espera (3f), 14 GRAB (celdas
+  transparentes, hay que animarla), 15 voltereta (7f). La fila 12 de la hoja
+  vieja (shuriken) quedó descartada: el naranja sigue usando su hoja 104x104.
+- **Hojas de tortuga nuevas (Leo/Mike):** 1248x2184 = 12x21 celdas (Raph/Don
+  quedan con la hoja vieja 12x19 "corrida": se decidió NO compensarles offset
+  por personaje). El enum `PlayerAnim` se reordenó para el layout nuevo:
+  `IDLE2` (1) entra después de ~5s parado (`PLAYER_IDLE_ANIM_DELAY`), se
+  reproduce una vez y vuelve a IDLE; `ANIM_HELD` (18) ahora tiene 4 frames
+  (0-2 = loop del agarre, 3 = frame de recibir golpe mientras lo sostienen) y
+  `ANIM_KO` (20) 4 frames. Para no romper las hojas viejas de Raph/Don,
+  `setHeldFrame()` ajusta el frame al `numFrame` real de la anim.
+- **Geometría por tipo de enemigo:** el `Enemy` ahora carga su ancho, alto y
+  offset de pies en runtime (`w`/`h`/`footOffset`, morado 64/80/80, naranja
+  104/104/96) en `initEnemySpawn()`. Todas las referencias viejas a
+  `ENEMY_SPRITE_W` / `ENEMY_FOOT_OFFSET` (centros, X máx, Y de sprite,
+  shurikens, hitbox) pasaron a `e->w` / `e->footOffset`, y el clamp de mundo
+  izquierdo a `-(s16)e->w`.
+- **Estados nuevos:** `ENEMY_STATE_TURN` (el giro de 16 ticks al cambiar de
+  dirección mientras persigue, anim 11) y `ENEMY_STATE_GRAB` (agarra a la
+  tortuga por la espalda). En idle el morado alterna IDLE/stance
+  (`ENEMY_STANCE_SWITCH`) y si ya hay atacantes activos se pone en guardia
+  (anim 12). Las oleadas que entran "por la espalda" spawnean con voltereta
+  (anim 15, `initEnemySomersaultSpawn`, 56 ticks) en vez de caminando; las de
+  puertas/ascensor no.
+- **Sistema de agarre:** `playerFootGrab()` (agarre a mano del morado) y
+  `playerWhipGrab()` (eléctrico del robot) comparten la liberación
+  `playerReleaseGrab()` (idle + invencibilidad de hurt). El agarrado queda en
+  `STATE_GRABBED` con loop manual de frames (0-1-2) y el morado se pega a su
+  espalda con `ENEMY_GRAB_BACK_OFFSET`. Se rompe si la tortuga golpea el
+  mashing, si golpean al soldado, o por timeout de `ENEMY_GRAB_MAX_TIME` (240).
+  Decisiones de diseño: **el agarrado SÍ puede recibir daño** (el jugador 2 lo
+  libera pegándole al soldado) pero el **doble agarre está bloqueado**
+  (`playerIsGrabbed`), y Raph/Don solo reciben daño, nunca se les muestra el
+  loop de agarre.
+- **Build verde:** `make` completo con la hoja 8x10 del morado (0 warnings de
+  enemigos, solo el warning benigno de `lto-wrapper`). `out/rom.bin` generado y
+  checksumeado (786432 bytes).
+
+**Siguiente paso (Phase B):** portar el comportamiento fiel del arcade desde
+`arcade_reverse_eng/` y pasar el HUD de P1/P2 a spritesheets (4 anims de 1
+frame, índice = personaje elegido).
+
+## 31 de julio de 2026 - Phase B (1/2): HUD de P1/P2 como spritesheet (un frame por tortuga)
+
+- **HUD a sprites:** se reemplazó el HUD dibujado como imagen de fondo por
+  sprites de 72x32 por jugador. `hud_1p.png`/`hud_2p.png` = 72x128 (4 frames
+  de 72x32 apilados), reordenados a **orden de personaje** (0=Leo, 1=Mike,
+  2=Don, 3=Raph) con permutación [0,3,2,1] para que `SPR_setAnim(sprite,
+  personajeSeleccionado)` funcione directo. En `level1.res`:
+  `SPRITE hud_1p "/images/hud/hud_1p.png" 9 4 NONE 0` (9x4 tiles = 72x32 px,
+  `NONE NONE` para que rescomp no reordene ni comprima — indexing directo).
+  Paleta = PAL1 (la de las tortugas, verificada idéntica), prioridad alta.
+- **scenes.c:** `#define HUD_TILE_W 9`, P1 en X=0 y P2 en
+  `SCREEN_PIXEL_WIDTH - (HUD_TILE_W * 8)` = 248. `hudInit()` agrega los
+  sprites con `SPR_addSprite` en Y=0 y el `SPR_setAnim` según
+  `personajeSeleccionado`/`personaje2Seleccionado` (P2 solo si
+  `cantidadJugadores == 2`). El VRAM de tiles libres (`hudVramFree`) ahora
+  arranca justo después de los tiles del fuego (antes lo consumía el HUD de
+  fondo); la base de tiles de P2 es `40 - HUD_TILE_W`. Se quitaron las
+  referencias al HUD viejo por imagen.
+- **main.c:** `SPR_initEx(620)` → `SPR_initEx(720)` (los 2 HUD suman 70 tiles
+  al presupuesto de sprites; el viejo 620 no alcanzaba).
+- **Build verde:** `hud_1p`/`hud_2p` rescompilan en 4 anims x 1 frame x 3
+  VDP sprites / 35 tiles c/u (4736 B raw) y las paletas deduplican a
+  `hud_1p_palette`. `out/rom.bin` = 786432 bytes. Commits: `a00c395`.
+
+## 31 de julio de 2026 - Phase B (2/2): combos de 2-3 golpes del foot soldier morado (fiel al arcade)
+
+- **Combos (fiel al arcade ATTACK S0/S1/S2):** el foot soldier morado ya no
+  pega un solo golpe: al atacar entra a `ENEMY_STATE_ATTACK` con un COMBO de
+  pasos (`comboLen`/`comboStep` nuevos en `Enemy`), cada uno con su propia
+  animación, duración, alcance y ventana de hitbox (`ComboStep` + tablas
+  `purpleComboPunch/Kick/Front` en `enemy.c`). Combos:
+  - `purpleComboPunch` (arcade S0, elegido pegado): directo → directo →
+    uppercut (3 golpes).
+  - `purpleComboKick` (arcade S1/S2, elegido a media distancia): directo →
+    patada con salto (lunge de 16 ticks, 3px/frame).
+  - `purpleComboFront` (variante corta): doble directo.
+  Al expirar el timer de un paso avanza al siguiente reseteando `attackHit`
+  (cada golpe conecta UNA vez), y al terminar el combo vuelve a CHASE con el
+  cooldown de siempre. El timer del estado es el del paso actual; los
+  i-frames del jugador (45) hacen que una cadena completa rara vez conecte
+  entera — como el knockback del arcade, el golpe 1 suele sacarte del
+  alcance de los siguientes. El naranja no usa combos (`comboLen` = 0 → el
+  camino simple de siempre queda intacto).
+- **Fix del clamp de la pared diagonal (bug latente de Phase A):** todas las
+  llamadas `enemyMaxX()` pasaban el valor `e->y` (o `gy`/`list[i].y`) donde la
+  función espera un `const Enemy*` — el compilador avisaba
+  `-Wint-conversion` y el bound del clamp se computaba leyendo basura de una
+  dirección baja de ROM. Resultado: la pared diagonal del final (fire escape)
+  NO limitaba a los enemigos, que podían caminar a través de ella. Se corrigió
+  en las 8 llamadas (`enemyMaxX(e)`, `enemyMaxX(&list[i])`) y en el agarre se
+  reordenó para setear `e->y = gy` antes de calcular el bound. Los warnings
+  de `enemy.c` desaparecieron (quedan solo los `-Wchar-subscripts` de
+  `scenes.c`).
+- **Build verde:** `make` completo, `out/rom.bin` = 786432 bytes. Commit:
+  `dda832c`.
+
+## 31 de julio de 2026 - Fix del foot soldier naranja: no se retira del nivel y el shuriken nace más cerca
+
+- **Bug reportado:** el kiter naranja siempre se alejaba del jugador para
+  tirar shurikens → podía retirarse hasta X negativa, fuera del nivel e
+  inalcanzable (el jugador no pasa del borde izquierdo de la cámara:
+  `boundLeft = cameraX`), y por tanto imposible de matar.
+- **Fix (retirada):** nueva cota `enemyMinX(e)` en `enemy.c` (gemela de
+  `enemyMaxX`): durante `ENEMY_STATE_SPAWNING` devuelve `-w` (las volteretas
+  de entrada siguen pudiendo nacer desde fuera de pantalla); para el naranja
+  devuelve `e->cameraOffsetX` (el borde visible de la cámara, setteado cada
+  frame por `setEnemyCamera` antes de `updateEnemy`); el morado conserva `-w`
+  (nace por la espalda con la voltereta). Se aplicó en TODAS las llamadas de
+  clamp X (7 en `updateEnemy` + 2 en `separateEnemies`). Además, en CHASE la
+  retirada por `dist < ORANGE_KITE_MIN` ahora se bloquea si `e->x` ya está
+  pegado al borde (`e->x > e->cameraOffsetX`): en vez de caminar en el lugar
+  contra el clamp, el naranja se queda quieto y el jugador puede cerrar
+  distancia. Como el clamp sigue a la cámara, si el jugador avanza a la
+  izquierda el naranja continúa retrocediendo sin salir de pantalla.
+- **Fix (spawn del shuriken):** antes nacía a `centro + dir * (w/2)` (52px
+  para el frame 104px, pegado a la punta del frame, lejos del cuerpo). Ahora
+  `ORANGE_SHURIKEN_NEAR_OFFSET = 16` (2 tiles de 8px) → nace a 36px del
+  centro, cerca de la mano que lo lanza.
+- **Build verde:** `make` completo, `out/rom.bin` = 786432 bytes (sin
+  warnings nuevos).
+
+## 31 de julio de 2026 - Rediseño del naranja (sin kiting) + el ataque del jugador rompe shurikens
+
+- **Comportamiento nuevo (reemplaza al kite):** el naranja YA NO se aleja del
+  jugador. En CHASE solo se acerca caminando si el jugador está FUERA del
+  rango del shuriken (`ORANGE_SHURIKEN_RANGE_MAX = 180`); dentro del rango se
+  queda quieto lanzando shurikens. Si el jugador se acerca (≤ `ORANGE_KICK_RANGE`
+  = 56) responde con ataques MELEE: a corta distancia alterna patada y directo
+  (usa `ORANGE_ANIM_PUNCH_FRONT`, que hoy no se veía) y más lejos la patada con
+  salto (que se desplaza 48px y alcanza). Se eliminaron `ORANGE_KITE_MIN/MAX` y
+  el bloque de retirada. El clamp `enemyMinX` (borde de cámara) queda solo como
+  red de seguridad.
+- **El ataque del jugador rompe los shurikens:** nueva `shurikenBreakByPlayerAttack(Player*)`
+  en `enemy.c`: usa la MISMA geometría del golpe contra enemigos
+  (`playerAttackHits`: centro de la tortuga + alcance frontal + tolerancia de
+  lane de 20px) contra el centro de cada shuriken activo → el proyectil
+  desaparece sin dañar al jugador. Se llama en `scenes.c` por cada jugador
+  ANTES de `shurikenCheckHitPlayer` (un shuriken roto este frame ya no pega),
+  con SFX `hit_turtles`. Funciona también con el especial y la patada en salto.
+- **Build verde:** `make` completo, `out/rom.bin` = 786432 bytes (solo los
+  warnings conocidos de `scenes.c`). Commit: `184f18b`.
+
+**Siguiente paso (Phase B, resto):** con los combos hechos, evaluar con la
+captura arcade (`arcade_reverse_eng/footsoldier_capture.txt`) si el morado
+debe también tirar shurikens (`PROJ S0`, DMG=32) — hoy solo lo hace el
+naranja — y el ritmo de estados del arcade (ciclo por timer de 24 frames).
+
+## 31 de julio de 2026 - Sin retroceso al golpear + agarre revisado (indices [14]/[18])
+
+- **Se eliminó el "retroceso" en X al golpear:** `ENEMY_STATE_HURT` ya no hace
+  `e->x += (e->dir * -1) * 3` — el enemigo queda CLAVADO en el lugar mientras
+  muestra la anim de daño. También se quitó el empuje de la muerte
+  (`ENEMY_DEATH_KNOCK_FRAMES`/`ENEMY_DEATH_KNOCK_SPEED` y el bloque que
+  desplazaba en X durante los primeros 10 frames del `ENEMY_STATE_DEAD`): el
+  soldier muere EN EL LUGAR, igual que se golpea. Así el player puede encadenar
+  golpes sin arrastrar al enemigo fuera del alcance.
+- **Agarre por la espalda revisado:** se confirmó que el código ya muestra
+  exactamente lo pedido — el soldier usa la anim **índice [14]** (`ENEMY_ANIM_GRAB`,
+  seteada con `enemyRestartAnim` al entrar en `ENEMY_STATE_GRAB`) y la tortuga la
+  anim **índice [18]** (`ANIM_HELD`) con los frames 0→1→2 mientras está agarrada
+  (loop manual de `updatePlayer`) y el **frame 3** durante los
+  `PLAYER_HELD_HIT_FRAMES = 8` ticks en que le pegan (lo dispara `damagePlayer`).
+  Solo se actualizaron comentarios que decían "frame VACIO" (el usuario redibujó
+  la pose de la fila 14 en `foot_soldier_16colors.png`, que ahora SÍ se ve).
+- **Nota de build:** rescomp siempre se re-ejecuta (el `.rs` intermedio se
+  borra solo al terminar `make`), así que una modificación a cualquier PNG de
+  una sheet se refleja en el ROM sin pasos extra.
+- **Build verde:** `make` completo, `out/rom.bin` = 786432 bytes (solo los
+  warnings conocidos de `scenes.c`).
+
+## 31 de julio de 2026 - BUG REAL: la fila 14 vacía rompía los indices [14] y [15]
+
+- **Síntoma:** al agarrar, el foot soldier (en vez de quedar en la pose de
+  agarre) "ejecutaba toda la animación [15]" (la voltereta), y en la entrada
+  con voltereta el sprite mostraba BASURA.
+- **Causa raíz (confirmada leyendo el código fuente de rescomp):** la fila 14
+  (grab) del morado estaba 100% transparente. `rescomp` ELIMINA las filas de
+  animación totalmente transparentes (`Sprite.java`, `if (!animation.isEmpty())`)
+  y ademas RECORTA los frames transparentes del final de cada fila
+  (`SpriteAnimation.java`, `numFrame = f + 1`). Con la fila 14 vacía el índice
+  14 quedaba apuntando a la VOLTERETA (fila 15) y el índice 15 quedaba FUERA
+  DE RANGO (tabla de 15 animaciones) → puntero basura → arte corrupto.
+- **Fix:** un punto placeholder de 4px en la celda 0 de la fila 14. Verificado
+  en el ROM: `numAnimation` = 16 (0x0010) y la tabla de punteros de animación
+  tiene 16 entradas contiguas → el índice 14 vuelve a ser el grab y el 15 la
+  voltereta. Ambos bugs desaparecen.
+- **Pendiente (arte):** dibujar la pose real de agarre en la fila 14. Basta con
+  ponerla en la celda 0 (si solo hay arte en la celda 0, `numFrame` = 1 y el
+  soldier la mantiene clavada todo el agarre; si se ponen celdas vacías delante
+  del arte, esas se reproducen primero por `frameDuration`).
+- **Auditoría:** se verificaron las otras sheets (naranja, Leo/Mike/Raph/Don,
+  robot) — ninguna tiene filas vacías. Se agregó la regla a AGENTS.md.
+- **Build verde:** `make` completo, `out/rom.bin` = 786432 bytes.
+
+## 31 de julio de 2026 - Golpe de las tortugas: menos "trabado" (frame time de 7-10 a 5)
+
+- **Diagnóstico del golpe lento:** NO era el sistema de "esperar el botón para
+  encadenar" — el press de B ya se bufferea durante todo el swing y encadena al
+  instante al terminar la anim (`player.c` STATE_ATTACKING). El problema era la
+  DURACIÓN de cada swing: las filas de ataque tienen 4-10 frames (A1/A2/A3) y
+  corrían a 7-10 ticks/frame. Combo total medido: Leo 2.33s (FAST 10),
+  Mike/Raph 2.22s, Don 2.57s — el arcade hace el combo de 3 en ~0.8-1.0s.
+  Además `SPR_isAnimationDone` exige la última tick del último frame para
+  considerar el swing terminado: no hay cancel.
+- **Fix (solo res):** `chars.res` pasa las 4 sheets a `FAST 5` (Leo estaba en
+  FAST 10 por un cambio sin commit, el resto en 7). Combo total resultante:
+  Leo 1.17s, Mike/Raph 0.95s, Don 1.10s. Walk sigue OK (8 frames x 5 = 0.67s
+  el ciclo); salto y agarre son manuales, no se ven afectados.
+- **Palancas que quedaron afuera (decisión):** recortar frames de ataque en las
+  sheets (arte, lo más fiel al arcade) y/o encadenado sin esperar la última
+  tick + `COMBO_LINK_WINDOW` menor. Si todavía se siente lento, son los pasos
+  siguientes.
+- **Build verde:** `make` completo, `out/rom.bin` = 786432 bytes (solo los
+  warnings conocidos).
+
+## 1 de agosto de 2026 - Nivel 2: pasillo en llamas, 2da parte (sala cerrada)
+
+- **Cadena de niveles nueva:** la victoria del nivel 1 ya no va a la cutscene
+  de Shredder: `showLevel1` (outro: cruzar la puerta + fade) ahora devuelve
+  `SCENE_LEVEL2`. El nivel 2 completo termina devolviendo `SCENE_ENDING`
+  (Shredder se lleva a April) y de ahí el logo de SEGA, como antes.
+- **Escena nueva** (`showLevel2()` en `scenes.c`): el fondo `bg_test.png`
+  (440x192, 55x24 tiles, 467 tiles únicos) se dibuja COMPLETO una sola vez
+  (`bgInit2`) y solo se scrollea (`bgUpdate2`) — a diferencia del nivel 1, sus
+  55 columnas entran en el plano circular de 64, así que no hace falta
+  streaming. Cámara BIDIRECCIONAL (la sala se recorre de ida y vuelta,
+  topeada en 0..120): se agregó la rama de scroll a la izquierda que el nivel 1
+  no tenía (beat-em-up clásico de un solo sentido).
+- **Humo del techo** (`smoke_lvl1.png`, tira vertical 64x512 = 8 frames de
+  64x64): mismo streaming que el fuego (`smokeInit`/`smokeUpdate`), banda de
+  64px justo debajo del HUD (filas 4-11), parallax 1/2 y comparte PAL1
+  (tortugas). A pedido: PRIORIDAD BAJA (tile attr priority FALSE) → el humo
+  queda DETRÁS de los sprites; el fuego del suelo sigue en primer plano.
+  VRAM de usuario: fondo → humo (64) → fuego (64) → barra HUD.
+- **Oleadas:** fase 0 = 2 morados entrando de frente (lanes 160/186) con la
+  cámara bloqueada en 0 (no se sale de la primera pantalla). Al caer →
+  desbloqueo. Fase 1 = sala libre; al llegar a cameraX=120 → cámara bloqueada
+  y oleada B: 2 naranjas (PAL3) de frente (lanes 158/186) + 1 morado que entra
+  por la espalda con voltereta (`initEnemySomersaultSpawn`). Al caer →
+  victoria → `SCENE_ENDING`. Game over → `SCENE_GAME_OVER`.
+- **Recursos:** `level2.res` nuevo (IMAGE `bg_test` NONE + TILESET
+  `smoke_tiles` NONE NONE); el makefile lo toma solo (glob de `res/*.res`).
+- **Build verde:** `make` completo, `out/rom.bin` = 786432 bytes (solo los
+  warnings conocidos).
+
+## 2 de agosto de 2026 - Cutscene de victoria del nivel 2: Shredder rapta a April
+
+- **Disparo de la cutscene:** al morir Rocksteady (`ROCKSTEADY_GONE`, la anim
+  [4] libera el sprite solo) la variable `cutScene` pasa a 1. Las tortugas vivas
+  dejan de leer input y se congelan en el frame de "caminar hacia arriba"
+  (`playerCutsceneWatch()`, nueva en `player.c`: auto-anim OFF + `ANIM_WALK_BACK`
+  frame 1); las caídas (game over) se quedan tiradas como estaban. El chequeo de
+  game over se bloquea durante la cutscene (`cutScene == 0`) para que un jugador
+  caído antes de matar al jefe no la interrumpa.
+- **Máquina de estados** (4d en `showLevel2`, ~250 líneas): 1 = Shredder
+  aparece en la puerta de la cápsula (sprite `shredder_lvl1`, 72x80, paleta
+  PROPIA cargada en PAL3 con PAL3[1] blanco para el HUD; Idle [0] con
+  `SPR_setHFlip(TRUE)` porque el arte mira a la derecha). 2 = camina (Walk [1],
+  auto-anim a ~10 fps) por el lane de April (148) hacia la izquierda hasta
+  `SHREDDER_GRAB_X` (mundo 216, pantalla 96). 3 = Rapto [2] frames 0-1 (April
+  INCLUIDA en el sprite → se libera el sprite propio de April y suena
+  `scream_april`), 12 ticks cada uno. 4 = frame 2 (pose de salto) CONGELADO con
+  auto-anim OFF mientras vuela en arco. 5 = salió → `win` → fade → `SCENE_ENDING`.
+- **OJO auto-animación:** `SPR_setAnimAndFrame` NO apaga la auto-anim; si no se
+  hace `SPR_setAutoAnimation(FALSE)` antes de los frames manuales del Rapto, el
+  motor los avanza solo cada 6 ticks y pisa el timing manual y el frame 2
+  congelado. Se apaga en 1/3/4 y se vuelve a encender solo para el walk (case 2).
+- **Corrección de coordenadas:** la nota anterior decía "x 216→268 (cámara 120 →
+  pantalla 336..388)" — eso era mundo+CÁMARA (mal). El código usa
+  pantalla = mundo − cámara (como `APRIL_WORLD_X - cameraX`), así que 216..268
+  mundo = pantalla 96..148 (no llega ni a la ventana ni al borde). El salto se
+  corrigió a mundo 216→456 (pantalla 96→336: FUERA por la derecha, cruzando el
+  hueco abierto de abajo, mundo 56..440 y 128..186, que es el "cielo" del fondo)
+  con Y de ancla 68→70 (pies 148→150, en la banda del cielo) y ápice del arco
+  +24 px (sube a ~25). Verificable/ajustable en emulador (`SHREDDER_JUMP_*`).
+- **Sonido `boss_hit`:** `audio.res` nuevo WAV `boss_hit`; se reproduce
+  (`XGM2_playPCMEx`, canal 3) en cada golpe al jefe junto a `rocksteadyDamage`,
+  antes del hit del jump-kick y del score de muerte (scenes.c 6-boss).
+- **Prioridad del humo (fix, iniciado en la sesión anterior):** en `smokeInit`
+  el humo se escribía por bloques con `VDP_fillTileMapRectInc` (8 columnas de
+  PRIORIDAD BAJA). Ahora se escribe columna a columna con `TILE_ATTR_FULL`:
+  `front = TRUE` solo en las columnas 35..49 del plano (la zona de la cápsula
+  del taladro con la cámara bloqueada en 120) y FALSE en el resto. Así el humo
+  TAPA la cápsula (que es un sprite y no puede quedar detrás de un BG normal)
+  en su banda, pero sigue detrás de los sprites fuera de ella. La cápsula queda
+  visible solo en el resto de la pantalla y su base la tapa la banda de fuego.
+- **VRAM de sprites:** no hubo problema de presupuesto: el motor de sprites de
+  SGDK hace STREAMING por frame (`maxNumTile` = tiles únicos del frame más caro,
+  no la unión de la hoja; el sprite se re-uploada al cambiar de frame). Medido:
+  Shredder = 51 tiles máx (fila Rapto frame 1, con April incluida), Rocksteady
+  ≈ 59, cápsula ≈ 156 — el pool de 820 sobra en la cutscene.
+- **Recursos:** `level2.res`: `SPRITE shredder_lvl1 "sprites/shredder_lvl1.png"
+  9 10 FAST 6` (grilla 6x3 de celdas 72x80; [0] Idle 1f, [1] Walk 6f, [2] Rapto
+  3f; 15 colores, sin índice 1). `audio.res`: `WAV boss_hit "audio/boss_hit.wav"
+  XGM2`. `april.png` retocado para que su cabeza coincida con el Rapto.
+- **Build verde:** `make` completo, `out/rom.bin` = 1048576 bytes (los .h
+  borrados del refactor pendiente — level2/resources/menus/sprites — se
+  regeneraron; solo los warnings conocidos de `showCharSelect`).
+
+## 9 de agosto de 2026 - Intro arcade de TMNT (SCENE_INTRO_ARCADE implementada)
+
+Reemplazo del stub `showArcadeIntro()` en `scenes.c` por la secuencia de
+título completa, sin tocar `main.c` ni `scenes.h` (el enganche
+`SCENE_INTRO_ARCADE` → `SCENE_PLAYER_SELECT` ya existía).
+
+- **Recursos** (`intro_tmnt.res` nuevo, 4 IMAGE + 2 SPRITE): `fondo_1`
+  (streets, 320x384, 267 tiles), `fondo_a` (304x512, 372), `fondo_b`
+  (tira de rayas 304x64, 32), `fondo_2` (304x512, 428), `nube_chica`
+  (88x32, 36) y `nube_grande` (208x40, 92). IMAGE con `BEST ALL`
+  (compresión BEST + dedup ALL: son imágenes de uso único); los SPRITE con
+  `NONE` (frames únicos, sin anim).
+- **Cinco fases** (constantes `INTRO_*` ajustables): **P1** `fondo_1`
+  estático en BG_B con dos nubes (sprites) derivando en bucle ~2 s. **P2**
+  `fondo_a` BARRE sobre `fondo_1`: scroll vertical de BG_A de 512→340 px
+  (pausa a los 3/4, `INTRO_WIPE_MID`, con fondo_1 visible abajo). **P3**
+  rayas (`fondo_b` repetido 8 veces para las 64 filas del plano → scroll
+  con wrap sin costura) que caen acelerando (4→16 px/frame); de paso se
+  reubica `fondo_a` en BG_B EVICTANDO `fondo_1` de VRAM. **P4** `fondo_a`
+  retoma el descenso 340→198 (`INTRO_WIPE_END`, llena la pantalla). **P5**
+  paneo a `fondo_2`: los DOS planos bajan juntos (scroll2 288→0, scrollB
+  198→-90) — `fondo_a` sale por abajo mientras `fondo_2` se revela de
+  arriba abajo — y título quieto ~2 s.
+- **Presupuesto VRAM verificado con rescomp real:** la intro necesita más
+  tiles de usuario que el juego, así que al entrar hace `SPR_initEx(420)`
+  (libera 332 tiles de sprites) + `VDP_setPlaneSize(64,64,TRUE)` (tilemaps
+  de 8KB → `maps_addr=0xA800`, userTileMaxIndex≈828). Los fondos entran de
+  a pares: 639 (P1/P2), 404 (P3), **800 (P4/P5)**. Las nubes (36+92=128)
+  viven en la región de sprites (420). Al salir restaura
+  `SPR_initEx(752)` y el plano 32x32 por defecto.
+- **Transparencia y paletas:** el índice 0 de PAL1 es transparente en
+  `fondo_a` (18.3% transm, arte opaco en filas 198..511) y `fondo_2`
+  (1.8%, franja inferior), `fondo_1` y `fondo_b` son opacos → el orden
+  BG_A sobre BG_B produce el efecto "barre sobre". Fades en negro
+  (`PAL_fadeOutAll`/`PAL_fadeIn` con índices 0-15 PAL0 y 16-31 PAL1) entre
+  fases. **Sin música** (decisión del usuario): silencio + fade de paleta.
+- **START adelanta cualquier fase** (flag `skipped`); al final se espera a
+  que se SUELTE el botón para que el mismo press no saltee también la
+  selección de jugadores.
+- **Build verde:** `make` completo, `out/rom.bin` = 1048576 bytes (solo los
+  warnings conocidos de `showCharSelect`). Pendiente: validación visual en
+  emulador y ajuste fino de velocidades/pausas si hace falta.
+## 27 de agosto de 2026 - La intro arcade, reformulada desde el analisis frame a frame
+
+La intro que habia (cielo -> edificios -> lineas de velocidad -> calle, con
+`sky/buildings/speed_lines/street.png`) no se parecia a la del arcade: era un
+descenso generico. Se reescribio entera a partir de un analisis frame a frame
+de la intro original y de los assets nuevos de `res/images/intro_tmnt/assets/`.
+
+- **Modulo propio:** `showArcadeIntro()` salio de `scenes.c` (que ya venia con
+  189 KB) a **`src/intro_arcade.c`**. `main.c` y `scenes.h` no se tocaron; el
+  makefile de SGDK compila todo `src/` solo.
+
+- **El tiempo del arcade, 1 a 1.** El video fuente se extrajo a ~60.12 fps, a
+  0.3% de los 59.92 Hz de NTSC: cada frame del analisis vale un tick de la
+  consola. Las constantes `INTRO_T_*` son literalmente los tiempos del original.
+  Siete escenas, 940 ticks (~15.6 s): skyline 200, dolly 256, flash 5, salto de
+  las tortugas 87, cuadrantes 152, banner 122, logo 118.
+
+- **Streaming VERTICAL de la tira del dolly.** El hallazgo de la sesion fue que
+  `intro.png` (304x1496) ya era la toma completa del descenso: skyline, techos
+  cerrandose, lluvia y callejon con la alcantarilla, todo continuo. Recortado a
+  256 de ancho da 32x187 tiles = **1001 tiles unicos**, que no entran en ningun
+  plano (el maximo es 64x64). Se resolvio con la misma tecnica que el fondo del
+  nivel 1 pero girada 90 grados: los 1001 tiles van a VRAM una sola vez, BG_B es
+  una ventana circular de 32 filas (256 px) y se dibujan FILAS nuevas por el
+  borde inferior pisando las que ya salieron por arriba. Como la camara nunca
+  sube, solo hay que revelar hacia abajo. Quedan 4 filas de colchon (256-224) y
+  se escribe siempre 2 filas por debajo del borde visible. El movimiento es un
+  smoothstep sobre los 1272 px: arranca despacio, crucea a ~7 px/tick y frena
+  al llegar al pozo.
+
+- **Pantalla de 256 px.** Todo el arte esta hecho a esa medida: la tira mide 304
+  (se recorta a 256 centrado en el pozo), el logo `TURTLES` mide exactamente 256
+  de ancho y los 4 retratos son 124x110 -> 2x2 = 248x220 ~= 256x224. Con
+  `VDP_setScreenWidth256` el encuadre queda igual al arcade y de paso el plano
+  64x32 deja **userTileMaxIndex ~1612** (contra ~1228 con planos de 64x64), que
+  es lo que hace entrar los 1001 tiles.
+
+- **El haz de luz no gasta VRAM.** `luz.png` resulto ser una columna cuyas filas
+  0..24 son IDENTICAS (el cuerpo) y 25..27 son la base redondeada: **11 tiles
+  unicos**. Vive en BG_A con prioridad baja (arriba del fondo, debajo de los
+  sprites) y "crecer" es solo dibujar mas filas de cuerpo hacia arriba.
+
+- **Salto de las 4 tortugas con hoja reducida.** Las hojas del juego son de
+  104x104 = 169 tiles por frame; cuatro tortugas serian 676 tiles y no conviven
+  con la tira. `tools/gen_intro_assets.py` recorta la fila 6 (ANIM_JUMP) frames
+  1..9 de las cuatro hojas al bbox comun (72x80 = 9x10 tiles = **90 por frame**)
+  y arma `intro_turtles.png` de 4 filas (0=Leo 1=Mike 2=Don 3=Raph). Los frames
+  0..7 son el vuelo y el 8 la pose de aterrizaje. El arco es balistico calculado
+  en C (interpolacion lineal en X + parabola en Y), con arranques escalonados
+  para que salgan apiladas del pozo y se abran en el aire; Leo va al frente
+  (`SPR_setDepth`). Presupuesto: 4x90 + 32 de la tapa = 392 -> `SPR_initEx(416)`.
+
+- **Cuadrantes de la escena D sin escalado.** La MegaDrive no escala sprites: el
+  rectangulo de color que crece desde cada esquina se rellena con el tile SOLIDO
+  que la propia imagen ya tiene en esa esquina (se lee del tilemap en runtime) y
+  al completarse se vuelca el cuadro real encima.
+
+- **Paletas compartidas a proposito.** El generador fuerza UNA paleta de 16 por
+  bloque: A/B/C (tira + haz + tapa) entra justo en 16, los 4 retratos de la
+  escena D entran justo en 16, y banner + logo + copyright de E/F usan 14. Las
+  tortugas reusan la PAL1 unificada del juego. El celeste de E/F es el color de
+  *backdrop* del VDP, o sea que cuesta cero tiles.
+
+- **Bug del indice 0 (vale como regla de la casa).** La primera version del
+  generador reservaba el indice 0 para transparencia pero dejaba que el NEGRO
+  del arte cayera ahi tambien. Resultado: los contornos negros del logo, del
+  banner y de la tapa se volvian agujeros (mostraban el backdrop celeste). El
+  indice 0 es SIEMPRE transparencia en la MegaDrive: ningun pixel opaco puede
+  mapear ahi, aunque el color coincida. El generador ahora reserva la entrada 0
+  y manda el negro del arte a un indice >= 1.
+
+- **Herramientas nuevas** (`tools/`): `gen_intro_assets.py` (genera todos los PNG
+  de la intro con las paletas compartidas), `preview_intro.py` (renderiza la
+  intro completa offline con las MISMAS constantes que el C, a
+  `_tmp_intro/preview_intro.png` — sirve para validar encuadres y tiempos sin
+  compilar) y `count_tiles.py` (cuenta tiles unicos con dedup por flips, igual
+  que rescomp; sus numeros coinciden con los que reporto rescomp en su momento
+  para fondo_1/fondo_a/fondo_b/fondo_2).
+
+- **Sin musica** (decision de Gustavo): la intro corre en silencio, con fades de
+  paleta y el flash blanco como unicos golpes de efecto. START saltea todo y a
+  la salida se espera a que se SUELTE el boton para no saltear tambien la
+  seleccion de jugadores.
+
+- **Pendiente:** compilar y validar en emulador/hardware (esta sesion no tenia
+  acceso a SGDK, solo se verifico sintaxis con gcc y el render offline).
+
+### 27/08 (misma sesion) - Ajustes sobre la intro nueva
+
+- **Fondo de Raph**: Gustavo recoloreo `raph_image.png` (ahora rojo/naranja,
+  0x0027, antes compartia el magenta de Don). Regenerado: la paleta de la
+  escena D sigue entrando justa en 16 colores y los 4 cuadrantes ahora se leen
+  como 4 colores distintos.
+- **El banner CAE.** "TEENAGE MUTANT NINJA" ya no aparece de golpe: entra desde
+  arriba de la pantalla con caida acelerada (el desplazamiento va con el
+  cuadrado del tiempo) y un rebote corto de 5 px al tocar su lugar. Se dibuja en
+  BG_A y baja con el SCROLL VERTICAL del plano, que es pixel a pixel — redibujar
+  el tilemap solo permitiria saltos de 8 px. Al aterrizar se vuelca a BG_B en su
+  fila definitiva y BG_A queda limpio para el wipe del logo. La escena E se
+  reparte 15 (celeste) + 25 (caida, con 8 de rebote) + 82 (fijo) = los mismos
+  122 ticks de antes.
+- **Fundido final mas marcado**: `PAL_fadeOutAll(60)` (~1 s, antes 20) mas 24
+  ticks de negro pleno antes de la escena siguiente (`INTRO_T_FADE_OUT` /
+  `INTRO_T_BLACK_HOLD`).
+- **OJO - `logo_screen.png` quedo liso.** El archivo de `assets/` ahora es un
+  celeste uniforme: perdio el renglon "KONAMI (c) KONAMI 1989" que era la unica
+  fuente de ese recorte. `intro_konami.png` sale vacio (1 tile invisible) y la
+  escena F queda sin copyright. No rompe el build ni el codigo; en cuanto vuelva
+  el renglon a `logo_screen.png` (o llegue como PNG aparte), re-correr
+  `tools/gen_intro_assets.py` lo recupera solo. El generador ahora avisa por
+  consola cuando el recorte sale vacio.
+
+### 27/08 (cont.) - Banda de lluvia estirable sin perder velocidad
+
+Gustavo pidio alargar el tramo en el que "pasa" `fondo_b` (la lluvia) para
+estirar la transicion al callejon, pero sin perder la sensacion de velocidad.
+
+Bajar la velocidad de scroll estaba descartado por definicion. Midiendo la tira
+aparecio la solucion: entre las filas de tile **87 y 126** hay un bloque de 8
+filas (64 px) **perfectamente tileable** — es `fondo_b` horneado adentro de
+`intro.png`, repetido 4 veces y media. Verificado tile a tile: las filas 95..102,
+103..110 y 111..118 son IDENTICAS a las 87..94, la 86 y la 126 no.
+
+Entonces el tramo se alarga **repitiendo el bloque**, no frenando la camara:
+
+- `dollyMapRow()` traduce fila VIRTUAL -> fila REAL de la tira: antes del punto
+  de insercion son la misma, adentro del tramo insertado cicla el bloque de
+  lluvia, y despues descuenta lo insertado y sigue normal. La fila VIRTUAL manda
+  en la posicion dentro del plano circular (asi el scroll vertical sigue siendo
+  simplemente scrollY) y el CONTENIDO sale de la fila real.
+- El punto de insercion (fila 95) esta EN FASE con el bloque (87 mod 8), asi que
+  no hay costura visible.
+- `INTRO_T_DOLLY` se recalcula solo (`INTRO_DOLLY_END * 256 / 1272`) para
+  mantener exactamente los mismos px/tick que los 256 ticks originales sobre
+  1272 px. Medido: 4.98 px/tick promedio contra 4.97 de antes, mismo pico.
+- **Cero tiles extra en VRAM** (son los mismos 8 tiles de siempre, dibujados mas
+  veces) y una sola constante para regular el efecto: `RAIN_EXTRA_LOOPS`.
+
+Con `RAIN_EXTRA_LOOPS = 4` (el valor elegido): la lluvia pasa de 320 px / 0.72 s
+a 576 px / 1.29 s, el dolly de 256 a 307 ticks y la intro completa de 940 a ~991
+ticks (~16.5 s). Con `RAIN_EXTRA_LOOPS = 0` vuelve exactamente al timing del
+arcade.
+
+## 27 de agosto de 2026 (tarde) - Modo atracto: perfiles de las tortugas
+
+Escena nueva (`SCENE_PROFILES`, `src/scene_profiles.c`): si el jugador deja
+quieta la pantalla de seleccion de cantidad de jugadores 30 segundos, entra sola
+la pantalla de "character profiles" del arcade con una tortuga al azar.
+
+- **Enganche**: `showPlayerSelect` lleva un contador de inactividad que se
+  resetea con cualquier boton de CUALQUIERA de los dos joysticks
+  (`PLAYER_SELECT_IDLE_SECS` = 30). Al agotarse devuelve `SCENE_PROFILES`, que a
+  su vez vuelve a `SCENE_PLAYER_SELECT` -> cada timeout saca otra tortuga (nunca
+  la misma dos veces seguidas). Cualquier boton corta la escena en cualquier
+  momento.
+- **El retrato es un SPRITE, no un IMAGE**: entra deslizandose desde el borde
+  derecho, cruza el medio de la pantalla y frena a la izquierda con ease-out
+  cuadratica. Un sprite se mueve pixel a pixel sin tocar el tilemap; con un
+  IMAGE habria que scrollear un plano entero o redibujar de a 8 px.
+- **Paletas**: cada retrato (64x128, 103-114 tiles unicos) trae la suya, porque
+  los 4 no entran juntos en 16 colores. Como en pantalla hay uno solo por vez,
+  se carga la del sorteado en PAL0 y la fuente arcade en PAL2. El indice 0 esta
+  declarado transparente en los 4 PNG y el arte no lo usa -> sin agujeros.
+- **Los textos son TEXTO, no imagenes.** Gustavo paso los datos y las
+  descripciones como PNG (`res/images/profiles/*_data.png` y
+  `*_profile info.png`) pero pidio dibujarlos con la fuente del proyecto. Se
+  transcribieron con una herramienta nueva, `tools/ocr_arcade_font.py`, que
+  compara cada celda de 8x8 contra los 95 glifos de `title_font` y solo acepta
+  coincidencias del 100%. **Hizo falta**: la W y la M de esta fuente son casi
+  identicas a ojo y la primera lectura decia "MILD BOY OF THE BUNCH" y "RAM
+  ENERGY" en vez de "WILD" y "RAW". La comparacion pixel a pixel dio 100% con W
+  y 89% con M. De paso quedo confirmado que esos PNG estan escritos con la misma
+  `title_font`, glifo por glifo.
+- **Layout** (320x224): retrato en x=40, y=16 (cruza el medio y frena a la
+  izquierda); datos en la columna 14, filas 4/6/8/10/12; descripcion en la
+  columna 2, filas 20/22/24/26. La linea mas larga es la de Mike (36 chars) y
+  entra justa.
+- **Musica**: `music_profiles` ("02 - Character Profiles.vgm"), que ya estaba
+  importado en `audio.res` desde antes.
+- `playMusicVol()` dejo de ser `static` en `scenes.c` y se declaro en
+  `scenes.h`: es el primer helper compartido que necesita un modulo de escena
+  suelto.
+- **Herramienta nueva**: `tools/preview_profiles.py` renderiza la escena offline
+  con las mismas constantes y la misma fuente que el C.
+
+## 28 de agosto de 2026 - Cinematica del rescate de April (SCENE_CINEMATIC_FIRE)
+
+Faltaba la cinematica que en el arcade va **entre la seleccion de personaje y
+el titulo del nivel 1**: las tortugas se enteran de que el edificio de April
+esta en llamas y salen a rescatarla. El hueco ya estaba previsto en la maquina
+de estados (`SCENE_CINEMATIC_FIRE` + `showFireCinematic()` como stub de una
+linea desde hacia meses); ahora esta implementada a partir del analisis frame a
+frame del clip original (`res/images/roof_april_scene/ANALISIS_INTRO_SGDK.md`,
+323 frames a 30 fps) y del arte de `res/images/roof_april_scene/Assets/`.
+
+- **Modulo propio:** `src/cinematic_fire.c`. Salio el stub de `scenes.c` y
+  `showCharSelect()` ahora devuelve `SCENE_CINEMATIC_FIRE` en sus DOS salidas
+  (1P y 2P) en vez de `SCENE_LEVEL1_TITLE`; `main.c` sumo el case.
+
+- **30 fps efectivos, no 60.** A diferencia de la intro arcade (extraida a
+  ~60.12 fps, 1 frame = 1 tick), este clip esta a 30 fps REALES. Correrla a 60
+  obligaria a reinterpolar todo, asi que `roofTick()` hace **dos**
+  `SYS_doVBlankProcess()` por frame de cinematica. Gracias a eso las constantes
+  `T_*` del modulo son literalmente los numeros de frame del documento de
+  analisis, sin conversion.
+
+- **"Zoom" sin escalado, en tres escalones.** La MegaDrive no escala sprites, y
+  el arcade tampoco: sustituye el sprite. El arte suelto (`*_scale.png`) trae la
+  misma pose a DOS tamanos, pero con dos escalones la tortuga entra enorme en el
+  punto de fuga del tunel de techos. `tools/gen_roof_assets.py` genera un tercer
+  tamano reduciendo el mediano a 2/3 por vecino mas cercano, y la cadena queda
+  `roof_tiny` (48x64, 42 tiles) -> `roof_far` (72x88, 99) -> `roof_near`
+  (104x120, 195). El generador **centra las tres celdas por la caja de su
+  contenido**, asi que el swap se hace dibujando las tres en el mismo centro de
+  pantalla y no pega un salto. La escena C usa la misma cadena al reves: caen en
+  primer plano y se achican mientras se alejan hacia el vano.
+  El mismo problema aparecio en la escena A (el grupo trepando la fachada
+  quedaba de cinco pisos de alto sobre un edificio lejano): se agrego
+  `roof_climb_far`, la celda entera de `roof_climb` a 2/3, y el cambio cae justo
+  en un aterrizaje, asi que se lee como perspectiva y no como un parpadeo.
+
+- **El wipe diagonal NO necesita el plano Window.** El analisis lo describe como
+  un iris que crece desde la esquina superior izquierda. Como los tiles del
+  fondo ya estan en VRAM antes del corte, "revelar" es simplemente ir volcando
+  al tilemap el sub-rectangulo que ya entro (`VDP_setTileMapEx` sobre una parte
+  del mapa); lo que todavia no se dibujo son tiles 0 = backdrop = negro. Por eso
+  los fondos van `NONE` en el `.res`: el mapa tiene que estar sin comprimir. En
+  cada paso se dibuja solo lo NUEVO (las columnas y filas que se sumaron), asi
+  el DMA por frame queda chico.
+
+- **Cambio de ancho de pantalla en el medio.** Los fondos de A y B son de 256 px
+  y el de C de 320. `VDP_setScreenWidth320()` se llama durante el negro de la
+  segunda transicion: es un registro, y con la pantalla apagada no se nota.
+
+- **Paletas.** Escena A: fondo PAL0, las 4 tortugas chicas PAL1 (union exacta de
+  **15 colores**: los 4 sets comparten piel y caparazon y solo difieren en el
+  antifaz), Splinter PAL2, globos PAL3. Escenas B y C: fondo PAL0 y los tres
+  tamanos en PAL1 (salen del mismo PNG, misma paleta). Ninguna escena necesita
+  mas de las 4 lineas.
+  Detalle del arte ripeado: en estas hojas el antifaz de Mike es rojo y el de
+  Don magenta, no naranja/violeta. Es asi en el original; la paleta unificada no
+  perdio un solo color.
+
+- **VRAM** (plano 64x32, userTileMaxIndex ~1612): el fondo mas caro es el de la
+  escena A con 754 tiles unicos; `SPR_initEx(704)` cubre el pico de sprites de
+  las tres escenas (A: 4 tortugas grandes + 4 chicas + Splinter + globo = 424;
+  B: los tres tamanos vivos = 336; C: 1 grande + 2 medianas + 1 chica = 435).
+  754 + 704 = 1458, con ~140 tiles de aire.
+
+- **Herramientas nuevas**: `tools/gen_roof_assets.py` (genera los PNG de
+  `images/roof_april_scene/genesis/` con las paletas compartidas) y
+  `tools/preview_roof.py`, que renderiza los cuadros clave offline a
+  `_tmp_intro/preview_roof.png`. Este ultimo **lee las constantes del propio
+  `cinematic_fire.c`** (los `#define` numericos y las tablas `static const
+  s16`) en vez de copiarlas, asi que no se desincroniza cuando se ajusta una
+  posicion. Fue lo que hizo aparecer los dos problemas de escala de arriba antes
+  de compilar nada.
+
+- **Sin musica** (misma decision que la intro arcade). START saltea la
+  cinematica completa desde cualquiera de los dos joysticks, y a la salida se
+  espera a que lo suelten para que el mismo pulso no saltee tambien el titulo
+  del nivel.
+
+- **Pendiente**: compilar y validar en emulador (esta sesion no tuvo acceso a
+  SGDK; se verifico la sintaxis con gcc `-Wall -Wextra -Wshadow` contra headers
+  stub y el resto con el render offline).
+
+### Correccion del mismo dia: la escena C pasa a los sprites del JUEGO
+
+La primera version de la escena C reusaba el arte ripeado de la cinematica
+(`roof_near`/`roof_far`/`roof_tiny`, sacados de los `*_scale.png`). Gustavo pidio
+cambiarlo: **es la escena que empalma con el gameplay, asi que las tortugas
+tienen que verse como en el nivel**. Ahora dibuja con `chars.res` (104x104, las
+21 filas de `PlayerAnim`), anclando por los pies igual que el nivel
+(`PLAYER_SPRITE_W` / `PLAYER_FOOT_OFFSET`) y con `leo_player.palette` en PAL1
+(las 4 hojas comparten paleta).
+
+Secuencia de cada llegada:
+
+1. **Cae** mostrando el **ultimo frame de `ANIM_JUMP`** (frame 9 de 10).
+2. Apenas toca el piso arranca **`ANIM_WALK_BACK`** (de espaldas, alejandose de
+   camara) hasta cruzar el vano, y ahi se suelta el sprite.
+
+Orden de llegada: **Leo, Don, Raph, Mike**. Las cuatro caen en el MISMO punto
+(128, 208) y caminan al umbral (238, 156). Estan escaladas de a 20 frames, asi
+que cuando una toca el piso la anterior ya va por dos tercios del camino y las
+caminatas no se pisan; ademas cada recorrido lleva una curva lateral propia
+(`arriveBow`) que vale 0 en las dos puntas.
+
+La excepcion es a proposito: **Raph demora un poco mas y Mike aterriza 4 frames
+despues que ella, encima suyo**. Mike queda tirado con el **ultimo frame de
+`ANIM_HIT_BEHIND_2`** (frame 11, el mismo que el nivel usa como `PLAYER_KO_FRAME`),
+se levanta con **`ANIM_GET_UP_2`** y recien despues camina. Raph amortigua el
+golpe y sigue de largo. La profundidad se calcula por altura en pantalla
+(`ROOF_SCREEN_H - pies`), lo que deja a Mike, que cae mas abajo, justo por
+delante de Raph.
+
+Detalles que salieron de mirar las hojas antes de escribir nada:
+
+- **Las 4 sheets ya estan alineadas.** El comentario de `player.h` y el de
+  `chars.res` todavia dicen que Raph y Don tienen sheets viejas de 19-20 filas y
+  quedan "corridas". **Ya no**: los cuatro PNG son 1248x2184, 21 filas, y las
+  filas que usa esta escena tienen la misma cantidad de frames en las cuatro
+  (JUMP 10, WALK_BACK 8, HIT_BEHIND_2 12, GET_UP_2 2). Conviene actualizar esos
+  dos comentarios.
+- **La animacion se maneja a mano.** Las hojas vienen con `time 5` (12 fps a
+  60 Hz); como la cinematica corre a 30, dejarla en automatico la caminaria a la
+  mitad de velocidad. Se fija el frame por codigo con `C_WALK_ANIM_PERIOD` (3
+  frames de cinematica por frame de caminata) y `C_GETUP_ANIM_PERIOD`.
+- **VRAM**: nunca hay mas de DOS tortugas vivas a la vez (169 tiles c/u = 338),
+  bastante por debajo del pico de la escena A. `SPR_initEx(704)` sigue sirviendo
+  para las tres escenas.
+- `roof_tiny` / `roof_far` / `roof_near` quedaron siendo exclusivos de la
+  escena B; `roof_climb` / `roof_climb_far`, de la A.
+
+### Segunda pasada de ajustes (mismo dia)
+
+Con la escena corriendo, Gustavo pidio cuatro cosas:
+
+- **Splinter congelado.** Estaba alternando sus 2 poses en bucle. Ahora queda
+  fijo en la segunda (baston en alto), que es como esta en el clip original.
+  El `#define SPL_FRAME` reemplazo al `SPL_IDLE_PERIOD`.
+- **El grupo, ligeramente separado.** Los offsets de `climbOffX/Y` estaban tan
+  juntos que las 4 tortugas se fundian en una sola mancha verde. Se abrieron a
+  `{0,-21,20,-41}` (y el juego chico a 2/3), y el grupo se corrio a
+  `CLIMB_FROM_X = 124` para no encimarse con Splinter.
+- **Un solo arco, sin rebote.** El salto eran 4 saltos encadenados (con pose de
+  apoyo en cada aterrizaje) y se leia como un rebote. Ahora es **UN unico arco**
+  de la vereda a lo alto de la fachada: `CLIMB_FROM_*` -> `CLIMB_TO_*` con una
+  sola parabola de `CLIMB_APEX = 70`, pose de impulso solo en el primer frame y
+  pose aerea el resto. Desaparecieron `climbPathX/Y[]`, `T_CLIMB_HOP` y
+  `CLIMB_BIG_HOPS`. El cambio a la hoja chica ahora se hace en el **vertice**
+  del salto (`CLIMB_SWAP_PCT`), que es donde menos se nota.
+- **Escena C: caen en linea con la puerta.** Antes caian abajo a la izquierda y
+  cruzaban toda la azotea en diagonal. Ahora caen **en linea con el vano, dos
+  tiles a su derecha** (`C_LAND_X = C_DOOR_X + 16`), asi el recorrido es corto y
+  casi recto — y eso es justamente lo que permite el otro cambio: la caminata
+  pasa de `ANIM_WALK_BACK` (de espaldas) a **`ANIM_WALK_FRONT`**, la normal de
+  perfil, espejada con `C_WALK_FLIP` porque el vano queda a la izquierda del
+  punto de caida.
+
+### Escena C: la trayectoria sale de una captura marcada a mano
+
+Gustavo paso un screenshot de la escena corriendo con puntos rojos marcando de
+donde tienen que caer las tortugas y donde aterrizar, mas una flecha con la
+direccion de la caminata. Los puntos se midieron **contra el fondo** en vez de a
+ojo: la captura mapea 1:1 sobre los 320x224 (verificado con el borde del vano y
+el borde superior del muro derecho), asi que alcanzo con detectar el color de la
+anotacion (230,27,27 — no esta en la paleta del fondo) y pasar los centroides de
+cada mancha a coordenadas de pantalla.
+
+Los puntos marcados: **(7,45) (39,61) (67,82) (92,99) (116,118) (137,135) y
+(154,161)**, o sea una diagonal desde el humo de la esquina superior izquierda
+hasta el medio de la azotea, y la flecha apuntando a la derecha.
+
+- La caida dejo de ser vertical: ahora es esa diagonal, de `C_FALL_FROM_*` a
+  `C_LAND_*`. En X va parejo y en Y acelera un poco (promedio de lineal y
+  cuadratica), que es lo que dan los espaciados de los puntos: es el final de un
+  salto, no una caida.
+- El arranque quedo en (-20,24), **sobre la misma recta** que marco pero corrido
+  fuera de cuadro, para que el sprite entre en pantalla en vez de aparecer de
+  golpe ya medio visible.
+- Aterrizan en (154,161) y caminan **derecho a la derecha** hasta el vano (238).
+  Como ahora van hacia la derecha y el arte de `ANIM_WALK_FRONT` ya mira para
+  alla, `C_WALK_FLIP` volvio a FALSE.
+- El recorrido es casi horizontal, asi que la separacion entre las que caminan
+  juntas se paso de un desvio en X a un **carril en Y** (`C_WALK_BOW` sobre fy).
+- `T_C_FALL` subio de 14 a 16 frames: la diagonal es mas larga que la vertical
+  que habia antes.
+
+## 29 de agosto de 2026 (cont.) — 4 voice overs nuevos: April y el robot del látigo
+
+Gustavo agregó 4 WAV nuevos a `res/audio/` (`help_me_april.wav`, `robot_twip.wav`,
+`fire.wav`, `hang_on_april.wav`), entregados como estéreo 48000 Hz 8-bit —
+formato de grabación, no apto para el hardware. Mismo problema que ya
+resolvió el comentario de `attack_vo` en `audio.res`: la Mega Drive reproduce
+PCM por el driver XGM2, que espera **mono** (no hay mezcla de canales en
+runtime) a una tasa manejable por la Z80.
+
+**Conversión (ffmpeg, en la máquina de Gustavo vía el puente de escritorio):**
+mono + 11025 Hz + PCM de 8 bits sin signo, calcado del resto de los WAV de
+`res/audio/` (los 12 preexistentes ya estaban así — se verificó con
+`ffprobe` antes de tocar nada). Los 4 originales a 48 kHz estéreo quedaron
+como backup en el mismo directorio (`*_orig48k.wav`), sin declarar en ningún
+`.res` — no entran a la ROM. rescomp resamplea de nuevo internamente al rate
+por defecto de XGM2 (13.3 kHz) al compilar, igual que con `attack_vo`.
+
+**Dónde suena cada uno** (los 4 en el canal PCM `SOUND_PCM_CH4`, prioridad 15
+— es el único canal que ningún archivo del proyecto usaba todavía; CH2/CH3
+ya están comprometidos por `hit_turtles`/`foot_soldier_explode`/etc. durante
+el gameplay, y CH1 lo puede tocar la música):
+
+- **`fire_vo`** — en `cinematic_fire.c`, sincronizado con el globo "Fire!!"
+  de la Escena A (`f == T_BAL_FIRE_IN`).
+- **`hang_on_april_vo`** — mismo lugar, con el globo "Hang on, April"
+  (`f == T_BAL_HANG_IN`).
+- **`robot_twip_sfx`** — en `robot.c`, dentro de `robotSpawn()`: sale junto
+  con el robot al emerger del piso (fin de la 1ra parte del nivel 1).
+- **`help_me_april_vo`** — en `scenes.c`, `showLevel2()`, apenas termina el
+  `levelFadeIn()` que revela la sala ("April's Room", 2da parte del nivel 1
+  en términos de diseño — la escena sigue siendo `SCENE_LEVEL2` en la
+  máquina de estados).
+
+**Resource**: los 4 se declararon en `res/audio.res` como `WAV ... XGM2`,
+misma sección que el resto de la voz en off. `res/audio.h` se regeneró
+corriendo `rescomp` de verdad (toolchain de `claude/sgdk-toolchain.md`) en
+vez de escribir los tamaños a mano — los WAV entran en el `.h` como
+`extern const u8 nombre[tamaño]`, y ese tamaño depende del resampleo interno
+de rescomp (no es trivial de calcular a ojo). Tamaños resultantes: `fire_vo`
+7168, `hang_on_april_vo` 11008, `robot_twip_sfx` 14592, `help_me_april_vo`
+17152 bytes.
+
+**Validado**: proyecto real compilado con SGDK v2.11 (0 errores, mismos
+warnings preexistentes de siempre en `enemy.c`/`scenes.c`, no relacionados).
+ROM de prueba `out/rom_test_claude_audio.bin` entregada — pendiente
+confirmación de Gustavo en emulador de que los 4 sonidos disparan en el
+momento esperado y no se cortan entre sí (los 4 comparten CH4, así que uno
+que empiece corta al anterior si todavía estuviera sonando; con las
+duraciones actuales —0.5 a 1.3s— y la separación entre triggers no debería
+pasar, pero conviene confirmarlo en juego real).
+
+## 29 de agosto de 2026 (cont. 2) — Bug: pitido constante desde la cinemática de April Roof
+
+Gustavo reportó un pitido constante (grave, no agudo) que arrancaba en la
+cinemática de rescate y quedaba sonando sin parar. Probó tanto la ROM
+entregada como su propio build recompilando con sus propios WAV reconvertidos
+— mismo resultado, lo que descartaba el contenido/formato del audio como causa.
+
+**Causa real**: los 4 voice-overs nuevos se habían puesteado en
+`SOUND_PCM_CH4`, pensando (mal) que era "el canal libre". Revisando el
+código fuente del driver XGM2 de SGDK (`src/snd/xgm2.c` + `drv_xgm2.h` del
+propio SGDK v2.11), el driver **solo implementa 3 canales PCM reales**
+(`XGM2_COM_PLAY_PCM0/1/2` y `XGM2_STATUS_PLAYING_PCM1/2/3` — no existe un
+4to). `SOUND_PCM_CH4` SÍ está declarado en `sound.h` (`inc/snd/sound.h`,
+enum con 4 valores), pero el Z80 nunca lo atiende. `XGM2_playPCMEx` calcula
+el bit de comando como `XGM2_COM_PLAY_PCM_BASE << ch` con `ch=3` para CH4 —
+un shift que cae sobre un bit del registro de comando del Z80 que NO
+corresponde a ningún canal real, dejando el driver en un estado corrupto
+(de ahí el pitido fijo: el DAC queda escribiendo un valor constante en vez
+de service normal). Por eso pasaba con cualquier WAV: el bug no estaba en
+el contenido del audio sino en el canal.
+
+**Fix**: los 4 `XGM2_playPCMEx` (en `cinematic_fire.c` x2, `robot.c`,
+`scenes.c`) pasaron de `SOUND_PCM_CH4` a `SOUND_PCM_CH2` — el mismo canal
+que ya usan las demás voces/anuncios de entrada del juego (`say_your_p_sfx`,
+`scream_april`, `attack_vo`, `drill_sfx`, `capsule_door_sfx`). Ninguno de
+los 4 nuevos coincide en el tiempo con otro sonido en CH2 lo bastante seguido
+como para que la prioridad compartida (15 en todos, igual que el resto del
+proyecto) se note.
+
+**Lección de la casa**: en este SGDK, `SOUND_PCM_CH1/2/3` son los únicos
+canales PCM reales del driver XGM2 — `SOUND_PCM_CH4` existe en el enum de
+`sound.h` pero NO en el driver Z80, y usarlo corrompe el registro de
+comando en vez de fallar de forma segura. No usar CH4 para nada de PCM en
+este proyecto.
+
+**Validado**: recompilado con SGDK v2.11, 0 errores. ROM de prueba
+`out/rom_test_claude_audio_fix.bin` entregada — pendiente confirmación de
+Gustavo en emulador de que el pitido desapareció.
+
+## 29 de agosto de 2026 (cont. 3) — Bug: flickering/transparencia en la drill capsule de Rocksteady
+
+**Sintoma reportado**: al salir la capsula del taladro del suelo (intro del
+jefe Rocksteady, nivel 2), el sprite parpadea y se ve mayormente
+transparente durante la animacion de emergencia.
+
+**Investigacion**: la capsula (`taladro_capsula`, definida en
+`res/level2.res`) es un sprite grande -- se midio directamente sobre
+`res/sprites/taladro_capsula.png` con Python+PIL contando tiles opacos de
+8x8 por celda, y el frame mas pesado de la animacion de emergencia llega a
+**112 tiles** (el comentario viejo en `scenes.c` decia 106 -- quedo
+desactualizado). La capsula se crea con `SPR_addSprite()` justo despues de
+que termina la oleada A de foot soldiers, que nacieron y murieron liberando
+VRAM del pool de sprites -- exactamente el escenario que la propia
+documentacion de SGDK (`inc/sprite_eng.h`) advierte como causa de fallo de
+`SPR_addSprite`/`SPR_addSpriteEx`: pueden fallar o degradarse por
+**fragmentacion de VRAM** aunque haya espacio libre total de sobra, si el
+hueco contiguo mas grande es menor al tamano pedido. El sintoma descrito
+(parpadeo + se ve mayormente transparente) coincide con ese modo de falla:
+el sprite engine no consigue asignar todas las tiles que necesita en un
+bloque contiguo.
+
+Rocksteady mismo (`rocksteady_boss`, creado en `rocksteady.c` justo despues
+de la secuencia de la capsula, en la misma ventana de VRAM potencialmente
+fragmentada) comparte el mismo riesgo, aunque no fue reportado -- se
+corrigio preventivamente.
+
+**Fix**: se cambio la creacion de ambos sprites de `SPR_addSprite`/
+`SPR_addSpriteEx` a `SPR_addSpriteSafe`/`SPR_addSpriteExSafe` (variante
+que reintenta con `SPR_defragVRAM()` si la primera asignacion falla),
+recomendada explicitamente por la documentacion de SGDK para este caso:
+- `src/scenes.c`: capsula del taladro (`capsulaSpr`).
+- `src/rocksteady.c`: sprite del jefe (`r->sprite`).
+
+**Leccion de la casa**: cualquier sprite grande (>~50-60 tiles) que se crea
+justo despues de que un monton de enemigos chicos nacieron y murieron
+(oleadas de foot soldiers) debe usar `SPR_addSpriteSafe`/
+`SPR_addSpriteExSafe` en vez de la variante normal, por el riesgo de
+fragmentacion de VRAM documentado por SGDK. No hace falta que el sprite
+grande sea el unico culpable -- el driver puede fallar aunque sobre VRAM
+total.
+
+**Validado**: recompilado con SGDK v2.11, 0 errores (solo warnings
+preexistentes de -Wchar-subscripts no relacionados). ROM de prueba
+`out/rom_test_claude_capsule_fix.bin` entregada -- pendiente confirmacion de
+Gustavo en emulador de que el parpadeo/transparencia desaparecio.
+
+
+## 29 de agosto de 2026 (cont. 4) — Capsula: la causa real era el limite de 80 sprites de hardware de la VDP
+
+**Correccion sobre la entrada anterior**: la fragmentacion de VRAM (SPR_addSpriteSafe) no era la causa real del parpadeo/transparencia de la capsula. Gustavo confirmo con dos grabaciones (una del emulador, otra con la grabacion nativa de Kega Fusion) que la secuencia completa dura los ~4 segundos esperados a velocidad normal, asi que no era un problema de timing ni de VRAM -- ambas grabaciones ademas resultaron no confiables para ver el bug (la de Kega tenia 42s de audio contra solo 10.5s de video real, o sea que el propio grabador descarto la mayoria de los frames de video). Lo que sirvio fue la descripcion de Gustavo en vivo: la capsula aparece y desaparece COMPLETA (no a pedazos), igual que el efecto de parpadeo de invencibilidad al revivir -- y eso fue la pista correcta.
+
+**Causa real**: revisando el motor de sprites de SGDK (`src/sprite_eng.c`, funcion `SPR_update()`), cada sprite logico se descompone en 1 o mas "VDP sprites" (unidades de hardware, maximo 32x32px cada una). La VDP de la Genesis/Mega Drive tiene una Sprite Attribute Table de **80 entradas como maximo** (`SAT_MAX_SIZE = 80`, limite real de hardware). SGDK recorre su lista interna de sprites ORDENADA POR PROFUNDIDAD (`depth`) y va escribiendo unidades de hardware en la SAT hasta llegar a 80; **cualquier sprite logico que quede despues de ese cupo NO se dibuja para nada ese frame** (no a medias -- completo, invisible), que es exactamente el sintoma reportado.
+
+La capsula (`capsulaSpr`) se creaba con `SPR_setDepth(capsulaSpr, SPR_MAX_DEPTH)` -- pero `SPR_MAX_DEPTH` (0x7FFF) es el valor **por defecto** de cualquier sprite nuevo, asi que ese SPR_setDepth no cambiaba nada (mismo valor que ya tenia). Ademas, como los sprites nuevos se insertan al FINAL de la lista interna de SGDK por orden de creacion (no por profundidad, eso solo se recalcula si el valor de depth realmente CAMBIA), y la capsula se crea bien entrada la fase 2 (despues del HUD, retratos, tortugas y April, todos creados antes), terminaba practicamente al final de la lista -- la primera candidata a quedarse sin cupo en la SAT en cualquier frame donde el conteo total de "VDP sprites" se acercara a 80. Todo lo demas en esta escena (jugadores, April, Rocksteady, enemigos, shurikens) usa profundidad real basada en Y (`-(y)`, ver `player.c`, `enemy.c`, `rocksteady.c`, `scenes.c` linea ~2941 para April) -- la capsula era la UNICA que quedaba en el valor por defecto.
+
+**Fix**: se cambio `SPR_setDepth(capsulaSpr, SPR_MAX_DEPTH)` por `SPR_setDepth(capsulaSpr, -(CAPSULA_CENTER_Y))`, siguiendo la misma convencion de profundidad por Y que usa el resto de la escena. Al ser un valor REALMENTE distinto del default, SGDK la reordena por profundidad en vez de dejarla varada al final de la lista por orden de insercion, lo que le da prioridad real frente a sprites de fondo/HUD a la hora de repartir el cupo de 80 unidades de hardware.
+
+**Diagnostico temporal agregado**: mientras `phase==2 && bossStage<99`, se imprime en pantalla (columna 17, fila 3) el valor de `SPR_getNumActiveSprite()` como "S:NN", para confirmar en vivo si el conteo de sprites activos se acerca al limite durante la intro del jefe. Sacar este bloque de `scenes.c` (buscar el comentario "DEBUG TEMPORAL") una vez confirmado el fix.
+
+**Pendiente**: que Gustavo pruebe `rom_test_claude_capsule_fix2_debug.bin`, confirme si el parpadeo desaparecio, y reporte el valor de "S:NN" que se ve en pantalla durante la secuencia (deberia rondar bien por debajo de 80 si el analisis es correcto).
+
+
+## 29 de agosto de 2026 (cont. 5) — Capsula: causa real encontrada -- signo invertido en el temblor
+
+**El contador de debug descarto el limite de 80 sprites**: Gustavo probo la ROM anterior y el contador marco S:5, S:6 al salir la capsula, S:7 con Rocksteady -- lejisimos del limite de 80. Se descarta esa hipotesis tambien.
+
+**Causa real**: revisando el codigo del temblor (`capsuleShake`, usado en el loop principal de `showLevel2()`) se encontro un bug de signo real:
+
+```c
+s16 shake = capsuleShake(bossTimer);
+dispCam += shake;
+capsX   += shake;   // <-- signo al reves
+```
+
+`dispCam` alimenta `bgUpdate2`, `fireUpdate` y `smokeUpdate`, que escriben el scroll como `-cameraX` (convencion estandar del proyecto: `screenX = worldX - camara`). O sea que un punto FIJO del mundo (como la mascara de prioridad del humo del techo, que tapa la mitad superior de la capsula para el efecto "sale del piso" -- ver `smokeInit`) se mueve en pantalla en el sentido CONTRARIO a como sube `dispCam`. La capsula, en cambio, es un sprite posicionado en coordenadas de PANTALLA directas (`capsX`) -- sumarle el mismo `shake` la hace moverse en el sentido CONTRARIO al fondo, no en el mismo sentido.
+
+Como el humo/fuego encima ademas tiene parallax 1/2 (`FIRE_SCROLL_NUM/DEN = 1/2`), el desfasaje relativo entre la capsula y la mascara de prioridad llegaba hasta 1.5x la amplitud del temblor (hasta ~24px de vaiven relativo, contra un ancho de 96px de la capsula) en cada frame -- la mascara de prioridad del humo tapaba una porcion variable e impredecible de la mitad superior de la capsula frame a frame, exactamente el "aparece y desaparece completo" que describio Gustavo (mas notorio en los frames chicos de la emergencia, donde la mayor parte del contenido visible cae justo en esa franja superior).
+
+**Fix**: `capsX += shake` -> `capsX -= shake`, para que la capsula tiemble en el mismo sentido de pantalla que el fondo/fuego/humo (y por lo tanto se mantenga alineada con la mascara de prioridad que la tapa a proposito por arriba).
+
+**Se saco** el contador de debug en pantalla ("S:NN") ya que cumplio su proposito (descartar el limite de 80 sprites).
+
+**Se mantiene** el fix anterior de `SPR_addSpriteSafe` (capsula + Rocksteady) como buena practica preventiva, y el fix de profundidad de la capsula (`-(CAPSULA_CENTER_Y)` en vez de `SPR_MAX_DEPTH`) ya que sigue siendo mas correcto que el valor por defecto aunque no haya sido la causa de este bug puntual.
+
+**Validado**: recompilado con SGDK v2.11, 0 errores. ROM de prueba: `out/rom_test_claude_capsule_fix3.bin`.
+
+**Pendiente**: confirmacion de Gustavo en emulador.
+
+
+## 29 de agosto de 2026 (cont. 6) — Robot del latigo: empuje al pegarle, 2 robots en 2P, y dos bugs de spawn de foot soldiers naranjas
+
+Pedido de Gustavo (4 cambios en el mismo pase): que el robot del latigo se
+resista mas a que lo maten pegado, que los foot soldiers naranjas dejen de
+quedarse fuera de camara disparando shurikens sin poder ser alcanzados, que
+el ultimo naranja antes del robot deje de aparecer de la nada, y que en 2
+jugadores aparezcan DOS robots del latigo.
+
+**1) Empuje al robot del latigo al golpearlo** (`src/robot.h`, `src/robot.c`,
+`src/scenes.c`): se agrego un campo `hurtDir` a `Robot` y las constantes
+`ROBOT_HURT_KNOCK_FRAMES` (12) / `ROBOT_HURT_KNOCK_SPEED` (2px), siguiendo el
+mismo patron que ya usa el jugador (`PLAYER_HURT_KNOCK_FRAMES`/`_SPEED` en
+`res/player.h`). `robotDamage()` ahora recibe la X del atacante y calcula
+`hurtDir` alejandolo del golpe; el estado `ROBOT_HURT` aplica el
+desplazamiento durante los primeros 12 frames del hurt (de los 14 totales),
+clampeado a `[ROBOT_PATROL_LEFT, ROBOT_PATROL_RIGHT]` para no atravesar la
+pared final ni salirse del arena. Total: 12x2 = 24px = ~3 tiles, como pidio
+Gustavo.
+
+**2) Foot soldiers naranjas atascados fuera de camara disparando shurikens**
+(`src/enemy.c`): la causa era que la decision de atacar con shuriken y el
+fallback de movimiento en `ENEMY_STATE_CHASE` solo miraban `dist` (distancia
+al JUGADOR), nunca si el naranja mismo estaba dentro de la camara. Como
+`ORANGE_SHURIKEN_RANGE_MAX` es 180px y la camara tiene 320px de ancho, un
+naranja podia terminar mas alla del borde derecho visible (por ejemplo si el
+jugador esta pegado al borde de camara) y seguir "dentro de rango" del
+jugador sin estar nunca en pantalla -- inalcanzable e inmatable. Se agrego un
+chequeo `onScreen` (usando `e->cameraOffsetX` y un `ENEMY_SCREEN_W` local de
+320px) que: (a) exige estar en pantalla para poder tirar el shuriken, y (b)
+fuerza que se acerque al jugador si no esta en pantalla, aunque la distancia
+ya este dentro del rango de tiro. Se evaluo (y se descarto) espejar el clamp
+de camara de `enemyMinX` hacia `enemyMaxX`: eso rompia los spawns naranjas
+existentes que YA entran desde el borde derecho fuera de camara y pasan a
+CHASE en el mismo frame (Zona 1 y Zona 3 de nivel 1) -- el fix quedo acotado
+a la logica de ataque/movimiento en CHASE, sin tocar los clamps de posicion.
+
+**3) El ultimo naranja antes del robot aparecia de la nada** (`src/scenes.c`,
+zona 5 de combate de nivel 1): la causa resulto ser la MISMA familia de bug
+que el punto anterior pero en sentido inverso. Este spawn se creaba con
+`initEnemySpawn()` (que deja el enemigo en `ENEMY_STATE_SPAWNING`) pero
+scenes.c pisaba el estado a `ENEMY_STATE_CHASE` en la misma linea, saltandose
+la entrada. Como `enemyMinX()` fuerza a los naranjas en CHASE (no-SPAWNING) a
+no bajar de `e->cameraOffsetX` (borde izquierdo visible), y este soldado
+nacia a proposito unos pixels a la izquierda de ese borde (fuera de camara),
+el primer `enemyUpdate()` lo clampeaba de golpe al borde visible -- de estar
+fuera de pantalla paso a estar plantado en el borde en un solo frame, sin
+transicion. Fix: usar `initEnemyKickSpawn()` en vez de `initEnemySpawn()` +
+override manual, exactamente el mismo helper que ya usa sin problemas el
+naranja de la Zona 1 (entrada con patada, `ENEMY_STATE_SPAWNING` real durante
+el avance) -- asi entra caminando/pateando desde fuera de camara como el
+resto de los spawns laterales.
+
+**4) Dos robots del latigo en 2 jugadores** (`src/robot.h`, `src/robot.c`,
+`src/scenes.c`): `robotSpawn()` ahora recibe la Y de aparicion como
+parametro (antes estaba hardcodeada a `ROBOT_SPAWN_Y`), para poder tener dos
+instancias en distinto lane. En `showLevel1()` se agrego un segundo `Robot
+robot2` (mismo patron que `p1`/`p2` en vez de un arreglo, para no reescribir
+todo el flujo del nivel); en 1 jugador queda `ROBOT_INACTIVE` y no hace nada
+(`robotUpdate`/`robotCanBeHit` son no-op en ese estado). Cuando
+`dosJugadores` es TRUE, se spawnea en el mismo `ROBOT_SPAWN_CENTER` (mismo
+eje X) pero con `ROBOT_SPAWN_Y2` (195, contra 150 del primero) como pidio
+Gustavo. Se duplico el bloque de colision/dano para robot2, y la condicion
+de victoria ahora exige que AMBOS robots esten `ROBOT_GONE` en 2 jugadores.
+No se agrego logica extra de separacion entre los dos robots (por ejemplo
+para que no converjan al mismo Y con el tiempo durante los giros): no fue
+pedido y el arcade original ya tiene precedente de jefes duplicados en 2P
+sin ese tipo de logica.
+
+**Validado**: recompilado con SGDK v2.11 desde una copia intacta del repo
+(diff verificado byte a byte contra el working tree antes de aplicar), 0
+errores (solo warnings preexistentes no relacionados). ROM de prueba:
+`out/rom_test_claude_robot_encounters.bin`.
+
+**Pendiente**: confirmacion de Gustavo en emulador (1P: empuje del robot y
+que el ultimo naranja entre desde afuera de camara; 2P: los dos robots
+aparecen y hay que matarlos a ambos).
+
+## 12 de septiembre de 2026 - SCENE 2: titulo nuevo y el nivel de la calle (2-1)
+
+Retomamos el port despues de la cutscene en la que Shredder se escapa por la
+ventana del edificio en llamas. `showEnding()` ya no reinicia el juego:
+encadena al titulo de la **Scene 2** y de ahi al nivel de la calle.
+
+### Renombre de la maquina de estados
+
+Los IDs de escena pasan a la nomenclatura del ARCADE, que es la que usan los
+titulos en pantalla y no coincide con el orden interno:
+
+| Antes | Ahora | Que es |
+|---|---|---|
+| `SCENE_LEVEL1_TITLE` | `SCENE_1_1_TITLE` | "SCENE 1 / FIRE! WE GOTTA GET APRIL OUT!!" |
+| `SCENE_LEVEL1` | `SCENE_1_1` | la calle en llamas |
+| `SCENE_LEVEL2` | `SCENE_1_2` | el pasillo/sala de April (Rocksteady) |
+| -- | `SCENE_2_1_TITLE` | "SCENE 2 / C'MON, AFTER THAT SHREDDER CREEP!!" |
+| -- | `SCENE_2_1` | la calle (este nivel) |
+
+Las funciones acompañan: `showLevel1Title` -> `showScene11Title`, `showLevel1`
+-> `showScene11`, `showLevel2` -> `showScene12`, mas `showScene21Title` y
+`showScene21`. El titulo nuevo reusa tal cual `drawTextTypewriter` y
+`title_font` del titulo del 1-1: misma fuente, mismo efecto letra a letra,
+mismo skip por START.
+
+### El nivel: recorrido en "L"
+
+`res/images/lvl_2_scene/Stage 2-_16_colors.png` es el nivel entero del arcade
+(2560x640, 16 colores) con las zonas que la camara nunca muestra dejadas en
+TRANSPARENTE -- ese recorte es, literalmente, el plano del recorrido: se avanza
+a la derecha por la vereda de arriba, en la esquina la calle dobla y se baja en
+diagonal, y abajo se vuelve a avanzar a la derecha hasta el auto quemado.
+
+**El recorte para el HUD no se hizo pisando la imagen.** La camara arranca en
+`camY = 32`, o sea que muestra la banda `y = 32..255` (224px justos) y los 32px
+de arriba quedan afuera. El HUD se dibuja encima de la franja superior igual
+que en el 1-1.
+
+### Lo tecnico: el fondo se streamea por TILES, no por columnas
+
+El 1-1 carga su tileset entero (~495 tiles) una sola vez. Aca el nivel completo
+son **1983 tiles unicos** y no entran: con `SPR_initEx(496)` quedan ~928 tiles
+de VRAM de usuario. Asi que `tools/gen_level2_1_bg.py`:
+
+1. Simula la trayectoria de camara y anota en que orden se revela cada celda.
+2. Parte el recorrido en **11 secciones** (una cada 256px de avance) con
+   deduplicacion LOCAL a cada seccion. El corte por avance -- y no por cantidad
+   de tiles -- es clave: el arte se repite muchisimo (ladrillos, vereda,
+   ventanas) y secciones chicas desperdician VRAM duplicando los mismos tiles.
+   Con secciones de 96 tiles hacian falta ~1180; con estas, 880.
+3. Emite un PNG por seccion (`TILESET ... NONE NONE`), el tilemap del mundo
+   (`src/level2_1_map.c`, 320x80 celdas de `u16`) y las tablas del corredor de
+   camara.
+4. **Simula el ring de VRAM del runtime y falla si alguna celda VISIBLE fuera a
+   quedar apuntando a tiles ya pisados.** No alcanza con chequear las celdas
+   que se dibujan en ese frame: una celda dibujada hace 200 frames sigue
+   visible y su tilemap quedo congelado con una direccion de VRAM.
+
+El runtime (`src/level2_1.c`) mantiene esas secciones en un buffer **circular**
+de 880 tiles y las copia de a 128 tiles por frame por `DMA_QUEUE`. Una seccion
+puede quedar **partida en el wrap** (arranca al final del buffer y sigue al
+principio): se carga en dos DMA y se lee con un modulo. Sin eso habria que
+desperdiciar la cola del buffer y el pico de VRAM no entraba.
+
+Cada celda del tilemap del mundo es `0x8000 | (seccion << 10) | indice`. El bit
+15 hace falta: sin el, la celda (seccion 0, tile 0) valdria 0 y se confundiria
+con el cielo.
+
+### El plano se revela en los DOS ejes
+
+BG_B es circular de 64x32 (512x256) y la camara se mueve en X y en Y, asi que
+hay que dibujar columnas nuevas por la derecha **y** filas nuevas por abajo. Se
+mantiene dibujada solo la ventana visible + 1 celda de margen (41x29): dibujar
+las 64x32 celdas del plano gastaria tiles en filas que la camara nunca muestra
+(el arte arranca en y=0 pero la camara nunca sube de y=32). Ese solo cambio
+bajo el pico de VRAM un 15%.
+
+### El corredor de camara y el cielo negro
+
+En el codo, el arte no da para cualquier combinacion de camX/camY: el rip tiene
+recortes en diagonal, y hay un tramo (camY 137..223) donde **ninguna** posicion
+de camara de 320x224 cae entera adentro del arte. `lvl21CamFloor` /
+`lvl21CamCeil` (generadas midiendo el arte fila por fila) acotan camX para cada
+camY; donde el techo es imposible, gana el piso y asoma un rectangulo sin arte
+**arriba a la derecha** mientras se dobla la esquina.
+
+Se dejo asi a proposito, y no hizo falta pintar nada: las celdas sin arte se
+dibujan con el tile 0 del VDP, que con `PAL0[0]` negro se ve como **cielo
+nocturno** sobre los edificios -- que es exactamente lo que corresponde en esta
+escena. Gasta 0 tiles de VRAM. Si en algun momento molesta el borde recto, se
+pinta esa esquina en el PNG y el generador la toma sola.
+
+### El poligono de la calle
+
+El area caminable no es un rectangulo por fila: es la union de tres piezas (la
+vereda de arriba, la banda diagonal y la vereda de abajo). La diagonal baja a
+**45 grados exactos** -- medido sobre el PNG, su borde contra las vidrieras pasa
+por (1641, 300) y (1763, 420), o sea `x - y = 1341` constante.
+
+El recorte se hace despues de `updatePlayer()` probando ejes por separado
+(primero el movimiento completo, si no entra solo X, si no entra solo Y), asi
+caminar en diagonal contra el borde "resbala" en vez de frenarse en seco.
+
+`player.h/.c` se generalizaron para esto: la lane de profundidad
+(`BOUND_LANE_TOP/BOTTOM`) y la pared diagonal del final del 1-1
+(`LEVEL_END_WALL_X_*`) pasaron de ser constantes globales a campos del `Player`,
+con `setPlayerLane()` y `setPlayerEndWall()`. `initPlayer()` los deja en los
+valores del 1-1, asi que ese nivel no cambia en nada.
+
+El HUD se movio a `src/hud.h` (la implementacion sigue en `scenes.c`) para que
+`level2_1.c` use exactamente el mismo en vez de duplicarlo.
+
+### Archivos
+
+| Archivo | Que es |
+|---|---|
+| `tools/gen_level2_1_bg.py` | genera todo el fondo (secciones + tilemap + tablas) |
+| `res/level2_1.res` | la paleta y los 11 tilesets |
+| `res/images/lvl_2_scene/genesis/` | PNG generados (no editar a mano) |
+| `src/level2_1.c` | `showScene21()`: streaming, camara y poligono |
+| `src/level2_1_map.c/.h` | GENERADOS: tilemap del mundo y tablas |
+| `src/hud.h` | HUD compartido entre escenas |
+
+Tocados: `res/scenes.h`, `src/main.c`, `src/scenes.c` (renombres +
+`showScene21Title()` + el `return` de `showEnding()`), `src/cinematic_fire.c`
+(renombre), `res/player.c/.h`.
+
+### Pendiente a proposito
+
+- **Sin enemigos**: esta entrega es para recorrer el nivel y calibrar.
+- **Sin musica**: no esta el VGM del Stage 2 del arcade.
+- El nivel termina con fade a negro y vuelve al arranque del juego. Mientras se
+  calibra, **START + A** corta el nivel en cualquier momento.
+- Los numeros del poligono (`ST_*` en `level2_1.c`) son de calibracion a ojo
+  sobre el PNG: si el personaje pisa la vidriera o se sale de la vereda, se
+  tocan ahi.
+
+**Validado**: compilado con SGDK v2.11, 0 errores, y **corrido en emulador**
+(mednafen headless en la sesion) recorriendo el nivel entero de punta a punta:
+el streaming no corrompe tiles en ningun momento del recorrido, el codo pasa
+limpio y el fade final vuelve al logo de Sega.
+
+## 13 de septiembre de 2026 - Tema del jefe y Rocksteady con el doble de HP
+
+Gustavo trajo dos VGM nuevos a `res/music`. Los dos quedan declarados en
+`audio.res` (donde va TODO el audio, nunca en otro `.res`):
+
+| Recurso | Archivo | Estado |
+|---|---|---|
+| `music_boss` | `06 - Fight! (Boss Theme).vgm` | implementado (abajo) |
+| `music_scene_clear` | `09 - Scene Clear Theme 1.vgm` | declarado, sin enganchar todavia |
+
+**`music_scene_clear` son 4s SIN punto de loop**: cuando se use, hay que llamar
+`XGM2_setLoopNumber(0)` ANTES del play o el driver lo repite (la misma trampa
+de `music_ending` que ya esta documentada junto a `MUSIC_ENDING_LEN`).
+
+### Cuando arranca el tema del jefe
+
+La secuencia de introduccion de Rocksteady tiene 4 stages (`bossStage` en
+`showScene12`):
+
+| stage | que pasa | audio |
+|---|---|---|
+| 0 | pausa dramatica, capsula oculta | -- |
+| 1 | la capsula emerge del piso + temblor | `XGM2_stop()` (corta April's Room) + `drill_sfx` |
+| 2 | **se abre la puerta** | `capsule_door_sfx` |
+| 3 | Rocksteady aparece en la puerta | `say_your_p_sfx` + **`music_boss`** |
+
+El play va en el stage 3, o sea con la puerta YA abierta (el stage 2 la abre y
+espera a que suene el wav de la puerta), como pidio Gustavo. Es `XGM2_setLoopNumber(-1)`
+y despues el play -- nunca al reves: el driver latchea el numero de loops en el
+instante del play. Loop INFINITO porque la pelea dura mucho mas que los 32,5s
+del tema.
+
+**No hace falta nada mas para que se mantenga toda la pelea**: despues del
+stage 3 no hay ningun otro XGM2 hasta `music_ending`, que lo pisa recien cuando
+el jefe ya murio y arranca la cutscene de Shredder. El `XGM2_stop()` del corte
+de respaldo de `MUSIC_ENDING_LEN` vive dentro del bloque `if (cutScene > 0)`,
+asi que no toca la pelea.
+
+### Rocksteady: HP duplicado
+
+`ROCKSTEADY_HP` 62 -> **124** (la pelea se sentia corta). Un golpe normal saca
+1 barra y el especial 3, asi que son ~124 golpes sueltos o ~41 combos B-B-B.
+
+Dos constantes mas que habia que mover con el HP, porque estaban en valores
+ABSOLUTOS y quedaban descalibradas al duplicarlo:
+
+- **`ROCKSTEADY_KD_MAX` 4 -> 8.** La fase 2 entra por mitad de HP O por
+  knock-downs, lo que pase primero, y el jefe cae cada `ROCKSTEADY_KD_INTERVAL`
+  (10) golpes. Con el tope en 4 la fase 2 llegaba a los 40 golpes: fase 1 corta
+  contra una fase 2 de 84. Con 8, el tope de caidas queda en 80 golpes, por
+  encima de los 62 de la mitad del HP, asi que vuelve a mandar el HP y las dos
+  fases duran lo mismo (62 y 62), igual que antes del cambio.
+- **`ROCKSTEADY_FLASH_HP` / `_CRIT_HP`** pasan de 20/10 fijos a
+  `ROCKSTEADY_HP / 3` y `ROCKSTEADY_HP / 6`. Son los umbrales del parpadeo de
+  paleta que avisa "poca vida": con valores fijos pasaban de avisar al 32% y al
+  16% a avisar al 16% y al 8%, o sea casi encima de la muerte. En relativo dan
+  exactamente los mismos porcentajes de siempre.
+
+### Validado en emulador, con audio
+
+Compilado con SGDK v2.11 y corrido en mednafen headless grabando la salida de
+audio (`-soundrecord`), midiendo el RMS segundo a segundo de la misma partida
+con y sin el cambio:
+
+```
+ t    CON music_boss        SIN music_boss
+ 1-7s   ~1900  musica         ~1900  musica      <- April's Room
+ 8-11s   ~650  solo drill_sfx ~1900  musica      <- stage 1: XGM2_stop + taladro
+12-36s  ~1800  MUSICA         ~312   casi nada   <- stage 3 en adelante: la pelea
+```
+
+Promedio de los 23s de pelea: **1836 con el tema, 312 sin el** (y varios
+segundos en 0 absoluto, solo SFX sueltos). O sea: el tema arranca en el momento
+correcto y no se corta.
+
+> Nota de herramienta: la sesion de nube ya puede correr y ESCUCHAR la ROM.
+> `mednafen` + `Xvfb` + `xdotool` (F9 = screenshot, W/A/S/D = d-pad, Enter =
+> START) y `-soundrecord salida.wav` con `SDL_AUDIODRIVER=dummy`. Ver
+> `claude/scene2-calle.md` para la receta completa.
+
+### 13/09 (cont.) — un segundo de aire entre el tema del jefe y el de Shredder
+
+Con `music_boss` sonando toda la pelea quedó a la vista algo que antes no se
+notaba (porque durante la pelea no sonaba nada): el `playMusicVol(music_ending)`
+del `cutScene == 1` PISABA la música del jefe en seco, en el mismo frame en que
+aparecía Shredder.
+
+Ahora el `case 1` de la cutscene tiene tres pasos en vez de uno:
+
+1. primer frame: `XGM2_stop()` — se corta el tema del jefe;
+2. `CUT_SILENCE_FRAMES` (60 NTSC / 50 PAL = 1 segundo justo) con la escena
+   quieta: el jefe ya desapareció y Shredder todavía no se creó;
+3. recién ahí entra Shredder (sprite + PAL3) con `music_ending`.
+
+El `cutTimer` ya existía y hacía de pausa dramática de 2 frames; pasa a contar
+el segundo de silencio, así que no hizo falta renumerar ningún `cutScene`.
+
+El corte de respaldo de `MUSIC_ENDING_LEN` que corre después del switch no
+molesta durante el silencio: con el driver parado `XGM2_isPlaying()` da FALSE.
+
+**Medido en el emulador** (RMS por frame NTSC de la grabación de audio):
+silencio de **59 frames = 0,98 s** entre el último sonido del tema del jefe y
+el primero del de Shredder.
+
+## 13 de septiembre de 2026 (cont. 2) — El salto: 2 tiles más alto y caída sin acelerar
+
+Dos cambios en la física del salto (`res/player.h` / `res/player.c`), a pedido
+de Gustavo.
+
+### 1. El apex sube 16px clavados
+
+La altura del salto NO se puede pedir de a cualquier número: la gravedad es
+entera (1 px/frame²), así que el apex es la suma `1+2+...+FORCE` y va saltando
+de a escalones grandes — FORCE 13 da 91 px, 14 da 105, 15 da 120. Para que
+fueran 2 tiles JUSTOS sobre los 91 de antes se usa **FORCE 14 + un empujón
+suelto de `PLAYER_JUMP_BOOST` (2 px) al arrancar**: 2 + 105 = **107 = 91 + 16**.
+
+### 2. Sin patada, la caída ya no acelera
+
+La caída pasa a ser de **velocidad constante** (`PLAYER_FALL_SPEED`, 6 px/frame)
+en vez de acelerada por `GRAVITY`. El descenso queda parejo y da tiempo a
+reposicionarse en el aire, que es para lo que sirve el salto en un beat'em up.
+
+**La subida no cambia** (sigue desacelerando con `GRAVITY`, que es lo que se
+ve natural) y **la patada en el aire tampoco**: si se patea, la caída vuelve a
+ser acelerada. O sea que patear "pesa" y te tira al piso más rápido —
+justamente la diferencia que Gustavo quería.
+
+El `if` del apex quedó con tres ramas en vez de dos: hang en el ápice / caída
+uniforme sin patada / gravedad (subida y caída con patada).
+
+### Medido en el emulador, no estimado
+
+Se compiló una ROM de test que cuenta el `jumpZ` máximo y los frames que dura
+cada salto, y lo dibuja en pantalla con la fuente del HUD:
+
+| | apex | duración |
+|---|---|---|
+| antes | 91 px | 31 frames |
+| ahora, sin patada | **107 px** | 37 frames |
+| ahora, con patada | 107 px | **34 frames** |
+
+107 − 91 = **16 px = 2 tiles exactos**, y los 34 frames con patada contra 37
+sin ella confirman que la patada sigue acelerando la caída.
+
+(Al medir la altura contando píxeles verdes en pantalla daba ±5 px de ruido:
+en el ápice el sprite recorre el loop de frames de `ANIM_JUMP` y cada frame
+tiene el contenido a distinta altura dentro de la celda de 104x104. Por eso la
+medición final se hizo sobre el valor real de `jumpZ`, no sobre la imagen.)
+
+### Efecto lateral conocido
+
+`PLAYER_JUMPKICK_EXTRA_Q` (el extra de desplazamiento en X de la patada FUERTE)
+estaba calibrado en 9/16 px por frame para dar ~16 px sobre un vuelo de ~28
+frames. Con el vuelo ahora en ~34 frames el extra real pasa a ~19 px. Se dejó
+sin tocar: 3 px de diferencia no se notan y no valía la pena cambiarle el feel
+a la patada sin que lo pidiera.
+
+## 13 de septiembre de 2026 (cont. 3) — Hitbox de los ataques medido sobre el ARTE
+
+Gustavo: "la patada conecta mucho antes de tocar a los foot soldiers". Eran dos
+problemas encadenados, los dos por el mismo motivo: el hitbox no miraba el arte.
+
+### Problema 1 — el alcance era una constante, fija durante todo el swing
+
+`PLAYER_ATK_REACH_*` (56 Leo, 40 Mike, 60 Don, 38 Raph) valía desde el primer
+frame del ataque. Pero el arma solo está extendida en uno o dos frames: en el
+frame 0 de `ATTACK_1` de Leo la katana está recogida y el arte llega a **6 px**
+del centro, mientras el hitbox ya valía 56. El golpe conectaba ~50 px antes de
+que los sprites se tocaran.
+
+### Problema 2 — la ALTURA no se miraba nunca
+
+Peor en la patada en salto: conectaba igual con la tortuga por encima de la
+cabeza del soldier. Y encima, el píxel más adelantado de ese frame **no es el
+pie** (30 px) sino la katana que cuelga hacia abajo (47 px), así que medir "el
+borde derecho del frame" a secas habría estirado el hitbox en vez de achicarlo.
+
+### La solución: tabla de opacidad por FRANJA
+
+`tools/gen_player_hitbox.py` mide, para cada personaje / animación de ataque /
+frame / **franja horizontal de 8 px**, hasta dónde llega el píxel opaco más a
+la derecha (offset desde el centro de la celda de 104x104). Genera
+`src/player_hitbox.c/.h`: 6 animaciones x 12 frames x 13 franjas x 4 tortugas.
+
+En runtime, `attackReachNow()` cruza esas franjas con la banda de altura que
+ocupa el cuerpo del enemigo, **partiendo del tope del frame tal como se dibuja**
+(`p->y - PLAYER_FOOT_OFFSET - p->jumpZ`). Por eso saltar sube las franjas y una
+patada en el aire deja de tocar al enemigo que quedó abajo. Si ninguna franja
+del jugador cae dentro del cuerpo del objetivo, no hay golpe.
+
+El arte de las 4 sheets mira siempre a la derecha y el motor espeja el sprite,
+así que el mismo número sirve para los dos lados.
+
+Los objetivos PUNTUALES (shurikens, balas del jefe) pasan `targetBodyH = 0` y
+usan el máximo del frame: ahí no hay cuerpo con el que cruzar franjas.
+
+Se agregó el alto real del cuerpo de cada enemigo, medido con el mismo script:
+`ENEMY_BODY_H_PURPLE` 60, `ENEMY_BODY_H_ORANGE` 58, `ROCKSTEADY_BODY_H` 64.
+
+`PLAYER_ATK_SLACK` (0) es la única perilla que queda: px de gracia sobre el
+borde del arte. Si al jugarlo se siente demasiado exigente, subirlo de a 2.
+
+### Medido en el emulador, contra un objetivo sintético
+
+Depender de que hubiera un foot soldier vivo hacía el test irreproducible (en
+dos corridas el soldier ya estaba muerto y no conectaba nada). La ROM de test
+barre un blanco IMAGINARIO (medio ancho 16, alto 60, misma lane) buscando la
+separación máxima de centros que todavía conecta, y anota el `jumpZ` más alto
+al que se logró conectar:
+
+| | alcance máx | altura máx a la que conecta |
+|---|---|---|
+| patada en salto, antes | 44 px | **107 px (el ápex del salto)** |
+| patada en salto, ahora | 46 px | **50 px** |
+| combo de pie, ahora | 68 px | 0 (en el piso) |
+
+O sea: la patada en salto ya no conecta desde cualquier altura — por encima de
+~50 px el pie no llega al cuerpo del soldier. El límite teórico calculado a
+mano sobre la tabla daba 51, y la ROM dio 50.
+
+El combo de pie sigue llegando a 68 px (52 del arte de la katana extendida + 16
+del cuerpo del soldier), que es contacto real de píxeles; lo que cambió es que
+antes conectaba a 72 px **en cualquier frame del swing**, con la katana
+guardada incluida.
+
+## 13 de septiembre de 2026 (cont. 4) — La diagonal del arcade, foot soldiers y el cierre del nivel 2-1
+
+### 1. El cuadro negro: la camara del arcade baja en DIAGONAL, no en L
+
+Gustavo trajo **16 capturas del arcade original**. Cada una se localizo dentro
+del PNG del nivel (minimos cuadrados sobre el fondo, ignorando el HUD y los
+sprites); los 7 matches limpios caen sobre una **recta**:
+
+```
+camX = 0,803 * camY + 1289        ->  camX = (camY * 103 >> 7) + 1289
+```
+
+O sea que el arcade no hace un codo: se corre a la derecha 0,8 px por cada px
+que baja. La version anterior clavaba camX en 1536 durante casi todo el
+descenso, y ahi el arte solo llega a x=1735 mientras el viewport pedia hasta
+1855 — **ese era el cuadro negro**.
+
+### 2. Al rip le faltaba un pedazo de calle
+
+Aun con la trayectoria correcta quedaba un hueco: con el viewport a camY
+144..216 faltaban hasta **4800 px (6,7% de la pantalla)** abajo a la izquierda
+del codo, hiciera lo que hiciera la camara. Es calle que el arcade SI dibuja y
+el rip recorto.
+
+Se rellena **en memoria, dentro del generador** (el PNG de Gustavo no se toca)
+copiando en diagonal: la calle baja a 45 grados exactos, asi que el pixel
+(x, y) es equivalente al (x+192, y+192). Quedo sin costura.
+
+### 3. El corredor se calcula por AREA, no fila por fila
+
+Antes `lo`/`hi` salian del min/max de x por fila: bastaba UNA fila de pixeles
+para forzar toda la columna, y en el codo el resultado era contradictorio
+(lo > hi). Ahora se arma una **imagen integral** de la mascara de opacidad y,
+para cada camY, se busca el tramo contiguo de camX con **cero** pixeles vacios
+que contenga a la recta del arcade.
+
+Ademas camY tiene **freno propio**: no puede adelantarse a camX. El corredor se
+estrecha al bajar y camX solo lo sigue a CAM_MAX_SPEED_X por frame; sin el
+freno, durante esos frames el viewport quedaba a la izquierda del arte.
+
+**Medido**: recorriendo el nivel entero, el maximo de pixeles negros en el area
+de juego es **584 px (1%)**, y son las ventanas y sombras del propio arte. El
+unico frame con mas (8421, 13,9%) es el del final, donde el auto quemado y las
+puertas del fondo son negros de verdad.
+
+### 4. Foot soldiers al azar (provisorio)
+
+Sin oleadas guionadas: cada `LVL21_SPAWN_EVERY` (220) px de avance de camara
+entra un soldier por un costado, a una profundidad sorteada con un LFSR de 16
+bits sobre la calle **a la altura del jugador** (en la diagonal el poligono se
+corre con X, y sorteando sobre la columna de entrada el soldier caia fuera).
+
+El tope simultaneo lo fija la VRAM, no el diseno: con `SPR_initEx(616)` entran
+2 tortugas (169 tiles c/u) + HUD (52 c/u) = 442, y sobran 174 para **2 soldiers
+morados** (80 c/u) en 2 jugadores, **3** en 1 jugador. Para que eso entrara hubo
+que bajar `RING_TILES` de 880 a **800** y regenerar el fondo (el generador
+valida que el ring siga alcanzando: pico 790 / 800).
+
+`enemy.h/.c` se generalizaron igual que se habia hecho con `Player`: la franja
+de profundidad, la pared diagonal del final del 1-1 y el ancho del nivel pasaron
+de constantes globales a campos del `Enemy`, con `setEnemyBounds()`.
+`initEnemySpawn()` los deja en los del nivel 1, asi que ese nivel no cambia.
+
+### 5. Cierre del nivel
+
+Al llegar al final: **la imagen queda congelada** (no se actualiza nada, solo
+`SYS_doVBlankProcess` para que sigan el VDP y el driver de audio) y suena
+`music_scene_clear`, el VGM que quedaba sin usar. Es de ~4s SIN punto de loop,
+asi que va con `XGM2_setLoopNumber(0)` ANTES del play. Despues de
+`LVL21_CLEAR_SECS` (5) segundos: `SCENE_GAME_OVER`, y `showGameOver()` ya
+devolvia `SCENE_SEGA`, o sea que vuelve al logo de Sega.
+
+### 6. El bug que costo encontrar: desbordamiento de stack
+
+Con los enemigos agregados, el nivel se **colgaba en el primer frame**: imagen
+clavada, cero avance. No era la logica de enemigos (desactivando el bloque
+andaba) sino el `Enemy enemies[MAX_ENEMIES]` **en el stack**: son ~1KB, y esta
+funcion ya tiene dos `Player` y dos `HudPlayer` encima. Declararlo `static` lo
+arreglo. Vale como regla para el resto del proyecto: los arrays grandes de
+escena van `static`, no en la pila.
+
+**Validado en emulador**: recorrido completo de punta a punta con capturas y
+grabacion de audio — sin huecos negros, con soldiers apareciendo, y la
+secuencia final congelado -> jingle -> GAME OVER -> logo de Sega.
+
+## 13 de septiembre de 2026 (cont. 5) — El voice over de Rocksteady, y todos los textos en inglés
+
+### 1. Por qué no se escuchaba "SAY YOUR PRAYERS!"
+
+Dos causas sumadas, no una.
+
+**La primera está en el WAV.** Midiendo los 14 voice overs de `res/audio/`, el
+de Rocksteady es el único que está grabado bajo:
+
+| archivo | pico | RMS |
+|---|---|---|
+| `say_your_p.wav` | **41,4 %** | **7,4 %** |
+| `hang_on_april.wav` | 100,0 % | 23,8 % |
+| `shredder_laugh.wav` | 99,2 % | 24,3 % |
+
+O sea ~3x más bajo que el resto. Se normalizó con ganancia x2,38 (pico 41,4 →
+98,4 %, RMS 7,4 → 17,7 %, sin clipear). El archivo original quedó guardado como
+`res/audio/say_your_p_orig.wav`.
+
+**La segunda es de mezcla, y la introduje yo el 13/09**: `music_boss` arranca en
+el stage 3 del jefe, que es EXACTAMENTE el mismo tick en que se dispara el wav.
+El PCM va en CH2 con prioridad 15 y le gana al PCM de la música, pero los
+canales FM del tema siguen sonando por debajo y se lo comen igual.
+
+### 2. Ducking
+
+El tema entra a `VOL_MUSIC_BOSS_DUCK` (20 en vez de 90) y vuelve al volumen
+normal recién cuando el wav terminó, con una rampa para que no se note el salto:
+
+```
+#define VOL_MUSIC_BOSS_DUCK 20
+#define BOSS_TAUNT_DUCK_F  110   // el wav dura 1,76s = ~106 frames NTSC
+#define BOSS_TAUNT_RAMP_F   40
+```
+
+110 + 40 = 150 < 170, que es lo que dura el stage 3 completo, así que la pelea
+arranca a volumen pleno. La rampa se hace a mano con `XGM2_setFMVolume` y **no**
+con `XGM2_fadeTo`: el fade del driver mueve el volumen real pero NO actualiza su
+`fmVol` interno, así que el próximo `fadeTo` arrancaría desde el valor viejo.
+
+Red de seguridad: si el jefe muere durante el taunt se fuerza `bossStage = 99` y
+la rampa no corre nunca, así que ahí se restaura el volumen a mano.
+
+### 3. Medido en emulador
+
+Dos ROMs de debug que entran directo a la pelea (`SCENE_1_2` + `phase = 1`), una
+con el arreglo y otra de control con el WAV viejo y sin ducking, grabando el
+audio con mednafen. Las dos corridas quedan frame a frame alineadas:
+
+| | música durante el taunt (RMS) | voice over (RMS pico) | relación |
+|---|---|---|---|
+| antes | ~2000 | ~550 | **−11 dB** (tapado) |
+| ahora | ~300 | ~1640 | **+14 dB** (adelante) |
+
+Se ve también la rampa: a los 8,45s el nivel arranca en 387 y sube parejo hasta
+2043 a los 9,0s, justo donde la cuenta decía que iba a terminar.
+
+### 4. Soundtest: las dos pistas nuevas
+
+`soundTracks[]` pasa de 4 a 6 entradas con `FIGHT!` (`music_boss`) y
+`SCENE CLEAR` (`music_scene_clear`).
+
+Hubo que arreglar el campo antes de que entraran: el nombre se cortaba a 10
+caracteres y el `VDP_clearText` limpiaba 10 columnas sobre un campo de hasta 14,
+así que `CHARACTER PROFILES` se veía como `CHARACTER ` y quedaban letras
+colgando al cambiar de pista. Ahora el soundtest tiene columna propia
+(`OPT_SND_COL` 22, separada de la de LIVES) y 11 caracteres de nombre:
+22 + `"< "` + 11 + `" >"` = 37, y el ON/OFF ocupa 37..39. **No queda una sola
+columna libre**: una pista con nombre más largo hay que acortarla, no ampliar el
+campo. Por eso `CHARACTER PROFILES` → `PROFILES`, `CHOOSE YOUR TURTLE` →
+`CHAR SELECT` y `APRIL'S ROOM` → `APRILS ROOM`.
+
+Además el soundtest ahora hace `XGM2_setLoopNumber(-1)` ANTES de cada play (la
+regla de siempre): antes se quedaba con el loop que hubiera dejado la escena
+anterior.
+
+### 5. Todos los textos en inglés
+
+Para mantener una sola línea idiomática, como el resto del juego, que imita al
+arcade:
+
+| antes | ahora |
+|---|---|
+| `VIDAS` | `LIVES` |
+| `SALIR` | `EXIT` |
+| `OPCIONES` | `OPTIONS` |
+| `1 TORTUGA` / `2 TORTUGAS` | `1 TURTLE` / `2 TURTLES` |
+
+Los identificadores del código (`OPT_ROW_VIDAS`, `vidasIniciales`,
+`personajeSeleccionado`) siguen en castellano; sólo cambian los textos en
+pantalla.
+
+**Validado en emulador**: capturas de la pantalla de players y de las 6 pistas
+del soundtest (la más larga, `SCENE CLEAR`, entra sin pisar el `OFF`), y
+`FIGHT!` + `SCENE CLEAR` sonando de verdad desde el menú.
+
+## 13 de septiembre de 2026 (cont. 6) — Fondo nuevo del nivel 1 y el Foot Soldier BLANCO
+
+### 1. `bg01_final.png`: entra, pero el nivel 1 queda con 5 tiles de aire
+
+Mismo tamaño (1376x224) y **misma paleta exacta** que `bg01_completa.png`, así
+que el cambio es una línea en `res/level1.res`. Lo que cambia es el costo:
+
+| | tiles únicos (dedup + flips, como los cuenta rescomp) |
+|---|---|
+| `bg01_completa.png` | 487 |
+| `bg01_final.png` | **524** |
+
+`showScene11` reparte la VRAM de usuario de forma relativa al fondo, así que
++37 tiles empujan todo lo de arriba:
+
+```
+TILE_USER_INDEX 16 + fondo 524 + fuego 64 + barras HUD 8
+                   + sparks 16 + spark ascensor 15 + sparks_2 40  = 683
+area de sprites (TILE_FONT_INDEX 1440 - SPR_initEx 752)           = 688
+                                                          margen  = +5
+```
+
+**Entra, pero el techo del fondo del nivel 1 son 529 tiles.** Pasado eso, el
+fuego —que reescribe sus 64 tiles cada 8 frames por DMA— empieza a pisar el
+área de sprites y la pantalla se corrompe **sin ningún error**: no hay assert
+que avise. Queda anotado acá y en `res/level1.res`.
+
+Verificado recorriendo el nivel en emulador: fondo, fuego, puertas, sparks,
+HUD y sprites, todo limpio.
+
+### 2. Foot Soldier BLANCO (espada larga)
+
+Sheet de 832x1040 = grilla 8x10 de celdas de 104x104 (la misma del naranja).
+
+**Paleta**: los índices 1..15 son IDÉNTICOS a los del naranja; sólo difería el
+0, que es el transparente y no se dibuja. O sea que comparte PAL3 sin gastar
+una línea nueva — que no la hay, las 4 están repartidas.
+
+**La sombra roja**: el rip traía abajo de las botas un parche plano del piso
+del arcade pintado con el índice 2 (219,36,0). El morado trae el mismo parche
+pero en marrón y se disimula con la vereda; en blanco cantaba como un charco.
+`tools/gen_foot_white.py` genera `foot_soldier_white_gen.png` (el original NO
+se toca) repintándolo al índice 10 (146,109,146), que es lo más parecido al
+marrón del morado que hay en PAL3 — misma R y G y casi la misma luminancia
+(124 contra 116). **No lo detecta por color ni por una franja fija de Y**: el
+parche no llega al borde de la celda (en el walk vive en y=99..102 y el arte
+termina en 102), así que separa las manchas rojas CONECTADAS y repinta sólo
+las que terminan a menos de 4px del píxel más bajo del frame. La faja y la
+guarda de la espada son otras manchas y quedan intactas.
+
+**Costo de VRAM**: 56 tiles de pico, exactamente lo mismo que el naranja —
+rescomp optimiza frame por frame y el aire de la celda de 104x104 no se paga.
+
+**Animaciones** (fila del sheet):
+
+| | | |
+|---|---|---|
+| [0] idle | [1] walk (5f) | [2] walk up (8f) |
+| [3] estocada LARGA (3f) | [4] corte medio (3f) | [5] corte medio, variante (3f) |
+| [6] salto (5f) | [7] espadazo cayendo (2f) | [8] golpeado (2f) |
+| [9] muerte (4f) | | |
+
+**Alcances**, medidos sobre el arte (offset del píxel opaco más a la derecha
+respecto del centro del frame): la estocada [3] llega a **+52** — el arma más
+larga del juego, contra los 38 del directo del morado — y ése es el sentido
+del enemigo: pega desde donde el morado no llega. [4] sale a +41. [5] mide
+mucho menos (+14: es un corte DESCENDENTE y la hoja termina apuntando al
+piso), pero Gustavo lo describió como "igual alcance que el [4]" y en juego
+barre el mismo frente, así que se le dejó un valor intermedio (32) en vez del
+medido.
+
+**Ventanas de hitbox**: con 3 frames a 8 ticks el timer va 24→1, o sea frame 0
+= 24..17, frame 1 = 16..9, frame 2 = 8..1. La estocada pega en el **frame 0**
+(la espada ya está extendida); [4] y [5] pegan en el **frame 2** (los dos
+primeros son la carga por encima de la cabeza).
+
+**El salto llega a 107px, igual que las tortugas** — que era el pedido. Sale
+de la misma cuenta que `PLAYER_JUMP_FORCE`/`BOOST`: la gravedad es entera y
+frena 1px por frame, así que el apex es 1+2+...+14 = 105, más el empujón
+suelto de 2. **Medido en emulador** (build de debug que dibuja el jumpZ máximo
+en pantalla): **107**, clavado.
+
+**IA**: el blanco NO flanquea ni agarra como el morado — es espadachín, encara
+de frente y busca la distancia de la estocada. Pegado usa los dos cortes
+medios encadenados; a media distancia la estocada larga; de lejos (90..190px)
+salta encima y baja con la espada (anims 6→7, el hitbox se enciende recién en
+la bajada: subiendo es un ovillo que gira y no tiene filo). Durante el cooldown
+retrocede para recomponer la distancia en vez de quedar pegado.
+
+**HP 6** contra los 4 del morado y del naranja: aparece recién antes de
+Rocksteady y tiene el arma más larga, así que se lee como un escalón.
+
+### 3. Dónde aparecen
+
+- **Escena 1**: en la emboscada de los ascensores (oleada 2), el 2do morado
+  —el que entraba con patada por la derecha— ahora es un blanco que entra
+  **saltando** (`initEnemyWhiteJumpSpawn`, el arco de 107px sin hitbox: es una
+  entrada, no un golpe). Quedan 2 morados por la izquierda + blanco y naranja
+  por la derecha.
+- **Nivel 1-2**: **oleada B nueva**. Después de los 2 morados de la oleada A
+  entran **2 blancos saltando por la izquierda** (uno por lane, al fondo y al
+  frente) y **1 naranja por la derecha**, con la cámara todavía bloqueada:
+  es una emboscada, no se puede escapar hacia adelante. Recién al limpiarla se
+  desbloquea la cámara y se puede avanzar hasta Rocksteady.
+
+  Los dos blancos nacen en la **misma X**: `enemyMinX` no deja nacer más allá
+  de `-w`, así que separarlos en X no servía de nada — se separan por lane.
+
+  Esto **renumeró las fases** de `showScene12`: 0 = oleada A, 1 = oleada B,
+  2 = sala libre, 3 = Rocksteady. Todos los `phase == 2` del jefe pasaron a
+  `phase == 3`.
+
+### 4. Refactor que hizo falta
+
+`enemy.c` estaba escrito para DOS tipos: los helpers de animación eran
+ternarios `(type == ORANGE) ? ... : ...`. Con un tercer tipo pasaron a `switch`
+(`enemyAnimIdle/Walk/WalkUp/Kick/PunchFront/Uppercut/Explode/Hit`,
+`enemyExplodeTime`, `enemyBodyH`, `enemyBodyHalfW`). `comboStepsFor` y
+`comboLengthFor` ahora reciben también el TIPO, no sólo el ataque.
+
+El motor de combos del morado se reusó tal cual para los cortes del blanco
+(cada paso con su anim, su duración, su ventana y su alcance). El salto va por
+fuera: necesita un arco vertical, así que `Enemy` sumó `jumpZ`/`jumpVel` con el
+mismo criterio que el `jumpZ` del `Player` — la lane `y` NO cambia en el aire,
+`jumpZ` es un offset puramente visual que se resta al dibujar, así que la
+profundidad y el orden de dibujo siguen siendo los del piso.
+
+**Validado en emulador**: capturas del nivel 1 con el fondo nuevo de punta a
+punta, del blanco peleando y muriendo en el nivel 1, de la oleada B completa
+(2 blancos + 1 naranja simultáneos, sin corrupción de sprites ni de paletas) y
+del salto midiendo 107.
+
+## 13 de septiembre de 2026 (cont. 7) — Tres arreglos: el blanco flotando, los derribos y el KO
+
+### 1. El foot soldier blanco que quedaba flotando
+
+Reportado por Gustavo: "uno salta y queda desfasado del nivel, es como si su
+piso estuviera a la altura de la cabeza de April". Reproducido en emulador
+machacando el golpe mientras entra la oleada B: uno de los dos blancos queda
+dibujado ~107px por encima del piso, para siempre.
+
+**Causa**: `jumpZ` sólo lo mueven DOS lugares — la entrada saltando
+(`ENEMY_STATE_SPAWNING`) y el ataque de salto (`ATTACK` con
+`attackType == ENEMY_ATTACK_JUMP`). Si al blanco le pegan EN EL AIRE,
+`damageEnemy` lo pasa a `HURT` (o a `DEAD`), que son estados donde ningún
+código toca el arco: el offset queda congelado en el valor que tuviera —hasta
+107— y como el sprite se dibuja en `y - footOffset - jumpZ`, se queda flotando
+a esa altura. 107px es justo la altura de la cabeza de April: de ahí la
+descripción.
+
+**Arreglo, en dos capas**:
+
+1. `damageEnemy` baja el enemigo al piso (`jumpZ = jumpVel = 0`). Un golpe en
+   el aire lo tira, que además es lo que uno espera.
+2. Red de seguridad al principio de `updateEnemy`: si `jumpZ != 0` y el estado
+   NO es uno de los dos que son dueños del arco, se fuerza a 0. Así ninguna
+   ruta futura —un cambio de estado desde la escena, una muerte, lo que sea—
+   puede volver a dejar un enemigo despegado del piso.
+
+**Validado con un A/B**: misma secuencia de golpes sobre la build vieja y la
+nueva. En la vieja se ve el blanco flotando; en la nueva los tres enemigos
+quedan con los pies en el piso.
+
+### 2. Los derribos (anims 13 y 16) ahora se desplazan
+
+Las dos animaciones de derribo son golpes potentes que dan por sentado que el
+personaje VIAJA, pero el arte no lleva ese avance adentro: midiendo el centro
+del cuerpo frame a frame en las 4 sheets, el dibujo oscila ±20px y **no
+progresa**. O sea que el desplazamiento lo tiene que poner el motor.
+
+Además había un detalle: **la anim 13 no se usaba en ninguna parte**. La
+secuencia de derribo siempre iba por la cadena de espaldas (15 → 16), viniera
+el golpe de donde viniera. Ahora se elige por lado, como corresponde:
+
+| | cadena |
+|---|---|
+| la tumban DE FRENTE | **13** (sale despedida hacia atrás) → **14** (se levanta) |
+| la tumban DE ESPALDAS | **15** (trastabilla) → **16** (rueda) → **17** (se levanta) |
+
+El arrastre DECAE en vez de ser constante: arranca en `PLAYER_KD_SLIDE_SPEED`
+(4 px/frame) y baja 1 cada `PLAYER_KD_SLIDE_DECAY` (5) frames hasta frenar, y
+se corta al tocar el piso. Frenar de a poco se lee como inercia; un arrastre
+constante que corta de golpe se nota como un tirón.
+
+**Medido en emulador** con una build que dibuja anim, frame y X reales:
+
+```
+de frente:   A00 F0 X095 -> A13 F0..F5, X095 -> X039   (56 px a la izquierda)
+de espaldas: A00 F0 X039 -> A15 F0..F2 -> A16 F0..F8, X039 -> X095 (56 px a la derecha)
+             -> A17 (se levanta) -> A00
+```
+
+En los dos casos viaja hacia donde la tiraron y frena al caer.
+
+**Ojo**: hoy el único ataque que derriba es la ametralladora de Rocksteady
+(`playerHitBarsKnockdown`, desde `rocksteady.c`). Todo el resto usa la
+reacción liviana (anims 11/12/15). Si querés que algo más tumbe —la estocada
+larga del blanco, o su espadazo cayendo, que serían candidatos naturales— es
+cambiar la llamada.
+
+### 3. La anim de perder una vida corre sus 4 frames
+
+`ANIM_KO` (fila 20) son CUATRO frames: la tortuga tirada con las estrellitas
+girando. `playerEnterKO` hacía `SPR_setAutoAnimation(FALSE)` y la clavaba en el
+frame 0, así que las estrellas no se movían. Ahora corre en **loop** mientras
+dura `koTimer` — es una animación de espera, no una que termina.
+
+**Medido en emulador**, leyendo `animInd`/`frameInd` reales del sprite: durante
+el KO muestra `A20` y el frame cicla `F00 F01 F02 F03` sin parar. Antes se
+quedaba en `F00`.
+
+El fallback para sheets sin `ANIM_KO` (último frame de la caída de espaldas,
+congelado) queda como estaba: ahí no hay nada que animar.
+
+### Nota de método
+
+Esta tanda se verificó con un truco que conviene repetir: una build de debug
+que dibuja con `VDP_drawText` el `animInd`/`frameInd` del sprite y la X del
+jugador en la fila 25. Mirar capturas a ojo no alcanza para decidir si una
+animación "corre" o está clavada —y menos con el fuego animándose de fondo—;
+leer el índice real del motor sí. Mismo criterio que el jumpZ del salto.
+
+## 13 de septiembre de 2026 (cont. 8) — Rocksteady: balas nuevas, sin flash y IA rehecha
+
+### 1. Sprite de balas con tres poses
+
+`boss_bullet-new.png` son 48x16 = **tres frames de 16x16 en una fila**:
+[0] tiro horizontal · [1] tiro hacia arriba (diagonal) · [2] impacto.
+
+Va declarado con `time 0` (SIN auto-animación): el frame lo elige el código
+con `SPR_setAnimAndFrame`, porque las tres poses no son una secuencia sino
+tres estados distintos de la misma bala. Con `time > 0` se alternarían solas.
+
+La paleta ya venía indexada sobre la de Rocksteady (verificado índice por
+índice: los 16 colores coinciden), así que no hace falta una línea nueva.
+
+**El tiro hacia arriba obligó a arreglar un modelo mal planteado.** Antes la
+bala subía haciendo `y += dy` con `dy` negativo — pero en este motor **`y` es
+PROFUNDIDAD (la lane), no altura**: subirla mandaba la bala al fondo de la
+sala, y como el dibujo también depende de `y` daba la ilusión de que subía. El
+efecto colateral es que el chequeo de impacto comparaba la lane de la bala con
+la del jugador, así que el tiro "hacia arriba" no podía pegarle nunca a una
+tortuga saltando (y sí a una parada, si la lane coincidía).
+
+Ahora la bala tiene su propia `z` — **misma idea que el `jumpZ` del jugador**:
+la lane no cambia en vuelo y `z` es un desplazamiento puramente visual que se
+resta al dibujar. El impacto compara `z` contra el `jumpZ` del jugador
+(`getPlayerJumpZ`, nuevo getter), así que el tiro recto pega a la tortuga en el
+piso y el tiro hacia arriba pega a la que está en el aire, que es lo que uno
+espera mirando la pantalla.
+
+Al impactar la bala **no se borra en el acto**: pasa al frame [2] y se queda
+quieta ahí `ROCKSTEADY_BULLET_HIT_FRAMES` (16) frames.
+
+### 2. Fuera el flash blanco
+
+`rocksteadyFlashOn/Off` reescribía los índices 2..15 de PAL3 a blanco puro
+durante 8 frames en **cada** golpe que conectaba. Con `ROCKSTEADY_HP` en 124
+eran ~124 destellos por pelea. Se eliminó entero (funciones, `flashTimer` y la
+cuenta regresiva en el update).
+
+**Ojo, no confundir**: el parpadeo por **HP bajo** sigue y no se tocó. Es otro
+efecto, vive en `scenes.c` (`bossPal`/`flashPal`), alterna la paleta normal con
+una "quemada" y es un aviso de vida crítica, no una reacción al golpe.
+
+### 3. IA rehecha: ya no hay progresión de fases
+
+Antes: fase 1 sin arma → al perder la mitad del HP (o a los 8 knock-downs)
+sacaba el arma y **se quedaba así hasta el final**. Ahora **alterna**:
+
+| | |
+|---|---|
+| cada **3 ataques completados** | guarda o saca el arma (anim [5]) |
+| **siempre** | busca el eje Y del jugador — también en IDLE, no sólo caminando |
+| **con arma** | tiro horizontal si está alineado en Y; **tiro hacia arriba si el jugador está saltando** |
+| **sin arma y lejos** | embestida |
+| melee | patada, sólo como contraataque (sin cambios) |
+
+Se cuentan **ataques y no tiempo** a propósito: si el jugador se esconde el
+jefe no cambia de modo solo, el ritmo lo marca la pelea. El cambio de `armed`
+ocurre al TERMINAR la animación de manipular el arma, no al empezarla, así no
+se lo ve disparando antes de sacarla. La sheet tiene una sola anim de "draw",
+que se usa para las dos direcciones.
+
+El knock-down cada 10 golpes ahora sólo pasa **sin arma**: la anim de caída [4]
+lo dibuja desarmado y con el arma en la mano el arma desaparecería de golpe.
+
+**La embestida golpea por contacto real**: antes usaba un radio fijo de 56px,
+que pegaba bastante antes de que los sprites se tocaran. Ahora es solape de
+cuerpos (`ROCKSTEADY_BODY_HALF_W` + `PLAYER_BODY_HALF_W` = 42).
+
+**Se quitaron** (colgaban de la fase 2 y de su sistema de "anger", que ya no
+existe): la retirada al fondo con ráfagas, la carga múltiple desde la esquina y
+el +1 de velocidad por enojo. Decisión de Gustavo.
+
+### 4. Verificado en emulador
+
+Con una build de debug que dibuja el estado vivo del jefe en la fila 25
+(`W` = armado, `S` = estado, `N` = ataques completados, `H` = HP):
+
+```
+W0 S03 N2 -> W0 S02 N3 -> W0 S08 N0 -> W1 S02 N0 -> W1 S10 N0 -> W1 S02 N1
+-> ... -> W1 S02 N3 -> W1 S08 N0 -> W0 S02 N0
+```
+
+o sea: 3 ataques sin arma → ARMS_INTRO → 3 ráfagas con arma → ARMS_INTRO →
+sin arma otra vez. La alternancia funciona.
+
+Otra build mostró `B184 P182`: el jefe se planta a 2px de la lane del jugador,
+o sea que el alineado en Y anda.
+
+Los tres frames de la bala se vieron en pantalla: el horizontal saliendo del
+cañón, el diagonal subiendo (con una build que fuerza el tiro hacia arriba), y
+el de impacto (con una build que fuerza esa pose en todas las balas). Un
+contador de impactos confirmó que el camino de colisión corre: 5 impactos
+registrados en una corrida, con la vida del jugador bajando de 10 a 7.
+
+### Pendiente de tu ojo
+
+El balance. `ROCKSTEADY_HP` sigue en 124 y ahora la pelea es más pareja durante
+toda su duración (antes la segunda mitad era siempre a los tiros). Puede que
+haya que recalibrar el HP o los 3 ataques por tanda cuando lo juegues.
+
+## 13 de septiembre de 2026 (cont. 9) — Rocksteady: pose de disparo y caminata en Y
+
+Dos cosas que Gustavo vio jugando la build anterior.
+
+### 1. La pose de disparo no coincidía con la bala
+
+La anim [9] son 8 frames, pero **no son una secuencia sola**: son DOS poses de
+dos frames cada una con sus frames de retroceso en el medio. Medido sobre el
+arte:
+
+| frames | pose |
+|---|---|
+| **[0][1]** | horizontal CON fogonazo |
+| [2][3] | horizontal, arma retrocedida |
+| [4][5] | arma arriba, sin fogonazo |
+| **[6][7]** | arma arriba CON fogonazo |
+
+El código reproducía la fila ENTERA (o sea, pasaba por las dos poses) y encima
+**cada bala decidía su dirección por separado al salir**, mirando si el jugador
+estaba saltando en ese instante. De ahí lo que reportó Gustavo: muy seguido se
+lo veía apuntando arriba mientras tiraba recto.
+
+Ahora la dirección se decide **UNA vez al abrir fuego** (`r->shotUp`) y vale
+para toda la ráfaga — pose y balas cuentan lo mismo — y el estado SHOOT recorre
+sólo el par que corresponde: dos frames por bala, la bala sale en el par
+(el del fogonazo).
+
+**No hizo falta partir la fila en dos animaciones del sheet**, que era la
+alternativa que ofrecía Gustavo: el estado SHOOT ya manejaba los frames a mano
+con `SPR_setFrame`, así que alcanza con arrancar en la base correcta
+(`ROCKSTEADY_SHOOT_FR_H` 0 / `ROCKSTEADY_SHOOT_FR_UP` 6). Partirla habría
+obligado a re-exportar la sheet y a correr todos los índices de animación
+posteriores al 9, tocando más código para nada.
+
+### 2. No caminaba al moverse en Y
+
+El IDLE nuevo (el que alinea la lane del jugador aunque el jefe esté "quieto")
+movía la Y pero dejaba puesta la pose de IDLE: el jefe se deslizaba de costado
+sin mover las piernas. Ahora el IDLE mira si efectivamente se movió este frame
+y elige `ROCKSTEADY_ANIM_WALK` (o `WALK_ARMS` con el arma) mientras se mueve, y
+vuelve al IDLE cuando llega.
+
+### Verificado en emulador
+
+Build de debug que dibuja `U` (shotUp), `A`/`F` (animInd/frameInd reales del
+sprite) y `S` (estado):
+
+```
+tiro recto:   U0 A09 F0 S10 · U0 A09 F1 S10     -> SOLO frames 0 y 1
+tiro arriba:  U1 A09 F6 S10 · U1 A09 F7 S10     -> SOLO frames 6 y 7
+alineando Y:  U1 A01 F1 S02 · U1 A01 F3 S02     -> anim 1 (WALK) en estado IDLE
+quieto:       U1 A00 F0 S02                     -> vuelve a IDLE al llegar
+```
+
+## 13 de septiembre de 2026 (cont. 10) — Las balas salen de la boca del cañón
+
+Las balas nacían a una altura fija — 40px bajo el tope del frame del jefe —
+que caía a la altura de la BOCA de Rocksteady, no del arma. Y en X salían a
+`dir * 22` del centro, un número puesto a ojo que además era **asimétrico**:
+como el offset se aplicaba a la esquina superior izquierda del sprite de 16px
+y no a su centro, mirando a la izquierda la bala salía 16px más adentro que
+mirando a la derecha.
+
+### Dónde está la boca, medido
+
+Buscando la mancha de color 4/11 (el fogonazo) más alejada del cuerpo en cada
+pose de la anim [9], en coordenadas de la celda de 104x104:
+
+| pose | fogonazo en la celda | offset X (col − 52) | altura Z (96 − fila) |
+|---|---|---|---|
+| frame 0, horizontal | (92, 59) | **+40** | **37** |
+| frame 6, hacia arriba | (67, 17) | **+15** | **79** |
+
+(96 es `ROCKSTEADY_FOOT_OFFSET`, o sea dónde caen los pies dentro de la celda.)
+
+### El modelo de altura, ahora físico
+
+Aproveché para arreglar la semántica de la `z` de la bala. Antes era "altura
+extra sobre la línea del disparo" y arrancaba en 0; ahora es la **altura REAL
+sobre el piso**, y arranca en la altura de la boca del cañón. Con eso:
+
+- el dibujo es directo: centro en `lane - z`, o sea esquina en `lane - z - 8`;
+- el impacto compara la altura de la bala contra la del **torso** del jugador
+  (`jumpZ + ROCKSTEADY_BULLET_TARGET_Z`, 30px sobre sus pies) con 24 de
+  tolerancia.
+
+Y eso hace que las dos balas se repartan el trabajo solas, sin casos especiales:
+
+| | jugador parado (torso 30) | jugador en el ápice (torso 137) |
+|---|---|---|
+| tiro recto (z 37) | \|30−37\| = 7 → **pega** | \|137−37\| = 100 → pasa |
+| tiro arriba (z 79 y subiendo) | \|30−79\| = 49 → pasa | sube 3px/frame, a los ~19 frames está a 137 → **pega** |
+
+El spawn ahora recibe el CENTRO de la boca y él convierte a esquina, así que el
+flip ya no descentra nada.
+
+**Verificado en emulador**: capturas del tiro horizontal saliendo pegado al
+fogonazo del cañón (antes salía ~11px más arriba, a la altura de la boca) y del
+tiro hacia arriba saliendo de la punta del arma levantada y siguiendo su línea.
+Y una corrida con el jefe siempre armado para confirmar que el cambio de altura
+no rompió la colisión: la barra de vida baja parejo y las vidas van x3 → x1.
+
+---
+
+## 13 de septiembre de 2026 (cont. 11) — Alineación del jefe, el láser que daba la vuelta, el robot que huye y la vida que se guardaba
+
+Cuatro cosas de esta tanda: el sprite de Rocksteady dibujado 8px más abajo que
+el del jugador, el láser del robot reapareciendo por el otro lado de la
+pantalla, el robot demasiado fácil de acorralar, y la vida del jugador
+recargándose al pasar de 1-1 a 1-2.
+
+### 1. Rocksteady quedaba 8px más abajo que la tortuga
+
+La causa: `ROCKSTEADY_FOOT_OFFSET` decía 96, pero midiendo el arte del jefe
+dentro de su celda de 104x104 los pies llegan **hasta la fila 104**, o sea
+hasta el borde de abajo de la celda. Las tortugas, en cambio, terminan en la
+fila 96-98 de las suyas. Ese desfase de 8px era exactamente lo que se veía.
+
+Corregí la constante y **recalculé todo lo derivado de ella**, que no es poco:
+
+| constante | antes | ahora | de dónde sale |
+|---|---|---|---|
+| `ROCKSTEADY_FOOT_OFFSET` | 96 | **104** | fila de los pies en la celda |
+| `ROCKSTEADY_BODY_H` | 64 | **70** | alto del torso para la colisión |
+| `ROCKSTEADY_MUZZLE_H_Z` | 37 | **45** | 104 − 59 (fogonazo horizontal) |
+| `ROCKSTEADY_MUZZLE_UP_Z` | 79 | **87** | 104 − 17 (fogonazo hacia arriba) |
+| lane de spawn (`r->y`) | 148 | **156** | +8 para compensar: con el offset nuevo el sprite se dibuja 8px más arriba para la misma lane |
+
+Los offsets X de la boca no cambian (dependen de la columna, no de la fila).
+
+**Verificado en emulador** con un readout en pantalla: `pie tortuga y=178`,
+`pie jefe y=179..182`, con lanes `B184 P182`. O sea 1-4px de diferencia con 2px
+de diferencia de lane — dentro de lo que corresponde. Antes eran 8px fijos.
+
+### 2. El láser cruzaba de vuelta por el otro lado
+
+No era que fuera "muy largo": era la **X de sprites del VDP, que tiene 9 bits
+con origen en +128**. Todo lo que se dibuja a una X de pantalla ≤ −193 o ≥ +512
+se envuelve y **reaparece del otro lado**. El culling del láser estaba hecho
+sobre coordenadas de MUNDO (`laserX > 1376`), que no tienen nada que ver con
+dónde cae en pantalla cuando la cámara se movió.
+
+Lo pasé a coordenadas de pantalla, que es lo único que importa para el wrap:
+
+```c
+s16 sx = r->laserX - r->cameraOffsetX;
+if (sx + WHIP_SPRITE_W < -16 || sx > ROBOT_SCREEN_W + 16) {
+    robotKillLaser(r);
+    return;
+}
+```
+
+**Medido**: con el arreglo, el mínimo de X de pantalla que alcanza el láser
+antes de morir es **−118** y el máximo **+92**. La zona peligrosa empieza en
+−193, así que quedan 75px de margen. No hace falta acortar el sprite.
+
+### 3. El robot ahora se aleja después de que lo golpean
+
+Antes, de `HURT` volvía directo a patrullar y era cuestión de pegarle sin
+moverse. Agregué un estado `ROBOT_RETREAT` entre medio: al salir de `HURT`
+elige el extremo de la patrulla **más lejano al jugador** y, a la vez, la lane
+opuesta a la del jugador (arriba si el jugador está abajo y viceversa), y se va
+para allá caminando. Si llega, o si se le acaba el timer (`ROBOT_RETREAT_MAX_FRAMES`,
+120), entra en `TURN` y sigue su rutina normal. Sigue siendo golpeable mientras
+huye (`robotCanBeHit` incluye `ROBOT_RETREAT`), así que no es un estado de
+invulnerabilidad barata: es solamente que hay que perseguirlo.
+
+**Verificado** con una build que le pega sola:
+`R09 (HURT) Y180 X1255 → R10 (RETREAT) Y165 X1260 → Y147 X1227 → ... → R03 (TURN) Y153 X1104`.
+Se movió 33px en Y y 150px en X antes de retomar la patrulla.
+
+### 4. La vida ya no se recarga al entrar a lo de April
+
+`initPlayer` siempre arrancaba con `PLAYER_MAX_HEALTH`, así que cada cambio de
+escena era una cura gratis. Agregué una persistencia mínima, por slot de
+jugador, en `res/player.c`:
+
+```c
+static s16 s_persistHealth[2] = { PLAYER_MAX_HEALTH, PLAYER_MAX_HEALTH };
+// en initPlayer:
+p->health = s_persistHealth[persistSlot(joyId)];
+if (p->health <= 0 || p->health > PLAYER_MAX_HEALTH) p->health = PLAYER_MAX_HEALTH;
+```
+
+`playerPersistSave()` se llama al ganar la escena y `playerPersistReset()` en el
+arranque de una partida nueva. La guarda del `<= 0 || >` es la que evita el caso
+feo: si por lo que sea quedó guardado un 0, la escena siguiente no arranca con
+el jugador muerto.
+
+**Verificado en emulador** con una build que entra a 1-1 con 4 barras y mata al
+robot al instante: al aparecer en el pasillo de April la barra mide 7px (2
+barras, porque ya venía recibiendo golpes), no los 31px de la barra llena. Y de
+paso confirmé que **perder una vida sí sigue recargando la barra entera**: la
+secuencia de capturas da 2 → 1 → 0 barras (muere, vidas x3 → x2) y al reaparecer
+la barra vuelve a medir 31px.
+
+---
+
+## 14 de septiembre de 2026 — Caídas más suaves y el látigo que ahora termina en la tortuga
+
+Tres pedidos de Gustavo: el foot soldier blanco cae como una plomada cuando usa
+su espadazo aéreo, las tortugas también con la patada en salto, y el cable del
+robot queda desfasado al atrapar a alguien.
+
+### 1. El blanco ahora planea al caer
+
+La subida no se toca (el apex sigue clavado en 107px, el mismo de las tortugas).
+Lo que cambia es la bajada: la gravedad se aplica **1 de cada
+`WHITE_FALL_GRAV_DIV` frames** en vez de todos. Con 2, las velocidades de bajada
+van 0,0,1,1,2,2,3,3… en lugar de 1,2,3,4…
+
+Toda la física del salto quedó en una sola función, `whiteJumpStep()`, que usan
+las dos ramas que lo movían por separado (la entrada saltando del spawn y el
+ataque aéreo):
+
+```c
+static void whiteJumpStep(Enemy* e) {
+    e->jumpZ += e->jumpVel;
+    if (e->jumpVel > 0) {                     // subiendo: gravedad entera
+        e->jumpVel -= WHITE_JUMP_GRAVITY;
+        e->gravTick = 0;
+    } else if (++e->gravTick >= WHITE_FALL_GRAV_DIV) {   // cayendo: 1 de cada N
+        e->gravTick = 0;
+        e->jumpVel -= WHITE_JUMP_GRAVITY;
+    }
+}
+```
+
+El avance en X también baja (`WHITE_FALL_SPEED_X` 2 contra los 3 de la subida)
+para que el vuelo entero siga cubriendo los mismos ~84px: si no, con la caída
+más larga el salto se pasaba de largo.
+
+**Medido en emulador** con un readout que cuenta los frames del arco:
+`W U14 D22 Z107` — 14 frames de subida, **22 de bajada** (antes 14), apex 107.
+O sea +57% de tiempo cayendo, con el apex intacto.
+
+### 2. Las tortugas: velocidad TERMINAL en la caída con patada
+
+La caída sin patear ya era pareja a 6 px/frame. La caída **con** patada usaba
+gravedad sin tope y terminaba a 14 px/frame: eso era la plomada. Ahora acelera
+igual al principio (patear sigue pesando) pero la velocidad se corta en
+`PLAYER_KICK_FALL_MAX`.
+
+Probé cuatro valores en el emulador contando los frames de caída desde el apex
+de 107px, con la patada disparada en plena subida:
+
+| tope | frames de caída | velocidad de impacto |
+|---|---|---|
+| sin tope (como estaba) | 13 | 14 px/frame |
+| 9 | 14 | 9 |
+| 8 | 15 | 8 |
+| **7 (el elegido)** | **16** | **7** |
+| sin patada (referencia) | 18 | 6 |
+
+Me quedé con 7: **+23% de tiempo en el aire y la mitad de velocidad de
+impacto**, y la patada sigue llegando al piso antes que el salto flotado. Bajar
+más el tope lo invertiría (con 6 sería idéntico a no patear) y la patada
+perdería su peso. Vale para las dos patadas aéreas, que comparten el camino.
+
+### 3. El látigo ahora termina JUSTO en la tortuga
+
+Medí el PNG (`robot_whip.png`, celda 184x80, cuerpo centrado en x=28) y apareció
+el problema de fondo: **las filas [6] CAUGHT y [7]/[8] ELECTRO no son
+animaciones**. Son 4 VARIANTES DE LARGO del mismo cable tenso:
+
+| frame | punta en la celda | alcance (punta − 28) |
+|---|---|---|
+| 0 | 65 | 37 px |
+| 1 | 97 | 69 px |
+| 2 | 129/130 | 101/102 px |
+| 3 | 161 | 133 px |
+
+Y la fila [5] THROW, 11 frames, va de 51 a 131 px de alcance (punta 79…159).
+
+Había dos bugs encima de eso:
+
+1. El frame de electro se elegía **escalando linealmente** el frame del throw
+   contra el `numFrame` de la anim. Con 11 frames de throw contra 4 de electro,
+   el error llegaba a **38px**: el cable sobresalía por detrás de la tortuga o
+   le quedaba corto.
+2. CAUGHT se **reproducía como animación**, así que el cable se estiraba de 37 a
+   133px delante del jugador mientras lo agarraba.
+
+Además el enganche saltaba en cuanto el jugador estaba *dentro* del alcance, no
+cuando la punta lo tocaba: si estaba pegado al robot, el látigo lo pasaba de
+largo 40px.
+
+Ahora, al enganchar: se elige la variante cuyo largo cae **más cerca** de la
+distancia real, se congela ese frame (nada de reproducir la fila), y se le pega
+un **tirón** al jugador — en X, para que la punta quede exacta, y en la lane del
+robot, que es la altura a la que está dibujado el cable (ese era el otro
+"desfase": el cable iba a una altura y la tortuga a otra, hasta 20px de
+diferencia por `ROBOT_WHIP_TOL_Y`).
+
+```c
+r->grabFrame = robotGrabIndex(fwd - ROBOT_WHIP_GRAB_INSET);
+s16 pcxNew = r->x + r->dir * (robotGrabReach[r->grabFrame] + ROBOT_WHIP_GRAB_INSET);
+playerWhipGrabAt(tgt, pcxNew - PLAYER_SPRITE_W / 2, r->y);
+```
+
+De paso se corrigieron `ROBOT_WHIP_REACH_MIN` (50 → **51**) y
+`ROBOT_WHIP_REACH_MAX` (120 → **131**), que estaban a ojo: los dos frames más
+largos del throw no se usaban porque el alcance venía capado en 120.
+
+**Verificado en emulador**: readout `S07 gf2 fwd 109` — estado GRAB, variante 2
+(101px) y distancia real 109 = 101 + 8 de `ROBOT_WHIP_GRAB_INSET`, o sea exacto.
+Y en la captura el cable muere dentro del torso de la tortuga (que lo tapa al
+dibujarse encima), sin sobresalir ni quedar corto.
+
+Nota: como CAUGHT ya no corre como animación, el paso a la electrocución se
+cuenta a mano con `ROBOT_CAUGHT_FRAMES` en vez de esperar `SPR_isAnimationDone`.
+
+---
+
+## 14 de septiembre de 2026 (cont.) — Las balas del jefe sí pegan, el antiaéreo apunta cuando toca, y la embestida ya no se arrepiente
+
+Tres cosas que reportó Gustavo sobre Rocksteady.
+
+### 1. Por qué las balas no pegaban: el esquive aéreo
+
+La colisión de la bala estaba bien. Lo instrumenté en emulador (un readout que
+cuenta impactos y los mínimos de cada eje) y con el jugador quieto conectaba
+sin problema: `mdx 2  mdy 2  mdz 15` contra tolerancias de 16/16/24.
+
+El problema era el filtro de arriba, en `scenes.c`:
+
+```c
+if (playerCanBeHit(&p1) && rocksteadyBulletCheckHitPlayer(...))
+```
+
+y `playerCanBeHit` devuelve FALSE en `STATE_JUMPING` — el esquive aéreo estilo
+arcade. O sea: **el tiro antiaéreo no podía conectar nunca**, por definición.
+Justo el tiro cuya única razón de existir es castigar el salto.
+
+Fix: una regla aparte para PROYECTILES, que son los que ya discriminan por
+altura por su cuenta:
+
+- `playerCanBeHitAir()` — igual que `playerCanBeHit` pero acepta a la tortuga en
+  el aire (sigue respetando i-frames, HURT, KO y derribo).
+- `playerHitProjectile()` — el golpe que usa esa regla.
+
+El esquive aéreo contra golpes cuerpo a cuerpo queda intacto: esto vale sólo
+para las balas del jefe.
+
+Y de paso un bug que el cambio destapaba: `playerTakeHit` no tocaba `jumpZ`, así
+que pegarle a la tortuga en el aire la dejaba **flotando** a la altura donde la
+agarró el disparo (el mismo bug que tuvo el foot soldier blanco el 13/09). Ahora
+`playerTakeHit` la baja al piso a mano si venía saltando.
+
+**Tolerancia de altura del antiaéreo**: la bala de arriba sube 3px por frame y
+avanza otros 3, así que cuando llega al jugador ya va por z≈120-130. Con los 24
+del tiro recto sólo conectaba si la tortuga estaba casi exacto en el ápex.
+Medido, ~30s saltando sin parar: con 24 conectó 1 de 3 impactos, con 48 conectó
+2 de 4. Quedó `ROCKSTEADY_BULLET_HIT_Z_UP` = 48 — cubre la mitad de ARRIBA del
+salto. El tiro recto se queda en 24: si se le ampliara, le pegaría también al
+que salta y los dos tiros harían lo mismo.
+
+### 2. El antiaéreo ahora se decide bala por bala
+
+El 13/09 se había fijado `shotUp` UNA vez por ráfaga, para arreglar que el jefe
+apuntara arriba mientras tiraba recto. El efecto colateral: si el jugador
+saltaba a mitad de ráfaga, las tres balas salían rectas igual.
+
+Ahora la dirección se re-decide **al empezar cada par de frames** (cada bala usa
+dos frames del sheet: el del fogonazo y el siguiente). Lo que sigue prohibido es
+cambiarla DENTRO del par, que era el bug original. Verificado: con el jugador
+saltando, el readout muestra `SU1` mientras está en el aire y `SU0` al caer.
+
+### 3. La embestida ya no cambia de dirección
+
+`ROCKSTEADY_CHARGE` hacía `r->dir = (pcx >= bcx) ? 1 : -1;` **cada frame**: el
+jefe frenaba y se volvía a mitad de la corrida siguiendo al jugador. Una
+embestida que te persigue no se puede esquivar.
+
+Ahora la dirección se **latchea** al arrancar (`r->chargeDir`, fijada en
+`rocksteadyStartCharge`, que la recibe como parámetro) y el caso de la máquina
+de estados sólo la lee. Sigue corrigiendo la lane, que es lo que la mantiene
+peligrosa sin volverla teledirigida: se esquiva saliéndose de la franja, no
+caminando para el otro lado.
+
+Es correcto por construcción — la dirección no se vuelve a leer nunca — y como
+smoke test conté los frames de embestida en los que el jefe retrocede respecto
+de su propia dirección: **0 sobre 41 frames de corrida**.
+
+---
+
+## 14 de septiembre de 2026 (cont. 2) — Cinco WAV nuevos: gruñidos por personaje, COWABUNGA, muerte del jefe y vida perdida
+
+### Conversión: los cinco llegaron fuera de formato
+
+Los cinco venían **estéreo, 8-bit, 48000 Hz**. La convención de la casa (todo
+el resto de `res/audio/`) es **mono, 8-bit, 11025 Hz**. Conversión: mezcla a
+mono con control de fase (si promediar los dos canales matara el nivel se usa
+el canal más fuerte — no hizo falta en ninguno), resampleo 48000→11025 con
+`resample_poly` (que aplica su propio anti-alias) y normalización al pico de la
+casa. Medido después de convertir:
+
+| archivo | dur | pico | RMS | bytes |
+|---|---|---|---|---|
+| leo_raph_attack | 0,33s | 96,9% | 31,8% | 3.672 |
+| mike_don_attack | 0,27s | 96,9% | 25,8% | 3.032 |
+| cowabunga | 1,22s | 96,9% | 24,5% | 13.451 |
+| boss_scream_rocksteady | 1,69s | 96,9% | 17,4% | 18.633 |
+| lost_life_turtles | 2,22s | 96,9% | 18,7% | 24.476 |
+
+Ninguno tenía el problema de `say_your_p` (que venía a pico 41% / RMS 7,4%):
+los cinco llegaron con buen nivel de origen, sólo había que convertirlos. Los
+dos gruñidos quedan con RMS por encima de la banda de voz (20-24%) a propósito:
+son golpes cortos que tienen que cortar por encima de la música, igual que
+`hit_turtles` (23,2%). Los originales de 48 kHz quedan como `*_orig48k.wav`,
+sin declarar en ningún `.res`.
+
+La ROM pasó de 1.572.864 a 1.703.936 bytes (un bloque de 128 KB de alineación).
+
+### Dónde engancha cada uno
+
+- **Gruñidos por personaje**: `playAttackGrunt()` en `player.c`, en los dos
+  puntos del combo normal (primer golpe y encadenado). Leo (`charIndex` 0) y
+  Raph (3) usan uno, Mike (1) y Don (2) el otro. Van en el **canal PCM 3**, el
+  mismo donde estaba el `attack_turtles` genérico, así que el golpe que conecta
+  (`hit_turtles`, canal 2) se superpone en vez de cortarlo. El "Attack!!"
+  genérico queda **sólo para los especiales** (A y B+C), que así mantienen su
+  acento propio.
+- **COWABUNGA**: al confirmar 1 ó 2 jugadores. La pantalla se sostiene
+  `COWABUNGA_HOLD_FRAMES` (78) antes de irse a la selección de personaje,
+  porque la escena siguiente arranca su música con `XGM2_play`, que reinicia el
+  driver y cortaría el PCM a mitad.
+- **Grito de Rocksteady**: dentro de `rocksteadyDamage`, en la rama `hp <= 0` —
+  el instante exacto del golpe fatal.
+- **Vida perdida**: dentro de `playerEnterKO`, que es LA función que descuenta
+  la vida. Canal PCM 3, para que el `hit_turtles` del golpe fatal (canal 2) se
+  siga escuchando.
+
+### El grito del jefe: entra justo, y con ducking
+
+El wav dura 1,69s = **101 frames** NTSC. Desde el golpe fatal hasta que arranca
+`music_ending` (que reinicia el driver) hay **42 frames** de animación de muerte
+(7 frames a 6 ticks) + los **60** de `CUT_SILENCE_FRAMES` = 102. Entra completo
+por un frame. El `XGM2_stop()` del primer frame de la cutscene no molesta: sólo
+pone en NULL los streams FM/PSG, **no toca los canales PCM** (verificado en
+`src/snd/xgm2.c` de SGDK v2.11).
+
+Esos primeros 42 frames el grito competía con `music_boss` a volumen pleno —
+el mismo problema que tuvo `say_your_p` el 13/09. Se aplica el mismo remedio:
+**duck de los FM**, no subir el PCM. Al entrar el jefe en `ROCKSTEADY_DEAD` la
+música baja a `VOL_MUSIC_BOSS_DUCK`. Y se **quitó** el restore de volumen que
+había en el bloque de `ROCKSTEADY_GONE` (estaba para el caso de abortar el
+taunt): subía el volumen justo en el final del grito, un frame antes de que la
+cutscene cortara la música igual.
+
+### Verificación
+
+Todo medido con `mednafen -sound.driver sdl -sound 1 -soundrecord` y análisis
+de envolvente RMS en numpy (receta de `claude/sgdk-toolchain.md`).
+
+- **Los cuatro wav, aislados** (ROM de debug que los dispara uno detrás de otro
+  en la pantalla de selección de jugadores, que es silenciosa):
+
+  | | duración medida | esperada | RMS medio |
+  |---|---|---|---|
+  | lost_life_turtles | 2,30s | 2,22s | 558 |
+  | boss_scream_rocksteady | 1,80s | 1,69s | 583 |
+  | leo_raph_attack | 0,40s | 0,33s | 995 |
+  | mike_don_attack | 0,40s | 0,27s | 647 |
+
+  (la diferencia de duración es el bucket de 0,1s del análisis)
+
+- **COWABUNGA en su lugar real**: pantalla en silencio hasta el START, ráfaga de
+  **1,2s exactos** (11,2 → 12,4s de la grabación, RMS 731-1463), silencio, y
+  recién a los 13,3s entra la música de la selección de personaje. O sea: se
+  escucha entero y no lo pisa nada.
+- **Gruñido de ataque en combate**: correlación cruzada de la grabación contra
+  el wav de origen, 0,52 / 0,35 / 0,33 en tres golpes distintos (el personaje
+  por defecto es Mike, y las correlaciones contra `leo_raph_attack` quedaron en
+  el piso de ruido, 0,13-0,15 — o sea que además está eligiendo el wav correcto).
+- **Muerte del jefe con música**: la envolvente muestra la música estable en
+  ~2000 RMS, y en el golpe fatal cae a 1100-1600 (el duck) durante 1 segundo
+  con el grito encima, hasta el silencio de la cutscene. El grito no queda
+  tapado.
+
+---
+
+## 14 de septiembre de 2026 (cont. 3) — La tortuga trabada al recibir un disparo, y Rocksteady sin arma dejando de ser una estatua
+
+### 1. Trabadas en la pose de golpe: la auto-animación apagada del salto
+
+Gustavo mandó una captura con las DOS tortugas congeladas en la pose de hit
+después de comerse un disparo. Causa exacta:
+
+`STATE_HURT` sale con `SPR_isAnimationDone(p->sprite)`, o sea que necesita que
+la animación **corra**. El salto apaga la auto-animación (`SPR_setAutoAnimation
+(FALSE)`) porque maneja sus frames a mano por fases — subida / ápex / aterrizaje
+— y **sólo la vuelve a prender al aterrizar**. Hasta ayer eso no molestaba
+nunca, porque `playerCanBeHit` rechazaba `STATE_JUMPING`: en el aire no te
+pegaban y punto. El cambio de ayer (balas del jefe usando `playerCanBeHitAir`,
+para que el antiaéreo sirviera de algo) abrió el camino: golpe en el aire →
+`STATE_HURT` con la anim congelada en el frame 0 → `isAnimationDone` nunca da
+TRUE → trabada PARA SIEMPRE.
+
+Un `SPR_setAutoAnimation(p->sprite, TRUE)` en `playerTakeHit`, junto al
+`setAnimAndFrame` de la anim de hit. Vale para cualquier estado de origen, no
+sólo el salto.
+
+**Medido A/B** con un readout que cuenta los frames seguidos en `STATE_HURT`:
+
+| | máximo de frames seguidos en HURT |
+|---|---|
+| sin el arreglo | **522 y subiendo** (trabada) |
+| con el arreglo | **20** (lo que dura la anim) |
+
+Y la captura de la build de control reproduce exactamente la pose congelada de
+la captura de Gustavo.
+
+### 2. Sin arma ya no se planta: rota entre esperar, embestir y patear
+
+El bug de diseño estaba en el `IDLE` del jefe. Sin arma tenía dos salidas:
+
+```c
+if      (distX > ROCKSTEADY_CHARGE_TRIGGER_DIST) rocksteadyStartCharge(...);
+else if (distX > ROCKSTEADY_KICK_RANGE)          rocksteadyStartApproach(r);
+```
+
+Con el jugador PEGADO (`distX <= 64`) no aplicaba ninguna, y la patada era
+únicamente el contraataque de `ROCKSTEADY_COUNTER_HITS`. Resultado: el jefe se
+quedaba plantado indefinidamente. Y el `APPROACH` tampoco ayudaba: al llegar a
+contacto hacía `rocksteadyToIdle` y caía en el mismo agujero.
+
+Ahora rota entre **tres** conductas, una por decisión (`r->unarmedStep`):
+
+| paso | qué hace |
+|---|---|
+| 0 | **ESPERAR** en el lugar `ROCKSTEADY_WAIT_FRAMES` (45) + hasta 31 frames de azar |
+| 1 | **EMBESTIDA**, si hay pista (`distX >= ROCKSTEADY_CHARGE_MIN_DIST`, 80) |
+| 2 | **PATADA**: si ya está en rango patea; si no, `APPROACH` con `kickOnArrive` y patea al llegar |
+
+Rotación y no sorteo, a propósito: sorteando, tres "esperar" seguidos se ven
+igual que el bug que se está arreglando. Un paso puede **ceder el turno** al
+siguiente si la distancia no le sirve (típico: demasiado cerca para embestir),
+pero el bucle prueba como mucho los tres, así que nunca se cuelga.
+
+`kickOnArrive` se limpia dentro de `rocksteadyStartCharge`: si la escalada del
+`APPROACH` o el timer anti-camping cortan el acercamiento a mitad, la patada
+pendiente se cancela con él en vez de dispararse más tarde fuera de contexto.
+
+El "esperar" es lo que responde al *"no siempre perseguirlos para que no los
+trabe"*: le da aire al jugador entre ataques, y de paso el contraataque por
+golpes seguidos sigue existiendo igual.
+
+**Medido** en una corrida de ~40s: `esperar 10 · embestir 4 · patear 10`. Las
+embestidas salen menos porque a corta distancia el paso 1 cede el turno, que es
+justo lo que se quiere. Y el máximo de frames seguidos en IDLE sin arma es
+**117** ≈ 2s: los 45-76 del "esperar" más los 40 del `attackCooldown`. O sea,
+la pausa más larga es la pausa DISEÑADA, no una estatua.
+
+---
+
+## 14 de septiembre de 2026 (cont. 4) — Modo secreto de CUATRO tortugas
+
+Pedido de Gustavo: un código en la pantalla de cantidad de jugadores que
+destrabe un modo de 4 players, con tortuga fija por mando y sin pasar por la
+selección de personaje. Sabiendo de antemano que iba a traer problemas
+visuales: es para testear.
+
+### El código
+
+**IZQ · ABAJO · IZQ · DER · ABAJO · DER · IZQ · IZQ · DER · DER**
+
+Al acertarlo suena el "COWABUNGA!" y aparece la opción **4 TURTLES**. El menú
+pasa de 3 a 4 filas y sube una fila entera (la última ya estaba en la 26, la
+última de la pantalla de 28), así que las filas van de 22/24/26 a
+20/22/24/26 y el cursor de la 18 a la 16.
+
+ABAJO también mueve el cursor mientras se tipea: es a propósito, así funciona
+cualquier código de arcade y no molesta porque después se elige la opción igual.
+El desbloqueo es una `static`, así que sobrevive a entrar y salir de OPCIONES o
+del modo atracto dentro de la misma partida encendida.
+
+Al elegir 4 TURTLES se saltea `SCENE_CHAR_SELECT`: P1 Leo, P2 Mike, P3 Don,
+P4 Raph, y se va directo a la cinemática con `playerPersistReset()` +
+`continuesLeft = 3` (el mismo cierre que hace la selección de personaje).
+
+### El motor: de 2 jugadores a N
+
+El cambio de fondo. Todo lo que era `p1` + `if (dosJugadores) p2` pasó a un
+arreglo `Player* pls[MAX_PLAYERS]` con `u8 nPl`, en los dos niveles: input,
+física, cámara (líder/rezagado sobre los cuatro), límites, sofá, puertas por
+cercanía, golpes jugador→enemigo, enemigo→jugador, shurikens, balas del jefe,
+bolas de hierro, HUD, continues, persistencia y las cutscenes de salida.
+
+Los módulos con IA recibieron una versión de N jugadores, dejando la vieja como
+envoltorio para no tocar a los llamadores que no la necesitan:
+
+- `updateEnemyN(Enemy*, Player** pls, u8 nPl)` — el reparto de objetivos pasó
+  de un arreglo de 2 a uno de `ENEMY_MAX_TARGETS` (4). Al nacer, cada enemigo
+  elige al jugador con MENOS enemigos encima (empate → sorteo entre los
+  empatados); el retargeteo por cercanía ahora barre a todos con la misma
+  histéresis de antes.
+- `robotUpdateN(...)` y `rocksteadyUpdateN(...)` — eligen al más cercano en X
+  entre los presentes, igual que antes pero sobre N.
+
+### El HUD: cuatro barras sin marco
+
+Con 3-4 jugadores NO se dibujan los marcos ni los retratos. No es sólo que no
+entren: **cada marco + retrato cuesta ~50 tiles de sprites**, que es justo lo
+que necesitan las dos tortugas extra (64 tiles cada una). En su lugar van cuatro
+bloques pelados de 10 columnas (4 × 10 = 40 justas): `nUP` + puntaje arriba,
+vidas + barra abajo. Todo eso es contenido de BG_A, así que no gasta nada del
+presupuesto de sprites. Con 1-2 jugadores no cambia absolutamente nada.
+
+La etiqueta `nUP` la dibuja `hudPlayerInit` y no `hudInit`, porque `hudInit`
+corre ANTES de cargar la fuente del HUD.
+
+Cuentas de VRAM que hubo que reacomodar:
+
+- Las barras pasan de 2 a 4 bloques (`HPBAR_FRAME_TILES` = 4 → +8 tiles de
+  usuario). Los sparks del nivel 1 se corren esos 8 tiles. Con 1-2 jugadores se
+  siguen reservando 2, así que las direcciones quedan EXACTAMENTE donde estaban.
+- En el nivel 1-2 el techo del motor de sprites baja de 773 a 765 por esos 8
+  tiles, así que con 4 jugadores se usa `SPR_initEx(752)` en vez de 768.
+
+### Verificado en emulador
+
+- **El código**: tipeado en la pantalla de players, aparece "4 TURTLES" y el
+  menú se reacomoda a 4 filas. Captura hecha.
+- **El nivel 1-1 con 4**: las cuatro tortugas aparecen, se mueven y pelean, y el
+  HUD muestra los cuatro bloques. Tras ~20s de combate los cuatro tienen
+  contadores INDEPENDIENTES: `1UP x3 pts2 · 2UP x1 pts1 · 3UP x2 · 4UP x2`, con
+  las cuatro barras en valores distintos. O sea que la IA reparte, pega y
+  descuenta a los cuatro por separado.
+- **El nivel 1-2 con 4**: entra, el fondo no se corrompe y el HUD de cuatro
+  funciona. Con las cuatro tortugas encimadas se ve a lo sumo a dos: el resto
+  queda tapado o lo descarta el motor por presupuesto — lo esperado, y aceptado
+  de antemano como modo de prueba.
+
+### Lo que NO se pudo verificar acá: los cuatro mandos
+
+Los 4 joysticks salen de un **multitap** (TeamPlayer / Sega Tap). SGDK ya lo
+detecta solo en `JOY_init` y llama a `JOY_setSupport(..., TEAMPLAYER)` por su
+cuenta (ver `src/joy.c` de v2.11, ~línea 240) — **no hay que declararlo a
+mano**: probé hacerlo desde `main()` y revienta la consola en el arranque
+(excepción "LINE 1010 EMULATOR" apenas bootea).
+
+Pero el problema es más de fondo: **con cualquier multitap activo en mednafen,
+la ROM crashea en el boot con esa misma excepción**, tanto con
+`-md.input.multitap tp1` como con `4way`, y también cuando el que lo habilita es
+el propio `JOY_init` de SGDK. Sin multitap la ROM bootea perfecto. Así que no
+puedo validar acá la lectura de JOY_3/JOY_4: puede ser una imprecisión del
+TeamPlayer emulado de mednafen o un problema de SGDK v2.11, y hay que probarlo
+en BlastEm/Gens/Kega o en consola real con un tap.
+
+Todo lo demás del modo (spawn de los cuatro, render, IA, daño, HUD, VRAM) sí
+está verificado, usando builds de prueba donde los cuatro jugadores leen el
+mismo mando.
+
+---
+
+## 15 de septiembre de 2026 — El jugador 2 del modo de 4 no se movía: SGDK no numera los mandos del multitap como uno espera
+
+Gustavo probó el modo de 4 con multitap: arranca, pero **se mueven tres y el
+jugador 2 (Mike) no**. La causa es una suposición mía de ayer que resultó falsa.
+
+### SGDK NO usa JOY_1..JOY_4 con un multitap
+
+La tabla de traducción de `readTeamPlayer` en `src/joy.c` de SGDK v2.11 (y la
+misma en `readEa4WayPlay`) dice:
+
+```c
+static const u16 xlt_all[2][4] = {
+    { JOY_1, JOY_3, JOY_4, JOY_5 },   // multitap en el PUERTO 1
+    { JOY_2, JOY_6, JOY_7, JOY_8 }    // multitap en el PUERTO 2
+};
+```
+
+**JOY_2 queda RESERVADO para el mando directo del puerto 2** y el tap del
+puerto 1 se salta ese índice. Con el mapeo ingenuo JOY_1..JOY_4 pasaba
+exactamente lo reportado:
+
+| jugador | leía | qué es en realidad |
+|---|---|---|
+| P1 | JOY_1 | pad 1 del tap ✓ |
+| **P2** | **JOY_2** | **el mando del puerto 2, que no existe → nunca se movía** |
+| P3 | JOY_3 | pad **2** del tap (o sea, el mando de P2) |
+| P4 | JOY_4 | pad **3** del tap |
+| — | JOY_5 | pad 4 del tap, **que no leía nadie** |
+
+Tres se movían, uno no, y encima los que se movían estaban corridos un puesto.
+
+### El arreglo
+
+`playerJoy()` ahora consulta `JOY_getPortType()` y elige la tabla que
+corresponde, cubriendo Sega Tap/TeamPlayer y EA 4-Way Play (ambos usan la misma
+traducción) en cualquiera de los dos puertos. Sin multitap devuelve los dos
+mandos de siempre, y los jugadores 3-4 apuntan a índices vacíos que leen 0: el
+modo igual arranca y se puede mirar, simplemente no se controlan.
+
+### Verificado
+
+- **Regresión de 2 jugadores** (que es lo que sí puedo probar acá, porque el
+  multitap emulado de mednafen crashea la ROM en el boot — ver la entrada de
+  ayer): con P1 en WASD y P2 en las flechas, cada tortuga responde a SU mando y
+  se separan. Los marcos y retratos del HUD normal siguen apareciendo.
+- `JOY_readJoypad` acepta hasta `JOY_NUM`(8), así que JOY_5..JOY_8 son índices
+  válidos: devuelven 0 si no hay nada conectado. No hay lectura fuera de rango.
+
+### Caso conocido que queda abierto
+
+El `JOY_init` de SGDK solo habilita el multitap si **ninguno** de los dos
+puertos tiene un pad directo:
+
+```c
+if ((portType[PORT_1] != PORT_TYPE_PAD) && (portType[PORT_2] != PORT_TYPE_PAD))
+```
+
+O sea: **tap en el puerto 1 + un mando común en el puerto 2 = el tap no se
+habilita** y no se lee ninguno de los cuatro. No se fuerza a mano porque
+llamar a `JOY_setSupport` desde el código revienta la consola en el arranque
+(probado ayer). Si aparece ese síntoma —con el tap puesto no responde NADIE—,
+es esto, y se resuelve dejando el puerto 2 libre.
+
+---
+
+## 15 de septiembre de 2026 (cont.) — La salida del nivel 1-1 con 4 jugadores: sólo caminaba el P1, y pantalla negra trabada
+
+Gustavo reportó que al terminar la primera parte de la escena 1, **sólo el
+jugador 1 camina hacia la puerta**, y después **pantalla negra y trabado**.
+
+No pude reproducir el cuelgue exacto acá (probé la victoria forzada, la victoria
+real con robots y enemigos muertos por código, y con los jugadores 2-4 en game
+over: la transición al 1-2 siempre completa). Pero aparecieron CUATRO bugs
+reales, y uno de ellos es el mecanismo típico de un cuelgue así.
+
+### 1. Sólo el P1 iba a la puerta — el abanico estaba mal calculado
+
+La caminata final escalonaba a los jugadores **un ancho de sprite completo**
+(104px) cada uno:
+
+```c
+OUTRO_DOOR_X - (s16)k * PLAYER_SPRITE_W   // 1243, 1139, 1035, 931
+```
+
+Con la cámara clavada en `ZONE5_ROBOT_LOCK` (1056) y la pantalla mostrando
+1056..1376, los destinos del tercero y el cuarto (**1035 y 931**) caen FUERA del
+cuadro por la izquierda: se iban caminando para el otro lado. Ahora el
+escalonado es `OUTRO_FAN_X` = 24px en X y `OUTRO_FAN_Y` = 6px en la lane, así
+que el último queda a 72px de la puerta y los cuatro entran en pantalla.
+**Verificado**: capturas de la salida con los cuatro caminando juntos hacia la
+puerta, fundido, y el 1-2 entrando bien.
+
+### 2. Los cuatro jugadores compartían el MISMO slot de estado persistente
+
+```c
+static u8 persistSlot(u16 joyId) { return (joyId == JOY_2) ? 1 : 0; }
+```
+
+Con el multitap los jugadores 2-4 tienen JOY_3/JOY_4/JOY_5: **ninguno es
+JOY_2**, así que los cuatro caían en el slot 0. Vidas, puntaje y barra de vida
+se pisaban entre ellos al cambiar de nivel — el último en guardar ganaba. Se vio
+clarísimo en una prueba: los cuatro entraban al 1-2 con `x0` vidas porque uno
+solo había muerto.
+
+Ahora el slot sale del ÍNDICE de jugador, resolviendo el joyId contra el mismo
+mapa que usa `playerJoy()`, y los arreglos son de `MAX_PLAYERS`.
+
+### 3. `SPR_addSprite` devolviendo NULL — el mecanismo del cuelgue
+
+`initPlayer` hacía:
+
+```c
+p->sprite = SPR_addSprite(...);
+SPR_setAnim(p->sprite, ANIM_IDLE);   // <- sin chequear NULL
+```
+
+`SPR_addSprite` devuelve **NULL** cuando no queda lugar en el presupuesto del
+motor, y con CUATRO tortugas de 64 tiles cada una eso pasa de verdad. Lo
+traicionero es que en la MegaDrive **no crashea**: la dirección 0 es ROM, así
+que leer `sprite->animation->numFrame` devuelve basura en vez de reventar. Y el
+síntoma de esa basura es justamente un cuelgue: **`SPR_isAnimationDone()` nunca
+da TRUE**, y todos los estados que esperan el fin de una animación (`STATE_HURT`,
+`STATE_ATTACKING`, y la propia cutscene de salida) se quedan esperando para
+siempre.
+
+Ahora hay guarda de NULL en `initPlayer`, `updatePlayer`, `playerRenderAt`,
+`playerCutsceneStand` y `playerCutsceneWatch` (salen sin hacer nada) y en
+`playerCutsceneWalkTo`, que además devuelve TRUE — o sea "ya llegó" — para que
+la caminata final no espere a un jugador que no existe.
+
+### 4. Con 4 jugadores el mini-jefe NO APARECÍA
+
+Al probar la zona del robot con cuatro tortugas, **el robot no se dibujaba**. La
+cuenta: 4 tortugas (256 tiles) + 4 foot soldiers (~224) + DOS robots (73 c/u,
+146) = 626, más puertas, bolas de hierro y globos, contra un presupuesto de 752.
+`SPR_addSprite` le devolvía NULL al robot, y un robot sin sprite **no actúa**
+(`robotUpdate` sale en la primera línea): el nivel quedaba imposible de
+terminar.
+
+Dos cambios:
+
+- **Presupuesto medido**: el último tile de usuario del nivel 1 cae en 667 con
+  1-2 jugadores, así que el techo real es 1440 − 667 = **773**; con 4 jugadores
+  son dos bloques de barra más y baja a **765**. El global de `main.c` es 752, y
+  ahora `showScene11` lo sube a **764** cuando hay más de dos (antes de crear
+  ningún sprite, porque `SPR_initEx` resetea el motor).
+- **Un solo robot con 4 jugadores**. El segundo existe para equilibrar el modo
+  de 2; con cuatro es lo que rompía el presupuesto. La condición de victoria
+  ahora sólo lo exige si llegó a aparecer.
+
+**Verificado**: con 4 jugadores en la zona del robot, el mini-jefe aparece y
+pelea. Antes no se dibujaba.
+
+---
+
+## 15 de septiembre de 2026 (cont. 2) — Aire para los sprites del modo de 4: se apagan los sparks de puertas y del piso
+
+Pedido de Gustavo: con 4 jugadores, apagar los sprites de sparks del PISO y los
+de DETRÁS DE LAS PUERTAS. El del ASCENSOR se mantiene: acompaña la apertura de
+los ascensores, que es un momento clave del nivel.
+
+### Se gana por dos lados, no uno
+
+Los sparks no son sprites normales: se crean con `SPR_addSpriteEx` apuntando a
+un bloque FIJO de VRAM de fondo (`TILE_ATTR_FULL(..., vramInd)`), así que **no
+consumen del presupuesto de tiles del motor**. Lo que se gana al apagarlos es:
+
+1. **Sus bloques de VRAM de fondo dejan de reservarse** (sparks de puerta 16 +
+   piso 40 = 56 tiles), y ese espacio se lo queda el área de sprites.
+2. **56px menos de sprites de hardware por scanline** en las zonas de puertas,
+   que es el OTRO cuello de botella cuando hay cuatro tortugas juntas.
+
+### El presupuesto ahora se calcula, no se estima
+
+Aprovechando el cambio, `showScene11` deja de usar un número puesto a ojo. El
+área de sprites vive en `[TILE_FONT_INDEX - size .. TILE_FONT_INDEX-1]`, así que
+el tope es `TILE_FONT_INDEX` menos el último tile de usuario del nivel (fondo +
+fuego + un bloque de barra por jugador + los bloques de sparks). Todo eso se
+suma y se pasa a `SPR_initEx` antes de crear un solo sprite.
+
+**Medido con un readout en pantalla:**
+
+| | fondo+fuego | barras | sparks | presupuesto de sprites |
+|---|---|---|---|---|
+| 1-2 jugadores | 604 | 8 | 71 | **757** (antes 752 fijo) |
+| 4 jugadores | 604 | 16 | 15 | **805** |
+
+O sea **+53 tiles** para el modo de 4 respecto del 752 global, además de los
+sprites de hardware que se ahorran.
+
+### Verificado
+
+Dos ROMs de prueba idénticas salvo la cantidad de jugadores, con el jugador
+caminando la misma distancia y capturando en el mismo punto:
+
+- **1 jugador**: `SPK 71 · SPR 757`, y en el hueco oscuro de la derecha se ve
+  el fuego detrás de la puerta.
+- **4 jugadores**: `SPK 15 · SPR 805`, y el mismo hueco está limpio.
+
+El bloque del ascensor se sigue cargando y animando en los dos modos (es el
+único que `sparksStreamInit`/`sparksStreamUpdate` tocan siempre).
+
+---
+
+## 16 de septiembre de 2026 — Modo de 4 jugadores: HUD del arcade, cuatro robots del látigo y sparks del ascensor apagados
+
+Cuatro pedidos de Gustavo en una sola tanda, todos sobre el modo de 4:
+
+1. apagar también el spark de las puertas del ascensor;
+2. devolverle al HUD el **marco** de la versión de 2P, ubicado como en el arcade;
+3. que al final de la primera parte del nivel salgan **cuatro** robots del
+   látigo ("sé que quizá estamos pusheando demasiado, pero quiero ver cómo lo
+   maneja la consola y si el parpadeo inevitable es tolerable");
+4. arreglar que al cargar el nivel 2 "se pasara al juego de dos players".
+
+### 1. Sin ningún spark con 4 jugadores
+
+`sparksStreamInit`/`sparksStreamUpdate` ya salían temprano para puertas y piso;
+ahora el bloque del ascensor entra en la misma condición y `sparkTiles` pasa a
+ser **0** en 4 jugadores (antes 15). Los 71 tiles de los tres bloques de VRAM de
+fondo se los queda entero el motor de sprites: el presupuesto del nivel 1 con
+cuatro jugadores queda en **820** (contra 757 con 1-2).
+
+### 2. El marco del HUD, medido sobre la captura del arcade
+
+En la captura que pasó Gustavo (320x224) los bordes inferiores de los cuatro
+marcos caen en x = 17..86 / 89..159 / 161..231 / 233..303: **paso de 72px
+exactos**, que es justo el ancho de nuestro marco (9 tiles), y el conjunto
+centrado en pantalla. Redondeando a columna de tile — el CONTENIDO del HUD son
+tiles de BG_A y tiene que caer alineado — queda:
+
+| jugador | x del marco | columna base |
+|---|---|---|
+| 1 | 16 | 2 |
+| 2 | 88 | 11 |
+| 3 | 160 | 20 |
+| 4 | 232 | 29 |
+
+Los cuatro bloques se tocan sin solaparse y sobran 2 columnas de cada lado.
+Y = 0, como en el arcade. **Sin retratos**: en el arcade tampoco los hay con
+cuatro y no queda hueco.
+
+`HUD4_BLOCK_COLS` pasa de 10 a `HUD_TILE_W` (9) y `hudPlayerCol(k)` devuelve
+`HUD4_BASECOL0 + k*9`. La etiqueta "nUP" que `hudPlayerInit` dibujaba a mano en
+el modo pelado ya no hace falta: viene en el arte del marco.
+
+#### `hud_3p.png` / `hud_4p.png` generados, no dibujados a mano
+
+No existía arte para 3UP/4UP. Se generaron desde `hud_2p.png` (72x128 indexado,
+4 filas = 4 colores de tortuga) repintando **sólo la caja del dígito**
+(x 8..15, y 0..13 de cada fila) con el fondo local del marco — medido en las
+columnas x=6..9, que están libres de glifo en los dos PNG existentes:
+
+| fila | fondo |
+|---|---|
+| 0..8 | 0 (transparente) |
+| 9, 10 | 13 (borde claro del marco) |
+| 11 | 4 (sombra del marco) |
+| 12, 13 | 0 |
+
+y dibujando encima el glifo nuevo con el color de la tortuga de esa fila
+(9/14/15/7 = azul/rojo/violeta/naranja) más la sombra, que en este arte es la
+dilatación del trazo por (+1,0), (0,+1) y (+1,+1) menos el trazo — regla
+deducida del "2" y verificada pixel a pixel contra él.
+
+La fila de color la elige el personaje con el mismo `hudAnimForChar`
+(0=Leo 1=Mike 2=Don 3=Raph → filas 0/3/2/1) que usa la pantalla de selección.
+
+### 3. Cuatro robots del látigo
+
+`robot`/`robot2` (dos variables sueltas y **dos bloques de colisión copiados**)
+pasan a ser `robots[LEVEL1_MAX_ROBOTS]` con un solo bucle para spawn, update,
+golpes del jugador y victoria. Cantidad: 1 jugador → 1 robot, 2 → 2, 4 → **4**.
+
+- **Lanes**: con cuatro van repartidos en las cuatro lanes útiles (142 / 161 /
+  180 / 199, entre `BOUND_LANE_TOP` y `BOUND_LANE_BOTTOM`) y además **en
+  zigzag de ±56px en X**: a 19px de separación entre lanes, con el mismo eje X
+  se veían como un solo robot apilado.
+- **Orden de pedido de VRAM**: primero los robots y después el naranja de
+  escolta. El que pide primero se queda la VRAM.
+- **El naranja no sale con 4 jugadores**: son 56 tiles y los necesitan los
+  cuatro robots.
+- **`robotSpawn` sin sprite ya no cuelga el nivel**: si `SPR_addSprite`
+  devuelve NULL (presupuesto agotado), el robot queda `ROBOT_GONE` en vez de
+  quedarse en APPEAR para siempre esperando un `SPR_isAnimationDone` que nunca
+  llega. La victoria exige que ninguno siga en juego **y** que al menos uno
+  haya llegado a GONE.
+
+**Medido en pantalla** (readout temporal de presupuesto y de cuántos robots
+consiguieron sprite): presupuesto **820**, y con el orden nuevo **4/4 robots**
+con sprite. Cuentas del pico: 4 tortugas 256 + 4 marcos 144 + 4 robots 292 =
+692 de 820. Antes de sacar al naranja y reordenar el spawn daba 2/4 y 3/4.
+
+### 4. El nivel 2 "se volvía de dos"
+
+Era `src/level2_1.c`, que se había quedado en dos jugadores fijos (ya convertido
+a N el 15/09, verificado hoy en el emulador: las cuatro tortugas están y los
+cuatro marcos también). De paso, su `SPR_initEx` fijo en 616 baja a **608** con
+cuatro jugadores: las dos barras de vida extra son 8 tiles de usuario más.
+`showScene12` (la sala del sofá) pasa de 752 a **760** por la misma cuenta.
+
+### Verificado en el emulador
+
+- **1 jugador**: HUD y nivel idénticos a antes (marco en x=40 + retrato en x=0).
+- **4 jugadores**: los cuatro marcos 1UP/2UP/3UP/4UP con el color de cada
+  tortuga, en 16/88/160/232; las cuatro tortugas en 1-1, en la sala del sofá y
+  en el nivel 2-1; los cuatro robots del látigo aparecen y pelean.
+- Hay **parpadeo** en los momentos cargados (límite de sprites por scanline y
+  presupuesto de VRAM al tope). Es esperado y es justamente lo que se quería
+  medir.
+
+### Nota de método (para la próxima)
+
+El código secreto se entra bien pero **hay que esperar a que la pantalla del
+menú esté dibujada**: si se tipea durante el fundido se pierden pulsaciones y
+la secuencia no cierra. Y el menú tiene modo atracto a los 15 segundos, que lo
+reinicia con el cursor arriba — hay que hacer todo el tramo en una sola tanda.
+
+---
+
+## 16 de septiembre de 2026 (cont.) — Nivel 2-1: fondo v2, límites caminables sacados del dibujo y la cornisa de los portones
+
+Gustavo trajo tres cosas para el nivel 2-1 (la calle):
+
+1. `Stage 2-_16_colors_v2.png`: una versión nueva del fondo — recoloreada, más
+   cálida (ladrillo naranja en vez de azulado), y con el pedazo de calle del
+   codo YA PINTADO.
+2. `Stage 2-_LIMITES.png`: el mismo arte con el **límite de pared** marcado en
+   magenta a lo largo de todo el nivel.
+3. En esa misma imagen, un cartel azul sobre la cornisa de los portones:
+   *"ACÁ ES UNA PLATAFORMA QUE SE PUEDE PISAR / SE PUEDE SUBIR A ELLA SALTANDO
+   HACIA ARRIBA / SE PUEDE BAJAR CAMINANDO HACIA ABAJO"*.
+
+### El PNG nuevo: dos detalles antes de poder usarlo
+
+- **Mide 2560x722, no 2560x640.** El arte sigue viviendo en las filas 0..639 y
+  las 82 de abajo son transparentes (sobra del export). 722 no es múltiplo de
+  8, así que `rescomp`/el generador reventaban al armar la grilla de tiles.
+  `gen_level2_1_bg.py` ahora recorta a la última fila CON ARTE redondeada a
+  tile, y de paso queda a prueba de la próxima exportación.
+- **El relleno a mano del codo ya no hace falta.** El generador tenía un
+  `fill_street_gap()` que copiaba en diagonal para tapar el pedazo de calle que
+  le faltaba al rip. Con el v2 esa zona viene pintada, así que el relleno queda
+  como no-op (sólo toca píxeles índice 0). Se deja igual: es la red de
+  seguridad si aparece otro hueco.
+
+Regenerado: 11 secciones (las mismas de antes, así que `level2_1.res` no se
+toca), pico de 791 tiles vivos sobre los 800 del ring.
+
+### Los límites: se acabaron los ocho números de calibración
+
+La versión anterior aproximaba la calle con **tres piezas a mano**: dos
+rectángulos y una diagonal de 45° (`ST_TOP_*`, `ST_DIAG_K_HI/LO`, `ST_BOT_*`).
+Cada vez que se tocaba el arte había que recalibrar, y la diagonal recortaba de
+más la plaza abierta del codo.
+
+`tools/gen_level2_1_limits.py` (nuevo) lee el PNG de límites y saca dos tablas
+de 320 entradas (una por tile de ancho):
+
+- **`lvl21WalkTop[]`** = el borde INFERIOR del magenta de esa columna, + 1.
+  Gustavo no pintó la pared entera, sólo la franja del límite, así que lo que
+  importa de cada columna es el píxel magenta más bajo. El texto blanco que
+  escribió adentro de la franja deja agujeros, pero como se toma el máximo no
+  molesta. Sólo hubo **9 columnas sin magenta** (un hueco en la esquina), que
+  se interpolan.
+- **`lvl21WalkBot[]`** = el último píxel CON ARTE de la columna, menos 5. Debajo
+  de la calle el rip no tiene nada dibujado, así que ese borde es la cuneta.
+
+Cuesta 1280 bytes de ROM y sigue los escalones reales de las fachadas. El ancho
+de calle que sale va de 64px (lo más angosto) a 455px (la plaza del codo).
+
+El recorte en sí es el mismo de antes (probar el movimiento completo, después
+sólo X, después sólo Y, para que caminar en diagonal contra una pared
+"resbale"), sólo que ahora consulta la tabla.
+
+### La cornisa
+
+El cartel azul está puesto EXACTAMENTE sobre la cornisa de los portones y su
+rectángulo sale medido del PNG: **x 1055..1592**, y 76..103. Está por detrás
+del límite de pared (la calle ahí arranca en y=180), o sea 77px de portones en
+el medio.
+
+- **`walkable(fx, fy, air)`**: la franja de pared entre la cornisa y la calle
+  sólo es transitable **en el aire**. Eso solo ya implementa las dos reglas del
+  cartel: a la cornisa hay que llegar saltando, y bajarse es dejarse caer.
+- **`playerFallTo()`** (nuevo, en `player.c`): mueve `y` de golpe a la lane de
+  destino y le suma esa misma diferencia a `jumpZ`. Como `y` es PROFUNDIDAD y
+  `jumpZ` es altura VISUAL, el sprite no se teletransporta: queda dibujado
+  donde estaba y cae solo con la gravedad del salto. Con `jumpVel = 0` y
+  `apexHang = 0` entra derecho en la rama de caída.
+- **Los foot soldiers también suben** (pedido de Gustavo). `updateEnemyN` no
+  sabe nada de la pared, así que el que tiene a su tortuga arriba se queda
+  pegado al límite de la vereda; cuando eso pasa, el nivel le interpola la
+  profundidad hasta la cornisa a 6px/frame (~13 frames, lo mismo que dura un
+  salto) y en pantalla se lo ve trepar. Si su tortuga se baja, hace el camino
+  inverso. Todo vive en `level2_1.c`: `enemy.c` no se tocó.
+
+#### Dos números que hubo que medir en el emulador
+
+- **Subirse era imposible por 5px.** Un salto dura 14 frames de subida + 4 de
+  flote + 18 de caída = 36, y con `PLAYER_SPEED` 2 eso son 72px de
+  profundidad… contra los 77 que hay entre la calle y la cornisa. En vez de
+  tocar la física del salto (que es de todo el juego), la ayuda es LOCAL:
+  estando en el aire, sobre la cornisa y **apretando arriba**, se suman 2px por
+  frame en los últimos 48. No se dispara sola: hay que estar pidiendo arriba.
+  Más 10px de tolerancia al aterrizar.
+- **La franja de pies de la cornisa se recorta a y >= 96, no a los 76 del
+  cartel.** La cámara de este nivel NUNCA SUBE de `LVL21_CAM_Y_MIN` (32): el
+  plano sólo se revela hacia abajo y hacia la derecha, arriba de esa fila no
+  hay nada dibujado. Un personaje mide 64px por encima de sus pies, así que
+  para entrar entero en pantalla los pies no pueden estar más arriba de
+  32 + 64 = **96**. Parado en y=76, a la tortuga se le iba la cabeza fuera del
+  cuadro (probado). Con 96..103 queda parada sobre la moldura clara del borde
+  de la cornisa, entera y bien visible. Si alguna vez la cámara pudiera subir
+  más (regenerando el fondo con un `CAM_Y_MIN` menor), ese número baja solo y
+  la cornisa se vuelve más profunda.
+
+### Verificado en el emulador
+
+- El fondo v2 entra y se ve con la paleta nueva.
+- Caminando: la tortuga frena exacto contra la fachada y contra la cuneta, en
+  el tramo de arriba, en la plaza del codo y en el de abajo; el nivel se
+  recorre entero hasta el auto quemado.
+- Saltando con arriba apretado se sube a la cornisa; caminando hacia abajo se
+  cae a la calle con la animación de caída; un foot soldier trepó detrás y se
+  quedó peleando arriba.
+- Regresión de 1 jugador en el nivel 1: sin cambios.
+
+---
+
+## 17 de septiembre de 2026 — Fire! y Fight! con samples
+
+Gustavo trajo dos versiones nuevas de temas que ya estaban: **"Fire con samples
+(Prueba Gus).vgm"** reemplaza a `Fire!_(Stage 1-1).vgm` (música del 1-1) y
+**"Fight con samples (Prueba Gus).vgm"** a `06 - Fight! (Boss Theme).vgm` (tema
+de Rocksteady). Dos líneas de `res/audio.res` y listo, pero vale anotar qué
+cambia por debajo.
+
+### Qué traen de nuevo
+
+Los temas viejos eran **FM + PSG puros**: `xgm2tool` reportaba `Sample num = 0`.
+Los nuevos traen **un bloque PCM de 7690 bytes** (la batería sampleada) que el
+conversor convierte en 1 sample de XGM2:
+
+| | duración | loop | samples | XGC |
+|---|---|---|---|---|
+| Fire! viejo | 49s | sí | 0 | 14.442 B |
+| **Fire! nuevo** | 55s (loop a 40s) | sí | **1 (7690 B)** | **20.092 B** |
+| Fight! viejo | 32s | sí | 0 | 7.530 B |
+| **Fight! nuevo** | 33s | sí | **1 (7690 B)** | **11.378 B** |
+
+Son ~9 KB más de ROM en total, que entraron enteros en el relleno de alineación
+(la ROM sigue midiendo 1.703.936 bytes).
+
+### El canal PCM no choca con nada
+
+El driver XGM2 toca el PCM de la música por el **canal PCM 1**, y en este
+proyecto **ningún SFX usa CH1**: las voces y los golpes van por CH2 (30 usos) y
+los secundarios por CH3 (11). Chequeado con un grep — las únicas menciones a
+CH1/CH4 en el código son comentarios. Así que los samples de la música y los
+del juego conviven sin pisarse.
+
+### Verificado en el emulador
+
+Con el **sound test de OPCIONES** (que ya existía y para esto vino bárbaro), 18
+segundos grabados de cada tema en la ROM vieja y en la nueva:
+
+| tema | RMS | pico | transientes fuertes |
+|---|---|---|---|
+| FIRE! viejo | 1411 | 42% de fondo de escala | 58 |
+| **FIRE! nuevo** | **1938** | 34% | **73** |
+| FIGHT! viejo | 2039 | 37% | 82 |
+| **FIGHT! nuevo** | 2138 | 33% | 71 |
+
+Sin una sola muestra al tope en ninguno de los cuatro: hay headroom de sobra.
+
+Y comparando las dos ROMs byte a byte, todo lo que está de `0x095A00` para
+adelante cambió — que es justo donde arranca `music_level1`.
+
+### Lo único a tener en el radar
+
+**FIRE! quedó ~2,8 dB más fuerte de RMS** (1411 → 1938; el pico bajó, pero la
+densidad subió, que es lo que hacen los samples de batería). Los volúmenes
+siguen todos en 90 (`VOL_MUSIC_LEVEL1`, `VOL_MUSIC_BOSS`), sin tocar. Si al
+jugarlo tapa las voces del nivel 1 — que es justo el problema que ya hubo una
+vez —, la compensación son ~65 en vez de 90.
+
+`xgm2tool` avisa de cuatro *large frames* en Fire! (151/145/137/178 comandos) y
+cuatro en Fight!. El tema viejo también tenía uno (142), así que es más de lo
+mismo; si en consola real se escucha algún hipo en esos puntos, ahí está la
+causa.
+
+---
+
+## 17 de septiembre de 2026 (cont.) — Los temas con samples dejan mudos los efectos: revertido, y por qué
+
+Gustavo: *"En la primera parte del nivel 1, el pasillo del edificio, ahora con
+este nuevo vgm no se escuchan los voice over ni los efectos de sonido"*.
+
+Confirmado, medido y **revertido**: `music_level1` y `music_boss` vuelven a las
+versiones FM+PSG. La ROM que queda es byte a byte idéntica a la del 16/09.
+
+### Cómo se midió (la receta sirve para cualquier duda de mezcla)
+
+Los intentos "a oído" con el juego no servían: la voz queda enterrada en la
+música y las métricas de correlación cambian de una corrida a otra según en qué
+punto del tema cae. La que sí sirvió:
+
+1. Un WAV de **tono puro de 3,7 kHz** (`_tone_test.wav`, generado al vuelo) como
+   SFX de prueba — una frecuencia que la música casi no toca.
+2. Un hook temporal en la pantalla de OPCIONES que lo dispara cada 120 frames
+   por `SOUND_PCM_CH2`, aprovechando que ahí está el **sound test** y se puede
+   cambiar de tema sin recompilar.
+3. Grabar 20 s con `mednafen -soundrecord` y mirar la energía de la banda
+   3650-3760 Hz en ventanas de 0,25 s.
+
+Sale una onda cuadrada perfecta si el SFX suena, y una línea plana si no.
+
+| música de fondo | banda de 3,7 kHz |
+|---|---|
+| Fire! viejo (FM+PSG) | **14-16** con tono / 1-3 sin tono → **+24,5 dB**, cuadrada perfecta |
+| Fire! con samples | **1-4 siempre**. El tono NO aparece nunca, 20 s seguidos |
+| Fire! con samples, por CH3 | igual: **mudo** |
+| Fire! con samples, pero con el bloque PCM **puesto en silencio** | igual: **mudo** |
+
+### Las tres conclusiones
+
+1. **No es saturación de mezcla.** El mixer del Z80 suma los 3 canales PCM en 8
+   bits con recorte (`ADD` + clamp a $7F/$80, en
+   `src/snd/xgm2/drv_xgm2_pcm_mac.i80`, macro `mixPCM1`), y los samples de
+   Gustavo venían a **100% de fondo de escala**, así que la sospecha inicial era
+   ésa. Se generó una versión con el PCM al 50% y **no cambió nada**. Con el PCM
+   en silencio absoluto, tampoco.
+2. **Los samples de la música tampoco suenan.** Comparando el espectro del tema
+   con samples contra el mismo tema con el bloque PCM en silencio: 24,5/28,0/
+   19,6/11,4/8,9/7,2 % contra 24,3/28,0/19,7/11,3/8,9/7,2 %. **Idénticos.** O
+   sea que los temas "con samples" no aportaban ninguna batería: sólo rompían.
+3. **El driver cree que el SFX está sonando.** Instrumentado con el valor de
+   retorno de `XGM2_playPCMEx` y con `XGM2_isPlayingPCM`: 12 disparos, 12
+   aceptados, 12 reportados como "sonando". No sale nada por el DAC igual.
+
+### La causa: el sample está PITCHEADO
+
+Parseando los VGM directamente:
+
+| | disparos de sample | cambios de frecuencia del stream | frecuencias distintas |
+|---|---|---|---|
+| Fire con samples | 71 | **72** | **11** (12.713 … 32.000 Hz) |
+| Fight con samples | 82 | **83** | **16** (13.468 … 26.937 Hz) |
+
+Los dos temas manejan el DAC con **comandos de stream** y le cambian la
+frecuencia de reproducción casi en cada golpe: la batería está afinada por
+nota. **XGM2 toca PCM a UNA sola frecuencia fija**: ~13,3 kHz, o 6,65 kHz a
+media velocidad, elegible por canal y nada más.
+
+`xgm2tool` no puede representarlo y lo dice, aunque sin fallar:
+
+```
+Sample #0 added  [0-1E09]  len: 1E0A  rate: 0 Hz
+Sample #0 changed  rate: 0 --> 16017 --> 14270 --> 12713 --> ... --> 28539
+Command stream rate Stream freq removed at 0.0
+Command ignored: 66
+```
+
+Las opciones `-di` y `-dd`/`-dr` de xgm2tool, que existen justamente para
+"PCM not properly extracted", no cambian el resultado (probadas las tres
+combinaciones: mismo `PCM data size: 5888`, mismos comandos ignorados).
+
+### Qué necesitaría el VGM para poder usar samples
+
+- **Una sola frecuencia de reproducción para el sample**, idealmente **13.300 Hz**
+  (o 6.650 si se quiere gastar la mitad de ROM). Sin cambiarla por nota.
+- Si hacen falta varias alturas, cada altura tiene que ser un **sample aparte**
+  ya renderizado a esa altura. XGM2 soporta hasta ~248 samples por tema, así que
+  entran de sobra; lo que no soporta es repitchear uno solo.
+- Y conviene dejarlos **por debajo del 100% de fondo de escala** (50-70%),
+  porque el canal PCM de la música comparte los mismos 8 bits del DAC con los
+  dos canales de SFX del juego y la suma recorta.
+
+Mientras tanto quedan los temas FM+PSG, que es lo que había.
+
+---
+
+## 17 de septiembre de 2026 (cont. 2) — El HUD de 1-2 jugadores, como el arcade
+
+Pedido de Gustavo, con captura del arcade: barra de vida más grande, vidas
+mostradas distinto, sacar los retratos del HUD de partida (que vuelvan sólo al
+elegir tortuga en un continue), y que en 1 jugador el marco vacío del P2 diga
+"PULSE START" y permita al segundo joystick sumarse en plena partida.
+
+### El truco que hace que entre todo: el marco baja 4 píxeles
+
+La barra alta no entraba sin comerse la fila del puntaje… hasta que Gustavo
+señaló lo obvio: *"¿no se puede colocar las barras un poco más abajo? yo le veo
+espacio"*. Tenía razón, y midiendo el arte (`hud_1p.png`, 72x32) se ve por qué:
+
+| | dónde está |
+|---|---|
+| borde superior de la caja | y 0..2 para x ≥ 29; y 9..11 bajo la pestaña del "1UP" |
+| borde inferior | y 28..31 |
+| **interior útil a la derecha** | **y 4..27 = 24px = 3 filas de tiles** |
+
+24 píxeles de interior, pero **arrancando en y=4**, que no es múltiplo de 8 — y
+el contenido del HUD son tiles de BG_A, así que tiene que caer en la grilla.
+Corriendo el marco a **y=4** (`HUD_FRAME_Y`), esas 24 filas caen exactamente en
+las filas de tile 1, 2 y 3:
+
+- **fila 1** (y 8..15) → el puntaje, alineado a la derecha, cols 4..7
+- **filas 2-3** (y 16..31) → la **barra de 32x16** y el **dígito de vidas**
+
+Cero pérdidas: la barra duplica su alto, las vidas se agrandan y el puntaje
+sigue donde estaba. El marco asoma 4px más abajo sobre el nivel, y no se nota.
+
+### Arte nuevo, generado (`tools/gen_hud_bar.py`)
+
+- **`hp_bar.png`** pasa de 32x88 (11 frames de 32x8) a **32x176** (32x16). Diez
+  segmentos de 2px con separador negro, como el arcade. El degradé sale del
+  arcade (azul oscuro → blanco) traducido a PAL1, que no tiene azul oscuro:
+  **lavanda → cyan → violeta claro → blanco**, que además sube parejo en
+  luminancia (137 → 150 → 166 → 214).
+- **`lives_digits.png`** (8x160): los diez dígitos en **verde**, de 8x16, para
+  reemplazar el `x3` con la fuente del HUD. Se arman estirando el glifo de
+  `hud_font` **2x exacto**. Repartir las filas extra "donde caiga" quedaba
+  horrible: el 3 salía con la barra del medio gordísima.
+
+Los dos se dibujan con la misma técnica de streaming que el fuego: un bloque de
+VRAM de fondo por jugador y un DMA cuando cambia. El bloque pasa de 4 a
+**`HUD_VRAM_PER_PLAYER` = 10 tiles** (8 de barra + 2 del dígito), y los tres
+niveles ya lo calculaban con la constante, así que no hubo que tocar cuentas.
+
+### Los retratos, sólo cuando hacen falta
+
+`hudInit()` ya no los crea. Aparecen con `hudPortraitShow()` y se sueltan con
+`hudPortraitHide()` **sólo mientras alguien elige tortuga**: al continuar, y
+cuando el P2 se suma. Son 16 tiles de sprite cada uno que antes se pagaban toda
+la partida. La pantalla de selección de personaje sí los quiere fijos: para eso
+está `hudInitPortraits()`, que llama sólo ella.
+
+### El P2 se suma en plena partida
+
+Con un jugador, el marco del P2 **se crea igual** y adentro parpadea
+"PULSE / START" — en dos líneas, porque el interior son 7 columnas y
+"PULSE START" son 11 caracteres. Van en las **filas 2 y 3**, no en la 1: a la
+altura de la fila 1 el arte todavía tiene la pestaña del "2UP" sobre las
+columnas 1-2 y se comía media palabra (probado en emulador).
+
+Si el joystick 2 pulsa START, ese mismo marco se vuelve un mini selector:
+izquierda/derecha cambian el retrato (que aparece en el borde derecho, el hueco
+que quedó libre) **saltándose la tortuga del P1**, y START confirma. **El nivel
+no se pausa** — el P1 sigue jugando, como en el arcade.
+
+`p2JoinPoll()` sólo devuelve el personaje elegido el frame en que se confirma;
+**dónde aparece el jugador nuevo lo decide cada escena**, porque cada nivel
+tiene sus propios límites. Está enganchado en los tres: `showScene11`,
+`showScene12` y `showScene21`. El P2 entra al lado del P1 con las vidas y la
+barra del estado persistente (`vidasIniciales`, 3 por defecto).
+
+### Verificado en el emulador
+
+- 1 jugador: marco P1 con barra alta + dígito verde de vidas + puntaje, marco
+  P2 con "PULSE START" parpadeando, y **ningún retrato**.
+- START en el joystick 2 → retrato en el borde derecho, izquierda/derecha
+  cambian de tortuga saltando la del P1, START confirma → la segunda tortuga
+  entra al nivel y su HUD se llena.
+- 4 jugadores: los cuatro marcos con la barra nueva y el dígito verde.
+- Pantalla de selección de personaje: sigue con sus retratos.
+
+### Pendiente
+
+Si el P2 se queda sin continues y queda definitivamente fuera, el marco **no**
+vuelve a ofrecer "PULSE START": para eso habría que bajar `nPl` a 1 en caliente
+y no vale la pena hasta que se pruebe el resto.
+
+---
+
+## 17 de septiembre de 2026 — La cámara del 2-1: los cuatro escalones
+
+El nivel 2-1 nunca terminaba. El mapa no llegaba a mostrarse hasta el final, así
+que la condición de fin de nivel (`cameraX >= LVL21_CAM_X_MAX && pies >=
+LVL21_END_X`) no disparaba jamás. Y durante todo el descenso asomaba una banda
+negra pegada al borde derecho de la pantalla.
+
+Gustavo marcó sobre el mapa, con cuatro flechas negras, los puntos donde la
+cámara tiene que hacer **tope**. Resultó que eso no había que agregarlo: ya
+estaba en la geometría del arte, sólo que mal calculado y sin poder cumplirse.
+
+### Bug 1: el índice 0 del rip también es negro
+
+El corredor de cámara se calcula pidiendo que el viewport de 320x224 **no tenga
+un solo píxel sin arte**. Pero el ripeo usa el índice 0 (el transparente) además
+como color negro: los contornos de los techos, las juntas de 2px entre
+edificios y la diagonal del alero del final del nivel están dibujados con él. En
+pantalla se ven bien —el VDP pinta el índice 0 con el color de fondo, que es
+negro— pero el generador los contaba como agujeros. Por eso el techo del
+corredor se clavaba en `camX=2118`, 122px antes del final.
+
+Ahora el corredor se decide sobre una máscara con los huecos finos cerrados
+(`close_holes`): un píxel vacío cuenta como cubierto si tiene arte a menos de
+24px a izquierda **y** derecha de su fila, o arriba **y** abajo de su columna.
+Eso tapa contornos, juntas y aleros; las zonas realmente vacías del PNG miden
+cientos de píxeles y siguen contando como vacías. **Los píxeles del PNG no se
+tocan**: esos negros se siguen viendo negros. Con eso el techo llega a 2240 =
+`LVL21_CAM_X_MAX` y el nivel termina.
+
+### Bug 2: la banda negra no era transparencia, eran celdas sin sección
+
+El fondo se streamea por tiles: el generador parte el nivel en secciones y el
+runtime tiene en VRAM sólo las que la cámara usa. Para repartir las celdas en
+secciones, el generador **simulaba una trayectoria de cámara** — la que va
+pegada al piso del corredor. En la partida real el jugador empuja a la derecha y
+la cámara va pegada al **techo**, así que dibujaba columnas que la simulación
+nunca había visto: ésas quedaban con valor 0 en el tilemap, o sea tile 0, o sea
+negras.
+
+El generador ya no simula ningún camino. Calcula la **envolvente de todos los
+recorridos posibles**: como `camX` y `camY` sólo crecen y el corredor los acota,
+para cada fila de plano hay un intervalo de columnas posible, y de ahí sale
+exactamente qué celdas puede llegar a dibujar el runtime, con qué progreso
+mínimo se le pueden pedir y hasta qué progreso pueden seguir visibles. La
+verificación del ring de VRAM se hace contra eso, que es una prueba mucho más
+fuerte que la anterior.
+
+### Los cuatro escalones
+
+El techo del corredor no es una rampa: es una **escalera**, y sus peldaños son
+exactamente las flechas de Gustavo.
+
+| camY | tope camX |
+|------|-----------|
+| 32..103 | 1344 |
+| 104..223 | 1416 |
+| 224..343 | 1544 |
+| 344..383 | 1633 |
+| 384..416 | 2240 (fin del nivel) |
+
+Lo que faltaba era el **piso**: el que sale del arte es bajísimo (1254..1304
+durante todo el descenso), así que la cámara podía bajar pegada a la izquierda.
+Ahora el piso de cada peldaño es el **tope del peldaño anterior**. Como `camY`
+ya tenía el freno de no adelantarse a `camX`, las dos cosas juntas dan el
+recorrido del arcade: la cámara avanza hasta el tope del escalón y se clava, el
+jugador queda topado contra el borde derecho, y la única forma de seguir es
+**bajar**; recién ahí el techo sube al peldaño siguiente.
+
+Y de paso es lo que hace que entre en VRAM: con el piso pelado, la envolvente
+pedía 960 tiles de fondo contra los ~770 que hay.
+
+### De yapa: el ring y los sprites se estaban pisando
+
+`SPR_initEx` tenía el número escrito a mano (616). Cuando el HUD pasó de 8 a 10
+tiles por jugador (16/09) ese número quedó viejo y el ring del fondo y el motor
+de sprites se solapaban 12 tiles. Ahora la cuenta se hace con los propios
+`#define`:
+
+    1440 - TILE_USER_INDEX - barras del HUD - LVL21_RING_TILES
+
+Con el ring en 768 y el corte de secciones en 208px de avance quedan **636**
+tiles de sprites con 2 jugadores (antes 616, y encima pisados).
+
+También se generan ahora `res/level2_1.res` y `src/level2_1_sections.h`: la
+cantidad de secciones cambia con `SEC_SPAN_PX` y escrita a mano se
+desincronizaba (quedaron 11 declaradas mientras el script escribía 13).
+
+### Verificado en el emulador
+
+Recorrido completo del 2-1 con 1 y con 2 jugadores: la cámara pasa por los
+cinco topes (1344 → 1416 → 1544 → 1633 → 2240), **sin una sola banda negra**, y
+el nivel termina con el auto quemado en pantalla.
+
+---
+
+## 17 de septiembre de 2026 (cont.) — Arranque de los jugadores 2..4 y el tema del jefe
+
+### El nivel arrancaba solo
+
+Jugando de a dos, el nivel arrancaba con un scroll que nadie pidió. El P2 nacía
+en `x=160` y la franja muerta de la cámara (`CAM_DEAD_ZONE_RIGHT`) es 120: como
+la cámara sigue al que más avanzó, en el primer frame ya tenía 40px de
+diferencia que corregir. Con cuatro tortugas era peor — el jugador 4 nacía en
+`x=240` y el tirón era de 120px.
+
+Ahora los jugadores 2..4 nacen **pegados al P1 y todos dentro de la franja
+muerta**: con dos, el P2 en `x=104` (64px de separación); con tres o cuatro,
+en 66 / 92 / 118. Los de atrás además se corren un poco en profundidad para no
+quedar encimados. Está arreglado en los tres niveles (1-1, 1-2 y 2-1), que
+tenían el mismo reparto.
+
+### Fight! vuelve a la versión con samples
+
+Gustavo probó la pelea contra Rocksteady con `Fight con samples (Prueba Gus)` y
+**ahí no pasa** lo que pasa con Fire!: los efectos y las voces siguen sonando.
+Así que `music_boss` vuelve a esa versión. Fire! se queda en FM+PSG.
+
+Midiendo los dos VGM con un parser propio de comandos de stream, los números
+quedaron claros (y son los que se le pasan al encargado de la música):
+
+| | bloque PCM | starts | cambios de frecuencia | frecuencias distintas |
+|---|---|---|---|---|
+| Fire! (FM+PSG) | — | 0 | 1 | 32.000 Hz |
+| Fire con samples | 7690 B | 71 | 72 | 11 (12.713 .. 32.000 Hz) |
+| Fight! (FM+PSG) | — | 0 | 1 | 32.000 Hz |
+| Fight con samples | 7690 B | 82 | 83 | 16 (11.326 .. 32.000 Hz) |
+
+O sea: las dos traen **el mismo bloque PCM de 7690 bytes** y las dos **pitchean
+la batería** cambiándole la frecuencia de reproducción al stream. XGM2 toca PCM
+a **una sola frecuencia fija** (13,3 kHz, o 6,65 a media velocidad), así que esa
+información se pierde y los samples no suenan a la altura escrita. Para que
+suenen hay que exportarlos a una frecuencia fija y, si hacen falta varias
+alturas, usar una muestra distinta por altura.
+
+Por qué una silencia los SFX y la otra no, todavía no está explicado: la
+diferencia medible entre las dos es la densidad (71 vs 82 disparos, pero Fire
+dura menos) y el rango de frecuencias. Queda anotado por si vuelve a aparecer.
+
+---
+
+## 17 de septiembre de 2026 (cont.) — El jugador 2 no respondía
+
+Gustavo reportó que eligiendo dos jugadores el P1 anda y el P2 no responde, y
+preguntó si lo del modo de 4 había desajustado el modo de 2. **Sí, en parte** —
+y apareció un segundo problema del mismo origen.
+
+### Lo que estaba mal de verdad
+
+La **selección de personaje** leía `JOY_1` y `JOY_2` a mano, mientras que el
+juego usa `playerJoy()`. Con un multitap enchufado los mandos **no** se numeran
+`JOY_1..JOY_4` (la tabla de SGDK es `JOY_1, JOY_3, JOY_4, JOY_5` para el puerto
+1), así que las dos partes del juego apuntaban a mandos distintos: el P2 no
+podía ni elegir tortuga, o elegía con un mando y después jugaba con otro. Lo
+mismo el menú de cantidad de jugadores, que leía `JOY_1` pelado.
+
+Arreglado: **todo pasa por `playerJoy()`**.
+
+### Y `playerJoy()` ahora mira qué hay enchufado
+
+Antes elegía una tabla fija según el tipo de puerto. Si quedaba un multitap
+conectado de cuando se probó el modo de 4, el jugador 2 caía en la segunda
+ranura del tap aunque su mando estuviera en el puerto 2 de la consola.
+
+Ahora arma la lista de índices que **pueden** tener mando (según el tipo de cada
+puerto) y descarta los que `JOY_getJoypadType()` reporta vacíos; los jugadores
+se reparten sobre los que quedan, en orden. Si la detección fallara, cae en la
+tabla de antes. Así da igual qué haya enchufado.
+
+### Nota de método: la trampa del emulador
+
+Medio camino de diagnóstico se fue en una pista falsa mía: el
+`~/.mednafen/mednafen.cfg` de estas pruebas tenía `md.input.multitap 4way` de
+cuando se probó el modo de 4 tortugas. Con eso SGDK reporta
+`PORT_TYPE_EA4WAYPLAY` en los dos puertos — que es lo correcto, no un falso
+positivo — y el puerto 2 directo queda apagado. Llegué a escribir un parche
+para "deshacer" esa detección tocando los registros de los puertos a mano: **se
+revirtió**, porque el diagnóstico estaba mal y encima dejaba muertos los dos
+mandos. Queda anotado: antes de culpar a SGDK, mirar `md.input.multitap`.
+
+### Verificado en el emulador
+
+Con `md.input.multitap none` y con `4way`, en los dos casos:
+
+- selección de personaje: el mando 2 mueve el cursor del P2 y confirma;
+- nivel 1-1: el mando 2 mueve a la segunda tortuga.
+
+---
+
+## 18 de septiembre de 2026 — Música en la cinemática de presentación del nivel 1
+
+La cinemática del rescate de April (`SCENE_CINEMATIC_FIRE`) no tenía música: sólo
+los dos voice-overs de los globos. Ahora entra el tema de la intro arcade
+(`music_intro_arcade`, "01 - Opening Demo"), **justo cuando termina el voice-over
+"Hang on, April"**.
+
+### El frame exacto
+
+Medido sobre el WAV de origen (`res/audio/hang_on_april.wav`, mono 11025 Hz,
+9030 muestras): dura **0,819 s = 24,6 frames** de cinemática (30 fps, 1 frame =
+2 VBlanks). Arranca en `T_BAL_HANG_IN` (58), así que la voz se apaga en el 82,6.
+
+```c
+#define T_MUSIC_IN  (T_BAL_HANG_IN + 26)   // 84
+```
+
+Dos frames de respiro, y todavía con el globo en pantalla (sale en
+`T_BAL_HANG_OUT`, 86). Verificado grabando el audio del emulador: el VO va de
+34,05 a 34,65 s y la música entra en 34,70 — **0,05 s después**.
+
+### Sigue sonando durante el título
+
+La música arranca a mitad de la cinemática y tiene que seguir durante el título
+del nivel, como en el arcade. Para eso la salida de la cinemática y la entrada
+de `showScene11Title` usan `clearSceneEx(TRUE)` (keepAudio) en vez de
+`clearScene()`, que hace `XGM2_stop()`. La corta el `clearScene()` final del
+título, ya con la pantalla en negro, antes de que el nivel ponga `music_level1`.
+
+### Con loop
+
+Primera versión con `XGM2_setLoopNumber(0)`: quedaban **3,1 s de silencio** en la
+cola del título, porque desde `T_MUSIC_IN` hasta que arranca el nivel pasan
+18,4 s y el VGM dura 15,08 s. El tema trae punto de loop (`loopSamples` =
+470400 = 10,67 s), así que se pasó a `-1` y repite solo. Medido de nuevo: 17,95 s
+de música continua y sólo 0,6 s de negro entre el título y el nivel.
+
+Recordatorio de siempre: **`XGM2_setLoopNumber` va ANTES del `play`** — el driver
+latchea el número de loops en el instante del play.
+
+---
+
+## 18 de septiembre de 2026 (cont.) — La dinamita del foot soldier morado
+
+Gustavo dibujó dos animaciones nuevas para el morado y trajo dos sprites más
+(`tnt.png` y `explosion.png`, los dos con la paleta del morado). La **anteúltima**
+animación — tirar un cartucho de dinamita — va en el **1-1, en la escalera**.
+
+Es un ataque **guionado**: lo tira **un solo** foot soldier, **una sola vez**, y
+cae **siempre en el mismo punto**. No es una habilidad de la IA.
+
+### Dónde entra
+
+En la **zona 2** del 1-1, que es justo donde la cámara queda clavada en
+`cameraX = 300` y la escalera del fondo (x de mundo 505..620 sobre
+`bg01_final.png`) ocupa la mitad derecha de la pantalla — el mismo encuadre que
+las capturas del arcade. El dinamitero se suma a la oleada de esa zona y **pide
+su VRAM primero**, misma regla que se usó con los robots del final.
+
+| | |
+|---|---|
+| el que tira | x 508, lane 142 (el pie de la escalera), mirando a la izquierda |
+| cae en | x 420, lane 165 (media pantalla, a la altura donde se pelea) |
+| vuelo | 42 frames, arco de 72px sobre la recta |
+| explosión | 7 frames x 6 ticks = 0,7 s |
+| daño | **2 barras**, sólo a las tortugas, un golpe por jugador |
+
+Después de tirarlo pasa a `CHASE` y pelea como cualquier otro morado. El flag se
+apaga al soltar el cartucho: no vuelve a tirar en toda la partida.
+
+### La trampa del sheet: rescomp borra las filas vacías
+
+El sheet nuevo (832x1440, 13x18 frames de 64x80) perdió el punto de 2x2 px que
+el viejo tenía en la **fila 14** (el agarre por la espalda, todavía sin dibujar).
+**rescomp elimina las filas 100% transparentes**, así que sin ese punto las de
+abajo se corren una y `ENEMY_ANIM_VOLTERETA` (15) terminaba reproduciendo la
+dinamita. Verificado mirando los símbolos generados: faltaba
+`foot_soldier_animation14`.
+
+Solución igual que con el blanco: `tools/gen_foot_purple.py` genera
+`foot_soldier_purple_gen.png` a partir del sheet de Gustavo (que **no se toca**)
+volviendo a poner el punto. El `.res` declara el generado. El script es
+idempotente: si algún día la fila 14 tiene arte, no toca nada.
+
+### Detalles del vuelo
+
+El cartucho usa la misma convención que el salto del jugador: `y` es la **lane**
+(interpola de la del que tira a la del punto de caída, así pasa por delante o
+por detrás de los sprites como corresponde) y `z` es una altura **puramente
+visual**. La altura es una recta de la mano (56px sobre los pies) al piso **más**
+una parábola de 72px — la misma cuenta del arco de la cinemática.
+
+Sale de la mano en el **frame 11** de la animación (tick 88 de 104): entre el
+frame 10, donde el TNT todavía está dibujado en el sprite, y el 11, donde ya no
+está.
+
+### Dos cosas que hubo que corregir probando en emulador
+
+- **Prioridad alta.** El fuego del primer plano del 1-1 es un plano de alta
+  prioridad y se comía media explosión. El cartucho y el estallido van con el
+  bit de prioridad puesto, por encima de todo el fondo.
+- **La hitbox se mide contra el CUERPO.** Con el test contra el punto central del
+  jugador, parado al borde del estallido quedaba afuera por 2px (frame de 104px,
+  centro a 42px del foco contra un radio de 40). Ahora suma
+  `PLAYER_BODY_HALF_W`.
+
+### VRAM
+
+El cartucho (9 tiles) y la explosión (64) se crean y se liberan **en runtime**, y
+nunca conviven: al tocar el piso se libera el del TNT y se pide el de la
+explosión, que se suelta sola al terminar la animación. Si `SPR_addSprite`
+devolviera NULL el ataque igual vuela y hace daño — sólo no se vería.
+
+### La otra animación
+
+La **última** (salir por la alcantarilla, 6 frames) queda declarada como
+`ENEMY_ANIM_MANHOLE` pero **sin usar**: falta engancharla con la tapa voladora
+(`tapa_voladora.png`).
+
+### Ajuste de posición y orientación (mismo día)
+
+Gustavo pasó un montaje con el sprite pegado donde lo quiere. Localizándolo
+dentro de la captura por correlación contra el sheet — con la cámara clavada en
+300, que es la de la zona 2 — dio **origen de frame en pantalla x=187, pies en
+y=132, SIN espejar**. O sea mundo **x=487** (antes 508) y 10px más arriba.
+
+Dos cosas que salieron de ahí:
+
+- **La animación de la dinamita está dibujada mirando a la IZQUIERDA**, al revés
+  que el resto del morado (que mira a la derecha y se espeja con `dir = -1`). El
+  guante dorado va adelante, a la izquierda, y el brazo que tira sale hacia
+  atrás, arriba a la derecha. Así que este spawn va con **`dir = +1`, sin
+  espejar**. Estaba al revés y el guante quedaba del otro lado.
+- **La altura la hace `jumpZ`, no la lane.** La lane sigue siendo
+  `ENEMY_LANE_TOP` (142) para que la IA y las colisiones sean las de siempre, y
+  el sprite se dibuja 10px más arriba: eso es lo que lo pone sobre el escalón.
+  Al soltar el cartucho el offset baja de a 1px por frame, así que **se baja de
+  la escalera mientras se recompone** y no pega un salto al pasar a `CHASE`.
+
+---
+
+## 19 de septiembre de 2026 — Fuera el PNG intermedio del morado
+
+Gustavo arregló a mano un frame del walk del foot soldier morado (fila 1,
+frame 3: la capucha se despegaba de la cabeza), recompiló, y **seguía saliendo
+roto**.
+
+No era su arreglo: **el `.res` no compilaba su sheet**. Compilaba
+`foot_soldier_purple_gen.png`, el intermedio que generaba
+`tools/gen_foot_purple.py`, y ese había quedado del día anterior. Se ve en las
+fechas: su sheet del 19/09, el generado del 18/09.
+
+El intermedio existía por una sola razón: **rescomp borra las filas 100%
+transparentes**, y la fila 14 (el agarre por la espalda, todavía sin dibujar)
+está vacía. Si se va esa fila, las de abajo se corren una y
+`ENEMY_ANIM_VOLTERETA` (15) termina reproduciendo la dinamita. El script no
+hacía otra cosa que volver a ponerle un punto de 2x2 px a esa fila.
+
+**Se eliminó el paso.** El punto va ahora en el sheet de Gustavo (índice 9, x
+20..21, y 59..60 del frame 0 de la fila 14) y el `.res` declara su archivo
+directo:
+
+```
+SPRITE foot_soldier "sprites/foot_soldier_16colors_purple.png" 8 10 FAST 8
+```
+
+Borrados: `tools/gen_foot_purple.py` y `res/sprites/foot_soldier_purple_gen.png`.
+
+La ROM resultante es **byte a byte idéntica** a la anterior — el arte es el
+mismo, lo único que cambió es qué archivo se compila. Y las 18 animaciones
+(`foot_soldier_animation0` .. `17`) siguen estando todas, sin huecos.
+
+> **Regla que queda:** la fila 14 del sheet del morado **no puede quedar 100%
+> transparente**. Para chequearlo, en `out/symbol.txt` tienen que estar
+> `foot_soldier_animation0` hasta `foot_soldier_animation17` sin faltar ninguno.
+> El día que se dibuje el agarre, el arte tapa el punto y el tema se cierra
+> solo.
+>
+> Mismo cuidado con el BLANCO, que sí sigue teniendo generador
+> (`tools/gen_foot_white.py` → `foot_soldier_white_gen.png`): ese repinta un
+> parche del piso que traía el rip, así que no se puede eliminar igual. **Si se
+> actualiza el sheet del blanco, hay que volver a correrlo.**
+
+---
+
+## 11/10/2026 — Scene 2: utileria de la calle y ventanas del arcade
+
+Video nuevo en `gameplayARCADE/tmnt.avi` (SCENE 2 desde 3:07, frame ~11134;
+320x224 sin escalar, ~59,19 fps). Es el mismo recorrido que el anterior
+recapturado, asi que el guion de oleadas del 03/10 sigue valiendo; lo que se
+agrego es todo lo que el arcade dibuja ENCIMA del fondo.
+
+**Como se midio.** Cada frame calza 1:1 dentro del rip del nivel
+(`511372.png`, mismas coordenadas que `Stage 2-_16_colors_v2.png`): un
+template matching del frame sin el HUD da la camara del arcade en cada frame,
+y con la camara, la posicion de mundo de cualquier sprite. En la bajada de la
+esquina el matching da un error mas alto porque el rip tiene una zona sin arte
+(rosa) que entra en cuadro, pero la posicion es correcta; ahi se trackeo
+frame a frame con busqueda local.
+
+**Nuevo modulo `src/street_2_1.c/.h`** + `tools/gen_level2_1_props.py` (genera
+los PNG de `res/sprites/l21_*.png`, declarados al final de `res/props_2_1.res`):
+
+| Cosa | Mundo | Notas |
+|---|---|---|
+| Ventana del frente | (238,33) | la rompe el morado del E1 (frame 11272) |
+| Robodyne 1/2/3 | (1624,112) (1656,144) (1688,176) | 17476 / 17488 / 17800. La 3 ya esta rota en el fondo de 16 colores |
+| Edificio K 1/2 | (1752,240) (1784,272) | 18207 / 18231. La variante de marco gris no vino como PNG: sale del rip |
+| Hidrante 1 | cuerpo x 430, top 137, pies 182 | frente a "Electronics" |
+| Hidrante 2 | cuerpo x 1278, top 189, pies 234 | |
+| Cartel "Stunner" | colgado (1964,416), tirado (1970,552) | se cae en el 19045 con los 2 amarillos del andamio |
+| Chica en skate | pies y=195, 2 px/frame a la izquierda | entra con la camara en 1179 (16716) |
+
+- **Ventanas:** `L21K_WINDOW` ahora lleva el indice de la ventana. El soldier
+  aparece con los pies en el alfeizar, cae pateando hasta el pie de la pared y
+  la ventana queda rota (sprite PAL0 con solo el vidrio: lo que era igual al
+  fondo se hizo transparente, 20-36 tiles). Si la camara ya paso la ventana,
+  entra caminando por la derecha (para no trabar la oleada).
+  Eventos corregidos: E1 (ventana del frente), E15 cam 1370 (Robodyne 1 y 2),
+  E17 cam 1411 (Robodyne 3 + un amarillo por la 2), E18 cam 1490 (las dos del
+  edificio K), E20 cam 1860 (cartel).
+- **Hidrantes:** solidos como los parquimetros. Un golpe los abre: sale la
+  tapa con el chorro (mata al soldier que toca) y queda el rocio en loop (saca
+  1 de vida cada 40 frames a quien este delante). El agua sale alejandose de
+  la tortuga. El rocio cuesta ~67 tiles: si no hay VRAM se sigue viendo el
+  quieto hasta que haya.
+- **Cartel:** colgado (112 tiles, solo cerca de camara) -> cae -> tirado. Al
+  tocar el piso saca una barra a la tortuga que este debajo.
+- **Chica en skate:** paleta propia en PAL3 (la de la TV, ya terminada). Si
+  una tortuga le pega: grito de April (`scream_april`, CH3) y pasa al frame
+  agachada; sigue patinando hasta salir por la izquierda.
+
+Compilado con `m68k-linux-gnu-gcc` contra los headers de SGDK y `rescomp`
+corrido sobre `props_2_1.res` (sin errores). **Falta probarlo en emulador.**
+
+**Ajustes (misma noche):**
+- Los hidrantes se abren al **segundo** golpe. El primero los sacude 8 frames
+  y suena el golpe. Cada swing cuenta una sola vez (flanco por tortuga): sin
+  eso un ataque de varios frames sumaba los dos golpes de una.
+- Sprites del hidrante limpios: `clean()` en el generador borra las manchas
+  sueltas sin colores de agua (el borde del cuerpo del frame vecino y restos
+  del frame de arriba se colaban en las celdas del rocio) y las gotitas de
+  1-2 px aisladas a mas de 10 px de todo.
+- E21 (el de atras del taxi) ya no entra caminando: es un **tercer tirador de
+  dinamita** (`L21K_TNT` arg 2). Se asoma en x 2205 con los pies a 536 (lane
+  548 + jumpZ 12, como el de la puerta amarilla), el cartucho cae en
+  (2222,586) y despues baja a pelear. Dispara con la camara en 2025.
+
+**Mas ajustes (11/10):**
+- Tirador del PILAR (el 2do, frente a la tele) 8 px a la izquierda (centro
+  592) y el del taxi 8 px a la derecha (2213), para que queden contra el borde
+  del pilar y del taxi. El de la puerta amarilla queda como estaba (363).
+- El rocio del hidrante abierto es **solo estetico** (ya no pega). La tapa con
+  el chorro sigue matando al soldier que toca.
+- **Salida por la alcantarilla:** con Bebop derrotado el nivel no corta en
+  seco. Cada tortuga en juego termina lo que estaba haciendo, camina (si esta
+  a mas de 96 px en X o 40 en profundidad) hasta un punto a 72 px de su lado
+  de la 5ta boca de tormenta y 24 mas al fondo, salta en arco (48 frames, 56 px
+  de alto) y se hunde con la primera parte de la anim 21 (sin dano y sin
+  volver a salir). Saltan de a una. 90 frames de calle vacia y el jingle.
+  API nueva en player.c: `playerExitJumpStart/Step`, `playerManholeEnter`,
+  `playerManholeGone` (mhPhase 4).
+- **Vida extra cada 100 puntos** en GAME LEVEL NORMAL (no en ARCADE), con tope
+  de 9 (las vidas del HUD son un digito). Va en `addPlayerScore`, asi que vale
+  para todo el juego.
+
+### 1-2 (sala de April): oleadas revisadas con el video nuevo (11/10)
+
+La sala va del frame ~6290 al ~7880 de `gameplayARCADE/tmnt.avi`; la camara
+se midio frame a frame contra `bg_nivel1_2.png` y los enemigos se contaron por
+color (morado / blanco / naranja). El arcade es mucho mas corto de lo que
+teniamos (la cola anterior salia de un video viejo):
+
+- **Sala A:** solo los 2 morados del arranque, entrando juntos y caminando por
+  la derecha (antes el primero nacia ya dentro de la pantalla y despues
+  entraban 6 morados mas). Se saco `l12RoomA`.
+- **Oleada B:** 2 blancos de la espada por la izquierda (uno por lane) y
+  **1 naranja del FUSIL** por la derecha (`ENEMY_TYPE_FOOT_SOLDIER_GUN`, primera
+  vez que se usa en un nivel). Ni naranjas de shuriken ni morado.
+- **Final:** con la camara en el tope (120) entra 1 morado por la izquierda y
+  la camara queda clavada; recien cuando cae emerge el taladro de Rocksteady.
+
+### Robot del latigo (final del 1-1) revisado con el video (11/10)
+
+Pelea en los frames ~4990-6150 de `gameplayARCADE/tmnt.avi`, camara fija; el
+robot se siguio frame a frame por diferencia contra un fondo mediano.
+
+- **Rueda a ~2,75 px/f** (era 2) con la anim de rodar [12]; tramos de ~72
+  frames (era 120), se da vuelta en el borde o al pasar a la tortuga.
+- **Las chispas de la rueda (anim [3]) son del FRENO**, no del arranque:
+  18 frames derrapando con la velocidad bajando a 0; despues gira si la
+  tortuga quedo atras y espera hasta completar los 48 del freno.
+- **Eleccion del ataque por distancia:** cerca (<= 150 px) y alineada, latigo
+  3 de 4; lejos, laser 3 de 4 (era 50/50).
+- **Laser:** sale con el ultimo frame de la anim [9] (antes el aro, el rulo y
+  la flecha) y viaja a **8 px/f** (era 3,5).
+- **Golpeado:** sale despedido en arco (30 frames, 2,5 px/f, 20 px de alto,
+  frames 0/1 de la anim [10]), queda tirado 14 frames (frame 2) y vuelve a
+  rodar hacia la tortuga. El golpe final hace el mismo arco y explota en el
+  piso.
+- **Se le puede pegar siempre** salvo saliendo del suelo, despedido,
+  explotando o con una tortuga enganchada (antes solo mientras rodaba; en el
+  video casi todos los golpes entran con el robot frenado o atacando).
+- Globo "Do not resist us" al enganchar (robot_resist_bubble, level1.res),
+  cortado de la hoja de globos del arcade con tools/gen_globos.py.
+
+**Hoja con todos los globos del arcade** en `res/images/globos/globos_arcade.png`
+(38 globos de 64, 96 y 128 px de ancho). `tools/gen_globos.py` corta los que
+se pidan y los remapea a PAL1 (relleno 11, borde 9, texto 8, sombra 7): para
+sumar uno, agregar su caja a `GLOBOS` y declararlo en el `.res` del nivel.
+
+### Pizza de la cornisa (2-1, 11/10)
+
+`res/sprites/pizza.png` (4 frames: cerrada, abriendo, abierta con "ENERGY")
+-> `tools/gen_level2_1_props.py` -> `l21_pizza.png` (40x48 x4, PAL0, alineados
+por el borde izquierdo de la caja). Medida en el video: la caja esta sobre la
+CORNISA de los portones, celda en mundo (1238,46), caja x 1242..1273 apoyada en
+y=92. La tortuga que la toca recupera toda la vida (`health = PLAYER_MAX_HEALTH`);
+la caja se abre (8 frames por cuadro), queda abierta con "ENERGY" 68 frames y
+desaparece. Una sola vez, sin tiempo limite (video: tocada en 16456, se va en
+16544). Vive en `street_2_1.c` (pizzaUpdate).
+
+### Voice over del 2-1: pizza, dialogo con Bebop y "dine on turtle soup" nueva (11/10)
+
+- WAVs nuevos (llegaron bajos, pico ~45% / rms 5-9%): recortadas las puntas y
+  ganancia hasta rms 22% con rodilla tanh desde el 80%, como dinne_turtle. Los
+  originales quedan como `*_orig.wav`. Declarados en `audio.res` (con la
+  medicion): `pizza_time_vo`, `youre_dead_vo`, `any_prettier_vo`,
+  `shut_your_mouth_vo`. `dinne_turtle.wav` reemplazada por la toma completa
+  (2,77 s); la tele se adapta sola (mide con sizeof).
+- Globos nuevos de la hoja del arcade (`tools/gen_globos.py`, PAL1):
+  `pizza_time_bubble`, `youre_dead_bubble`, `any_prettier_bubble`,
+  `watch_mouth_bubble` (en `props_2_1.res`). La cola de los de 64 px esta en
+  x=39 y la de los de 96 en x=71 (medido en los PNG; el del robot usaba 45).
+- **"Pizza time!"**: video frame 16173, camara en 990 (la caja ya entera en
+  pantalla): globo en mundo (1199,65) con la cola sobre la caja, 64 frames, y
+  la voz. Una sola vez (street_2_1.c).
+- **Dialogo con Bebop** (video 20212-20543): a los 13 frames de que Bebop
+  pisa la calle (y despues de su grito de entrada) "You're dead, shell-brain";
+  la tortuga mas cercana contesta "They aint getting any prettier!" y Bebop
+  cierra "Watch your mouth, slime ball!!" (es la voz shut_your_mouth). Cada
+  frase entra 17 frames despues de que termina la voz anterior; globos de
+  63 / 95 / 61 frames arriba de quien habla. La pelea sigue mientras hablan.
+  Voces en CH3. Se corta si Bebop muere (level2_1.c, dlgUpdate).
+
+### Sonidos, ratas de la cloaca, mordida del Mouser y cartel HIT BUTTONS (18/10)
+
+- **car_highway / elevator_tecnodrome** (llegaron mono 8-bit 16 kHz y bajos):
+  `tools/gen_sfx_arcade.py` los deja en `audio/gen/`. El auto de la autopista
+  (5-1) suena una vez cuando su centro cruza el borde izquierdo de la pantalla
+  (`CAR_SFX_X`, CH3). El ascensor del Technodrome (8-1) suena en LOOP por CH2
+  mientras dura `PH_RIDE`; si algo le pisa el canal se vuelve a disparar y se
+  corta al llegar abajo (o al salir del nivel en pleno viaje).
+- **Ratas decorativas del sewer** (`swRat`, level3_1.c): `rat.png` (RGBA) pasado
+  a PAL0 por `tools/gen_sewer_rat.py` -> `sewer_rat.png`. Tres ratas por la base
+  de la pared (y 124 del fondo) en la primera parte: entran con la camara en
+  40 (derecha), 170 (izquierda) y 320 (derecha), frenan 1 o 2 veces y salen por
+  el otro lado. Sin colision, detras de todos.
+- **Mordida del Mouser**: fila 25 nueva en `leo_new_13x13.png`
+  (`ANIM_MOUSER_BITE`). La hoja llego de 2695 px de alto (la fila nueva media
+  95 px, con los pies en 87): se bajo 8 px para que los pies queden en 95 como
+  el resto y se completo a 2704 (26 filas). Original en
+  `res/sprites/players/orig/`. Ojo: `tools/gen_players_new.py` no conoce esta
+  fila. `playerMouserGrab` (GRAB_TYPE_MOUSER): cada boton avanza un frame; al
+  zafar, la rata sale despedida hacia afuera, cae del brazo en arco
+  (`zThrow`, `RAT_THROW_H`) y muere. Sin la fila (las otras tortugas): ANIM_HELD.
+- **hit_buttons.png** (chars.res, PAL1): arriba de la cabeza mientras un foot
+  soldier la agarra por la espalda (`hitButtonsUpdate` en player.c), dos frames
+  alternados cada 10 cuadros. Solo existe durante el agarre (40 tiles).
+
+### Scene 3-1 Central Park con nieve: prueba del fondo del artista (21/10)
+
+- Fuente: `res/images/lvl_central_park/FASE CENTRAL PARK_TESTE CORES-sheet.png`
+  (2048x234, una paleta de 15 colores). `tools/gen_level_snow.py` la completa a
+  240 (repite las 6 filas de abajo), deja VACIAS las 32 de arriba (debajo del
+  HUD en WINDOW no se ven nunca con la camara en y 0..16) y arma los BIN del
+  formato ancho, los 8 tiles de los copos y el patron de nieve
+  (`src/level_snow_bg.h`). Recurso: `res/level_snow.res` (153 KB de ROM).
+- **Tiles**: 4420 unicos y **peor caso 1075 en 42 columnas** (el piso nevado
+  solo, 546). Es lo mas caro del juego (cloaca 861). Probado unificar tiles
+  parecidos: con 1 de cada 6 celdas cambiadas el peor caso apenas baja a 1104
+  -- en una pantalla casi ninguna celda se repite (1158 de 1260). El arte
+  definitivo tiene que reusar tiles (sobre todo el piso).
+- **Motor**:
+  - `stage_bg`: indice del formato ancho de 12 a **13 bits** (`SBG_RAW_INDEX_MASK`
+    0x1FFF; el bit 12 no lo usaba ningun mapa, verificado), `SBG_MAX_TILES`
+    3072 -> 4480 y `SBG_MAX_SLOTS` 896 -> 1088 (+~4 KB de RAM estatica).
+    `tools/stage_raw.py build(..., max_tiles=)`.
+  - `stage_level`: relleno de BG_A (`aPat`, `aPatW/H`, `aPatHigh`) que se
+    dibuja una vez en todo el plano, y `stageAOffX/Y` (corrimiento extra del
+    scroll de BG_A que pone el nivel). Solo sin primer plano / overlay / capa
+    lejana. La nieve cae con el scroll vertical de BG_A y se mece con el
+    horizontal: 8 tiles, ningun sprite, prioridad alta (por delante de las
+    tortugas).
+- `src/level_snow.c` (`showSceneSnow`, reemplaza la pantalla provisoria de
+  `SCENE_SNOW`): sin oleadas ni jefe, se gana llegando al final y sigue
+  `SCENE_CUT_CITY`. Musica `music_winter`. Franja caminable 144..232.
+- **VRAM**: con 1083 slots de fondo quedan ~313 tiles para sprites: entra una
+  tortuga con su HUD; la segunda puede no aparecer (sprite NULL, invisible).
+- (21/10, mas tarde) **Corregido: no se veian el cielo ni los edificios.** Se
+  habian dejado vacias las 32 filas de arriba suponiendo que el HUD las
+  tapaba, pero el HUD en WINDOW es transparente fuera de los marcos y el fondo
+  se ve detras. Ahora se carga la imagen entera (`HIDE_ROWS = 0`): 4717 tiles,
+  peor caso **1158**; `SBG_MAX_TILES` 4736 y `SBG_MAX_SLOTS` 1176. Quedan ~230
+  tiles de VRAM para sprites (una tortuga).
+- (21/10, mas tarde) **El alto: 232, no 240.** Completar a 240 repitiendo
+  filas abajo dejaba bajar la camara 16 px y se perdia el cielo de arriba.
+  Ahora se recortan las 2 ultimas filas del arte (234 -> 232): `camYMax` 8,
+  piso caminable hasta y 224. 4527 tiles, peor caso **1116** (~270 tiles de
+  VRAM para sprites). Los topes de stage_bg (4736 / 1176) siguen alcanzando.
+- (21/10, mas tarde) **Oleadas de prueba** en el 3-1: solo morados, de 2, 3,
+  4, 5 y 6 (camara clavada en 120, 460, 800, 1140 y 1480), entrando por los
+  dos bordes, para medir cuanto banca la VRAM con este fondo. Si un soldier no
+  entra, stage_level espera / lo saltea (no se traba).
+- (21/10, mas tarde) Con el piso original salian **de a dos** foot soldiers.
+  **Piso simplificado**: el piso nevado es un patron que se repite cada ~119 px
+  (476 = 4 x 119); como 119 no es multiplo de 8 cada repeticion cae corrida en
+  la grilla y no reusa tiles. `gen_level_snow.py` (FLOOR_PERIOD) toma un tramo
+  de 120 px del piso del arte (corte en x=276, donde mejor empalma y sin
+  objetos) y lo repite exacto; los tiles con colores que no son de nieve (los
+  dos canteros: contorno negro, verdes) y uno de margen quedan intactos (172).
+  Peor caso **1116 -> 849**, 3120 tiles. Con 240 px queda 1005 y casi no se
+  nota; 0 = el arte tal cual. Comparaciones en `Claude outputs/snow_floor_*.png`.
+- (21/10, mas tarde) **Resto del fondo simplificado** (`tools/snow_simplify.py`,
+  llamado por el generador; SIMPLIFY_TREES / SIMPLIFY_RIVER):
+  - arboles + faroles: el sello se repetia cada 74 px EXACTO (100%): unidad
+    de 72 sacando 2 columnas del follaje (las que menos se notan, lejos del
+    farol). La baranda de arriba (barrotes cada 11) pasa a barrotes cada 12,
+    con el poste de cada farol cruzandola. Unidad propia para los tramos A
+    (alambrado) y B (baranda baja); los postes grandes del alambrado intactos.
+    282 -> 137 tiles por pantalla.
+  - agua con alambrado: tramo de 112 px repetido (la malla va cada 14: 112 =
+    8 x 14). Pierde las sombras diagonales grandes del agua.
+  - agua abierta de los tramos B: tramo de 72 px sin barrotes + barrotes cada
+    24 (eran 21). Canteros y cartel intactos.
+  - Resultado: **peor caso 670** (las pantallas van de 515 a 670; lo que
+    queda es dibujo unico: canteros, cartel, postes), **1622 tiles** en total.
+  - Como entra en los topes originales, `SBG_MAX_TILES` vuelve a 3072 y
+    `SBG_MAX_SLOTS` a 896 (sin RAM extra). El generador avisa si se pasa. El
+    indice de 13 bits queda (no cuesta nada).
+  - Comparaciones en `Claude outputs/snow_full_0.png` y `snow_full_1.png`.
+- (21/10, mas tarde) Con el fondo simplificado seguian saliendo 3 a la vez:
+  ya no era la VRAM sino `STAGE_MAX_ALIVE_1P` (3) / `_2P` (2), iguales para
+  todos los niveles. **Campos nuevos `maxAlive1P` / `maxAlive2P` en
+  `StageLevel`** (0 = el de siempre, tope MAX_ENEMIES; `aliveCap()` en
+  stage_level.c). El 3-1 los pone en **5 / 3** para probar; antes que la VRAM
+  (~500 tiles libres de sprites, ~6 morados) aparecen el limite de sprites por
+  linea y la CPU.
+- (22/10) **Los canteros no se pisan.** Se caminaba por encima (franja
+  pareja). El generador mide el borde de abajo de cada objeto del piso (el
+  pixel mas bajo que no es color de nieve entre y 137 y 199) y arma
+  `lvlSnowWalkTop` (tope de los pies por columna de 8 px, en
+  `level_snow_bg.h`): borde + 4 px en sus columnas, 144 en el resto. Con eso
+  stage_level los trata como pared desde el costado y solo se pasa por
+  delante (tortugas y soldiers).
+
+### Morado: rodea a la tortuga por debajo (22/10)
+
+Antes, el morado que tenia que llegar a la ESPALDA de la tortuga (flanqueo)
+caminaba en X mientras se alineaba en Y: si arrancaba del lado de adelante la
+atravesaba por su misma lane y todos terminaban en fila de frente.
+
+- **Rodeo** (enemy.c, CHASE del morado): si esta del lado de adelante
+  (`eSide == side`), todavia flanqueando, sin cooldown y a menos de
+  `MORADO_CIRCLE_RANGE` (96), pasa a `circling`: primero baja a
+  `MORADO_CIRCLE_DY` + 0..15 px (sorteado por soldier, `circleDY`: no van
+  todos por la misma linea) por debajo de los pies de la tortuga, recien ahi
+  cruza, y cuando quedo del otro lado (a `MORADO_CIRCLE_CLEAR` del centro)
+  vuelve a la lane y ataca por la espalda. Sin piso abajo (laneBottom) rodea
+  por ARRIBA con la caminata normal. Mientras rodea el `flankTimer` no corre
+  (rodear tarda mas que los 90 cuadros del timeout). El movimiento vertical
+  del CHASE persigue `aimDy` (la Y del rodeo) en vez de `dy`.
+- **Animacion**: rodeando por debajo usa la FILA 12 (de espaldas, la que
+  llego con la hoja) con el frame A MANO segun donde esta: a la derecha de la
+  tortuga el 0 (mira a la izquierda), debajo el 1 (de espaldas), a la
+  izquierda el 2. Sin espejar (los frames traen el lado).
+- La fila 12 se usaba como "guardia" mientras otro atacaba (y se reproducia
+  como un giro): esa espera pasa a la postura de la fila 13 (STANCE).
+- Constantes en enemy.h (`MORADO_CIRCLE_*`) para afinar.
+
+### Sombra a los pies de Bebop y Rocksteady (22/10)
+
+- `tools/boss_shadow.py` (`add(grid, cw, ch)`): elipse plana de 5 filas
+  pegada al borde de abajo de cada celda (en las dos hojas los pies van ahi:
+  es la linea del piso), con el GRIS OSCURO de la paleta compartida (indice
+  2, 107/107/107), solo en pixeles transparentes (queda detras). Ancho = lo
+  que ocupan las ultimas 10 filas del dibujo + 6 px por lado (24..72). En los
+  frames en el aire o tirado sigue en la linea del piso.
+- La llaman `gen_bebop_sheet.py` (regenerado: el generador reproducia la hoja
+  exacta) y `gen_rocksteady_sheet.py` (necesita scipy, que no estaba en la
+  maquina donde se hizo: `rocksteady_boss_gen.png` se proceso UNA vez a mano
+  con la misma funcion; si se regenera, sale igual).
+- Costo (rescomp): Bebop 77 -> 82 tiles en el peor frame, Rocksteady 68 -> 70.
+  Sprites de VDP por frame sin cambios (Bebop 12 -> 11). El garage ya espera
+  VRAM para sacar a Rocksteady (`ROCK_VRAM_RESERVE`).
+- (22/10) **Nivel mas largo: 2048 -> 2840 px.** `gen_level_snow.py`
+  (EXTRA_CYCLES, CYCLE, INSERT_X) inserta una copia de un ciclo entero del
+  arte (alambrado con cartel + baranda baja con cantero, x 776..1567, 792 px:
+  multiplo de 8) en x=1568, el mismo punto del ciclo siguiente. Las capas
+  repetidas (arboles, agua, piso) se rearman despues sobre el ancho nuevo y el
+  cielo se rearma con su periodo de 448 px (98,5% igual al original), asi la
+  union no se ve. 1712 tiles (+90), peor caso 670 (igual). El ancho sale en
+  `LVLSNOW_W` (level_snow_bg.h); el tercer cantero (x 2088..2279) lo toma solo
+  la tabla de obstaculos. Las oleadas ahora se reparten en k/6 del ancho
+  (`WAVE_X` en level_snow.c).
+
+### Scene 3-1: fondo por capas con PARALLAX (22/10)
+
+El artista paso el fondo con las capas separadas (`res/images/lvl_central_park/`,
+2048x224, misma paleta): `skiline city`, `arbusto`, `grade arbusto`,
+`rio escuro` / `rio claro`, `grade frente`, `chão`, `itens separados` y el
+compuesto `modelo rio escuro` (verificado: las capas apiladas en ese orden lo
+reproducen salvo 35 px).
+
+- **Reparto** (el Mega Drive: dos planos + scroll por fila de 8 px; donde dos
+  capas se pisan van en planos distintos):
+  - BG_B banda 0, filas 0-9: cielo + arboles + baranda de arriba a **1/4**.
+    Juntos porque las puntas nevadas (desde y 21) y las cabezas de los faroles
+    (y 25) se meten en la franja del cielo sin caer en un borde de 8 px.
+  - BG_B banda 1, filas 10-15: el rio a **1/2** (oscuro). La linea 80 (borde
+    de la baranda, un solo color) va con el rio.
+  - BG_A: el FRENTE (alambrado / baranda baja, piso, carteles, canteros,
+    circulos de hielo) con la camara, streameado con el cache de stage_bg.
+  - HUD en WINDOW (como el garage) para que se vea el cielo.
+- **Motor** (`stage_level`): `StageBands` / `StageBand` (filas, velocidad
+  num/den, mapa u16 como stage_raw). Cada banda dibuja sus columnas al entrar,
+  con su propia X (`bandsUpdate`), y arma el scroll por fila de BG_B. Tiles de
+  las bandas enteros en VRAM despues de los del primer plano. Con `bands` el
+  fondo streameado va en BG_A. Siguen en modo liviano (3-4 jugadores).
+- **Generador** nuevo (`tools/gen_level_snow.py`; el anterior, de imagen
+  unica, queda como `gen_level_snow_unico.py`): arboles 74 -> 72, barrotes de
+  arriba 11 -> 12, piso cada 120, rio y cielo ya periodicos (128 / 448), ciclo
+  de 792 px insertado (2840 px), obstaculos desde los objetos (3 canteros).
+  Deja `bg_snow_preview.png` (el compuesto).
+- **Nieve**: con el parallax BG_A es el frente y el relleno aPat no tiene
+  plano. Ahora son 14 SPRITES de 8x8 con los tiles fijos de `snow_flakes`
+  (`SPR_addSpriteEx` sin auto-alloc: no gastan VRAM de sprites), delante de
+  todo, cayendo, meciendose y corriendose con la camara. aPat queda en el
+  motor sin uso.
+- **Franja caminable**: el piso arranca en y 124 -> pies 132..216 (sin camara
+  vertical: la imagen mide 224). Canteros: tope 145-148.
+- **VRAM de fondo**: frente 457 (peor caso) + 8 + bandas 333 = **798** (con la
+  imagen unica eran 678). Quedan ~598 tiles de sprites (antes ~718): unos 4
+  morados con una tortuga. Para recuperar: velocidad menor del fondo, piso con
+  periodo mas corto, o un cache para las bandas (hoy van enteras).
+- Vista previa del scroll: `Claude outputs/parallax_preview.gif`.
+- (22/10) **Nieve mas copiosa**: 28 copos con 1-2 jugadores, 12 con 3-4
+  (sprites de VDP: tortugas 8-11, morado 6; de 80 quedaban ~30 libres con 1-2
+  jugadores). Dos profundidades: 1 de cada 3 CERCA (tiles grandes 3-5, caen
+  1,1-1,7 px/cuadro, se corren con la camara) y el resto LEJOS (puntos, 0,5-0,9
+  px/cuadro, se corren a la mitad). Pasan al FINAL de la lista de sprites
+  (`SPR_MAX_DEPTH`, detras de los personajes): si una linea pasa los 20
+  sprites, se pierde un copo y no una tortuga.
+
+### Scene 3-1: largo del nivel de NES, bancos y carteles ONE WAY (22/10)
+
+- **Largo**: el ripeo del Central Park de NES (TMNT II, nivel 4) mide 2649 px
+  a 256 de ancho -> 2649 * 320 / 256 = 3311. `gen_level_snow.py` inserta 2
+  ciclos (EXTRA_CYCLES) y recorta a `CROP_W` = 3312: 4 canteros. Peor caso del
+  frente 457 -> 483; las bandas siguen en 333 (periodicas). Total de fondo 824.
+- **Bancos** (`banco.png`, misma paleta; las 8 filas de arriba de los PNG
+  nuevos son la muestra de colores): pintados en el frente a la derecha de los
+  canteros 1 y 3 (`BENCHES`: x 700 y 2296, patas en y 152). Las patas grises
+  los vuelven obstaculo solos (tope 156).
+- **Carteles ONE WAY** (`placa one way.png`, 8 cuadros de una vuelta): hoja
+  `snow_oneway.png` en celdas de 56x96 alineadas por el poste (x 24), como
+  `garage_oneway`. En el nivel son sprites (`signsUpdate` en level_snow.c, el
+  PK_ONEWAY del garage reducido): existen mientras asoman en camara, al
+  golpearlos giran (3 cuadros por frame) con el golpe de sonido, 16 de
+  enfriamiento. En x 1064, 1888 y 2640, base 164 (`SIGNS`). No son obstaculo.
+
+### Scene 3-1: el tractor, carteles de Pizza Hut y cache de las bandas (22/10)
+
+Ubicaciones del mapa de NES (2649 px) pasadas a 3312: tractor en ~1010 y
+~2300, Pizza Hut en ~1100 y ~2385.
+
+- **Pizza Hut** (`pizza hut gold  com neve.png`, `pizza hut white com
+  neve.png`, misma paleta): pintados en el frente (`PIZZA` en el generador),
+  las patas en y 128, contra el alambrado (detras de la franja caminable). El
+  dorado en x 1100; el blanco en 2440 (50 px a la derecha de la marca: en 2385
+  tapaba el cartel LAP CLAP del alambrado).
+- **Tractor** (`trator.png`: 2 cuadros, su PROPIA paleta -los indices 6-11 son
+  sus amarillos-): `snow_trator_l` / `_r`, dos mitades de 128x112 (rescomp no
+  admite 32 tiles de ancho), alineadas por la rueda de adelante, en **PAL3**
+  (libre: en el nivel solo hay morados, PAL2). Cortadas con `TILE MEDIUM`:
+  175 + 190 = 365 tiles, 31 sprites de VDP.
+  - Es una OLEADA propia (`SP_TRACTOR`, actor de `STAGE_SPECIAL`): con la
+    camara clavada (lockX 850 y 2140) sale solo sin soldiers vivos, cruza de
+    derecha a izquierda a 3 px/cuadro (2 cuadros, 6 c/u) por el carril y 184
+    y la camara se suelta cuando sale. La oleada siguiente no puede arrancar
+    mientras la camara este clavada: nunca se cruza con soldiers.
+  - Golpe: pies a 14 px del carril y dentro de x 10..250 de la celda ->
+    `playerHitBarsKnockdown` de **4** barras, una vez por pasada.
+  - Mientras pasa se SACAN los copos (28 sprites de VDP) y vuelven al salir.
+  - El primer cartel ONE WAY se corrio a x 1200 (fuera de la pantalla del
+    tractor 1: sus 33 tiles le sacaban el lugar).
+  - Oleadas: 2 morados (450), TRACTOR (1000), 3 (1420), 4 (1880), TRACTOR
+    (2290), 5 (2700), 6 (3060).
+- **Cache de las bandas** (`StageBands.slots`, stage_level.c): como el de
+  stage_bg, por referencias; un tile se sube (DMA_QUEUE) con la primera
+  columna que lo usa y se suelta con la ultima. Peor caso 255 (+8) contra 333
+  enteras: **78 tiles mas para sprites**. `slots` 0 = enteras (como antes).
+- **VRAM**: fondo 496 + 263 = 759. Sprites ~637: con 1 jugador quedan ~415
+  despues de la tortuga y el HUD -> el tractor (365) entra. Con 2 jugadores
+  quedan ~195: NO entra y stage_level lo saltea a los 2,5 s (vuelven los
+  copos, la camara sigue). Para 2 jugadores haria falta un tractor mas chico
+  (~180 px de ancho) o menos fondo.
+- (22/10, mas tarde) Correcciones del tractor y el cartel:
+  - **La camara no se clavaba**: stage_level cuenta los vivos al principio del
+    cuadro; el tractor arranca en la oleada de ese mismo cuadro, asi que con
+    'alive' en 0 la oleada se daba por limpia y `camLockX` volvia a -1 en el
+    acto (y la oleada siguiente podia arrancar con el tractor en pantalla). Al
+    soltar la camara ahora se vuelve a preguntar `specialAlive()` (arregla
+    tambien a los actores de la autopista).
+  - **Asomaba un instante por la izquierda**: la X de los sprites de la VDP es
+    de 9 bits y la mitad derecha recien creada (x de pantalla ~456) daba la
+    vuelta. Visibilidad a mano por mitad: solo dentro de la pantalla y desde
+    el 2.o cuadro.
+  - **Sonido**: el loop del ascensor del Technodrome (`elevator_tecnodrome_sfx`,
+    CH2, prioridad 6, como en el 6-1) mientras pasa; se relanza si una voz lo
+    corta y se corta al salir.
+  - **Cartel ONE WAY**: uno solo, al principio y mas abajo (x 210, base 200).
+
+### Caminata de las tortugas: el cuerpo "tironeaba" (22/10)
+
+Feedback de los testers: la caminata se veia rara, con la fluidez "rota".
+Medido sobre las hojas (`*_new_13x13.png`): el centro de la PIEL (sin el arma)
+oscila 3,6-7,3 px a lo largo del ciclo en el dibujo, pero con
+`playerFrameDXTab` aplicado oscilaba 10-11,4 px. Causa: el generador
+(`gen_players_new.py`, `frame_offsets`) anclaba CADA cuadro al centro del
+rectangulo de la SOMBRA visible, y en la caminata los pies tapan sus extremos
+(el ancho visible va de 17 a 28 px): el ancla saltaba 4-6 px entre poses.
+
+- `WALK_FRONT` y `WALK_BACK`: un solo dx por fila, el que deja la piel donde
+  esta en el idle de la misma tortuga (sin salto al arrancar / frenar). Queda
+  solo el vaiven natural del dibujo. Valores: Leo 2 / -1, Mike -2 / -5,
+  Don -7 / -4, Raph -5 / -8.
+- Corregido en `src/player_offsets.c` (calculado con el mismo criterio sobre
+  las hojas actuales; la tabla vieja quedo en `Claude outputs/_tmp/`) y en
+  el generador (`WALK_SLOTS`), para que no vuelva al regenerar.
+- Solo visual: hurtbox y colisiones usan la X del jugador, no el sprite.
+- Tractor del 3-1: carril de 184 a 200 (dos tiles mas abajo).
+
+### Patadas voladoras: la pose final llega antes (22/10)
+
+Las dos patadas en el aire de la hoja nueva (`ANIM_JUMP_KICK` y
+`ANIM_JUMP_KICK_DIR`, 3 poses en las cuatro tortugas) corrian solas con el
+tiempo de la hoja (`FAST 10` en chars.res: 10 cuadros por pose): la pose
+intermedia se quedaba mucho y la patada estirada (la ultima, la de mas alcance:
+10 / 26 / 33 px) aparecia recien al cuadro 20. Ahora van A MANO
+(`PLAYER_AIRKICK_F0_TICKS` 4, `PLAYER_AIRKICK_F1_TICKS` 3): la pose final
+desde el cuadro 7 hasta aterrizar. La patada sigue pegando todo el vuelo
+(`isPlayerAttackActive`), con el alcance de la pose que se ve.
+
+### Pose quieta: la animacion de espera solo despues de un rato (22/10)
+
+En las hojas nuevas la fila `IDLE` ya ES la animacion de espera (Leo 6 poses,
+Mike 4, Don 5, Raph 3) e `IDLE2` es igual cuadro por cuadro: en loop, la
+tortuga la hacia todo el tiempo. Ahora (STATE_IDLE, `playerHasNewSheet`)
+queda CLAVADA en la pose 0 (auto-animacion apagada); tras
+`PLAYER_IDLE_ANIM_DELAY` (300 cuadros, ~5 s) quieta reproduce `IDLE2` una vez
+y vuelve a la pose fija, y asi cada 5 s. Las hojas viejas, como antes.
+
+### El menu de jugadores salia sin el logo despues de terminar el juego (22/10)
+
+Probado en hardware: despues de pasar el juego (epilogo, creditos, GAME OVER,
+iniciales, tabla, y de nuevo SEGA... VRAM_CLEAR) la seleccion de cantidad de
+jugadores aparecia SIN el logo. El logo es `title_menu_bg` (menus.res), la
+UNICA imagen que seguia COMPRIMIDA (BEST): `VDP_loadTileSet` pide al heap un
+buffer de 373 tiles (~12 KB) para descomprimir; al encender esta entero, pero
+despues de una partida completa el heap queda fragmentado, no hay un bloque
+tan grande y la carga falla SIN AVISAR (el mapa se dibuja con tiles vacios).
+Es el mismo problema que ya habia tenido `char_select_bg` (10/10). Los
+cambios del 22/10 (cache de bandas, copos, tractor: ~2,5 KB de RAM estatica)
+achicaron el heap y lo dejaron a la vista.
+
+- `title_menu_bg` pasa a NONE (se copia directo de la ROM). Era la ultima
+  IMAGE comprimida del juego. Sirve tambien para OPCIONES (mismo fondo).
+- REGLA: las IMAGE grandes van sin comprimir; un BEST/APLIB/FAST necesita un
+  bloque libre del tamano de todos sus tiles en el heap.
+
+### Martillazo con temblor y muerte del naranja en el del fusil (22/10)
+
+- **Martillo**: cuando el martillo pega contra el piso (arranca el 4to frame
+  del SWING, `timer == HAMMER_HIT_END`) VIBRA EL SPRITE del soldier
+  `HAMMER_SHAKE_FRAMES` (10) cuadros: `e->shake`, el mismo temblor del golpe
+  recibido (`enemyShakeX`, solo visual). (Primero lo hice con temblor de
+  pantalla, `stageShake`: no era eso.)
+- **Fusil**: muere con la muerte del naranja de los shurikens (vuela, cae, se
+  prende y EXPLOTA) en vez de la caida de 3 frames y el parpadeo.
+  `tools/gun_orange_death.py` (sin scipy; lo llama tambien
+  `gen_foot_weapons.py` al final) copia la fila 6 de
+  `Foot_Soldier_Orange_new.png` a la fila 6 de `foot_gun_gen.png` (misma
+  paleta, sin remapeo), frames 0,1,2,3,3 (la explosion doble: 6 ticks por
+  frame aca, 8 en el naranja). El cuerpo tirado baja 7 px debajo de los pies y
+  no entra en la celda de 72: va `GUN_DEATH_DROP` (8) px mas arriba y
+  `enemyDeathPose` baja el sprite esos px al morir (footOffset; lo resetea el
+  spawn). `GUN_EXPLODE_TIME` 30, sin parpadeo (lo termina la explosion).
+  Backup de la hoja anterior: `Claude outputs/_tmp/foot_gun_gen.png.antes`.
+
+### Granitor y Traag: sonido de golpe y explosiones de la muerte de Traag (22/10)
+
+- **Sonido al pegarles**: Granitor (fabrica) y Traag (Technodrome) suenan
+  como los robots del latigo (Roadkill Rodney) al recibir un golpe:
+  `mouser_hit_sfx` en lugar de `hit_foot_sfx`.
+- **Muerte de Traag con explosiones** como Granitor: `TRAAG_DBOOMS` (5) en
+  cadena sobre el cuerpo, una cada `TRAAG_DBOOM_GAP` (20) cuadros, centradas
+  `TRAAG_DBOOM_DZ` (64) px sobre los pies con los mismos corrimientos que las
+  de Granitor. Usan las explosiones del misil de Traag (`baxter_boom`, PAL2,
+  los 2 lugares de `booms[]`, campo nuevo `dz`) sin dano (`hitMask` 0xFF).
+  Al morir se van los misiles que quedaban en el aire. La cadena dura
+  ~120 cuadros, antes de que desaparezca el montoncito (164). Sin temblor de
+  pantalla: el 8-1 no es stage_level.
+
+### Modo atracto: perfiles -> tabla de puntajes -> menu (22/10)
+
+Si se deja quieta la seleccion de jugadores, despues del perfil de una
+tortuga (si termino solo, sin tocar nada) ahora sigue la tabla "BEST 10
+PLAYERS" y recien despues vuelve al menu. `hiscoreBoardAttract` (hiscore.h)
+lo marca scene_profiles.c; en ese modo la tabla vuelve a SCENE_PLAYER_SELECT
+(no a SEGA) y la corta cualquier boton de los dos joysticks (espera a que
+suelten). Cortando el perfil con un boton se vuelve directo al menu, como
+antes. Despues de una partida la tabla sigue igual (START, a SEGA).
+
+### Autopista: motos sin piloto y barricada del final; cinematica del choque (23/10)
+
+Arte nuevo del artista (res/images/lvl_5_freeway y lvl_6_skate).
+
+- **Motos** (`fw_moto_alone`): un golpe al de la moto ya no la hace
+  explotar. El foot soldier muere con la muerte del morado (sale volando
+  hacia atras, cae y explota: `foot_soldier` anim `ENEMY_ANIM_EXPLODE`, PAL2,
+  48 cuadros) y la moto sigue SOLA hasta salir de la pantalla (sola sigue
+  atropellando). La moto sola tiene tiles propios; si no hay VRAM para ella,
+  desaparece.
+- **Barricada del final**: dos vallas con pinchos (`fw_valla`, de
+  vallas.png pasada a la paleta de la ruta por `tools/gen_freeway_end.py`:
+  PAL0, porque PAL3 la usan los blancos que estan en pantalla en ese momento)
+  y detras dos pilas de gomas (`fw_tire_pile`, pile_tire.png tal cual: PAL2).
+  Aparecen cuando la camara se acerca al final. Desde `END_WALL_X` (1976) la
+  franja caminable es PARED (`lvl51WalkTop`, nuevo): nadie pasa al otro lado.
+  Por eso la oleada N (los blancos) y los morados de la O entran todos por la
+  izquierda, `bossFeetX` baja a 1896 y la O se dispara en 1940.
+- **Los de la goma** (oleada O) salen de atras de las pilas: arrancan
+  escondidos detras de una, se llevan una goma (la pila pasa de tres a dos) y
+  caminan hacia la tortuga. Si tiran desde atras de las vallas, la goma pasa
+  por arriba. Despues de tirar, si quedaron detras de la pared, primero salen
+  caminando y recien ahi pasan a ser morados comunes.
+- **Cinematica del choque** (`SCENE_CUT_VAN`, despues del nivel de las
+  patinetas): la imagen `cuscene_accident.png` (`cut_accident`, cutscenes.res
+  nuevo, sin comprimir) con fundido, 4 segundos (START la adelanta) y sigue el
+  titulo de la SCENE 5. `src/cut_scenes.c` nuevo; sale de la lista de
+  pantallas provisorias.
+- Limpieza: `res/_tmp_trac.res/.h` (un .res de prueba del tractor que habia
+  quedado en res/ y se compilaba en la ROM) pasa a `Claude outputs/_tmp/`.
+
+### Patinetas: helicopteros (23/10)
+
+- Golpe a cualquier helicoptero: suena `mouser_hit_sfx` (el de los robots
+  del latigo) en lugar de `boss_hit`.
+- Los VIOLETAS (bombarderos) ya no revolotean alrededor de la tortuga:
+  cruzan la pantalla de derecha a izquierda a `COP_BOMBER_Q` (1,25 px/f,
+  ~7 s), en Y siguen el carril de la tortuga, nunca vuelven a la derecha y al
+  salir por la izquierda (`COP_BOMBER_OUT_X`) se sueltan solos: no hace falta
+  matarlos (se puede igual, saltando). Bombas mas seguidas: una cada 40-70
+  cuadros (antes 120-180), la primera apenas entran en pantalla. Los rosas,
+  como estaban.
+
+### Krang: "I'm invincible!" al empezar la pelea, con globo (23/10)
+
+- Cuando Krang cae a la sala y toca el piso dice "I'm invincible!"
+  (`krang_speech_vo`, la misma voz de la cabeza al escaparse): level9_1 la
+  arranca con `bossVoStart` (primero la voz entera, despues
+  `music_vs_krang`; antes el tema arrancaba al aparecer). `krangJustLanded()`
+  avisa el cuadro del aterrizaje.
+- GLOBO `krang_inv_bubble` (el 16 de globos_arcade.png, sumado a
+  `tools/gen_globos.py` como im_invincible_baloon.png; PAL1, 64x32) mientras
+  suena la voz (`SAY_T` 116 cuadros): las dos veces, arriba del pecho del
+  androide (`KRANG_MOUTH_DY`) al caer y arriba de la cabeza cuando se escapa.
+  Nunca se mete en el HUD (`SAY_TOP_MIN`).
+
+### Baxter: sonido propio al golpearlo (23/10)
+
+`baxter_hit.wav` (del artista, ya MONO 8-bit 11025 Hz) suena en cada golpe a
+Baxter (`baxterPlayerHits`, antes `hit_turtles`): `baxter_hit_sfx` en
+audio.res, CH3 prioridad 15. Llego bajo (pico 58%): puntas recortadas y
+normalizado a pico 96,9% (rms 14,7%); el original queda como
+`baxter_hit_orig.wav`. Los Mousers siguen con `mouser_hit_sfx`.
+
+### Mousers: el golpe de los robots del latigo tambien al sacarselos de encima (23/10)
+
+El golpe comun a un Mouser ya sonaba con `mouser_hit_sfx` (el mismo de los
+robots del latigo y los helicopteros). Faltaba cuando la tortuga se saca de
+encima al que la tiene mordida (mash): salia despedido sin sonido. Ahora
+suena el mismo golpe.
+
+### Rama `mapper`: preparacion para el bank switch SSF (23/10)
+
+Para poder pasar de 4 MB (ver el informe de espacio). Con
+`ENABLE_BANK_SWITCH`, SGDK usa 0x300000-0x3FFFFF como ventanas para los datos
+FAR: lo que se lee directo de la ROM tiene que quedar en los primeros 3 MB.
+
+- `.res` NEAR (directiva `NEAR`): audio (el Z80 lee la musica y los samples
+  mientras suenan), los niveles (fondos streameados, tiles por cuadro, mapas
+  leidos celda por celda), props_2_1, intro_tmnt (la intro lee sus mapas) y
+  roof_april (el humo). FAR: chars, enemies, final_bosses, granitor, traag,
+  baxter, profiles, intro, menus, credits, cutscenes, idle_missile y el nuevo
+  `roof_april_far.res` (los fondos y sprites de la cinematica, que carga
+  SGDK; el humo queda en roof_april.res).
+- Sprites comprimidos (`NONE` -> `FAST`) en todos los `.res` (en los FAR es
+  obligatorio: un sprite sin comprimir se sube con DMA en cola y para el
+  VBlank la ventana puede apuntar a otro banco). Quedan sin comprimir los que
+  el codigo sube a mano: factory_capsule, taladro_capsula, sparks,
+  spark_ascensor, fw_moto, sk_cop_body, sk_cop_rotor, snow_flake_spr.
+- `C:\SGDK\inc\config.h`: `ENABLE_BANK_SWITCH` con `#ifndef` (sin el flag
+  queda en 0 como siempre). `tools/mapper/build_sgdk_lib_ssf.bat` arma la
+  libreria con mapper en `C:\SGDK\lib_ssf` (la normal no se toca) y
+  `tools/mapper/build_rom_ssf.bat` compila la ROM con
+  `-DENABLE_BANK_SWITCH=1` y corre `tools/mapper/check_mapper.py`, que revisa
+  que lo NEAR entre en 3 MB. Detalle y reglas: `tools/mapper/README.md`.
+- Estimado: ROM ~3,7 MB (los sprites comprimidos ahorran ~210 KB), NEAR
+  ~2,87 MB (margen ~200 KB para lo nuevo que tenga que ser NEAR).
+
+### Hiscore: iniciales de todos a la vez, cabecera de la SRAM, tabla mas alta (23/10)
+
+- **Una sola pantalla de iniciales** para todos los que entran en el top 10
+  (antes, una por jugador). Cada TORTUGA tiene un lugar fijo de 10 columnas
+  (Leo, Mike, Don, Raph): retrato a color, marco con "nUP", puntaje, puesto y
+  sus 3 letras; las que no cargan, en negro. Cada uno con su joystick; se
+  termina cuando terminan todos o a los 30 s. Los puestos se reservan antes,
+  del mejor puntaje al peor (`hsEntryAll`, `hsInputStep`).
+- **No se guardaban los puntajes**: la cabecera (`src/boot/rom_head.c`)
+  decia que la ROM terminaba en 0x0FFFFF (1 MB, el valor del ejemplo de
+  SGDK) siendo de 4 MB, y la SRAM de bytes impares arrancaba en 0x200000.
+  Ahora ROM hasta 0x3FFFFF y SRAM 0x200001-0x20FFFF (norma de Sega para 0xF820).
+  Ademas `hsSramIO` relee lo que escribe y reintenta (KLog si la SRAM no
+  responde). En la Mega EverDrive la SRAM se pasa a la SD al volver al menu
+  (reset), no al apagar.
+- **Tabla de fabrica** de 290 a 20 (de a 30; antes 100 a 10). `HS_VERSION`
+  pasa a 2: una SRAM con la tabla vieja se vuelve a formatear.
+
+### Technodrome: las columnas del laser se mueven en profundidad (23/10)
+
+Antes la cabeza de cada columna subia y bajaba en su lugar (parecia que
+saltaba). Ahora, como en el arcade, la columna entera se desplaza en
+PROFUNDIDAD (lane 140..240 de la franja de arriba, ida y vuelta) con la
+cabeza fija a 8-10 px del piso: el laser va a la altura del pecho y se
+esquiva saltando.
+- 3 columnas en vez de 4 (9 sprites menos), a 0,375 / 0,625 / 0,875 px por
+  cuadro, arrancando en lanes distintas. La de la izquierda (x 560) mira y
+  dispara a la DERECHA (cabeza espejada); las otras dos (614, 668) a la
+  IZQUIERDA.
+- `ThPillarDef` suma `laneMin`, `laneMax` y `dir` (al final). Con laneMin =
+  laneMax la columna se comporta como antes: las 2 de la fabrica (level7_1)
+  siguen subiendo y bajando la cabeza, mirando a la izquierda.
+- Golpes, sombra, profundidad de dibujo y laser usan la lane ACTUAL.
+
+### Technodrome: 3 morados salen por el hueco de la puerta (23/10)
+
+Oleada nueva arriba, entre la 2da y la 3ra: con los pies del lider en 760
+la camara se traba en 600 y por el hueco negro de la pared (x 768-799, y
+48-110 del mapa; la puerta queda en x 168-199 de pantalla) salen 3 foot
+soldiers MORADOS, de a uno cada 45 cuadros (`L8_DOOR_GAP`). Aparecen en la
+puerta con los pies en el borde de arriba de la franja y salen caminando con
+los 2 ultimos cuadros de `ENEMY_ANIM_BREAK_DOOR` (los de los ascensores del
+1-1, `initEnemyElevatorSpawn`); despues pelean como siempre. Nuevo
+`side = L8_SIDE_DOOR` en `topWaves` y `spawnDoorEnemy` en level8_1.c.
+
+### Central Park: alcantarillas en los circulos de hielo y el tacho de basura (23/10)
+
+Arte nuevo: "tampa bueiro_lixeira.png" (tacho, boca abierta y tapa), recortado
+por `tools/gen_snow_props.py` en snow_trash (48x56), snow_hole (40x24) y
+snow_lid (32x24), en la paleta del nivel (PAL0).
+
+- **Alcantarillas** en los 4 circulos de hielo del primer tramo (centros
+  medidos sobre "itens separados.png": 54,182 / 147,165 / 314,176 / 423,166).
+  Como las bocas de tormenta del 2-1: antes, la tapa cerrada; cuando los pies
+  del que va adelante pasan trigX (200/260/330/380) sale un morado con la tapa
+  (anim 17, `initEnemyManholeSpawn`) y la tira; las 2 de mas atras atacan por
+  la espalda. Queda la boca abierta y la tortuga que la pisa caminando se cae
+  (`playerManholeFall`, 3 barras, globo "Duuuh, who put the light out" y su
+  voz). Las tapas en vuelo se devuelven de un golpe y barren soldiers, igual
+  que en el 2-1. Tapa y boca con tiles fijos en los extraTiles (+26).
+- stage_level: `stageSpawnManhole(x, y, dir)` (respeta el tope de vivos y la
+  VRAM; si no se puede, se reintenta) y el bucle de jugadores corre
+  `playerManholeStep` en lugar de `updatePlayer` mientras una tortuga esta en
+  el pozo.
+- **Tacho de basura** en x 790 (a la derecha del primer banco): un golpe lo
+  hace salir volando en X a 6 px/f, como los conos del garage, y le saca 2 de
+  vida a cada soldier que cruza; al salir de pantalla no vuelve.
+
+## 23/10 — Central Park: jefe TORA, lluvia de esferas de hielo y el DISCO
+- tools/gen_snow_boss.py: snow_tora (104x104: camina 4 / espera-lanza 2 / golpe 2 / golpeado 1 / muere 3), snow_iceball (80x72: esfera + 2 de rotura), snow_iceshadow, snow_disco (3 cuadros), snow_disco_sh. Todo con una paleta (PAL3).
+- src/tora.c/.h (nuevo): persigue y pega cuerpo a cuerpo (1 barra, derriba); cada 200-290 f corre (4 px/f) al extremo de la arena mas lejos de la tortuga, levanta los brazos, le cae la esfera en las manos y la lanza en arco (110-180 px, hacia la lane de la tortuga, con sombra): 2 barras. Super armor corriendo/atrapando/lanzando; anti-trabado (4 golpes seguidos -> se escapa a lanzar). Sonido de golpe = mouser_hit_sfx. HP 34 (diffBossHp). Muerte: 3 poses + parpadeo. +5 puntos.
+- Esferas (toraIce*): la lluvia muestra la sombra 44 f (parpadea) y despues cae; aplasta con 2 barras (3 en ARCADE). Se rompen con window_broken_sfx y un temblor corto.
+- level_snow.c: lluvia en dos tramos (camara en 1480 y 2540; 8 esferas, de a 2), nunca junto con el tractor (los dos usan PAL3). Disco flotando en x LVLSNOW_W-104 con vaiven. Jefe con music_boss; bossFeetX W-96 -> W-200 (entra por la derecha). En la pelea, copos SNOW_N_FEW.
+
+### Simbolos raros en las vidas de OPCIONES = ROM de mas de 4 MB (23/10)
+- out/rom.bin media 4.325.376 bytes: con el jefe Tora la ROM paso los 4 MB. `_stext` (donde quedan en la ROM los valores iniciales de las variables, .data) estaba en 0x4010E0, FUERA de los 4 MB direccionables sin mapper: al arrancar se copiaba basura a las variables inicializadas (vidasIniciales = PLAYER_START_LIVES, etc.) y OPCIONES mostraba simbolos en lugar del numero.
+- Arreglo en main: sprites de jefes (una sola instancia, cuadros chicos: 53-95 tiles, entran en el buffer de 8 KB del DMA) NONE -> FAST: granitor_boss, granitor_boom, traag_boss, baxter_boss, baxter_boom. Ahorro ~67 KB (60->33, 34->23, 53->24 KB).
+- REGLA: despues de compilar, `_stext` en out/symbol.txt tiene que ser < 0x400000 (sin mapper).
+- Tora no caminaba: la hoja tiene tiempo 0 en rescomp (sin animacion automatica). La caminata va a mano (toraWalk: 9 frames por cuadro, 4 corriendo).
+
+### Rama mapper al dia (23/10)
+- main: commit bf0d6be (Tora, Central Park, hiscore, Technodrome, sprites de jefes FAST).
+- mapper: merge de main (4c58e75). Conflictos de granitor/traag/baxter_res resueltos con la version de mapper (todo FAST). Los sprites de Tora, esferas y disco pasan a res/level_snow_far.res (FAR). Cabecera: fin de ROM 0x7FFFFF con bank switch. Desde ahora se trabaja en mapper.
+
+### HUD roto con la lluvia de hielo (23/10)
+- Probado en Genesis Plus GX (core libretro, en la nube): la esfera que cae del cielo se dibujaba sobre las filas del HUD. El HUD tiene sprites (los recuadros 1UP/2UP) y con los 6 de la esfera en esas lineas se pasa el limite de sprites por linea.
+- tora.c: ninguna esfera se muestra con su borde de arriba en y < 32 (TORA_HUD_BOTTOM); arco del lanzamiento 40 -> 10; Tora atrapa la esfera en la lane 194 (TORA_CATCH_LANE) para que quede debajo del HUD.
+- OPCIONES con simbolos: no se reproduce en GPGX con la ROM del mapper (vidas = 3 al arrancar, despues del modo demo y despues de una partida entera con GAME OVER). Falta saber emulador y pasos.
+- (23/10) Sombra de las esferas (snow_iceshadow): elipse con degrade de 3 grises (indices 2-3-4) y borde tramado, generada en gen_snow_boss.py (soft_shadow).
+- (23/10) Disco: remapeado a pal_snow (PAL0) en gen_snow_boss.py; ya no parpadea con el flash de vida baja de Tora (PAL3). Su sombra: soft_shadow con los grises 3/4/5 de pal_snow.
+
+### Central Park: final con la patada al disco (23/10)
+- Con Tora fuera (y sin esferas en el aire), endUpdate (level_snow.c): espera hasta 90 f a que todas las tortugas esten de pie; la mas cercana al disco camina a 78 px del disco (lane DISCO_LANE+6, del lado donde esta), salta 40 f / 52 px con las poses de la patada voladora (playerCutsceneKickStart/Step, player.c) y a los 22 f arrancan 9 explosiones (7 chicas rat_boom, 2 grandes baxter_boom; PAL3 = paleta de Baxter). El disco desaparece a los 20 f; 110 f de explosiones + 50 quieto y termina el nivel (scene clear).
+- stage_level: stageScriptMask (bit por jugador): no llama a updatePlayer ni corre el misil de quieto. Se pone en 0 al entrar y al salir del nivel.
+- Las explosiones grandes nunca en las filas del HUD.
+
+### Tora: voz y globo al entrar (24/10)
+- res/audio/tora.wav (MONO 8-bit 8000 Hz, 1,32 s, rms 10,3%) -> 11025 Hz, puntas recortadas, ganancia x2,09 a rms 22% con rodilla tanh: 1,144 s. Original: tora_orig.wav. WAV tora_vo en audio.res.
+- gen_globos.py: COMPUESTOS, globos que el arcade no tiene. Plantilla = un globo de la hoja sin su texto; letras recortadas de otros globos (GLYPHS: x0, top, x1; 9 filas). tora_ice_baloon.png 96x32: "Time to put you" / "on ice!". SPRITE tora_ice_bubble en level_snow_far.res.
+- tora.c: estado TORA_TAUNT al terminar de entrar (quieto, sin recibir dano, globo PAL1 sobre la cabeza) mientras bossVoActive(); level_snow arranca la voz con bossVoStart(tora_vo, ..., music_boss) al ver toraJustArrived. bossMusicByVo = TRUE.
+- (24/10) Final de Central Park: el disco volvia a aparecer (discoUpdate lo recreaba); ahora disco.gone. Flash a blanco de las 4 paletas (8 f) con la primera explosion; el disco se quita durante el flash.
+- (24/10) Central Park: ultima oleada 6 -> 4; TORA_HP 34 -> 56. Golpe a Bebop (level2_1, level4_1) y a Tora: boss_hit (Rocksteady ya lo usaba).
+- (24/10) Tora: grito boss_scream_rocksteady_vo al morir (CH2). boss_hit.wav: pico 21,9%/rms 5,5% -> ganancia x4,58, rms 25% (rodilla tanh); original boss_hit_orig.wav.
+- (24/10) Central Park: alcantarillas 4 -> 2 (sin x 54 y 147). Lluvia = oleada SP_RAIN {1640,1480} y {2480,2330}: camara clavada hasta que no queda ninguna esfera (specialAlive). Patada final: peak 52 -> 66, 44 f, pose de patada desde el 45% del arco (player.c), impacto f 26.
+
+## 25/10 - Garage: la salida ahora es la capsula del taladro (mapper)
+- Pedido: "arma la secuencia de salida en el nivel del Garage (reemplaza la que esta ahi)", con 17 capturas del arcade de la capsula saliendo del piso.
+- tools/gen_drill_capsule.py (+ tools/drill_capsule_src/f00..f16.png): registra las capturas (la camara tiembla +-2 px), saca el fondo restando un piso limpio, mide lo que sube la capsula entre cuadros (anillo / ojo de buey) y completa lo que tapa el HUD con filas de cuadros vecinos. Salida res/images/lvl_4_garage/garage_capsule.png: 17 cuadros de 104x184 en una fila, 8 grises de MD (requiere scipy).
+- res/level4_1_far.res (FAR, FAST): garage_capsule (13x23 tiles) y cork_bubble (el globo de la hoja del arcade, agregado a GLOBOS de gen_globos.py).
+- level4_1.c: capsuleUpdate41 reemplaza el cierre "April saludando 90 frames". Tras caer los jefes y saludar April: 40 f de respiro, drill_sfx, la pantalla tiembla (stageShake) mientras corre el sprite (9 f por cuadro, 153 f), globo de la tortuga lider ~80 f, y queda entera 70 f antes de cerrar. Sin VRAM para el sprite: se cierra sin capsula (a los 120 f). PAL2 lleva sus grises (los jefes ya no estan).
+- Ajustes: CAP_WORLD_CX/CAP_LANE (donde sale), CAP_FRAME_TICKS (velocidad), CAP_BUB_T, CAP_HOLD_T. Sin probar en juego.
+
+## 25/10 - Desmutacion de las tortugas (rayo de Shredder)
+- `res/sprites/turtle_demutant.png` (6 cuadros 42x64) agregado como fila 27
+  (`ANIM_DEMUTANT`) a las 4 hojas de tortugas con `tools/add_demutant_row.py`.
+  OJO: `gen_players_new.py` regenera las hojas SIN la fila: correr despues
+  `tools/add_demutant_row.py`.
+- Nuevo `STATE_DEMUTANT` (res/player.c): cuadros a mano, `DEMUT_FRAME_TICKS` 8
+  por cuadro, ~1 s en el ultimo y despues `playerEnterKO` (imagen de vida
+  perdida). Intocable mientras dura. `playerDemutantHit` lo dispara desde
+  `beamUpdate` (src/shredder_boss.c). Sin la fila: derribo fatal de antes.
+- Solo verificada la sintaxis con gcc. Falta probar en emulador.
+
+## 25/10 - Hitbox del rayo de Shredder
+- Pegaba solo en la lane de Shredder (+-3 px); el rayo son 3 rayitos en
+  abanico (+-72 px a 268 px de la punta) y una tortuga cruzada por ellos no
+  sentia nada. `beamCrosses` (src/shredder_boss.c): pega si la lane coincide
+  O si algun rayito cruza el cuerpo. Tunables: BEAM_CORE_UP/BODY_H/BODY_TOL.
+  Largo por cuadro verificado contra los PNG (ok). Solo sintaxis, sin probar.
+
+## 25/10 - Tubo de spray congelante (Technodrome) + congelacion de las tortugas
+**Paletas (el problema):** el Technodrome ya usa las 4 (PAL0 mapa, PAL1
+tortugas, PAL2 morados, PAL3 blancos/columnas). Solucion sin paleta nueva:
+- El TUBO viene de la hoja del arcade "Robot Enemies", que tiene la MISMA
+  paleta que el foot soldier blanco -> va en PAL3 tal cual (sin remapear).
+- El HIELO (`turtle_frosen.png`, paleta azul propia) se REMAPEA a los colores
+  de PAL1 que sirven (azul 9, azul violaceo 11, grises 4/10, blanco 13) y se
+  agrega como filas de las 4 hojas de tortugas (ANIM_FROZEN 28 = 4 cuadros,
+  ANIM_FROZEN_BREAK 29 = 2 cuadros): no necesita paleta ni VRAM extra.
+  Queda mas plano que el original (solo ~5 colores). `tools/add_frozen_rows.py`
+  (despues de gen_players_new.py y add_demutant_row.py, en ese orden).
+**Tubo** (src/techno_tubes.c/.h, res/level8_1_far.res FAR, arte con
+tools/gen_techno_tube.py): disco -> se abre -> sube (40 cuadros), apunta 24,
+chorro de 80 cuadros, pausa 36, otro chorro, se hunde. Hasta 2 a la vez, uno
+cada ~150-240 cuadros mientras la tortuga lider este entre x 1040 y 1390
+(el piso de los triangulos), 70-140 px al frente de una tortuga al azar, en su
+lane +-34, nunca a menos de 44 px de una tortuga. El spray llega a 58 px y
++-10 de lane (saltando se esquiva). 3 golpes lo destruyen (+1 punto).
+**Congelacion:** `playerFreezeHit` (res/player.c): -2 barras, STATE_FROZEN:
+4 cuadros de hielo x 2 vueltas (FREEZE_TICK 9), se rompe (2 cuadros, 8 c/u) y
+vuelve al idle con invulnerabilidad; sin barras: KO directo. Sin las filas en
+la hoja: golpe liviano de siempre.
+Sin probar en emulador; se verifico rescomp (chars y level8_1_far) y sintaxis
+con gcc. Ajustes: TT_* en techno_tubes.c y FREEZE_* en player.h.
+
+### 26/10 - Tubos: ajustes (Gustavo)
+- **Paleta propia para el hielo:** se sacaron las oleadas de x 1080 y x 1300 del
+  Technodrome (zona de los tubos, x 1040-1390): sin soldiers PAL2 queda libre.
+  El hielo vuelve a su arte original (indices sin remapear en las filas 28-29,
+  `tools/add_frozen_rows.py` reescrito) y al congelarse la tortuga pasa a PAL2
+  con `pal_frozen` (`playerSetFreezePalette`, res/level8_1.res); al romperse
+  vuelve a PAL1 y PAL2 recupera la de los soldiers. La oleada siguiente (x 1460)
+  espera a que no quede tubo ni tortuga congelada (`ttBusy`).
+- **Tubos:** tiran a izquierda Y derecha (el sprite se espeja, direccion al
+  azar), salen en cualquier lugar visible de la zona (tapan el paso), hasta 3
+  a la vez cada ~70-130 cuadros, suben mas rapido (28 cuadros), apuntan 16 y
+  pausan 24. Se destruyen de UN golpe. Solo salen con 0 soldiers vivos.
+
+### 26/10 - Columnas con laser: las 2 primeras disparan a la IZQUIERDA y la tercera a la DERECHA; velocidades Q4 11 / 16 / 14 (la 2da, la mas rapida).
+
+### 26/10 - Morado rodeando: saltitos
+Mientras rodea (frames 0/1/2 de la fila de espaldas, un solo cuadro cada uno) el
+sprite sube y baja (MORADO_HOP_PERIOD 12 cuadros, MORADO_HOP_HEIGHT 4 px) solo
+mientras se desplaza. Campos nuevos Enemy.hopT/hopZ; solo visual (no toca
+jumpZ ni los golpes). src/enemy.c / enemy.h.
+
+### 26/10 - 2-1: la chica en skate suma +1 punto a la tortuga que la golpea (street_2_1.c, una sola vez por pasada).
+
+## 26/10 - SLASH, personaje secreto
+**Activacion:** en el menu de titulo, A B A C A B B (el codigo del sound test; sigue
+destrabando BGM20/21) ahora ademas (des)activa el modo Slash: suena el COWABUNGA al
+prenderlo y el golpe al apagarlo. Con el modo prendido y **1 JUGADOR** se salta la
+seleccion de personaje (mismo cierre que el modo de 4) y se juega con Slash. Con 2 o
+4 jugadores, o apagado, todo como siempre. `slashMode` (scenes.c); `playerChar(0)`
+devuelve PLAYER_CHAR_SLASH (4); `p2JoinReset` deja el P2 en DONE: no hay invitacion ni
+se puede enganchar un segundo jugador. Los usos de `& 3` (HUD, cinematicas, creditos)
+lo ven como Leo.
+**Hoja:** `tools/gen_slash_sheet.py` convierte `slash_spritesheet.png` (celdas de
+96x80, 7 filas) a `slash_new_13x13.png`: celdas de 104x104, UNA FILA POR PlayerAnim
+hasta ANIM_MANHOLE (22 filas), asi golpes/KO/volteo/vidas del motor siguen sin cambios;
+lo que no tiene (get up, KO, held...) usa la pose "golpeado". Arte REMAPEADO a la paleta
+de las tortugas (PAL1: la comparten el HUD y los fades, no hay otra linea libre; el
+mapa de colores manual esta en MANUAL). `slash_player` en chars.res.
+**Funcionamiento** (res/player.c, `slashStep`, solo IDLE/WALKING/ATTACKING; el resto de
+los estados es el de las tortugas):
+- B: combo de DOS golpes (ANIM_ATTACK_1 -> ANIM_ATTACK_2, B en cualquier momento del 1ro).
+  Alcance por cuadro en slashReach1/2 (el cuadro 0 de cada uno es la preparacion).
+- C: salto; la bola gira todo el salto y lastima lo que toque (isPlayerAttackActive,
+  alcance SLASH_REACH_JUMP). Contra jefes pega una vez por salto (bossKickGate).
+- A mantenido: se cubre (ANIM_SPECIAL), quieto e intocable (slashGuard en
+  playerCanBeHit/Air).
+- Golpeado: suena `boss_hit` (CH3) en vez del golpe de siempre.
+- `isPlayerKillAttack`: cualquier ataque o el salto de Slash mata a los foot soldiers de
+  un toque (los 5 sitios 'isPlayerSpecialAttack ? ENEMY_HP : 1' contra soldiers).
+Sin probar en emulador: rescomp (chars.res) y gcc -fsyntax-only. Ajustes: slashReach*,
+SLASH_REACH_JUMP, tiempo de animacion (8, chars.res).
+
+### 26/10 - Slash: scenes.c inicializaba al P1 con personajeSeleccionado (2 escenas) y no con playerChar(0): arrancaba Leo. Corregido; revivePlayer (continue) conserva a Slash.
+
+### 26/10 - Slash con su paleta original
+La hoja de Slash ya no se remapea a los colores de las tortugas: lleva SUS colores,
+reordenados por una asignacion optima (Hungarian en tools/gen_slash_sheet.py) para que
+cada uno caiga en el indice de PAL1 de la tortuga al que mas se parece. En slashMode los
+niveles cargan esa paleta en PAL1 (`playerSheetPalette()`, en lugar de
+leo_player.palette->data: stage_level, 2-1, 8-1, 9-1 y los fades de scenes.c), asi el HUD
+y todo lo de PAL1 se acomoda a Slash (la barra roja queda marron, etc). Fuera del modo,
+todo igual. La cinematica del techo (cinematic_fire) sigue con Leo.
+
+### 26/10 - Version del build en el menu de titulo
+abajo a la derecha: "V <git describe> <fecha>". build_rom_ssf.bat genera src/build_info.h (ignorado); sin el, queda "dev".
+
+### 27/10 - FROSTY (muneco de nieve robot) en Central Park
+- Arte: tools/gen_frosty.py recorta res/images/lvl_central_park/frosty-sheet.png en frosty_snow / _break / _bot / _missile / _shadow / _boom (la explosion de Baxter pasada a la paleta de Frosty, indices 12 y 14); medidas en src/frosty_art.h (generado). Entradas en res/level_snow_far.res (FAR). Una sola paleta en PAL3.
+- src/frosty.c/.h: oleada SP_FROSTY en level_snow.c entre el primer tractor y la oleada de 3 morados (trig 1050, lock 1130). 1 jugador: 2 por la derecha; mas de uno: 2 derecha + 1 izquierda. Muneco: salta hacia las tortugas, 2 golpes (retroceso) -> rotura 3 cuadros -> robot: 2 golpes, el 2do lo tira y explota (boom de Baxter). El robot lanza la nariz cada tanto: arco y despues persigue girando (max ~2,5 grados/cuadro), 2 barras, 7 s de vida. Sonido de golpe = baxter_hit_sfx; explosion = foot_soldier_explode. 1 punto al destruir.
+- stage_level: nuevo gancho opcional StageLevel.waveBusy (la oleada siguiente no se dispara mientras devuelva TRUE) - con la camara clavada las tortugas llegaban al trigX de la siguiente.
+- (27/10, tarde) Gustavo achico frosty-sheet.png al 75% (471x172): gen_frosty.py con rects nuevos, celdas mas chicas (snow 56x88, break 80x80, bot 64x88, misil 40x16, sombra 32x16), frosty_art.h con FA_MIS_*/FA_SH_*; constantes de frosty.c escaladas. El misil ya no gira/persigue: avanza siempre a 2,5 px/cuadro hacia la tortuga y dibuja arcos (|seno|, ~80 px de largo) que se achican con la distancia.
+
+### 27/10 - Cutscene de Splinter tras la fabrica (SCENE_CUT_SPLINTER)
+- Fondo = 1587_fundo.png + cuerpo de Splinter (lo que no cambia en los 13 cuadros); sprite solo de la parte que cambia (64x40 en 168,104, 13 cuadros, 22 tiles). tools/gen_cut_splinter.py lo genera y verifica que reproduce cada cuadro exacto. cutscenes.res: cut_splinter_bg / cut_splinter_mouth.
+- Voz: thank_you_my_turtles.wav (8000 Hz mono 8-bit, 1,24 s) como thank_you_vo en audio.res; rescomp la deja en 16640 bytes a 13,3 kHz = 1,25 s (la duracion no cambia). Los *.wav estan en .gitignore: el repo no la lleva.
+- cut_scenes.c: showCutSplinter (fade in, 0,4 s quieto, voz + cuadros 0..12 repartidos en la duracion de la voz, 2 s con la boca cerrada, fade out, START saltea) -> SCENE_DOJO. main.c: ya no es pantalla provisoria.
+
+### 27/10 - Choque de la camioneta: imagen nueva + Leo como sprite
+- cuscene_accident.png reemplazada (581 tiles unicos). LEO_TURTLES.png (lienzo 320x224) se recorta con tools/gen_cut_turtles.py a leo_turtles_spr.png (64x64, paleta propia en PAL1) y va en (80,96). showCutVan lo muestra si alguna tortuga en juego es Leo (playerChar(k)==0); cutImage ahora acepta un sprite opcional y funde las dos paletas juntas. Para las otras tortugas: agregar su PNG a SRC en el script, un SPRITE en cutscenes.res y su condicion.
+
+### 27/10 - Baxter: voice over "Yippee-I-Ay!" + globo
+- yeepi_a_yey.wav (8000 Hz mono 8-bit, 1,2 s) declarado como yippee_vo en audio.res (rescomp: 16128 bytes a 13,3 kHz, misma duracion). Los *.wav estan en .gitignore: el repo no lo lleva.
+- Globo: la captura venia escalada ~3,26x (no se podia usar directa), asi que tools/gen_yippee.py lo redibuja a tamano real (59x29 en lienzo 64x32) con la fuente del arcade y los indices de PAL1 (11/9/8). Sale res/sprites/yippee_baloon.png -> baxter_yippee_bubble ("8 4 FAST 0") en baxter_res.res.
+- level3_1.c: bossStart31 llama bossVoStart(yippee_vo, ..., music_boss) y crea el globo; yipUpdate lo pega encima de la nave (clamp a pantalla, la nave entra por la derecha) y lo suelta cuando termina la voz o Baxter muere. bossMusicByVo = TRUE: el tema del jefe entra despues de la voz.
+- Sin probar en emulador: rescomp (baxter_res y el WAV) y gcc -fsyntax-only de level3_1.c.
+
+### 27/10 (noche) - Frosty: sheet achicado otra vez al 75%
+- frosty-sheet.png ahora 353x129. gen_frosty.py: rects nuevos (componentes conexas del sheet), celdas 40x64 (snow/bot) y 64x64 (break), GB 3, BALL_HALF 19; misil 32x16, sombra 24x16. level_snow_far.res con las medidas nuevas. frosty.c: hop/hover/stand, hitbox, nariz y misil (alturas/hitbox) x0,75; velocidades sin cambio.
+
+### 28/10 - Cutscene tras The Sewer (SCENE_CUT_SHREDDER_APRIL)
+- Reemplaza la pantalla provisoria. showCutShredderApril (cut_scenes.c): fondo 1432_1459_shredder_bg (BG_B, PAL0), April atada como sprite 80x128 en (120,80) (PAL1), Bebop+Rocksteady fijos en BG_A (cuadro 28, PAL2), boca de Rocksteady sprite 64x64 en (222,160) con 2 cuadros (cerrada/abierta) y globo 96x32 en (192,96) (PAL2). April y el primer plano no comparten pixeles, asi que no hace falta prioridad.
+- Los 28 bebop_rocksteady_N solo tienen 4 cuadros distintos (1/2/4 cerrada+globo, 3 abierta+globo, 5 abierta sin globo, 6..28 cerrada sin globo). tools/gen_cut_sewer.py saca cut_april_spr / cut_rock_mouth / cut_rock_bubble; recomponer (april+fg28+boca+globo) da identico pixel a pixel a los cuadros 1, 3, 5 y 28.
+- Secuencia: 0,75 s quieto -> aparece el globo + come_and_get_them (boca abre/cierra cada 6 cuadros, duracion calculada del tamano del WAV a 13,3 kHz) -> 8 cuadros -> shell_brain -> se saca el globo, boca abierta un instante, se cierra, 3 s y fundido -> SCENE_S3_TITLE. START saltea. Voces: come_get_vo y shell_brain_vo en audio.res (los .wav estan en .gitignore).
+- Sin probar en emulador: rescomp de cutscenes.res y de los WAV, gcc -fsyntax-only de cut_scenes.c.
+
+### 28/10 (noche) - Baxter: mas veloz y salida de las tortugas
+- baxter.h: BAXTER_FLY_XQ 384->576 (1,5->2,25 px/f) y BAXTER_FLY_YQ 768->1152 (3->4,5 px/f): lo que tarda entre un punto de la grilla y otro baja un tercio. La entrada y la flotacion no cambian.
+- level3_1.c: bossExit31 (en lugar de terminar apenas Baxter y las ratas desaparecen): espera a que las tortugas se asienten (max 2 s), las guiona (stageScriptMask), caminan hasta quedar con el centro a 24 px (3 tiles) del borde izquierdo de la pantalla (cada una en su carril), y saltan todas juntas (playerExitJumpStart, 80 cuadros, pico PLAYER_EXIT_JUMP_PEAK) hasta 112 px fuera del borde izquierdo y 72 px sobre el tope de la camara. Al salir se ocultan; 0,5 s de pantalla vacia y sigue la escena (la cutscene de Shredder/April). Constantes XT_* arriba de bossInit31.
+- Sin probar en emulador (gcc -fsyntax-only).
+
+### 28/10 (noche) - Soldiers saltan el escalon
+- Fila nueva del artista (4 cuadros, morado) estaba pegada debajo de la grilla de 80 px del sheet (1440..1570): rescomp no la tomaba. Se guardo cruda en res/sprites/foot_soldier_ledge_jump_src.png y tools/gen_foot_ledge_jump.py la acomoda como ULTIMA fila de cada hoja (morado = anim 18; 4 px de arriba y 1 de abajo del cuadro 2 se recortan por la celda de 80). Para los demas tipos se recolorea (traje morado 1,2,3 -> naranja/blanco/amarillo, resto al color mas cercano) y se centra sobre su idle: yellow(9), orange(9), gun(8), white(11), knife(9), hammer(6), spear(7). Provisorio hasta que el artista dibuje la propia. El script corta cada hoja a sus filas originales: se puede correr de nuevo (y hay que correrlo DESPUES de gen_foot_weapons.py).
+- stage_level.c: al cruzar la banda del escalon (3-1 vereda/canal, 7-1 plataforma) un soldier que camina (PATROL/CHASE) y cuyo tipo tiene la fila (enemyLedgeJumpAnim, enemy.c) salta: 3 cuadros parado, 4 inicio, 14 en el aire (arco: +8 px al bajar; al subir medio escalon + 8), 6 aterrizaje. La posicion logica cambia de piso en el acto como antes; lo que se anima es eStepZ y el cuadro. Si deja de caminar (ataque, golpe...) el salto se corta y vuelve a decaer como antes. Sube y baja con la misma animacion.
+- Sin probar en emulador: rescomp de enemies.res (todas las filas nuevas presentes en el indice esperado) y gcc -fsyntax-only de stage_level.c y enemy.c.
+
+## Misil de Frosty: busca la espalda
+- Misil con 5 filas de rotacion (0..90 grados) x 2 cuadros, espejado H/V para los 16 rumbos.
+- Direccion con giro limitado: apunta 26 px detras de la tortuga, por eso rodea con vueltas amplias; las curvas se cierran con el tiempo y cerca del objetivo; sube un poco la velocidad.
+- Si pasa por delante vuela sobre la cabeza. Constantes FR_MIS_* en src/frosty.c.
+
+## 28/10 - misil de Frosty lento + graficos rotos
+- Misil: cosFix16/sinFix16 devuelven FIX16 de 6 bits fraccionarios (+-64), no +-1024; el avance usaba >>10/>>11 y iba 16 veces mas lento. Ahora >>6/>>7.
+- Graficos rotos (globos Fire!/Hang on April, cuadros sueltos de tortugas y foot soldiers): la ROM paso de 4 MB (4239075 bytes usados) y lo que queda despues de 0x400000 (p.ej. roof_baloon en 0x404ce2) sale mal. Se sacaron de audio.res 6 WAV sin uso (55 KB): lost_life_turtles_vo, one_up_sfx, special_attack_sfx, jump_attack_sfx, mike_don_attack_vo, leo_raph_attack_vo. check_mapper.py avisa si pasa de 4 MB.
+
+## 28/10 - WAV a 6650 Hz (halfRate)
+- XGM2 solo acepta 13300 o 6650 Hz. tools/gen_wav_6650.py pasa los 46 WAV de audio.res a mono 6650 Hz con filtro (res/audio/6650/), guarda los de partida en res/audio/originales_pre6650/ (los de res/audio no se tocan) y apunta audio.res ahi con " 6650". Los PCM bajan de ~680 KB a ~356 KB.
+- Todas las llamadas XGM2_playPCMEx pasan halfRate = TRUE (salvo la voz de la intro, que no esta en audio.res). BOSS_VO_RATE, SWR_VO_RATE y LVL21_PCM_RATE = 6650 (duraciones por bytes).
+- Los 6 WAV sin uso se dejan comentados en audio.res.
+
+## 28/10 - cutscenes comprimidas
+- cut_splinter_bg, cut_sewer_bg y cut_sewer_fg pasan de NONE a FAST (LZ4W): tiles 6336->3530, 5376->2622, 8864->4732 y mapas 2240->~380 c/u: ~15 KB menos. cut_accident (18 KB) sigue sin comprimir por la regla del heap.
+
+## 29/10 - fix: no compilaba res/player.c
+- Los 6 WAV que se habian sacado "por sin uso" (jump_attack_sfx, leo_raph_attack_vo, mike_don_attack_vo, special_attack_sfx, lost_life_turtles_vo, one_up_sfx) los usa res/player.c (el chequeo solo miro src/). Vuelven a audio.res (a 6650 Hz) y res/player.c reproduce con halfRate = TRUE.
+
+## 29/10 - cutscene antes del Technodrome (SCENE_CUT_TECHNODROME)
+- showCutTechnodrome (cut_scenes.c): fondo "Technodrome fundo_01" en BG_B (PAL0) + "machine_01" en BG_A (PAL1), musica music_techno_cutscene (una pasada, 9,8 s; setLoopNumber(0) antes del play), si juega Leo: sprite de Leo y a los 2 s el globo "There it is" (PAL2). START saltea; dura 10 s y sigue SCENE_S6_TITLE. Se saco la pantalla provisoria de scenes.c.
+- tools/gen_cut_techno.py: indices de paleta con el mismo color MD unificados + tiles casi iguales (<=4 px, 1 nivel de color) fusionados: 896+469 -> 881+460 tiles. VRAM justa: planos 64x32 (VDP_setPlaneSize), SPR_initEx(64).
+- fundo_02..05 solo cambian la zona derecha (agua/tunel, 224 tiles por cuadro); machine_02..05 y turtles_01..05 no aportan nada nuevo (Leo y globo son estaticos). No se animo el fondo (VRAM).
+- (29/10) Animacion por paleta del fondo del Technodrome: fundo_01..05 solo cambian en el tunel (venas grises) y un brillo leve del agua. Los 4 grupos de pixeles con la misma secuencia de colores (3019 de 5089 px cambiantes, 59%) tienen indice propio en PAL0 (3, 4, 8, 12) y el codigo les cambia el color cada TCH_PAL_STEP_TICKS ticks (cut_techno_pal.h, generado). Tiles 883 + 460.
+
+## 29/10 - paleta temporal del foot purple (idea del artista)
+- tools/gen_temp_palette.py (idempotente, --revert): los 3 morados de la paleta "chamas" (PAL2, indices 1-3) pasan a (72,0,145) / (145,36,218) / (182,109,255) (los de NEW_PALETA_FOOT_SOLDIERS.act) y los 2 violetas de la paleta de las tortugas (PAL1, indices 11-12) a (72,0,145) / (145,36,218), como en la hoja nueva de Leo del artista. Solo se reescribe el chunk PLTE de 84 PNG de res/ (log en tools/gen_temp_palette_log.json); los pixeles no cambian. No se tocaron res/sprites/players/orig ni _descartados.
+- OJO: res/sprites/players/raph_new_13x13.png tiene ademas el arreglo de Raph sin commitear: queda con la paleta nueva pero fuera del commit.
+
+## 29/10 - muerte del foot de la LANZA = la del purple
+- tools/spear_purple_death.py copia la fila 5 (ENEMY_ANIM_EXPLODE, 6 frames) de foot_soldier_purple_13x13.png a la fila 6 de foot_spear_gen.png (SPEAR_ANIM_EXPLODE), en SEQ [0,1,1,2,3,4,4,5] (8 casillas de 6 ticks = 48 ticks = los 6 frames x 8 del purple). Lo llama gen_foot_weapons.py al final.
+- enemy.c: la lanza usa ENEMY_EXPLODE_TIME (48, igual que antes) y ya no parpadea al morir (termina con la explosion). El martillo sigue con su caida + parpadeo.
+- ROM: ~+3 KB (comprimido por rescomp). No probado en emulador.
+
+## 30/10 - la PUERTA por la que entra Traag (Technodrome)
+- Capturas del arcade (tools/techno_door_src/arcade_00..06.png) alineadas con el mapa: pixel arcade (ax,ay) = pantalla del juego (ax+10, ay-17) con la camara en (4352, 2592) (98 % de pixeles iguales en la pared).
+- tools/gen_techno_door.py (idempotente; lo llama gen_level8_1.py): repinta en techno_map/techno_tiles el HUECO ABIERTO de la puerta (donde el mapa traia un rectangulo gris liso, indice 8) con la paleta del mapa, y genera res/images/lvl_8_techno/techno_door_closed.png (48x144, ~70 tiles) y techno_door_fly.png (64x96, ~78 tiles), ambos con pal_techno. Vuelve a empaquetar por bloques (200 bloques, el tope es 256). Tiles unicos en la pantalla del jefe: 219 (cache de 512).
+- level8_1.c: la puerta cerrada es un sprite (PAL0, depth maximo) que se crea con la camara en x >= 4000; al cumplirse la condicion del jefe se suelta, Traag entra con traagSpawnDoor (aparece en el hueco x 4594, pies 2740, 50 frames en la pose de caminar y despues los 6 px que le faltan), suena capsule_door_sfx (PROVISORIO) y la puerta vuela a 6 px/f hacia la izquierda hasta salir de pantalla (SPR_addSpriteSafe: sin VRAM no se ve la puerta volando, el resto sigue igual).
+- Tiempos y velocidad de la puerta: estimados (las capturas no traen tiempo; entre una y otra la puerta avanza 64 px). Pose de Traag al salir: la de caminar (frame 0) mirando a la izquierda; en el arcade parece mirar a la derecha.
+- No probado en emulador.
+
+## 30/10 - laseres de la puerta + electrocucion de las tortugas
+- Arcade: despues de que la puerta sale volando aparecen en el hueco 3 barras amarillas que titilan; la tortuga que las toca se electrocuta. Capturas en tools/electro_src/arcade_laser_0..2.png (0 = solo las barras, 1 y 2 = los dos cuadros de la electrocucion de Leo).
+- Barras medidas del arcade: tubo de 4 px x 96 (borde amarillo, centro claro, tapita abajo), A en arcade (224,49), B y C corridas +12 x / +12 y (perspectiva del hueco). Mundo: x 4586/4598/4610, tope 2624/2636/2648, lane (base) 2720/2732/2744.
+- src/techno_lasers.c/.h (tlStart / tlUpdate / tlEnd): 3 sprites de techno_laser_bar (PAL1, indices 7 y 13 de las tortugas; tools/gen_techno_laser.py, 2 cuadros 8x104 = 13 tiles c/u). Titilan TL_ON_FRAMES=12 / TL_OFF_FRAMES=6 (ESTIMADO: las capturas no traen tiempos) y solo pegan encendidas. Pega si la tortuga esta a <=14 px de la barra en x y <=8 en la lane (en el suelo o en el aire). TL_DMG=2 barras, suenan electric_shock_sfx (CH3) + shock_pain_vo (CH2). level8_1.c: tlStart a L8_LASER_DELAY=70 cuadros del golpe de Traag (estimado), tlUpdate por cuadro, tlEnd al salir.
+- player.h/.c: ANIM_ELECTRO = 30 (fila 30 de las hojas), playerHasElectroAnim, playerElectroHit (modelo playerBurnHit): quieta PLAYER_ELECTRO_FRAMES=48, los 2 cuadros alternan a mano cada PLAYER_ELECTRO_TICK=4 (STATE_HURT con rama propia; sin auto-animacion), invencible 48+45. Sin la fila: golpe liviano.
+- tools/gen_turtle_electro.py: recorta los 2 cuadros de Leo de las capturas (diff contra la sin tortuga) y pasa los colores a PAL1 -> res/sprites/turtle_electro.png (2 x 96x72). tools/add_electro_row.py los agrega como fila 30 a las 4 hojas (el MISMO cuadro en las 4, hasta que se rippeen los de cada una: reemplazar turtle_electro.png y volver a correr add_electro_row.py). Orden de herramientas: gen_players_new.py -> add_demutant_row.py -> add_frozen_rows.py -> add_electro_row.py.
+- VRAM: la estrella amarilla entera subia maxNumTile de la hoja de 64 a 81 (+17 tiles por jugador en TODOS los niveles); se le recortaron las puntas (STAR_REACH=6 px alrededor del cuerpo) y queda en 64 como antes (el cuadro mas grande de la fila mide 56). Los cuadros definitivos tienen que entrar en 64.
+- raph_new_13x13.png: el commit lleva solo la fila 30 sobre la version del HEAD; el arreglo de Raph sin commitear (fila 18) sigue en el working tree.
+- No probado en emulador. Verificado: rescomp compila level8_1.res y las 4 hojas, gcc -fsyntax-only limpio en techno_lasers.c, player.c y level8_1.c.
+
+## 30/10 - la VAN estrellada (techo y paragolpes verdes) sobre el fondo de la fabrica
+- "VAN_VERDE FACTORY.png" (105x224, paleta de las tortugas, solo los verdes 2/5/8) se superpone al bg_factory.png en su esquina (0,0) y coincide con la captura. Dibujo real: 80x113 px, 2 piezas. bg_factory (PAL0) no tiene verde, por eso van como sprites en PAL1.
+- tools/gen_van_overlay.py recorta las 2 piezas: van_roof_gen.png (64x32, mundo (0,0)) y van_bumper_gen.png (64x64, mundo (16,49)). rescomp: techo 28 tiles / 2 sprites VDP, paragolpes 30 tiles / 5 sprites VDP (58 tiles de VRAM en total mientras estan en pantalla).
+- level7_1.c (vanInit/vanUpdate71): se crean en levelInit (estan durante la intro de los Mousers), atras de todo (SPR_MAX_DEPTH, prioridad baja), se mueven con la camara y se SUELTAN cuando camX >= 80 (no ocupan VRAM en las peleas). Con 3-4 jugadores (stageLite) no se ponen.
+- OJO: el techo (y 0..29) cae en la franja del HUD: x 0..39 es libre, x 40..58 queda dentro del marco del P1 (y el marco es un sprite, va por delante). Solo se ve mientras la camara esta en x < 59.
+- No probado en emulador. Verificado: rescomp + gcc -fsyntax-only.
+
+## 30/10 - musica del epilogo y de los creditos
+- audio.res: music_epilogue ("21 - Epilogue.vgm", 12032 B en XGM2) y music_turtle_boogie ("22 - Turtle Boogie.vgm", 33280 B). Los dos SIN punto de loop. ROM +45 KB (3816 -> ~3861 KB de 4096; NEAR 2642 -> ~2687 KB de 3072).
+- Duraciones (header VGM, total # samples @ 44100): Epilogue 1693440 = 38,40 s (2304 cuadros NTSC / 1920 PAL); Turtle Boogie 3503668 = 79,45 s (4767 NTSC / 3972 PAL).
+- ending.c: endMusicStart (XGM2_setLoopNumber(0) ANTES del play) / endMusicStop. endFrames cuenta los cuadros desde el play (endWait y crStep).
+  - Epilogo: el tipeo del texto queda igual (~16 s NTSC) y la pausa final (antes 8 s fijos) dura hasta EPI_MUSIC_LEN: la escena termina con el vgm.
+  - Creditos: ya no hay un tiempo fijo por pantalla (4 s, la ultima 6 s: ~105 s en total, mas que el vgm). Cada pantalla se queda lo que falta de vgm - fundido final (30) - tipeo de las que siguen - 2 s extra de la ultima, repartido entre las que quedan; la ultima se queda con el resto. Simulado: ~3,2 s por pantalla y la escena termina en 4767 cuadros NTSC / 3972 PAL (= el vgm).
+  - START sigue cortando; al salir se hace XGM2_stop y setLoopNumber(-1).
+- No esta en el sound test (res/music tiene dos "21": Epilogue y Winter's Here; el sound test numera las extras por posicion).
+- No probado en emulador. Verificado: rescomp compila los 2 XGM2, gcc -fsyntax-only de ending.c, check_mapper (con los tamanos nuevos entra).
+
+## 30/10 - la CAMIONETA de las tortugas al terminar el garage (nivel 4)
+- Pedido: al terminar el nivel y salvar a April, la camioneta (res/images/lvl_4_garage/TURTLE_VAN.png: puerta cerrada / abierta) entra por la izquierda, abre la puerta, las tortugas "entran", se cierra, vibra dos veces y sale por la derecha; April desaparece cuando la tapa. Capturas del arcade en res/images/lvl_4_garage/secuencia/1678..1714.png (sin commitear: son referencia).
+- Medido de las capturas (plantilla contra el dibujo; pantalla del juego = captura - (2, 0)): la camioneta entra decelerando (x de pantalla -208, -148, -106, -68, -38, -14, 4, 14, 20: una captura = un punto), queda parada en x = 20 (su fila 0 en y de mundo -2), vibra +2/-2 px y sale acelerando.
+- COMO SE DIBUJA: dibujo de BG_A (30x18 tiles = 240x144 px), NO sprites: 48 sprites de hardware y 30 tiles por linea con el HUD (18) + las tortugas pasan el limite de 40 tiles/linea. En el garage BG_A esta libre (fg NULL, HUD en WINDOW) y stage_level ya trae stageAOffX/Y (el relleno de la nieve): la camioneta se desliza con el scroll del plano, pixel a pixel, sin reescribir tiles. Prioridad baja: las tortugas (sprites) van por delante. El HUD (WINDOW) tapa los 32 px de arriba (el techo), como los paneles del HUD del arcade.
+- tools/gen_garage_van.py: parte TURTLE_VAN.png (descarta la tira de muestras de la paleta, filas 0..7), arma 4 estados de la puerta corrediza (el panel con las cajas se corre 66 px: 0 cerrada, 22, 44 = cuadros intermedios armados con el panel del dibujo cerrado sobre el interior del abierto, 3 = el dibujo abierto del usuario tal cual) y deduplica tiles con flips: 468 tiles unicos (14,6 KB) + 4 mapas de 18x30 u16 (4,2 KB) + paleta de 16 (van_pal_gen.png). Verificado: los 4 estados se reconstruyen pixel a pixel desde tiles + mapas. Salida: van_tiles.bin, van_map.bin (BIN NEAR en level4_1.res), van_pal_gen.png (PALETTE pal_van), src/level4_1_van.h.
+- VRAM: los 468 tiles van en VRAM de sprites. Un sprite OCULTO (copia de la definicion de garage_cone con maxNumTile = 468, sin carga automatica de tiles) reserva el bloque; los tiles suben por la cola de DMA (48 por frame, ~10 frames). sprDefragLock se sube mientras vive; si un defrag de afuera lo muda, se detecta (cambio de indice) y se recargan los tiles. Sin 468 tiles contiguos libres durante 120 frames: se saltea la camioneta y el nivel cierra como antes. PAL2 lleva la paleta (jefes y capsula ya no estan).
+- Plano de 512 px: lo que sale por un borde reaparece por el otro (la camioneta mide 240 y la pantalla 320): garage_van.c blanquea las columnas que se repetirian (vx < -192: las primeras; vx > 272: las ultimas; estan fuera de pantalla donde corresponde, no se pierde nada).
+- src/garage_van.c/.h (vanInit / vanUpdate / vanRelease / vanAprilCovered): VRAM -> carga -> las tortugas se quedan quietas (stageScriptMask, como la salida del 3-1) -> entrada (54 frames, tabla medida, interpolada) -> parada 10 frames -> puerta en 3 pasos de 5 frames -> las tortugas caminan frente a la puerta (lane 156/164) y saltan al hueco de a una (playerExitJumpStart, 18 frames, 14 de separacion) y se ocultan -> 12 frames -> puerta cerrando -> 12 -> 2 vibraciones (+2/-2 px, 4 de cada 12 frames) -> 10 -> sale (x = 20 + t^2/2) -> 40 frames libres -> el nivel cierra (suena la musica de stage clear). Tiempos: ESTIMADOS (las capturas no traen reloj). Sonidos PROVISORIOS: car_sfx al entrar y salir, capsule_door_sfx al abrir y cerrar.
+- level4_1.c: capDone41 / aprHidden41. Al terminar la capsula (CAP_HOLD) se la libera y sigue la camioneta; bossUpdate41 devuelve TRUE cuando vanUpdate termina. April se libera cuando la camioneta cubre su x (vx >= -75: ya tapa su centro) y no se vuelve a crear. Antes de ese punto la camioneta (prioridad baja) pasa por DETRAS del sprite de April unos 5 frames (no hay tapado parcial).
+- NO incluido: el globo "Let's move it" que sale en el arcade sobre la camioneta mientras vibra.
+- No probado en emulador. Verificado: rescomp compila level4_1.res (van_tiles 14976 B, van_map 4320 B), gcc -fsyntax-only limpio en garage_van.c y level4_1.c. ROM: ~+20 KB (NEAR).
+
+## 30/10 - garage: sin la capsula del taladro antes de la camioneta
+- Despues de probar la camioneta, Gustavo vio que antes salia la capsula del taladro (la del 25/10): en el arcade no esta en este final. level4_1.c: LVL41_CAPSULE = 0 la desactiva (el codigo queda; con 1 vuelve). Ahora, cuando April ya saluda (APR_WAVE), espera CAP_WAIT_T = 40 frames y entra la camioneta. Se pierde con la capsula el globo "Oh, no. it's that overgrown cork-screw again" y el temblor de piso.
+- No probado en emulador. gcc -fsyntax-only limpio.
+
+## 30/10 - la camioneta: globo y voz "Let's move it"
+- Globo: tools/gen_globos.py suma ("lets_move", 368, 8, 64, 32) de la hoja del arcade -> res/sprites/lets_move_baloon.png (PAL1 como los otros). level4_1_far.res: SPRITE lets_move_bubble 8 4 FAST (32 tiles, FAR junto a cork_bubble).
+- Voz: res/audio/lets_move.wav (mono 8-bit 8000 Hz, 0,76 s, ya fuerte: rms 28%) -> original copiado a originales_pre6650/, res/audio/6650/lets_move.wav (6650 Hz, rms bajado a 22% = el nivel de los otros VO, pico 79%); audio.res: WAV lets_move_vo XGM2 6650 (5120 B). Se toca en CH2, prioridad 15.
+- garage_van.c (VS_SHAKE): 1ra vibracion; a los 12 frames suena el VO y aparece el globo (pantalla x 110, mundo y 49: medido de las capturas 1703-1707, donde esta quieto en (112,48) de captura); el globo dura el VO (46 frames NTSC, calculado de sizeof) + 6; la 2da vibracion cae al final del globo; 10 frames despues arranca la camioneta. Sin VRAM libre para el globo (SPR_getLargestFreeVRAMBlock) se omite pero el VO suena igual.
+- No probado en emulador. rescomp (level4_1_far.res, el WAV) y gcc -fsyntax-only limpios.
+
+## 30/10 - cutscene del beso tras el garage (SCENE_CUT_KISS)
+- Pedido: despues del garage (y la camioneta) sigue la escena en que April besa a la tortuga ("I owe you one"); la bandana cambia segun la tortuga que juega, y con varios jugadores va la del que tiene mas puntos en ese momento. La voz la agrega Gustavo despues.
+- Fuente: res/images/lvl_4_garage/1500_1523/ (24 cuadros 320x224 en dos capas: TURTLES = Leo sobre salmon con una silueta negra donde va April, el globo y los corazones; APRIL = April con el indice 0 transparente). Las dos capas son planos de 40x28 tiles: la tortuga en BG_B (PAL0), April en BG_A (PAL1), el globo como sprite (PAL2, copia de la paleta de la tortuga sin repintar).
+- tools/gen_cut_kiss.py: deduplica tiles de las dos capas y los 24 cuadros (893 tiles unicos = 28,6 KB; el 0 es vacio), guarda el mapa del cuadro 1 (2 x 40x28 u16 con la paleta en los bits 13..14) y, para los cuadros 2..24, solo lo que cambia respecto del anterior (kiss_delta.bin, 3,6 KB; el beso cambia ~280 tiles de April y ~110 de la tortuga). Se verifica reconstruyendo los 24 cuadros pixel a pixel. Salidas: res/images/lvl_4_garage/kiss/ + src/cut_kiss.h (constantes). Vista previa: kiss/_preview.png (sin commitear).
+- Retoques de las capas: (1) en los cuadros 5..10 la capa de April tiene un hueco de 708 px (el pelo/cara que el globo tapaba en la captura): se rellena con el cuadro 1; (2) el globo se saca de la capa de la tortuga (se usa el cuadro 1 debajo) y se arma como sprite con los pixeles que el cuadro 5 tiene de mas (64x32 en (122,48)): es el globo AZUL con borde violeta de esta escena del arcade (el de la hoja de globos es el celeste/violeta de los otros; si se prefiere ese, cambiar la seccion "globo" del generador); (3) un pixel suelto en (256,112) de April y otro en x = 0 del cuadro 6 de la tortuga se descartan.
+- BANDANA: en la capa de la tortuga la bandana y las munequeras de Leo son los indices 10 (azul claro, 0,119,206) y 11 (oscuro, 72,0,145); el codigo (cut_scenes.c, KISS_BAND) los repinta en PAL0 antes del fundido: Leo azul, Mike naranja (255,87,0 / 204,60,0), Don violeta (145,36,218 / 72,0,145), Raph rojo (206,0,0 / 146,0,0), Slash magenta (los colores de su hoja). Los colores de Mike y Raph los elegi yo (en el juego Mike no tiene sombra de bandana y la de Raph es naranja): se cambian en la tabla KISS_BAND.
+- TORTUGA: kissTurtle() mira numJugadores() y playerPersistPeek (el puntaje que el nivel guardo al ganar): gana el de mas puntos; empate = el jugador de menor numero; uno sin vidas solo cuenta si no queda otro. Con 1 jugador es la suya.
+- Flujo: SCENE_CUT_KISS (scenes.h, main.c) entre SCENE_4_1 y SCENE_S4_TITLE; level4_1.c: .nextScene = SCENE_CUT_KISS; showCutKiss() (cut_scenes.c) devuelve SCENE_S4_TITLE. No esta en el menu de pausa (el garage sigue entrando por SCENE_4_1).
+- Tiempos: ESTIMADOS (los cuadros no traen reloj): 10 ticks por cuadro a 60 Hz (8 a 50 Hz) = 4 s en total + 2 s con el ultimo cuadro; el globo sale en los cuadros 5..10 (KISS_BUB_FIRST/LAST). Se ajusta con KISS_STEP_TICKS y KISS_POST_SECS. START la saltea.
+- VOZ: gancho listo, kissVoice() (cut_scenes.c) se llama cuando aparece el globo; tiene la linea XGM2_playPCMEx(owe_you_vo ...) comentada. Para activarla: WAV 6650 Hz en res/audio/6650/ + "WAV owe_you_vo ... XGM2 6650" en audio.res, y descomentar.
+- VRAM: 893 tiles de planos + 32 del globo, plano de 64x32 y SPR_initEx(64) como el Technodrome. Los tiles suben por la cola de DMA (64 por cuadro de video, ~14 frames en negro). ROM: ~+37 KB (NEAR).
+- No probado en emulador. rescomp compila cutscenes.res (kiss_*), gcc -fsyntax-only limpio en cut_scenes.c, main.c y level4_1.c.
+
+## 30/10 - HUD: marco del P2 con tiles basura ("PRESS START" sin borde) - subidas repartidas
+- Sintoma (captura en el 2-1, 1 jugador): el marco del P2 sin borde blanco y con restos de tiles de tortugas/enemigos; el del P1 bien. Tambien en otros niveles.
+- Causa (leyendo SGDK, sprite_eng.c loadTiles + dma.c): los tiles de un sprite suben por la cola de DMA, con tope de 7200 bytes por frame en NTSC (DMA_TRANSFER_CAPACITY_NTSC; el buffer temporal de 8 KB de los sprites comprimidos no es el limite: sin comprimir el tope es el mismo). Cuando un frame pide mas, DMA_queueDma/DMA_allocateAndQueueDma fallan, loadTiles lo ignora y el motor igual borra NEED_TILES_UPLOAD: un sprite que no cambia de frame (el marco) queda con la VRAM vieja para siempre. Al arrancar el nivel se crean juntos los marcos (1 KB c/u), las tortugas (5,4 KB por frame 104x104) y enemigos.
+- Arreglo (scenes.c): (1) hudInit = hudCreateSprites + SPR_update + SYS_doVBlankProcess: los marcos suben en su propio frame, antes de crear las tortugas. (2) hudPlayerUpdate vuelve a pedir la subida de los marcos (sprRequestUpload: bit NEED_TILES_UPLOAD 0x0004 de sprite_eng.c) en las llamadas 8, 40 y 160 (unos 4, 20 y 80 frames con 2 jugadores, el doble con 1). push_start no hace falta: alterna de frame cada 32 y se corrige solo.
+- Si no se corrige: el defecto vendria de otra parte (VRAM pisada por otro bloque o defrag), no del tope de DMA.
+- No probado en emulador. gcc -fsyntax-only de scenes.c limpio (solo los warnings viejos de ex/ey).
+
+## 31/10 - voz "I owe you one" (beso) e iron_ball nuevo
+- res/audio/i_owe_you_one.wav (8 kHz 8 bit, 0,88 s, pico 100%, rms 27,8%): original copiado a originales_pre6650/, pasado a 6650 Hz con gen_wav_6650.convert y bajado x0,794 hasta rms 22% (pico 79%, el nivel de los otros VO) -> res/audio/6650/i_owe_you_one.wav, audio.res: WAV i_owe_you_vo XGM2 6650 (5.852 B). cut_scenes.c: kissVoice() la toca en CH2 (prioridad 15) al salir el globo (cuadro 5); el globo dura 6 cuadros x 10 ticks = 1 s, la voz 0,88 s.
+- res/audio/iron_ball.wav NUEVO (8 kHz, 1,04 s, pico 96%, rms 22,5%, un golpe de metal con cola) reemplaza al viejo (0,2 s, pico 29%): original a originales_pre6650/iron_ball.wav, 6650 Hz SIN cambio de ganancia -> 6650/iron_ball.wav (6.916 B, antes 1.330). iron_ball_sfx lo toca cada pique de las bolas de la escalera del 1-1 (scenes.c, prio 15) y las del ascensor del Technodrome (techno_hazards.c, prio 8): sin tocar codigo. Ojo: dura 1 s y el pique del 1-1 es cada ~20 cuadros, asi que cada golpe corta la cola del anterior.
+- KRANG tambien usaba iron_ball_sfx (al caer del techo, krang.c): para no cambiarle el sonido, el viejo quedo como res/audio/6650/krang_drop.wav (y su original en originales_pre6650/krang_drop.wav), audio.res: WAV krang_drop_sfx (1.330 B), krang.c lo usa. Si se prefiere el nuevo en Krang, volver a iron_ball_sfx en krang.c:655 y sacar la linea del .res.
+- ROM: ~+11 KB (NEAR). Los WAV estan en .gitignore (quedan locales). rescomp compila los tres WAV; gcc -fsyntax-only limpio en cut_scenes, krang, scenes y techno_hazards. No probado en emulador.
+
+## 31/10 - HUD: el marco del P2 se corrompe a mitad de nivel (2-1) - causa: SPR_defragVRAM
+- Captura nueva (2-1, 1 jugador): al principio el HUD estaba bien; se rompio despues de golpear un parquimetro que salio volando y le pego a foot soldiers amarillos. El marco del P2 muestra restos del globo "Tonight I dine on turtle soup" (el del Shredder del principio del nivel) + "PRESS START" encima.
+- Causa (SGDK sprite_eng.c, SPR_defragVRAM): re-asigna la VRAM de TODOS los sprites de VRAM automatica desde cero, EN EL ORDEN DE LA LISTA, y a los que cambian de lugar les marca NEED_TILES_UPLOAD. Todo se sube en el mismo SPR_update por la cola de DMA (7200 bytes/frame en NTSC); lo que no entra se descarta sin aviso y igual se da por subido. El marco (que no cambia de frame) queda con lo que habia antes en su lugar nuevo: la VRAM del globo ya liberado. Lo dispara sprVramFits (enemy.c) al entrar un enemigo con la VRAM fragmentada (aca: los foot soldiers amarillos + el parquimetro volador, que tambien es un sprite) y SPR_addSpriteSafe/ExSafe (jefes, capsulas...). Es la misma causa de fondo que la captura anterior (tope de DMA), con otro disparador.
+- Arreglo (scenes.c, reemplaza el de las llamadas 8/40/160): hudHealTick() una vez por frame (vtimer) desde hudPlayerUpdate: (1) mira el tile base de los marcos (attribut & TILE_INDEX_MASK); si cambio -- o recien arranco el HUD -- vuelve a pedir la subida a los 2, 6 y 20 frames; (2) cada 64 frames la pide de todos modos (1-2 KB de DMA cada ~1 s). hudInit sigue subiendo los marcos en su propio frame.
+- NO arregla: los demas sprites estaticos (props, globos...) que un defrag deje con tiles perdidos; solo se curan los que cambian de frame. Si se ve, la solucion de fondo es repartir los pedidos de subida despues de cada defrag (sprVramFits).
+- No probado en emulador. gcc -fsyntax-only de scenes.c limpio.
+
+## 31/10 - HUD con basura al romper el hidrante (2-1): mismo defrag, mas aviso
+- Captura: tras destruir el hidrante el marco del P2 vuelve a mostrar restos de tiles de tortugas. street_2_1.c hydUpdate/hydOpen llaman sprVramFits() hasta 3 veces (rocio de ~67 tiles, chorro de 56, quieto): con la VRAM fragmentada dispara SPR_defragVRAM y de ahi el mismo problema del parquimetro (ver entrada anterior).
+- Cambio: sprVramFits (enemy.c) llama hudHealSoon() (hud.h / scenes.c) justo despues de SPR_defragVRAM: los marcos suben de nuevo a los 2, 6 y 20 frames sin esperar a que hudHealTick vea el cambio de tile base. Sigue el pedido periodico cada 64 frames.
+- Duda abierta: si el defecto se ve DESPUES de este arreglo y dura mas de ~1-2 s, la causa no es la subida perdida (los marcos se re-suben solos) y hay que buscar quien pisa esa VRAM.
+- No probado en emulador. gcc -fsyntax-only de enemy.c, scenes.c, street_2_1.c y level2_1.c limpio (solo warnings viejos).
+
+## 31/10 - 2-1: franja negra abajo a la izquierda + sonido del cartel
+- Captura: en el nivel 2-1, tramo de calle (x < 1254), se veia una linea negra al pie de la pantalla. Causa: el arte de esas columnas termina en la fila de pixeles 255 y con camY 33..39 (el corredor solo fuerza camY=32 mientras camX < 1254) se ven hasta 7 lineas mas abajo = celdas sin arte = tile 0 = negro.
+- Cambio: tools/gen_level2_1_bg.py (pad_street_bottom, PAD_*): copia la fila lisa 254 de la calle sobre las 16 lineas siguientes de esas 1254 columnas. Se aplica DESPUES de build_corridor, asi las tablas de camara no cambian. Resultado: la fila de celdas 32 queda con arte en las 157 columnas de la calle (la 33 no es alcanzable ahi). Pico del anillo de VRAM: 764/768 (igual que antes); la seccion 4 pasa de 126 a 125 tiles. Regenerado: 13 lvl21_secNN.png, src/level2_1_map.c (solo lvl21Map y el conteo de SecTiles).
+- Ojo: el generador borra los PNG viejos (os.remove) y en la carpeta conectada no se puede borrar. Se corrio en /tmp y se copiaron los resultados encima. Tambien se corrigio el generador para que escriba el bloque NEAR del .res (la rama mapper lo habia agregado a mano y se perdia al regenerar).
+- street_2_1.c billUpdate: al tocar el suelo el cartel suena iron_ball_sfx (CH3, prio 15), igual que las bolas de hierro.
+- No probado en emulador. gcc -fsyntax-only de street_2_1.c limpio.
+
+## 31/10 - Garage (4-1): la camioneta TCRI abre las puertas y bajan dos morados
+- Pedido: en el arcade una de las camionetas estacionadas abre las puertas dobles de atras y salen dos foot soldiers morados (captura). Hay truck_door.png (123x81, puertas abiertas; indices 1..5 = los de la paleta del fondo). Es la camioneta GRIS "TCRI" (cuerpo amarillo, al lado del cajon PIPE PAINT), no la verde TRUST; las coordenadas BK de la oleada de x 415 (368/398) ya apuntaban a ella.
+- Fondo (tools/gen_level4_1_bg.py): nueva region variable TRUCK (celdas 39..54 x 3..13 = 16x11). truck_door.png va pegado en (316,30) (medido: linea clara superior del panel y=30, bisagras x=337 y x=417). Variante 0 = cerradas (el fondo de siempre); 1 y 2 = las hojas cerradas comprimidas en X (32 y 14 px) con el interior de truck_door.png detras; 3 = ya de canto, se ve el lado de adentro (9 px); 4 = truck_door.png entero. Las luces traseras, el paragolpes y la patente quedan del fondo. Regenerado: bg_garage_tiles.bin (1974 -> 2164 tiles), bg_garage_var.bin, src/level4_1_bg.h (map.bin igual).
+- VRAM: el generador sumaba los tiles de TODAS las variantes (656). Ahora calcula el peor caso EXACTO probando las combinaciones de variantes (una por region a la vez, como en sbgSetVariant): antes 607, con las puertas 611. level4_1.c: bgSlots = LVL41_BG_WORST + 64 (675; antes 672): el pool de sprites queda igual.
+- Oleada: { SP_TRUCK, W, W } (antes W, W, P, P con BK). SP_TRUCK es un actor (specialSpawn/specialAlive de level4_1.c): abre las puertas de a 5 frames, espera 14, suelta el primer morado y 30 frames despues el segundo (stageSpawnEnemyAt con STAGE_FROM_TRUCK, centros x 362 y 392, lane 132). Cuenta como "vivo" hasta que salen los dos (la camara no se suelta antes). Si la oleada se repite, las puertas siguen abiertas y salen otros dos.
+- Motor: STAGE_FROM_TRUCK (stage_level.h/.c) + initEnemyTruckSpawn (enemy.c/.h, somersault = 3): lane 132 pero dibujado 28 px mas arriba (jumpZ), camina bajando 1 px por frame; sin golpes hasta llegar; despues CHASE. stageSpawnEnemyAt posiciona el sprite en el acto (levelUpdate corre despues del bucle de soldiers).
+- Sin sonido de puertas (no hay un WAV adecuado).
+- No probado en emulador. gcc -fsyntax-only de level4_1.c, enemy.c, stage_level.c limpio (solo warnings viejos). check_mapper: ROM 3944 KB de 4096; lo NEAR ya pasaba de 3 MB antes (aviso viejo).
+
+## 31/10 - Foot del martillo: muere con la muerte del purple (como la lanza)
+- Pedido: que el foot del martillo muera igual que el purple, como ya se hizo con la lanza (29/10, b196273).
+- res/sprites/foot_hammer_gen.png: la fila 5 (HAMMER_ANIM_EXPLODE; antes la caida de 4 frames sin explosion) pasa a ser la muerte del purple (fila 5 de foot_soldier_purple_13x13.png: sale volando, cae y explota). tools/hammer_purple_death.py (nuevo, usa remap/SEQ de spear_purple_death.py): celda del martillo 104x96, pies en el borde de abajo, cuerpo centrado en x=52; 6 frames del purple repartidos en 8 casillas de 6 ticks = 48 = ENEMY_EXPLODE_TIME. gen_foot_weapons.py lo llama al final (despues de la lanza). Solo cambia la fila 5 de la hoja; las demas quedan igual.
+- enemy.c: enemyExplodeTime() del martillo = ENEMY_EXPLODE_TIME (igual que la lanza; vale 48 igual que FW_EXPLODE_TIME) y el martillo ya no parpadea al morir (termina con la explosion). enemy.h: comentario de HAMMER_ANIM_EXPLODE (8f).
+- Arreglado de paso: nada mas. La llave (tirado) y el empuje de la muerte son genericos y no dependen del tipo.
+- No probado en emulador. rescomp compila la hoja (SPRITE foot_hammer, anim 5 con 6 tilesets unicos / 8 casillas), gcc -fsyntax-only de enemy.c limpio. Comparado a ojo contra la fila del purple (misma direccion, misma posicion de los pies).
+
+## 01/11 - The Sewer: el caiman del arcade (sin usar en el original) cruza el canal
+- Pedido: meter el caiman en el Sewer; pasa de derecha a izquierda, muerde (con la boca abierta) a la tortuga que tiene de frente, no se lo puede lastimar (peligro de escenario como el tractor de nieve o el auto de la carretera), con la paleta del nivel (variante 3, ocre/ladrillo).
+- Arte: res/images/lvl_3_sewer/sewer_gator_pal0.png (2 cuadros de 128x32, PAL0 = pal_sewer; sin los indices 1 y 14, que cicla el agua). Lo genera tools/gen_sewer_gator.py pal0 (variante C: BODY {90:12,123:7,139:9,156:8,180:13,213:11,222:10}, negro/sombra = 2 granate, ondas = 4, dientes = 10). Version con la paleta de las tortugas aparte (sewer_gator.png, no usada). res/level3_1.res (NEAR): SPRITE sewer_gator 16 4 FAST 0 (rescomp: 1,5 KB, maxNumTile 39). res/level3_1.h: extern agregado a mano (el build lo regenera igual).
+- level3_1.c (swGator): una sola instancia; tres pasadas, cuando la camara llega a camX 200 / 480 / 760 y no hay jefe. Entra por la derecha (x = camX + 328), 1,56 px/f, sale por la izquierda. Boca cerrada 30 frames / abierta 18 (cuadro 1 / 0). Con la boca abierta, la tortuga que tenga la cabeza adelante (hurtCX +-12 contra x-8..x+44 del sprite, pies a +-12 del carril 206) pierde 2 barras y cae (playerHitBarsKnockdown, attackerX = pcx+16 => la tira a la izquierda), una vez por pasada y por tortuga; suena hit_turtles. Saltando no pega (playerCanBeHit). Y del sprite: fondo fila 222 = mundo 190; cuerpo en 192..210. Profundidad -206.
+- VRAM: sprVramFits(maxNumTile) antes de crearlo; si no entra (2+ jugadores) espera 360 frames y se saltea esa pasada. Visibilidad a mano (como el tractor): el sprite de 128 px recien creado a la derecha daria la vuelta (X de 9 bits). swInit/swRelease lo reinician/sueltan.
+- No probado en emulador. gcc -fsyntax-only de level3_1.c limpio con y sin ENABLE_BANK_SWITCH; rescomp compila el sprite. Ajustes probables al probarlo: SW_GATOR_BARS, tiempos de la boca, camX de las pasadas, zona de la mordida (SW_GATOR_BITE_X0/X1) y carril/TOL_Y.
+
+## 01/11 - Reaccion al golpe normal de las tortugas: mas rapida
+- Queja: la animacion de cuando las tortugas reciben un golpe normal (no el que las derriba) se veia muy lenta. Causa: los 4-6 cuadros de HIT_1 / HIT_2 (3 en HIT_BEHIND_1) duran 10 ticks cada uno (SPRITE ... FAST 10 en chars.res, igual que todas las anims), o sea ~40-60 frames de reaccion; STATE_HURT espera a que termine la anim.
+- res/player.c, STATE_HURT: si la anim es HIT_1 / HIT_2 / HIT_BEHIND_1 y sprite->timer > PLAYER_HURT_ANIM_TICKS (res/player.h, 6), se lo baja a 6. Cada cuadro dura ~7 frames en vez de 11: la reaccion queda en ~28-42 frames. No toca el knockback (10 frames), la invencibilidad (45), el derribo (STATE_KNOCKED_DOWN) ni las otras anims (burn, electro, KO), porque solo actua en STATE_HURT y solo en esas tres anims. Para ajustar: PLAYER_HURT_ANIM_TICKS (10 = como antes; 4 = mucho mas rapido).
+- No probado en emulador. gcc -fsyntax-only de res/player.c limpio con y sin ENABLE_BANK_SWITCH.
+
+## 01/11 - Shuriken del naranja: reaccion liviana (ya no derriba)
+- Aviso: el shuriken del naranja derribaba a la tortuga. Causa: pegaba con damagePlayer, que es footHit con volteo = PLAYER_ARCADE_CONTROL (desde el 18/10 todo golpe de foot soldier derriba, y el shuriken, el cuchillo, la lanza y el boomerang usan la misma regla).
+- res/player.c: damagePlayerLight (nueva; declarada en player.h): mismas barras que footHit (1 exacta en NORMAL; PLAYER_ARCADE_HIT_BARS en las otras) pero volteo = FALSE => HIT_1 / HIT_2 / HIT_BEHIND_1 (la reaccion liviana, ya acelerada con PLAYER_HURT_ANIM_TICKS). Agarrada por un foot soldier se comporta como damagePlayer (frame 3 del HELD).
+- Usada en los 4 sitios del shuriken: stage_level.c, level8_1.c y dos en scenes.c. Cuchillo, lanza, boomerang y golpes cuerpo a cuerpo siguen derribando (si se quejan: cambiar footHit / esos sitios).
+- No probado en emulador. gcc -fsyntax-only de player.c, stage_level.c, level8_1.c y scenes.c limpio con y sin ENABLE_BANK_SWITCH.
+
+## 01/11 - Cuchillo tambien liviano; la bala y la lanza vuelven a derribar (correccion)
+- Pedido: que el cuchillo (el que tira el blanco) tampoco derribe; los demas (lanza, boomerang, melee) como estaban.
+- Error mio en el commit anterior (05c70ad): shurikenCheckHitPlayer atiende TODOS los proyectiles (SHOT_SHURIKEN, SHOT_BULLET, SHOT_SPEAR, SHOT_KNIFE), asi que al cambiar los 4 sitios del shuriken a damagePlayerLight tambien quedaron livianos la bala de los fusileros y la lanza tirada. Corregido: enemy.c guarda el tipo del ultimo impacto (lastShotKind) y shurikenLastHitLight() (enemy.h) dice TRUE solo para SHOT_SHURIKEN y SHOT_KNIFE; los 4 sitios (stage_level.c, level8_1.c, 2 en scenes.c) usan damagePlayerLight si da TRUE y damagePlayer si no.
+- Quedan derribando: bala, lanza (tirada y de melee), boomerang, martillo, y los golpes cuerpo a cuerpo (incluida la punalada y la patada del blanco del cuchillo, que van por enemyDamagePlayer). Liviano: shuriken y cuchillo tirado.
+- No probado en emulador. gcc -fsyntax-only de enemy.c, stage_level.c, level8_1.c y scenes.c limpio con y sin ENABLE_BANK_SWITCH.
+
+## 01/11 - Everdrive MD v2.6: el mapper funciona con SYS_resetBanks solo en 6 y 7
+- Confirmado por el tester: la edicion FULL (mapper SSF) con SSF_BANKS_6_7_ONLY arranca y juega en el Everdrive MD v2.6 (tercer juego que le corre con el mapper, junto con el SSF2 y el Shinobi de Mr. Todd X). Antes de eso solo arrancaba la LITE.
+- Reporta "algunos pixeles que parpadean", puede ser del original o nuestro: pedir cuando/donde (escena) y revisar si coincide con lo FAR leido por DMA_QUEUE (README del mapper, "Reglas para lo nuevo"). LITE no tiene ese riesgo (sin bank switch).
+- tools/mapper/README.md actualizado (tabla y resultado). Mientras la ROM entre en 4 MB, la LITE sigue siendo la descarga recomendada.
+
+## 01/11 - Autopista (5-1): basura del HUD sobre la ruta al final (barricada)
+- Reporte del tester (0.4.0): en un nivel de la autopista, al final del camino, formas de los marcos del HUD (1UP/2UP...) tiradas sobre la ruta, en una capa por encima.
+- Causa probable: las dos vallas de la barricada (fw_valla, 100 tiles) comparten tiles: la que se crea primero (valla[0], x = 1992) es la duenia y la otra (valla[1], x = 1976) apunta a su tile index. Pero la de x = 1976 entra en pantalla 16 px de camara ANTES, y SGDK sube los tiles de un sprite recien cuando se ve (AUTO_VISIBILITY): ese rato la segunda se dibujaba con lo que hubiera en esa VRAM (tiles del HUD).
+- level5_1.c: la duenia pasa a ser la de x = 1976 (VALLA_OWNER = 1, la que entra primero) y la que apunta es la de x = 1992 (VALLA_FOLLOW = 0). endRelease suelta primero la que apunta y despues la duenia. Misma logica de seguir a la duenia si SPR_defragVRAM la muda (queda un cuadro de retraso en ese caso).
+- Sin probar en emulador (no vi el fallo, es lo que sale de leer el codigo). gcc -fsyntax-only limpio con y sin ENABLE_BANK_SWITCH. Las motos (bikesStart) usan el mismo truco de tiles compartidos, pero ahi la duenia es la primera en entrar; no se toco.
+
+## 01/11 - Creditos finales: TESTER / ROBOT-RANDOM
+- ending.c, crEntries: nueva pantalla { "TESTER", NULL, "ROBOT-RANDOM" } entre los creditos del port (despues de RAY CASTELLO) y el THANK YOU final. Solo glifos de la fuente arcade (letras y guion). La duracion de cada pantalla se reparte sola contra el vgm (CR_MUSIC_LEN), asi que no hizo falta tocar tiempos: cada pantalla queda un poco menos; la ultima sigue cerrando con la musica.
+- No probado en emulador. gcc -fsyntax-only limpio con y sin ENABLE_BANK_SWITCH.
+
+## 01/11 - Rapto de April (final del nivel 1-2): suena el vidrio roto al salir por la ventana
+- Pedido: en la cutscene en que Shredder se lleva a April por la ventana, que suene el vidrio roto (window_broken_sfx, el mismo que ya suena en el 2-1 cuando los foot entran por la ventana).
+- scenes.c, cutScene case 4 (arco de Shredder hacia la ventana): en el cuadro SHREDDER_GLASS_T (28 de 36 del vuelo) se reproduce window_broken_sfx por SOUND_PCM_CH3, prioridad 14 (como street_2_1.c). Se eligio a ojo, poco antes del final del arco; si queda adelantado o tarde, tocar SHREDDER_GLASS_T (0..35). La escena sigue sonando en showEnding (el PCM no se corta al cambiar de escena).
+- No probado en emulador. gcc -fsyntax-only de scenes.c limpio con y sin ENABLE_BANK_SWITCH.
+
+## 02/11 - CONTINUE grande (1 jugador) y cartel de GAME OVER con ciclo de paleta
+- Pedido (con capturas del arcade): (1) cuenta atras grande y roja en el centro cuando el unico jugador se queda sin vidas; (2) cartel GAME OVER (res/sprites/gameover.png, 5 variantes) como UN sprite + animacion de paleta, en el centro cuando se pierden todas las vidas (sin continuar o sin continues), con fundido a negro y el vgm "28 - Game Over.vgm"; (3) el mismo cartel + vgm tras los creditos, en lugar del "GAME OVER" en letras.
+- Arte: tools/gen_gameover.py. El cartel tiene 5 variantes con la MISMA forma y distintos colores: se parte en "clases" de pixel (tupla de indices en las 5 variantes) y se guarda un solo cuadro de 112x32 + 5 paletas (src/gameover_pal.h, generado). Hay 16 clases coloreadas y un sprite admite 15 opacos: se fundieron las dos mas parecidas (236 px, costo 23); 3 de 5 cuadros quedan identicos al original y 2 con esos 236 px en un tono apenas distinto. Sprite: 56 tiles en vez de 280.
+- CONTINUE grande: sprites en PAL1 (la paleta de las tortugas ya trae el rojo, indice 14, y el blanco) para no pisar ninguna linea del nivel ni los planos (BG_A es primer plano en varios niveles). continue_digits: 10 cuadros 40x56 estilo 7 segmentos; continue_label: "CONTINUE" con la fuente del HUD. Soporta 2 digitos (por si la cuenta arranca en 10 o mas; hoy CONT_START_SECONDS = 9, no lo toque). Si no hay VRAM de sprites cae al texto del HUD.
+- "Solo": continueStepAll calcula que ningun otro jugador siga en la partida (todos los demas en CONT_OUT, o 1P). Con 2P y el companero vivo (o contando) queda el texto "CONTINUE?" en el HUD como antes; si el companero queda fuera mientras cuenta, pasa al centro (campo nuevo ContPlayer.big).
+- GAME OVER dentro del nivel: se llama desde continueStepAll cuando todos quedaron fuera (un solo punto para los 6 niveles/motores). Fundido propio de las 64 colores a negro (0,8 s), se ocultan los sprites del nivel y se vacian BG_A/BG_B, y recien ahi se carga la paleta del cartel en PAL3 (las 4 lineas estan en uso en los niveles: PAL3 la usan los blancos, los jefes y capas de fondo; con el cartel ya visible durante el fundido se recolorearian). Suena music_gameover (res/audio.res, 3,5 s, sin loop), el cartel rota 5 paletas cada 5 cuadros, se queda >= 4 s (START lo saltea tras 1,2 s) y se apaga. showGameOver detecta que ya se mostro (gameOverTakeShown) y va directo a las iniciales.
+- Tras los creditos showGameOver muestra el mismo cartel y jingle (gameOverScreen). Si el cartel no consigue VRAM de sprites, vuelve el "GAME OVER" en letras.
+- Se agrega res/gameover_res.res/.h (NEAR), src/gameover.c/.h. clearSceneEx y contResetAll olvidan los punteros del CONTINUE grande.
+- NO probado en emulador ni en hardware (solo gcc -fsyntax-only con y sin ENABLE_BANK_SWITCH y rescomp). A mirar: que el numero quede bien centrado/alto, la velocidad de la paleta (GO_PAL_PERIOD), la duracion del fundido (GO_FADE_IN_T10) y que en todos los niveles se vea el ultimo cuadro del nivel mientras funde.
+
+## 02/11 (2) - CONTINUE grande por encima de todos los sprites
+- gameover.c: rotulo y digitos con SPR_setDepth(SPR_MIN_DEPTH) al crearse y de nuevo en cada contBigShow (una vez por segundo), por si otro sprite (globo, jefe) se puso en MIN despues. Ya tenian prioridad de tile alta (por encima de los planos). No probado en emulador.
+
+## 02/11 (3) - Tema del CONTINUE y Technodrome (Hyperstone Heist) en el sound test
+- audio.res: music_continue ("27 - Continue.vgm", 35 s sin loop, 5 KB) y music_technodrome_hs ("29 - The Technodrome (Hyperstone Heist Drum Samples).vgm", 13 KB una vez convertido; el VGM pesa 2,3 MB pero xgm2tool lo deja chico). El nivel 6-1 NO cambia: sigue con music_technodrome.
+- Tema del continue (scenes.c, contMusic): suena solo mientras la cuenta va GRANDE (un jugador, o el companero ya fuera). Al apretar START (o si el companero vuelve y la cuenta pasa al HUD) se reanuda el tema del nivel desde el principio: playMusicVol ahora recuerda el ultimo tema/volumen (lastMusic). Si la cuenta llega a 0 no se reanuda nada: sigue el jingle del GAME OVER. Todos los temas de los niveles pasan por playMusicVol (unico XGM2_play de scenes.c), asi que lo recordado es el tema vigente; si un jefe tiene su tema pendiente tras la voz (boss_vo) y el jugador cae justo antes, se reanudaria el tema anterior.
+- Sound test: la pista nueva es BGM29 y va entre BGM18 y las extra (A B A C A B B: 20 y 21). Como el numero ya no es correlativo, scenes.c tiene la tabla soundNums (con chequeo de tamano en compilacion). Los jingles 27 y 28 no estan en el sound test (no se pidio).
+- Los .vgm siguen fuera de git (.gitignore). res/audio.h se regenera al compilar (le agregue las dos externs a mano para el chequeo).
+- No probado en emulador (gcc -fsyntax-only con y sin ENABLE_BANK_SWITCH, rescomp de los dos VGM sin avisos). Ojo: no se si el XGM2 toca bien las muestras de bateria del 29 (el audio.res ya avisa que XGM2 reproduce PCM a una sola frecuencia); escucharlo en el sound test.
+
+## 02/11 (4) - La cuenta del continue grande dura lo que el vgm
+- music_continue dura 35 s (sin loop) y la cuenta era de 9 s: sonaba cortado. Con la cuenta grande (un jugador) ahora arranca en CONT_SOLO_START_SECONDS = 34 y baja de a un digito por segundo (el 0 tambien dura 1 s): 35 s, justo el vgm. La cuenta del HUD (2P con companero) sigue en 9.
+- El texto del HUD ahora admite 2 digitos (si el companero vuelve y la cuenta pasa del centro al HUD con >= 10); CONT_MSG_TOTAL_W 10 -> 11 (cols 15..25, los marcos arrancan en la 26).
+- No probado en emulador. Si 35 s se hace largo, se puede dejar la cuenta en 9 y alargar cada digito (35/10 s), o cortar el vgm; se cambia CONT_SOLO_START_SECONDS.
+
+## 02/11 (5) - Golpes de foot soldier: el 3ro seguido derriba; la patada voladora de una
+- Antes (desde el 18/10, PLAYER_ARCADE_CONTROL=1) TODO golpe de foot soldier derribaba. Ahora, en enemyDamagePlayer (enemy.c):
+  * Patada voladora -> damagePlayer: derribo de una. Es la FLYKICK del blanco y del cuchillo y la KICK del morado y del naranja (la KICK del cuchillo es corta, no cuenta).
+  * Salto con espadazo del blanco (ENEMY_ATTACK_JUMP) -> tambien derribo de una (es un ataque en el aire; si no se quiere, mandarlo a damagePlayerMelee).
+  * Todo lo demas cuerpo a cuerpo (punos, espadazos, culatazo, martillo, lanza, patada corta) -> damagePlayerMelee (player.c): reaccion liviana (HIT_1/HIT_2/HIT_BEHIND_1) y el TERCERO seguido derriba.
+- "Seguido": Player.meleeHits/meleeTimer; cada golpe tiene PLAYER_MELEE_COMBO_FRAMES (120, ~2 s NTSC) para que llegue el siguiente; vencido, la cuenta vuelve a 0. Cualquier derribo (de quien sea) y initPlayer la reinician. Ojo: tras cada golpe hay PLAYER_HURT_INVINCIBLE (45 cuadros) de i-frames, asi que los 3 golpes tienen que llegar con >= 0,75 s entre si y < 2 s del anterior; con un combo de un solo soldier (cada golpe a ~32-45 cuadros) rara vez salen 3 seguidos.
+- Agarrada por un foot soldier (STATE_GRABBED) sigue igual (frame 3 del HELD). Proyectiles sin cambios (shuriken/cuchillo livianos, balas/lanza derriban).
+- Barras iguales que antes (NORMAL 1 exacta, ARCADE PLAYER_ARCADE_HIT_BARS).
+- No probado en emulador (gcc -fsyntax-only con y sin ENABLE_BANK_SWITCH).
+
+## 02/11 (6) - CONTROL PAD: TYPE D y TYPE C por defecto
+- Feedback de un jugador: agregar TYPE D = A.SPECIAL B.JUMP C.ATTACK. player.h: CONTROL_TIPO_D, CONTROL_TIPOS 4; player.c: fila nueva de playerRemapJoy ({A, C, B}: fisico B -> salto logico C, fisico C -> golpe logico B); scenes.c: optPadText con la fila D (la pantalla OPCIONES ya dibuja "TYPE A".."TYPE D" y recorre CONTROL_TIPOS).
+- Por defecto ahora TYPE C (A salto, B golpe, C especial): controlTipo = CONTROL_TIPO_C en player.c. Antes arrancaba en TYPE A. Solo cambia la entrada del juego (player.c:905); los menus siguen leyendo el mando crudo.
+- No probado en emulador (gcc -fsyntax-only con y sin ENABLE_BANK_SWITCH).
+
+## 03/11 - Sewer: la pared de POSTES con pinchos que sube y baja
+- Asset del usuario: res/images/lvl_3_sewer/spiked_pole_start__01583C.png (16x192 RGBA, 4 colores). tools/gen_sewer_poles.py lo pasa a sewer_pole_pal0.png (16x176, indexado con la paleta del fondo = PAL0; gris claro->15, medio->5, oscuro->4, negro->2; sin los indices 1 y 14 del agua). `python tools/gen_sewer_poles.py preview` deja _to_delete/_poles_preview.png con los 6 postes sobre el fondo. res/level3_1.res (NEAR): SPRITE sewer_pole 2 22 FAST 0 (rescomp: 6 sprites VDP, 44 tiles, 178 B comprimidos).
+- Ubicacion: por correlacion de la captura del arcade con bg_sewer_md.png (escala 5,12 px por px, x_fondo = 541 + px/5,12; fila = 17 + py/5,12). Centros X de mundo 746, 757, 769, 780, 791, 805; puntas en las filas 134, 144, 154, 163, 173, 185 (mundo Y = fila - 32: 102..153). Quedan sobre el desague redondo, entre el hueco {692,45} y el {861,71} (la zona de "las rejas").
+- level3_1.c, swPoleUpdate (se llama desde swUpdate; init en swInit, release en swRelease). Ciclo: ARRIBA 110 f (fuera de pantalla) -> CAE (gravedad 2 px/f^2, ~14 f) -> ABAJO 70 f -> SUBE 3 px/f (~64 f) -> ... Al clavarse suena iron_ball_sfx (CH3, prio 15). Existen solo con la camara entre 410 y 830.
+- Golpe: durante la caida (los ultimos 40 px) y 8 frames despues de clavarse, una tortuga con |dx| <= 14 del eje de algun poste y |dy de pies| <= 10 de su punta recibe playerHitBarsKnockdown(3 barras) + hit_turtles (CH2 prio 12), una vez por caida y por tortuga. No toca enemigos. No hay muro solido: ABAJO no pega (solo la caida).
+- VRAM: un solo juego de tiles (44) para los 6: el poste 0 los tiene y esta forzado VISIBLE (se suben al crearlo); los otros 5 apuntan a su tile index (truco de fw_valla, level5_1.c) con SPR_FLAG_AUTO_VISIBILITY. Si SPR_defragVRAM mueve al dueno, se actualiza el indice. Cuesta ~33 sprites VDP con la trampa abajo (6 el dueno siempre): en la oleada de las rejas con varios enemigos puede haber parpadeo por el tope de 80 sprites/20 por linea.
+- No probado en emulador (gcc -fsyntax-only con y sin ENABLE_BANK_SWITCH, rescomp del .res). Para ajustar: SW_POLE_UP_T/DOWN_T/RISE/GRAV (ritmo), SW_POLE_HIT_DX/DY/HIT_OFF (zona de golpe), SW_POLE_BARS, swPoleX/swPoleB (posicion), SW_POLE_CAM0/CAM1.
+
+## 03/11 (2) - Postes: blancos (PAL3), suben solo hasta el borde de la camara, PARED solida; pizza despues
+- Color: en PAL0 (la del fondo) salian grises azulados porque el escenario no tiene blancos. Ahora van en PAL3 (la del foot blanco, la misma que el misil/Mouser/salpicon): sewer_pole_pal3.png (claro->11 blanco, medio->12 plata, oscuro->13, negro->15). Al crear el poste duenio se recarga PAL3 con foot_soldier_white.palette (como el salpicon de stage_level.c); sin Baxter en pantalla (swBoss) esa paleta es del nivel. sewer_pole_pal0.png ya no se usa (movido a _to_delete).
+- Altura: ya no salen de la pantalla. "Arriba" = la punta del poste mas corto (el de la izquierda, B=102) toca el borde de arriba de la camara (offq = (102 - stageCamY) * 4: 134 px con la camara en -32; sigue a stageCamY); los otros 5 asoman por debajo (puntas a 10..51 px del borde). Cae con gravedad en cuartos de px (SW_POLE_GRAV_Q 5: ~14 frames, como antes) y sube a 3 px/f (~45 frames).
+- PARED: mientras estan ABAJO (de clavarse hasta que empiezan a subir) nadie los atraviesa, ni tortugas ni soldiers. Se uso el tope caminable por columna (clampWalk en stage_level.c, vale para jugadores y enemigos): swWalkTop es una copia de lvl31WalkTop (se arma en showScene31; .walkTop apunta a ella) y swPoleWall() sube el tope de cada columna de 8 px entre x 738 y 813 a la Y de la punta del poste mas cercano + 3; el ultimo poste (columnas 800..815) sube a 161 (LVL31_LEDGE_TOP + 1) para cerrar toda la vereda. Efecto: no se puede pisar "detras" de las puntas (escalera igual a la de los postes) y por abajo solo queda el canal. Si al clavarse hay alguien dentro, clampWalk lo corre a la Y del tope (hasta ~15 carriles) y, ademas, la caida lo golpea.
+- PIZZA (swPizzaUpdate, mismo molde que la del 5-1): sewer_pizza (res/images/lvl_3_sewer/sewer_pizza_pal3.png, 4 cuadros de 40x48, sale de fw_pizza.png del 5-1 pasada a PAL3 con tools/gen_sewer_pizza.py). Celda en x = 836 (justo pasando el ultimo poste, que termina en 813), pies Y = 140. El globo "Pizza time!" (pizza_time_bubble, PAL1) con pizza_time_vo sale cuando la camara llega a x = 596 (la caja a 240 px del borde izquierdo); al tocarla: vida completa + get_pizza_sfx. props_2_1.h incluido en level3_1.c.
+- No probado en emulador (gcc -fsyntax-only con y sin ENABLE_BANK_SWITCH, rescomp del .res: poste 6 sprites VDP/44 tiles, pizza 1 sprite/8-12 tiles). A mirar: que la pared se sienta bien (si se prefiere que los soldiers se corran, o que haya hueco), que la pizza no quede dentro de la oleada de las rejas (trigX 822) y la VRAM con pizza + postes + enemigos a la vez.
+
+## 03/11 (3) - Rama modo-mega-arcade: pantalla de SELECCION DE MODO (MEGA / ARCADE)
+- Rama nueva `modo-mega-arcade` (creada desde main; en el repo no habia ninguna rama nueva).
+- Flujo: PLAYER SELECT -> (cowabunga) -> MODE SELECT -> CHAR SELECT (o directo a la cinematica con Slash / 4 jugadores, que son los cierres que antes hacia showPlayerSelect). B en la pantalla de modo vuelve a PLAYER SELECT. SCENE_MODE_SELECT agregada a res/scenes.h y a main.c; showModeSelect() en scenes.c (seccion 5a).
+- Arte: CONVERSION AUTOMATICA de la imagen que paso el usuario (res/images/mode_select/mode_select_src.png, 1131x619) con tools/gen_mode_select.py: banner 240x32 (30x4 tiles, PAL2) y dos paneles de 144x144 (18x18, MEGA en PAL0 y ARCADE en PAL1), cada uno cuantizado a 15 colores + indice 0 (fondo 0x0200, igual en las cuatro lineas porque el backdrop es el color 0 de PAL0). res/mode_select.res (FAR, IMAGE NONE ALL): 24 KB de ROM (quedaban ~105 KB), tiles unicos 111 + 280 + 299. Para reemplazarla por arte redibujado: mismos nombres/tamanos de los tres PNG indexados (cada uno con su paleta de 16).
+- "Se tiene que notar donde esta parado": el panel elegido va a color completo y el otro al 45% (msShade baja los 3 bits de cada canal de la paleta de SU linea); el cambio es gradual (4 cuadros) y por DMA_QUEUE (buffers static). Abajo, la descripcion del modo elegido (PAL3, fuente default) y "A/C/START: SELECT  B: BACK". Al confirmar el panel parpadea 6 veces. Izq/der elige; el modo por defecto es MEGA (o el ultimo elegido).
+- MEGA = el juego tal cual (todos los niveles, DIFICULTAD_NORMAL). ARCADE = dificultad DIFICULTAD_ARCADE (se fija `dificultad` al confirmar el modo: es la misma que antes se elegia en OPCIONES) y gameModeSkip(): SCENE_SNOW y SCENE_CUT_CITY -> SCENE_4_1 (garage), SCENE_DOJO -> SCENE_CUT_TECHNODROME. Se aplica en dos puntos del recorrido: la cutscene de Splinter (cut_scenes.c: return gameModeSkip(SCENE_DOJO)) y el titulo SCENE 3 (showSceneS3Title). OJO: en ARCADE el titulo "SCENE 3 / LET'S MELT THE SNOW, AND REBUILD NYC!!" se SALTEA entero (habla de la nieve y no se de que tiene que hablar en el arcade): de CUT_SHREDDER_APRIL se va directo al garage. Si se quiere un titulo arcade para ese tramo, hace falta el texto. La cutscene de Splinter se mantiene en los dos modos. El selector de niveles de la pausa (codigo Konami) sigue pudiendo entrar a Central Park / dojo en cualquier modo.
+- OPCIONES: se saco la fila GAME LEVEL (NORMAL/ARCADE). Las otras suben: PLAYER REST 6, CONTINUE 8, CONTROL PAD 10 (renglones 12-16), SOUND TEST 18, EXIT 20 (optTileRow); OPT_ROW_COUNT 5.
+- Tambien vale en 2 jugadores: el modo lo elige el jugador 1 (playerJoy(0)).
+- No probado en emulador (gcc -fsyntax-only de scenes.c, main.c y cut_scenes.c con y sin ENABLE_BANK_SWITCH; rescomp de mode_select.res). A mirar: el resultado visual de la conversion (marco cian algo palido, el banner), la velocidad del cambio de brillo y que la ROM LITE siga entrando en 4 MB (check_rom_size.py).
+
+## 03/11 - Tora: spritesheet nuevo + esfera de hielo de 4 cuadros
+- tools/gen_snow_boss.py lee new_tora_spritesheet.png (misma grilla 104x104; segment() con ygap=2) y new_ice_ball.png
+  (columnas explicitas: esfera, rajada, pedazos, esquirlas + sombra del artista 56x17 en celda 56x24).
+- snow_iceball ahora 96x64 x 4 cuadros (res: 12 8). tora.c: ICE_CELL 48,32; rotura 1 rajada -> 2 pedazos (t=4) -> 3 esquirlas (t=9) -> libre (t=16).
+- tora.h escalado a ojo: ICE_R 32->27, ICE_HIT_DX 24->21, ICE_HIT_Z 52->45, HOLD_Z 122->117, BODY_TOP 84->82, SAY_DY 92->90.
+- Verificado: rescomp + gcc -fsyntax-only (FULL y LITE). NO probado en emulador.
+
+## 03/11 - Raph: giro con patada (A) mas rapido e intocable
+- Solo el giro de A: PLAYER_RAPH_SPIN_TICKS 4->3, KICK_TICKS 14->10, SPIN_VX 3->4; playerCanBeHit/Air devuelven FALSE mientras specialSpin (STATE_ATTACKING + attackIsSpecial).
+- El sai (B+C) queda como estaba (se revirtio la tabla propia). NO probado en emulador.
+
+## 03/11 - Granitor: dos cajas de pizza en la pelea
+- Posicion medida sobre la captura del arcade (alineada con bg_factory: arcade x 0..287 = mundo 1737..2024, y mundo ~ 0,37*y_captura - 15): caja 1 celda x 1748, pies 116; caja 2 celda x 1765, pies 140 (pantalla del jefe: camX 1704).
+- level7_1.c: PZ71_* (aparecen en bossStart71, se levantan = toda la vida + get_pizza_sfx, se abren con ENERGY y desaparecen). Sprite factory_pizza (res/level7_1.res, NEAR) en PAL0 con tools/gen_factory_pizza.py (desde fw_pizza.png). Sin globo/voz "Pizza time!" (no pedido).
+- res/level7_1.h: se agregaron tambien van_roof/van_bumper (faltaban en el header versionado). rescomp + gcc FULL/LITE OK. NO probado en emulador.
+
+## 03/11 - Scene 7: al ganar, las tortugas saltan al hueco del ascensor
+- level7_1.c: bossExit71 (EX71_*), llamada desde bossUpdate71 cuando Granitor esta GONE. Por tortuga: espera a asentarse (idle/walking), camina al punto de salto (a 64 px del hueco, lane 114), saltan de a una (playerExitJumpStart, 44 f, pico 56) a (x 1872, lane 97: el pie de la puerta del ascensor) y se hunden con la anim 21 (playerManholeEnter; stage_level corre el step). Invulnerables mientras, 60 f de sala vacia y recien ahi el jingle.
+- Coordenadas del hueco medidas sobre bg_factory (zona oscura bajo la puerta, x 1833..1912, borde del piso y 97): son estimadas, ajustar EX71_X / EX71_Y si no calza. NO probado en emulador.
+
+## 03/11 - BUG Technodrome: fantasma en la esquina izquierda al terminar el descenso
+- Causa: la puerta cerrada de Traag (sprite 48x144, mundo x 4580) se crea con la camara en 4000, cuando su X de pantalla es 580. La X de un sprite del VDP es de 9 bits: entre ~464 y ~512+320 "da la vuelta" y se dibuja en la izquierda (a camara 4013 queda en x~55), deslizandose hasta salir. Coincide con el captura del reporte (losa gris alta de 48 px; el rojo del borde es la ventana roja del mapa).
+- Arreglo (level8_1.c): doorSpr y doorFly se ocultan mientras su X de pantalla este fuera de [-48, 320). NO probado en emulador.
+
+## 03/11 - BUG Granitor: puntito azul que parpadea al dar el culatazo
+- Causa: el cuadro 0 del culatazo (granitor_boss.png, fila 4) traia 2 px sueltos en (115,10) de la celda, arriba a la derecha, lejos del cuerpo. Se limpiaron tambien: 7 px en el borde izquierdo del cuadro 2 de esa fila (la punta del arma del cuadro 1, cortada por el borde de su celda) y 1 px suelto en (33,113) de los cuadros 2-5 de la fila 0 (quieto B). 13 px en total; nada mas cambia.
+- NO probado en emulador.
+
+## 03/11 - BUG puntitos brillantes arriba de la pantalla con el jefe al parpadear (y en el logo Konami)
+- Causa: el parpadeo de poca vida cambia la paleta del jefe con PAL_setPalette(..., DMA), que en SGDK es un DMA INMEDIATO: se ejecuta en pleno cuadro (tras el vblank, con el haz dibujando) y los escrituras a CRAM fuera del vblank dejan puntitos de color ("CRAM dots") arriba de la pantalla. Lo mismo hacia el logo Konami (PAL_setColors DMA + PAL_setColor).
+- Arreglo: los cambios en tiempo de juego van por la cola (DMA_QUEUE, que SYS_doVBlankProcess vacia en el vblank): granitor.c, bebop.c, krang.c (2), tora.c, traag.c, scenes.c (Rocksteady, 3). Konami: DMA_QUEUE_COPY (el buffer 'pal' local se reusa 3 veces por cuadro). Quedan en DMA directo las cargas de spawn/init. NO probado en emulador/Everdrive.
+
+## 03/11 - Cutscene Shredder/April (despues del Sewer): risa de Shredder
+- cut_scenes.c showCutShredderApril: tras "shell-brain" de Rocksteady (y sacar el globo) suena shredder_laugh_sfx por CH2 (2,4 s, prioridad SPL_VO_PRIO). Entra entera antes de que termine la pausa final (10 ticks + 3 s); START la corta (ya se hace XGM2_stopPCM(CH2)). NO probado en emulador.
+
+## 03/11 - Cutscene despues de 1-2 (Shredder saliendo del edificio): dura lo que el vgm
+- scenes.c showEnding: en vez de 3 s fijos, la escena corre hasta que termina music_ending (corte en MUSIC_ENDING_LEN, 485 NTSC / 404 PAL cuadros del vgm "April is Kidnapped"), o START. Tope de seguridad 12 s; si la musica ya no suena al entrar, 3 s como antes. NO probado en emulador.
+
+## 03/11 - Mousers: todos persiguen al jugador
+- baxter.c baxterRatSpawnAt (los Mousers de la cloaca y la fabrica): chaser = 1 siempre. Antes solo RAT_CHASERS (2) perseguian y el resto deambulaba por puntos al azar de la arena ("caminando perdidos"). Las ratas de la nave de Baxter (ratSpawnFromShip) no cambian. NO probado en emulador.
+
+## 03/11 - Mousers de los huecos: 5 por hueco, una sola vez + Mouser prendido como el arcade
+- level3_1.c: waves31 con 5 Mousers por hueco (hueco 0 y 1 en la oleada grande, hueco 2 antes de las rejas, hueco 4 en la sala de Baxter = 4 huecos x 5). Se saco el MO que repetia el hueco 0 en la oleada de 548. swHoleUsed (bitmask, se limpia en swInit): swHoleStart ignora un hueco que ya solto, asi no vuelven a salir de ahi.
+- Mouser prendido (3 capturas del arcade en tools/latch_ref/): tools/gen_sewer_mouser_latch.py recorta el Mouser de cada captura (componente conexa) a res/sprites/sewer_mouser_latch.png (3 frames 48x40, paleta de sewer_mouser, PAL3) y escribe las esquinas en coordenadas de la celda de la tortuga (LATCH_OX/OY en baxter.c). Alineado contra ANIM_MOUSER_BITE de Mike (offsets 29,2 / 36,1 / 33,2 captura->celda).
+- baxter.c: en RAT_LATCH el sprite del Mouser (solo sewer_mouser; las ratas de la nave siguen igual) se esconde y se muestra ratLatchShow: sprite aparte pegado a la celda de la tortuga, frame = p->heldFrame (avanza con el mash), por delante de la tortuga, espejado si la rata viene por la derecha. Leo/Don dibujan la mordida 12/8/5 px a la derecha de Mike/Raph (latchCharDX). Sin VRAM o sin anim de mordida (Slash): pose del salto de siempre.
+- player.c/h: playerMouserFace() espeja a la tortuga hacia el Mouser (el arte mira a la izquierda); biteFlip lo restaura al salir de STATE_GRABBED.
+- Verificado: rescomp de level3_1.res + gcc -fsyntax-only (FULL y LITE) de baxter/level3_1/level7_1/player. NO probado en emulador. A mirar: que el Mouser calce sobre el brazo en Leo/Don (el offset sale de los bbox de las hojas, no de capturas propias) y la VRAM con 3 Mousers + uno prendido.
+
+## 03/11 - Fabrica (7-1): los Mousers salen solo del hueco del piso (5)
+- Captura del arcade: hueco negro 19x11 en el piso, al fondo a la izquierda de la caja. Ubicado contra bg_factory (camara de la captura ~80-94, el fondo trae una mancha oscura justo ahi): centro mundo (213, 81), +-5 px.
+- level7_1.c: se sacaron los Mousers que entraban por los bordes (oleadas 54 y 175). La oleada 54 lleva SP_MOUSER con side = 5: hole71Start abre el hueco (factory_hole, 3 poses, tools/gen_factory_hole.py, PAL3) y hole71Update suelta uno cada HL71_GAP frames (max HL71_ALIVE vivos) via baxterRatSpawnAt, cayendo desde la boca a una lane del piso. Una sola vez (hl71Used); specialAlive71 mantiene la camara clavada hasta que salen los 5.
+- Verificado: rescomp level7_1.res + gcc -fsyntax-only (FULL y LITE). NO probado en emulador. A mirar: posicion fina del hueco, y que la salida (anim de "salir del hueco" de la pared + caida a la lane) se vea bien en un hueco de piso.
+
+## 03/11 - Creditos: tester ZeroVolt
+- ending.c crEntries: la pantalla TESTER lleva ROBOT-RANDOM y ZEROVOLT (segundo nombre, misma pantalla: no cambia la duracion total de los creditos). gcc -fsyntax-only FULL/LITE OK. No probado en emulador.
+
+## 03/11 - Continue: la cuenta grande arranca en 15
+- scenes.c CONT_SOLO_START_SECONDS 34 -> 15 (un jugador, cuenta grande en el centro). Ya no hace falta que suene entero music_continue (35 s): se corta con la cuenta y vuelve el tema del nivel. La cuenta chica del HUD (2P) sigue en 9. gcc FULL/LITE OK, no probado en emulador.
+
+## 03/11 - Version 0.4.1
+- scenes.c GAME_VERSION "0.4.0" -> "0.4.1" (se ve abajo a la derecha del menu de titulo: VERSION 0.4.1 + fecha del build).
+
+## 04/11 - Cuelgue en la cutscene del incendio (0.4.1, Model 2): no era el juego
+- Diagnostico con S/F/V/J1/J2 en pantalla: el juego esperaba que se suelte START (roofSkipPressed) y el joystick 2 estaba presionando START (una figura de Raphael se cayo sobre el pad). La 0.4.1 no tiene el bug. Diagnostico revertido (git checkout de cinematic_fire.c).
+
+## 04/11 - Escena de prueba Shadow/Highlight (fuego traslucido)
+- src/sh_test.c/.h: escena de prueba SIN recursos (todo generado por codigo): pared en BG_B (baja prioridad), llamas en 4 zonas (opaco, tramado/dither, sombra por prioridad, glow con operadores de highlight = sprites PAL3 color 14), personaje de VDP crudo que se mueve. A = S/H on/off, B = personaje delante/detras, START sale. Se activa con TMNT_SH_TEST 1 (build_config.h o -DTMNT_SH_TEST=1; por defecto 0): main.c la corre antes del logo de SEGA. gcc -fsyntax-only FULL/LITE/TEST OK. NO probado en emulador. Ojo: el color 14 de PAL3 es magenta a proposito (con S/H apagado se ve donde estan los operadores).
+
+## 04/11 - Game Over colgado (0.4.1, reportado por testers): stack pisando el fin del heap
+- Sintoma: en 2-2 (cartel viejo en texto) y 4-2 (cartel animado), tras la cuenta del Continue aparece el GAME OVER y despues pantalla negra sin sonido. LITE y FULL, consola y Kega Fusion.
+- Reproducido en Genesis Plus GX (LITE, nivel 2-2, puntaje 21 = entra al top 10) con un frontend libretro propio. PC muestreado: bucle de MEM_pack (heap de SGDK) llamado desde SPR_initEx de hsSceneBegin (iniciales/tabla).
+- Causa: gameOverPlayInLevel() se llama desde adentro del nivel (stack ya en ~1,7 KB de los 2,5 KB, STACK_SIZE 0xA00) y reservaba base[64] + buf[64] (256 bytes) + buf[15] en goRunSign, mas SPR_update/PAL_* debajo: el stack bajaba hasta 0xFFF5CD y pisaba la marca de fin del heap (0xFFF5FE, quedaba en 0x0001). El siguiente SPR_initEx hacia MEM_pack y giraba para siempre. Es el mismo bug que ya se arreglo en la escena del jefe de Rocksteady (25/09).
+- gameover.c: goBase[64] y goBuf[64] ahora son static (gastan 256 bytes de BSS en vez de stack); goRunSign reutiliza goBuf. Margen: el stack pasaba el limite por ~49 bytes, se liberan ~286.
+- tools/mapper/check_edition.py: la copia FULL (out/tmnt_megadrive_port_<version>_full.bin) sale rellena con 0xFF hasta 5 MB (5120 KB) para el Everdrive MD v2.6 (solo activa el mapper con ROMs > 4 MB); se relee el archivo para verificar. pad_rom_test.py queda por compatibilidad. Los testers ya no tienen que rellenar a mano.
+- NO probado el arreglo en emulador (no hay toolchain m68k aca): hay que recompilar LITE y FULL.
+
+## 04/11 - Version 0.4.2
+- scenes.c GAME_VERSION "0.4.1" -> "0.4.2": arreglo del Game Over colgado + FULL rellena a 5 MB (ver entrada anterior).
+
+## 04/11 - Continue de un jugador: solo la cuenta grande (0.4.2)
+- Sintoma (tester): primero aparecia la cuenta chica del HUD y despues la grande. Causa: contBigShow devolvia FALSE cuando no habia VRAM de sprites contigua (nivel lleno / VRAM fragmentada) y contDrawText caia al texto del HUD; al segundo siguiente, con lugar, pasaba a la grande. Es la misma falta de VRAM que hacia salir el GAME OVER viejo en texto.
+- gameover.c: cbAdd y goSignCreate usan sprVramFits (desfragmenta la VRAM si el total alcanza). Nuevo contBigShown().
+- scenes.c: con un solo jugador contDrawText nunca dibuja la chica; si la grande no entra espera y continuePoll reintenta cada cuadro; solo tras ~180 cuadros (3 s) sin lograrlo cae al texto del HUD. La musica del continue suena igual. continueStepAll: el otro jugador cuenta como "fuera" tambien si aun no paso por continuePoll pero ya esta fuera sin cuenta (slot del P2 que nunca entro).
+- NO probado en emulador.
+
+## 04/11 - Nivel 5-2 El Dojo (solo el fondo, sin enemigos)
+- Arte: res/images/lvl_dojo/DOJO_PALETA CORES.png (1296x239; 15 filas de muestra de colores + 224 de arte) y dojo_reflejo.png (94x61, el reflejo de las ventanas). Las 3 ventanas del arte (x 928/1036/1144, y 40..100) traen el skyline pintado con el reflejo (franjas blancas) encima; la mascara coincide 100% con el blanco de las 3.
+- tools/gen_level_dojo.py: FRENTE en BG_A (el arte recortado a 1264 px = el pilar gris; el vidrio queda transparente salvo el reflejo, que se mueve con la camara) y BANDA de BG_B con el skyline a 1/2 de la camara (filas de tile 5..12). Las 3 ventanas son recortes corridos 0/44/24 px del mismo dibujo: se juntan en una tira de 138 px y lo que tapaba el reflejo se rellena con otra ventana (333 px que ninguna ve se copian del vecino). La tira (136 px) se repite en ping-pong (espejada, 272 px) para que empalme sin corte. Salida: bg_dojo_*.bin/png, bg_dojo_preview.png (camara 0/mitad/final), bg_dojo_skyline.png, src/level_dojo_bg.h. Frente 1173 tiles (peor caso 490), banda 118 tiles (peor caso 117).
+- res/level_dojo.res (NEAR) + res/level_dojo.h (rescomp), src/level_dojo.c (StageLevel levelDojo; showSceneDojo): sin oleadas ni jefe, se camina de punta a punta (pies 146..216, tope parejo) y al llegar al final (levelW-200) sigue SCENE_CUT_TECHNODROME. Musica: music_shogun ("20 - Shogun.vgm", ya estaba en audio.res), volumen 80.
+- main.c: SCENE_DOJO llama a showSceneDojo(); scenes.c: sale de pendingScenes. tools/mapper/README.md: level_dojo en la lista NEAR.
+- gcc -fsyntax-only OK (level_dojo.c, main.c, scenes.c); rescomp OK. NO probado en emulador (no hay toolchain m68k aca).
+- Pendiente: el arte sigue mas alla de x 1264 (cortado a mitad de una ventana); si el nivel continua, hay que pasar el resto.
+
+## 04/11 - Dojo: franja negra arriba (HUD)
+- Causa: el HUD va en el plano WINDOW (filas de tile 0-3, y 0..31), que REEMPLAZA a BG_A ahi: las canerias del arte (filas 0-3 del frente) nunca se veian y, sin nada en BG_B en esas filas (la banda del skyline es 5-12), se veia el color de fondo (negro). En la nieve no pasaba porque el cielo de BG_B llega hasta la fila 0.
+- gen_level_dojo.py: las 4 filas de arriba del arte se sacan del frente y pasan a una segunda banda de BG_B (band1, 1/1 de la camara, 160 celdas). level_dojo.c / level_dojo.res / res/level_dojo.h actualizados. Banda: 298 tiles, peor caso 197 (limite 320). NO probado en emulador.
+
+## 04/11 - Fuego traslucido por TRAMADO (variante, el macizo queda)
+- tools/gen_fire_dither.py: desde res/sprites/fire_strip_new.png (NO se toca) genera fire_strip_dither.png (mismo 64x512, misma paleta PAL2, indice 0 transparente) volviendo transparentes pixeles en patron Bayer 4x4 segun el color: crema/amarillo (4,5,6) 100%, naranja (7) 75%, naranja rojizo (9) 50%, rojo (10) 50%, rojo oscuro (11) 25%. Queda el 71% de los pixeles. El periodo 4 divide a 8 y 64: empalma entre tiles y entre celdas. Tabla DENSITY editable. Preview: res/sprites/fire_strip_dither_preview.png (original arriba, tramado abajo, sobre fondo de cuadros).
+- level1.res: TILESET fire_tiles_dither (+16 KB NEAR); res/level1.h con el extern (igual al que genera rescomp). build_config.h: FIRE_DITHER (1 = tramado, 0 = macizo; por defecto 1). scenes.c: macro FIRE_TILESET en fireInit/fireUpdate (el fuego de primer plano del 1-1 y la otra escena que usa fireInit).
+- gcc -fsyntax-only OK con FIRE_DITHER 1 y 0; rescomp OK. NO probado en emulador. Ojo: el tramado se mueve con el scroll del plano (5/4 de la camara) contra un fondo quieto: puede "brillar"; en CRT se mezcla, en emulador se ve la malla.
+
+## 04/11 - Fuego por tramado DESCARTADO
+- El usuario probo el fuego traslucido por tramado (FIRE_DITHER) y "quedo horrible": se revierte el commit completo (fire_strip_dither.png, gen_fire_dither.py, FIRE_DITHER, FIRE_TILESET, fire_tiles_dither). Queda el fuego macizo de siempre (fire_strip_new.png). Si se retoma la idea de traslucido, queda la via de Shadow/Highlight (src/sh_test.c, escena de prueba).
+
+## 05/11 - Dojo: fondo final (DOJO_FINAL.png, 2460x224) con parallax de 6 ventanas
+- Fuente nueva res/images/lvl_dojo/DOJO_FINAL.png (sin filas de muestra; mismos 16 colores, el 15 sigue siendo negro). Dos grupos de 3 ventanas (x 928/1036/1144 y 1711/1819/1927); el vidrio es de 94x63 desde y=37 (el de la version de prueba se habia medido 3 filas mas abajo). El reflejo (434 px) sale de lo que es blanco en las 6 ventanas (coincide con dojo_reflejo.png).
+- tools/gen_level_dojo.py reescrito: frente en BG_A con el vidrio transparente salvo el reflejo (fijo); cada grupo son 3 recortes (corridos 20/0/44 px, coinciden 100%) de un skyline propio (A y B distintos): se reconstruyen sin reflejo (371 px que ninguna ventana ve se copian del vecino) y van en la banda de BG_B (filas 4..12) a 1/2 de la camara, en ping-pong de 136 px y SOLO en las columnas que cada grupo puede mostrar (456..792 y 848..1184): el resto de la banda queda vacio. Aparte, las filas 0-3 del arte (el HUD las tapa en WINDOW) van en la banda "top" a 1/1. Ancho del nivel 2464 (2460 + 4 columnas repetidas). Frente 1902 tiles (peor caso 465), bandas 502 tiles (tope 512), peor caso en pantalla 249 (tope 320).
+- level_dojo.c / level_dojo.res / res/level_dojo.h / src/level_dojo_bg.h regenerados. gcc -fsyntax-only OK (level_dojo.c, main.c, scenes.c), rescomp OK. NO probado en emulador.
+- INTENTO DESCARTADO (no esta en el repo): negro del arte como indice 0 transparente + indice 15 naranja animado junto con el 14, con PAL3 como copia de PAL0 con el 15 negro para las celdas a la altura de la banda (bit 15 del mapa ancho en stage_bg.c). El usuario prefiere no usar una linea de paleta (se reservan para enemigos): se revirtio stage_bg.c/.h y se deja la paleta tal cual (negro opaco en el 15).
+- Sin commitear a proposito: res/images/lvl_dojo/sprites_bambu e vela.png (velas/candelabros y bambu para los props del nivel; todavia no se usan).
+
+## 05/11 — Dojo (5-2): huecos con soldiers, candelabros voladores y bambu
+Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolchain m68k aca). Todo en PAL0: PAL2/PAL3 quedan para enemigos.
+- tools/gen_dojo_props.py: de "sprites_bambu e vela.png" (todos sus colores ya estaban en pal_dojo) saca dojo_candle (32x64: anim 0 = llama x3, anim 1 = el inclinado con el apagavelas), dojo_bamboo (32x72, 6 cuadros: 0 agujerito, 1-5 las 4 canas subiendo por la punta) y dojo_hole (32x16: hueco chico / circulo negro). res/level_dojo.res (SPRITE x3) + res/level_dojo.h regenerado.
+- enemy.c/h: initEnemyHoleSpawn + holeStep (lidThrow = 2): el morado sale saltando con el cuadro 3 de la fila 18 (la del salto del escalon, brazos arriba), 44 ticks (30 de arco de 26 px + 14 de aterrizaje), sin tapa; despues CHASE. stage_level: stageSpawnHole(x, y, dir) (copia de stageSpawnManhole).
+- src/dojo_props.c/.h (levelInit/Update/Release del dojo):
+  - HUECOS (5): al pasar los pies del que va adelante el trigX se cava (12 ticks chico + 12 completo) y sale el morado (se reintenta si no hay lugar/VRAM). Quedan abiertos: la tortuga que los pisa se cae (playerManholeFall, 3 barras, globo "Duuuh...").
+  - CANDELABROS (6): llama animada; un golpe -> cuadro inclinado 6 ticks y sale volando 5 px/f alejandose de la tortuga; mata (hp entero) a cada soldier que cruza, una vez cada uno, y suma punto. Arte espejado cuando vuela a la derecha (como el parquimetro). No bloquean el paso.
+  - BAMBU (4): ciclo agujerito 45 -> sube (5 cuadros x 2) -> arriba 50 -> baja -> descanso 60. En los primeros cuadros de la subida, quien este parado encima (en el piso, no saltando: playerCanBeHit) recibe playerHitBarsKnockdown 1 barra. Solo corre con el sprite en pantalla.
+- Posiciones: PLACEHOLDERS en las tablas de dojo_props.c (no tenia las coordenadas del mockup a mano); hay que acomodarlas.
+- sprites_bambu e vela.png pasa a versionarse (lo usa el generador).
+
+## 05/11 — build_rom_ssf.bat no dejaba tmnt_megadrive_port_0.4.2_full.bin
+- Causa: check_mapper.py fallaba ("lo NEAR pasa de 3 MB (0x343D78) y la ROM pasa de 4 MB") y el .bat salta check_edition.py (el que escribe el _full.bin con nombre y relleno a 5 MB). El _full.bin que quedaba en out/ era viejo.
+- El unico dato crudo pasado los 3 MB eran kiss_tiles / kiss_map / kiss_delta (cutscene del beso, 36,7 KB): estaban en cutscenes.res (FAR) pero cut_scenes.c los lee por puntero y con DMA_queueDma. Movidos a res/cut_kiss_near.res (NEAR) + res/cut_kiss_near.h; cutscenes.res/.h sin ellos; cut_scenes.c incluye el header nuevo; README del mapper actualizado.
+- Verificado con el symbol.txt del ultimo build: fuera de esos 3 simbolos no hay nada no-FAR pasado 0x300000; sin FAR el resto ocupa ~2,9 MB. NO se pudo recompilar la ROM aca (sin m68k): hay que correr build_rom_ssf.bat y mirar que check_mapper diga OK. ROM total ~4,13 MB: en FULL esta bien (relleno a 5 MB); LITE no entraria en 4 MB.
+
+## 05/11 — Globos del 1-1 corruptos (ROM > 4 MB): causa real = LZ4W + ventana del mapper
+- Reproducido en Genesis Plus GX con la _full.bin real: rayas negras en los 2 globos (VRAM: tiles 1094-1143 distintos de una ROM que anda; el buffer descomprimido en RAM ya sale mal).
+- NO era "la ROM pasa de 4 MB" a secas, ni _stext, ni el reparto NEAR/FAR (esas hipotesis quedaron descartadas: ROMs relinkeadas > 4 MB se veian bien).
+- Causa: LZ4W copia bytes "de ROM" con offset signo de 16 bits (hasta ~32 KB antes del stream). roof_baloon esta en 0x40211C (pagina 8, a 8 KB del inicio); SGDK la mapea en la region 6 (0x300000) y por debajo hay la region 5 (pagina 5), no la pagina 7. El emulador lo confirma: la copia leia 0x2FBFE8 en vez de 0x3FBFE8.
+- Arreglo: SGDK src/mapper.c (LZ4W_LOOKBACK / setBankPair): dato en los primeros 64 KB de la pagina N => region 6 = N-1, region 7 = N, se devuelve 0x380000. Parche en tools/mapper/sgdk_mapper_lz4w_lookback.patch. Verificado (06/11): lib_ssf recompilada + FULL de 4117 KB; los 4 cuadros de globos en Genesis Plus GX son identicos pixel a pixel a los de una ROM que anda, y el usuario lo confirmo en su emulador. Pendiente: Everdrive PRO / v2.6.
+- check_mapper.py: con ROM > 4 MB falla si mapper.c no tiene el arreglo o lib_ssf es mas vieja que mapper.c. Ya no dice "sacar recursos".
+- Nota: el "algunos pixeles que parpadean" del tester del Everdrive v2.6 (01/11) podria ser este bug (la 0.4.0 pasaba de 4 MB? no confirmado).
+
+## 06/11 — SFX: explosiones y disparos casi no se oian (reporte de la comunidad, 0.4.2)
+- Comentario: "los efectos siguen muy bajos o faltan: foot soldiers que explotan, balas de las armas; solo se oyen los golpes de las tortugas".
+- Causa (por codigo, sin probar en emulador): foot_soldier_explode (1,04 s) y los golpes (hit_turtles 0,3 s, hit_foot_sfx, mouser_hit_sfx, boss_hit, special_attack...) iban todos por CH3 con prioridad 15. XGM2 reemplaza si prioridad nueva >= la actual (xgm2.c: solo rechaza si prio_actual > nueva), asi que el siguiente golpe cortaba la explosion. rodney_shoot_sfx (CH3, prio 6/12/14) no podia cortar un golpe de prio 15.
+- Cambio: src/sfx_mix.h (nuevo) con sfxBoom(fallbackPrio) y sfxShot(fallbackPrio): primero CH2 (canal de las voces) con prio 12 (explosion) / 11 (disparo); si XGM2_playPCMEx devuelve FALSE (CH2 ocupado por una voz de prio 15) cae al CH3 con la prioridad que tenia cada llamada. 40 llamadas reemplazadas en 21 archivos de src/ (mismos argumentos que antes como fallback).
+- Efectos secundarios esperados: los gritos de ataque de las tortugas (CH2, prio 8) no entran durante el ~1 s de la explosion; las voces (15) siguen cortando la explosion; los loops de ascensor del 5-x/8-1 (CH2, prio 6) se cortan y se relanzan solos como ya hacian con las voces.
+- Pendiente de oido: confirmar que se escucha la explosion en peleas con golpes seguidos, y que los gritos de ataque no se sienten ausentes. Si molestan: bajar SFX_BOOM_CH2_PRIO a 8 en sfx_mix.h (los gritos vuelven a cortar la explosion) o acortar el WAV.
+
+## 06/11 — Laser del robot del latigo salia mas abajo que la punta del arma
+- robot.c: el sub-sprite del rayo (whip_waves 96x16, linea del rayo en la fila 7) se dibujaba a tope-del-frame-del-robot + 40, o sea la linea del rayo quedaba en la fila ~47 de la celda 184x80.
+- Medido en res/sprites/robot_whip.png (anim 9, ultimo cuadro): la punta del arma y el rayo estan en la fila ~32 de la celda. Se cambio el +40 por ROBOT_LASER_DY = 25 (robot.h; 32 - 7), en robotFireLaser y robotUpdateLaser. Sube ~15 px.
+- Sin cambios: la X (el rayo nace en el centro del cuerpo, ROBOT_BODY_CX = 28; la punta del arma esta ~27 px mas adelante en la celda) y el area de golpe (usa laserY, los pies). No probado en emulador.
+
+
+## 07/11 — Jefe del Dojo: SHOGUN (5-2)
+- Pedido de Gustavo: agregar al jefe SHOGUN (res/images/lvl_dojo/SHOGUN.png) y recrear la pelea de NES (video): en algun momento se le separa la cabeza y levita en circulo amplio; tiene lanza y golpea con ella.
+- Decisiones (respuestas de Gustavo): la cabeza es intocable pero lastima; se separa POR TIEMPO (~15 s de pelea); el jefe esta al final del escenario con la camara clavada (la ultima pantalla); vida/dano como Tora / Granitor.
+- Arte: tools/gen_dojo_boss.py corta SHOGUN.png en dojo_shogun.png (celdas 128x128, centro de las piernas en x 30, 7 filas: camina, lanza, golpeado, muerte y las 3 variantes SIN cabeza), dojo_head.png (56x48: levita, rueda, con el pelo, tirada), dojo_head_sh.png (sombra) y dojo_boom.png (3 explosiones). Una sola paleta (PAL3, solo mientras dura la pelea). res/level_dojo_far.res (FAR, FAST) + level_dojo_far.h escrito a mano; rescomp lo procesa sin errores: 23 KB empaquetados, cuerpo 96 tiles maximo.
+- src/shogun.c/.h (modelo: tora.c): ENTER (entra por la derecha) -> CHASE (persigue a la tortuga mas cercana) -> ATTACK (lanza alzada SHOGUN_WIND=22 frames de aviso, golpe con ventana de 7 frames, SHOGUN_SPEAR_DMG=2 y derriba, alcance ~76 px) -> HURT. A los SHOGUN_HEAD_T=900 frames de pelea: SPLIT (44 frames, el cuerpo queda golpeado, la cabeza sube con el pelo) y despues la cabeza ORBITA una elipse que cubre la arena (4 grados de 1024 por frame, ~256 frames por vuelta, a 62 px de altura, con sombra), titilando calavera/nuca. Contacto con la cabeza: SHOGUN_HEAD_DMG=1 (cooldown 50 frames por tortuga); saltando se esquiva (playerCanBeHit no cuenta al que esta en el aire). Sin cabeza el cuerpo camina mas rapido y ataca mas seguido. Anti-trabado igual que Tora (la racha de golpes se absorbe y contraataca).
+- Vida SHOGUN_HP=48 (Granitor 40, Tora 56) escalada por diffBossHp. Muerte: 3 cuadros, explosion encima (dojo_boom + sfxBoom), el mismo grito de Tora, la cabeza cae al piso, parpadea y desaparece; 45 frames despues se gana el nivel (cutscene del Technodrome).
+- level_dojo.c: bossInit/Start/Update/Dying/Release; arena = camX+24 .. camX+296, lane LVLDOJO_WALK_Y_MIN/MAX; sigue sonando music_shogun (sin tema aparte ni voz).
+- NO compilado completo ni probado en emulador. Chequeado: gcc -fsyntax-only con -Wall -Wextra de shogun.c y level_dojo.c sin avisos, y rescomp de level_dojo_far.res OK.
+- A ajustar de oido/vista: SHOGUN_HEAD_T (cuando se separa), SHOGUN_ORBIT_STEP / SHOGUN_ORBIT_Z (velocidad y altura de la cabeza), SHOGUN_ATK_DX / SHOGUN_HIT_DX / SHOGUN_HIT_W (alcance de la lanza), SHOGUN_WIND (aviso), SHOGUN_SPEAR_DMG, SHOGUN_HP, el espejado (centro de piernas en x 30 de la celda: si se ve corrido al mirar a la izquierda, tocar shogunRender).
+- Ojo: la ROM ya pasa los 4 MB (la edicion LITE no se puede armar igual, de antes); el jefe suma ~23 KB.
+
+## 07/11 — Dojo: PORTA TIGRE (el tigre camuflado en las puertas)
+- Pedido de Gustavo: agregar el enemigo "PORTA TIGRE.png" (tigre pintado en las puertas del escenario) replicando el video de NES. Respuestas: aguanta VARIOS golpes; al morir se QUEMA (las 3 llamas del asset); cada puerta suelta UN tigre.
+- Hallazgo: las 2 puertas de la hoja son las del fondo redibujadas con el tigre pintado: calzan pixel a pixel con DOJO_FINAL.png en x=1319 y x=1561 (y=31, 78x80), y la paleta del PNG es identica a la del fondo (PAL0). El sprite de la puerta se dibuja encima del fondo.
+- Arte: tools/gen_dojo_tiger.py -> dojo_tdoor (2 cuadros, "respira"), dojo_tsil (silueta blanca/gris), dojo_tiger (agazapado, salto, corrida x3; ojo: el agazapado mira a la IZQUIERDA y el resto a la derecha), dojo_tshadow, dojo_tflame. res/level_dojo_far.res (+ .h a mano). Verificado con un montaje: puerta / silueta / agazapado calzan sin costura sobre el fondo.
+- src/dojo_tiger.c/.h (llamado desde dojo_props.c, como los huecos): PINTADO -> al pasar los pies del que va adelante a TG_TRIG_DX=230 px antes de la puerta se saca la pintura y parpadea la silueta (TG_FLASH_T=110 frames) -> AGAZAPADO 14 frames -> SALTO en arco (26 frames) hacia la tortuga mas cercana, cayendo en SU lane -> CORRE (3 px/f) cruzando la pantalla; con una tortuga adelante a 36..92 px y en su lane EMBISTE (salto de 24 frames, 110 px). Tocarlo (sin estar saltando) da TG_RUN_DMG=1 / TG_POUNCE_DMG=2 barras y derriba. Sale de pantalla y desaparece. La puerta queda lisa.
+- Golpes: TG_HP=5 (golpe 1, patada saltando 2, especial 5), no se frena; parpadea naranja/verde (PAL3, se guarda y devuelve lo que tenia: la usan los foot soldiers). Muerte: se frena, parpadea con 3 llamas encima y desaparece; +2 puntos, sfxBoom.
+- NO compilado completo ni probado en emulador. Chequeado: gcc -fsyntax-only -Wall -Wextra sin avisos; rescomp OK (puerta 100 tiles, tigre 50, silueta 44; +11 KB de ROM aprox. empaquetados).
+- A ajustar: TG_TRIG_DX / TG_FLASH_T (aviso), TG_RUN_PX, TG_LEAP_DX, TG_POUNCE_*, TG_HP, danos. Pendiente de ver: cuanta VRAM queda con puerta (100 tiles) + tigre + soldiers (si no entra, la puerta no se dibuja y se ve lisa; el tigre igual sale), y el parpadeo naranja/verde (si los foot soldiers en PAL3 se ven raros ese instante, pasar a otra linea).
+
+## 07/11 — Dojo: el tigre vuelve hasta morir, camara trabada, musica de jefe
+- Pedido de Gustavo: el PORTA TIGRE tiene que volver a pasar hasta matarlo (sale de camara y vuelve a entrar corriendo hacia el otro extremo) y la camara se traba hasta matarlo. Al jefe, la musica de jefe.
+- dojo_tiger.c: nuevo estado TS_OFF. Al salir de pantalla se esconde TG_REENTER_T=45 frames y vuelve a entrar por el MISMO lado (a TG_REENTER_X=60 px del borde) corriendo hacia el otro, en la lane de la tortuga mas cercana. Sin VRAM para el tigre al terminar el aviso, reintenta hasta TG_CROUCH_RETRY=150 frames.
+- La activacion ya no es por distancia dentro del modulo: level_dojo.c tiene 2 OLEADAS de actor (SP_TIGER = STAGE_SPECIAL|1, x = numero de puerta). trigX = puerta - TG_TRIG_DX (100), lockX = puerta - TG_LOCK_DX (121: la puerta queda en el medio). specialAlive = tigres activados vivos (la camara no se suelta); waveBusy = hay un tigre vivo (la oleada de la otra puerta espera). Los soldiers vivos de los huecos tambien traban la camara mientras dura la oleada.
+- level_dojo.c: .bossMusic = music_boss (vol 80); stage_level la arranca al entrar el Shogun.
+- NO compilado completo ni probado en emulador (gcc -fsyntax-only -Wall -Wextra sin avisos).
+
+## 07/11 — Shogun: aparece titilando en vez de entrar caminando
+- Pedido de Gustavo. shogun.c: el jefe aparece ya adentro de la arena (arenaRight - SHOGUN_ENTER_DX), quieto y mirando a la tortuga mas cercana, titilando cada vez menos: en un ciclo de SHOGUN_APPEAR_STEP=8 frames se ve 1/8 al principio y 8/8 al final (SHOGUN_APPEAR_T=90 frames). Despues empieza la pelea (CHASE). No recibe dano mientras aparece.
+- NO compilado completo ni probado en emulador (gcc -fsyntax-only sin avisos).
+
+## 07/11 — Tigre: retrocede al golpearlo y aguanta 5 golpes; Shogun: explosiones en cadena
+- Pedido de Gustavo. dojo_tiger.c: cada golpe cuenta 1 (antes la patada saltando 2 y el especial 5): aguanta exactamente TG_HP=5 golpes. Al recibir uno pasa a TS_KNOCK: retrocede en contra de su direccion frenando (TG_KNOCK_V0=4 px/f -> 0 en TG_KNOCK_T=14 frames, ~28 px), si estaba en el aire cae, y despues sigue corriendo en la misma direccion (no embiste por 20 frames). Invulnerable mientras retrocede.
+- shogun.c: la muerte ahora tiene EXPLOSIONES EN CADENA como Granitor: SHOGUN_BOOMS=7 explosiones de dojo_boom (chica -> grande, 6 frames por cuadro), una cada SHOGUN_BOOM_GAP=9 frames, repartidas sobre el cuerpo (tabla boomOff), cada una con sfxBoom; pool de SHOGUN_BOOM_POOL=3 sprites. Reemplaza a la explosion unica. Se usa dojo_boom (paleta del Shogun en PAL3) y no granitor_boom (necesita la paleta de Granitor).
+- NO compilado completo ni probado en emulador (gcc -fsyntax-only -Wall -Wextra sin avisos).
+
+## 07/11 — Shredder: en NORMAL el rayo saca 5 barras en vez de la vida
+- Pedido de Gustavo. shredder_boss.c (beamUpdate): con dificultad == DIFICULTAD_NORMAL el rayo llama a playerBeamHitBars(p, x, SHRED_BEAM_NORMAL_BARS=5) en vez de playerDemutantHit. En ARCADE sigue desmutando (pierde la vida entera).
+- player.c/.h: nueva playerBeamHitBars: resta las barras EXACTAS (playerTakeHitEx con exact=TRUE: sin la reduccion 3/4 de NORMAL, son 5 de 10) y, si le queda vida y la hoja tiene ANIM_ELECTRO, la deja electrocutada como playerElectroHit. Si tenia 5 o menos barras, KO normal.
+- NO compilado completo ni probado en emulador (gcc -fsyntax-only sin avisos nuevos).
+
+## 07/11 — 1-1: las bolas de la escalera aplastan a los foot soldiers
+- Feedback de la comunidad (YouTube): en el arcade las bolas que caen por la escalera del 1-1 golpean a los enemigos. Gustavo: activarlo, pero que no pise a los que recien entran.
+- scenes.c (ironBallUpdate): vuelve la colision con los soldiers (sacada el 30/08): los mata (damageEnemy con su vida), los lanza alejandolos de la bola (enemyDeathPush) y suena la explosion. Excepciones: tienen que llevar IRON_BALL_ENEMY_GRACE=60 frames en juego fuera de SPAWNING (ironBallGrace, lo avanza ironBallGraceTick una vez por frame) y su centro tiene que estar IRON_BALL_ENEMY_MARGIN=40 px adentro de la pantalla.
+- NO compilado completo ni probado en emulador (gcc -fsyntax-only: sin avisos nuevos).
+
+## 07/11 — Anti-trabado de los jefes (feedback YouTube: "no es Final Fight")
+- Comentario: en el arcade no se le puede pegar a los enemigos (sobre todo a los jefes) tantas veces seguidas; avanzan o te devuelven el golpe en medio del combo.
+- Umbrales mas bajos (aguantan ~2 golpes limpios y reaccionan): RS_COUNTER_HITS, BEBOP_COUNTER_HITS y SHRED_COUNTER_HITS 4 -> 3 (contraatacan en el 3ro); TORA_STREAK_MAX 4 -> 2, SHOGUN_STREAK_MAX 4 -> 2, GRAN_STREAK_MAX 3 -> 2 (el 3ro lo absorben). Traag ya estaba en 2.
+- Krang (no tenia): KRANG_STREAK_MAX=2 / KRANG_STREAK_RESET=90; el 3er golpe seguido lo absorbe (saca vida, no lo frena) y al azar patea hacia el que le pego o retrocede KRANG_BACK_T=30 frames a 2 px/f mirando a la tortuga.
+- Shogun: el anti-trabado ahora al azar contraataca (como antes) o RETROCEDE (SHOGUN_BACK_T=26 frames a 3 px/f).
+- Baxter no se toco: vuela por una grilla y no se frena con los golpes (no se lo puede trabar).
+- NO compilado completo ni probado en emulador (gcc -fsyntax-only sin avisos).
+
+## 07/11 — Traag y Krang: pegado al cuerpo ya no se los traba
+- Reporte de Gustavo: pegado al cuerpo de Traag o de Krang su golpe nunca te daba y se los mataba a golpes.
+- Traag: la caja del culatazo empezaba 24 px delante de su centro (TRAAG_PUNCH_HIT_DX 64 - W 40) y el se acerca hasta TRAAG_MIN_DIST 25: la tortuga encima quedaba afuera. Ahora pega desde TRAAG_PUNCH_BACK=16 px DETRAS del centro hasta el borde de adelante (104). Ademas decide pegar con la tortuga en la lane desde la que ella le pega (TRAAG_HIT_DY_UP/DOWN: -5..+7) y no solo con +-2 (TRAAG_ALIGN_DY).
+- Krang: la patada solo pegaba hacia adelante (fwd >= 0) y por la zona muerta para darse vuelta (KRANG_TURN_DZ 15) podia quedar mirando para el otro lado; y decidia atacar con +-3 de lane cuando la tortuga le pega con +-5. Ahora: 'near' usa KRANG_HIT_DY, al empezar la patada se da vuelta hacia la tortuga sin zona muerta, y la patada pega tambien hasta KRANG_KICK_BACK=16 px detras del centro.
+- NO compilado completo ni probado en emulador (gcc -fsyntax-only sin avisos).
+
+## 08/11 — Datos del arcade (ROM de MAME + decompilacion) y la muerte de los foot soldiers como en el arcade
+- Fuente: Downloads/tmnt-port-1.0.5 (decompilacion del TMNT arcade a C, tmntarcade-decomp de Sebastian Toyos, BSD-3) + G:/mame/roms/tmnt.zip (World 4 Players). La logica esta en el C; los numeros (arcos, colocaciones, tiempos de animacion) en la ROM del 68000 (963-x23/x24 + x21/x22 intercalados). Los registros de la ROM estan al reves que los struct de ram.h (data_record da vuelta los bytes): arc = x_speed, x_drag, height_speed, gravity, x_step, height_speed_limit; animation_frame = time, last_sprite, sprites, body_box, attack_depth (10 bytes, +8 si attack_depth >= 0). Velocidades en Q8 (256 = 1 px/f).
+- Medido: enemy_killed_back_arc vx 1152 (4,5 px/f), freno 8, vz 1024 (4 px/f), gravedad -64, tope -1536; killed_forward igual hacia el otro lado; knocked_back_arc vx 1024, freno 16, vz 512. Pared: enemy_spin_animation 6+6+18 = 30 frames pegado, baja a 1 px/f (height -= 0x100), queda tirado (slide_down 8+8+8). Tirado al caer: knocked_back_fly_animation 4+16+4+1 = 25 frames.
+- Feedback de YouTube puntos 3 y 4. enemy.c: enemyDeathPush ahora arranca el vuelo (thrown 3): de espaldas, con esos numeros; al caer queda tirado (thrown 6) ENEMY_LIE_T=25 frames deslizandose (freno 16) y recien ahi explota (deathFlyFinish, como la llave). Si el centro arranco adentro de la pantalla y llega al borde (o a la pared diagonal del 1-1): queda PEGADO (thrown 4) 30 frames con un golpe seco (boss_hit), BAJA por la pared a 1 px/f (thrown 5) y queda tirado. El sonido de la explosion se movio a cuando explota: se saco el sfxBoom(15) de los 5 lugares que llaman a enemyDeathPush (stage_level, level2_1, level8_1, scenes x2) y de la bola del 1-1.
+- La llave no se toco (sigue su arco propio); falta la de Donatello (punto 2: enemy_thrown_by_donatello_swing, thrown_by_donatello_placement 04A1FC) y que las tortugas tambien peguen contra la pared.
+- NO compilado completo ni probado en emulador (gcc -fsyntax-only: sin avisos nuevos).
+
+## 08/11 — IA del foot soldier MORADO como en el arcade
+- Pedido de Gustavo (despues del feedback de YouTube). Fuente: enemy_think (048A94) y los movimientos (049234-0499EA) de la decompilacion tmnt-port + la definicion del soldier sin arma en la ROM (enemy_definitions 053EFE): por acercamiento (offset approach*8) 4 movimientos y 4 chances; ataques en +0x28 (4 registros de 12 bytes: reach_y, x_min, x_max, chance, 4 ataques, 4 chances); reacciones en +0x58. dodge_chance 5, salud 6 (3 barras).
+- Valores leidos: approach 0: walk_to_target 90 / charge 10; 1: walk_to_side 60 / circle 20 / shuffle 20; 2: keep_distance 70 / walk_across 30; 3: back_off; 4: run_away. Ataques (lane <= 4): dx 1-31 60% (grab 80 / swing 20); 32-40 30% (chop 30 / jab 30 / swing 30 / high kick 10); 48-56 20% (jump kick 30 / high kick 30 / swing 40); 64-72 15% (jump kick). Velocidades: caminar 1 px/f, al costado 1,25, alrededor 1,5, escapar 2, carga 3 (frena 0,5/f pasada la tortuga).
+- enemy.c: purpleArcadeChase reemplaza (con PURPLE_ARCADE_AI 1 en enemy.h; 0 = lo de antes) el flanqueo hacia la espalda del morado en ENEMY_STATE_CHASE: acercamientos 0-4, los DOS costados por tortuga (paSideOwner/paSideNext: se renuevan cada frame por vtimer, asi no quedan tomados por un soldier muerto), los 9 movimientos y la eleccion de ataque por franjas. Mapeo a nuestras filas: chop/swing/high kick -> uppercut, jab -> directo, jump kick -> patada voladora, grab -> agarre (solo por la espalda, como el arcade). Un golpe por ataque (comboLen 1) y PA_ATK_CD=10 frames (diffCooldown) entre ataques (no es del arcade: red de seguridad).
+- Sin arte nuevo: la carga y el correr alrededor usan la caminata; el agachado del back_off, la guardia.
+- NO compilado completo ni probado en emulador (gcc -fsyntax-only sin avisos nuevos).
+
+## 08/11 — Animaciones del foot soldier sacadas directo de la ROM del arcade (prioridad alta)
+- tools/rip_arcade_foot.py: lee la ROM tmnt de MAME con tmnt_rom.py / tmnt_graphics.py de la decompilacion tmnt-port (BSD-3), recorre los cuadros de cada animacion y arma cada cuadro con sus sprites del K051960 (x = borde izquierdo, y = borde de arriba hacia arriba, desde los pies; celdas con los offsets del K051960) y la paleta de sprites del area 0 (color 4 = morado). Primera version con x/y como centro: piezas sueltas; corregido.
+- Salida en res/images/rip_arcade/foot_purple/ (sin commitear, son de referencia/base para la hoja): run_in (7, correr y dar la vuelta), run_a..d (3 c/u: el correr por direccion de enemy_run_animations 049358), dash (8), crouch_walk (5), shuffle_start/step/turn (3/4/2), high_kick (5), wall_spin (2, con los destellos), wall_slide_down (3), knocked_back (2), knocked_back_fly (3); foot_purple_anims.json con celda, pies y la secuencia [cuadro, ticks] del arcade; _preview.png.
+
+## 08/11 — Todas las animaciones del foot soldier (kind 00) sacadas de la ROM
+- tools/rip_arcade_foot.py: ahora la lista completa (49) y RIP_ONLY=a,b,c para sacar solo algunas (el device corta a los 3 min); un cuadro con tiempo 0 al principio es un cuadro fijo; el preview se arma con todas las tiras guardadas.
+- Nuevas en res/images/rip_arcade/foot_purple/: walk (8: en el arcade el parado es el 1er cuadro de la caminata), walk_turn (8), grab (8), flinch_back/bent/reel/hunched (5/4/4/2), knocked_forward (1) + _fly (3) + _lie_getup (6), knocked_back_lie_getup (5), jab/chop/swing (4 c/u), jump_kick (3), die (9, con la explosion), die_on_back (7), wall_forward (2) + _slide_down (4), throw_low (3), crouch, leap, dive_in_uncurl (1 c/u), dive_in_curl (4), dive_in_dive (2), hang_in_start (2), hang_in (1), walk_in_walk (3), step_out (6), step_out_bomber (3), step_down (1), drop (2), hop_up (2), crouch_to_hop (3). Revisadas en el preview: armadas bien.
+
+
+## 08/11 -- Traag con los cuadros y la IA del arcade
+- tools/rip_arcade.py (nuevo, generico): saca de la ROM (MAME tmnt.zip + la decompilacion tmnt-port 1.0.5) las animaciones de cualquier objeto a tiras PNG + json (tiempos, pies). Traag (el "rock_soldier_technodrome", kind 1D): a00..a11, misil y explosion en res/images/rip_arcade/traag/ (sin commitear, como las del foot).
+- tools/gen_traag_arcade.py (nuevo): arma res/sprites/traag_boss.png (celdas 160x112, pies en 80,96, mirando a la derecha: parado, agachado, camina 6, burla 3, dispara 9, culatazo 4, golpeado, derrotado 2) y traag_missil.png (80x16, 2 cuadros) con la paleta de 16 colores de la hoja anterior (color mas cercano). La vieja quedo en _to_delete/traag_old/. traag_res.res: 20x14 y 10x2; rescomp OK (max 110 tiles y 12 sprites VDP por cuadro).
+- src/traag.c/.h reescritos con la logica del arcade: movidas al azar con las tablas de la ROM (camina hacia una tortuga 24..128 frames re-apuntando cada 16, sigue, parado 24..48, burla), misil 1 de cada 4 al terminar una movida con una tortuga adelante a 70+ px (uno a la vez, derecho a 3 px/f a 56 de altura, revienta en el borde de pantalla o si le pegan), culatazo con chance por frame (de 64) segun jugadores / culatazos seguidos / vida debil, 5 variantes de tiempos y 3 cajas (arriba, medio y abajo pegado al cuerpo; no se interrumpe). Golpeado: 28 frames en el cuadro amarillo + 8 sin recibir golpes. Derrota: 100 frames, 6 explosiones en cadena, el montoncito a los 172 y se va a los 370. Entra agachado por la puerta. Misma API para level8_1.c.
+- NO compilado completo ni probado en emulador. gcc -fsyntax-only de traag.c y level8_1.c sin avisos.
+
+
+## 08/11 -- Paleta de las tortugas para GAME LEVEL = ARCADE (assets de Ray)
+- Ray paso las 4 hojas de las tortugas, hud_1p y char_select_head con la paleta del modo Arcade (una sola de 16 colores para PAL1). tools/gen_turtles_arcade.py las incorpora: las hojas quedan con los indices de Ray pero con la paleta de siempre embebida (NORMAL), y la del Arcade va en res/player.c (turtleArcadePal). playerSheetPalette() devuelve esa paleta cuando dificultad == DIFICULTAD_ARCADE (Slash sigue con la suya). La escena C del techo (cinematic_fire.c) ahora tambien usa playerSheetPalette().
+- Indices que cambio Ray (se ven en los dos modos): Leo, la sombra de la mascara 11 -> 4 (el 11 ahora es el magenta de Don); Raph, rojo/naranja (14/15) intercambiados y retoques en la fila 18; un indice 255 suelto en la hoja de Raph se paso a 1. Don y Mike sin cambios de pixeles.
+- HUD: hud_1p de Ray (sombra del marco 2 -> 10, 1UP de Leo 11 -> 4, de Raph 14 <-> 15); el mismo cambio fila por fila a hud_2p/3p/4p, regenerado hud4_outline/hud4_label (gen_hud4_shared.py) y el retrato de Leo de frames_hud 11 -> 4. char_select_head vino igual. Originales en _to_delete/turtles_old/.
+- NO compilado completo ni probado en emulador. rescomp de chars.res y level1.res OK; gcc -fsyntax-only de player.c y cinematic_fire.c sin avisos nuevos.
+
+
+## 08/11 -- Traag: arreglo del sprite, hurtbox y misil en arco otra vez
+- El sprite se veia mal armado (el pecho tapaba la cara): el ripper dibujaba las piezas de cada cuadro en el orden de la lista y en el K051960 la PRIMERA queda arriba. tools/rip_arcade.py y rip_arcade_foot.py dibujan al reves; re-ripeados Traag (hoja regenerada) y el foot soldier (res/images/rip_arcade/foot_purple, sin commitear).
+- Hurtbox: el arcade usa medio ancho 10 y alto 90 (body_boxes + 0x7C). Lo que lo hacia casi imposible de golpear: TRAAG_FOOT_OFFSET 96 (origen del arcade) con las suelas en la fila 102 (se lo veia una lane mas abajo), y el culatazo sin poder interrumpirse mientras tira culatazos casi siempre con la tortuga cerca. Ahora FOOT_OFFSET 102, BODY_H 90, y en el culatazo se le puede pegar mientras levanta el arma (paso 0), salvo despues de TRAAG_STREAK_MAX (3) golpes seguidos sin que termine uno.
+- Misil: vuelve al de antes (sale del cano, arco corto, revienta en el piso y la explosion voltea). Lo dispara con la decision del arcade (al terminar una movida, tortuga adelante a 70+ px, 1 de 4).
+- NO compilado completo ni probado en emulador. gcc -fsyntax-only de traag.c y level8_1.c sin avisos; rescomp OK.
+
+
+## 08/11 -- Foot soldier naranja (shuriken) ripeado del arcade
+- En el arcade el naranja de los shuriken es el kind 0D: el mismo set de animaciones del morado con el color 5 (el morado es el 4; sacado de su start, 04EEFC "move.b #5, ($42,A0)") mas las suyas: tirar el shuriken (055A24) y el shuriken (girando, volando, golpeado).
+- tools/rip_arcade_foot.py: color y nombre por entorno (FOOT_COL=5 FOOT_NAME=orange) y las animaciones propias del naranja. Salida en res/images/rip_arcade/foot_orange/ (53 tiras + json + _preview, sin commitear como las otras).
+- tools/gen_foot_sheet_arcade.py (nuevo): hoja completa foot_orange_sheet.png (864x6360, celdas 96x120 = 12x15 tiles, pies en 48,96, una fila por animacion, 16 colores: los 21 del arcade, juntando los 6 pares mas parecidos y menos usados) + foot_orange_sheet.json (fila, cuadros, tiempos del arcade, paleta) + preview con nombres.
+- (08/11) Pasada a la paleta del juego (la de res/sprites/Foot_Soldier_Orange_new.png, PAL3): `python3 tools/gen_foot_sheet_arcade.py orange --pal=res/sprites/Foot_Soldier_Orange_new.png` -> foot_orange_sheet_md.png (+ _md.json, _md_preview.png). Cada color al mas parecido, salvo naranja claro -> F79C00, brillo -> FFD642 y los grises repartidos en 404040 / 606060 / C0C0C0 para no perder el sombreado.
+
+
+## 08/11 -- Foot soldier NARANJA: hoja y conducta del arcade
+- tools/gen_foot_orange_md.py (nuevo) arma res/sprites/Foot_Soldier_Orange_new.png desde la hoja completa ripeada y pasada a la paleta del juego (res/images/rip_arcade/foot_orange/foot_orange_sheet_md.png + .json, commiteados como fuente): 18 filas espejadas a la derecha, misma grilla 104x104 con pies en (52, 96) y misma paleta. enemies.res: FAST 4. rescomp: 53 tiles max por cuadro (la vieja 56), +21 KB de ROM.
+- Filas: idle, camina, camina arriba, tiro del shuriken, jab, chop, muerte (volando, tirado y los 9 cuadros de la explosion), 3 golpeados (atras / doblado / tambaleando, alternan), patada voladora (con el agachado), salto del escalon, swing, patada alta, agachado (espera), corre (dash), contra la pared y bajando por la pared.
+- Conducta (ORANGE_ARCADE_AI): la IA del arcade del morado con la tabla del naranja (kind 0D, definicion 05433E): acercamiento 1 = 80% costado / 20% rodeo, sin agarre; ataques por franja (1-31: jab/chop/swing/patada alta; 32-40: patada voladora larga/chop/swing/patada alta; 48-56: patada voladora/patada alta/swing; 64-96 al 40%: shuriken). Cada ataque con los cuadros y tiempos de la ROM y la ventana de golpe de sus cajas (orangeCombo* en enemy.c); el shuriken sale a los 20 frames del tiro. Corre con el dash, se agacha esperando que la tortuga se levante, y en la muerte contra la pared usa sus cuadros de pared. Nuevos ENEMY_ATTACK_SWING / _HIGHKICK; ENEMY_ATTACK_FLYKICK en el naranja = la patada larga.
+- NO compilado completo ni probado en emulador. gcc -fsyntax-only de enemy.c, scenes.c, stage_level.c, level4_1.c y level7_1.c sin avisos nuevos.
+
+
+## 08/11 -- Foot soldier MORADO: hoja del arcade y ataques del arcade
+- Como el naranja: rip (re-ripeado con el orden de piezas corregido), hoja completa a la paleta del juego (gen_foot_sheet_arcade.py purple --pal=..., con los 3 morados del arcade a los 3 del juego y los grises repartidos) y tools/gen_foot_purple_md.py arma res/sprites/foot_soldier_purple_13x13.png: 24 filas, 104x104 con pies en (52, 96) (era 64x80 con los pies abajo), FAST 4 (era 8). La vieja queda en res/sprites/orig/foot_soldier_purple_13x13_antes_arcade.png.
+- Se mantienen los indices ENEMY_ANIM_* 0..18; nuevas SWING 19, HIGHKICK 20, RUN 21, WALL 22, WALL_SLIDE 23. Del arcade: idle/camina, patada voladora (con el agachado), chop, jab, muerte (vuela, tirado, explota), los 3 golpeados, giro, agachado, guardia, agarre, voltereta de entrada (run_in, cuadros dobles: dura lo mismo), salto del escalon. Lo que el arcade no tiene para el kind 00 (romper la puerta, la dinamita desde la escalera, la alcantarilla) sale de la hoja vieja, corrido a la celda nueva y con cada cuadro DOBLE (initEnemyDoorSpawn 1->2, initEnemyElevatorSpawn 3->6, manholeStep frame*2). TNT_HAND_DX 74 y LID_HAND_DX 66 (+20 de la celda).
+- Ataques: los del arcade con sus cuadros y tiempos (purpleArc* con las secuencias del naranja): dx 1..31 agarre 80 / swing 20; 32..40 jab / chop / swing / patada alta; 48..56 patada voladora / patada alta / swing; 64..72 patada voladora. Corre con el dash en la carga y el rodeo; contra la pared usa sus cuadros.
+- Costo: rescomp OK, 53 tiles max por cuadro (la vieja 46), unos +40 KB de ROM.
+- NO compilado completo ni probado en emulador. gcc -fsyntax-only de enemy.c, scenes.c, stage_level.c, level2_1.c, level5_1.c y level8_1.c sin avisos nuevos.
+
+## 08/11 - Arcade Mode: paleta del arcade para los foot soldiers
+- enemySheetPalette() (enemy.c): PAL2 = footArcadePal (colores de la ROM) en ARCADE MODE, la del juego en MEGA MODE.
+  Usada en stage_level, level2_1, level8_1 (+ congelado) y scenes (2 fades). Morado y naranja comparten PAL2:
+  morado 1-3, naranja 7/9/10. Las variantes con arma (martillo, lanza, pistola) comparten PAL2 y cambian de tono parejo.
+- Sin compilar completo ni probar en emulador (solo gcc -fsyntax-only).
+
+## 08/11 - Spritesheets del arcade de los foot soldiers con arma
+- tools/rip_arcade_foot_weapons.py: espada(01/color 7), martillo(02/5), cuchillo(03/7), lanza(05/4), hacha(07/5), pistola(09/5), boomerang(0B/6).
+  Cada uno = animaciones comunes con su color + su bloque propio (recorrido en orden desde la direccion inicial) + proyectiles.
+  Salida: res/images/rip_arcade/foot_<tipo>/foot_<tipo>_sheet.png/.json (celdas por tipo, pies abajo al centro, miran a la IZQUIERDA, paleta de 15 colores del arcade).
+- Solo extraccion: NO integradas al juego todavia.
+
+## 08/11 - Integracion de los foot soldiers con arma (hojas del arcade)
+- tools/gen_foot_weapons_md.py: arma res/sprites/{foot_soldier_white_gen, foot_soldier_knife_gen, Foot_Soldier_Yellow_boomerang, foot_gun_gen, foot_hammer_gen, foot_spear_gen}.png
+  con cuadros del arcade (espejados) en la paleta del juego, mismas filas/cantidad de cuadros que las viejas (SPEC elige los cuadros). Viejas en res/sprites/orig/*_antes_arcade.png.
+- Celdas nuevas (W x H, pies): espada 152x96 (88), cuchillo 80x80 (72), boomerang 96x72 (64), pistola 144x72 (64), martillo 112x96 (88), lanza 144x72 (64);
+  constantes ENEMY_SPRITE_*/ENEMY_FOOT_OFFSET_* en enemy.h (cuchillo separado del blanco, pies por tipo en el spawn), boca de la pistola 36/28, boomerang 28.
+- Cuchillo: tirada de 6 cuadros / 35 ticks (arcade), sale con KNIFE_THROW_RELEASE 15. Tiempos y alcances de ataque: los de antes (sin tocar).
+- rescomp OK y gcc -fsyntax-only de enemy.c limpio; sin compilar entero ni probar en emulador. Proyectiles (knife_proj, gun_fx, spear_fx, boomerang) sin cambiar.
+
+## 08/11 - Espada (blanco): IA del arcade + hitbox por cuadro
+- WHITE_ARCADE_AI: usa purpleArcadeChase con la tabla de la definicion 053F86 (tajo/tajo bajo/salto, bandas 1-31/32-40/48-56/62-70), sin agarre, patadas ni rodeos.
+- Tajos de 5 cuadros x 4 ticks (WHITE_ARC_TIME 20) con cajas de golpe por cuadro (AtkBox en ComboStep: x0..x1 hacia adelante, ventana de timer):
+  tajo 32..43 (ticks 8-11) y 15..21 (12-15); tajo bajo 46..61 (8-11); solapadas con el cuerpo de la tortuga (+-PLAYER_BODY_HALF_W), lane WHITE_ARC_TOL_Y 10.
+- Salto con tajo: el arco de antes, alcance 23 (era 20). Flying/leaping del arcade -> el mismo salto. Sin compilar entero ni probar en emulador.
+
+## 08/11 - Cuchillo (blanco): IA del arcade + hitbox por cuadro
+- KNIFE_ARCADE_AI: purpleArcadeChase con la definicion 054096: acercamientos camina / costado 80 + corre alrededor 20 / guarda distancia / se aleja / esquiva;
+  ataques (80%, lane <= 4): 1-48 punalada, 49-63 patada alta o voladora 50/50, 64-80 tira el cuchillo.
+- Punalada 30 ticks (6/6/12/6), patada alta de 5 cuadros 34 ticks, cajas por cuadro (AtkBox): punalada 28..34; patada 11..18 y 11..22. Tiro: 35 ticks, sale a los 20 (KNIFE_THROW_RELEASE 15, ya coincidia).
+- Hoja: fila 5 pasa a 5 cuadros. Sin compilar entero ni probar en emulador.
+
+## 08/11 - Lanza (foot soldier spear): IA y cajas del arcade
+- SPEAR_ARCADE_AI: usa purpleArcadeChase. Estocada dx 1..63 (50%/cuadro), tiro dx 80..96 (3%, solo con lanza), lane <= 4.
+- Estocada: 4 cuadros x 6 ticks con caja por cuadro (23..33 / 39..49 / 50..60 / 23..33).
+- hits_left (spearHits = 3): cada estocada que pega resta; al llegar a 0 tira la lanza (35 ticks, sale a los 20) y pasa a morado.
+- Sin compilar completo ni probar en emulador (solo gcc -fsyntax-only). Pendiente: invulnerable durante el tiro.
+
+## 08/11 - Martillo (foot soldier hammer): IA y cajas del arcade
+- HAMMER_ARCADE_AI (definicion 05400E, kind 02): dx 1..48, lane <= 5, 50%/cuadro -> smash_hammer de 58 ticks.
+- Cuadros 2,6,2,2,2 + apoyado hasta 58; cajas: tick 8-9 31..41, ticks 10-13 43..49 (hacia adelante). Vibra al caer (tick 10).
+- Acercamientos: camina / costado / guarda distancia / se aleja (3 y 4).
+- Sin compilar completo ni probar en emulador (gcc -fsyntax-only limpio).
+
+## 08/11 - Amarillo (boomerang): IA del arcade + golpes cuerpo a cuerpo
+- YELLOW_ARCADE_AI (definicion 0542B6): piensa como el naranja (mismos acercamientos y golpes: jab/chop/swing/patada alta/patada voladora, mismos cuadros y cajas); a 64-96 px al 40% tira el boomerang (solo si no tiene otro en el aire y lane <= 8). La atrapada sigue por el camino anterior.
+- Hoja nueva: filas 9..13 (jab, chop, swing, patada alta, patada voladora) en tools/gen_foot_weapons_md.py; la celda pasa de 96x72 (pies 64) a 96x96 (pies 88). enemies.res 12x12 tiles. ENEMY_LEDGE_ANIM_YELLOW 9 -> 14 (el cuadro que usaba era flinch_back, provisorio).
+- rescomp OK (27 KB), gcc -fsyntax-only limpio; sin compilar entero ni probar en emulador.
+
+## 08/11 - Pistola (foot soldier gun): IA y cajas del arcade
+- GUN_ARCADE_AI (definicion 05422E): dx 32..160, lane <= 4, 99%/cuadro -> rafaga de 4 tiros (cada 8 ticks, agachado final; 40 ticks); dx 1..48, lane <= 6, 30% -> culatazo (28 ticks, caja 30..50 en el cuadro 1).
+- Hoja: fila 3 (SHOOT) pasa a 5 cuadros (4 del apuntado + agachado gun_crouch_walk). Celda igual.
+- Corregido: spear/hammer/gun en purpleArcadeChase usaban las filas de idle/correr/guardia del morado; ahora usan enemyAnimIdle/Walk de su hoja (plainAnim).
+- rescomp OK, gcc -fsyntax-only limpio; sin compilar entero ni probar en emulador.
+
+## 08/11 - Proyectiles con el arte del arcade (cuchillo, bala, lanza)
+- tools/gen_foot_projectiles_md.py (nuevo): arma knife_proj_gen.png (celda 40x24: vuelo + 3 struck), foot_gun_fx.png (celda 16x32: vuelo / struck 3f / burst 3f) y foot_spear_fx.png (celda 96x40: vuelo + 4 struck) desde las hojas ripeadas, espejadas, a la paleta de cada PNG y alineadas por el origen del arcade. La lanza (azul en el arcade) va a la rampa de grises porque la paleta de los enemigos no tiene azul. Backups en res/sprites/orig/*_antes_arcade.png.
+- Impactos: la bala hace struck al tocar el piso y burst al pegarle a la tortuga (9 ticks); el cuchillo y la lanza muestran su struck (9 y 12 ticks) al pegar o al romperlos la tortuga. Antes desaparecian de golpe.
+- enemies.res: foot_gun_fx 2x4 tiles FAST 3; foot_spear_fx 12x5 tiles. Posiciones de dibujo ajustadas a las celdas nuevas.
+- Boomerang: sin cambios (su hoja ya tenia los cuadros del arcade, solo recoloreados).
+- rescomp OK (maximo 32 tiles por cuadro de lanza), gcc -fsyntax-only limpio; sin probar en emulador.
+
+## 08/11 - Boomerang: giro y rotura a la velocidad del arcade
+- Giro: 8 cuadros a 1 tick cada uno (antes 4 ticks); el cuadro lo pone boomerangStep (autoanimacion apagada, campo tick).
+- Impacto contra la tortuga: 2 cuadros x 2 ticks (BOOM_IMPACT_TIME 12 -> 5); roto por un golpe: 3 cuadros x 2 ticks (BOOM_BROKEN_TIME 14 -> 7).
+- gcc -fsyntax-only limpio; sin probar en emulador.
+
+## 08/11 - Baxter Stockman: hoja y IA del arcade
+- Hoja: tools/rip_arcade_stockman.py extrae de la ROM (anims 0x15C80/0x15CD6/0x15D1E/0x15D34, paleta 12 = stockman_palette 0x00C6C4); tools/gen_baxter_boss_md.py arma res/sprites/baxter_boss.png (celdas de 64x72: fila 0 vuelo 4f, fila 1 garras 4f, fila 2 golpe 2f) con la paleta PAL3 del port. Original en res/sprites/orig/baxter_boss_antes_arcade.png. Capturas en res/images/rip_arcade/baxter/.
+- IA (objects/stockman.c): entra por la derecha a 3 px/f; rumbo de 16 direcciones que gira 0x20/f hacia una tortuga al azar (se re-elige cada 64 cuadros) zigzagueando entre las direcciones 12 y 4, +-1 px/f de profundidad hacia sus pies, balanceo de 24 px cada 64 cuadros. Zona X 960..1136 (centrada en la arena), profundidad 24..120 proyectada a pantalla.
+- Mousers: temporizador {96,64,32,24,20,16,14,12} menos 8 por nivel de dificultad; suelta solo con (ratas vivas+1) <= {6,7,8,9}[jugadores-1] y fuera de la franja de profundidad 56..104; garras 25 cuadros (3,4,4,4,4,3,3).
+- Golpe: sacudon de 30 cuadros sin poder pegarle (rojo 8 cuadros). A los 3600 cuadros de vuelo se va para arriba (BAXTER_LEAVE_ARCADE = 0 lo desactiva; la escena lo cuenta como jefe superado). Vida 32 y la explosion/ratas sin cambios.
+- rescomp OK (8x9 tiles), gcc -fsyntax-only limpio; sin probar en emulador.
