@@ -5523,3 +5523,9 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 - Mousers: temporizador {96,64,32,24,20,16,14,12} menos 8 por nivel de dificultad; suelta solo con (ratas vivas+1) <= {6,7,8,9}[jugadores-1] y fuera de la franja de profundidad 56..104; garras 25 cuadros (3,4,4,4,4,3,3).
 - Golpe: sacudon de 30 cuadros sin poder pegarle (rojo 8 cuadros). A los 3600 cuadros de vuelo se va para arriba (BAXTER_LEAVE_ARCADE = 0 lo desactiva; la escena lo cuenta como jefe superado). Vida 32 y la explosion/ratas sin cambios.
 - rescomp OK (8x9 tiles), gcc -fsyntax-only limpio; sin probar en emulador.
+
+## 08/11 - Hojas por modo: martillo, espada y cuchillo
+- Martillo: la hoja del arcade era naranja. MEGA MODE usa foot_hammer_mega (indices 7->3, 9->2, 10->1, la misma correspondencia naranja->morado de las hojas md de los foot soldiers); ARCADE MODE conserva foot_hammer_gen (naranja).
+- Espada y cuchillo: MEGA MODE usa foot_soldier_white_mega / foot_soldier_knife_mega (misma grilla, un escalon mas de gris como los de antes: 13->14, 12->13, borde del blanco 11->12); ARCADE MODE conserva las hojas del arcade (_gen).
+- tools/gen_foot_mega_recolor.py las genera; enemySheetDef elige por modo (dificultad == DIFICULTAD_ARCADE).
+- rescomp OK, gcc -fsyntax-only limpio; sin probar en emulador.

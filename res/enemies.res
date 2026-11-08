@@ -105,6 +105,8 @@ SPRITE foot_soldier_orange "sprites/Foot_Soldier_Orange_new.png" 13 13 FAST 4
 // parecido al marron de la sombra del morado que hay en PAL3. Si se
 // actualiza el sheet, hay que volver a correr el generador.
 SPRITE foot_soldier_white "sprites/foot_soldier_white_gen.png" 19 12 FAST 8
+// (08/11) MEGA MODE: misma grilla recoloreada (tools/gen_foot_mega_recolor.py); la de arriba es la del ARCADE MODE.
+SPRITE foot_soldier_white_mega "sprites/foot_soldier_white_mega.png" 19 12 FAST 8
 
 // (10/10) Foot Soldier BLANCO DEL CUCHILLO. El rip (foot_soldier_white_sword.png)
 // trae debajo de la espada las poses del cuchillo SUELTAS (sin grilla);
@@ -117,6 +119,8 @@ SPRITE foot_soldier_white "sprites/foot_soldier_white_gen.png" 19 12 FAST 8
 // [7] muerte (la de la espada, 4f). time 5: el caminar del arcade va a 4-6
 // cuadros por pose.
 SPRITE foot_soldier_knife "sprites/foot_soldier_knife_gen.png" 10 10 FAST 5
+// (08/11) MEGA MODE (ver foot_soldier_white_mega).
+SPRITE foot_soldier_knife_mega "sprites/foot_soldier_knife_mega.png" 10 10 FAST 5
 
 // (10/10) Cuchillo tirado por el blanco del cuchillo: 3 frames de 40x24
 // (5x3 tiles), sin auto-animacion: [0] en vuelo, [1] chispazo, [2] pedazos.
@@ -165,6 +169,8 @@ SPRITE boomerang_sprite "sprites/boomerang.png" 4 4 FAST 4
 //                        [4] tira la lanza 6f [5] golpe [6] cae 4f
 SPRITE foot_gun "sprites/foot_gun_gen.png" 18 9 FAST 6
 SPRITE foot_hammer "sprites/foot_hammer_gen.png" 14 12 FAST 6
+// (08/11) MEGA MODE: martillo en la gama del Purple (el de arriba, naranja, es del ARCADE MODE).
+SPRITE foot_hammer_mega "sprites/foot_hammer_mega.png" 14 12 FAST 6
 SPRITE foot_spear "sprites/foot_spear_gen.png" 18 9 FAST 6
 // Proyectiles: la bala del fusil ([0] en vuelo, [1] chispas en el piso, 6f)
 // en celdas de 16x24, y la lanza tirada (96x8).

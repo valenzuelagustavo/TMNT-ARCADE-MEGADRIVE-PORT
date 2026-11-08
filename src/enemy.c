@@ -1507,11 +1507,11 @@ const u16* enemySheetPalette(void) {
 const SpriteDefinition* enemySheetDef(u8 type) {
     switch (type) {
         case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return &foot_soldier_orange;
-        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return &foot_soldier_white;
-        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return &foot_soldier_knife;
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return (dificultad == DIFICULTAD_ARCADE) ? &foot_soldier_white : &foot_soldier_white_mega;
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return (dificultad == DIFICULTAD_ARCADE) ? &foot_soldier_knife : &foot_soldier_knife_mega;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return &foot_soldier_yellow;
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return &foot_gun;
-        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return &foot_hammer;
+        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return (dificultad == DIFICULTAD_ARCADE) ? &foot_hammer : &foot_hammer_mega;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return &foot_spear;
         default:                             return &foot_soldier;
     }
