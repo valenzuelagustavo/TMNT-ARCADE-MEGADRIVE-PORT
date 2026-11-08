@@ -227,7 +227,7 @@
 #define KNIFE_PROJ_Q         1024   // 4 px/f
 #define KNIFE_PROJ_Z           40
 #define KNIFE_PROJ_W           40   // celda del sprite
-#define KNIFE_SPARK_TIME       12   // chispazo / pedazos al romperse
+#define KNIFE_SPARK_TIME        9   // (08/11) struck del arcade: 3 cuadros x 3 ticks (frames 1..3)
 #define KNIFE_GUARD_T          48   // cuadros en guardia antes de meterse a pegar
 
 // ---------------------------------------------------------------------------
@@ -572,7 +572,8 @@
 #define GUN_MUZZLE_Z            28
 #define GUN_BULLET_Q           960    // 3,75 px/f (Q8)
 #define GUN_BULLET_DZQ         320    // 1,25 px/f hacia abajo
-#define GUN_SPARK_TIME          24    // chispas: 6 frames x 4
+#define GUN_SPARK_TIME           9    // (08/11) struck (piso) o burst (tortuga) del arcade: 3 cuadros x 3 ticks
+#define SPEAR_SPARK_TIME        12    // (08/11) struck de la lanza: 4 cuadros x 3 ticks (frames 1..4)
 // La lanza tirada: recta, a la altura de la mano.
 #define SPEAR_PROJ_Q          1600    // 6,25 px/f
 #define SPEAR_PROJ_Z            40

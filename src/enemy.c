@@ -713,6 +713,7 @@ void enemyBulletSpawn(s16 cx, s16 lane, s8 dir) {
                                         TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (shurikens[i].sprite) {
         SPR_setDepth(shurikens[i].sprite, -(lane) - 1);
+        SPR_setHFlip(shurikens[i].sprite, (dir < 0));
         SPR_setAnimAndFrame(shurikens[i].sprite, 0, 0);
     }
 }
@@ -733,8 +734,10 @@ void enemySpearSpawn(s16 cx, s16 lane, s8 dir) {
     shurikens[i].sprite = SPR_addSprite(&foot_spear_fx, -100, -32,
                                         TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (shurikens[i].sprite) {
+        SPR_setAutoAnimation(shurikens[i].sprite, FALSE);
         SPR_setDepth(shurikens[i].sprite, -(lane) - 1);
         SPR_setHFlip(shurikens[i].sprite, (dir < 0));
+        SPR_setFrame(shurikens[i].sprite, 0);
     }
 }
 
@@ -781,18 +784,20 @@ void shurikenUpdate(s16 camX) {
                 if (s->zq <= 0) {               // toco el piso: chispas
                     s->zq = 0;
                     s->spark = GUN_SPARK_TIME;
-                    if (s->sprite) SPR_setAnimAndFrame(s->sprite, 1, 0);
+                    if (s->sprite) SPR_setAnimAndFrame(s->sprite, 1, 0);   // struck del arcade
                 }
             }
             if (s->x < camX - 32 || s->x > camX + 320 + 32) { shotFree(i); continue; }
             if (s->sprite)
                 SPR_setPosition(s->sprite, s->x - camX - 8,
-                                s->y - (s->zq >> 8) - 12 - stageCamY);
+                                s->y - (s->zq >> 8) - 20 - stageCamY);
             continue;
         }
         if (s->kind == SHOT_KNIFE) {
-            if (s->spark) {                     // roto: pedazos quietos
+            if (s->spark) {                     // struck del arcade: 3 cuadros x 3 ticks
                 if (--s->spark == 0) { shotFree(i); continue; }
+                if (s->sprite)
+                    SPR_setFrame(s->sprite, (s16)(1 + (KNIFE_SPARK_TIME - s->spark) / 3));
             } else {
                 u16 t = (u16)(s->acc + KNIFE_PROJ_Q);
                 s->acc = (u8)(t & 0xFF);
@@ -801,17 +806,23 @@ void shurikenUpdate(s16 camX) {
             if (s->x < camX - KNIFE_PROJ_W || s->x > camX + 320 + KNIFE_PROJ_W) { shotFree(i); continue; }
             if (s->sprite)
                 SPR_setPosition(s->sprite, s->x - camX - KNIFE_PROJ_W / 2,
-                                s->y - KNIFE_PROJ_Z - 12 - stageCamY);
+                                s->y - KNIFE_PROJ_Z - 14 - stageCamY);
             continue;
         }
         if (s->kind == SHOT_SPEAR) {
-            u16 t = (u16)(s->acc + SPEAR_PROJ_Q);
-            s->acc = (u8)(t & 0xFF);
-            s->x += s->dir * (s16)(t >> 8);
+            if (s->spark) {                     // struck del arcade: 4 cuadros x 3 ticks
+                if (--s->spark == 0) { shotFree(i); continue; }
+                if (s->sprite)
+                    SPR_setFrame(s->sprite, (s16)(1 + (SPEAR_SPARK_TIME - s->spark) / 3));
+            } else {
+                u16 t = (u16)(s->acc + SPEAR_PROJ_Q);
+                s->acc = (u8)(t & 0xFF);
+                s->x += s->dir * (s16)(t >> 8);
+            }
             if (s->x < camX - SPEAR_PROJ_W || s->x > camX + 320 + SPEAR_PROJ_W) { shotFree(i); continue; }
             if (s->sprite)
                 SPR_setPosition(s->sprite, s->x - camX - SPEAR_PROJ_W / 2,
-                                s->y - SPEAR_PROJ_Z - 4 - stageCamY);
+                                s->y - SPEAR_PROJ_Z - 20 - stageCamY);
             continue;
         }
 
@@ -853,14 +864,28 @@ bool shurikenCheckHitPlayer(s16 px, s16 py, s16* hitX) {
         if (s->kind != SHOT_SHURIKEN) {
             // Bala (en vuelo) y lanza: el centro contra el de la tortuga y la
             // lane de -5 a +7 respecto de la del que tiro.
-            if ((s->kind == SHOT_BULLET || s->kind == SHOT_KNIFE) && s->spark) continue;
+            if (s->spark) continue;                // ya pego / se rompio: solo la animacion
             s16 dy = pcy - s->y;
             s16 reachX = (s->kind == SHOT_SPEAR) ? 24 : 12;
             if (absS16(pcx - s->x) < reachX &&
                 dy >= -FW_PROJ_DY_UP && dy <= FW_PROJ_DY_DOWN) {
                 if (hitX) *hitX = s->x;
                 lastShotKind = s->kind;
-                shotFree(i);
+                // (08/11) Impacto del arcade: bala = burst, cuchillo/lanza = struck (se quedan un rato).
+                if (s->sprite) {
+                    if (s->kind == SHOT_BULLET) {
+                        s->spark = GUN_SPARK_TIME;
+                        SPR_setAnimAndFrame(s->sprite, 2, 0);
+                    } else if (s->kind == SHOT_KNIFE) {
+                        s->spark = KNIFE_SPARK_TIME;
+                        SPR_setFrame(s->sprite, 1);
+                    } else {
+                        s->spark = SPEAR_SPARK_TIME;
+                        SPR_setFrame(s->sprite, 1);
+                    }
+                } else {
+                    shotFree(i);
+                }
                 return TRUE;
             }
             continue;
@@ -895,7 +920,7 @@ bool shurikenBreakByPlayerAttack(const Player* p) {
     bool broke = FALSE;
     for (u16 i = 0; i < MAX_SHURIKENS; i++) {
         if (!shurikens[i].active || shurikens[i].kind == SHOT_BULLET) continue;
-        if (shurikens[i].kind == SHOT_KNIFE && shurikens[i].spark) continue;
+        if (shurikens[i].spark) continue;
         s16 scx = (shurikens[i].kind == SHOT_SPEAR) ? shurikens[i].x
                                                      : shurikens[i].x + 8;
         s16 scy = shurikens[i].y;       // lane (pies) del lanzador = la del shuriken
@@ -903,7 +928,11 @@ bool shurikenBreakByPlayerAttack(const Player* p) {
             if (shurikens[i].kind == SHOT_KNIFE) {
                 // (10/10) El cuchillo se parte: quedan los pedazos un rato.
                 shurikens[i].spark = KNIFE_SPARK_TIME;
-                if (shurikens[i].sprite) SPR_setFrame(shurikens[i].sprite, 2);
+                if (shurikens[i].sprite) SPR_setFrame(shurikens[i].sprite, 1);
+            } else if (shurikens[i].kind == SHOT_SPEAR && shurikens[i].sprite) {
+                // (08/11) La lanza tambien se parte (struck del arcade).
+                shurikens[i].spark = SPEAR_SPARK_TIME;
+                SPR_setFrame(shurikens[i].sprite, 1);
             } else {
                 shotFree(i);
             }

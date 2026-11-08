@@ -168,8 +168,8 @@ SPRITE foot_hammer "sprites/foot_hammer_gen.png" 14 12 FAST 6
 SPRITE foot_spear "sprites/foot_spear_gen.png" 18 9 FAST 6
 // Proyectiles: la bala del fusil ([0] en vuelo, [1] chispas en el piso, 6f)
 // en celdas de 16x24, y la lanza tirada (96x8).
-SPRITE foot_gun_fx "sprites/foot_gun_fx.png" 2 3 FAST 4
-SPRITE foot_spear_fx "sprites/foot_spear_fx.png" 12 1 FAST 0
+SPRITE foot_gun_fx "sprites/foot_gun_fx.png" 2 4 FAST 3
+SPRITE foot_spear_fx "sprites/foot_spear_fx.png" 12 5 FAST 0
 
 // --- Dinamita del foot soldier morado (18/09) --------------------------------
 // TNT: el cartucho que tira con la anim [16]. 192x24 = 8 frames de 24x24px
