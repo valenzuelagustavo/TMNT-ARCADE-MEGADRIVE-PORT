@@ -102,7 +102,7 @@
 #define TORA_SAY_DY         90     // la boca, sobre los pies
 #define TORA_SAY_TOP_MIN    34     // debajo del HUD
 #define TORA_HURT_TICKS     12
-#define TORA_STREAK_MAX      4
+#define TORA_STREAK_MAX      2    // (07/11: 4 -> 2, feedback)
 #define TORA_STREAK_RESET   50
 #define TORA_DEATH_STEP     12     // frames por pose de la muerte
 #define TORA_DEATH_BLINK     6

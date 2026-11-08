@@ -505,6 +505,8 @@ static void laserCounter(Krang* k, Player** pls, u8 nPl) {
     }
 }
 
+static void toWalk(Krang* k);   // (07/11) la usa el anti-trabado, mas abajo
+
 bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
     kickTrack(pls, nPl);
     laserCounter(k, pls, nPl);
@@ -531,6 +533,16 @@ bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
             XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
             if (killer) *killer = (s8)i;
             return TRUE;
+        }
+        // (07/11) Anti-trabado: pasada la racha, absorbe el golpe y contraataca
+        // (patada) o retrocede, al azar.
+        k->streakT = KRANG_STREAK_RESET;
+        if (++k->streak > KRANG_STREAK_MAX) {
+            k->streak = 0;
+            k->dir = (getPlayerHurtCX(pls[i]) >= x) ? 1 : -1;
+            if (random() & 1) enter(k, KRANG_KICK);
+            else { toWalk(k); k->backT = KRANG_BACK_T; }
+            return FALSE;
         }
         enter(k, KRANG_HURT);
         XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
@@ -642,6 +654,7 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     k->timer++;
     if (k->flash)  k->flash--;
     if (k->invuln) k->invuln--;
+    if (k->streakT && --k->streakT == 0) k->streak = 0;   // (07/11) anti-trabado
 
     switch (k->state) {
 
@@ -672,6 +685,13 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     case KRANG_WALK: {
         setFrame(k, KRANG_ANIM_WALK, (u8)((k->timer / KRANG_WALK_FRAME) % 7));
         faceTarget(k, x, px);
+        if (k->backT) {
+            // (07/11) Retrocede mirando a la tortuga (anti-trabado).
+            k->backT--;
+            s16 bx = kStep(&k->accX, KRANG_BACK_Q);
+            k->xq -= (s16)(k->dir * bx * 4);
+            break;
+        }
         s16 sx = kStep(&k->accX, KRANG_WALK_Q);
         s16 sy = kStep(&k->accY, KRANG_WALK_Q);
         if (dX > KRANG_MIN_DIST)       k->xq += sx * 4;

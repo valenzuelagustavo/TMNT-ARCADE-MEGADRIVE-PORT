@@ -96,7 +96,7 @@
 #define SHRED_WAIT_T        60
 #define SHRED_BLOCK_T       35
 #define SHRED_HURT_T        24
-#define SHRED_COUNTER_HITS   4
+#define SHRED_COUNTER_HITS   3    // (07/11: 4 -> 3, feedback: se lo trababa a golpes)
 
 // Ataques
 #define SHRED_HIT_DY         5

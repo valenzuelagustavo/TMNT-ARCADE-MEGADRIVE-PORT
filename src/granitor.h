@@ -110,7 +110,7 @@
 
 #define GRAN_HURT_TICKS     12
 // (18/10) Anti-trabado y cercania (ver arriba).
-#define GRAN_STREAK_MAX      3
+#define GRAN_STREAK_MAX      2    // (07/11: 3 -> 2, feedback)
 #define GRAN_STREAK_RESET   50     // frames sin recibir golpes que cortan la racha
 #define GRAN_CLOSE_DY       12
 #define GRAN_CLOSE_CD       60     // despues de un culatazo "de cercania", tanto sin repetirlo

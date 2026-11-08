@@ -26,7 +26,8 @@
 //             (SHOGUN_APPEAR_T) hasta quedar solido; ahi empieza la pelea.
 //   Recibe dano siempre (menos apareciendo, separandose y muriendo); solo se
 //   frena (HURT) persiguiendo o alzando la lanza. ANTI-TRABADO: pasada la
-//   racha de golpes, el siguiente lo absorbe y contraataca de inmediato.
+//   racha de golpes (SHOGUN_STREAK_MAX), el siguiente lo absorbe y, al azar,
+//   contraataca de inmediato o RETROCEDE (SHOGUN_BACK_T frames alejandose).
 //   MUERTE    los 3 cuadros de la fila 3 con EXPLOSIONES EN CADENA sobre el
 //             cuerpo (07/11, como Granitor: SHOGUN_BOOMS, una cada
 //             SHOGUN_BOOM_GAP frames), parpadea y desaparece (la cabeza cae al
@@ -80,8 +81,10 @@
 #define SHOGUN_CD_HL        18    // sin cabeza
 
 #define SHOGUN_HURT_TICKS   12
-#define SHOGUN_STREAK_MAX    4
+#define SHOGUN_STREAK_MAX    2    // (07/11: 4 -> 2, feedback)
 #define SHOGUN_STREAK_RESET 50
+#define SHOGUN_BACK_T       26    // (07/11) retroceso del anti-trabado
+#define SHOGUN_BACK_PX       3    // px/f
 #define SHOGUN_DEATH_STEP   12    // frames por cuadro de la muerte
 #define SHOGUN_DEATH_BLINK   6
 #define SHOGUN_BOOMS         7    // (07/11) explosiones en cadena al morir
@@ -130,6 +133,7 @@ typedef struct {
     u8          accX, accY;
     u8          streak, streakT;
     u8          atkCd;
+    u8          backT;        // (07/11) frames que le quedan retrocediendo
     u8          blinks;
     u16         goneT;
     bool        headless;

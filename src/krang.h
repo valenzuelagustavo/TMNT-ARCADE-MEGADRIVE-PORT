@@ -59,6 +59,14 @@
 #define KRANG_SPECIAL_DMG   5
 #define KRANG_JUMPKICK_DMG  2
 #define KRANG_HURT_TICKS   30
+// (07/11) ANTI-TRABADO (feedback de la comunidad): aguanta KRANG_STREAK_MAX
+// golpes seguidos (sin pasar KRANG_STREAK_RESET frames entre uno y otro); el
+// siguiente lo absorbe (le saca vida pero no lo frena) y, al azar, contraataca
+// con la patada hacia el que le pego o retrocede KRANG_BACK_T frames.
+#define KRANG_STREAK_MAX    2
+#define KRANG_STREAK_RESET 90
+#define KRANG_BACK_T       30
+#define KRANG_BACK_Q      512     // 2 px/f retrocediendo
 
 // Movimiento (Q8: 256 = 1 px por frame)
 #define KRANG_WALK_Q      213     // 0,83 px/f
@@ -157,6 +165,8 @@ typedef struct {
     u8         accX, accY;
     u8         armReady;
     u8         hitMask;      // jugadores ya alcanzados por la patada
+    u8         streak, streakT;  // (07/11) anti-trabado
+    u8         backT;        // (07/11) retrocediendo
     BossFlash  flashLow;
     s16        arenaL, arenaR, laneT, laneB;
 } Krang;

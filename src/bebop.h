@@ -133,7 +133,7 @@
 #define BEBOP_EDGE_NEAR      24   // "cerca del borde izquierdo" al terminar de embestir
 
 // --- Contadores ---
-#define BEBOP_COUNTER_HITS    4   // golpes seguidos -> contraataque
+#define BEBOP_COUNTER_HITS    3   // golpes seguidos -> contraataque (07/11: 4 -> 3, feedback)
 #define BEBOP_KD_HITS        10   // golpes -> caida (se reinicia al caer)
 
 // EMBESTIDA CON ARMADURA: en el amague y la corrida los golpes le sacan vida

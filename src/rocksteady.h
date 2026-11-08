@@ -159,7 +159,7 @@
 #define ROCKSTEADY_CONTACT_DMG 1  // barras (voltea)
 
 // --- Contadores ---
-#define RS_COUNTER_HITS      4    // golpes seguidos -> contraataque
+#define RS_COUNTER_HITS      3    // golpes seguidos -> contraataque (07/11: 4 -> 3, feedback)
 #define RS_KD_HITS          10    // golpes -> caida
 #define RS_SHOT_HITS         2    // balas que pegaron -> cambia de plan
 

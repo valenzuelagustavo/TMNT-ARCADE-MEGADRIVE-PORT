@@ -347,13 +347,20 @@ bool shogunPlayerHits(Shogun* s, Player** pls, u8 nPl, s8* killer) {
         bool stagger = (s->state == SHOGUN_CHASE || winding || s->state == SHOGUN_HURT);
         if (!stagger) return FALSE;
         s->streakT = SHOGUN_STREAK_RESET;
-        if (++s->streak > SHOGUN_STREAK_MAX) {      // anti-trabado: absorbe y contraataca
+        if (++s->streak > SHOGUN_STREAK_MAX) {      // anti-trabado: absorbe y...
             s->streak = 0;
             s->flash = 0;
             s->dir = (getPlayerHurtCX(pls[k]) >= x) ? 1 : -1;
-            sgEnter(s, SHOGUN_ATTACK);
-            sgPlay(s, SHOGUN_ANIM_ATTACK, 0);
-            s->timer = SHOGUN_WIND - 8;             // aviso corto
+            if (random() & 1) {                      // ...contraataca
+                sgEnter(s, SHOGUN_ATTACK);
+                sgPlay(s, SHOGUN_ANIM_ATTACK, 0);
+                s->timer = SHOGUN_WIND - 8;          // aviso corto
+            } else {                                 // ...o retrocede (07/11)
+                s->anim = 0xFF;
+                sgEnter(s, SHOGUN_CHASE);
+                s->backT = SHOGUN_BACK_T;
+                s->atkCd = 0;
+            }
             return FALSE;
         }
         sgEnter(s, SHOGUN_HURT);
@@ -407,6 +414,12 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
     case SHOGUN_CHASE: {
         sgWalk(s);
         s->dir = (dX >= 0) ? 1 : -1;
+        if (s->backT) {
+            // (07/11) Retrocede mirando a la tortuga (anti-trabado).
+            s->backT--;
+            s->xq -= (s16)(s->dir * SHOGUN_BACK_PX * 4);
+            break;
+        }
         if (!gameOn) break;
         // Se le separa la cabeza (por tiempo).
         if (!s->headless && s->fightT >= SHOGUN_HEAD_T) {
