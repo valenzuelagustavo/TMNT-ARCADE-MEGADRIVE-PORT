@@ -715,8 +715,10 @@ static void fireUpdate(s16 cameraX) {
 // mundo fija) y BAJA rebotando en DIAGONAL hacia el frente-derecha, cruzando las
 // lanes hasta salir por abajo (como en el arcade). Si toca a un jugador le
 // resta 1 barra de vida (via damagePlayer, con sus i-frames -> un solo golpe
-// por pasada). NO daña a los foot soldiers (30/08: antes
-// los aplastaba; ver nota en ironBallUpdate).
+// por pasada). (07/11) Y APLASTA a los foot soldiers que toca (como en el
+// arcade; feedback de la comunidad), salvo a los que recien entran: tienen que
+// llevar IRON_BALL_ENEMY_GRACE frames en juego (fuera de SPAWNING) y estar
+// IRON_BALL_ENEMY_MARGIN px adentro de la pantalla (ver ironBallGraceTick).
 //
 // Dos bolas (30/08): MISMO arco (misma físca, misma
 // escalera) pero cadencia distinta (IRON_BALL_PERIOD vs IRON_BALL_PERIOD2),
@@ -755,6 +757,8 @@ static void fireUpdate(s16 cameraX) {
 #define IRON_BALL_ONSCREEN_MARGIN 40  // solo cae si el alto de la escalera esta en pantalla
 #define IRON_BALL_HIT_X       26   // |dx| centro a centro (mundo) para golpear
 #define IRON_BALL_HIT_Y       22   // |dy| en profundidad (pies) para golpear
+#define IRON_BALL_ENEMY_GRACE  60   // (07/11) frames en juego antes de que la bola lo pueda aplastar
+#define IRON_BALL_ENEMY_MARGIN 40   // (07/11) y su centro a esto adentro de los bordes de la pantalla
 
 typedef struct {
     Sprite* sprite;
@@ -769,6 +773,20 @@ typedef struct {
 
 static IronBall ironBall;
 static IronBall ironBall2;
+
+// (07/11) Frames que lleva cada soldier en juego (fuera de SPAWNING). Lo
+// avanza ironBallGraceTick una vez por frame; la bola no aplasta a los que
+// recien entran a la pantalla (salen de una puerta / del ascensor / caminando).
+static u8 ironBallGrace[MAX_ENEMIES];
+
+static void ironBallGraceTick(const Enemy* en) {
+    for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        if (en[i].state == ENEMY_STATE_INACTIVE || en[i].state == ENEMY_STATE_SPAWNING)
+            ironBallGrace[i] = 0;
+        else if (ironBallGrace[i] < 255)
+            ironBallGrace[i]++;
+    }
+}
 
 // Crea el sprite (oculto) UNA vez al iniciar el nivel. Usa PAL1 (tortugas), que
 // ya cargó initPlayer -> llamar DESPUÉS de initPlayer, una vez por bola.
@@ -794,7 +812,7 @@ static bool ironBallHits(const IronBall* b, s16 cx, s16 cfy) {
 
 // Física + colisiones + render de UNA bola. Llamar una vez por frame por cada
 // instancia (ironBall, ironBall2) en el nivel.
-static void ironBallUpdate(IronBall* b, s16 cameraX, Player** pls, u8 nPl) {
+static void ironBallUpdate(IronBall* b, s16 cameraX, Player** pls, u8 nPl, Enemy* en) {
     if (!b->sprite) return;
 
     // --- Spawn periódico desde la ESCALERA (una bola activa a la vez, POR
@@ -842,15 +860,27 @@ static void ironBallUpdate(IronBall* b, s16 cameraX, Player** pls, u8 nPl) {
     // --- Colisiones ---
     // Jugador: 1 barra por pasada (los i-frames de damagePlayer evitan el
     // multi-golpe). attackerX = centro de la bola -> knockback alejándose.
-    // NO daña a los foot soldiers (30/08 -- antes los
-    // aplastaba con damageEnemy/IRON_BALL_ENEMY_DMG; se sacó esa colisión
-    // por completo, la bola les pasa por encima sin efecto).
     for (u8 k = 0; k < nPl; k++) {
         s16 pcx = getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2;
         if (!playerCanBeHit(pls[k])) continue;
         if (!ironBallHits(b, pcx, getPlayerY(pls[k]))) continue;
         XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
         damagePlayer(pls[k], b->x);
+    }
+    // (07/11) Foot soldiers: los aplasta (los mata y los lanza alejandolos de
+    // la bola). No a los que recien entran (ironBallGrace / margen de pantalla).
+    for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        Enemy* e = &en[i];
+        if (!enemyCanBeHit(e) || ironBallGrace[i] < IRON_BALL_ENEMY_GRACE) continue;
+        s16 ecx = getEnemyCenterX(e);
+        s16 esx = (s16)(ecx - cameraX);
+        if (esx < IRON_BALL_ENEMY_MARGIN || esx > SCREEN_PIXEL_WIDTH - IRON_BALL_ENEMY_MARGIN) continue;
+        if (!ironBallHits(b, ecx, e->y)) continue;
+        damageEnemy(e, (s16)(e->hp > 0 ? e->hp : ENEMY_HP));   // suena hit_foot adentro
+        if (e->state == ENEMY_STATE_DEAD) {
+            enemyDeathPush(e, b->x, 1, FALSE);
+            sfxBoom(15);
+        }
     }
 
     // --- Render: pantalla = mundo - cámara; el rebote (z) sube el dibujo ---
@@ -3547,6 +3577,7 @@ SceneId showScene11() {
     // Comparte PAL1 (tortugas), ya cargada por initPlayer. Sprite oculto hasta
     // el primer spawn. Dos bolas independientes, mismo arco, cadencia distinta
     // (IRON_BALL_PERIOD / _PERIOD2 -- ver comentario grande más arriba).
+    memset(ironBallGrace, 0, sizeof(ironBallGrace));
     ironBallInit(&ironBall, IRON_BALL_PERIOD);
     ironBallInit(&ironBall2, IRON_BALL_PERIOD2);
 
@@ -4365,12 +4396,13 @@ SceneId showScene11() {
         }
 
         // 6b-bis. Bolas de hierro (x2): spawn periódico, física de rebote y
-        //     colisiones (resta 1 barra al jugador; NO afectan a los foot
-        //     soldiers -- ver nota en ironBallUpdate, 30/08). Va ANTES del
+        //     colisiones (resta 1 barra al jugador; (07/11) aplasta a los
+        //     foot soldiers que no recien entran). Va ANTES del
         //     refresco del HUD para que el daño se vea el mismo frame, y
         //     antes del game over para que un golpe fatal cuente.
-        ironBallUpdate(&ironBall, cameraX, pls, nPl);
-        ironBallUpdate(&ironBall2, cameraX, pls, nPl);
+        ironBallGraceTick(enemies);
+        ironBallUpdate(&ironBall, cameraX, pls, nPl, enemies);
+        ironBallUpdate(&ironBall2, cameraX, pls, nPl, enemies);
 
         // 6c. HUD: refrescar barra de vida, vidas y puntaje (solo redibuja lo
         //     que cambió respecto del frame anterior).
