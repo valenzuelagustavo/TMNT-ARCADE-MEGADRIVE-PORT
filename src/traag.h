@@ -67,6 +67,13 @@
 #define TRAAG_HIT_DY_UP       5     // lane de la tortuga respecto de la suya
 #define TRAAG_HIT_DY_DOWN     7
 #define TRAAG_PUNCH_DMG       1
+// (07/11) Pegado al cuerpo el culatazo no te daba (la caja empezaba 24 px
+// delante del centro y Traag se acerca hasta TRAAG_MIN_DIST = 25) y se lo
+// trababa a golpes. Ahora el culatazo tambien pega a la tortuga encima de el:
+// desde TRAAG_PUNCH_BACK px DETRAS de su centro hasta el borde de adelante de
+// la caja. Y decide pegar con la tortuga en la lane desde la que ella le
+// puede pegar (TRAAG_HIT_DY_UP/DOWN), no solo con +-TRAAG_ALIGN_DY.
+#define TRAAG_PUNCH_BACK     16
 
 // Bomba
 #define TRAAG_GUN_DX         54     // el brazo delante del centro

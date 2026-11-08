@@ -645,7 +645,7 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     s16 dX = (s16)(px - x);
     s16 dY = (s16)(py - y);
     bool alignY  = kabs(dY) <= KRANG_ALIGN_DY;
-    bool near    = alignY && kabs(dX) <= KRANG_NEAR_DX;
+    bool near    = (kabs(dY) <= KRANG_HIT_DY) && kabs(dX) <= KRANG_NEAR_DX;   // (07/11) lane de golpe
     bool far     = alignY && kabs(dX) >  KRANG_FAR_DX;
     bool gameOn  = !isPlayerGameOver(tgt);
     bool tgtDown = isDown(tgt);
@@ -704,6 +704,8 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     }
 
     case KRANG_KICK: {
+        // (07/11) Al empezar se da vuelta hacia la tortuga (sin zona muerta).
+        if (k->timer <= 1 && dX != 0) k->dir = (dX > 0) ? 1 : -1;
         u8 f = (k->timer < 9) ? 0 : ((k->timer < KRANG_KICK_HIT_T) ? 1 : 2);
         setFrame(k, KRANG_ANIM_KICK, f);
         if (f == 2) {
@@ -711,7 +713,7 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
                 u8 bit = (u8)(1 << i);
                 if ((k->hitMask & bit) || !playerCanBeHit(pls[i])) continue;
                 s16 fwd = (s16)((getPlayerHurtCX(pls[i]) - x) * k->dir);
-                if (fwd < 0 || fwd > KRANG_KICK_REACH) continue;
+                if (fwd < -KRANG_KICK_BACK || fwd > KRANG_KICK_REACH) continue;   // (07/11) tambien encima
                 if (kabs((s16)(getPlayerY(pls[i]) - y)) > KRANG_HIT_DY) continue;
                 k->hitMask |= bit;
                 XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);

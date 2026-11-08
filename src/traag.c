@@ -462,7 +462,9 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
     s16 dX = (s16)(px - x);
     s16 dY = (s16)(py - y);
     bool alignY = (gabs(dY) <= TRAAG_ALIGN_DY);
-    bool alNear = alignY && gabs(dX) <= TRAAG_NEAR_DX;
+    // (07/11) Para el culatazo alcanza con la lane desde la que la tortuga le pega.
+    bool hitLane = (dY >= -TRAAG_HIT_DY_UP && dY <= TRAAG_HIT_DY_DOWN);
+    bool alNear = hitLane && gabs(dX) <= TRAAG_NEAR_DX;
     bool alFar  = alignY && gabs(dX) >  TRAAG_FAR_DX;
     bool gameOn = !isPlayerGameOver(tgt);
 
@@ -537,11 +539,13 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
         while (f < 5 && g->timer >= cut[f]) f++;
         SPR_setFrame(g->sprite, f);
         if (f == 4 && g->timer < cut[3] + TRAAG_PUNCH_HIT_T) {
-            s16 hx = (s16)(x + g->dir * TRAAG_PUNCH_HIT_DX);
             for (u8 k = 0; k < nPl; k++) {
                 if (!playerCanBeHit(pls[k])) continue;
-                s16 kx = getPlayerHurtCX(pls[k]);
-                if (gabs((s16)(kx - hx)) >= TRAAG_PUNCH_HIT_W) continue;
+                // (07/11) Delante hasta el borde de la caja y TAMBIEN pegada al
+                // cuerpo (hasta TRAAG_PUNCH_BACK detras del centro).
+                s16 fwd = (s16)((getPlayerHurtCX(pls[k]) - x) * g->dir);
+                if (fwd < -TRAAG_PUNCH_BACK ||
+                    fwd >= TRAAG_PUNCH_HIT_DX + TRAAG_PUNCH_HIT_W) continue;
                 s16 ky = (s16)(getPlayerY(pls[k]) - y);
                 if (ky < -TRAAG_HIT_DY_UP || ky > TRAAG_HIT_DY_DOWN) continue;
                 XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);

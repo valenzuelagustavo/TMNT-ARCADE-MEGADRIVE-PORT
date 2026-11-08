@@ -85,6 +85,14 @@
 #define KRANG_KICK_T       34
 #define KRANG_KICK_HIT_T   20     // pega desde aca (ultimo frame)
 #define KRANG_KICK_REACH   70
+// (07/11) Pegado al cuerpo la patada no te daba (solo pegaba hacia adelante y
+// con la zona muerta para darse vuelta podia quedar mirando para el otro
+// lado) y decidia atacar solo con +-KRANG_ALIGN_DY de lane, menos que los +-
+// KRANG_HIT_DY desde donde la tortuga le pega: se lo trababa a golpes. Ahora
+// decide atacar con la lane de golpe, al patear se da vuelta hacia la tortuga
+// sin zona muerta y la patada pega tambien a la que esta encima (hasta
+// KRANG_KICK_BACK px detras del centro).
+#define KRANG_KICK_BACK    16
 #define KRANG_HIT_DY        5
 #define KRANG_KICK_DMG      2
 
