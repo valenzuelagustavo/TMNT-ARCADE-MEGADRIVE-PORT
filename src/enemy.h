@@ -741,6 +741,42 @@
 #define MORADO_KICK_CHANCE      15  // (random() & 15) == 0 -> 1/16 por frame
 #define MORADO_COMBO_GO_ON     40   // sigue el combo si la tortuga esta a <= esto
 
+// ===========================================================================
+// (08/11) IA DEL MORADO COMO EN EL ARCADE (PURPLE_ARCADE_AI = 1)
+// ===========================================================================
+// Sacada de la decompilacion del arcade (tmnt-port de Sebastian Toyos, BSD-3:
+// enemy_think 048A94 y los movimientos 049234-0499EA) y de la ROM 'tmnt' de
+// MAME (la definicion del foot soldier sin arma, kind 00: enemy_definitions
+// 053EFE). Reemplaza al flanqueo hacia la espalda; PURPLE_ARCADE_AI 0 vuelve a
+// lo de antes.
+//
+// ACERCAMIENTO (approach) respecto de su tortuga:
+//   0 lejos       90% camina hacia ella (1 px/f, reapunta cada 8 f; se para
+//                 a 32x32), 10% CARGA (3 px/f en X, se pasa y frena).
+//   1 a su lado   (|dx| y |dy| < 64 y consiguio uno de los DOS COSTADOS de la
+//                 tortuga: izquierdo / derecho, uno por soldier). 60% va a su
+//                 costado (1,25 px/f: se alinea en la lane y se pega a 16 px),
+//                 20% CORRE ALREDEDOR (180 f a 1,5 px/f), 20% PASITOS (4 de
+//                 ida y vuelta). Lo suelta con |dx| o |dy| >= 80.
+//   2 costados ocupados: 70% guarda distancia (se aleja con < 80 px, se
+//                 acerca con >= 112), 30% cruza caminando (120 f).
+//   3 la tortuga en el piso: se aleja 40 f y espera a que se levante.
+//   4 esquiva: si la tortuga le pega de frente en su lane, 5% por frame se
+//                 escapa (8 f a 2 px/f).
+// ATAQUES (cada frame que piensa, en pantalla, la tortuga en pie, lane a <= 4 px):
+//   dx 1..31   60%: 80% AGARRE (solo por la espalda; si no, nada) / 20% uppercut
+//   dx 32..40  30%: uppercut 30 / directo 30 / uppercut 30 / patada alta 10 (uppercut)
+//   dx 48..56  20%: patada voladora 30 / patada alta 30 (uppercut) / uppercut 40
+//   dx 64..72  15%: patada voladora
+// (chop y swing del arcade -> nuestro uppercut, jab -> directo, high kick ->
+// uppercut: no hay fila de patada alta.) Un golpe por ataque (sin cadena).
+#define PURPLE_ARCADE_AI        1
+#define PA_LANE                 4    // reach_y de las 4 franjas de ataque
+#define PA_ATK_CD              10    // espera minima entre ataques (no es del arcade; diffCooldown)
+#define PA_DODGE_PCT            5    // dodge_chance del soldier sin arma
+#define PA_NEAR                64    // toma un costado con |dx| y |dy| < esto (0x40)
+#define PA_FAR                 80    // lo suelta con |dx| o |dy| >= esto (0x50)
+
 // --- Duraciones del foot soldier naranja (frames x 8 ticks) ---
 #define ORANGE_SHURIKEN_TIME    24   // 3 frames x 8 = lanzamiento de shuriken
 #define ORANGE_UPPERCUT_TIME    24   // 3 frames x 8
@@ -820,6 +856,15 @@ typedef struct {
     // 2 = por arriba (sin lugar abajo: caminata normal). circleDY: cuanto
     // baja/sube respecto de los pies de la tortuga (sorteado por soldier).
     u8          circling;
+    // (08/11) IA del arcade del morado (PURPLE_ARCADE_AI)
+    u8          paApp;        // acercamiento 0..4
+    u8          paMove;       // movimiento elegido (PA_MV_*)
+    u8          paT;          // frames que le quedan al movimiento (0 = elegir otro)
+    u8          paSub;        // fase / pasos del movimiento
+    s8          paSide;       // costado tomado: -1 izquierdo, +1 derecho, 0 ninguno
+    s8          paCw;         // corre alrededor: +1 / -1
+    s16         paVx, paVy;   // velocidad Q8
+    s16         paAccX, paAccY;
     u8          circleDY;
     // (26/10) Saltitos mientras rodea (frames sueltos: sin esto parece que se
     // desliza): hopT = fase, hopZ = cuanto se eleva el SPRITE este cuadro (solo

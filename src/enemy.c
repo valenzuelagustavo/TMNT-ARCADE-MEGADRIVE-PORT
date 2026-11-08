@@ -1368,6 +1368,8 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     e->circleDY   = 0;
     e->hopT       = 0;
     e->hopZ       = 0;
+    e->paApp = 0; e->paMove = 0; e->paT = 0; e->paSub = 0; e->paSide = 0; e->paCw = 1;
+    e->paVx = e->paVy = 0; e->paAccX = e->paAccY = 0;
     e->attackCooldown = (u8)(random() & 31);
     e->lastMoveDir = 0;
     e->turnTimer   = 0;
@@ -2109,6 +2111,258 @@ s16 enemyShakeX(const Enemy* e) {
     return (e->shake & 1) ? amp : (s16)-amp;
 }
 
+// ===========================================================================
+// (08/11) IA DEL MORADO COMO EN EL ARCADE -- ver PURPLE_ARCADE_AI en enemy.h
+// ===========================================================================
+enum { PA_MV_WALK = 0, PA_MV_SIDE, PA_MV_KEEP, PA_MV_BACKOFF, PA_MV_RUN,
+       PA_MV_SHUFFLE, PA_MV_CIRCLE, PA_MV_CHARGE, PA_MV_ACROSS };
+
+// Los dos costados de cada tortuga. Quien lo tiene se anota cada frame en
+// paSideNext; al cambiar de frame (vtimer) eso pasa a paSideOwner. Si nadie
+// lo renueva, se libera solo (no hay que acordarse de soltarlo al morir).
+static Enemy* paSideOwner[ENEMY_MAX_TARGETS][2];
+static Enemy* paSideNext[ENEMY_MAX_TARGETS][2];
+static u32    paSideFrame;
+
+static void paSideTick(void) {
+    if (paSideFrame == vtimer) return;
+    paSideFrame = vtimer;
+    for (u8 i = 0; i < ENEMY_MAX_TARGETS; i++) {
+        paSideOwner[i][0] = paSideNext[i][0]; paSideOwner[i][1] = paSideNext[i][1];
+        paSideNext[i][0]  = paSideNext[i][1] = NULL;
+    }
+}
+static bool paSideFree(u8 t, u8 s, const Enemy* e) {
+    return paSideOwner[t][s] == NULL || paSideOwner[t][s] == e;
+}
+static void paLeaveSide(Enemy* e) { e->paSide = 0; if (e->paApp == 1) e->paApp = 0; e->paT = 0; }
+
+// Velocidad Q8 de modulo 'spd' hacia (vx, vy) (aproximacion octogonal).
+static void paAim(Enemy* e, s16 vx, s16 vy, s16 spd) {
+    s16 ax = absS16(vx), ay = absS16(vy);
+    s16 len = (ax > ay) ? (s16)(ax + ay / 2) : (s16)(ay + ax / 2);
+    if (len == 0) { e->paVx = e->paVy = 0; return; }
+    e->paVx = (s16)((s32)vx * spd / len);
+    e->paVy = (s16)((s32)vy * spd / len);
+}
+
+static bool paTurtleDown(Player* p) { return !playerCanBeHitAir(p) && !isPlayerGameOver(p); }
+
+// Piensa (arcade enemy_think). Devuelve el estado nuevo.
+static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
+    paSideTick();
+    s16 pcx = (s16)(getPlayerWorldX(p) + PLAYER_SPRITE_W / 2);
+    s16 py  = getPlayerY(p);
+    s16 ecx = getEnemyCenterX(e);
+    s16 dxs = (s16)(pcx - ecx), dys = (s16)(py - e->y);
+    s16 adx = absS16(dxs), ady = absS16(dys);
+    bool down = paTurtleDown(p);
+    if (ti >= ENEMY_MAX_TARGETS) ti = 0;
+
+    // --- el costado que tiene: lo renueva, o lo perdio ---
+    if (e->paApp == 1 && e->paSide) {
+        u8 s = (e->paSide > 0) ? 1 : 0;
+        if (!paSideFree(ti, s, e)) paLeaveSide(e);
+        else paSideNext[ti][s] = e;
+    }
+    // --- acercamiento ---
+    bool leftFree = paSideFree(ti, 0, e), rightFree = paSideFree(ti, 1, e);
+    if (e->paApp == 0) {
+        if (!leftFree && !rightFree) { e->paApp = 2; e->paT = 0; }
+        else if (adx < PA_NEAR && ady < PA_NEAR) {
+            u8 s = (ecx < pcx) ? 0 : 1;                       // el de su lado primero
+            if (!(s ? rightFree : leftFree)) s ^= 1;
+            e->paSide = s ? 1 : -1;
+            paSideOwner[ti][s] = paSideNext[ti][s] = e;
+            e->paApp = 1; e->paT = 0;
+        }
+    } else if (e->paApp == 1) {
+        if (adx >= PA_FAR || ady >= PA_FAR) paLeaveSide(e);
+    } else if (e->paApp == 2) {
+        if (leftFree || rightFree) { e->paApp = 0; e->paT = 0; }
+    }
+    bool mayAttack = TRUE;
+    if (e->paApp == 1) {
+        if (down) { e->paSide = 0; e->paApp = 3; e->paT = 0; mayAttack = FALSE; }
+        else if (p->state == STATE_ATTACKING && ady < 8 &&
+                 getPlayerDir(p) == ((ecx > pcx) ? 1 : -1) &&
+                 (u16)(random() % 100) < PA_DODGE_PCT) {
+            e->paSide = 0; e->paApp = 4; e->paT = 0; mayAttack = FALSE;
+        }
+    }
+    if (e->paApp >= 3) mayAttack = FALSE;
+
+    // --- ataques (arcade: 4 franjas por distancia, lane <= 4 px) ---
+    s16 sx = (s16)(ecx - e->cameraOffsetX);
+    if (mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
+        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        u8 chance = 0, band = 0xFF;
+        if      (adx <= 31)               { chance = 60; band = 0; }
+        else if (adx >= 32 && adx <= 40)  { chance = 30; band = 1; }
+        else if (adx >= 48 && adx <= 56)  { chance = 20; band = 2; }
+        else if (adx >= 64 && adx <= 72)  { chance = 15; band = 3; }
+        if (band != 0xFF && (u16)(random() % 100) < chance) {
+            u16 r = (u16)(random() % 100);
+            s8 atk = -1;                    // -2 = agarre
+            switch (band) {
+            case 0: atk = (r < 80) ? -2 : ENEMY_ATTACK_PUNCH; break;
+            case 1: atk = (r < 30) ? ENEMY_ATTACK_PUNCH : (r < 60) ? ENEMY_ATTACK_FRONT : ENEMY_ATTACK_PUNCH; break;
+            case 2: atk = (r < 30) ? ENEMY_ATTACK_KICK : ENEMY_ATTACK_PUNCH; break;
+            default: atk = ENEMY_ATTACK_KICK; break;
+            }
+            if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
+            if (atk == -2) {
+                // Agarre: solo por la espalda (la tortuga mirando para el otro lado).
+                bool onBack = ((s32)(ecx - pcx) * getPlayerDir(p)) < 0;
+                if (onBack && !playerIsFootGrabbed(p)) {
+                    playerFootGrab(p);
+                    e->grabTarget = e->target;
+                    e->grabbed    = p;
+                    e->grabTimer  = ENEMY_GRAB_MAX_TIME;
+                    e->attackCooldown = (u8)diffCooldown(PA_ATK_CD);
+                    enemyRestartAnim(e, ENEMY_ANIM_GRAB, FALSE);
+                    return ENEMY_STATE_GRAB;
+                }
+            } else {
+                e->attackType = (u8)atk;
+                enemiesAttacking++;
+                e->attackHit  = 0;
+                e->comboLen   = 1;                  // un golpe por ataque, como el arcade
+                e->comboStep  = 0;
+                e->atkAcc     = 0;
+                e->timer      = enemyAttackTime(e);
+                return ENEMY_STATE_ATTACK;
+            }
+        }
+    }
+
+    // --- elegir movimiento (arcade: la tabla de su acercamiento) ---
+    if (e->paT == 0) {
+        u16 r = (u16)(random() % 100);
+        e->paSub = 0;
+        switch (e->paApp) {
+        case 0:  e->paMove = (r < 90) ? PA_MV_WALK : PA_MV_CHARGE; break;
+        case 1:  e->paMove = (r < 60) ? PA_MV_SIDE : (r < 80) ? PA_MV_CIRCLE : PA_MV_SHUFFLE; break;
+        case 2:  e->paMove = (r < 70) ? PA_MV_KEEP : PA_MV_ACROSS; break;
+        case 3:  e->paMove = PA_MV_BACKOFF; break;
+        default: e->paMove = PA_MV_RUN; break;
+        }
+        switch (e->paMove) {
+        case PA_MV_WALK:    e->paT = 8;   paAim(e, dxs, dys, 256); break;
+        case PA_MV_CHARGE:  e->paT = 180; e->paVx = (dxs >= 0) ? 768 : -768; e->paVy = 0;
+                            e->paCw = (random() & 1) ? 1 : 0; break;
+        case PA_MV_SIDE:    e->paT = 240; break;
+        case PA_MV_CIRCLE:  e->paT = 180; e->paCw = (random() & 1) ? 1 : -1; break;
+        case PA_MV_SHUFFLE: e->paT = 48;  e->paVx = (dxs >= 0) ? -256 : 256; e->paVy = 0; break;
+        case PA_MV_KEEP:    e->paT = 255; break;
+        case PA_MV_ACROSS:  e->paT = 120; e->paVx = (dxs >= 0) ? 256 : -256; e->paVy = 0; break;
+        case PA_MV_BACKOFF: e->paT = 255; paAim(e, (s16)-dxs, (s16)-dys, 256); break;
+        default:            e->paT = 8;   paAim(e, (s16)-dxs, (s16)-dys, 512); break;
+        }
+    }
+
+    // --- el movimiento ---
+    bool crouch = FALSE;
+    switch (e->paMove) {
+    case PA_MV_WALK:                       // hacia ella; reapunta cada 8 f, se para a 32x32
+        if (--e->paT == 0) { e->paT = 8; paAim(e, dxs, dys, 256); }
+        if (e->paApp != 0) e->paT = 0;
+        if (adx < 32 && ady < 32) e->paVx = e->paVy = 0;
+        break;
+    case PA_MV_CHARGE:                     // corre en X, se pasa y frena
+        // paSub: 0 corriendo hacia ella; N > 1 sigue derecho N frames mas
+        // (7, o 32 si esta lejos en Y y le toco); 1 frena 0,5 px/f hasta parar.
+        if (e->paSub == 0) {
+            if (adx <= 40) e->paSub = (ady >= 16 && e->paCw) ? 32 : 7;
+            else if (--e->paT == 0) e->paVx = 0;           // tope de 180 f
+        } else if (e->paSub > 1) {
+            e->paSub--;
+        } else {
+            s16 b = 128;
+            if (e->paVx > 0) e->paVx = (e->paVx > b) ? (s16)(e->paVx - b) : 0;
+            else             e->paVx = (e->paVx < -b) ? (s16)(e->paVx + b) : 0;
+            if (e->paVx == 0) e->paT = 0;
+        }
+        break;
+    case PA_MV_SIDE: {                     // a su costado, alineado en la lane
+        e->paT--;
+        s8 s = e->paSide ? e->paSide : (s8)((ecx < pcx) ? -1 : 1);
+        bool wrong = (s < 0 && ecx > pcx) || (s > 0 && ecx < pcx);
+        if (ady >= 3) {
+            if (adx < 32 || wrong) { e->paVx = (s16)(s * 320); e->paVy = 0; }
+            else { e->paVx = 0; e->paVy = (dys > 0) ? 320 : -320; }
+        } else if (adx < 16) {
+            e->paVx = e->paVy = 0;
+        } else {
+            e->paVx = (dxs > 0) ? 320 : -320; e->paVy = 0;
+        }
+        if (e->paApp != 1) e->paT = 0;
+        break;
+    }
+    case PA_MV_CIRCLE: {                   // corre alrededor: hacia ella girado +-
+        e->paT--;
+        // girado ~+112 / -67 grados: perpendicular con un poco de ida / vuelta
+        s16 px = (s16)(-dys * e->paCw), py2 = (s16)(dxs * e->paCw);
+        if (e->paCw > 0) paAim(e, (s16)(px - dxs / 3), (s16)(py2 - dys / 3), 384);
+        else             paAim(e, (s16)(px + dxs / 3), (s16)(py2 + dys / 3), 384);
+        if (e->paApp != 1) e->paT = 0;
+        break;
+    }
+    case PA_MV_SHUFFLE:                    // pasitos de ida y vuelta (4)
+        e->paT--;
+        if ((e->paT % 12) == 0) e->paVx = (s16)-e->paVx;
+        break;
+    case PA_MV_KEEP:                       // guarda distancia: 80..112
+        e->paT--;
+        if (adx < 80 && ady < 32)       paAim(e, (s16)-dxs, (s16)-dys, 256);
+        else if (adx >= 112 || ady >= 64) paAim(e, dxs, dys, 256);
+        else                            e->paVx = e->paVy = 0;
+        if (e->paApp != 2) e->paT = 0;
+        break;
+    case PA_MV_ACROSS:
+        e->paT--;
+        if (e->paApp != 2) e->paT = 0;
+        break;
+    case PA_MV_BACKOFF:                    // se aleja 40 f y espera que se levante
+        if (e->paSub < 40) e->paSub++;
+        else { e->paVx = e->paVy = 0; crouch = TRUE; }
+        if (!down) { e->paApp = 0; e->paT = 0; }
+        break;
+    default:                               // esquiva: 8 f a 2 px/f
+        if (--e->paT == 0) e->paApp = 0;
+        break;
+    }
+
+    // --- mover (Q8) dentro de los limites ---
+    e->paAccX = (s16)(e->paAccX + e->paVx);
+    e->paAccY = (s16)(e->paAccY + e->paVy);
+    s16 mx = (s16)(e->paAccX / 256), my = (s16)(e->paAccY / 256);
+    e->paAccX = (s16)(e->paAccX - mx * 256);
+    e->paAccY = (s16)(e->paAccY - my * 256);
+    if (mx) {
+        s16 nx = clampS16((s16)(e->x + mx), enemyMinX(e), enemyMaxX(e));
+        if (nx == e->x && e->paMove == PA_MV_CIRCLE) e->paCw = (s8)-e->paCw;   // choco: al reves
+        e->x = nx;
+    }
+    if (my) {
+        s16 ny = clampS16((s16)(e->y + my), e->laneTop, e->laneBottom);
+        if (ny == e->y && e->paMove == PA_MV_CIRCLE) e->paCw = (s8)-e->paCw;
+        e->y = ny;
+    }
+
+    // --- mira a la tortuga y anima ---
+    if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
+    if (crouch || (mx == 0 && my == 0 && e->paVx == 0 && e->paVy == 0)) {
+        if (crouch) enemySetAnim(e, ENEMY_ANIM_GUARD, TRUE);
+        else enemySetAnim(e, (enemiesAttacking > 0) ? ENEMY_ANIM_STANCE : ENEMY_ANIM_IDLE, TRUE);
+    } else if (e->paVy < 0 && absS16(e->paVy) > absS16(e->paVx)) {
+        enemySetAnim(e, enemyAnimWalkUp(e), TRUE);
+    } else {
+        enemySetAnim(e, enemyAnimWalk(e), TRUE);
+    }
+    return ENEMY_STATE_CHASE;
+}
+
 void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     if (nPl < 1) nPl = 1;
     if (nPl > ENEMY_MAX_TARGETS) nPl = ENEMY_MAX_TARGETS;
@@ -2323,6 +2577,12 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         case ENEMY_STATE_CHASE: {
             if (dist > ENEMY_DEAGGRO_RANGE) {
                 newState = ENEMY_STATE_PATROL;
+                break;
+            }
+
+            // (08/11) El morado piensa como en el arcade (ver PURPLE_ARCADE_AI).
+            if (PURPLE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER) {
+                newState = purpleArcadeChase(e, targetP, e->target);
                 break;
             }
 
@@ -2877,6 +3137,9 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                         } else {
                             leaveAttackState(e);
                             e->attackCooldown = (u8)(diffCooldown(ENEMY_ATTACK_COOLDOWN) + (random() & 31));
+                            // (08/11) Morado del arcade: vuelve a pensar enseguida.
+                            if (PURPLE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER)
+                                e->attackCooldown = (u8)diffCooldown(PA_ATK_CD);
                             newState = ENEMY_STATE_CHASE;
                         }
                     }
