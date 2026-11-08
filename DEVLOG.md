@@ -5529,3 +5529,6 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 - Espada y cuchillo: MEGA MODE usa foot_soldier_white_mega / foot_soldier_knife_mega (misma grilla, un escalon mas de gris como los de antes: 13->14, 12->13, borde del blanco 11->12); ARCADE MODE conserva las hojas del arcade (_gen).
 - tools/gen_foot_mega_recolor.py las genera; enemySheetDef elige por modo (dificultad == DIFICULTAD_ARCADE).
 - rescomp OK, gcc -fsyntax-only limpio; sin probar en emulador.
+
+## 08/11 - Baxter: colores de la hoja anterior
+- La hoja del arcade pasada a la paleta del port dejaba al piloto gris/rosado (el arcade lo dibuja con trama semitransparente) y dos manchas de humo abajo. tools/gen_baxter_boss_md.py ahora pega el piloto de la hoja anterior (orig/baxter_boss_antes_arcade.png) dentro de la cabina, limpia los restos rosados y borra las manchas. Mismos cuadros y grilla; rescomp OK.
