@@ -90,7 +90,11 @@ def draw_frame(fa, objcol, pals, canvas, ox, oy, oflip=False):
 
 import json
 base,pals=sprite_palettes(0)
-COL=4   # purple
+import os
+# (08/11) Color y nombre por entorno: FOOT_COL=5 FOOT_NAME=orange (el de los shuriken,
+# kind 0D: el mismo set del morado con el color 5 + sus animaciones propias).
+COL=int(os.environ.get('FOOT_COL','4'))      # 4 = morado, 5 = naranja, 6 = amarillo, 7 = blanco
+NAME=os.environ.get('FOOT_NAME','purple')
 A=[('run_in',0x054908),('run_a',0x054954),('run_b',0x054978),('run_c',0x05499C),('run_d',0x0549C0),
    ('dash',0x054A78),('crouch_walk',0x0549E4),('shuffle_start',0x054A18),('shuffle_step',0x054A38),
    ('shuffle_turn',0x054A62),('high_kick',0x054D76),('wall_spin',0x054EAC),('wall_slide_down',0x054ECC),
@@ -108,12 +112,17 @@ A=[('run_in',0x054908),('run_a',0x054954),('run_b',0x054978),('run_c',0x05499C),
    ('hang_in_start',0x05C52C),('hang_in',0x04CF68),('walk_in_walk',0x05C5A4),
    ('step_out',0x04C7B2),('step_out_bomber',0x0547F8),('step_down',0x04C444),
    ('drop',0x04CB1E),('hop_up',0x04CF5E),('crouch_to_hop',0x04CF3E)]
-import os
+# Propias del naranja (FOOT_NAME=orange): tirar el shuriken y el shuriken (con su color propio).
+EXTRA={'orange':[('throw_shuriken',0x055A24),('shuriken_spin',0x055A62,None),
+                 ('shuriken_fly',0x055AA8,None),('shuriken_struck',0x055A9E,None)]}
+A=A+EXTRA.get(NAME,[])
 ONLY=os.environ.get('RIP_ONLY','').split(',') if os.environ.get('RIP_ONLY') else None
 out=Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
-info=json.load(open(out/'foot_purple_anims.json')) if (out/'foot_purple_anims.json').exists() else {}
+JF=out/f'foot_{NAME}_anims.json'
+info=json.load(open(JF)) if JF.exists() else {}
 sheet_rows=[]
-for name,addr in A:
+for ent in A:
+    name,addr=ent[0],ent[1]; col=ent[2] if len(ent)>2 else COL
     if ONLY and name not in ONLY: continue
     frs=frames_of(addr)
     # unique frames in order (same sprite list -> same picture)
@@ -121,7 +130,7 @@ for name,addr in A:
     for fa,t in frs:
         key=r32(fa+2)
         if key not in seen:
-            c=Image.new('RGBA',(256,256),(0,0,0,0)); draw_frame(fa,COL,pals,c,128,200)
+            c=Image.new('RGBA',(256,256),(0,0,0,0)); draw_frame(fa,col,pals,c,128,200)
             seen[key]=len(imgs); imgs.append(c)
         seq.append([seen[key],t])
     # union bbox
@@ -136,15 +145,15 @@ for name,addr in A:
     strip=Image.new('RGBA',(cw*len(imgs),ch),(0,0,0,0))
     for i,c in enumerate(imgs):
         strip.alpha_composite(c.crop((128-half,200-top,128+half,200+bot)),(i*cw,0))
-    strip.save(out/f'foot_purple_{name}.png')
+    strip.save(out/f'foot_{NAME}_{name}.png')
     info[name]={'rom_animation':hex(addr),'cell_w':cw,'cell_h':ch,'feet_x':half,'feet_y':top,'frames':len(imgs),
                 'sequence_[frame,ticks]':seq,'total_ticks':sum(t for _,t in seq)}
     sheet_rows.append((name,strip))
     print(name, len(imgs),'frames', cw,'x',ch, 'ticks',sum(t for _,t in seq))
-json.dump(info,open(out/'foot_purple_anims.json','w'),indent=1)
+json.dump(info,open(JF,'w'),indent=1)
 # preview: 2x on dark background with labels
 from PIL import ImageDraw
-sheet_rows=[(n,Image.open(out/f'foot_purple_{n}.png')) for n,_ in A if (out/f'foot_purple_{n}.png').exists()]
+sheet_rows=[(e[0],Image.open(out/f'foot_{NAME}_{e[0]}.png')) for e in A if (out/f'foot_{NAME}_{e[0]}.png').exists()]
 W=max(s.width for _,s in sheet_rows)*2+170; Hh=sum(s.height*2+10 for _,s in sheet_rows)
 pv=Image.new('RGBA',(W,Hh),(40,60,40,255)); d=ImageDraw.Draw(pv); y=0
 for n,s in sheet_rows:
