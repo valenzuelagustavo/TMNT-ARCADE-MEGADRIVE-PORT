@@ -68,7 +68,7 @@ SPEC = {
     seq('gun_soldier', 0),                                             # 0 IDLE
     seq('gun_soldier', 0, 6),                                          # 1 WALK (7f)
     seq('gun_soldier_1', 0, 7),                                        # 2 WALK_UP
-    [('shoot_gun', i) for i in (0, 1, 2, 3, 3, 3)],                    # 3 SHOOT (fogonazos en 1 y 2)
+    seq('shoot_gun', 0, 3) + [('gun_crouch_walk', 0)],                 # 3 SHOOT (4 cuadros que giran + agachado final)
     seq('gun_swing', 0, 4),                                            # 4 BUTT (pega en el 4to)
     seq('flinch_back_gun', 0),                                         # 5 HIT
     [('die', 1), ('die', 3), ('die', 5), ('die', 7), ('die', 8)],      # 6 EXPLODE (5f)

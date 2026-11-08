@@ -339,6 +339,17 @@ static const ComboStep hammerArcSmash[] = {
     { HAMMER_ANIM_SWING, HAMMER_ARC_TIME, 0, 0, 0, 0, PSEQ(hammerArcSeq),
       hammerArcBox, (u8)(sizeof(hammerArcBox) / sizeof(AtkBox)) }
 };
+static const AtkFrame gunArcShootSeq[] = { {0, 4, 0}, {1, 4, 0}, {2, 4, 0}, {3, 4, 0}, {0, 4, 0},
+                                           {1, 4, 0}, {2, 4, 0}, {3, 4, 0}, {4, 8, 0} };
+static const AtkFrame gunArcButtSeq[]  = { {0, 6, 0}, {1, 10, 0}, {2, 4, 0}, {3, 4, 0}, {4, 4, 0} };
+static const AtkBox gunArcButtBox[] = { {21, 12, 30, 50} };
+static const ComboStep gunArcShoot[] = {
+    { GUN_ANIM_SHOOT, GUN_ARC_SHOOT_TIME, 0, 0, 0, 0, PSEQ(gunArcShootSeq), NULL, 0 }
+};
+static const ComboStep gunArcButt[] = {
+    { GUN_ANIM_BUTT, GUN_ARC_BUTT_TIME, 0, 0, 0, 0, PSEQ(gunArcButtSeq),
+      gunArcButtBox, (u8)(sizeof(gunArcButtBox) / sizeof(AtkBox)) }
+};
 static const ComboStep spearArcThrust[] = {
     { SPEAR_ANIM_THRUST, SPEAR_ARC_THRUST_TIME, 0, 0, 0, 0, PSEQ(spearArcThrustSeq),
       spearArcThrustBox, (u8)(sizeof(spearArcThrustBox) / sizeof(AtkBox)) }
@@ -449,7 +460,11 @@ static const ComboStep* comboStepsFor(u8 type, u8 attackType) {
             default:                    return yellowComboChop;   // PUNCH
         }
     }
-    if (type == ENEMY_TYPE_FOOT_SOLDIER_GUN)    return gunComboButt;
+    if (type == ENEMY_TYPE_FOOT_SOLDIER_GUN) {
+        if (GUN_ARCADE_AI)
+            return (attackType == ENEMY_ATTACK_GUN) ? gunArcShoot : gunArcButt;
+        return gunComboButt;
+    }
     if (type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) return HAMMER_ARCADE_AI ? hammerArcSmash : hammerComboSwing;
     if (type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR) {
         if (SPEAR_ARCADE_AI)
@@ -2330,7 +2345,8 @@ static inline bool enemyArcadeAI(const Enemy* e) {
            (KNIFE_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ||
            (SPEAR_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR) ||
            (HAMMER_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) ||
-           (YELLOW_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW);
+           (YELLOW_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) ||
+           (GUN_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN);
 }
 
 // Piensa (arcade enemy_think). Devuelve el estado nuevo.
@@ -2386,6 +2402,28 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     bool knife  = (e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE);
     bool spear  = (e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR);
     bool hammer = (e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER);
+    bool gun    = (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN);
+    if (gun && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
+        adx >= 1 && !playerIsGrabbed(p)) {
+        // (08/11) Pistola: su tabla del arcade (ver GUN_ARCADE_AI).
+        u8 atk = 0;
+        if (adx >= 32 && adx <= 160 && ady <= PA_LANE && (u16)(random() % 100) < 99)
+            atk = ENEMY_ATTACK_GUN;
+        else if (adx <= 48 && ady <= PA_LANE + 2 && (u16)(random() % 100) < 30)
+            atk = ENEMY_ATTACK_FRONT;
+        if (atk) {
+            if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
+            e->attackType = atk;
+            if (!attackIsRanged(atk)) enemiesAttacking++;
+            e->attackHit  = 0;
+            e->comboLen   = 1;
+            e->comboStep  = 0;
+            e->atkAcc     = 0;
+            e->timer      = comboStepsFor(e->type, atk)->time;
+            return ENEMY_STATE_ATTACK;
+        }
+    }
+    bool plainAnim = sword || knife || yellow || spear || hammer || gun;   // hojas con sus propias filas
     if (hammer && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
         ady <= PA_LANE + 1 && adx >= 1 && adx <= 48 && !playerIsGrabbed(p) &&
         (u16)(random() % 100) < 50) {
@@ -2504,7 +2542,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
             return ENEMY_STATE_ATTACK;
         }
     }
-    if (!orangeLike && !sword && !knife && !spear && !hammer && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
+    if (!orangeLike && !sword && !knife && !spear && !hammer && !gun && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
         ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
         u8 chance = 0, band = 0xFF;
         if      (adx <= 31)               { chance = 60; band = 0; }
@@ -2555,10 +2593,10 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         u16 r = (u16)(random() % 100);
         e->paSub = 0;
         switch (e->paApp) {
-        case 0:  e->paMove = (sword || spear || hammer || r < 90) ? PA_MV_WALK : PA_MV_CHARGE; break;
-        case 1:  e->paMove = sword ? PA_MV_SIDE : (orangeLike || knife || spear || hammer) ? ((r < 80) ? PA_MV_SIDE : PA_MV_CIRCLE)
+        case 0:  e->paMove = (sword || spear || hammer || gun || r < 90) ? PA_MV_WALK : PA_MV_CHARGE; break;
+        case 1:  e->paMove = sword ? PA_MV_SIDE : (orangeLike || knife || spear || hammer || gun) ? ((r < 80) ? PA_MV_SIDE : PA_MV_CIRCLE)
                                     : (r < 60) ? PA_MV_SIDE : (r < 80) ? PA_MV_CIRCLE : PA_MV_SHUFFLE; break;
-        case 2:  e->paMove = (knife || spear || hammer) ? PA_MV_KEEP : (!sword && r < 70) ? PA_MV_KEEP : PA_MV_ACROSS; break;
+        case 2:  e->paMove = (knife || spear || hammer || gun) ? PA_MV_KEEP : (!sword && r < 70) ? PA_MV_KEEP : PA_MV_ACROSS; break;
         case 3:  e->paMove = PA_MV_BACKOFF; break;
         default: e->paMove = hammer ? PA_MV_BACKOFF : PA_MV_RUN; break;
         }
@@ -2668,13 +2706,13 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     // --- mira a la tortuga y anima ---
     if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
     if (crouch || (mx == 0 && my == 0 && e->paVx == 0 && e->paVy == 0)) {
-        if (sword || knife || yellow) enemySetAnim(e, enemyAnimIdle(e), TRUE);
+        if (plainAnim) enemySetAnim(e, enemyAnimIdle(e), TRUE);
         else if (orange) enemySetAnim(e, crouch ? ORANGE_ANIM_GUARD : ORANGE_ANIM_IDLE, TRUE);
         else if (crouch) enemySetAnim(e, ENEMY_ANIM_GUARD, TRUE);
         else enemySetAnim(e, (enemiesAttacking > 0) ? ENEMY_ANIM_STANCE : ENEMY_ANIM_IDLE, TRUE);
     } else if (e->paMove == PA_MV_CHARGE || e->paMove == PA_MV_CIRCLE ||
                e->paMove == PA_MV_RUN) {
-        enemySetAnim(e, (sword || knife || yellow) ? enemyAnimWalk(e) : orange ? ORANGE_ANIM_RUN : ENEMY_ANIM_RUN, TRUE);   // (08/11) corre (dash del arcade)
+        enemySetAnim(e, plainAnim ? enemyAnimWalk(e) : orange ? ORANGE_ANIM_RUN : ENEMY_ANIM_RUN, TRUE);   // (08/11) corre (dash del arcade)
     } else if (e->paVy < 0 && absS16(e->paVy) > absS16(e->paVx)) {
         enemySetAnim(e, enemyAnimWalkUp(e), TRUE);
     } else {
@@ -3442,6 +3480,12 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                         e->timer == KNIFE_THROW_RELEASE)
                         enemyKnifeSpawn((s16)(getEnemyCenterX(e) + e->dir * KNIFE_THROW_DX),
                                         e->y, e->dir, e->palette);
+                    // (08/11) Rafaga de la pistola del arcade: 4 tiros, uno cada 8 ticks.
+                    if (GUN_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN &&
+                        e->attackType == ENEMY_ATTACK_GUN &&
+                        (e->timer == 31 || e->timer == 23 || e->timer == 15 || e->timer == 7))
+                        enemyBulletSpawn((s16)(getEnemyCenterX(e) + e->dir * GUN_MUZZLE_DX),
+                                         e->y, e->dir);
                     // (08/11) La lanza del arcade sale a los 20 ticks del tiro.
                     if (SPEAR_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR &&
                         e->attackType == ENEMY_ATTACK_SPEAR_THROW &&

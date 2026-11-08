@@ -880,6 +880,13 @@
 // (30/30/40) y 64-96 al 40% tira el boomerang (si no tiene otro en el aire). Mismos
 // cuadros y cajas que el naranja (hoja nueva: filas 9..13).
 #define YELLOW_ARCADE_AI        1
+// (08/11) LA PISTOLA (kind 09, definicion 05422E): igual. Acercamientos: camina / costado /
+// guarda / se aleja / corre. Ataques: dx 32..160 con lane <= 4 px al 99%: rafaga de 4 tiros
+// (uno cada 8 ticks, el 1ro a los 8; despues se agacha 8 ticks = 40 en total); dx 1..48 con
+// lane <= 6 al 30%: culatazo (28 ticks: 6,10,4,4,4; caja 30..50 px en el cuadro 1).
+#define GUN_ARCADE_AI           1
+#define GUN_ARC_SHOOT_TIME     40
+#define GUN_ARC_BUTT_TIME      28
 #define HAMMER_ARC_TIME        58
 #define HAMMER_ARC_SHAKE_TIMER 47    // al caer el martillo al piso (tick 10)
 #define HAMMER_ARC_SHAKE       24
