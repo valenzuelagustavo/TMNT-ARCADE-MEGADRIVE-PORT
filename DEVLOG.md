@@ -5532,3 +5532,12 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 
 ## 08/11 - Baxter: colores de la hoja anterior
 - La hoja del arcade pasada a la paleta del port dejaba al piloto gris/rosado (el arcade lo dibuja con trama semitransparente) y dos manchas de humo abajo. tools/gen_baxter_boss_md.py ahora pega el piloto de la hoja anterior (orig/baxter_boss_antes_arcade.png) dentro de la cabina, limpia los restos rosados y borra las manchas. Mismos cuadros y grilla; rescomp OK.
+
+## 08/11 - Sewer: puntos de spawn del arcade
+- tools/rip_arcade_spawns.py lee de la ROM (MAME tmnt.zip + decompilacion tmnt-port 1.0.5) las listas de spawn por area (area_spawn_lists 04796A): registro de 8 bytes en la ROM = x(u16) y(u16) altura flags kind param; flags: bits 0-3 dificultad minima, 4-5 grupo, 6 = entra por la izquierda (sin el bit, por la derecha). Salida en res/images/rip_arcade/spawns/area_N.json. La cloaca es el area 3 (109 registros; Baxter = kind 5C en x 1276).
+- El scroll de spawn arranca en 352: camara del port = x - 352 (Baxter -> 924, el port lo tenia en 928). Un registro sale si dificultad >= su minimo (spawns.c); en el arcade dificultad = ajuste + jugadores + tiempo, tope 7.
+- tools/gen_level3_waves.py arma waves31 (dificultad base 3, la de 1 jugador; --diff=N para otras). Cambios con respecto a las oleadas del video: aparecen los foot soldiers de ESPADA (kind 01), que no estaban; las oleadas son 10 (camaras 0, 32, 160, 224, 368, 486, 576, 672, 800, 896); los morados del agua salen de las ondulaciones (kind 17, a los 90 cuadros) y los dos de los caños son kind 00 param 05.
+- Mousers por hueco: tabla mouser_hole_counts de la ROM (dificultad 3: 4, 7, 6, 5, 5 -- antes 5 fijos); un Mouser cada 60 cuadros (antes 45), el primero a los 16 (SW_HOLE_GAP 60, SW_HOLE_FIRST 44). Los huecos del port coinciden con los del arcade (x del registro + ~331).
+- No se tocaron ratas (kind 23), caiman (24), postes (52), pizza (26) ni lanzador de misiles (51): ya existen en el port con otra logica.
+- Baxter: el arcade usa y GRANDE = al fondo (arriba en pantalla; el agua es y 16..48, la vereda 96..124). La proyeccion de la nave estaba al reves: corregida (BAXTER_D_MAX - d), el seguimiento vertical y la entrada (spawnea en y 32, abajo).
+- gcc -fsyntax-only limpio; sin probar en emulador.

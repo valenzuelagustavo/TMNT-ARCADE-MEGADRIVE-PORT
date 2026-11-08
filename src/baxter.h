@@ -129,7 +129,7 @@
 // (08/11) LA IA DEL ARCADE (objects/stockman.c de la decompilacion; tablas de la ROM)
 // ---------------------------------------------------------------------------
 // Mueve la nave en las unidades del arcade (px; X 960..1136 -- centrado en la arena --
-// y PROFUNDIDAD 24..120 que aca se proyecta a pantalla) y la "rumbo" (heading) de 16
+// y PROFUNDIDAD 24..120, mas grande = mas al fondo = mas arriba en pantalla) y la "rumbo" (heading) de 16
 // direcciones: cada tick gira BAXTER_TURN_SPEED/256 de direccion hacia la tortuga que eligio
 // (una al azar cada 64 cuadros) zigzagueando entre las direcciones 12 y 4 (arriba y abajo
 // pasando por la que mira a ella), mas 1 px/f de profundidad hacia la altura de la tortuga.

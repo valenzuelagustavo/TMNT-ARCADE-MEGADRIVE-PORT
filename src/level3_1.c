@@ -60,54 +60,37 @@ static const SbgRaw sewer31 = {
 // OLEADAS: se disparan cuando los PIES del que va adelante pasan trigX; la
 // camara queda clavada en lockX hasta que caen todos los de la oleada.
 // ---------------------------------------------------------------------------
-// (12/10) ORDENADAS SEGUN EL ARCADE (partida completa grabada,
-// gameplayARCADE/tmnt.avi, 6:45-10:10): que foot soldier entra, por donde y
-// con la camara en que X (se midio el scroll del video contra este fondo: el
-// recorrido del arcade es el mismo, 0 -> 928). En la cloaca del arcade hay
-// morados, blancos del CUCHILLO y los ROSAS del martillo (el HAMMER del port).
-// Los morados salen del AGUA (salpicon y salto). Las camaras clavadas son las
-// del port (lockX = donde se frenaba el arcade). trigX ~ lockX + 172 (la
-// camara va 172 px detras de los pies del lider).
-#define P  ENEMY_TYPE_FOOT_SOLDIER
-#define KN ENEMY_TYPE_FOOT_SOLDIER_KNIFE
-#define H  ENEMY_TYPE_FOOT_SOLDIER_HAMMER
-#define WA STAGE_IN_WATER
-// (13/10) MOUSERS DE LOS HUECOS: SP_MOUSERS con side = cuantos y x = cual
-// hueco (swHoles, mas abajo). Del video: los huecos de la pared ya estan
-// pintados en el fondo (el arcade los rompe en ese momento) y de ahi saltan
-// los Mousers uno detras de otro mientras pelean los foot soldiers.
+// (08/11) OLEADAS DE LA ROM DEL ARCADE (area 3 = la cloaca): tools/rip_arcade_spawns.py saca los
+// registros de spawn (x del scroll, carril, tipo, lado, dificultad minima) y
+// tools/gen_level3_waves.py arma esta tabla. camara del port = x del registro - 352 (el scroll de
+// spawn arranca en 352; Baxter esta en x 1276 = camara 924). Lado: sin el bit 6 entra por la DERECHA,
+// con el bit 6 por la IZQUIERDA. Tipos: 00 morado, 01 espada (SWD), 02 martillo (H), 03 cuchillo (KN);
+// las ondulaciones del agua (kind 17) sueltan un morado a los 90 cuadros (WA, en X de mundo
+// registro + 19); los dos morados de los caños (kind 00 param 05); los huecos (kind 4F) = SP_MOUSERS
+// con la cantidad de la tabla mouser_hole_counts de la ROM. Un registro sale si la dificultad >= su
+// minimo: aca va la de 1 jugador (3); mas jugadores y el Arcade Mode suman soldados (diffWaveExtra).
+// (Antes: oleadas medidas a ojo del video, 12/10; el arcade tambien trae espadas, que no estaban.)
+#define P   ENEMY_TYPE_FOOT_SOLDIER
+#define SWD ENEMY_TYPE_FOOT_SOLDIER_WHITE
+#define KN  ENEMY_TYPE_FOOT_SOLDIER_KNIFE
+#define H   ENEMY_TYPE_FOOT_SOLDIER_HAMMER
+#define WA  STAGE_IN_WATER
 #define SP_MOUSERS (STAGE_SPECIAL + 0)
 #define MO SP_MOUSERS
 static const StageWave waves31[] = {
-    // Al caer a la cloaca: un blanco por la izquierda y un morado del agua.
-    {    0,   0, 2, { KN, P },  { -1, WA },  { 0, 198 } },
-    // Blanco y dos rosas por la derecha.
-    {  240,  70, 3, { KN, H, H }, { +1, +1, +1 }, { 0 } },
-    // Rosa y blanco por la derecha.
-    {  372, 200, 2, { H, KN }, { +1, +1 }, { 0 } },
-    // La grande (arcade 7:16-8:06): de los dos lados y dos morados del agua.
-    // (13/10) + los Mousers del hueco bajo y del alto (arcade 7:37).
-    // (03/11) 5 por hueco, y cada hueco suelta una sola vez (swHoleUsed).
-    {  444, 272, 8, { H, KN, P, MO, KN, H, P, MO }, { +1, -1, WA, 5, -1, -1, WA, 5 },
-                    { 0, 0, 550, 0, 0, 0, 470, 1 } },
-    // Dos morados, uno por cada lado (en el arcade se trepan a los caños).
-    // (03/11) Sin Mousers: el hueco bajo ya soltó los suyos en la anterior.
-    {  548, 376, 2, { P, P }, { +1, -1 }, { 0, 0 } },
-    // (13/10) Antes de las rejas: Mousers del hueco alto (arcade 8:05).
-    // (03/11) 5 (eran 7).
-    {  692, 520, 1, { MO }, { 5 }, { 2 } },
-    // Las rejas: cuatro blancos.
-    {  822, 650, 4, { KN, KN, KN, KN }, { +1, +1, +1, -1 }, { 0 } },
-    // Blancos por la izquierda, un rosa por la derecha, dos morados del agua.
-    {  975, 803, 5, { KN, H, P, KN, P }, { -1, +1, WA, -1, WA },
-                    { 0, 0, 1012, 0, 942 } },
-    // Antes de la sala de Baxter: morado del agua y otro por la derecha.
-    // (13/10) + 5 Mousers del hueco alto de la sala (arcade 8:42).
-    { 1061, 889, 3, { P, MO, P }, { WA, 5, +1 }, { 1110, 4, 0 } },
-    // Ya en la sala: el ultimo blanco por la izquierda, y despues Baxter.
-    { 1100, 928, 1, { KN }, { -1 }, { 0 } },
+    {    0,    0, 6, { P, P, P, KN, SWD, KN }, { WA, WA, WA, -1, +1, -1 }, { 291, 240, 189, 0, 0, 0 } },
+    {  204,   32, 3, { H, KN, H }, { +1, -1, +1 }, { 0, 0, 0 } },
+    {  332,  160, 3, { SWD, H, KN }, { +1, +1, -1 }, { 0, 0, 0 } },
+    {  396,  224, 5, { H, H, KN, KN, MO }, { +1, +1, -1, -1, 4 }, { 0, 0, 0, 0, 0 } },
+    {  540,  368, 6, { P, P, P, P, P, MO }, { WA, WA, WA, +1, -1, 7 }, { 643, 599, 555, 0, 0, 1 } },
+    {  658,  486, 1, { MO }, { 6 }, { 2 } },
+    {  748,  576, 3, { SWD, SWD, SWD }, { +1, +1, +1 }, { 0, 0, 0 } },
+    {  844,  672, 4, { KN, KN, KN, MO }, { +1, +1, +1, 5 }, { 0, 0, 0, 3 } },
+    {  972,  800, 7, { P, P, P, H, KN, KN, MO }, { WA, WA, WA, +1, -1, -1, 5 }, { 1100, 1074, 1048, 0, 0, 0, 4 } },
+    { 1068,  896, 6, { P, P, P, KN, KN, KN }, { WA, WA, WA, -1, -1, -1 }, { 1196, 1170, 1144, 0, 0, 0 } },
 };
 #undef P
+#undef SWD
 #undef KN
 #undef H
 #undef WA
@@ -199,8 +182,8 @@ static struct { Sprite* spr; s16 x, lane; u8 frame, tick; } swSplash[SW_MIS_MAX]
 // la paleta del foot blanco (PAL3 durante el nivel, gen_sewer_mouser.py).
 #define SW_HOLES_N       5
 #define SW_HOLE_MAX      2      // huecos soltando a la vez
-#define SW_HOLE_GAP     45      // frames entre un Mouser y el siguiente
-#define SW_HOLE_FIRST   20      // del hueco ya abierto al primer Mouser
+#define SW_HOLE_GAP     60      // frames entre un Mouser y el siguiente (arcade: 0x3C)
+#define SW_HOLE_FIRST   44      // del hueco ya abierto al primer Mouser (arcade: 0x10 = 16 cuadros)
 #define SW_HOLE_ALIVE    3
 static const s16 swHoles[SW_HOLES_N][2] = {
     { 449, 79 },    // bajo, a la derecha del primer caño redondo

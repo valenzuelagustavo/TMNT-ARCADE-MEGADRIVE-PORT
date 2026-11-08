@@ -613,7 +613,7 @@ void baxterSpawn(Baxter* b, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 lane
     diffBossTrack(&b->hp);
     // (08/11) Arcade: entra por la derecha de la arena, a media profundidad.
     b->axq   = (s32)(BAXTER_AX_CENTER + (arenaRight + 40 - b->cx)) << 8;
-    b->adq   = (s32)72 << 8;
+    b->adq   = (s32)32 << 8;       // el arcade lo spawnea en y 32 (abajo, sobre el agua)
     b->phaseT = 0; b->bob = 0; b->target = -1;
     b->timer = 0;
     b->flightT = 0;
@@ -811,7 +811,8 @@ static void bxPlace(Baxter* b) {
     s16 off;
     if (b->phase == BAXTER_PH_HURT) off = (s16)-bxShake[(b->timer & 6) >> 1] + 6;
     else                            off = (s16)(12 - ((bxSin((u8)(b->bob << 2)) + 256) * 24) / 512);
-    s16 top = (s16)(BAXTER_SCREEN_TOP + ((d - BAXTER_D_MIN) * 5) / 4 + off);
+    // (08/11) en el arcade y GRANDE = al fondo (arriba en pantalla): el agua es y 16..48, la vereda 96..124
+    s16 top = (s16)(BAXTER_SCREEN_TOP + ((BAXTER_D_MAX - d) * 5) / 4 + off);
     if (b->state == BAXTER_ENTER) {                    // sube mientras entra
         s16 low = (s16)((ax - BAXTER_AX_MAX) / BAXTER_ENTER_SPEED);
         if (low > 44) low = 44;
@@ -841,7 +842,8 @@ static void bxSteer(Baxter* b, Player** pls, u8 nPl) {
     }
     b->heading = h;
     // 1 px/f de profundidad hacia la altura de la tortuga (sus pies vs el origen de la nave)
-    if (getPlayerY(t) <= (s16)(b->y + BAXTER_FEET_Y)) b->adq -= 256; else b->adq += 256;
+    // arcade: si la tortuga esta delante (y menor) o igual, baja y; si esta mas al fondo, sube
+    if (getPlayerY(t) >= (s16)(b->y + BAXTER_FEET_Y)) b->adq -= 256; else b->adq += 256;
     b->axq += bxDirX[dir];
     b->adq += bxDirY[dir];
     if (b->axq < ((s32)BAXTER_AX_MIN << 8)) b->axq = ((s32)BAXTER_AX_MIN << 8);
