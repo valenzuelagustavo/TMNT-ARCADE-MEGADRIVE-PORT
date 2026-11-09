@@ -2776,6 +2776,10 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     if (nPl < 1) nPl = 1;
     if (nPl > ENEMY_MAX_TARGETS) nPl = ENEMY_MAX_TARGETS;
     if (e->state == ENEMY_STATE_INACTIVE || !e->sprite) return;
+    // (08/11) Fuera del agarre el morado vuelve a verse (lo oculta el final de esta funcion; ver ahi).
+    // Aca arriba para cubrir tambien los caminos que retornan antes (golpeado, muerte).
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state != ENEMY_STATE_GRAB)
+        SPR_setVisibility(e->sprite, AUTO_FAST);
 
     if (e->invincible > 0) e->invincible--;
     if (e->attackCooldown > 0) e->attackCooldown--;
@@ -3789,6 +3793,11 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     }
 
     SPR_setHFlip(e->sprite, (e->dir < 0));
+    // (08/11) Agarrando a una tortuga el morado NO se dibuja: la hoja de la tortuga (ANIM_HELD) ya lo trae.
+    // Se oculta por codigo y no con una fila vacia en la hoja: rescomp descarta las animaciones vacias
+    // y corre todos los indices siguientes (ENEMY_ANIM_RUN pasaba a mostrar la de la pared, etc.).
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state == ENEMY_STATE_GRAB)
+        SPR_setVisibility(e->sprite, HIDDEN);
     SPR_setPosition(e->sprite, e->x - e->cameraOffsetX + enemyShakeX(e), e->y - e->footOffset - e->jumpZ - e->hopZ - stageCamY);
     SPR_setDepth(e->sprite, -(e->y));
 }

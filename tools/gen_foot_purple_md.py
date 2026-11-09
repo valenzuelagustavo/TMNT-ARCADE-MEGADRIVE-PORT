@@ -20,7 +20,7 @@ La hoja vieja queda en res/sprites/orig/foot_soldier_purple_13x13_antes_arcade.p
 Filas:  0 IDLE walk 0 | 1 WALK walk | 2 KICK crouch + jump_kick | 3 PUNCH chop
   4 WALK_UP walk | 5 EXPLODE knocked_back_fly 1-2 + die | 6 PUNCH_FRONT jab
   7 BREAK_DOOR (vieja x2) | 8-10 HIT flinch_back / bent / reel | 11 GIRO shuffle_turn
-  12 GUARD crouch (x3) | 13 STANCE shuffle_start 2 | 14 GRAB (vacio, ver ROWS) | 15 VOLTERETA run_in (x2)
+  12 GUARD crouch (x3) | 13 STANCE shuffle_start 2 | 14 GRAB grab (oculto en el agarre, ver ROWS) | 15 VOLTERETA run_in (x2)
   16 TNT (vieja x2) | 17 MANHOLE (vieja x2) | 18 LEDGE | 19 SWING | 20 HIGHKICK
   21 RUN dash | 22 WALL wall_spin | 23 WALL_SLIDE wall_slide_down
 Uso:  python3 tools/gen_foot_purple_md.py
@@ -57,7 +57,8 @@ ROWS = [
     [('shuffle_turn', 0), ('shuffle_turn', 1)],
     [('crouch', 0)] * 3,
     [('shuffle_start', 2)],
-    [('EMPTY', 0)],   # (08/11) GRAB vacio: la tortuga ya lleva dibujado al soldier agarrandola
+    [('grab', i) for i in range(8)],   # (08/11) NO dejarla vacia: rescomp saltea las filas vacias y corre
+                                       # los indices de las anims; el soldier se oculta por codigo (enemy.c)
     x2([('run_in', i) for i in range(7)]),
     x2([('OLD16', i) for i in range(13)]),
     x2([('OLD17', i) for i in range(6)]),
