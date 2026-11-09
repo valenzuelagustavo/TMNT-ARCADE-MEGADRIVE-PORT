@@ -261,9 +261,8 @@ s16 robotGetCenterX(const Robot* r) { return r->x; }
 s16 robotGetCenterY(const Robot* r) { return r->y; }
 
 void robotDamage(Robot* r, s16 dmg, s16 attackerX) {
-    (void)dmg;                      // cualquier golpe saca uno
     if (!robotCanBeHit(r)) return;
-    r->hp -= ROBOT_SPECIAL_DMG;
+    r->hp -= (dmg > 1) ? ROBOT_SPECIAL_DMG : ROBOT_NORMAL_DMG;   // (08/11) 12 de salud como la ROM
     // (16/10) "mouser (rodney or manhole) hit" del arcade, en cualquier golpe.
     XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
 
@@ -504,6 +503,8 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
                     if (r->dying) {
                         r->state = ROBOT_DEAD;
                         robotRestartAnim(r, ROBOT_ANIM_DESTROY, FALSE);
+                        SPR_setAutoAnimation(r->sprite, FALSE);   // (08/11) cuadros a mano, 2 ticks c/u
+                        r->timer = 0;
                         break;
                     }
                     SPR_setFrame(r->sprite, 2);
@@ -517,13 +518,15 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
         }
 
         case ROBOT_DEAD: {
-            if (SPR_isAnimationDone(r->sprite)) {
+            // (08/11) ROM 0x5879E: 9 cuadros de 2 ticks (el robot azul + explosion aparte)
+            if (r->timer > 18) {
                 SPR_releaseSprite(r->sprite); r->sprite = NULL;
                 robotKillLaser(r);
                 robotBubbleOff(r);
                 r->state = ROBOT_GONE;
                 return;
             }
+            SPR_setFrame(r->sprite, 1 + (r->timer - 1) / 2);
             break;
         }
 

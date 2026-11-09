@@ -5570,3 +5570,8 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 - Los autos arrancan con la camara del layer del arcade (highway_first_car: layer x >= 0x10000 / 0x30000 / 0x50000 = cam 256 / 768 / 1280): rojo 256 (antes ~254, igual), amarillo 768 (antes 983) y azul 1280 (antes 1463). Sus pasajeros coinciden con los registros p7 (rojo, 4 morados) y x1632-34 (azul, 3 martillos). La pizza queda donde estaba.
 - Rodney: robot.c/.h reutilizado tal cual (la IA, el latigo, el laser, el globo y la salida del suelo ya eran los del arcade). Nuevos limites por robot (Robot.minX/maxX/laneTop/laneBottom + robotSetBounds; el 1-1 sigue con los de siempre via robotInit). level5_1.c: SP_RODNEY (hasta ROD_MAX 3 a la vez; carga la paleta del robot en PAL3 = la del foot blanco; sin VRAM reintenta), rodUpdate (golpes de las tortugas -> robotDamage, 5 puntos al destruirlo), rodRelease, y el SP_WAIT / specialAlive lo cuentan (comparte PAL3 con el auto y las motos).
 - rescomp OK, gcc -fsyntax-only limpio; sin probar en emulador. A ver en pantalla: VRAM con 3 Rodney + otros, y la posicion de aparicion de los Rodney (x = borde derecho - 90 - 56*n, lane al azar).
+
+### 08/11/2026 — Rodney: explosión de la ROM y ajustes de IA
+
+- **Explosión:** la fila 11 de `robot_whip.png` recoloraba el cuerpo (ojo y rueda en magenta). Ahora son los 9 cuadros de la ROM (anim `0x5879E`, 2 ticks c/u) con el cuerpo azul y la explosión aparte (`tools/gen_rodney_wreck.py`; original en `res/sprites/orig/`). `ROBOT_DEAD` avanza los cuadros a mano.
+- **IA (robot.c, vale para nivel 1 y carretera):** salud 12, golpe normal 2 / especial 7, látigo preferido a ≤100 px. Pendiente: 3 rayos cada 4 frames, sistema de lados, rush de 180 frames.

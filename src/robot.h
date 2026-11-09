@@ -86,8 +86,9 @@
 // ---------------------------------------------------------------------------
 // Cinco golpes: cualquier golpe de la tortuga (comun, patada o especial) le
 // saca uno.
-#define ROBOT_HP               5
-#define ROBOT_SPECIAL_DMG      1
+#define ROBOT_HP              12   // (08/11) ROM: salud 0x0C
+#define ROBOT_SPECIAL_DMG      7   // (08/11) golpe normal 2, especial ~7 (ROM)
+#define ROBOT_NORMAL_DMG       2
 
 // ---------------------------------------------------------------------------
 // Movimiento. r->x es el CENTRO del cuerpo (mundo).
@@ -114,7 +115,7 @@
 // podia volver a golpear y moria sin llegar a hacer nada. Al levantarse queda
 // invulnerable (titilando) estos frames.
 #define ROBOT_INVULN_T        50
-#define ROBOT_WHIP_PICK_DX   150   // a esto o menos (y alineado): prefiere el latigo
+#define ROBOT_WHIP_PICK_DX   100   // a esto o menos (y alineado): prefiere el latigo
 #define ROBOT_WHIP_PICK_DY    24
 #define ROBOT_SPAWN_CENTER  1256   // centro de mundo donde emerge
 #define ROBOT_SPAWN_TRIGGER 1200   // el jugador supera este worldX -> aparece
