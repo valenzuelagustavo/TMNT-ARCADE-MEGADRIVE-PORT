@@ -5657,3 +5657,9 @@ Antes el final esperaba a que no quedara nadie vivo, y la duración dependía de
 
 ### 09/11/2026 — Dojo: el soldier que sale por la puerta se veía un cuadro abajo a la izquierda
 Los soldiers de las puertas (`stageSpawnEnemyAt`, STAGE_FROM_BACK) se crean en `levelUpdate`, que corre después del bucle de soldiers: el sprite nuevo se dibujaba un cuadro en su posición cruda (x de mundo, sin la cámara) antes de su primer update. Se lo posiciona al crearlo, como ya se hacía con los de la caja de la camioneta (STAGE_FROM_TRUCK).
+
+### 09/11/2026 — Cinemática del rescate de April: sprites nuevos del artista
+Las dos hojas nuevas (`genesis/Arcade - Teenage Mutant Ninja Turtles.png` y `... 2.png`, paleta única de 15 colores del arcade) reemplazan el arte de las escenas A y B. `tools/gen_roof_assets.py` ahora las parte solo (la tira de muestras de arriba se ignora) y copia los índices tal cual, sin recuantizar:
+- **Escena A** (`roof_climb`, `roof_climb_far`, `roof_splinter`, `roof_baloon`): las 4 apoyadas con sombra, las 4 en el aire, Splinter (2 poses) y los 2 globos. Miden lo mismo que las viejas (cajas idénticas), así que quedan en el mismo lugar y no cambia ningún arco ni posición. Raph y Don venían tocándose en la hoja y se separan por columna.
+- **Escena B** (el zoom por sustitución de sprite): las 4 tortugas cayendo son el tamaño "cerca"; "lejos" (`roof_far`) es ese a 2/3 y "chico" (`roof_tiny`, punto de fuga) el lejos a 2/3, con una reducción que toma el color dominante de cada caja (el contorno pesa doble para no perder líneas). Cada uno centrado por su caja: el swap tiny → far → near no pega saltos. El Mike nuevo mide 108 de ancho, así que `roof_near` pasa de 104 a 112 (+15 tiles; pico de la escena B 351 de 384 reservados).
+- Todo comparte ahora una sola paleta. Arte viejo: `old_assets_bak/` (hojas generadas) y `Assets/`.

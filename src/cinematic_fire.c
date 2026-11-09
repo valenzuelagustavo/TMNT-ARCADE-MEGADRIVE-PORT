@@ -24,7 +24,7 @@
 // escalones de la MISMA pose redibujada:
 //   roof_tiny  48x64  ( 42 tiles)  en el punto de fuga
 //   roof_far   72x88  ( 99 tiles)  a media distancia
-//   roof_near 104x120 (195 tiles)  encima de la camara
+//   roof_near 112x120 (210 tiles)  encima de la camara (09/11: arte nuevo del artista; lejos y chico salen de el)
 // El generador centra las tres celdas por la caja de su contenido, asi que
 // basta con dibujarlas en el mismo centro de pantalla para que el swap no
 // pegue un salto.
@@ -55,7 +55,7 @@
 //   (SMOKE_A_*, streameado justo despues del fondo, ver smokeAInit) = 906.
 //   pico de sprites por escena (ver ROOF_SPR_TILES_A/B/C mas abajo):
 //     A: 4 tortugas chicas (56 c/u) + Splinter (48) + globo (32) = 304
-//     B: roof_tiny (42) + roof_far (99) + roof_near (195)       = 336
+//     B: roof_tiny (42) + roof_far (99) + roof_near (210)       = 351
 //     C: 1 near + 2 chicas (las llegadas van escalonadas)       = 393
 //   FIX tiles corruptos en escena A: antes se reservaba UN solo bloque de
 //   704 tiles (para cubrir el peor caso, escena C) durante TODA la
@@ -92,7 +92,7 @@
 // entrar (SPR_reset() ya invalida todo en roofCutToBlack), asi que
 // pedir menos durante la A no le saca nada a la B/C.
 #define ROOF_SPR_TILES_A     352   // pico real 304 (ver presupuesto) + margen
-#define ROOF_SPR_TILES_B     384   // pico real 336 + margen
+#define ROOF_SPR_TILES_B     384   // pico real 351 + margen
 #define ROOF_SPR_TILES_C     448   // pico real 393 + margen
 
 // Humo animado de la Escena A sobre el incendio: bloque de FONDO (no sprite),
@@ -117,7 +117,7 @@
 #define TINY_H              64
 #define FAR_W               72
 #define FAR_H               88
-#define NEAR_W             104
+#define NEAR_W             112   // (09/11) 104 -> 112: el Mike nuevo mide 108
 #define NEAR_H             120
 #define SPL_W               48
 #define SPL_H               64

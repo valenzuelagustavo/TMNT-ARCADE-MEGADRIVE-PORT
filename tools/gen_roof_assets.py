@@ -13,6 +13,15 @@ Mapa de paletas que produce (ver cinematic_fire.c):
     Escena B : PAL0 roof_bg_b | PAL1 roof_far + roof_near (MISMA paleta)
     Escena C : PAL0 roof_bg_c | PAL1 roof_far + roof_near (MISMA paleta)
 
+(09/11) Las tortugas, Splinter y los globos ya NO salen del arte suelto de Assets/ sino de las dos
+hojas nuevas del artista (res/images/roof_april_scene/genesis/):
+    "Arcade - Teenage Mutant Ninja Turtles.png"    escena A: las 4 apoyadas (con sombra), las 4 en el
+                                                    aire (de espaldas), Splinter (2 poses), los 2 globos
+    "Arcade - Teenage Mutant Ninja Turtles 2.png"   escena B: las 4 tortugas cayendo (tamano "cerca")
+Traen una paleta unica de 15 colores del arcade (la tira de muestras de arriba a la izquierda se ignora):
+todo lo de las escenas A y B usa ESA paleta (mismos indices, sin recuantizar). El arte viejo esta
+en old_assets_bak/ (hojas generadas) y en Assets/ (suelto).
+
 Uso:  python3 tools/gen_roof_assets.py
 """
 import os
@@ -165,118 +174,182 @@ for out_name, src_name in (('roof_bg_a.png', 'april_building_a.png'),
     save(out_name, build_indexed(rgba, pal, transparent=False), src_name)
 
 # ==========================================================================
-# 2) ESCENA A - grupo trepando: hoja de las 4 tortugas "de espaldas"
+# 2) HOJAS NUEVAS DEL ARTISTA (paleta unica de 15 colores, indice 0 = transparente)
 # ==========================================================================
-# leo/mike/don/raph.png traen 2 poses de 56x64 lado a lado (salto y aterrizaje
-# con sombra). Se copian TAL CUAL, sin recentrar: la diferencia de altura entre
-# las dos poses es justamente lo que da la sensacion de salto al alternarlas.
-# Hoja resultante: 112x256 = 2 frames x 4 filas (0=Leo 1=Mike 2=Don 3=Raph).
+NEWA = os.path.join(OUT, 'Arcade - Teenage Mutant Ninja Turtles.png')
+NEWB = os.path.join(OUT, 'Arcade - Teenage Mutant Ninja Turtles 2.png')
+STRIP_H = 10                      # filas de arriba: la tira de muestras de la paleta
+imgA = Image.open(NEWA)
+imgB = Image.open(NEWB)
+assert imgA.mode == 'P' and imgB.mode == 'P'
+assert imgA.getpalette()[:48] == imgB.getpalette()[:48], 'las dos hojas deben compartir paleta'
+PAL = imgA.getpalette()[:48] + [0, 0, 0] * 240      # 256 entradas
+pxA, pxB = imgA.load(), imgB.load()
+
+
+def region(px, x0, y0, x1, y1, keep=None):
+    """Recorte (x0..x1, y0..y1 inclusive) como lista de (x, y, indice); keep(x, y) filtra."""
+    pts = []
+    for y in range(max(y0, STRIP_H), y1 + 1):
+        for x in range(x0, x1 + 1):
+            if px[x, y] != 0 and (keep is None or keep(x, y)):
+                pts.append((x, y, px[x, y]))
+    return pts
+
+
+def box(pts):
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def blank(w, h):
+    im = Image.new('P', (w, h), 0)
+    im.putpalette(PAL)
+    im.info['transparency'] = 0
+    return im
+
+
+def put(dst, pts, ox, oy):
+    """Pega los puntos con su caja en (ox, oy) de dst."""
+    x0, y0, _, _ = box(pts)
+    d = dst.load()
+    for x, y, c in pts:
+        X, Y = ox + x - x0, oy + y - y0
+        assert 0 <= X < dst.width and 0 <= Y < dst.height, 'se sale de la celda'
+        d[X, Y] = c
+
+
+# --- Escena A: las 4 apoyadas (con sombra) y las 4 en el aire -----------------------
+# Leo/Mike/Raph/Don apoyados salen de los 4 bultos de la izquierda; Raph y Don se tocan (se pisan las
+# cajas) y se separan por columna: Raph = x <= 38 (y < 80) o la punta del sai (x <= 40, y <= 53).
+def raph_k(x, y):
+    return x <= 38 and y < 80 or (x <= 40 and y <= 53)
+
+
+STAND = {                                     # fila: puntos del cuadro 0 (apoyado)
+    'leo':  region(pxA, 96, 58, 125, 107),
+    'mike': region(pxA, 68, 49, 95, 99),
+    'don':  region(pxA, 14, 29, 65, 99, lambda x, y: not raph_k(x, y)),
+    'raph': region(pxA, 14, 29, 65, 99, raph_k),
+}
+RUN_X = {'leo': (156, 200), 'mike': (203, 246), 'don': (248, 293), 'raph': (299, 344)}
+RUN = {t: region(pxA, RUN_X[t][0], 30, RUN_X[t][1], 100) for t in TURTLES}
+
+# Donde iba el contenido de cada cuadro en la hoja vieja (caja de arriba a la izquierda): el arte
+# nuevo mide LO MISMO, asi que cae en el mismo lugar y las posiciones/arcos de cinematic_fire.c
+# no cambian.
+CLIMB_OLD = {'leo':  ((13, 14), (7, 6)),  'mike': ((15, 13), (7, 14)),
+             'don':  ((15, 13), (7, 2)),  'raph': ((16, 15), (7, 14))}
 CLIMB_W, CLIMB_H = 56, 64
 print('Escena A - hoja del grupo trepando (PAL1):')
-climb_src = [load_rgba(t + '.png') for t in TURTLES]
-climb_pal = collect_colors(climb_src)
-assert len(climb_pal) <= 16, 'paleta unificada chica: %d colores' % len(climb_pal)
-climb = Image.new('RGBA', (CLIMB_W * 2, CLIMB_H * len(TURTLES)), (0, 0, 0, 0))
-for row, src in enumerate(climb_src):
-    climb.paste(src, (0, row * CLIMB_H))
-save('roof_climb.png', build_indexed(climb, climb_pal),
-     '%d colores compartidos' % (len(climb_pal) - 1))
+climb = blank(CLIMB_W * 2, CLIMB_H * len(TURTLES))
+for row, t in enumerate(TURTLES):
+    for fr, pts in enumerate((STAND[t], RUN[t])):
+        ox, oy = CLIMB_OLD[t][fr]
+        put(climb, pts, fr * CLIMB_W + ox, row * CLIMB_H + oy)
+        x0, y0, x1, y1 = box(pts)
+        print('   %-5s cuadro %d  %2dx%-2d' % (t, fr, x1 - x0 + 1, y1 - y0 + 1))
+save('roof_climb.png', climb, 'arte nuevo, 15 colores del arcade')
 
-# Segundo tamano del grupo: los dos ultimos saltos ya son sobre la fachada, mas
-# lejos de camara, y con un solo tamano las tortugas quedaban de 5 pisos de
-# alto sobre el edificio. Se reduce la celda ENTERA a 2/3 (no el contenido
-# recortado) para que las dos poses conserven su alineacion relativa y el salto
-# no tiemble; queda alineada abajo, asi la linea de piso sigue siendo el borde
-# inferior de la celda, igual que en roof_climb.
+
+# Reducir un cuadro indexado a num/den SIN colores nuevos: cada pixel nuevo toma el color que mas
+# cubre su caja de la fuente (el contorno pesa x2, asi no se pierden las lineas finas); si menos de la
+# mitad esta ocupada queda transparente.
+def shrink(im, num, den, outline=1, cw=None, ch=None):
+    w, h = im.size
+    nw, nh = (w * num) // den, (h * num) // den
+    out = blank(nw, nh)
+    sp, dp = im.load(), out.load()
+    for y in range(nh):
+        y0, y1 = (y * den) // num, max(((y + 1) * den) // num, (y * den) // num + 1)
+        for x in range(nw):
+            x0, x1 = (x * den) // num, max(((x + 1) * den) // num, (x * den) // num + 1)
+            cnt, tot = {}, 0
+            for yy in range(y0, min(y1, h)):
+                for xx in range(x0, min(x1, w)):
+                    tot += 1
+                    c = sp[xx, yy]
+                    if c:
+                        cnt[c] = cnt.get(c, 0) + (2 if c == outline else 1)
+            occ = sum(1 for yy in range(y0, min(y1, h)) for xx in range(x0, min(x1, w)) if sp[xx, yy])
+            if cnt and occ * 2 >= tot:
+                dp[x, y] = max(cnt, key=lambda k: (cnt[k], k))
+    return out
+
+
+# Segundo tamano del grupo (los dos ultimos saltos, sobre la fachada): la celda ENTERA a 2/3.
 CLIMB_FAR_W, CLIMB_FAR_H = 40, 48
-_cw, _ch = CLIMB_W * 2 // 3, CLIMB_H * 2 // 3        # 37x42
-climb_far = Image.new('RGBA', (CLIMB_FAR_W * 2, CLIMB_FAR_H * len(TURTLES)),
-                      (0, 0, 0, 0))
-for row, src in enumerate(climb_src):
+_cw, _ch = CLIMB_W * 2 // 3, CLIMB_H * 2 // 3
+climb_far = blank(CLIMB_FAR_W * 2, CLIMB_FAR_H * len(TURTLES))
+for row in range(len(TURTLES)):
     for fr in range(2):
-        cell = src.crop((fr * CLIMB_W, 0, (fr + 1) * CLIMB_W, CLIMB_H))
-        small = cell.resize((_cw, _ch), Image.NEAREST)
+        cell = climb.crop((fr * CLIMB_W, row * CLIMB_H, (fr + 1) * CLIMB_W, (row + 1) * CLIMB_H))
+        cell.putpalette(PAL)
+        small = shrink(cell, 2, 3)
         climb_far.paste(small, (fr * CLIMB_FAR_W + (CLIMB_FAR_W - _cw) // 2,
                                 row * CLIMB_FAR_H + (CLIMB_FAR_H - _ch)))
-save('roof_climb_far.png', build_indexed(climb_far, climb_pal),
-     'misma paleta que roof_climb')
+save('roof_climb_far.png', climb_far, '2/3 de roof_climb')
+
+# --- Splinter (2 poses) y globos -----------------------------------------------------
+SPL_W, SPL_H = 48, 64
+print('Escena A - Splinter y globos:')
+spl = blank(SPL_W * 2, SPL_H)
+put(spl, region(pxA, 29, 131, 57, 182), 7, 12)       # la caja vieja: (7,12) y (7,2)
+put(spl, region(pxA, 71, 121, 107, 182), SPL_W + 7, 2)
+save('roof_splinter.png', spl, '2 poses de 48x64 (idle)')
+bal = blank(64 * 2, 32)
+put(bal, region(pxA, 156, 145, 219, 176), 0, 0)
+put(bal, region(pxA, 243, 145, 306, 176), 64, 0)
+save('roof_baloon.png', bal, 'frame 0 = FIRE!!, frame 1 = HANG ON APRIL')
 
 # ==========================================================================
-# 3) ESCENAS B/C - pasada de las tortugas: hojas "lejos" y "cerca"
+# 3) ESCENA B - las 4 tortugas cayendo: "cerca" = el arte nuevo, "lejos" y "chica" = reducciones
 # ==========================================================================
-# *_scale.png trae la MISMA pose a dos tamanos (izquierda chica, derecha
-# grande): es el truco de "zoom" del arcade, que no escala por hardware sino
-# que sustituye el sprite. Se parten en dos hojas separadas para no gastar
-# VRAM de sprite del tamano grande mientras la tortuga esta lejos.
-#   roof_far.png   72x88  = 9x11 tiles =  99 tiles/frame
-#   roof_near.png 104x120 = 13x15 tiles = 195 tiles/frame
-# Las DOS comparten paleta (salen del mismo PNG) -> una sola linea, PAL1.
+# El arcade no escala sprites: sustituye por tamanos. La hoja nueva trae el tamano grande; el "lejos"
+# es el grande a 2/3 y el "chico" (punto de fuga) el "lejos" a 2/3 (4/9). Cada uno va centrado por su
+# caja: dibujar los tres en el mismo centro de pantalla no pega un salto.
 FAR_W,  FAR_H  =  72,  88
-NEAR_W, NEAR_H = 104, 120
-print('Escenas B/C - hojas lejos/cerca (PAL1 compartida):')
-scale_src = [load_rgba(t + '_scale.png') for t in TURTLES]
-scale_pal = collect_colors(scale_src)
-assert len(scale_pal) <= 16, 'paleta unificada grande: %d colores' % len(scale_pal)
+NEAR_W, NEAR_H = 112, 120        # (09/11) 104 -> 112: Mike nuevo mide 108 de ancho
+TINY_W, TINY_H =  48,  64
+FALL_X = [(2, 104), (110, 217), (229, 310), (321, 415)]   # leo, mike, don, raph
+print('Escena B - cayendo (PAL1): cerca / lejos / chico')
+near = blank(NEAR_W, NEAR_H * 4)
+far  = blank(FAR_W,  FAR_H  * 4)
+tiny = blank(TINY_W, TINY_H * 4)
 
-far  = Image.new('RGBA', (FAR_W,  FAR_H  * len(TURTLES)), (0, 0, 0, 0))
-near = Image.new('RGBA', (NEAR_W, NEAR_H * len(TURTLES)), (0, 0, 0, 0))
-for row, src in enumerate(scale_src):
-    half = src.width // 2
-    far.paste(paste_centered(src.crop((0, 0, half, src.height)), FAR_W, FAR_H),
-              (0, row * FAR_H))
-    near.paste(paste_centered(src.crop((half, 0, src.width, src.height)), NEAR_W, NEAR_H),
-               (0, row * NEAR_H))
-save('roof_far.png',  build_indexed(far,  scale_pal),
-     '%d colores compartidos' % (len(scale_pal) - 1))
-save('roof_near.png', build_indexed(near, scale_pal), 'misma paleta que roof_far')
 
-# Tercer escalon de tamano. El arte suelto trae solo DOS (lejos y cerca), y con
-# dos el salto se nota: en el punto de fuga de la escena B la tortuga ya entra
-# enorme. roof_tiny es roof_far reducido a 2/3 por vecino mas cercano (que es
-# como se redibujaria a mano en pixel art: sin colores nuevos), y da la cadena
-# tiny -> far -> near, que es la que vende el acercamiento.
-TINY_W, TINY_H = 48, 64
-TINY_NUM, TINY_DEN = 2, 3
-tiny = Image.new('RGBA', (TINY_W, TINY_H * len(TURTLES)), (0, 0, 0, 0))
-for row, src in enumerate(scale_src):
-    half = src.crop((0, 0, src.width // 2, src.height))
-    bb = bbox_opaque(half)
-    crop = half.crop((bb[0], bb[1], bb[2] + 1, bb[3] + 1))
-    small = crop.resize((max(1, crop.width  * TINY_NUM // TINY_DEN),
-                         max(1, crop.height * TINY_NUM // TINY_DEN)),
-                        Image.NEAREST)
-    assert small.width <= TINY_W and small.height <= TINY_H, \
-        'roof_tiny: %s no entra en la celda' % TURTLES[row]
-    tiny.paste(small, ((TINY_W - small.width) // 2,
-                       row * TINY_H + (TINY_H - small.height) // 2))
-save('roof_tiny.png', build_indexed(tiny, scale_pal), 'misma paleta que roof_far')
+def centered(dst, pts, row, cw, ch):
+    x0, y0, x1, y1 = box(pts)
+    w, h = x1 - x0 + 1, y1 - y0 + 1
+    assert w <= cw and h <= ch, 'no entra en la celda: %dx%d > %dx%d' % (w, h, cw, ch)
+    put(dst, pts, (cw - w) // 2, row * ch + (ch - h) // 2)
 
-# ==========================================================================
-# 4) ESCENA A - Splinter (PAL2) y globos de dialogo (PAL3)
-# ==========================================================================
-# Splinter.png son 2 poses de 44x64 (idle de respiracion). 44 px no es multiplo
-# de 8: se pasa a celdas de 48x64 pegando cada mitad con el MISMO offset (+2),
-# asi las dos poses conservan su alineacion relativa y el baston no salta.
-SPL_W, SPL_H, SPL_PAD = 48, 64, 2
-print('Escena A - Splinter (PAL2) y globos (PAL3):')
-spl_src = load_rgba('Splinter.png')
-spl_pal = collect_colors([spl_src])
-spl = Image.new('RGBA', (SPL_W * 2, SPL_H), (0, 0, 0, 0))
-for i in range(2):
-    half = spl_src.crop((i * 44, 0, (i + 1) * 44, SPL_H))
-    spl.paste(half, (i * SPL_W + SPL_PAD, 0))
-save('roof_splinter.png', build_indexed(spl, spl_pal),
-     '2 poses de 48x64 (idle)')
 
-# Los dos globos comparten paleta y viven en la misma hoja: son 2 frames de la
-# misma animacion, se muestran/ocultan sin animar.
-bal_src = [load_rgba('baloon_fire.png'), load_rgba('baloon_hang_on.png')]
-bal_pal = collect_colors(bal_src)
-bal = Image.new('RGBA', (64 * 2, 32), (0, 0, 0, 0))
-for i, src in enumerate(bal_src):
-    bal.paste(src, (i * 64, 0))
-save('roof_baloon.png', build_indexed(bal, bal_pal),
-     'frame 0 = FIRE!!, frame 1 = HANG ON APRIL')
+def tight(pts):
+    """Los puntos como imagen indexada recortada a su caja."""
+    x0, y0, x1, y1 = box(pts)
+    im = blank(x1 - x0 + 1, y1 - y0 + 1)
+    d = im.load()
+    for x, y, c in pts:
+        d[x - x0, y - y0] = c
+    return im
+
+
+def points(im):
+    return [(x, y, im.getpixel((x, y))) for y in range(im.height) for x in range(im.width)
+            if im.getpixel((x, y))]
+
+
+for row, (a, b) in enumerate(FALL_X):
+    pts = region(pxB, a, STRIP_H, b, imgB.height - 1)
+    centered(near, pts, row, NEAR_W, NEAR_H)
+    f_pts = points(shrink(tight(pts), 2, 3))
+    centered(far, f_pts, row, FAR_W, FAR_H)
+    t_pts = points(shrink(tight(f_pts), 2, 3))
+    centered(tiny, t_pts, row, TINY_W, TINY_H)
+save('roof_near.png', near, 'arte nuevo')
+save('roof_far.png',  far,  'near a 2/3')
+save('roof_tiny.png', tiny, 'far a 2/3')
 
 print('\nListo. Recorda que rescomp deduplica tiles: los "unicos" de arriba son'
       '\nlo que cada asset va a ocupar de verdad en VRAM.')

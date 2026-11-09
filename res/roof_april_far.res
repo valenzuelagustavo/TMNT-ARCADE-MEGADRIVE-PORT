@@ -15,6 +15,6 @@ SPRITE roof_climb     "images/roof_april_scene/genesis/roof_climb.png"     7 8 F
 SPRITE roof_climb_far "images/roof_april_scene/genesis/roof_climb_far.png" 5 6 FAST 0
 SPRITE roof_tiny     "images/roof_april_scene/genesis/roof_tiny.png"     6  8 FAST 0
 SPRITE roof_far      "images/roof_april_scene/genesis/roof_far.png"      9 11 FAST 0
-SPRITE roof_near     "images/roof_april_scene/genesis/roof_near.png"    13 15 FAST 0
+SPRITE roof_near     "images/roof_april_scene/genesis/roof_near.png"    14 15 FAST 0
 SPRITE roof_splinter "images/roof_april_scene/genesis/roof_splinter.png" 6  8 FAST 0
 SPRITE roof_baloon   "images/roof_april_scene/genesis/roof_baloon.png"   8  4 FAST 0
