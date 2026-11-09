@@ -36,6 +36,7 @@
 #include "scenes.h"
 #include "level6_1.h"          // skate_*, pal_skate, bg_skate_far, sk_* (rescomp)
 #include "stage_level.h"
+#include "stage_bg.h"            // (09/11) sbgSetWrapCols / sbgCurveArm: la curva del final
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits, enemySkateMode
 #include "enemies.h"           // explosion_sprite
 #include "audio.h"
@@ -47,6 +48,13 @@
 #define LVL61_WALK_Y_MAX    206
 #define LVL61_SKATE_LIFT      5     // la tortuga parada sobre la tabla (13/10: 10 flotaba)
 #define LVL61_SCROLL_Q    1280      // 5 px/f de AVANCE (oleadas y final; el arcade va a 6)
+// (09/11) La ruta que se repite son sus primeras 797 columnas; despues vienen las 85 de la CURVA del
+// final, sacada de la capa A del arcade (tools/gen_skate_curve.py). Se empalma con sbgCurveArm cuando la
+// columna que sigue de la ruta esta en la fase de la curva (lamparas y rayas: columna % 64 == 8).
+#define LVL61_ROAD_COLS     797
+#define LVL61_CURVE_COLS     85
+#define LVL61_CURVE_PHASE     8
+#define LVL61_CURVE_PERIOD   64
 #define LVL61_SCROLL_VIS_Q 1792     // (14/10) 7 px/f lo que SE VE correr la ruta (mas sensacion de velocidad)
 
 static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
@@ -700,7 +708,7 @@ static void copUpdate(Player** pls, u8 nPl) {
 #define VAN_BOARD_MAX    420
 #define VAN_INSIDE_T      12
 #define VAN_CLOSED_T      24
-#define VAN_HOLD_T        40
+#define VAN_HOLD_T       110       // (09/11) que se vea pasar la curva
 #define VAN_SETTLE_MAX   120
 #define VAN_VRAM_T       120
 static const s16 vanEnterX[] = { -248, -188, -128, -86, -48, -18, 6, 24, 34, 40 };
@@ -883,6 +891,9 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
         break;
     }
     case VS_CLOSE:
+        // (09/11) Como en el arcade: con las tortugas adentro la ruta sigue hasta la CURVA del final
+        // (se empalma apenas la columna que entra esta en su fase; se reintenta cada frame).
+        sbgCurveArm(LVL61_CURVE_PHASE, LVL61_CURVE_PERIOD);
         vanT++;
         if (vanT == VAN_INSIDE_T) {
             vanDoor = 2;
@@ -950,6 +961,7 @@ static void lvl61Init(void) {
     for (u16 q = 0; q < 4; q++) bigBoom.s[q] = NULL;     // (09/11)
     for (u16 k = 0; k < MAX_PLAYERS; k++) boardPl[k] = NULL;
     for (u16 i = 0; i < MAX_ENEMIES; i++) boardEn[i] = NULL;
+    sbgSetWrapCols(LVL61_ROAD_COLS);     // (09/11) la curva no entra en la vuelta
     // Las bases de las tablas: viven todo el nivel.
     boardBaseT = boardBase(&sk_board_turtle);
     boardBaseF = boardBase(&sk_board_foot);
@@ -1043,7 +1055,7 @@ static const StageWave waves61[] = {
 static const SbgRaw skate61 = {
     (const u32*) skate_tiles,
     (const u16*) skate_cols,
-    797, 28,
+    LVL61_ROAD_COLS + LVL61_CURVE_COLS, 28,    // (09/11) la ruta + la curva del final
     &pal_skate,
     (const u16*) skate_coloff,
 };

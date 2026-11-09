@@ -89,6 +89,11 @@ u16  sbgUsed(void);
 // Scene 6, donde el fondo corre solo (ver StageLevel.autoScrollQ). Llamar
 // antes de sbgInit*; el nivel lo vuelve a FALSE al salir.
 void sbgSetWrap(bool on);
+// (09/11) Imagen repetida: solo sus primeras 'cols' columnas se repiten (0 = todas); las demas son un
+// tramo final que sbgCurveArm empalma: desde la proxima columna de mundo cuya columna de la imagen
+// cumpla (col % cols) % period == phase, se dibuja ese tramo (la curva del skate). TRUE si quedo armado.
+void sbgSetWrapCols(u16 cols);
+bool sbgCurveArm(u16 phase, u16 period);
 
 // (01/10, garage) REGIONES VARIABLES: rectangulos de celdas del fondo (solo
 // el modo 1D: sbgInit/sbgInitRaw) con versiones alternas. La variante 0 es la

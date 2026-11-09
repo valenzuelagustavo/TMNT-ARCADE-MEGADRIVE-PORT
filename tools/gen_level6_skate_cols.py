@@ -19,4 +19,6 @@ import stage_raw
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 D = os.path.join(ROOT, 'res', 'images', 'lvl_6_skate')
-stage_raw.build_cols(os.path.join(D, 'bg_skate_p.png'), D, 'skate')
+# (09/11) bg_skate_road.png = la ruta + la CURVA del final (tools/gen_skate_curve.py): las primeras 797
+# columnas son la ruta que se repite; las otras 85 la curva (ver sbgCurveArm en stage_bg.c).
+stage_raw.build_cols(os.path.join(D, 'bg_skate_road.png'), D, 'skate')

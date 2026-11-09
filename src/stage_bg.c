@@ -143,13 +143,37 @@ static inline u16 cellFlip(u16 e) {
 
 // (12/10) Columna de la IMAGEN para la columna de mundo col (con la imagen
 // repetida en X, sbgSetWrap). -1 = fuera.
+// (09/11) Con sbgWrapCols la imagen que se repite son solo sus primeras columnas (el resto es un
+// tramo final, la curva del skate) y con sbgCurveArm, desde una columna de mundo en adelante se
+// dibuja ese tramo (y se queda en su ultima columna).
+static u16 sbgWrapW;                  // columnas que se repiten (0 = todas)
+static s16 sbgCurveFrom = -1;         // columna de mundo donde empieza el tramo final (-1 = no)
+
 static inline s16 imgCol(s16 col) {
     if (col < 0) return -1;
-    if (sbgWrapOn) return (s16)((u16)col % sbgMapW);
+    if (sbgWrapOn) {
+        u16 w = sbgWrapW ? sbgWrapW : sbgMapW;
+        if (sbgCurveFrom >= 0 && (u16)col >= (u16)sbgCurveFrom) {
+            u16 ic = (u16)(w + ((u16)col - (u16)sbgCurveFrom));
+            return (s16)((ic >= sbgMapW) ? sbgMapW - 1 : ic);
+        }
+        return (s16)((u16)col % w);
+    }
     return (col < (s16)sbgMapW) ? col : -1;
 }
 
-void sbgSetWrap(bool on) { sbgWrapOn = on; }
+void sbgSetWrap(bool on) { sbgWrapOn = on; sbgWrapW = 0; sbgCurveFrom = -1; }
+
+void sbgSetWrapCols(u16 cols) { sbgWrapW = cols; sbgCurveFrom = -1; }
+
+bool sbgCurveArm(u16 phase, u16 period) {
+    if (!sbgWrapOn || !sbgWrapW || sbgCurveFrom >= 0) return FALSE;
+    for (u16 k = 1; k <= period + 1; k++) {
+        u16 c = (u16)((u16)colRight + k);
+        if ((u16)((c % sbgWrapW) % period) == phase) { sbgCurveFrom = (s16)c; return TRUE; }
+    }
+    return FALSE;
+}
 
 // (14/10) Columnas mas baratas: sin regiones variables (casi todos los
 // niveles) la entrada del mapa sale de un puntero que baja de a una fila, en
