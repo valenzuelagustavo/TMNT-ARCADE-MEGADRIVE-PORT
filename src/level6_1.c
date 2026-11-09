@@ -20,15 +20,15 @@
 //     piso; los violetas (la misma hoja con la paleta cambiada) sueltan
 //     bombas que explotan. Solo se les pega SALTANDO. (23/10) Los violetas
 //     cruzan de derecha a izquierda bombardeando y se van por la izquierda.
-//   - Oleadas por tiempo (avance del fondo): helicopteros rosas, blancos en
-//     patineta, helicopteros rosas, los del martillo, violetas + martillos...
+//   - Oleadas por tiempo (avance del fondo): (09/11) las de la ROM (ver waves61).
+//   - (09/11) Al final la camioneta recoge a las tortugas (bossUpdate61).
 //
 // PALETAS: PAL0 ruta + cielo (tools/gen_level6_skate.py le metio 3 celestes),
 // PAL1 tortugas y TODAS las patinetas, PAL2 foot soldiers y explosiones, PAL3
 // el helicoptero, sus balas y llamas O los blancos (nunca a la vez: SP_WAIT).
 //
-// Sin jefe: el nivel se gana con las oleadas limpias al llegar al final, y
-// sigue la Scene 7 (la fabrica).
+// Sin jefe: el nivel se gana con las oleadas limpias al llegar al final (09/11: y la camioneta
+// que se lleva a las tortugas), y sigue la imagen del choque (SCENE_CUT_VAN).
 // Musica: music_skate, "14 - Highway Chaser (Scene 3-2)".
 // ===========================================================================
 
@@ -40,6 +40,7 @@
 #include "enemies.h"           // explosion_sprite
 #include "audio.h"
 #include "sfx_mix.h"
+#include "level5_1.h"          // (09/11) fw_bomb_boom: la explosion grande (la de Baxter, PAL2)
 
 #define SCREEN_W            320
 #define LVL61_WALK_Y_MIN    134
@@ -83,6 +84,84 @@ static void boomUpdate(void) {
     }
 }
 
+// (09/11) EXPLOSION GRANDE: la de Baxter (fw_bomb_boom, 4 cuartos de 64x64, PAL2), como en la
+// autopista (level5_1.c bigBoom). Una a la vez; si hay otra en curso o no entra en la VRAM, la chica.
+// (cx, cy) = el CENTRO del fuego en pantalla.
+#define BIGBOOM_FRAMES   8
+#define BIGBOOM_TICKS    4
+#define BIGBOOM_HALF    64
+static struct { Sprite* s[4]; u8 owner[4]; s16 cx, cy; u8 frame, tick; } bigBoom;
+
+static void bigBoomRelease(void) {
+    for (u16 q = 0; q < 4; q++)
+        if (bigBoom.s[q]) { SPR_releaseSprite(bigBoom.s[q]); bigBoom.s[q] = NULL; }
+}
+
+static Sprite* bigBoomMaster(u16 anim) {
+    Sprite* s = SPR_addSprite(&fw_bomb_boom, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+    if (s) SPR_setAnimAndFrame(s, (s16)anim, 0);
+    return s;
+}
+
+static Sprite* bigBoomMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
+    if (!m) return NULL;
+    Sprite* s = SPR_addSpriteEx(&fw_bomb_boom, -128, -128,
+                                TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, m->attribut & TILE_INDEX_MASK), 0);
+    if (!s) return NULL;
+    SPR_setAnimAndFrame(s, (s16)anim, 0);
+    SPR_setHFlip(s, hf);
+    SPR_setVFlip(s, vf);
+    return s;
+}
+
+static void bigBoomAt(s16 cx, s16 cy) {
+    const u16 T = fw_bomb_boom.maxNumTile;
+    if (bigBoom.s[0] || !sprVramFits(T)) { boomAt(cx, (s16)(cy + 24)); return; }
+    sfxBoom(15);
+    Sprite** sp = bigBoom.s;
+    sp[0] = bigBoomMaster(0);
+    if (!sp[0]) { boomAt(cx, (s16)(cy + 24)); return; }
+    if (SPR_getLargestFreeVRAMBlock() >= T) sp[2] = bigBoomMaster(1);
+    if (sp[2]) {                                   // mitad izquierda propia
+        sp[1] = bigBoomMirror(sp[0], 0, TRUE, FALSE);
+        sp[3] = bigBoomMirror(sp[2], 1, TRUE, FALSE);
+        bigBoom.owner[1] = 0; bigBoom.owner[2] = 2; bigBoom.owner[3] = 2;
+    } else {                                       // un cuarto y 3 espejos
+        sp[1] = bigBoomMirror(sp[0], 0, TRUE,  FALSE);
+        sp[2] = bigBoomMirror(sp[0], 0, FALSE, TRUE);
+        sp[3] = bigBoomMirror(sp[0], 0, TRUE,  TRUE);
+        bigBoom.owner[1] = bigBoom.owner[2] = bigBoom.owner[3] = 0;
+    }
+    bigBoom.owner[0] = 0;
+    for (u16 q = 0; q < 4; q++) if (sp[q]) {
+        SPR_setAutoAnimation(sp[q], FALSE);
+        SPR_setDepth(sp[q], SPR_MIN_DEPTH + 1);
+    }
+    bigBoom.cx = cx; bigBoom.cy = cy;
+    bigBoom.frame = 0; bigBoom.tick = 0;
+}
+
+static void bigBoomUpdate(void) {
+    if (!bigBoom.s[0]) return;
+    if (++bigBoom.tick >= BIGBOOM_TICKS) {
+        bigBoom.tick = 0;
+        if (++bigBoom.frame >= BIGBOOM_FRAMES) { bigBoomRelease(); return; }
+        for (u16 q = 0; q < 4; q++) if (bigBoom.s[q]) SPR_setFrame(bigBoom.s[q], bigBoom.frame);
+    }
+    for (u16 q = 1; q < 4; q++) {
+        Sprite* m = bigBoom.s[bigBoom.owner[q]];
+        if (!bigBoom.s[q] || !m || bigBoom.owner[q] == q) continue;
+        u16 idx = m->attribut & TILE_INDEX_MASK;
+        if ((bigBoom.s[q]->attribut & TILE_INDEX_MASK) != idx) SPR_setVRAMTileIndex(bigBoom.s[q], idx);
+    }
+    s16 x0 = (s16)(bigBoom.cx - BIGBOOM_HALF);
+    s16 y0 = (s16)(bigBoom.cy - BIGBOOM_HALF - stageCamY);
+    for (u16 q = 0; q < 4; q++)
+        if (bigBoom.s[q])
+            SPR_setPosition(bigBoom.s[q], (s16)(x0 + (q & 1) * BIGBOOM_HALF),
+                                          (s16)(y0 + (q >> 1) * BIGBOOM_HALF));
+}
+
 // ===========================================================================
 // PATINETAS (PAL1). Una tabla por tortuga y por soldier, en el piso (no
 // sigue el salto). Las de cada tipo comparten los tiles: una "base" fuera
@@ -96,6 +175,7 @@ static Sprite* boardBaseT;     // la base de las de las tortugas
 static Sprite* boardBaseF;     // y la de los foot soldiers
 static Sprite* boardPl[MAX_PLAYERS];
 static Sprite* boardEn[MAX_ENEMIES];
+static bool    vanIn[MAX_PLAYERS];   // (09/11) adentro de la camioneta del final (ver bossUpdate61)
 
 static Sprite* boardBase(const SpriteDefinition* d) {
     if (!sprVramFits(d->maxNumTile)) return NULL;
@@ -136,7 +216,7 @@ static void boardsUpdate(Player** pls, u8 nPl) {
         if (!boardPl[k]) boardPl[k] = boardCopy(boardBaseT, &sk_board_turtle);
         boardFollow(boardPl[k], boardBaseT);
         Player* p = pls[k];
-        bool show = (bool)(p->sprite && !isPlayerGameOver(p));
+        bool show = (bool)(p->sprite && !isPlayerGameOver(p) && !vanIn[k]);   // (09/11) adentro de la camioneta: sin tabla
         // (13/10) la tabla corrida hacia atras: el cuerpo de la tortuga queda
         // centrado sobre la tabla (antes se la veia corrida hacia la cola)
         s16 bcx = (s16)(p->x + PLAYER_SPRITE_W / 2 - ((p->dir >= 0) ? BOARD_PL_BACK : -BOARD_PL_BACK));
@@ -198,6 +278,8 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 #define COP_BOMB_RND       30
 #define COP_BOMBER_OUT_X  (-72)
 #define COP_BOMB_FIRST     30     // la primera, apenas entra en pantalla
+#define COP_BODY_CY        53     // (09/11) el centro del cuerpo, sobre la punta del arma: 161 - 48 - 60
+#define COP_LIFE          900     // (09/11) arcade: el rosa se queda 900 frames adelante y despues se va
 enum { COP_OFF = 0, COP_FLY, COP_DEAD };
 enum { CS_BODY = 0, CS_ROTOR, CS_N };
 static struct {
@@ -342,7 +424,7 @@ static void shotsUpdate(Player** pls, u8 nPl) {
         if (shot[i].bomb) {
             shot[i].z = (s16)(shot[i].z - BOMB_VZ);
             if (shot[i].z <= 0) {
-                boomAt(shot[i].x, shot[i].lane);
+                bigBoomAt(shot[i].x, (s16)(shot[i].lane - 40));   // (09/11) la grande si entra
                 for (u8 k = 0; k < nPl; k++) {
                     if (!playerCanBeHit(pls[k])) continue;
                     if (a16((s16)(getPlayerHurtCX(pls[k]) - shot[i].x)) > BOMB_R_X) continue;
@@ -470,7 +552,9 @@ static void copUpdate(Player** pls, u8 nPl) {
             XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
             cop[i].cd = COP_HIT_CD;
             if (--cop[i].hp == 0) {
-                boomAt(cop[i].x, (s16)(cop[i].lane - cop[i].alt + 40));
+                // (09/11) Explota DONDE ESTA (el centro del cuerpo, en el aire); antes la
+                // explosion salia en el piso. La grande si entra (arcade: kind 32).
+                bigBoomAt(cop[i].x, (s16)(cop[i].lane - cop[i].alt - COP_BODY_CY));
                 addPlayerScore(p, 1);
                 cop[i].st = COP_DEAD;
             }
@@ -502,6 +586,12 @@ static void copUpdate(Player** pls, u8 nPl) {
                 shotFire(cop[i].x, cop[i].lane, (s16)(cop[i].alt + 20), cop[i].dir, TRUE);
                 cop[i].fire = (u16)(COP_BOMB_MIN + (random() % COP_BOMB_RND));
             }
+        }
+        // (09/11) Arcade: pasados los 900 frames se queda atras (1 px/f) y se va por la izquierda.
+        else if (cop[i].t > COP_LIFE) {
+            cop[i].x = (s16)(cop[i].x - 1);
+            cop[i].dir = -1;
+            if (cop[i].x < COP_BOMBER_OUT_X) { copRelease(i); continue; }
         }
         // Revolotea adelante de la tortuga, cada uno en su lugar.
         else if (tg) {
@@ -581,6 +671,249 @@ static void copUpdate(Player** pls, u8 nPl) {
 }
 
 // ===========================================================================
+// (09/11) FINAL: LA CAMIONETA recoge a las tortugas (arcade, area 6: turtle_exit_skateboard_gather /
+// _board y exit_skateboard_van_door / _van_drives). La ruta sigue corriendo; la camioneta (objeto 40)
+// y su puerta (41) entran por la izquierda y frenan junto a las tortugas, que se acomodan y saltan
+// adentro; la puerta se cierra y la camioneta acelera y se va por la derecha (en el arcade "dobla en
+// la curva" del ultimo tramo de ruta y la pantalla se limpia); sigue SCENE_CUT_VAN (el choque).
+// Sprites (tools/gen_skate_van.py): el cuerpo en 3 tiras de 80x144 (cuadros 0-2 de sk_van_body) y el
+// panel de la puerta (sk_van_door), en PAL3 (ya no hay helicopteros). Se crean de a uno (la DMA) y se
+// muestran solo si entran en el SAT (vanBudget). Sin VRAM, se saltea.
+// ===========================================================================
+#define VAN_TOP           32       // y del borde de arriba del dibujo (debajo del HUD)
+#define VAN_PARK_X        40
+#define VAN_STRIP_W       80
+#define VAN_DOOR_OX       67       // el panel dentro del dibujo
+#define VAN_DOOR_OY       65
+#define VAN_DOOR_CX      100       // centro del hueco de la puerta
+#define VAN_DOOR_FEET    152       // pies al caer adentro (VAN_TOP + 120)
+#define VAN_WAIT_Y       172       // donde esperan frente a la puerta
+#define VAN_WAIT_DY        8
+#define VAN_WAIT_DX       18
+#define VAN_DEPTH       (-140)     // detras de las que esperan
+#define VAN_KNOT_F         6
+#define VAN_ARRIVE_T      10
+#define VAN_DOOR_STEP_F    5
+#define VAN_JUMP_F        18
+#define VAN_JUMP_PEAK     18
+#define VAN_JUMP_GAP      14
+#define VAN_BOARD_MAX    420
+#define VAN_INSIDE_T      12
+#define VAN_CLOSED_T      24
+#define VAN_HOLD_T        40
+#define VAN_SETTLE_MAX   120
+#define VAN_VRAM_T       120
+static const s16 vanEnterX[] = { -248, -188, -128, -86, -48, -18, 6, 24, 34, 40 };
+#define VAN_KNOTS ((u16)(sizeof(vanEnterX) / sizeof(vanEnterX[0])))
+enum { VS_OFF = 0, VS_MAKE, VS_SETTLE, VS_ENTER, VS_OPEN, VS_BOARD, VS_CLOSE, VS_LEAVE, VS_HOLD, VS_DONE };
+enum { PS_WALK = 0, PS_READY, PS_JUMP, PS_GONE };
+static u8      vanSt, vanDoor, vanNext;
+static u16     vanT, vanJumpT;
+static s16     vanX;
+static Sprite* vanSpr[4];          // 3 tiras + la puerta
+static u8      vanPs[MAX_PLAYERS];
+
+static void vanRelease(void) {
+    for (u16 k = 0; k < 4; k++) if (vanSpr[k]) { SPR_releaseSprite(vanSpr[k]); vanSpr[k] = NULL; }
+}
+
+// Se muestra lo que entra en el SAT (los demas Sprites por su maximo, como copBudget).
+static void vanBudget(void) {
+    u16 used = 0;
+    for (Sprite* sp = firstSprite; sp; sp = sp->next) {
+        if (!sp->visibility) continue;
+        bool mine = FALSE;
+        for (u16 k = 0; k < 4; k++) if (vanSpr[k] == sp) mine = TRUE;
+        if (!mine) used = (u16)(used + sp->definition->maxNumSprite);
+    }
+    s16 left = (s16)(SAT_BUDGET - (s16)used);
+    for (u16 k = 0; k < 4; k++) {
+        Sprite* s = vanSpr[k];
+        if (!s) continue;
+        s16 sx = (k < 3) ? (s16)(vanX + k * VAN_STRIP_W) : (s16)(vanX + VAN_DOOR_OX - 22 * vanDoor);
+        s16 w  = (k < 3) ? VAN_STRIP_W : 72;
+        bool want = (bool)(sx < SCREEN_W && sx + w > 0 && (k < 3 || vanDoor < 3));
+        s16 need = (s16)s->definition->maxNumSprite;
+        bool show = want && need <= left;
+        if (show) left = (s16)(left - need);
+        SPR_setVisibility(s, show ? VISIBLE : HIDDEN);
+    }
+}
+
+static void vanPlace(void) {
+    for (u16 k = 0; k < 3; k++)
+        if (vanSpr[k]) SPR_setPosition(vanSpr[k], (s16)(vanX + k * VAN_STRIP_W), (s16)(VAN_TOP - stageCamY));
+    if (vanSpr[3])
+        SPR_setPosition(vanSpr[3], (s16)(vanX + VAN_DOOR_OX - 22 * vanDoor), (s16)(VAN_TOP + VAN_DOOR_OY - stageCamY));
+    vanBudget();
+}
+
+static void vanStand(Player** pls, u8 nPl) {
+    for (u8 k = 0; k < nPl; k++) if (vanPs[k] != PS_GONE) playerCutsceneStand(pls[k]);
+}
+
+static bool vanBoardStep(Player** pls, u8 nPl, bool jumps) {
+    s16 doorX = (s16)(VAN_PARK_X + VAN_DOOR_CX);
+    bool allGone = TRUE;
+    vanJumpT++;
+    for (u8 k = 0; k < nPl; k++) {
+        Player* p = pls[k];
+        switch (vanPs[k]) {
+        case PS_WALK: {
+            s16 sx = (s16)(doorX + (k * 2 - (nPl - 1)) * (VAN_WAIT_DX / 2));
+            s16 sy = (s16)(VAN_WAIT_Y + (k & 1) * VAN_WAIT_DY);
+            if (playerCutsceneWalkTo(p, (s16)(sx - PLAYER_SPRITE_W / 2), sy)) vanPs[k] = PS_READY;
+            break;
+        }
+        case PS_READY: playerCutsceneStand(p); break;
+        case PS_JUMP:
+            if (playerExitJumpStep(p)) {
+                if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
+                vanPs[k] = PS_GONE; vanIn[k] = TRUE;
+            }
+            break;
+        default: break;
+        }
+        if (vanPs[k] != PS_GONE) allGone = FALSE;
+    }
+    if (jumps && vanNext < nPl) {
+        u8 k = vanNext;
+        bool busy = FALSE;
+        for (u8 j = 0; j < nPl; j++) if (vanPs[j] == PS_JUMP) busy = TRUE;
+        if (vanPs[k] == PS_GONE) vanNext++;
+        else if (vanPs[k] == PS_READY && !busy && vanJumpT >= VAN_JUMP_GAP) {
+            s16 tx = (s16)(doorX + (k * 2 - (nPl - 1)) * 6 - PLAYER_SPRITE_W / 2);
+            playerExitJumpStart(pls[k], tx, VAN_DOOR_FEET, VAN_JUMP_F, VAN_JUMP_PEAK);
+            vanPs[k] = PS_JUMP; vanNext++; vanJumpT = 0;
+        }
+    }
+    return allGone;
+}
+
+static void bossInit61(void) {
+    vanSt = VS_OFF; vanT = 0; vanDoor = 0; vanX = vanEnterX[0];
+    for (u16 k = 0; k < 4; k++) vanSpr[k] = NULL;
+    for (u8 k = 0; k < MAX_PLAYERS; k++) { vanIn[k] = FALSE; vanPs[k] = PS_GONE; }
+}
+
+static void bossStart61(s16 camX, s16 levelW) {
+    (void)camX; (void)levelW;
+    vanSt = VS_MAKE; vanT = 0;
+}
+
+static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
+    (void)camX;
+    if (nPl > MAX_PLAYERS) nPl = MAX_PLAYERS;
+    switch (vanSt) {
+    case VS_MAKE: {
+        // Un Sprite por frame (la carga de sus tiles), fuera de pantalla.
+        u16 k = 0;
+        while (k < 4 && vanSpr[k]) k++;
+        if (k >= 4) {
+            for (u8 j = 0; j < nPl; j++)
+                vanPs[j] = (isPlayerGameOver(pls[j]) || !pls[j]->sprite) ? PS_GONE : PS_WALK;
+            vanSt = VS_SETTLE; vanT = 0;
+            break;
+        }
+        const SpriteDefinition* d = (k < 3) ? &sk_van_body : &sk_van_door;
+        if (!sprVramFits(d->maxNumTile)) {
+            if (++vanT >= VAN_VRAM_T) { vanRelease(); vanSt = VS_DONE; }   // sin lugar: sin camioneta
+            break;
+        }
+        if (k == 0) PAL_setPalette(PAL3, sk_van_body.palette->data, DMA);
+        vanSpr[k] = SPR_addSprite(d, -256, -256, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+        if (!vanSpr[k]) break;
+        SPR_setAutoAnimation(vanSpr[k], FALSE);
+        if (k < 3) SPR_setFrame(vanSpr[k], (s16)k);
+        SPR_setDepth(vanSpr[k], (s16)(k < 3 ? VAN_DEPTH : VAN_DEPTH - 1));
+        vanX = vanEnterX[0];
+        break;
+    }
+    case VS_SETTLE: {
+        bool all = TRUE;
+        for (u8 k = 0; k < nPl; k++) {
+            Player* p = pls[k];
+            if (isPlayerGameOver(p) || !p->sprite) continue;
+            if (!((p->state == STATE_IDLE || p->state == STATE_WALKING) && !isPlayerJumping(p))) all = FALSE;
+        }
+        if (!all && ++vanT < VAN_SETTLE_MAX) break;
+        for (u8 k = 0; k < nPl; k++) { pls[k]->state = STATE_IDLE; pls[k]->jumpZ = 0; pls[k]->jumpZq = 0; }
+        stageScriptMask = 0x0F;
+        XGM2_playPCMEx(car_sfx, sizeof(car_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+        vanSt = VS_ENTER; vanT = 0;
+        break;
+    }
+    case VS_ENTER: {
+        // Mientras entra y frena, las tortugas ya se van acomodando frente a la puerta.
+        vanBoardStep(pls, nPl, FALSE);
+        u16 seg = (u16)(vanT / VAN_KNOT_F), f = (u16)(vanT % VAN_KNOT_F);
+        if (seg >= VAN_KNOTS - 1) { vanX = VAN_PARK_X; vanSt = VS_OPEN; vanT = 0; }
+        else {
+            s16 a = vanEnterX[seg], b = vanEnterX[seg + 1];
+            vanX = (s16)(a + (s16)(((s16)(b - a) * (s16)f) / VAN_KNOT_F));
+            vanT++;
+        }
+        break;
+    }
+    case VS_OPEN:
+        vanBoardStep(pls, nPl, FALSE);
+        vanT++;
+        if (vanT == VAN_ARRIVE_T) {
+            vanDoor = 1;
+            XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
+        }
+        else if (vanT == VAN_ARRIVE_T + VAN_DOOR_STEP_F)     vanDoor = 2;
+        else if (vanT == VAN_ARRIVE_T + 2 * VAN_DOOR_STEP_F) vanDoor = 3;
+        else if (vanT >= VAN_ARRIVE_T + 3 * VAN_DOOR_STEP_F) {
+            vanSt = VS_BOARD; vanT = 0; vanJumpT = VAN_JUMP_GAP; vanNext = 0;
+            while (vanNext < nPl && vanPs[vanNext] == PS_GONE) vanNext++;
+        }
+        break;
+    case VS_BOARD: {
+        vanT++;
+        bool all = vanBoardStep(pls, nPl, TRUE);
+        if (!all && vanT >= VAN_BOARD_MAX) {          // alguna no llego: se la lleva igual
+            for (u8 k = 0; k < nPl; k++) {
+                if (vanPs[k] != PS_GONE && pls[k]->sprite) SPR_setVisibility(pls[k]->sprite, HIDDEN);
+                vanPs[k] = PS_GONE; vanIn[k] = TRUE;
+            }
+            all = TRUE;
+        }
+        if (all) { vanSt = VS_CLOSE; vanT = 0; }
+        break;
+    }
+    case VS_CLOSE:
+        vanT++;
+        if (vanT == VAN_INSIDE_T) {
+            vanDoor = 2;
+            XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
+        }
+        else if (vanT == VAN_INSIDE_T + VAN_DOOR_STEP_F)     vanDoor = 1;
+        else if (vanT == VAN_INSIDE_T + 2 * VAN_DOOR_STEP_F) vanDoor = 0;
+        else if (vanT >= VAN_INSIDE_T + 2 * VAN_DOOR_STEP_F + VAN_CLOSED_T) {
+            vanSt = VS_LEAVE; vanT = 0;
+            XGM2_playPCMEx(car_sfx, sizeof(car_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+        }
+        break;
+    case VS_LEAVE:
+        vanT++;
+        vanX = (s16)(VAN_PARK_X + (s16)(((u32)vanT * vanT) >> 2));    // arranca y acelera
+        if (vanX >= SCREEN_W + 8) { vanRelease(); vanSt = VS_HOLD; vanT = 0; }
+        break;
+    case VS_HOLD:
+        if (++vanT >= VAN_HOLD_T) vanSt = VS_DONE;
+        break;
+    default:
+        break;
+    }
+    if (vanSt >= VS_ENTER && vanSt <= VS_LEAVE) vanPlace();
+    else if (vanSt == VS_SETTLE) vanStand(pls, nPl);
+    return (bool)(vanSt == VS_DONE);
+}
+
+static void bossRelease61(void) { vanRelease(); }
+
+// ===========================================================================
 // Ganchos del nivel
 // ===========================================================================
 #define SP_WAIT          (STAGE_SPECIAL + 0)
@@ -614,6 +947,7 @@ static void lvl61Init(void) {
     for (u16 i = 0; i < SHOT_MAX; i++) { shot[i].on = 0; shot[i].s = NULL; }
     for (u16 i = 0; i < FLAME_MAX; i++) { flame[i].on = 0; flame[i].s = NULL; }
     for (u16 i = 0; i < BOOM_MAX; i++) boom[i].s = NULL;
+    for (u16 q = 0; q < 4; q++) bigBoom.s[q] = NULL;     // (09/11)
     for (u16 k = 0; k < MAX_PLAYERS; k++) boardPl[k] = NULL;
     for (u16 i = 0; i < MAX_ENEMIES; i++) boardEn[i] = NULL;
     // Las bases de las tablas: viven todo el nivel.
@@ -627,6 +961,7 @@ static void lvl61Release(void) {
     for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].s) { SPR_releaseSprite(shot[i].s); shot[i].s = NULL; shot[i].on = 0; }
     for (u16 i = 0; i < FLAME_MAX; i++) if (flame[i].s) { SPR_releaseSprite(flame[i].s); flame[i].s = NULL; flame[i].on = 0; }
     for (u16 i = 0; i < BOOM_MAX; i++) if (boom[i].s) { SPR_releaseSprite(boom[i].s); boom[i].s = NULL; }
+    bigBoomRelease();                                    // (09/11)
     for (u16 k = 0; k < MAX_PLAYERS; k++) if (boardPl[k]) { SPR_releaseSprite(boardPl[k]); boardPl[k] = NULL; }
     for (u16 i = 0; i < MAX_ENEMIES; i++) if (boardEn[i]) { SPR_releaseSprite(boardEn[i]); boardEn[i] = NULL; }
     if (boardBaseT) { SPR_releaseSprite(boardBaseT); boardBaseT = NULL; }
@@ -640,34 +975,66 @@ static void lvl61Update(Player** pls, u8 nPl, s16 camX) {
     shotsUpdate(pls, nPl);
     flamesUpdate(pls, nPl);
     boomUpdate();
+    bigBoomUpdate();                     // (09/11)
     boardsUpdate(pls, nPl);
     if (copActive()) copBudget((u8)((fr61 / COP_ROTOR_T) & 1));
 }
 
 // ===========================================================================
-// OLEADAS (12/10): por AVANCE del fondo (5 px/f). Cuadros del tramo del video
-// (desde que arranca, cuadro 600) x 5:
-//   650  helicopteros rosas        1600 blancos en patineta
-//   2400 helicopteros rosas        3000 los del martillo (con su "arma de
-//   3560 violetas + martillos           aros" en el arcade)
-//   4500 martillos                 5450 violetas + martillos   6280 fin
+// OLEADAS (09/11): de la ROM del arcade (area 6: res/images/rip_arcade/spawns/area_6.json,
+// tools/rip_arcade_spawns.py; 223 registros, todos de dificultad 1). El "x" de cada registro es el
+// avance de la ruta (en el arcade a 6 px/f); aca el avance va a 5 px/f: trigX = (x - 352) * 5 / 6.
+// Kinds: 43 el helicoptero (parametro bit 0 = el de los misiles, el VIOLETA; bit 7 mira a la
+// derecha), 69 el soldier en patineta-cohete (parametro 0 = fusil, 1 = abanico, 2 = cuchillo).
+//   x  480-5888   23 helicopteros rosas       x 6144-7938  24 cuchillos (de a 3)
+//   x 8192-12032  16 helicopteros rosas       x12288-16256 abanicos y fusiles (de a 3, alternados)
+//   x16384-20224  16 helicopteros violetas    x20480-24320 16 cuchillos (de a uno)
+//   x24576-28418  fusiles y abanicos (de a 3) x28672-32513 16 pares violeta + rosa
+// RENDIMIENTO (pedido de Gustavo): los helicopteros van SOLOS (SP_WAIT antes y despues de cada
+// tramo de soldiers, que ademas comparten PAL3 con los cuchillos) y las cantidades van recortadas
+// (en el arcade los helicopteros se suceden sin parar: aca de a 2, y cada rosa se va a los 900
+// frames como en el arcade). Antes (12/10): las paradas del video, con blancos de espada y martillos.
 // ===========================================================================
-#define W   ENEMY_TYPE_FOOT_SOLDIER_WHITE
-#define H   ENEMY_TYPE_FOOT_SOLDIER_HAMMER
+#define K   ENEMY_TYPE_FOOT_SOLDIER_KNIFE
+#define G   ENEMY_TYPE_FOOT_SOLDIER_GUN
+#define F   ENEMY_TYPE_FOOT_SOLDIER_FAN
 #define WT  SP_WAIT
 #define CP  SP_COP_PINK
 #define CV  SP_COP_PURPLE
 static const StageWave waves61[] = {
-    {   250, 0, 3, { CP, CP, CP },                 { 0 }, { 0 } },
-    {  5000, 0, 6, { WT, W, W, W, W, W },          { 0, +1, -1, +1, +1, -1 }, { 0 } },
-    {  9000, 0, 4, { WT, CP, CP, CP },             { 0 }, { 0 } },
-    { 12000, 0, 6, { WT, H, H, H, H, H },          { 0, +1, -1, +1, -1, +1 }, { 0 } },
-    { 14800, 0, 6, { WT, CV, CV, CV, H, H },       { 0, 0, 0, 0, +1, -1 }, { 0 } },
-    { 19500, 0, 7, { WT, H, H, H, H, H, H },       { 0, +1, +1, -1, +1, -1, +1 }, { 0 } },
-    { 24250, 0, 6, { WT, CV, CV, CV, H, H },       { 0, 0, 0, 0, +1, -1 }, { 0 } },
+    // x480..5888: helicopteros rosas
+    {   107, 0, 3, { CP, CP, CP },                 { 0 }, { 0 } },
+    {  1700, 0, 3, { CP, CP, CP },                 { 0 }, { 0 } },
+    {  3300, 0, 3, { CP, CP, CP },                 { 0 }, { 0 } },
+    // x6144..7938: cuchillos (de a 3: izq, der, izq...)
+    {  4827, 0, 7, { WT, K, K, K, K, K, K },       { 0, +1, -1, +1, +1, -1, +1 }, { 0 } },
+    {  5800, 0, 3, { K, K, K },                    { +1, -1, +1 }, { 0 } },
+    // x8192..12032: helicopteros rosas
+    {  6533, 0, 4, { WT, CP, CP, CP },             { 0 }, { 0 } },
+    {  8100, 0, 3, { CP, CP, CP },                 { 0 }, { 0 } },
+    {  9200, 0, 2, { CP, CP },                     { 0 }, { 0 } },
+    // x12288..16256: abanicos (por la derecha) y fusiles (por la izquierda), de a 3
+    {  9947, 0, 7, { WT, F, F, F, G, G, G },       { 0, +1, +1, +1, -1, -1, -1 }, { 0 } },
+    { 11200, 0, 6, { F, F, F, G, G, G },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
+    { 12400, 0, 6, { F, F, F, G, G, G },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
+    // x16384..20224: helicopteros violetas (los de los misiles)
+    { 13360, 0, 4, { WT, CV, CV, CV },             { 0 }, { 0 } },
+    { 14600, 0, 3, { CV, CV, CV },                 { 0 }, { 0 } },
+    { 15800, 0, 2, { CV, CV },                     { 0 }, { 0 } },
+    // x20480..24320: cuchillos de a uno, de los dos lados
+    { 16773, 0, 5, { WT, K, K, K, K },             { 0, +1, -1, +1, -1 }, { 0 } },
+    { 18300, 0, 4, { K, K, K, K },                 { +1, -1, +1, -1 }, { 0 } },
+    // x24576..28418: fusiles (por la derecha) y abanicos (por la izquierda), de a 3
+    { 20187, 0, 7, { WT, G, G, G, F, F, F },       { 0, +1, +1, +1, -1, -1, -1 }, { 0 } },
+    { 21400, 0, 6, { G, G, G, F, F, F },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
+    { 22600, 0, 6, { F, F, F, G, G, G },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
+    // x28672..32513: violeta + rosa (de a un color por vez: comparten PAL3)
+    { 23600, 0, 5, { WT, CV, CP, CV, CP },         { 0 }, { 0 } },
+    { 25200, 0, 4, { CV, CP, CV, CP },             { 0 }, { 0 } },
 };
-#undef W
-#undef H
+#undef K
+#undef G
+#undef F
 #undef WT
 #undef CP
 #undef CV
@@ -710,6 +1077,10 @@ static const StageLevel level61 = {
     .levelRelease = lvl61Release,
     .specialSpawn = lvl61Special,
     .specialAlive = lvl61SpecialAlive,
+    .bossInit     = bossInit61,      // (09/11) el final: la camioneta recoge a las tortugas
+    .bossStart    = bossStart61,
+    .bossUpdate   = bossUpdate61,
+    .bossRelease  = bossRelease61,
     .nextScene    = SCENE_CUT_VAN,   // (18/10) fin de la SCENE 4
 };
 

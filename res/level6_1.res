@@ -46,3 +46,9 @@ SPRITE  sk_flame         "images/lvl_6_skate/sk_flame.png"        2 3  FAST 0
 SPRITE  sk_board_turtle  "images/lvl_6_skate/sk_board_turtle.png" 8 3  FAST 0
 SPRITE  sk_board_foot    "images/lvl_6_skate/sk_board_foot.png"   8 3  FAST 0
 SPRITE  sk_shadow        "images/lvl_6_skate/sk_shadow.png"       6 3  FAST 0
+
+// (09/11) FINAL: la camioneta de las tortugas (tools/gen_skate_van.py, desde TURTLE_VAN.png del garage)
+// como los objetos 40 y 41 del arcade: el cuerpo (dibujo abierto, 3 tiras de 80 px = 3 cuadros) y la puerta.
+// Paleta propia (PAL3: al final ya no hay helicopteros).
+SPRITE  sk_van_body      "images/lvl_6_skate/sk_van_body.png"    10 18 FAST 0
+SPRITE  sk_van_door      "images/lvl_6_skate/sk_van_door.png"     9 8  FAST 0
