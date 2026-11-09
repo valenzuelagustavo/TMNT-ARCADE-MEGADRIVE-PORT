@@ -5590,3 +5590,8 @@ La hoja del arcade del morado (732f425) puso en la fila 14 (`ENEMY_ANIM_GRAB`) 8
 ### 08/11/2026 — Dojo: prueba de animación de los colores 13 y 14
 
 `dojo_props.c`: los colores 13 (rojo) y 14 (amarillo) de PAL0 (el 15, negro, no entra) se intercambian en ciclos de 4 tics: 2 lentos (30 frames) y 2 rápidos (8 frames). Es una prueba; se apaga con `DOJO_PAL_CYCLE 0` y se restaura la paleta al salir del nivel.
+
+### 08/11/2026 — Cápsula del taladro (nivel 1-2): la secuencia del arcade
+
+Leído `stage/drill_arrival.c` de la decompilación (areas 1 y 7, un paso por frame, 60 Hz): 0 espera al scroll y lo traba · 1 temblor de 0xC0 = 192 f con el taladro sonando (sonidos FE y 34) y nada a la vista · 2 aparecen agujero (obj 44, 6 cuadros x 20 ticks), cuerpo con la mecha (obj 45, 3 cuadros x 8 ticks, ROM 2D796) y puerta (obj 46, 2D836); el cuerpo y la puerta suben 0xC0/256 = 0,75 px/f hasta pasar la altura final (222 f) con el temblor · 3 espera de 0x70 = 112 f: temblor hasta quedar 0x30, ahí para el taladro y suena el 35; con la cuenta en 0 la puerta se mueve 2 px/f y a los 3 frames sale Rocksteady (`start_rocksteady`) · 4 los objetos desaparecen y queda el agujero dibujado en el fondo (tile block). El temblor son las tablas `shake_x/shake_y` (ROM 030652): paso cada 2 frames, ciclo de 8 con ±2 px que suma 0 (el port usaba 8 px).
+`scenes.c`: la secuencia del 1-2 ahora sigue esos tiempos (192 f de temblor con la cápsula oculta, 222 f subiendo, 112 f de puerta con temblor hasta los 64, puerta abierta y Rocksteady). Sin cambios en el arte (`taladro_capsula`). No portado: el agujero con escombros, la mecha y la puerta como 3 sprites aparte (se pueden sacar de la ROM) ni el temblor vertical.

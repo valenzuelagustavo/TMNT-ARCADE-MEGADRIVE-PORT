@@ -4789,7 +4789,11 @@ static void smokeUpdate(s16 cameraX) {
 #define CAPSULA_FRAME_TICKS   23    // Frames de juego entre frames
 #define CAPSULA_DOOR_FRAMES   2     // Frames del índice [1] (cerrada, abierta)
 #define CAPSULA_DOOR_TICKS    28    // La puerta se abre a mitad de lo que tardaba antes
-#define CAPSULA_SHAKE_AMP     8     // Amplitud del temblor de pantalla (px)
+#define CAPSULA_SHAKE_AMP     8     // (ya no se usa: el temblor es el de las tablas del arcade)
+#define CAPSULA_RUMBLE_TICKS 192    // (08/11) temblor con la capsula oculta (arcade: 0xC0)
+#define CAPSULA_RISE_TICKS   222    // (08/11) sube 0,75 px/f hasta pasar la altura final (arcade)
+#define CAPSULA_SHAKE_END     64    // (08/11) de los 112 f de la puerta, el temblor dura hasta aca
+#define CAPSULA_OPEN_TICKS   112    // (08/11) y a los 112 f se abre la puerta (arcade: 0x70)
 
 // (19/10) Feedback: "Animation of Rocksteady's Drill vehicle disappears
 // mid-animation". Los frames de la capsula son de hasta 112 tiles (3,5 KB) y
@@ -4839,9 +4843,11 @@ static void capsUpdate(Sprite* s) {
 // offset en -AMP..+AMP según el tick. Se suma SOLO al scroll (fondo/fuego/humo)
 // y a la X de la cápsula (es un sprite, no scrollea sola), no a la cámara de
 // juego ni al HUD.
-static s16 capsuleShake(u8 tick) {
-    return (s16)((((tick * 13) + (tick >> 1)) % (CAPSULA_SHAKE_AMP * 2 + 1))
-                 - CAPSULA_SHAKE_AMP);
+// (08/11) El del arcade (shake_x en ROM 030652): se mueve cada 2 frames, ciclo de 8 pasos con
+// +-2 px que SUMAN 0 (x: +2 -2 +2 -2 0 0 +2 -2) => la posicion acumulada va 2 0 2 0 0 0 2 0.
+static s16 capsuleShake(u16 tick) {
+    static const s8 sx[8] = { 2, 0, 2, 0, 0, 0, 2, 0 };
+    return (s16)(sx[(tick >> 1) & 7] - 1);   // -1 centra el ciclo (el promedio es 0,75)
 }
 
 // ---------------------------------------------------------------------------
@@ -5070,13 +5076,14 @@ SceneId showScene12() {
     rocksteadyInit(&boss);
     rocksteadyBulletInit();
     u8      bossStage    = 0;
-    u8      bossTimer    = 0;
+    u16     bossTimer    = 0;     // (08/11) u16: la secuencia del taladro pasa de 255 frames
     // Volumen actual de music_boss mientras se hace el ducking del taunt
     // (ver VOL_MUSIC_BOSS_DUCK). 0 = todavia no arranco el tema del jefe.
     u8      bossMusicVol = 0;
     u8      capsulaFrame = 0;
     bool    bossSpawned  = FALSE;
     Sprite* capsulaSpr   = NULL;
+    static u16 capShakeT; capShakeT = 0;      // (08/11) frames de temblor transcurridos
     u16     bossPal[16];      // Paleta normal de Rocksteady (PAL3)
     u16     flashPal[16];     // Versión "quemada" (brillante) para el flash por HP bajo
     u8      bossFlashTick = 0;
@@ -5314,59 +5321,52 @@ SceneId showScene12() {
         // 4c. Secuencia de introducción del jefe (fase 2, stages 0..3).
         if (phase == 3 && bossStage < 99) {
             switch (bossStage) {
-                case 0:   // pausa dramática con la cápsula oculta
-                    if (++bossTimer >= 30) { bossStage = 1; bossTimer = 0; }
-                    break;
-                case 1:   // la cápsula emerge del piso (frames 0..6) + temblor
-                    // (27/09) SOLO al entrar al stage (capsulaFrame == 0). Antes
-                    // la condicion era solo "bossTimer == 0", pero bossTimer
-                    // vuelve a 0 cada CAPSULA_FRAME_TICKS al avanzar de frame:
-                    // al frame siguiente se volvia a poner el FRAME 0 (casi
-                    // vacio, la puntita del taladro). La capsula mostraba el
-                    // frame bueno 1 solo frame de cada 23 -> el parpadeo
-                    // durante la emergencia (quieta, en el stage 2, ya no
-                    // pasaba por aca). Ademas reiniciaba el sonido del taladro
-                    // cada 23 frames; ahora suena entero y, si termina o lo
-                    // pisa otro sonido del canal (un golpe), se relanza al
-                    // cambiar de frame. El de la puerta (stage 2) lo corta.
-                    if (bossTimer == 0 && capsulaFrame == 0 && capsulaSpr) {
-                        SPR_setVisibility(capsulaSpr, VISIBLE);
-                        capsSetFrame(capsulaSpr, 0, 0);
+                // (08/11) Secuencia del ARCADE (stage/drill_arrival.c, a 60 Hz; el temblor es
+                // solo el de las tablas shake_x/shake_y, ver capsuleShake):
+                //   0  192 f de temblor con el taladro sonando y NADA a la vista (drill_arrival_rumble)
+                //   1  la capsula sube 0,75 px/f durante 222 f (drill_arrival_descend), sigue el temblor
+                //   2  112 f: temblor hasta los 64; ahi para el taladro y suena la puerta (sonido 35);
+                //      a los 112 la puerta se abre y arranca Rocksteady (drill_arrival_open)
+                case 0:   // el temblor, la capsula oculta
+                    if (bossTimer == 0) {
                         XGM2_stop();   // cortar la música de fondo durante la secuencia
                         XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx),
                                        SOUND_PCM_CH3, 15, TRUE, FALSE);
-                    } else if (bossTimer == 0 && !XGM2_isPlayingPCM(SOUND_PCM_CH3_MSK)) {
+                    } else if (!XGM2_isPlayingPCM(SOUND_PCM_CH3_MSK) && (bossTimer & 15) == 0) {
                         XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx),
                                        SOUND_PCM_CH3, 15, TRUE, FALSE);
                     }
-                    if (++bossTimer >= CAPSULA_FRAME_TICKS) {
-                        bossTimer = 0;
-                        if (capsulaFrame < CAPSULA_FRAMES - 1) {
-                            capsulaFrame++;
-                            if (capsulaSpr)
-                                capsSetFrame(capsulaSpr, 0, capsulaFrame);
-                        } else {
-                            bossStage = 2; bossTimer = 0;
-                        }
-                    }
+                    if (++bossTimer >= CAPSULA_RUMBLE_TICKS) { bossStage = 1; bossTimer = 0; }
                     break;
-                case 2:   // la puerta se abre (índice [1], CAPSULA_DOOR_FRAMES frames) + suena capsule_door
+                case 1: { // la capsula sube del piso (frames 0..CAPSULA_FRAMES-1 repartidos en CAPSULA_RISE_TICKS)
+                    u16 fr = (u16)(((u32)bossTimer * CAPSULA_FRAMES) / CAPSULA_RISE_TICKS);
+                    if (fr >= CAPSULA_FRAMES) fr = CAPSULA_FRAMES - 1;
                     if (bossTimer == 0 && capsulaSpr) {
-                        capsSetFrame(capsulaSpr, 1, 0);
+                        SPR_setVisibility(capsulaSpr, VISIBLE);
+                        capsulaFrame = 0;
+                        capsSetFrame(capsulaSpr, 0, 0);
+                    } else if (fr != capsulaFrame) {
+                        capsulaFrame = (u8)fr;
+                        if (capsulaSpr) capsSetFrame(capsulaSpr, 0, fr);
+                    }
+                    if (!XGM2_isPlayingPCM(SOUND_PCM_CH3_MSK) && (bossTimer & 15) == 0)
+                        XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx),
+                                       SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    if (++bossTimer >= CAPSULA_RISE_TICKS) { bossStage = 2; bossTimer = 0; }
+                    break;
+                }
+                case 2:   // quieta: temblor hasta los 64 f, se cierra el taladro y se abre la puerta
+                    if (bossTimer == 0 && capsulaSpr)
+                        capsSetFrame(capsulaSpr, 1, 0);          // cerrada
+                    if (bossTimer == CAPSULA_SHAKE_END) {
+                        XGM2_stopPCM(SOUND_PCM_CH3);             // para el taladro (drill_rumbling = 0)
                         XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx),
                                        SOUND_PCM_CH3, 15, TRUE, FALSE);
                     }
-                    // Avanza un frame cada CAPSULA_DOOR_TICKS y queda FIJO en el
-                    // último (CAPSULA_DOOR_FRAMES-1) hasta el final de la secuencia
-                    // (y de la pelea: nada más toca la cápsula después).
-                    if (bossTimer > 0 && (bossTimer % CAPSULA_DOOR_TICKS) == 0 && capsulaSpr) {
-                        u16 doorFrame = bossTimer / CAPSULA_DOOR_TICKS;
-                        if (doorFrame >= CAPSULA_DOOR_FRAMES) doorFrame = CAPSULA_DOOR_FRAMES - 1;
-                        capsSetFrame(capsulaSpr, 1, doorFrame);
+                    if (++bossTimer >= CAPSULA_OPEN_TICKS) {
+                        if (capsulaSpr) capsSetFrame(capsulaSpr, 1, CAPSULA_DOOR_FRAMES - 1);   // abierta
+                        bossStage = 3; bossTimer = 0;
                     }
-                    // Espera a que suene el arranque de la puerta (~1.2s, ya
-                    // reducido 1s respecto a la duración completa del wav).
-                    if (++bossTimer >= 70) { bossStage = 3; bossTimer = 0; }
                     break;
                 case 3:   // Rocksteady aparece en la puerta, quieto (IDLE) + say_your_p
                     if (bossTimer == 0) {
@@ -5849,8 +5849,8 @@ SceneId showScene12() {
         //    sprite, no scrollea sola): el HUD y la cámara de juego NO tiemblan.
         s16 dispCam = cameraX;
         s16 capsX   = CAPSULA_SCREEN_X;
-        if (phase == 3 && bossStage == 1) {
-            s16 shake = capsuleShake(bossTimer);
+        if (phase == 3 && (bossStage <= 1 || (bossStage == 2 && bossTimer < CAPSULA_SHAKE_END))) {
+            s16 shake = capsuleShake((u16)(capShakeT++));
             dispCam += shake;
             // OJO (29/08): iba "capsX += shake" -- signo al reves. El scroll
             // de fondo se escribe como -cameraX (bgUpdate2/fireUpdate/
