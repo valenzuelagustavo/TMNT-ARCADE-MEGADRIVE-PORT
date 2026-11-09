@@ -206,6 +206,13 @@ void robotInit(Robot* r) {
     r->laserActive = FALSE;
     r->laserDir = 1;
     r->bubble = NULL;
+    r->minX = ROBOT_MIN_X;  r->maxX = ROBOT_MAX_X;
+    r->laneTop = ROBOT_LANE_TOP;  r->laneBottom = ROBOT_LANE_BOTTOM;
+}
+
+void robotSetBounds(Robot* r, s16 minX, s16 maxX, s16 laneTop, s16 laneBottom) {
+    r->minX = minX;  r->maxX = maxX;
+    r->laneTop = laneTop;  r->laneBottom = laneBottom;
 }
 
 void robotSpawn(Robot* r, s16 centerX, s16 spawnY) {
@@ -523,8 +530,8 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
         default: break;
     }
 
-    r->x = rclamp(r->x, ROBOT_MIN_X, ROBOT_MAX_X);
-    r->y = rclamp(r->y, ROBOT_LANE_TOP, ROBOT_LANE_BOTTOM);
+    r->x = rclamp(r->x, r->minX, r->maxX);
+    r->y = rclamp(r->y, r->laneTop, r->laneBottom);
     robotUpdateLaser(r, pls, nPl);
     robotBubbleUpdate(r);
     robotRender(r);

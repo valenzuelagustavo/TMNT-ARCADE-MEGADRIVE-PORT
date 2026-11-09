@@ -230,7 +230,14 @@ typedef struct {
     s16         laserX, laserY;
     s8          laserDir;
     u8          laserAcc;
+
+    // (08/11) Limites propios (el 1-1 usa los ROBOT_MIN_X/MAX_X/LANE_* de arriba;
+    // la autopista, donde tambien sale el Roadkill Rodney, los pone con robotSetBounds).
+    s16         minX, maxX;
+    s16         laneTop, laneBottom;
 } Robot;
+
+void robotSetBounds(Robot* r, s16 minX, s16 maxX, s16 laneTop, s16 laneBottom);
 
 // ---------------------------------------------------------------------------
 // API pública

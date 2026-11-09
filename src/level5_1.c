@@ -43,6 +43,7 @@
 #include "level5_1.h"          // pal_freeway, bg_freeway_*, fw_* (rescomp)
 #include "stage_level.h"
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits
+#include "robot.h"             // (08/11) Roadkill Rodney (robot del latigo) del arcade
 #include "enemies.h"           // explosion_sprite
 #include "props_2_1.h"         // pizza_time_bubble
 #include "audio.h"
@@ -73,6 +74,7 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 #define SP_BIKES3      (STAGE_SPECIAL + 5)
 #define SP_MISSILE     (STAGE_SPECIAL + 6)
 #define SP_TIRE        (STAGE_SPECIAL + 7)
+#define SP_RODNEY      (STAGE_SPECIAL + 8)   // (08/11) el robot del latigo (kind 53 del arcade)
 
 static void sfxHit(void) {
     XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
@@ -939,11 +941,70 @@ static void pizzaUpdate(Player** pls, u8 nPl, s16 camX) {
 // ---------------------------------------------------------------------------
 // Ganchos del nivel
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// (08/11) ROADKILL RODNEY: el robot del latigo (kind 0x53 del arcade, 13 registros en
+// esta area: 3 a dificultad 3 en la camara 384 y 2 en la 800). El mismo robot del final
+// del 1-1 (robot.c, PAL3 = la paleta del foot blanco): sale del suelo con el taladro,
+// rueda, frena y tira el latigo o el laser. Con otros actores de PAL3 (auto, motos)
+// van separados por un SP_WAIT. Cada uno son ~73 tiles: sin VRAM se reintenta.
+// ---------------------------------------------------------------------------
+#define ROD_MAX         3
+static Robot rod[ROD_MAX];
+
+static bool rodStart(s8 side, s16 camX) {
+    (void)side;
+    for (u16 i = 0; i < ROD_MAX; i++) {
+        if (robotIsActive(&rod[i]) || rod[i].sprite) continue;
+        if (!sprVramFits(robot_whip.maxNumTile)) return FALSE;
+        PAL_setPalette(PAL3, robot_whip.palette->data, DMA);
+        robotInit(&rod[i]);
+        robotSetBounds(&rod[i], 40, (s16)(END_WALL_X - 40), LVL51_WALK_Y_MIN, LVL51_WALK_Y_MAX);
+        s16 x = (s16)(camX + SCREEN_W - 90 - (s16)(i * 56));
+        s16 y = (s16)(LVL51_WALK_Y_MIN + 30 +
+                      (s16)((random() + i * 41) % (LVL51_WALK_Y_MAX - LVL51_WALK_Y_MIN - 36)));
+        robotSpawn(&rod[i], x, y);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static u16 rodActive(void) {
+    u16 n = 0;
+    for (u16 i = 0; i < ROD_MAX; i++) if (robotIsActive(&rod[i])) n++;
+    return n;
+}
+
+static void rodUpdate(Player** pls, u8 nPl, s16 camX) {
+    for (u16 i = 0; i < ROD_MAX; i++) {
+        if (!robotIsActive(&rod[i])) continue;
+        robotUpdateN(&rod[i], camX, pls, nPl, 60);
+        if (!robotCanBeHit(&rod[i])) continue;
+        s16 rx = robotGetCenterX(&rod[i]), ry = robotGetCenterY(&rod[i]);
+        for (u8 k = 0; k < nPl; k++) {
+            if (!playerAttackHits(pls[k], rx, ry)) continue;
+            robotDamage(&rod[i], isPlayerSpecialAttack(pls[k]) ? ROBOT_SPECIAL_DMG : 1,
+                        (s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2));
+            if (rod[i].state == ROBOT_DEAD) addPlayerScore(pls[k], 5);
+            break;
+        }
+    }
+}
+
+static void rodRelease(void) {
+    for (u16 i = 0; i < ROD_MAX; i++) {
+        if (rod[i].sprite) { SPR_releaseSprite(rod[i].sprite); rod[i].sprite = NULL; }
+        if (rod[i].laserSpr) { SPR_releaseSprite(rod[i].laserSpr); rod[i].laserSpr = NULL; }
+        if (rod[i].bubble) { SPR_releaseSprite(rod[i].bubble); rod[i].bubble = NULL; }
+        rod[i].state = ROBOT_INACTIVE;
+    }
+}
+
 static void lvl51Init(void) {
     car.on = 0; car.left = 0; car.s[0] = car.s[1] = NULL;
     for (u16 i = 0; i < BIKE_MAX; i++) { bike[i].on = 0; bike[i].s = NULL; }
     bikesOn = 0;
-    for (u16 i = 0; i < THR_MAX; i++) { thr[i].st = THR_OFF; thr[i].s = NULL; }
+    for (u16 i = 0; i < THR_MAX; i++) { thr[i].st = THR_OFF; thr[i].s = NULL; thr[i].o = NULL; }
+    for (u16 i = 0; i < ROD_MAX; i++) robotInit(&rod[i]);
     for (u16 i = 0; i < SHOT_MAX; i++) { shot[i].on = 0; shot[i].s = NULL; }
     for (u16 i = 0; i < BOOM_MAX; i++) boom[i].s = NULL;
     for (u16 q = 0; q < 4; q++) bigBoom.s[q] = NULL;
@@ -957,6 +1018,7 @@ static void lvl51Release(void) {
     carRelease(); car.on = 0; car.left = 0;
     bikesRelease();
     for (u16 i = 0; i < THR_MAX; i++) thrRelease(i);
+    rodRelease();
     for (u16 i = 0; i < SHOT_MAX; i++)
         if (shot[i].s) { SPR_releaseSprite(shot[i].s); shot[i].s = NULL; shot[i].on = 0; }
     for (u16 i = 0; i < BOOM_MAX; i++)
@@ -973,6 +1035,7 @@ static void lvl51Update(Player** pls, u8 nPl, s16 camX) {
     riderUpdate(camX);       // (23/10) el que se cae de la moto
     endUpdate(camX);         // (23/10) la barricada
     thrUpdate(pls, nPl, camX);
+    rodUpdate(pls, nPl, camX);
     shotUpdate(pls, nPl, camX);
     boomUpdate(camX);
     bigBoomUpdate(camX);
@@ -986,7 +1049,7 @@ static u16 thrActive(void) {
 }
 
 static u16 lvl51SpecialAlive(void) {
-    return (u16)((car.on ? 1 : 0) + car.left + (bikesOn ? 1 : 0) + thrActive());
+    return (u16)((car.on ? 1 : 0) + car.left + (bikesOn ? 1 : 0) + thrActive() + rodActive());
 }
 
 // (18/10) Con 4 jugadores el auto (las dos mitades, ~250 tiles) no entra en
@@ -1012,7 +1075,7 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
     (void)x;
     switch (type) {
     case SP_WAIT:       return (bool)(stageAliveEnemies() == 0 && !car.on && !car.left &&
-                                      !bikesOn && thrActive() == 0);
+                                      !bikesOn && thrActive() == 0 && rodActive() == 0);
     case SP_CAR_RED:    return carStart(CAR_RED, camX);
     case SP_CAR_BLUE:   return carStart(CAR_BLUE, camX);
     case SP_CAR_YELLOW: return carStart(CAR_YELLOW, camX);
@@ -1020,15 +1083,19 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
     case SP_BIKES3:     return bikesStart(3, camX);
     case SP_MISSILE:    return thrStart(0, side, camX);
     case SP_TIRE:       return thrStart(1, side, camX);
+    case SP_RODNEY:     return rodStart(side, camX);
     default:            return TRUE;
     }
 }
 
 // ===========================================================================
-// OLEADAS (12/10, del video del arcade; X del arcade x 0,867)
+// OLEADAS (08/11: de los registros de spawn de la ROM del arcade; antes (12/10) salian
+// del video, con X x 0,867, y estaban corridas hasta ~200 px)
 // ===========================================================================
-// lockX = la camara del arcade donde se clavo; trigX = lockX + 180. Los
-// blancos en monociclo del arcade (no hay arte) van como blancos de espada.
+// lockX = la camara donde se clavo; trigX = lockX + 180. Los "blancos en monociclo"
+// que antes iban como blancos de espada eran los Roadkill Rodney (kind 53): ahora son
+// el robot del latigo de verdad (SP_RODNEY); los blancos del arcade de esta area son los
+// del CUCHILLO (kind 03).
 #define P   ENEMY_TYPE_FOOT_SOLDIER
 #define W   ENEMY_TYPE_FOOT_SOLDIER_WHITE
 #define H   ENEMY_TYPE_FOOT_SOLDIER_HAMMER
@@ -1041,39 +1108,61 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
 #define B3  SP_BIKES3
 #define MS  SP_MISSILE
 #define TR  SP_TIRE
+#define RD  SP_RODNEY
+#define KN  ENEMY_TYPE_FOOT_SOLDIER_KNIFE
 static const StageWave waves51[] = {
-    // A (arcade cam 82-101): los del martillo
-    {  120,   88, 3, { H, H, H },                    { +1, -1, +1 }, { 0 } },
-    // B (189): lanzas
-    {  344,  164, 3, { S, S, S },                    { +1, +1, -1 }, { 0 } },
-    // C (293): el auto ROJO (4 morados saltan)
-    {  434,  254, 1, { CR },                         { 0 }, { 0 } },
-    // D (397-414): dos con misil, blancos y morados
-    {  539,  359, 7, { MS, MS, W, P, W, P, W },      { +1, +1, -1, +1, -1, +1, +1 }, { 0 } },
-    // E (813): tres motos y despues blancos
-    {  885,  705, 5, { WT, B3, WT, W, W },           { 0, 0, 0, +1, -1 }, { 0 } },
-    // F (993): dos motos, misiles y morados
-    { 1041,  861, 8, { WT, B2, MS, P, P, MS, P, P }, { 0, 0, +1, +1, -1, +1, -1, +1 }, { 0 } },
-    // G (1134): el auto AMARILLO con dos motos al lado
-    { 1163,  983, 3, { WT, B2, CY },                 { 0 }, { 0 } },
-    // H (1176): blancos
-    { 1200, 1020, 4, { WT, W, W, W },                { 0, -1, +1, -1 }, { 0 } },
-    // I (1303): misil, martillos y morados (la pizza esta aca)
-    { 1310, 1130, 6, { MS, H, P, H, P, H },          { +1, +1, -1, +1, +1, -1 }, { 0 } },
-    // J (1361): martillos
-    { 1360, 1180, 3, { H, H, H },                    { +1, -1, +1 }, { 0 } },
-    // K (1448): lanzas
-    { 1435, 1255, 4, { S, S, S, S },                 { +1, +1, -1, +1 }, { 0 } },
-    // L (1548): blancos, martillos y un morado
-    { 1522, 1342, 7, { W, H, P, W, W, H, W },        { +1, +1, -1, -1, +1, +1, -1 }, { 0 } },
-    // M (1688): el auto AZUL (3 del martillo)
-    { 1643, 1463, 2, { WT, CB },                     { 0 }, { 0 } },
-    // N (1968): la barricada, todos blancos. (23/10) Todos por la IZQUIERDA:
-    // a la derecha estan las vallas (pared desde END_WALL_X).
-    { 1886, 1706, 8, { W, W, W, W, W, W, W, W },     { -1, -1, -1, -1, -1, -1, -1, -1 }, { 0 } },
-    // O (2058): los de las gomas. (23/10) Salen de las pilas de gomas de atras
-    // de las vallas (thrStart); los morados, por la izquierda.
-    { 1940, 1784, 4, { TR, TR, P, P },               { +1, +1, -1, -1 }, { 0 } },
+    // (08/11) Oleadas del arcade (ROM, area 5: res/images/rip_arcade/spawns/area_5.json, tools/rip_arcade_spawns.py):
+    // camara = x del registro - 352; lado +1 = entra por la derecha (bit 6 de flags sin poner), -1 = por
+    // la izquierda; dificultad base = la de 1 jugador (los extras los suma diffWaveExtra). lockX = esa
+    // camara; trigX = lockX + 180.
+    // x320: tres morados al arrancar
+    {    0,    0, 3, { P, P, P }, { +1, +1, +1 }, { 0 } },
+    // x384: martillos
+    {  212,   32, 3, { H, H, H }, { +1, +1, +1 }, { 0 } },
+    // x480: lanzas
+    {  308,  128, 3, { S, S, S }, { +1, +1, +1 }, { 0 } },
+    // cam 256 (layer x >= 0x10000): el auto ROJO; sus 4 morados son los registros p7 x576-593
+    {  434,  254, 1, { CR }, { 0 }, { 0 } },
+    // x688: tres con misil (entran por la derecha, lentos)
+    {  516,  336, 3, { MS, MS, MS }, { +1, +1, +1 }, { 0 } },
+    // x736: tres Rodney (kind 53)
+    {  564,  384, 3, { RD, RD, RD }, { +1, +1, +1 }, { 0 } },
+    // x768: cuchillos
+    {  596,  416, 2, { KN, KN }, { +1, +1 }, { 0 } },
+    // x840: tres motos; x872 un morado
+    {  668,  488, 3, { WT, B3, P }, { 0, 0, +1 }, { 0 } },
+    // x896: misiles
+    {  724,  544, 2, { MS, MS }, { +1, +1 }, { 0 } },
+    // x944: dos motos (de izquierda a derecha)
+    {  772,  592, 2, { WT, B2 }, { 0, 0 }, { 0 } },
+    // x1024: misiles
+    {  852,  672, 2, { MS, MS }, { +1, +1 }, { 0 } },
+    // cam 768 (layer x >= 0x30000): el auto AMARILLO + dos motos (x1112)
+    {  948,  768, 3, { WT, B2, CY }, { 0, 0, 0 }, { 0 } },
+    // x1152: dos Rodney
+    {  980,  800, 3, { WT, RD, RD }, { 0, +1, +1 }, { 0 } },
+    // x1232: tres con misil (la pizza, x1280, ya esta en el nivel)
+    { 1060,  880, 3, { MS, MS, MS }, { +1, +1, +1 }, { 0 } },
+    // x1297: martillos y un cuchillo
+    { 1125,  945, 3, { H, H, KN }, { +1, +1, +1 }, { 0 } },
+    // x1344: martillo, lanza (viene por la izquierda), martillo
+    { 1172,  992, 3, { H, S, H }, { +1, -1, +1 }, { 0 } },
+    // x1408: lanzas
+    { 1236, 1056, 3, { S, S, S }, { +1, +1, +1 }, { 0 } },
+    // x1472: cuchillos
+    { 1300, 1120, 3, { KN, KN, KN }, { +1, +1, +1 }, { 0 } },
+    // x1504
+    { 1332, 1152, 3, { H, S, H }, { +1, -1, +1 }, { 0 } },
+    // x1568
+    { 1396, 1216, 4, { KN, H, KN, H }, { +1, +1, +1, +1 }, { 0 } },
+    // cam 1280 (layer x >= 0x50000): el auto AZUL; sus 3 martilleros son x1632-1634
+    { 1460, 1280, 2, { WT, CB }, { 0, 0 }, { 0 } },
+    // x1920: cuchillos; (23/10) todos por la izquierda (a la derecha estan las vallas)
+    { 1748, 1568, 3, { KN, KN, KN }, { -1, -1, -1 }, { 0 } },
+    // x1968-2004: los de las gomas, de atras de las pilas
+    { 1796, 1616, 3, { TR, TR, TR }, { +1, +1, +1 }, { 0 } },
+    // x1977-1992: seis cuchillos por la izquierda
+    { 1832, 1652, 6, { KN, KN, KN, KN, KN, KN }, { -1, -1, -1, -1, -1, -1 }, { 0 } },
 };
 #undef P
 #undef W
@@ -1087,6 +1176,8 @@ static const StageWave waves51[] = {
 #undef B3
 #undef MS
 #undef TR
+#undef RD
+#undef KN
 
 static const StageLevel level51 = {
     .bg           = NULL,
