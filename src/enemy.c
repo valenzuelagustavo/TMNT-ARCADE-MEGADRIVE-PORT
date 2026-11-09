@@ -1048,6 +1048,7 @@ typedef struct {
 static Boomerang boomerangs[MAX_BOOMERANGS];
 
 u8 sprDefragLock = 0;
+u16 sprDefragCount = 0;     // (09/11) cuantas veces se desfragmento (ver enemy.h)
 
 bool sprVramFits(u16 need) {
     static u32 last = 0;
@@ -1056,6 +1057,7 @@ bool sprVramFits(u16 need) {
     if (vtimer - last < 30) return FALSE;
     last = vtimer;
     SPR_defragVRAM();
+    sprDefragCount++;
     hudHealSoon();      // (31/10) la mudanza de bloques pide subir de golpe: puede perder tiles del HUD
     return SPR_getLargestFreeVRAMBlock() >= need;
 }

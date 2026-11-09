@@ -635,12 +635,22 @@ static void bandsInit(s16 camX) {
 // Scroll por fila de tile. static: van por DMA_QUEUE.
 static s16 scrA[STAGE_ROWS], scrB[STAGE_ROWS];
 
+// (09/11) Con el fondo corriendo solo la capa lejana avanza por diferencias: (u16)camX / dv
+// saltaba cuando el scroll u16 daba la vuelta (65536 no es multiplo de 3).
+static u16 farAccX, farRem, farLast;
+
 static void applyScroll(s16 camX, TransferMethod tm) {
     s16 farX = 0;
     if (cur->far) {
         u16 dv = cur->farDiv ? cur->farDiv : 1;
-        farX = cur->autoScrollQ ? (s16)-(s16)((u16)camX / dv)     // (12/10) scroll u16
-                                : (s16)-(camX / (s16)dv);
+        if (cur->autoScrollQ) {
+            u16 dx = (u16)((u16)camX - farLast);
+            farLast = (u16)camX;
+            farRem  = (u16)(farRem + dx);
+            farAccX = (u16)(farAccX + farRem / dv);
+            farRem  = (u16)(farRem % dv);
+            farX = (s16)-(s16)farAccX;
+        } else farX = (s16)-(camX / (s16)dv);
     }
     s16 sh = stageShakeNow();
     if (drillShakeOn) drillShakeT++;
@@ -969,6 +979,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     if (L->far && !stageLite) farDraw(fgVram);
     // (12/10) Fondo que corre solo: la imagen se repite en X.
     stageProg = 0; stageProgAcc = 0; stageScroll = 0; stageVisAcc = 0;
+    farAccX = 0; farRem = 0; farLast = 0;      // (09/11) ver applyScroll
     sbgSetWrap(L->autoScrollQ != 0);
     playerSkateLift = L->skateLift;
     enemySkateMode  = (bool)(L->skateLift != 0);

@@ -1303,6 +1303,10 @@ void boomerangInit(void);
 // Como mucho una vez cada 30 frames. sprDefragLock != 0 la prohibe (sprites
 // con VRAM puesta a mano apuntando a la de otro: la explosion de Baxter).
 extern u8 sprDefragLock;
+// (09/11) Sube cada vez que sprVramFits desfragmenta. La mudanza pide subir de golpe los tiles de
+// todos los sprites movidos y alguna subida se puede perder: los sprites de un solo cuadro (que
+// SGDK no vuelve a subir) los repone el nivel cuando cambia (skate: tablas y sombras).
+extern u16 sprDefragCount;
 // (12/10) TRUE en la Scene 6 (patinetas): la caminata usa la pose quieta.
 extern bool enemySkateMode;
 bool sprVramFits(u16 need);

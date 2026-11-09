@@ -147,30 +147,40 @@ static inline u16 cellFlip(u16 e) {
 // tramo final, la curva del skate) y con sbgCurveArm, desde una columna de mundo en adelante se
 // dibuja ese tramo (y se queda en su ultima columna).
 static u16 sbgWrapW;                  // columnas que se repiten (0 = todas)
-static s16 sbgCurveFrom = -1;         // columna de mundo donde empieza el tramo final (-1 = no)
+static s16 sbgCurveFrom;              // columna de mundo donde empieza el tramo final
+static bool sbgCurveOn;               // (sbgCurveFrom vale)
+// (09/11) El scroll de las patinetas es u16 y da la vuelta a los 65536 px (8192 columnas, ~2:36 a
+// 7 px/f). Antes la ventana saltaba de la columna 8190 a la -1 y sbgUpdate soltaba y cargaba ~8000
+// columnas de golpe: la cola de DMA y el cache reventaban (fondo pisado y cuelgue con la musica
+// sonando). Ahora, al dar la vuelta, las columnas dibujadas se corren 8192 (las del plano no
+// cambian: 8192 es multiplo de 64) y la imagen se corre lo mismo con sbgWrapOff, asi cada columna
+// sigue siendo la misma de la imagen.
+static u16 sbgWrapOff;                // se suma a la columna de mundo antes del modulo
 
 static inline s16 imgCol(s16 col) {
-    if (col < 0) return -1;
     if (sbgWrapOn) {
         u16 w = sbgWrapW ? sbgWrapW : sbgMapW;
-        if (sbgCurveFrom >= 0 && (u16)col >= (u16)sbgCurveFrom) {
-            u16 ic = (u16)(w + ((u16)col - (u16)sbgCurveFrom));
+        if (sbgCurveOn && col >= sbgCurveFrom) {
+            u16 ic = (u16)(w + (u16)(col - sbgCurveFrom));
             return (s16)((ic >= sbgMapW) ? sbgMapW - 1 : ic);
         }
-        return (s16)((u16)col % w);
+        s16 v = (s16)(col + (s16)sbgWrapOff);     // col >= -8 (ver sbgUpdate)
+        while (v < 0) v = (s16)(v + (s16)w);
+        return (s16)((u16)v % w);
     }
+    if (col < 0) return -1;
     return (col < (s16)sbgMapW) ? col : -1;
 }
 
-void sbgSetWrap(bool on) { sbgWrapOn = on; sbgWrapW = 0; sbgCurveFrom = -1; }
+void sbgSetWrap(bool on) { sbgWrapOn = on; sbgWrapW = 0; sbgCurveOn = FALSE; sbgWrapOff = 0; }
 
-void sbgSetWrapCols(u16 cols) { sbgWrapW = cols; sbgCurveFrom = -1; }
+void sbgSetWrapCols(u16 cols) { sbgWrapW = cols; sbgCurveOn = FALSE; sbgWrapOff = 0; }
 
 bool sbgCurveArm(u16 phase, u16 period) {
-    if (!sbgWrapOn || !sbgWrapW || sbgCurveFrom >= 0) return FALSE;
+    if (!sbgWrapOn || !sbgWrapW || sbgCurveOn) return FALSE;
     for (u16 k = 1; k <= period + 1; k++) {
-        u16 c = (u16)((u16)colRight + k);
-        if ((u16)((c % sbgWrapW) % period) == phase) { sbgCurveFrom = (s16)c; return TRUE; }
+        s16 c = (s16)(colRight + (s16)k);
+        if ((u16)((u16)imgCol(c) % period) == phase) { sbgCurveFrom = c; sbgCurveOn = TRUE; return TRUE; }
     }
     return FALSE;
 }
@@ -355,7 +365,22 @@ void sbgUpdate(s16 camX) {
     // Con la imagen repetida (patinetas) se deja UNA columna mas a la
     // izquierda: lo que sigue en pantalla no se suelta hasta el cuadro
     // siguiente. Peor caso del cache: 415 -> 417 (bgSlots 448).
-    if (sbgWrapOn) wantL--;
+    if (sbgWrapOn) {
+        wantL--;
+        // (09/11) La vuelta del scroll u16 (ver sbgWrapOff): se corre lo dibujado, no se recarga.
+        s16 d = 0;
+        if (wantL < (s16)(colLeft - 4096))      d = -8192;   // para adelante (lo normal)
+        else if (wantL > (s16)(colLeft + 4096)) d =  8192;
+        if (d) {
+            u16 w = sbgWrapW ? sbgWrapW : sbgMapW;
+            u16 m = (u16)(8192 % w);
+            // la columna c vieja pasa a ser c + d: la imagen tiene que dar la misma
+            sbgWrapOff = (u16)((d < 0) ? (sbgWrapOff + m) % w : (sbgWrapOff + w - m) % w);
+            colLeft  = (s16)(colLeft + d);
+            colRight = (s16)(colRight + d);
+            if (sbgCurveOn) sbgCurveFrom = (s16)(sbgCurveFrom + d);
+        }
+    }
     // Primero soltar lo que salio (asi el pico nunca pasa de SBG_WIN_COLS
     // columnas), despues traer lo que entro.
     while (colLeft < wantL)  colUnload(colLeft++);

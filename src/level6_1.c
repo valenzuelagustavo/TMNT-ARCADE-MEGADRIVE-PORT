@@ -185,12 +185,34 @@ static Sprite* boardPl[MAX_PLAYERS];
 static Sprite* boardEn[MAX_ENEMIES];
 static bool    vanIn[MAX_PLAYERS];   // (09/11) adentro de la camioneta del final (ver bossUpdate61)
 
-static Sprite* boardBase(const SpriteDefinition* d) {
+// (09/11) Las bases van OCULTAS y sus tiles se suben a mano (como las del helicoptero). Antes eran
+// "visibles" fuera de pantalla para que SGDK subiera los tiles, pero con profundidad 0 quedaban al
+// final del SAT: con la pantalla llena (soldiers de 9 sprites, helicopteros) no entraban, y si
+// SPR_defragVRAM las mudaba la subida no llegaba nunca: las tablas de los soldiers mostraban lo que
+// habia quedado en esa VRAM (los restos naranjas de la explosion).
+static u16 boardTileT, boardTileF;   // donde estan los tiles de cada base
+
+static const TileSet* sprTs0(const SpriteDefinition* d) { return d->animations[0]->frames[0]->tileset; }
+
+static Sprite* boardBase(const SpriteDefinition* d, u16* tile) {
     if (!sprVramFits(d->maxNumTile)) return NULL;
     Sprite* s = SPR_addSpriteEx(d, -96, 0, TILE_ATTR(PAL1, FALSE, FALSE, FALSE),
-                                SPR_FLAG_AUTO_VRAM_ALLOC | SPR_FLAG_AUTO_TILE_UPLOAD);
-    if (s) SPR_setVisibility(s, VISIBLE);   // siempre "visible" (fuera de pantalla): asi sube los tiles
+                                SPR_FLAG_AUTO_VRAM_ALLOC);
+    if (!s) return NULL;
+    SPR_setAutoAnimation(s, FALSE);
+    SPR_setVisibility(s, HIDDEN);           // no gasta SAT
+    *tile = s->attribut & TILE_INDEX_MASK;
+    VDP_loadTileSet(sprTs0(d), *tile, DMA_QUEUE);
     return s;
+}
+
+// La base mudada (SPR_defragVRAM): los tiles van al lugar nuevo.
+static void boardBaseFollow(Sprite* base, const SpriteDefinition* d, u16* tile, bool force) {
+    if (!base) return;
+    u16 idx = base->attribut & TILE_INDEX_MASK;
+    if (idx == *tile && !force) return;
+    *tile = idx;
+    VDP_loadTileSet(sprTs0(d), idx, DMA_QUEUE);
 }
 
 static Sprite* boardCopy(Sprite* base, const SpriteDefinition* d) {
@@ -219,7 +241,33 @@ static void boardFollow(Sprite* copy, Sprite* base) {
     if ((copy->attribut & TILE_INDEX_MASK) != idx) SPR_setVRAMTileIndex(copy, idx);
 }
 
+// (09/11) Despues de cada SPR_defragVRAM se vuelven a subir, unos cuadros despues (cuando paso la
+// subida de golpe de la mudanza), los tiles de lo que tiene un solo cuadro y SGDK no vuelve a
+// subir: las bases de las tablas y las sombras de los helicopteros (se veian rotas).
+#define HEAL_DELAY  4
+static u16 healSeen;
+static u8  healT;
+#define COP_MAX_HEAL 2                  // = COP_MAX (los helicopteros vienen mas abajo)
+static Sprite* copShadow(u16 i);
+
+static void staticHeal(void) {
+    if (sprDefragCount != healSeen) { healSeen = sprDefragCount; healT = HEAL_DELAY; }
+    bool force = FALSE;
+    if (healT) {
+        if (DMA_getQueueSize() + 8 >= DMA_getMaxQueueSize()) return;   // la cola, llena: despues
+        if (--healT == 0) force = TRUE;
+    }
+    boardBaseFollow(boardBaseT, &sk_board_turtle, &boardTileT, force);
+    boardBaseFollow(boardBaseF, &sk_board_foot,   &boardTileF, force);
+    if (!force) return;
+    for (u16 i = 0; i < COP_MAX_HEAL; i++) {
+        Sprite* sh = copShadow(i);
+        if (sh && sh->frame) VDP_loadTileSet(sh->frame->tileset, sh->attribut & TILE_INDEX_MASK, DMA_QUEUE);
+    }
+}
+
 static void boardsUpdate(Player** pls, u8 nPl) {
+    staticHeal();
     for (u8 k = 0; k < nPl && k < MAX_PLAYERS; k++) {
         if (!boardPl[k]) boardPl[k] = boardCopy(boardBaseT, &sk_board_turtle);
         boardFollow(boardPl[k], boardBaseT);
@@ -294,6 +342,7 @@ static struct {
     u8 st; s16 x, lane, alt; s8 dir; u8 hp, cd, slot; u16 fire, t;
     u8 accX, accY; u8 shots; Sprite* s[CS_N]; Sprite* sh; bool want[CS_N];
 } cop[COP_MAX];
+static Sprite* copShadow(u16 i) { return (i < COP_MAX) ? cop[i].sh : NULL; }   // (09/11) staticHeal
 static Sprite* copBase[3];      // cuerpo, rotor A, rotor B: reservan la VRAM (ocultos)
 static u16 copTile[3];          // el indice de tiles de cada uno
 static u8  copPurple;           // los que vuelan son violetas
@@ -963,8 +1012,9 @@ static void lvl61Init(void) {
     for (u16 i = 0; i < MAX_ENEMIES; i++) boardEn[i] = NULL;
     sbgSetWrapCols(LVL61_ROAD_COLS);     // (09/11) la curva no entra en la vuelta
     // Las bases de las tablas: viven todo el nivel.
-    boardBaseT = boardBase(&sk_board_turtle);
-    boardBaseF = boardBase(&sk_board_foot);
+    healSeen = sprDefragCount; healT = 0;               // (09/11)
+    boardBaseT = boardBase(&sk_board_turtle, &boardTileT);
+    boardBaseF = boardBase(&sk_board_foot,   &boardTileF);
 }
 
 static void lvl61Release(void) {
