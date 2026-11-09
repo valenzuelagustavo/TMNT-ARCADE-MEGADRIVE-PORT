@@ -28,5 +28,9 @@
 void dojoPropsInit(void);
 void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX);
 void dojoPropsRelease(void);
+// (08/11) Pelea con el jefe: con TRUE se abre una puerta visible cada 20 s y sale un soldier.
+void dojoPropsBoss(bool on);
+// (08/11) Pelea con el jefe: con TRUE se abre una puerta visible cada 20 s y sale un soldier.
+void dojoPropsBoss(bool on);
 
 #endif

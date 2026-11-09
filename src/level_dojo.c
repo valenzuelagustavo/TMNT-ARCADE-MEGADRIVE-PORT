@@ -58,12 +58,15 @@ static void bossInitDojo(void) { shogunInit(&shogun); }
 
 static void bossStartDojo(s16 camX, s16 levelW) {
     (void)levelW;
+    dojoPropsBoss(TRUE);            // (08/11) cada 20 s se abre una puerta y sale un soldier
+    dojoPropsBoss(TRUE);            // (08/11) cada 20 s se abre una puerta y sale un soldier
     shogunSpawn(&shogun, (s16)(camX + 24), (s16)(camX + SCREEN_W - 24),
                 LVLDOJO_WALK_Y_MIN, LVLDOJO_WALK_Y_MAX);
 }
 
 static bool bossUpdateDojo(Player** pls, u8 nPl, s16 camX) {
     shogunUpdate(&shogun, pls, nPl, camX);
+    if (shogunIsDying(&shogun)) dojoPropsBoss(FALSE);
     s8 killer = -1;
     if (shogunPlayerHits(&shogun, pls, nPl, &killer) && killer >= 0)
         addPlayerScore(pls[(u8)killer], 5);

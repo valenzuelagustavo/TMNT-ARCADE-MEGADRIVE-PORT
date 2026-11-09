@@ -343,6 +343,139 @@ static void bamboosUpdate(Player** pls, u8 nPl, s16 camX) {
 }
 
 // ===========================================================================
+// PUERTAS que se abren (08/11) -- door_dojo (4 cuadros: cerrada ... abierta)
+// ===========================================================================
+// Hay 3 grupos de 4 puertas pintadas en el fondo; se abren la 2da y la 4ta de cada grupo (las 6 del
+// arte con x = 375, 457, 704, 786, 2100, 2182; y 31). El cuadro 0 es identico a la puerta pintada, asi
+// que el sprite solo existe mientras se mueve. Al pasar el lider por trigX se abre, salen DOOR_SOLDIERS
+// morados (de a uno, DOOR_GAP frames) y se cierra (los cuadros al reves). En la pelea con el jefe
+// (dojoPropsBoss) se abre una puerta VISIBLE cada 20 s y sale uno solo.
+// Flip: el pomo del arte esta a la derecha; si el de la puerta pintada esta a la izquierda va 'flip'
+// (las 6 coinciden con el arte sin espejar).
+#define DOOR_N          6
+#define DOOR_W          42              // ancho de la puerta pintada
+#define DOOR_CELL_W     48              // celda de door_dojo
+#define DOOR_Y          31              // arriba de la puerta (mundo)
+#define DOOR_FRAMES      4
+#define DOOR_STEP        5              // frames por cuadro
+#define DOOR_SOLDIERS    3
+#define DOOR_FIRST      10              // abierta del todo -> sale el 1ro
+#define DOOR_GAP        28
+#define DOOR_HOLD       22              // el ultimo salio -> empieza a cerrar
+#define DOOR_TRIG_DX   150              // abre cuando el lider esta a esto de la puerta
+typedef struct { s16 x; bool flip; } DojoDoor;
+static const DojoDoor doors[DOOR_N] = {
+    {  375, FALSE }, {  457, FALSE },
+    {  704, FALSE }, {  786, FALSE },
+    { 2100, FALSE }, { 2182, FALSE },
+};
+enum { DS_IDLE = 0, DS_OPENING, DS_OPEN, DS_CLOSING, DS_DONE };
+static u8      dSt[DOOR_N];
+static u8      dFrame[DOOR_N];
+static u8      dT[DOOR_N];
+static u8      dLeft[DOOR_N];           // soldiers que faltan por salir
+static Sprite* dSpr[DOOR_N];
+static bool    dBoss;                   // pelea con el jefe en curso
+static u16     dBossT;
+
+static void doorRelease(u16 i) {
+    if (dSpr[i]) { SPR_releaseSprite(dSpr[i]); dSpr[i] = NULL; }
+}
+
+static void doorStart(u16 i, u8 soldiers) {
+    dSt[i] = DS_OPENING; dFrame[i] = 0; dT[i] = 0; dLeft[i] = soldiers;
+}
+
+void dojoPropsBoss(bool on) {
+    dBoss = on;
+    dBossT = 0;
+}
+
+static void doorsUpdate(s16 camX, s16 lead) {
+    for (u16 i = 0; i < DOOR_N; i++) {
+        const DojoDoor* d = &doors[i];
+        if (!dBoss && dSt[i] == DS_IDLE && lead >= (s16)(d->x - DOOR_TRIG_DX) && lead <= (s16)(d->x + 60))
+            doorStart(i, DOOR_SOLDIERS);
+        if (dSt[i] == DS_IDLE || dSt[i] == DS_DONE) continue;
+
+        s16 sx = (s16)(d->x - camX);
+        // el sprite (hace falta mientras no esta cerrada)
+        if (!dSpr[i]) {
+            if (sx > -DOOR_CELL_W && sx < DP_SCREEN_W && sprVramFits(door_dojo.maxNumTile)) {
+                dSpr[i] = SPR_addSprite(&door_dojo, -64, -96, TILE_ATTR(PAL0, FALSE, FALSE, d->flip));
+                if (dSpr[i]) {
+                    SPR_setAutoAnimation(dSpr[i], FALSE);
+                    SPR_setDepth(dSpr[i], SPR_MAX_DEPTH);      // en la pared, detras de todo
+                    SPR_setFrame(dSpr[i], dFrame[i]);
+                }
+            }
+            if (!dSpr[i]) {                                    // sin sprite no se abre (queda la pintada)
+                if (dSt[i] == DS_OPENING && dFrame[i] == 0) { dT[i] = 0; continue; }
+            }
+        }
+
+        switch (dSt[i]) {
+        case DS_OPENING:
+            if (++dT[i] >= DOOR_STEP) {
+                dT[i] = 0;
+                if (++dFrame[i] >= DOOR_FRAMES - 1) { dFrame[i] = DOOR_FRAMES - 1; dSt[i] = DS_OPEN; dT[i] = 0; }
+                if (dSpr[i]) SPR_setFrame(dSpr[i], dFrame[i]);
+            }
+            break;
+        case DS_OPEN: {
+            // dT cuenta hacia el proximo soldier (o el cierre)
+            dT[i]++;
+            if (dLeft[i]) {
+                u8 need = (dLeft[i] == DOOR_SOLDIERS) ? DOOR_FIRST : DOOR_GAP;
+                if (dT[i] >= need &&
+                    stageSpawnEnemyAt(ENEMY_TYPE_FOOT_SOLDIER, STAGE_FROM_BACK,
+                                      (s16)(d->x + DOOR_W / 2), 0)) {
+                    dLeft[i]--; dT[i] = 0;
+                }
+            } else if (dT[i] >= DOOR_HOLD) {
+                dSt[i] = DS_CLOSING; dT[i] = 0;
+            }
+            break;
+        }
+        case DS_CLOSING:
+            if (++dT[i] >= DOOR_STEP) {
+                dT[i] = 0;
+                if (dFrame[i] > 0) dFrame[i]--;
+                if (dSpr[i]) SPR_setFrame(dSpr[i], dFrame[i]);
+                if (dFrame[i] == 0) {                          // cerrada: vuelve la pintada
+                    doorRelease(i);
+                    dSt[i] = dBoss ? DS_IDLE : DS_DONE;        // en la pelea se reusa; en el nivel, una vez
+                }
+            }
+            break;
+        default: break;
+        }
+        if (dSpr[i]) {
+            s16 px = (s16)(sx - (d->flip ? (DOOR_CELL_W - DOOR_W) : 0));
+            SPR_setPosition(dSpr[i], px, (s16)(DOOR_Y - stageCamY));
+        }
+    }
+
+    // Pelea con el jefe: cada 20 s abre una puerta que se vea entera, alternando.
+    if (dBoss) {
+        if (++dBossT >= (u16)(20 * (IS_PAL_SYSTEM ? 50 : 60))) {
+            static u8 pick;
+            for (u8 k = 0; k < DOOR_N; k++) {
+                u16 i = (u16)((pick + k) % DOOR_N);
+                s16 sx = (s16)(doors[i].x - camX);
+                if (dSt[i] != DS_IDLE && dSt[i] != DS_DONE) continue;
+                if (sx < 0 || sx + DOOR_W > DP_SCREEN_W) continue;
+                doorStart(i, 1);
+                pick = (u8)(i + 1);
+                dBossT = 0;
+                break;
+            }
+            if (dBossT) dBossT = (u16)(20 * (IS_PAL_SYSTEM ? 50 : 60)) - 60;   // ninguna visible: reintenta en 1 s
+        }
+    }
+}
+
+// ===========================================================================
 void dojoPropsInit(void) {
     for (u16 i = 0; i < HOLE_N; i++) { hSt[i] = HS_DORMANT; hT[i] = 0; hSpr[i] = NULL; hLook[i] = 0; }
     hBubble = NULL;
@@ -351,6 +484,8 @@ void dojoPropsInit(void) {
         cnd[i].st = CS_STAND; cnd[i].t = 0; cnd[i].hitMask = 0;
     }
     for (u16 i = 0; i < BMB_N; i++) { bmb[i].s = NULL; bambooReset(i); }
+    for (u16 i = 0; i < DOOR_N; i++) { dSt[i] = DS_IDLE; dSpr[i] = NULL; }
+    dBoss = FALSE; dBossT = 0;
     dojoTigerInit();
 }
 
@@ -359,7 +494,9 @@ void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX) {
     holesUpdate(pls, nPl, camX, lead);
     dojoTigerUpdate(pls, nPl, camX);
     candlesUpdate(pls, nPl, camX);
-    bamboosUpdate(pls, nPl, camX);
+    doorsUpdate(camX, lead);
+    // (08/11) Las canas del piso estan DESACTIVADAS en todo el nivel (se van a repensar):
+    // bamboosUpdate(pls, nPl, camX);
 }
 
 void dojoPropsRelease(void) {
@@ -367,5 +504,6 @@ void dojoPropsRelease(void) {
     if (hBubble) { SPR_releaseSprite(hBubble); hBubble = NULL; }
     for (u16 i = 0; i < CND_N; i++) candleRelease(i);
     for (u16 i = 0; i < BMB_N; i++) bambooRelease(i);
+    for (u16 i = 0; i < DOOR_N; i++) doorRelease(i);
     dojoTigerRelease();
 }

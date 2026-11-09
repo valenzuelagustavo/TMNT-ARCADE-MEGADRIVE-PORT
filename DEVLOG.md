@@ -5575,3 +5575,10 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 
 - **Explosión:** la fila 11 de `robot_whip.png` recoloraba el cuerpo (ojo y rueda en magenta). Ahora son los 9 cuadros de la ROM (anim `0x5879E`, 2 ticks c/u) con el cuerpo azul y la explosión aparte (`tools/gen_rodney_wreck.py`; original en `res/sprites/orig/`). `ROBOT_DEAD` avanza los cuadros a mano.
 - **IA (robot.c, vale para nivel 1 y carretera):** salud 12, golpe normal 2 / especial 7, látigo preferido a ≤100 px; rush a 3 px/f hasta 180 frames, frena al pasarse 80 px de la tortuga (derrape 24 f = 0,125 px/f²); ráfaga de 3 rayos cada 4 frames. Sin portar todavía: sistema de lados (2 por tortuga) y la espera mientras la tortuga está caída.
+
+### 08/11/2026 — Dojo: puertas que se abren con soldiers
+
+- **Sprite:** `door_dojo.png` (4 cuadros de 42x80: cerrada → abriéndose → hueco negro) se pasa a la paleta del nivel en celdas de 48x80 (`tools/gen_dojo_door.py` → `door_dojo_md.png`, sprite `door_dojo` en `level_dojo.res`). El cuadro 0 calza exacto (diferencia 0) con las puertas pintadas, así que el sprite solo existe mientras se mueven.
+- **Puertas:** las 6 que se abren (2da y 4ta de cada grupo; x 375/457, 704/786, 2100/2182; y 31) en `dojo_props.c`. Al acercarse el líder se abre, salen 3 morados (de a uno, saltando desde el fondo del piso) y se cierra con los cuadros al revés. El flip se decide por puerta (`doors[].flip`); el pomo de las 6 coincide con el arte, así que ninguna va espejada.
+- **Jefe:** `dojoPropsBoss(TRUE)` al empezar la pelea: cada 20 s se abre una puerta que se vea entera y sale un soldier. Se apaga cuando el Shogun empieza a morir.
+- **Cañas del piso:** desactivadas en todo el nivel (el código sigue, comentada la llamada a `bamboosUpdate`).
