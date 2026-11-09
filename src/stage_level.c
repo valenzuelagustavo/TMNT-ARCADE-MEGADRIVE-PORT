@@ -356,6 +356,20 @@ static s16 shakeX(void) {
     return ((shakeT >> 1) & 1) ? STAGE_SHAKE_AMP : -STAGE_SHAKE_AMP;
 }
 
+// (09/11) Temblor del TALADRO, el mismo de la capsula del 1-2 (tablas shake_x del arcade,
+// ROM 030652): un paso cada 2 frames, ciclo de 8 con +-2 px que suma 0. Mientras esta
+// prendido manda sobre stageShake. stageShakeNow() da el corrimiento que va a usar el
+// scroll de ESTE frame (levelUpdate corre antes que applyScroll): los sprites pegados al
+// fondo (la capsula) se lo suman para temblar junto con el.
+static bool drillShakeOn;
+static u16  drillShakeT;
+static const s8 drillShakeTbl[8] = { 2, 0, 2, 0, 0, 0, 2, 0 };
+void stageDrillShake(bool on) { drillShakeOn = on; }
+s16 stageShakeNow(void) {
+    if (drillShakeOn) return (s16)(drillShakeTbl[(drillShakeT >> 1) & 7] - 1);
+    return shakeX();
+}
+
 void stageOverlayFrame(const u32* tiles) {
     if (cur && cur->ovW) VDP_loadTileData(tiles, ovVram, (u16)(cur->ovW * cur->ovH), DMA_QUEUE);
 }
@@ -628,7 +642,8 @@ static void applyScroll(s16 camX, TransferMethod tm) {
         farX = cur->autoScrollQ ? (s16)-(s16)((u16)camX / dv)     // (12/10) scroll u16
                                 : (s16)-(camX / (s16)dv);
     }
-    s16 sh = shakeX();
+    s16 sh = stageShakeNow();
+    if (drillShakeOn) drillShakeT++;
     if (shakeT) shakeT--;
     for (u16 r = 0; r < STAGE_ROWS; r++) {
         s16 rs = (r < STAGE_HUD_ROWS) ? 0 : sh;     // el HUD no tiembla
@@ -848,6 +863,30 @@ bool stageSpawnManhole(s16 holeX, s16 holeY, s8 dir) {
     return TRUE;
 }
 
+// (09/11) Para las entradas propias de un nivel (ventanas, el que tira dinamita): un
+// soldier libre con lugar en el tope de vivos y VRAM para la hoja de 'type'. El nivel lo
+// inicia (initEnemy*Spawn) y llama a stageClaimDone. NULL = ahora no (se reintenta).
+// (09/11) Vuelve a arrancar la musica del nivel (la capsula del taladro la corta).
+void stageResumeMusic(void) { if (cur && cur->music) playMusicVol(cur->music, cur->musicVol); }
+
+Enemy* stageClaimEnemy(u8 type) {
+    if (!cur || !stageEnemyList) return NULL;
+    if (stageAliveEnemies() >= stageMaxAliveV) return NULL;
+    u16 i;
+    for (i = 0; i < MAX_ENEMIES; i++)
+        if (stageEnemyList[i].state == ENEMY_STATE_INACTIVE) break;
+    if (i >= MAX_ENEMIES) return NULL;
+    if (!sprVramFits(enemySheetDef(type)->maxNumTile)) return NULL;
+    eStepZ[i] = 0; ljT[i] = 0;
+    return &stageEnemyList[i];
+}
+
+bool stageClaimDone(Enemy* e) {
+    if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
+    setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    return TRUE;
+}
+
 // (05/11) Igual, pero de un hueco del piso: sin tapa y en la lane del hueco.
 bool stageSpawnHole(s16 holeX, s16 holeY, s8 dir) {
     if (!cur || !stageEnemyList) return FALSE;
@@ -898,6 +937,7 @@ SceneId stageLevelRun(const StageLevel* L) {
                                         + bandTiles + topTiles + L->bgSlots
                                         + ovTiles + L->extraTiles)));
     shakeT = 0;
+    drillShakeOn = FALSE; drillShakeT = 0;
     stageCamY = 0;
     stageAOffX = 0; stageAOffY = 0;    // (21/10)
 

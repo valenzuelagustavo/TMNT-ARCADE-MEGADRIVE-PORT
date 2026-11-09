@@ -5603,3 +5603,14 @@ La fila 14 vacía de la entrada anterior rompió la hoja: **rescomp descarta las
 ### 08/11/2026 — Dojo: animación de paleta desactivada
 
 `DOJO_PAL_CYCLE 0` en `dojo_props.c` (el código queda para volver a probarla).
+
+### 09/11/2026 — The Factory (área 7 del arcade): spawns, cápsula, ventanas, láseres, Mousers y Granitor
+
+- **Oleadas de la ROM** (`level7_1.c`, `area_7.json`): cámara = x del registro − 352 − 25 (el fondo del port va ~25 px antes: ventanas 1064/1128/1184 → 1041/1105/1169, huecos 230/358 → 213/333, cápsula en la 1175 = capa B 0x4B000). Base 1 jugador (diff ≤ 3). Cambia mucho respecto del video: los "naranjas" eran los del **fusil** (kind 09), hay **hachas** (kind 07, acá el martillo), un **segundo hueco** de Mousers, **3 ventanas**, **2 dinamiteros**, **3 Roadkill Rodney** (x1568) y el **de espaldas** (kind 4B, cuchillo). No portados: los 3 tambores de aceite (kind 28).
+- **Huecos de Mousers** (kind 4F): los dos pintados en el fondo; se abren a < 0x100 en pantalla, 4 Mousers cada uno (`mouser_hole_counts`), el primero a los 16 frames y uno cada 60.
+- **Ventanas** (kind 15): el soldier salta pateando desde el alféizar (como el 2-1), suena `window_broken_sfx` y la ventana queda rota (`factory_window`, `tools/gen_factory_window.py`, PAL0). Helpers nuevos `stageClaimEnemy` / `stageClaimDone`.
+- **Dinamiteros** (kind 18): el tirador del 1-1/2-1 (`initEnemyTntSpawn` + `tntUpdate`) junto a la caja STOCKMAN y a los barriles.
+- **Cápsula**: la misma secuencia y sonido del 1-2 (se corta la música, `drill_sfx` relanzado, 192 f de temblor oculta, 222 f subiendo, 112 f de puerta con temblor hasta los 64 y `capsule_door_sfx`); temblor de las tablas del arcade (`stageDrillShake`, ±2 px cada 2 frames) con la cápsula pegada al fondo (`stageShakeNow`). Al abrirse vuelve la música del nivel.
+- **Láseres** (kind 39/3A, electric column): espera de 8 tiempos (192…96), baja en 12 f, 48 f titilando (un frame sí y otro no), se va en 6; electrocuta (`playerElectroHit`). Gráfico nuevo rosa/blanco del arcade en PAL3 (`tools/gen_factory_laser.py`; antes blanco provisorio en PAL1).
+- **Mousers** (kind 4E, cloaca y fábrica; no las ratas de la nave de Baxter): corren a 0,75 px/f apuntando cada 8 f un rato al azar (< 240 f) o hasta 62 px, se arriman de costado a 0,5 px/f, muerden a ≤ 48 px; si se acaba el rato se sientan 120 f; con la tortuga en el piso se alejan 32 f y esperan. Antes: 0,42 px/f derecho a la tortuga.
+- **Granitor** (kind 1E): jugadas por pesos de la ROM (caminar / seguir / quedarse / saltar, duraciones 24-128), caminata apuntada en 16 direcciones cada 16 f a ~0,94 px/f (antes 0,58), ráfaga solo al terminar una jugada con una tortuga adelante a ≤ 140 px y 11 de lane (32/48/64/80 f, una llama cada 4, corta pasados 32 si pegó), culatazo con la chance por frame de la ROM, salto a 4 px/f con 40 f entre salto y temblor y **sin** daño al caer, se le puede pegar también disparando o golpeando. Se mantiene el anti-trabado.

@@ -15,7 +15,8 @@
 // y respetan el tope caminable del nivel.
 //
 // Tanque de piedra con LANZALLAMAS. Celda 144x144, pies en la fila 130.
-// Pelea (05/10):
+// (09/11) La pelea ahora sigue al ARCADE (rock_soldier_site_*, ROM 01154E-011F94); ver granitor.c.
+// Pelea (05/10, la de antes):
 //   QUIETO (40)   alineado con la tortuga y cerca -> culatazo. Si no: 50%
 //                 camina, 50% SALTA.
 //   CAMINA        la persigue (lane exacta, hasta GRAN_MIN_DIST). Alineado y
@@ -159,6 +160,13 @@ typedef struct {
     s16           arenaLeft, arenaRight;
     s16           laneTop, laneBot;
     GranitorTopAtFn topAt;
+    // (09/11) IA del arcade (rock_soldier_site_*): duracion de la jugada, caminata apuntada en
+    // 16 direcciones, golpes dados (la chance del culatazo) y la rafaga.
+    u16           moveT;
+    s16           vx, vy;       // velocidad de la caminata (Q8 por frame, con signo)
+    u8            walkOn;       // "sigue caminando" (no vuelve a elegir tortuga)
+    u8            blows;
+    u16           fireT;        // frames de rafaga que quedan
 } Granitor;
 
 void granitorInit(Granitor* g);

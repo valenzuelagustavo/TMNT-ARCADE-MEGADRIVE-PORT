@@ -86,6 +86,9 @@ typedef struct {
     const SpriteDefinition* latchDef;  //   NULL: usa la pose del salto de siempre
     u8       boomFrame;
     u8       boomTick;
+    u8       arcade;       // (09/11) Mouser de la cloaca / fabrica: IA del arcade (ratArcadeMove)
+    u8       aiPh;         //   fase: RA_CHASE / RA_CREEP / RA_SIT / RA_BACK
+    u16      aiT;
 } BaxterRat;
 
 static BaxterRat rats[MAX_BAXTER_RATS];
@@ -115,6 +118,7 @@ void baxterRatInitAll(void) {
         rats[i].latchDef   = NULL;
         rats[i].victim     = NULL;
         rats[i].boomDef    = &rat_boom;
+        rats[i].arcade     = 0;
     }
 }
 
@@ -349,6 +353,8 @@ bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomD
         // puntos al azar y se quedaba caminando perdido). Las ratas de la nave
         // de Baxter siguen con RAT_CHASERS.
         r->chaser = 1;
+        r->arcade = 1;                     // (09/11)
+        r->aiPh = 0; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF;   // RA_CHASE
         // (16/10) Primero sale del hueco caminando (fila 8, 3 poses a mano) y
         // recien despues cae en la pose del salto (ver RAT_FALL).
         ratSetAnim(r, RAT_ANIM_EMERGE, FALSE);
@@ -371,6 +377,82 @@ static void ratStartJump(BaxterRat* r, s8 dir) {
     r->anim  = 0xFF;
     ratSetAnim(r, RAT_ANIM_JUMP, FALSE);
     if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
+}
+
+// ---------------------------------------------------------------------------
+// (09/11) IA DEL MOUSER DEL ARCADE (kind 4E, enemy_mouser_*): corre hacia su tortuga a 0xC0
+// (0,75 px/f) apuntando cada 8 frames, un rato al azar (< 240 frames) o hasta quedar a 0x3E;
+// ahi se arrima de costado a 0x80 (0,5 px/f) hasta 0x20 al lado y muerde (salta) a 0x30 o
+// menos; si se le acaba el rato se sienta 120 frames y vuelve a correr. Con la tortuga en el
+// piso se aleja 32 frames y se queda sentada esperando. Las ratas de la nave de Baxter siguen
+// con lo suyo (no son Mousers).
+// ---------------------------------------------------------------------------
+enum { RA_CHASE = 0, RA_CREEP, RA_SIT, RA_BACK };
+#define RA_CHASE_Q    192
+#define RA_CREEP_Q    128
+#define RA_CLOSE_DX    62
+#define RA_SIDE_DX     32
+#define RA_BITE_DX     48
+#define RA_SIT_T      120
+#define RA_BACK_T      32
+
+static void ratSit(BaxterRat* r, u16 t) {
+    r->aiPh = RA_SIT; r->aiT = t;
+    ratSetAnim(r, RAT_ANIM_SIDE_A, FALSE);
+    if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
+    r->anim = 0xFF;
+}
+
+static void ratMoveTo(BaxterRat* r, s16 gx, s16 gy, u16 q) {
+    s16 sx = bxStep(&r->accX, q);
+    s16 sy = bxStep(&r->accY, q);
+    if (gx > r->x)      { r->x += (gx - r->x < sx) ? gx - r->x : sx; }
+    else if (gx < r->x) { r->x -= (r->x - gx < sx) ? r->x - gx : sx; }
+    if (gy > r->y)      r->y += (gy - r->y < sy) ? gy - r->y : sy;
+    else if (gy < r->y) r->y -= (r->y - gy < sy) ? r->y - gy : sy;
+    if (gy < r->y - 8 && xabs(gx - r->x) < 8) ratSetAnim(r, RAT_ANIM_WALK_UP, TRUE);
+    else                                      ratSetWalk2(r, RAT_ANIM_SIDE_A);
+    ratWalk2Step(r);
+}
+
+static void ratArcadeMove(BaxterRat* r, Player* tgt) {
+    s16 px = (s16)(getPlayerWorldX(tgt) + PLAYER_SPRITE_W / 2), py = getPlayerY(tgt);
+    s16 dX = (s16)(px - r->x), dY = (s16)(py - r->y);
+    s8  side = (r->x >= px) ? 1 : -1;            // de que lado de la tortuga esta
+    bool down = !playerCanBeHit(tgt) && !playerIsGrabbed(tgt);
+    // Muerde: en su lane y a 0x30 o menos.
+    if (!down && r->aiPh != RA_SIT && xabs(dY) <= RAT_ATK_DY + 1 && xabs(dX) <= RA_BITE_DX &&
+        !playerIsGrabbed(tgt)) {
+        ratStartJump(r, (dX >= 0) ? 1 : -1);
+        return;
+    }
+    if (down && r->aiPh != RA_BACK && r->aiPh != RA_SIT) { r->aiPh = RA_BACK; r->aiT = RA_BACK_T; }
+    switch (r->aiPh) {
+    case RA_CHASE:
+        // Apunta cada 8 frames (goX/goY) y va derecho a 0,75 px/f.
+        if ((r->aiT & 7) == 0 || r->goX == 0x7FFF) { r->goX = px; r->goY = py; }
+        r->dir = (dX >= 0) ? 1 : -1;
+        ratMoveTo(r, r->goX, r->goY, RA_CHASE_Q);
+        if (xabs(dX) < RA_CLOSE_DX) { r->aiPh = RA_CREEP; break; }
+        if (r->aiT) r->aiT--; else ratSit(r, RA_SIT_T);
+        break;
+    case RA_CREEP:
+        r->dir = (dX >= 0) ? 1 : -1;
+        ratMoveTo(r, (s16)(px + side * RA_SIDE_DX), py, RA_CREEP_Q);
+        if (xabs(dX) > RA_CLOSE_DX + 40) { r->aiPh = RA_CHASE; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF; }
+        break;
+    case RA_BACK:
+        r->dir = (s8)side;                           // se aleja de la tortuga
+        ratMoveTo(r, (s16)(r->x + side * 8), r->y, RA_CHASE_Q);
+        if (r->aiT) r->aiT--; else ratSit(r, 1);
+        break;
+    default:                                         // RA_SIT
+        r->dir = (dX >= 0) ? 1 : -1;
+        if (down) break;                             // espera a que se levante
+        if (r->aiT) r->aiT--;
+        else { r->aiPh = RA_CHASE; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF; }
+        break;
+    }
 }
 
 void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
@@ -398,6 +480,7 @@ void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
         case RAT_WALK:
         case RAT_PAUSE: {
             Player* tgt = nearestPlayer(pls, nPl, r->x);
+            if (r->arcade) { r->state = RAT_WALK; ratArcadeMove(r, tgt); break; }   // (09/11)
             s16 dX = (s16)(getPlayerWorldX(tgt) + PLAYER_SPRITE_W / 2 - r->x);
             s16 dY = (s16)(getPlayerY(tgt) - r->y);
             // Ataque: alineada con la tortuga y cerca -> salto con mordida.
@@ -471,7 +554,11 @@ void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
                 }
                 if (r->state == RAT_LATCH) break;
             }
-            if (t >= RAT_JUMP_T) ratToWalk(r);
+            if (t >= RAT_JUMP_T) {
+                // (09/11) El Mouser del arcade, si erra, aterriza y espera 16 frames.
+                if (r->arcade) { r->state = RAT_WALK; r->z = 0; ratSit(r, 16); }
+                else ratToWalk(r);
+            }
             break;
         }
 

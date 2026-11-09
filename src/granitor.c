@@ -61,6 +61,9 @@ static void flameInitAll(void) {
     }
 }
 
+// (09/11) Alguna llama le pego a una tortuga en esta rafaga (rock_soldier.shot_hit).
+static bool granShotHit;
+
 static void flameFire(s16 x, s16 lane, s8 dir) {
     for (u16 i = 0; i < MAX_GRANITOR_FLAMES; i++) {
         if (flames[i].active) continue;
@@ -104,6 +107,7 @@ void granitorFlameUpdate(Player** pls, u8 nPl, s16 camX) {
             s16 dy = (s16)(getPlayerY(pls[k]) - flames[i].lane);
             if (dy < -GRAN_FLAME_DY_UP || dy > GRAN_FLAME_DY_DOWN) continue;
             flames[i].hitMask |= bit;
+            granShotHit = TRUE;                // (09/11) la rafaga termina antes (ver GRAN_FIRE)
             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
             playerBurnHit(pls[k], flames[i].x, GRAN_FLAME_DMG);   // (18/10) queda quemada (ANIM_BURN)
         }
@@ -301,6 +305,7 @@ void granitorSpawn(Granitor* g, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 
     g->streak = 0;
     g->streakT = 0;
     g->closeCd = 0;
+    g->blows = 0; g->vx = g->vy = 0; g->moveT = 0; g->walkOn = 0; g->fireT = 0;   // (09/11)
     g->dir = -1;
     g->anim = 0xFF;
     g->flash = 0;
@@ -323,8 +328,10 @@ bool granitorIsGone(const Granitor* g)  { return g->state == GRAN_GONE; }
 bool granitorIsDying(const Granitor* g) { return g->state == GRAN_DEATH || g->state == GRAN_GONE; }
 
 bool granitorCanBeHit(const Granitor* g) {
-    // Solo quieto o caminando.
-    return (g->state == GRAN_IDLE || g->state == GRAN_WALK) && g->sprite;
+    // (09/11) Como en el arcade: siempre, salvo entrando, en el salto (y el temblor del
+    // aterrizaje) y muriendo. Antes: solo quieto o caminando.
+    return (g->state == GRAN_IDLE || g->state == GRAN_WALK || g->state == GRAN_FIRE ||
+            g->state == GRAN_PUNCH || g->state == GRAN_HURT) && g->sprite;
 }
 
 static void granSetAnim(Granitor* g, u8 a, bool loop) {
@@ -378,22 +385,7 @@ static void granStartPunch(Granitor* g, s8 dir) {
     granManual(g, GRAN_ANIM_PUNCH, 0);
 }
 
-// (18/10) La tortuga en juego pegada a el (a culatazo, lane +-GRAN_CLOSE_DY);
-// devuelve hacia donde esta (0 = ninguna). Con espera entre uno y otro: si no,
-// pegado a una tortuga daba culatazos sin parar y no se lo podia golpear.
-static s8 granCloseDir(Granitor* g, Player** pls, u8 nPl) {
-    if (g->closeCd) return 0;
-    s16 x = (s16)(g->xq >> 2), y = (s16)(g->yq >> 2);
-    for (u8 k = 0; k < nPl; k++) {
-        if (isPlayerGameOver(pls[k]) || !playerCanBeHit(pls[k])) continue;
-        s16 dx = (s16)(getPlayerHurtCX(pls[k]) - x);
-        s16 dy = (s16)(getPlayerY(pls[k]) - y);
-        if (gabs(dx) > GRAN_NEAR_DX || gabs(dy) > GRAN_CLOSE_DY) continue;
-        g->closeCd = GRAN_CLOSE_CD;
-        return (dx >= 0) ? 1 : -1;
-    }
-    return 0;
-}
+// (09/11) granCloseDir (el culatazo de cercania con espera fija) lo reemplaza granTryBlow.
 
 bool granitorPlayerHits(Granitor* g, Player** pls, u8 nPl, s8* killer) {
     if (!granitorCanBeHit(g) || g->invuln) return FALSE;
@@ -444,11 +436,139 @@ static void granitorRender(Granitor* g) {
     SPR_setVisibility(g->sprite, (g->flash & 1) ? HIDDEN : VISIBLE);
 }
 
-// Al terminar un golpe, la recarga o el golpeado.
-static void granAfterAction(Granitor* g, bool aligned) {
-    if (aligned) granToWalk(g);
-    else if (random() & 1) granToWalk(g);
-    else granToIdle(g);
+// ---------------------------------------------------------------------------
+// (09/11) IA DEL ARCADE (rock_soldier_site_*, ROM 01154E-011F94). Tablas leidas de la ROM:
+//   proxima jugada: un 0-15 contra los pesos de la fila de la jugada anterior (011C42), de
+//     "saltar" hacia "caminar": caminar / seguir caminando / quedarse / saltar.
+//   duracion: 24 32 40 48 56 64 96 128 (011DF2): caminar al azar entre las 8, quedarse entre
+//     las 4 primeras; el salto, 40 (sube a 4 px/f, cae 0,5 px/f2, el resto tiembla el piso).
+//   caminata: apunta a su tortuga cada 16 frames en 16 direcciones (011EB2: 0x200) y se mueve
+//     un frame si y otro no = 1 px/f (aca x 0,94, el fondo del port).
+//   fin de cada jugada: con una tortuga ADELANTE a 0x8C o menos y a 0x0B de lane, RAFAGA de
+//     32/48/64/80 frames (011DEE), un tiro cada 4; pasados 32 corta si alguno pego. (El del
+//     arcade tira con un arma; aca el arte es un lanzallamas: los tiros son las llamas.)
+//   culatazo: tortuga a 0x3C en X y 0x0C de lane, cada frame con chance /64 de 01175A por
+//     tortugas en juego, golpes ya dados y si esta adelante o atras.
+// ---------------------------------------------------------------------------
+static const u8 granChances[7][4] = {
+    { 10, 0, 6, 0 }, { 4, 10, 4, 0 }, { 6, 6, 4, 0 }, { 8, 0, 3, 5 },
+    { 10, 0, 6, 0 }, { 12, 0, 4, 0 }, { 10, 0, 6, 0 },
+};
+static const u8 granMoveTimes[8] = { 24, 32, 40, 48, 56, 64, 96, 128 };
+static const u8 granBursts[4]    = { 32, 48, 64, 80 };
+static const u8 granReach[40] = {
+    32, 16, 32, 16, 32, 16, 32, 16, 36, 16, 24, 12,  8,  8,  8,  8, 48, 24, 40, 20,
+    24, 16,  8,  8, 52, 28, 48, 20, 40, 16, 32, 12, 56, 32, 52, 24, 48, 24, 40, 16,
+};
+// 16 direcciones (0 = derecha, sentido de la lane que crece), Q8 por frame: 0x200 cada 2
+// frames x 0,94 = 240.
+static const s16 granDirX[16] = { 240, 222, 170,  92,   0,  -92, -170, -222, -240, -222, -170,  -92,    0,   92,  170,  222 };
+static const s16 granDirY[16] = {   0,  92, 170, 222, 240,  222,  170,   92,    0,  -92, -170, -222, -240, -222, -170,  -92 };
+#define GRAN_AHEAD_DX     140          // 0x8C
+#define GRAN_AHEAD_DY      11          // 0x0B
+#define GRAN_CLOSE_DX      60          // 0x3C
+#define GRAN_FIRE_MIN      32
+#define GRAN_FIRE_EVERY     4
+#define GRAN_JUMP_T        40          // 0x28: salto + temblor
+#define GRAN_JUMP_V      1024          // 4 px/f (Q8)
+#define GRAN_JUMP_G       128          // 0,5 px/f2
+#define GRAN_ENTER_SHAKE   40
+
+static s16 gStepS(u8* acc, s16 v) {
+    if (v >= 0) return gStep(acc, (u16)v);
+    return (s16)-gStep(acc, (u16)-v);
+}
+
+static void granAim(Granitor* g, s16 dX, s16 dY) {
+    s32 best = -0x7FFFFFFF; u8 bi = 0;
+    for (u8 i = 0; i < 16; i++) {
+        s32 d = (s32)dX * granDirX[i] + (s32)dY * granDirY[i];
+        if (d > best) { best = d; bi = i; }
+    }
+    g->vx = granDirX[bi]; g->vy = granDirY[bi];
+}
+
+static void granStartJump(Granitor* g) {
+    granEnter(g, GRAN_JUMP);
+    g->moveT = GRAN_JUMP_T;
+    g->vz = GRAN_JUMP_V;
+    g->zq = 0;
+    g->landed = 0;
+    granManual(g, GRAN_ANIM_IDLE2, 0);
+}
+
+// La proxima jugada segun la anterior (fila de granChances).
+static void granNextMove(Granitor* g, u8 row, s16 dX, s16 dY) {
+    u8 roll = (u8)(random() & 15);
+    s8 c = 3;
+    for (;;) {
+        u8 ch = granChances[row][(u8)c];
+        if (roll < ch) break;
+        roll = (u8)(roll - ch);
+        if (--c < 0) { c = 2; break; }
+    }
+    switch (c) {
+    case 0:                                        // camina hacia su tortuga
+        granToWalk(g); g->walkOn = 0;
+        granAim(g, dX, dY);
+        g->moveT = granMoveTimes[random() & 7];
+        break;
+    case 1:                                        // sigue caminando
+        granToWalk(g); g->walkOn = 1;
+        if (!g->vx && !g->vy) granAim(g, dX, dY);
+        g->moveT = granMoveTimes[random() & 7];
+        break;
+    case 3:
+        granStartJump(g);
+        break;
+    default:                                       // se queda
+        granToIdle(g);
+        g->moveT = granMoveTimes[random() & 3];
+        break;
+    }
+}
+
+// Termino una jugada (1 caminar, 2 seguir, 3 quedarse, 4 saltar): rafaga si hay una
+// tortuga adelante a tiro, si no la proxima.
+static void granMoveDone(Granitor* g, Player** pls, u8 nPl, u8 last, s16 dX, s16 dY) {
+    s16 x = (s16)(g->xq >> 2), y = (s16)(g->yq >> 2);
+    for (u8 k = 0; k < nPl; k++) {
+        if (isPlayerGameOver(pls[k]) || !playerCanBeHit(pls[k])) continue;
+        s16 fx = (s16)((getPlayerHurtCX(pls[k]) - x) * g->dir);
+        s16 fy = (s16)(getPlayerY(pls[k]) - y);
+        if (fx < 0 || fx > GRAN_AHEAD_DX || gabs(fy) > GRAN_AHEAD_DY) continue;
+        granEnter(g, GRAN_FIRE);
+        granManual(g, GRAN_ANIM_FIRE, 0);
+        g->fireT = granBursts[random() & 3];
+        granShotHit = FALSE;
+        return;
+    }
+    granNextMove(g, last, dX, dY);
+}
+
+// Culatazo con chance (arcade) a la tortuga pegada: 0x3C en X, 0x0C de lane.
+static bool granTryBlow(Granitor* g, Player** pls, u8 nPl) {
+    if (g->closeCd) return FALSE;
+    s16 x = (s16)(g->xq >> 2), y = (s16)(g->yq >> 2);
+    u8 tip = 0;
+    for (u8 k = 0; k < nPl; k++) if (!isPlayerGameOver(pls[k])) tip++;
+    if (tip < 1) tip = 1;
+    if (tip > 4) tip = 4;
+    for (u8 k = 0; k < nPl; k++) {
+        if (isPlayerGameOver(pls[k]) || !playerCanBeHit(pls[k])) continue;
+        s16 dx = (s16)(getPlayerHurtCX(pls[k]) - x);
+        s16 dy = (s16)(getPlayerY(pls[k]) - y);
+        if (gabs(dx) > GRAN_CLOSE_DX || gabs(dy) > GRAN_CLOSE_DY) continue;
+        u8 behind = (((dx >= 0) ? 1 : -1) != g->dir) ? 1 : 0;
+        u8 idx = (u8)(tip * 4 + g->blows * 2 + behind);
+        if (idx >= sizeof(granReach)) idx = sizeof(granReach) - 1;
+        if ((u8)(random() & 63) >= granReach[idx]) return FALSE;
+        if (++g->blows >= 4) g->blows = 3;
+        g->closeCd = GRAN_CLOSE_CD;
+        granStartPunch(g, (dx >= 0) ? 1 : -1);
+        return TRUE;
+    }
+    return FALSE;
 }
 
 void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
@@ -462,9 +582,6 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
     s16 py = getPlayerY(tgt);
     s16 dX = (s16)(px - x);
     s16 dY = (s16)(py - y);
-    bool alignY = (gabs(dY) <= GRAN_ALIGN_DY);
-    bool alNear = alignY && gabs(dX) <= GRAN_NEAR_DX;
-    bool alFar  = alignY && gabs(dX) >  GRAN_FAR_DX;
     bool gameOn = !isPlayerGameOver(tgt);
 
     g->timer++;
@@ -492,64 +609,44 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
                 granManual(g, GRAN_ANIM_IDLE1, 0);
             }
             g->z = (s16)(g->zq >> 8);
-        } else if (g->timer >= GRAN_LAND_T) {
-            granToIdle(g);
+        } else if (g->timer >= GRAN_ENTER_SHAKE) {
+            granNextMove(g, 0, dX, dY);            // (09/11) la primera jugada
+        } else {
+            stageShake(2);                         // (09/11) tiembla los 40 frames del aterrizaje
         }
         break;
 
-    case GRAN_IDLE:
+    // (09/11) De aca en adelante, la IA del arcade (ver granNextMove / granMoveDone).
+    case GRAN_IDLE:                                // se queda
         granSetAnim(g, GRAN_ANIM_IDLE1, TRUE);
         g->dir = (dX >= 0) ? 1 : -1;
         if (!gameOn) break;
-        {
-            // (18/10) Una tortuga pegada (aunque no este en su lane exacta)
-            // se come el culatazo apenas pasa la mitad de la espera.
-            s8 cd = granCloseDir(g, pls, nPl);
-            if (cd && g->timer >= GRAN_IDLE_T / 2) { granStartPunch(g, cd); break; }
-        }
-        if (g->timer < GRAN_IDLE_T) break;
-        if (alNear) {
-            granEnter(g, GRAN_PUNCH);
-            granManual(g, GRAN_ANIM_PUNCH, 0);
-        } else if (random() & 1) {
-            granToWalk(g);
-        } else {
-            granEnter(g, GRAN_JUMP);       // salta y hace temblar el piso
-            g->vz = GRAN_JUMP_VQ;
-            g->zq = 0;
-            g->landed = 0;
-            granManual(g, GRAN_ANIM_IDLE2, 0);
-        }
+        if (granTryBlow(g, pls, nPl)) break;
+        if (g->moveT) g->moveT--;
+        else granMoveDone(g, pls, nPl, 3, dX, dY);
         break;
 
     case GRAN_WALK: {
-        s8 cdw;
         granSetAnim(g, GRAN_ANIM_WALK, TRUE);
-        g->dir = (dX >= 0) ? 1 : -1;
-        s16 sx = gStep(&g->accX, GRAN_WALK_Q);
-        s16 sy = gStep(&g->accY, GRAN_WALK_Q);
-        if (gabs(dX) > GRAN_MIN_DIST) g->xq += (dX >= 0) ? sx * 4 : -sx * 4;
-        g->yq = (s16)(gToward(y, py, sy) * 4);
         if (!gameOn) break;
-        if (alNear) {
-            granEnter(g, GRAN_PUNCH);
-            granManual(g, GRAN_ANIM_PUNCH, 0);
-        } else if ((cdw = granCloseDir(g, pls, nPl)) != 0) {  // (18/10)
-            granStartPunch(g, cdw);
-        } else if (alFar && (random() % 3) != 0) {
-            granEnter(g, GRAN_FIRE);
-            granManual(g, GRAN_ANIM_FIRE, 0);
-        } else if (g->timer > GRAN_WALK_MAX) {
-            granToIdle(g);
-        }
+        if (granTryBlow(g, pls, nPl)) break;
+        if ((g->timer & 15) == 0) granAim(g, dX, dY);      // apunta cada 16 frames
+        if (g->vx) g->dir = (g->vx > 0) ? 1 : -1;
+        s16 sx = gStepS(&g->accX, g->vx);
+        s16 sy = gStepS(&g->accY, g->vy);
+        if (gabs(dX) > GRAN_MIN_DIST || ((sx > 0) != (dX > 0))) g->xq += sx * 4;
+        g->yq += sy * 4;
+        if (g->moveT) g->moveT--;
+        else granMoveDone(g, pls, nPl, g->walkOn ? 2 : 1, dX, dY);
         break;
     }
 
     case GRAN_FIRE:
-        // Chorro de llamas: una cada GRAN_FLAME_EVERY frames desde el arma.
-        if ((g->timer % GRAN_FLAME_EVERY) == 1)
+        // Rafaga: un tiro (llama) cada 4 frames; pasados los 32 corta si alguno pego.
+        if ((g->timer % GRAN_FIRE_EVERY) == 1)
             flameFire((s16)(x + g->dir * GRAN_FLAME_DX), y, g->dir);
-        if (g->timer >= GRAN_FIRE_T) granAfterAction(g, alignY);
+        if (g->timer >= g->fireT || (g->timer >= GRAN_FIRE_MIN && granShotHit))
+            granNextMove(g, 5, dX, dY);
         break;
 
     case GRAN_PUNCH: {
@@ -569,39 +666,34 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
                 playerHitBarsKnockdown(pls[k], x, GRAN_PUNCH_DMG);
             }
         }
-        if (g->timer >= GRAN_PUNCH_T) granAfterAction(g, alignY);
+        if (g->timer >= GRAN_PUNCH_T) granNextMove(g, 5, dX, dY);
         break;
     }
 
     case GRAN_JUMP:
-        // Salto en el lugar; al caer tiembla el piso: le saca una barra a
-        // toda tortuga que este parada. Medio segundo despues, quieto.
+        // (09/11) Salto en el lugar (arcade): sube a 4 px/f, cae 0,5 px/f2; al caer suena y
+        // tiembla el piso lo que queda de los 40 frames. No le saca vida a nadie (antes si:
+        // una barra a toda tortuga parada). No se le puede pegar hasta que termina.
+        if (g->moveT) g->moveT--;
         if (!g->landed) {
             g->zq += g->vz;
-            g->vz -= GRAN_GRAV_Q;
+            g->vz -= GRAN_JUMP_G;
             if (g->zq <= 0) {
                 g->zq = 0;
                 g->landed = 1;
-                g->timer = 0;
-                stageShake(GRAN_SHAKE_LAND);       // (18/10)
                 sfxBoom(15);
-                for (u8 k = 0; k < nPl; k++) {
-                    if (!playerCanBeHit(pls[k])) continue;      // saltando no le llega
-                    playerHitBars(pls[k], x, GRAN_QUAKE_DMG);
-                }
                 granManual(g, GRAN_ANIM_IDLE1, 0);
             }
             g->z = (s16)(g->zq >> 8);
-        } else if (g->timer >= GRAN_LAND_T) {
-            granToIdle(g);
+        } else {
+            stageShake(2);
+            if (!g->moveT) granMoveDone(g, pls, nPl, 4, dX, dY);
         }
         break;
 
     case GRAN_HURT:
         if (g->timer >= GRAN_HURT_TICKS) {
-            s8 cd = granCloseDir(g, pls, nPl);       // (18/10) pegado: culatazo
-            if (cd) granStartPunch(g, cd);
-            else    granAfterAction(g, alignY);
+            if (!granTryBlow(g, pls, nPl)) granNextMove(g, 5, dX, dY);
         }
         break;
 

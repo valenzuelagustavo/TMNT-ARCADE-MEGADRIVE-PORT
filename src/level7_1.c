@@ -29,58 +29,88 @@
 #include "baxter.h"            // (18/10) baxterRat*: los Mousers sueltos
 #include "factory_fx.h"        // (18/10) lasers, capsula y abejas
 #include "techno_hazards.h"    // (18/10) las columnas con laser del final
+#include "robot.h"             // (09/11) Roadkill Rodney (kind 53 del arcade)
+#include "level1.h"            // (09/11) robot_whip
+#include "sfx_mix.h"           // (09/11) sfxBoom (la dinamita)
+#include "difficulty.h"        // (09/11) diffWaveExtra (Mousers por hueco)
 
 #define SCREEN_W            320
 #define LVL71_W            2024
 #define FOOT_DX  (PLAYER_SPRITE_W / 2)   // de x (borde del frame) al eje de los pies
 
-// (18/10) OLEADAS segun el video del arcade (seg_04 3:48 - seg_05 2:36). La
-// camara del arcade se midio cuadro a cuadro (se frena en 0, 57, 185, 263,
-// 386, 534, 593, 985, 1208, 1247, 1363, 1536 y 1806) y se paso al fondo del
-// port (x 0,94: el ancho del arcade es 288). Lo que sale en cada parada:
-//   0     3 morados                    57   morados + Mousers
-//   185   naranja + 3 Mousers          263  2 naranjas y un morado
-//   386   lanzas y morados (empiezan los lasers de la pared, NFP-1)
-//   534   morados, lanza, naranja      593  2 naranjas, lanza, morado
-//   985   2 amarillos (boomerang) + 2 morados
-//   1208  5 morados                    1247 la CAPSULA del taladro: 4 abejas
-//   1363  3 amarillos + 4 blancos del monociclo (aca: los del cuchillo)
-//   1536  2 columnas con laser (techno_hazards) (la pizza: ver las 2 cajas de la pelea, PZ71_*)
-//   1806  Granitor cae del techo
+// (09/11) OLEADAS DE LA ROM DEL ARCADE (area 7: res/images/rip_arcade/spawns/area_7.json,
+// tools/rip_arcade_spawns.py), dificultad base = la de 1 jugador (diff <= 3; los extras los suma
+// diffWaveExtra). Camara = x del registro - 352 - 25: el fondo del port va ~25 px antes que el del
+// arcade (ventanas 1064/1128/1184 -> 1041/1105/1169, huecos de los Mousers 230/358 -> 213/333,
+// la capsula a la camara 1175 = la 1200 de la capa B). lockX = esa camara, trigX = lockX + 180.
+// Lado +1 = entra por la derecha (bit 6 de flags sin poner). Kinds: 00 morado, 05 lanza,
+// 07 hacha (aca el martillo), 09 fusil, 0B boomerang (amarillo), 03/4B cuchillo, 15 ventana,
+// 18 dinamita, 4F hueco de Mousers, 53 Roadkill Rodney, 39 los lasers (factory_fx), 2B las
+// columnas con canon (techno_hazards), 28 tambores de aceite (no portados), 26 pizza, 1E Granitor.
+//   (antes: las paradas de camara medidas en el video, x 0,94, con naranjas donde la ROM tiene
+//   los del fusil y sin las ventanas, los dinamiteros, el segundo hueco ni los Rodney)
 #define P ENEMY_TYPE_FOOT_SOLDIER
-#define O ENEMY_TYPE_FOOT_SOLDIER_ORANGE
 #define S ENEMY_TYPE_FOOT_SOLDIER_SPEAR
+#define H ENEMY_TYPE_FOOT_SOLDIER_HAMMER
+#define G ENEMY_TYPE_FOOT_SOLDIER_GUN
 #define Y ENEMY_TYPE_FOOT_SOLDIER_YELLOW
 #define K ENEMY_TYPE_FOOT_SOLDIER_KNIFE
 #define M SP_MOUSER
 #define C SP_CAPSULE
-#define SP_MOUSER   (STAGE_SPECIAL | 1)     // (03/11) side = cuantos salen del hueco del piso
-#define SP_CAPSULE  (STAGE_SPECIAL | 2)     // la capsula en x[] con 4 abejas
+#define W SP_WINDOW
+#define T SP_TNT
+#define R SP_RODNEY
+#define SP_MOUSER   (STAGE_SPECIAL | 1)     // x[] = hueco (0 / 1)
+#define SP_CAPSULE  (STAGE_SPECIAL | 2)     // la capsula en x[] con sus abejas
+#define SP_WINDOW   (STAGE_SPECIAL | 3)     // (09/11) x[] = ventana (0..2): salta rompiendola
+#define SP_TNT      (STAGE_SPECIAL | 4)     // (09/11) x[] = dinamitero (0 / 1)
+#define SP_RODNEY   (STAGE_SPECIAL | 5)     // (09/11) el robot del latigo
 #define CAP_X       1340
 #define CAP_BASE_Y   100
 #define CAP_BEES       8            // (18/10) 8 a la vez
 static const StageWave waves71[] = {
-    {  140,    0, 3, { P, P, P },             { +1, -1, +1 },                 { 0 } },
-    // (03/11) Los Mousers salen SOLO del hueco del piso (hole71*): 5 en total,
-    // todos en esta oleada (antes 3 + 3 entrando por los bordes).
-    {  240,   54, 3, { P, P, M },             { +1, -1, 5 },                  { 0 } },
-    {  360,  175, 1, { O },                   { +1 },                         { 0 } },
-    {  430,  247, 3, { O, O, P },             { +1, -1, +1 },                 { 0 } },
-    {  545,  363, 6, { S, P, S, P, S, P },    { +1, -1, +1, +1, -1, +1 },     { 0 } },
-    {  685,  502, 4, { P, S, O, P },          { +1, +1, -1, +1 },             { 0 } },
-    {  745,  560, 4, { O, O, S, P },          { +1, -1, +1, +1 },             { 0 } },
-    { 1105,  926, 4, { Y, P, Y, P },          { +1, -1, +1, -1 },             { 0 } },
-    { 1315, 1135, 5, { P, P, P, P, P },       { +1, -1, +1, -1, +1 },         { 0 } },
+    // x360-362 morados, x230 el primer hueco de Mousers, x170 el de la dinamita (detras de la caja)
+    {  140,    0, 5, { P, P, P, M, T },       { +1, -1, +1, 0, 0 },           { 0, 0, 0, 0, 0 } },
+    // x358 el segundo hueco (rompe la pared al quedar a menos de 0x100 en pantalla)
+    {  280,  100, 1, { M },                   { 0 },                          { 1 } },
+    // x512-513 hachas; x553-554 lanzas por la izquierda
+    {  315,  135, 2, { H, H },                { +1, +1 },                     { 0 } },
+    {  356,  176, 2, { S, S },                { -1, -1 },                     { 0 } },
+    // x608-610 y x704-706: lanzas (entre medio, los lasers: kind 39 x598/694/790)
+    {  411,  231, 3, { S, S, S },             { +1, +1, +1 },                 { 0 } },
+    {  507,  327, 3, { S, S, S },             { +1, +1, +1 },                 { 0 } },
+    // x832-834 los del fusil
+    {  635,  455, 3, { G, G, G },             { +1, +1, +1 },                 { 0 } },
+    // x928-929 boomerang
+    {  731,  551, 2, { Y, Y },                { +1, +1 },                     { 0 } },
+    // x1096 boomerang
+    {  899,  719, 1, { Y },                   { +1 },                         { 0 } },
+    // x1064 / x1128 / x1184: los de las VENTANAS (la camara se clava donde se ve cada una)
+    // con los boomerang x1160 y x1200, el hacha x1201 y el segundo dinamitero (x1244, barriles)
+    {  971,  791, 2, { W, Y },                { 0, +1 },                      { 0, 0 } },
+    { 1035,  855, 1, { W },                   { 0 },                          { 1 } },
+    { 1099,  919, 4, { W, Y, H, T },          { 0, +1, +1, 0 },               { 2, 0, 0, 1 } },
+    // x1544-1546 morados por la izquierda; la CAPSULA (capa B 0x4B000)
+    { 1330, 1150, 3, { P, P, P },             { -1, -1, -1 },                 { 0 } },
     { 1355, 1172, 1, { C },                   { 0 },                          { CAP_X } },
-    { 1465, 1281, 7, { Y, K, Y, K, Y, K, K }, { +1, +1, -1, +1, -1, +1, -1 }, { 0 } },
+    // x1568-1570 tres Roadkill Rodney
+    { 1371, 1191, 3, { R, R, R },             { 0, 0, 0 },                    { 0 } },
+    // x1616-1618 y x1636 boomerang por la izquierda
+    { 1419, 1239, 4, { Y, Y, Y, Y },          { -1, -1, -1, -1 },             { 0 } },
+    // x1660 el que espera de espaldas (kind 4B: es uno del cuchillo)
+    { 1463, 1283, 1, { K },                   { +1 },                         { 0 } },
 };
 #undef P
-#undef O
 #undef S
+#undef H
+#undef G
 #undef Y
 #undef K
 #undef M
 #undef C
+#undef W
+#undef T
+#undef R
 
 // (18/10) Las 2 columnas con laser del final (arcade: camara 1498-1600), las
 // de techno_hazards.c. A x 1540/1580 quedan fuera de pantalla con la camara
@@ -106,71 +136,241 @@ static s16 walkTopLow71(s16 fx) {
     return stageWalkTopAt(fx);
 }
 
-// (03/11) HUECO DE LOS MOUSERS. Captura del arcade: un hueco negro (19x11) en el
-// piso, al fondo, a la izquierda de la caja (centro x 213, y 81 del fondo; la
-// camara de la captura se midio contra el fondo, +-5 px). Se abre cuando
-// arranca la oleada (3 poses) y suelta HL71_N Mousers de a uno, una sola vez;
-// no entra ninguno por otro lado. Caen desde la boca a una lane del piso.
-#define HL71_X        213
+// (03/11) HUECOS DE LOS MOUSERS (kind 4F del arcade). (09/11) Son DOS, los dos que estan
+// pintados en el fondo (x 213 y 333, y 81; el arcade los tiene en x 230 y 358). Cada uno se
+// abre cuando queda a menos de HL71_OPEN_SX en pantalla (la ROM: 0x100 de 288), 3 poses, y suelta
+// sus Mousers de a uno: el primero a los 16 frames y despues uno cada 60 (spawn_time 0x10 / 0x3C).
+// Cuantos: mouser_hole_counts (ROM 051AEE) por la dificultad: 4 la base (1 jugador).
+// Caen desde la boca a una lane del piso.
+#define HL71_N          2
 #define HL71_Y         81
 #define HL71_GROW_T     8      // frames por pose al abrirse
-#define HL71_FIRST     12      // del hueco abierto al primer Mouser
-#define HL71_GAP       40      // entre un Mouser y el siguiente
-#define HL71_ALIVE      3      // a lo sumo estos vivos a la vez
-static Sprite* hl71Spr;
-static bool    hl71Used;       // ya se abrio: no vuelve a soltar
-static u8      hl71Left;       // Mousers que faltan
-static u8      hl71Frame;      // 0..2 abriendose
-static u16     hl71T;
+#define HL71_FIRST     16
+#define HL71_GAP       60
+#define HL71_ALIVE      3      // a lo sumo estos vivos a la vez (VRAM)
+#define HL71_COUNT      4
+#define HL71_OPEN_SX  240
+static const s16 hl71X[HL71_N] = { 213, 333 };
+static Sprite* hl71Spr[HL71_N];
+static bool    hl71Used[HL71_N];      // ya se pidio: no vuelve a soltar
+static bool    hl71Open[HL71_N];      // ya rompio la pared
+static u8      hl71Left[HL71_N];      // Mousers que faltan
+static u8      hl71Frame[HL71_N];     // 0..2 abriendose
+static u16     hl71T[HL71_N];
 
-static void hole71Start(u8 count) {
-    if (hl71Used || !count) return;
-    hl71Used = TRUE; hl71Left = count; hl71Frame = 0; hl71T = 0;
+static void hole71Start(u8 h) {
+    if (h >= HL71_N || hl71Used[h]) return;
+    hl71Used[h] = TRUE; hl71Open[h] = FALSE;
+    hl71Left[h] = (u8)(HL71_COUNT + diffWaveExtra(HL71_COUNT));
+    hl71Frame[h] = 0; hl71T[h] = 0;
+}
+
+static u16 hole71Pending(void) {
+    u16 n = 0;
+    for (u8 h = 0; h < HL71_N; h++) if (hl71Used[h] && hl71Left[h]) n++;
+    return n;
 }
 
 static void hole71Update(s16 camX) {
-    if (!hl71Used) return;
-    if (!hl71Spr) {
-        if (!sprVramFits(factory_hole.maxNumTile)) return;
-        hl71Spr = SPR_addSprite(&factory_hole, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
-        if (!hl71Spr) return;
-        SPR_setAutoAnimation(hl71Spr, FALSE);
-        SPR_setFrame(hl71Spr, 0);
-        SPR_setDepth(hl71Spr, SPR_MAX_DEPTH);          // detras de todos
-    }
-    s16 sx = (s16)(HL71_X - 12 - camX);
-    if (sx < -30 || sx > SCREEN_W + 6) SPR_setVisibility(hl71Spr, HIDDEN);
-    else { SPR_setVisibility(hl71Spr, VISIBLE); SPR_setPosition(hl71Spr, sx, (s16)(HL71_Y - 8)); }
-    if (hl71Frame < 2) {                               // abriendose
-        if (++hl71T >= HL71_GROW_T) {
-            hl71T = 0; hl71Frame++;
-            SPR_setFrame(hl71Spr, hl71Frame);
-            if (hl71Frame == 2) hl71T = (u16)(HL71_GAP - HL71_FIRST);
+    for (u8 h = 0; h < HL71_N; h++) {
+        if (!hl71Used[h]) continue;
+        s16 sx = (s16)(hl71X[h] - 12 - camX);
+        if (!hl71Open[h]) {
+            if (sx + 12 >= HL71_OPEN_SX) continue;          // todavia lejos: la pared entera
+            hl71Open[h] = TRUE;
         }
-        return;
+        if (!hl71Spr[h]) {
+            if (!sprVramFits(factory_hole.maxNumTile)) continue;
+            hl71Spr[h] = SPR_addSprite(&factory_hole, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+            if (!hl71Spr[h]) continue;
+            SPR_setAutoAnimation(hl71Spr[h], FALSE);
+            SPR_setFrame(hl71Spr[h], hl71Frame[h]);
+            SPR_setDepth(hl71Spr[h], SPR_MAX_DEPTH);        // detras de todos
+        }
+        if (sx < -30 || sx > SCREEN_W + 6) SPR_setVisibility(hl71Spr[h], HIDDEN);
+        else { SPR_setVisibility(hl71Spr[h], VISIBLE); SPR_setPosition(hl71Spr[h], sx, (s16)(HL71_Y - 8)); }
+        if (hl71Frame[h] < 2) {                              // abriendose
+            if (++hl71T[h] >= HL71_GROW_T) {
+                hl71T[h] = 0; hl71Frame[h]++;
+                SPR_setFrame(hl71Spr[h], hl71Frame[h]);
+                if (hl71Frame[h] == 2) hl71T[h] = (u16)(HL71_GAP - HL71_FIRST);
+            }
+            continue;
+        }
+        if (!hl71Left[h]) continue;
+        if (++hl71T[h] < HL71_GAP) continue;
+        if (baxterRatAliveCount() >= HL71_ALIVE) continue;
+        s16 top = walkTopLow71(hl71X[h]);
+        s16 land = (s16)(top + 4 + (s16)(random() % 24));
+        if (land > 200) land = 200;
+        s16 x = (s16)(hl71X[h] - 6 + (s16)(random() % 12));
+        s16 fz = (s16)(land - (HL71_Y + 3));               // pies en la boca del hueco
+        if (fz < 0) fz = 0;
+        if (!baxterRatSpawnAt(&sewer_mouser, &sewer_mouser_boom, x, land, fz)) continue;
+        hl71T[h] = 0; hl71Left[h]--;
     }
-    if (!hl71Left) return;
-    if (++hl71T < HL71_GAP) return;
-    if (baxterRatAliveCount() >= HL71_ALIVE) return;
-    s16 top = walkTopLow71(HL71_X);
-    s16 land = (s16)(top + 4 + (s16)(random() % 24));
-    if (land > 200) land = 200;
-    s16 x = (s16)(HL71_X - 6 + (s16)(random() % 12));
-    s16 fz = (s16)(land - (HL71_Y + 3));               // pies en la boca del hueco
-    if (fz < 0) fz = 0;
-    if (!baxterRatSpawnAt(&sewer_mouser, &sewer_mouser_boom, x, land, fz)) return;
-    hl71T = 0; hl71Left--;
 }
 
-static bool special71(u8 type, s8 side, s16 x, s16 camX) {
-    (void)camX;
-    if (type == SP_CAPSULE) return ffxCapsuleStart(x, CAP_BASE_Y, CAP_BEES);
-    if (type == SP_MOUSER) { hole71Start((u8)side); return TRUE; }
+// ---------------------------------------------------------------------------
+// (09/11) VENTANAS: el soldier salta rompiendo el vidrio (kind 15 del arcade,
+// window_soldier_drop), como en el 2-1: aparece con los pies en el alfeizar y cae pateando
+// hasta el pie de la pared. La ventana queda ROTA (factory_window, PAL0) y suena el vidrio.
+// ---------------------------------------------------------------------------
+#define WN71_N          3
+#define WN71_W         40              // celda de factory_window
+#define WN71_SILL      56              // pies al salir (borde de abajo del vidrio)
+#define WN71_LANE_DY    6
+static const s16 wn71X[WN71_N] = { 1021, 1085, 1149 };   // borde izquierdo de la celda (mundo)
+static bool    wn71Broken[WN71_N];
+static Sprite* wn71Spr[WN71_N];
+
+static bool window71Spawn(u8 w, s16 camX) {
+    if (w >= WN71_N) return TRUE;
+    s16 cx = (s16)(wn71X[w] + WN71_W / 2);
+    if (cx < camX) {                                     // ya paso: entra por la derecha
+        return stageSpawnEnemyAt(ENEMY_TYPE_FOOT_SOLDIER, +1, 0, 0);
+    }
+    s16 sx = (s16)(cx - camX);
+    if (sx < 24 || sx > SCREEN_W - 24) return FALSE;     // que se lo vea saltar
+    Enemy* e = stageClaimEnemy(ENEMY_TYPE_FOOT_SOLDIER);
+    if (!e) return FALSE;
+    s16 y = (s16)(walkTopLow71(cx) + WN71_LANE_DY);
+    s16 z = (s16)(y - WN71_SILL);
+    if (z < 0) z = 0;
+    initEnemyKickSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, ENEMY_TYPE_FOOT_SOLDIER);
+    e->jumpZ   = z;
+    e->jumpZq  = (s32)z << 8;
+    e->jumpVel = 0;
+    if (!stageClaimDone(e)) return FALSE;
+    if (!wn71Broken[w]) {
+        wn71Broken[w] = TRUE;
+        XGM2_playPCMEx(window_broken_sfx, sizeof(window_broken_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+    }
     return TRUE;
 }
 
+static void window71Update(s16 camX) {
+    for (u8 w = 0; w < WN71_N; w++) {
+        if (!wn71Broken[w]) continue;
+        s16 sx = (s16)(wn71X[w] - camX);
+        if (sx <= -WN71_W || sx >= SCREEN_W) {
+            if (wn71Spr[w]) { SPR_releaseSprite(wn71Spr[w]); wn71Spr[w] = NULL; }
+            continue;
+        }
+        if (!wn71Spr[w]) {
+            if (!sprVramFits(factory_window.maxNumTile)) continue;
+            wn71Spr[w] = SPR_addSprite(&factory_window, -64, -64, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+            if (!wn71Spr[w]) continue;
+            SPR_setAutoAnimation(wn71Spr[w], FALSE);
+            SPR_setFrame(wn71Spr[w], w);
+            SPR_setDepth(wn71Spr[w], SPR_MAX_DEPTH);       // pegada a la pared
+        }
+        SPR_setPosition(wn71Spr[w], sx, (s16)(0 - stageCamY));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// (09/11) LOS DE LA DINAMITA (kind 18, bomber): se asoman desde atras de algo, tiran UN
+// cartucho hacia la izquierda (de donde vienen las tortugas) y despues persiguen. El mismo
+// tirador del 1-1 / 2-1 (initEnemyTntSpawn + tntUpdate): la caja STOCKMAN (x 170 del
+// arcade) y los barriles (x 1244).
+// ---------------------------------------------------------------------------
+#define TNT71_N        2
+#define TNT71_DMG      2
+static const s16 tnt71X[TNT71_N] = { 184, 1222 };      // centro del que tira (mundo)
+static u8 tnt71HitMask;
+
+static bool tnt71Spawn(u8 i) {
+    if (i >= TNT71_N) return TRUE;
+    Enemy* e = stageClaimEnemy(ENEMY_TYPE_FOOT_SOLDIER);
+    if (!e) return FALSE;
+    s16 cx = tnt71X[i];
+    s16 y  = (s16)(walkTopLow71(cx) + 4);
+    initEnemyTntSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, +1, PAL2,
+                      (s16)(cx - 99), (s16)(y + 23));
+    return stageClaimDone(e);
+}
+
+static void tnt71Update(Player** pls, u8 nPl, s16 camX) {
+    if (tntUpdate(camX)) sfxBoom(15);
+    if (!tntBlastActive()) { tnt71HitMask = 0; return; }
+    for (u8 k = 0; k < nPl; k++) {
+        if (tnt71HitMask & (u8)(1 << k)) continue;
+        if (!playerCanBeHit(pls[k])) continue;
+        if (!tntBlastHits(getPlayerHurtCX(pls[k]), getPlayerY(pls[k]), PLAYER_BODY_HALF_W)) continue;
+        playerHitBars(pls[k], tntBlastX(), TNT71_DMG);
+        tnt71HitMask |= (u8)(1 << k);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// (09/11) ROADKILL RODNEY (kind 53, x1568-1570 del arcade): el robot del latigo del 1-1 / 5-1
+// (robot.c, PAL3 = la paleta del foot blanco, la que ya esta cargada aca). ~73 tiles cada uno:
+// sin VRAM se reintenta.
+// ---------------------------------------------------------------------------
+#define ROD71_MAX      3
+static Robot rod71[ROD71_MAX];
+
+static bool rod71Start(s16 camX) {
+    for (u16 i = 0; i < ROD71_MAX; i++) {
+        if (robotIsActive(&rod71[i]) || rod71[i].sprite) continue;
+        if (!sprVramFits(robot_whip.maxNumTile)) return FALSE;
+        robotInit(&rod71[i]);
+        robotSetBounds(&rod71[i], 40, (s16)(LVL71_W - 40), (s16)(LVL71_TOP_MIN + 36), 210);
+        s16 x = (s16)(camX + SCREEN_W - 90 - (s16)(i * 56));
+        s16 y = (s16)(130 + (s16)((random() + i * 41) % 70));
+        robotSpawn(&rod71[i], x, y);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static u16 rod71Active(void) {
+    u16 n = 0;
+    for (u16 i = 0; i < ROD71_MAX; i++) if (robotIsActive(&rod71[i])) n++;
+    return n;
+}
+
+static void rod71Update(Player** pls, u8 nPl, s16 camX) {
+    for (u16 i = 0; i < ROD71_MAX; i++) {
+        if (!robotIsActive(&rod71[i])) continue;
+        robotUpdateN(&rod71[i], camX, pls, nPl, 60);
+        if (!robotCanBeHit(&rod71[i])) continue;
+        s16 rx = robotGetCenterX(&rod71[i]), ry = robotGetCenterY(&rod71[i]);
+        for (u8 k = 0; k < nPl; k++) {
+            if (!playerAttackHits(pls[k], rx, ry)) continue;
+            robotDamage(&rod71[i], isPlayerSpecialAttack(pls[k]) ? ROBOT_SPECIAL_DMG : 1,
+                        (s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2));
+            if (rod71[i].state == ROBOT_DEAD) addPlayerScore(pls[k], 5);
+            break;
+        }
+    }
+}
+
+static void rod71Release(void) {
+    for (u16 i = 0; i < ROD71_MAX; i++) {
+        if (rod71[i].sprite) { SPR_releaseSprite(rod71[i].sprite); rod71[i].sprite = NULL; }
+        for (u8 b = 0; b < ROBOT_BOLTS; b++)
+            if (rod71[i].laserSpr[b]) { SPR_releaseSprite(rod71[i].laserSpr[b]); rod71[i].laserSpr[b] = NULL; }
+        if (rod71[i].bubble) { SPR_releaseSprite(rod71[i].bubble); rod71[i].bubble = NULL; }
+        rod71[i].state = ROBOT_INACTIVE;
+    }
+}
+
+static bool special71(u8 type, s8 side, s16 x, s16 camX) {
+    (void)side;
+    switch (type) {
+    case SP_CAPSULE: return ffxCapsuleStart(x, CAP_BASE_Y, CAP_BEES);
+    case SP_MOUSER:  hole71Start((u8)x); return TRUE;
+    case SP_WINDOW:  return window71Spawn((u8)x, camX);
+    case SP_TNT:     return tnt71Spawn((u8)x);
+    case SP_RODNEY:  return rod71Start(camX);
+    default:         return TRUE;
+    }
+}
+
 static u16 specialAlive71(void) {
-    return (u16)(baxterRatAliveCount() + ffxAlive() + ((hl71Used && hl71Left) ? 1 : 0));
+    return (u16)(baxterRatAliveCount() + ffxAlive() + hole71Pending() + rod71Active());
 }
 
 // ---------------------------------------------------------------------------
@@ -560,7 +760,12 @@ static void bossStart71(s16 camX, s16 levelW) {
 // ---------------------------------------------------------------------------
 static void levelInit71(void) {
     vanRoof = NULL; vanBumper = NULL;            // (30/10) los sprites los libera clearScene
-    hl71Spr = NULL; hl71Used = FALSE; hl71Left = 0;   // (03/11) hueco de los Mousers
+    for (u8 h = 0; h < HL71_N; h++) {            // (03/11, 09/11: dos) huecos de los Mousers
+        hl71Spr[h] = NULL; hl71Used[h] = FALSE; hl71Open[h] = FALSE; hl71Left[h] = 0;
+    }
+    for (u8 w = 0; w < WN71_N; w++) { wn71Broken[w] = FALSE; wn71Spr[w] = NULL; }   // (09/11)
+    for (u16 i = 0; i < ROD71_MAX; i++) robotInit(&rod71[i]);
+    tntInit(); tnt71HitMask = 0;
     vanUpdate71(0);                              // ya estan durante la intro
     splinterInit71();
     ffxInit();
@@ -576,6 +781,9 @@ static void levelUpdate71(Player** pls, u8 nPl, s16 camX) {
     ffxUpdate(pls, nPl, camX, 96, 208);
     baxterRatSetArena(camX, (s16)(camX + SCREEN_W), LVL71_TOP_MIN, 216);
     hole71Update(camX);                          // (03/11)
+    window71Update(camX);                        // (09/11)
+    tnt71Update(pls, nPl, camX);
+    rod71Update(pls, nPl, camX);
     baxterRatUpdateAll(pls, nPl, camX, walkTopLow71);
     baxterRatPlayerHits(pls, nPl);
     thPillarsUpdate(pls, nPl, camX, 0);
@@ -587,7 +795,12 @@ static void levelRelease71(void) {
     splinterRelease71();
     ffxRelease();
     baxterRatReleaseAll();
-    if (hl71Spr) { SPR_releaseSprite(hl71Spr); hl71Spr = NULL; }   // (03/11)
+    for (u8 h = 0; h < HL71_N; h++)             // (03/11)
+        if (hl71Spr[h]) { SPR_releaseSprite(hl71Spr[h]); hl71Spr[h] = NULL; }
+    for (u8 w = 0; w < WN71_N; w++)             // (09/11)
+        if (wn71Spr[w]) { SPR_releaseSprite(wn71Spr[w]); wn71Spr[w] = NULL; }
+    rod71Release();
+    tntReleaseAll();
     thRelease();
     pizzaRelease71();
 }

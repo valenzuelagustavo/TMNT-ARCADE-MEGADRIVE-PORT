@@ -286,6 +286,16 @@ bool stageSpawnManhole(s16 holeX, s16 holeY, s8 dir);
 // (05/11) Un morado que sale de un HUECO del piso (Dojo) saltando con los
 // brazos arriba (sin tapa), mirando hacia 'dir'. FALSE = ahora no.
 bool stageSpawnHole(s16 holeX, s16 holeY, s8 dir);
+// (09/11) Entradas propias de un nivel: un soldier libre (tope de vivos y VRAM de la hoja
+// de 'type'), o NULL. El nivel lo inicia con initEnemy*Spawn y despues stageClaimDone
+// (le pone los limites; FALSE si se quedo sin sprite).
+Enemy* stageClaimEnemy(u8 type);
+bool stageClaimDone(Enemy* e);
+// (09/11) Temblor del taladro (el del 1-2, tablas del arcade: +-2 px cada 2 frames)
+// prendido / apagado, y el corrimiento de este frame (para los sprites pegados al fondo).
+void stageDrillShake(bool on);
+void stageResumeMusic(void);
+s16 stageShakeNow(void);
 // (18/10) Carga los ovW*ovH tiles de un frame del overlay (ver ovW).
 void stageOverlayFrame(const u32* tiles);
 // (18/10) Primer tile de los extraTiles del nivel en curso.

@@ -140,7 +140,7 @@ def main():
     a, pal = np.array(sh), sh.getpalette()
     bees(a, pal)
     shots(a, pal)
-    laser()
+    # laser()   # (09/11) ahora lo genera tools/gen_factory_laser.py (colores del arcade, PAL3)
     boom()
 
 

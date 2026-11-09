@@ -47,7 +47,8 @@ SPRITE splinter_rope "images/lvl_7_factory/splinter_rope.png" 1 4 FAST 0
 //                     izquierda / de frente / a la derecha, 3-5 naranja (golpe);
 //                     3 frames (la helice)
 //   factory_bee_shot  sus tiros 16x24: "/" "|" "\"
-//   factory_laser     el laser de la pared, tramo 8x32 (PAL1): blanco 6 px / 4 px
+//   factory_laser     el laser de la pared, tramo 8x32: (09/11) rosa/blanco del arcade en PAL3
+//                     (tools/gen_factory_laser.py); el titileo va por codigo
 SPRITE factory_capsule  "images/lvl_7_factory/factory_capsule_gen.png" 12 15 NONE 0
 SPRITE factory_bee      "images/lvl_7_factory/factory_bee_gen.png"      4 4 FAST 0
 SPRITE factory_bee_shot "images/lvl_7_factory/factory_bee_shot_gen.png" 2 3 FAST 0
@@ -66,3 +67,7 @@ SPRITE van_bumper "images/lvl_7_factory/van_bumper_gen.png" 8 8 FAST 0
 // 3 poses (se abre), negro de la paleta del blanco (PAL3).
 SPRITE factory_hole "images/lvl_7_factory/factory_hole.png" 3 2 FAST 0
 SPRITE factory_pizza "images/lvl_7_factory/factory_pizza.png" 5 6 FAST 0
+
+// (09/11) Las 3 ventanas ROTAS (tools/gen_factory_window.py): cuadro k = ventana k, 40x64,
+// PAL0 (la del fondo). Las rompen los soldiers que saltan por ellas (kind 15 del arcade).
+SPRITE factory_window "images/lvl_7_factory/factory_window_gen.png" 5 8 FAST 0

@@ -27,20 +27,26 @@ static s16 fabs16(s16 v) { return (v < 0) ? -v : v; }
 // ---------------------------------------------------------------------------
 // LASERS de la pared
 // ---------------------------------------------------------------------------
+// (09/11) Como en el arcade: son las "electric column" (kind 3A) de los 3 emisores (kind 39)
+// del area 7. Cada emisor espera uno de 8 tiempos (192 192 160 160 128 128 96 96 frames), el
+// rayo baja en 12 frames (un tramo mas cada 2 en la ROM), queda 48 frames TITILANDO (se dibuja
+// un frame si y otro no), se va en 6 frames y vuelve a esperar. Mientras se ve electrocuta
+// (attack 0A: playerElectroHit). Suena al salir (sonido 1B). Colores: rosa y blanco del
+// arcade, en PAL3 (tools/gen_factory_laser.py).
 #define LZ_N          3
-// (18/10, captura de Gustavo) Sale de la BOCA del emisor (y 116) y es una
-// linea blanca de 6 px (centrada en lzX + 0,5).
 #define LZ_TOP      116            // boca del emisor (y de pantalla = mundo)
 #define LZ_SEGS       4            // 4 tramos de 32: pasa el borde de abajo (224)
-#define LZ_ON        90
-#define LZ_OFF_MIN   80            // + random 0..79
-#define LZ_RETRACT_T  3            // frames por tramo al recogerse
+#define LZ_RISE_T    12
+#define LZ_ON_T      48
+#define LZ_LEAVE_T    6
 #define LZ_HIT_DX     5
 #define LZ_DMG        2
 
 static const s16 lzX[LZ_N] = { 560, 656, 752 };
+static const u8  lzWaits[8] = { 192, 192, 160, 160, 128, 128, 96, 96 };
+enum { LZ_WAIT = 0, LZ_RISE, LZ_ON, LZ_LEAVE };
 static struct {
-    u8      st;                    // 0 apagado, 1 prendido, 2 recogiendose
+    u8      st;
     u16     t;
     Sprite* s[LZ_SEGS];
 } lz[LZ_N];
@@ -56,43 +62,45 @@ void ffxLasersUpdate(Player** pls, u8 nPl, s16 camX) {
         bool vis = (sx > -8) && (sx < SCREEN_W);
         if (lz[i].t) lz[i].t--;
         switch (lz[i].st) {
-        case 0:
-            if (!lz[i].t && vis) { lz[i].st = 1; lz[i].t = LZ_ON; }
+        case LZ_WAIT:
+            if (!lz[i].t && vis) {
+                lz[i].st = LZ_RISE; lz[i].t = LZ_RISE_T;
+                XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx), SOUND_PCM_CH3, 10, TRUE, FALSE);
+            }
             break;
-        case 1:
-            if (!lz[i].t) { lz[i].st = 2; lz[i].t = LZ_SEGS * LZ_RETRACT_T; }
-            break;
+        case LZ_RISE:  if (!lz[i].t) { lz[i].st = LZ_ON;    lz[i].t = LZ_ON_T; }    break;
+        case LZ_ON:    if (!lz[i].t) { lz[i].st = LZ_LEAVE; lz[i].t = LZ_LEAVE_T; } break;
         default:
-            if (!lz[i].t) { lz[i].st = 0; lz[i].t = (u16)(LZ_OFF_MIN + (random() % 80)); }
+            if (!lz[i].t) { lz[i].st = LZ_WAIT; lz[i].t = lzWaits[random() & 7]; }
             break;
         }
-        // Cuantos tramos se ven: todos prendido; recogiendose, los de abajo.
-        u16 from = 0;
-        if (lz[i].st == 2) from = (u16)(LZ_SEGS - (lz[i].t + LZ_RETRACT_T - 1) / LZ_RETRACT_T);
-        if (lz[i].st == 0 || !vis) { lzFree(i); continue; }
+        if (lz[i].st == LZ_WAIT || !vis) { lzFree(i); continue; }
+        // Tramos que se ven: bajando, de arriba hacia abajo; yendose, se pierden los de abajo.
+        u16 n = LZ_SEGS;
+        if (lz[i].st == LZ_RISE)  n = (u16)(1 + ((LZ_RISE_T - lz[i].t) * LZ_SEGS) / (LZ_RISE_T + 1));
+        if (lz[i].st == LZ_LEAVE) n = (u16)((lz[i].t * LZ_SEGS + LZ_LEAVE_T - 1) / LZ_LEAVE_T);
+        bool show = (lz[i].st != LZ_ON) || !(vtimer & 1);      // titila
         for (u16 k = 0; k < LZ_SEGS; k++) {
             if (!lz[i].s[k]) {
-                lz[i].s[k] = SPR_addSprite(&factory_laser, -16, -64, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+                lz[i].s[k] = SPR_addSprite(&factory_laser, -16, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
                 if (!lz[i].s[k]) continue;
                 SPR_setAutoAnimation(lz[i].s[k], FALSE);
                 SPR_setDepth(lz[i].s[k], SPR_MAX_DEPTH - 2);
             }
             Sprite* s = lz[i].s[k];
-            SPR_setVisibility(s, (k >= from) ? VISIBLE : HIDDEN);
-            SPR_setFrame(s, (s16)(vtimer & 1));               // titila: 6 px / 4 px
-            SPR_setPosition(s, (s16)(sx - 3), (s16)(LZ_TOP + 32 * k));
+            SPR_setVisibility(s, (show && k < n) ? VISIBLE : HIDDEN);
+            SPR_setPosition(s, (s16)(sx - 4), (s16)(LZ_TOP + 32 * k));
         }
-        if (lz[i].st != 1) continue;
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
             if (!playerCanBeHit(p)) continue;
             // (18/10) El rayo baja por delante de la plataforma: arriba de
-            // ella (pies por encima de la boca) no alcanza.
-            if (getPlayerY(p) < LZ_TOP) continue;
+            // ella (pies por encima de la boca) no alcanza; y solo hasta donde llego.
+            s16 py = getPlayerY(p);
+            if (py < LZ_TOP || py > LZ_TOP + 32 * (s16)n) continue;
             if (fabs16((s16)(getPlayerHurtCX(p) - lzX[i])) > LZ_HIT_DX) continue;
-            XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
             XGM2_playPCMEx(shock_pain_vo, sizeof(shock_pain_vo), SOUND_PCM_CH2, 12, TRUE, FALSE);
-            playerHitBarsKnockdown(p, lzX[i], LZ_DMG);
+            playerElectroHit(p, lzX[i], LZ_DMG);
         }
     }
 }
@@ -103,12 +111,17 @@ void ffxLasersUpdate(Player** pls, u8 nPl, s16 camX) {
 #define CAP_W            96
 #define CAP_H           120
 #define CAP_EMERGE_FR     9        // anim 0: el taladro saliendo + capsula cerrada
-#define CAP_EMERGE_T     10
-#define CAP_DOOR_T       28        // anim 1: frame 0 cerrada, 1 abierta
+// (09/11) Los tiempos del arcade (stage/drill_arrival.c), los mismos de la capsula del 1-2:
+// 192 f de temblor con el taladro sonando y nada a la vista, 222 f subiendo, 112 f quieta
+// (temblor hasta los 64; ahi para el taladro y suena la puerta) y se abre.
+#define CAP_RUMBLE_T    192
+#define CAP_RISE_T      222
+#define CAP_SHAKE_END    64
+#define CAP_OPEN_T      112
 #define CAP_BEE_GAP      26        // frames entre abeja y abeja
 #define CAP_DOOR_DY      44        // altura de la puerta (centro) sobre la base
 
-enum { CAP_OFF, CAP_EMERGE, CAP_DOOR, CAP_RELEASE, CAP_DONE };
+enum { CAP_OFF, CAP_RUMBLE, CAP_EMERGE, CAP_DOOR, CAP_RELEASE, CAP_DONE };
 static struct {
     u8      st;
     s16     x, baseY;
@@ -169,8 +182,8 @@ static struct {
 
 void ffxInit(void) {
     for (u16 i = 0; i < LZ_N; i++) {
-        lz[i].st = 0;
-        lz[i].t = (u16)(20 + i * 45);
+        lz[i].st = LZ_WAIT;
+        lz[i].t = lzWaits[(i * 3) & 7];
         for (u16 k = 0; k < LZ_SEGS; k++) lz[i].s[k] = NULL;
     }
     cap.st = CAP_OFF; cap.s = NULL;
@@ -212,12 +225,24 @@ bool ffxCapsuleStart(s16 x, s16 baseY, u8 n) {
     SPR_setAutoAnimation(cap.s, FALSE);
     capSetFrame(0, 0);
     SPR_setDepth(cap.s, (s16)-baseY);
-    cap.st = CAP_EMERGE;
+    SPR_setVisibility(cap.s, HIDDEN);          // (09/11) primero solo el temblor
+    cap.st = CAP_RUMBLE;
     cap.x = x; cap.baseY = baseY;
     cap.t = 0; cap.frame = 0;
     cap.bees = n;
-    XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
+    // (09/11) Como en el 1-2: se corta la musica y suena el taladro (se relanza mientras
+    // tiembla, ver capDrillSfx), con el temblor de las tablas del arcade.
+    XGM2_stop();
+    XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    stageDrillShake(TRUE);
     return TRUE;
+}
+
+// (09/11) El taladro sigue sonando mientras tiembla: si termino (o lo piso otro sonido del
+// canal) se relanza, como en el 1-2.
+static void capDrillSfx(void) {
+    if (!XGM2_isPlayingPCM(SOUND_PCM_CH3_MSK) && (cap.t & 15) == 0)
+        XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
 }
 
 static Player* nearestP(Player** pls, u8 nPl, s16 x) {
@@ -402,21 +427,35 @@ static void capsuleUpdate(s16 camX) {
     }
     cap.t++;
     switch (cap.st) {
-    case CAP_EMERGE:
-        stageShake(2);
-        if (cap.t >= CAP_EMERGE_T) {
-            cap.t = 0;
-            if (++cap.frame >= CAP_EMERGE_FR) {
-                cap.st = CAP_DOOR; cap.frame = 0;
-                capSetFrame(1, 0);
-            } else capSetFrame(0, cap.frame);
+    case CAP_RUMBLE:                           // tiembla, la capsula todavia no se ve
+        capDrillSfx();
+        if (cap.t >= CAP_RUMBLE_T) {
+            cap.st = CAP_EMERGE; cap.t = 0; cap.frame = 0;
+            if (cap.s) SPR_setVisibility(cap.s, VISIBLE);
         }
         break;
+    case CAP_EMERGE: {                         // sube: los 9 cuadros repartidos en CAP_RISE_T
+        capDrillSfx();
+        u16 fr = (u16)(((u32)cap.t * CAP_EMERGE_FR) / CAP_RISE_T);
+        if (fr >= CAP_EMERGE_FR) fr = CAP_EMERGE_FR - 1;
+        if (fr != cap.frame) { cap.frame = (u8)fr; capSetFrame(0, fr); }
+        if (cap.t >= CAP_RISE_T) {
+            cap.st = CAP_DOOR; cap.t = 0;
+            capSetFrame(1, 0);                 // cerrada
+        }
+        break;
+    }
     case CAP_DOOR:
-        if (cap.t >= CAP_DOOR_T) {
+        if (cap.t < CAP_SHAKE_END) capDrillSfx();
+        if (cap.t == CAP_SHAKE_END) {          // para el taladro y suena la puerta
+            stageDrillShake(FALSE);
+            XGM2_stopPCM(SOUND_PCM_CH3);
+            XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        }
+        if (cap.t >= CAP_OPEN_T) {
             cap.st = CAP_RELEASE; cap.t = CAP_BEE_GAP;
-            capSetFrame(1, 1);
-            XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
+            capSetFrame(1, 1);                 // abierta
+            stageResumeMusic();                // (el arcade aca arranca su tema, el 66)
         }
         break;
     case CAP_RELEASE:
@@ -430,7 +469,8 @@ static void capsuleUpdate(s16 camX) {
     default:
         break;
     }
-    if (cap.s) SPR_setPosition(cap.s, sx, (s16)(cap.baseY - CAP_H));
+    // (09/11) Pegada al fondo: tiembla con el (stageShakeNow).
+    if (cap.s) SPR_setPosition(cap.s, (s16)(sx + stageShakeNow()), (s16)(cap.baseY - CAP_H));
 }
 
 void ffxUpdate(Player** pls, u8 nPl, s16 camX, s16 laneTop, s16 laneBot) {
@@ -441,7 +481,7 @@ void ffxUpdate(Player** pls, u8 nPl, s16 camX, s16 laneTop, s16 laneBot) {
 
 u16 ffxAlive(void) {
     u16 n = 0;
-    if (cap.st == CAP_EMERGE || cap.st == CAP_DOOR || cap.st == CAP_RELEASE) n++;
+    if (cap.st == CAP_RUMBLE || cap.st == CAP_EMERGE || cap.st == CAP_DOOR || cap.st == CAP_RELEASE) n++;
     for (u16 i = 0; i < BEE_MAX; i++) if (bees[i].st != BEE_OFF) n++;
     return n;
 }
@@ -449,6 +489,7 @@ u16 ffxAlive(void) {
 void ffxRelease(void) {
     for (u16 i = 0; i < LZ_N; i++) lzFree(i);
     if (cap.s) { SPR_releaseSprite(cap.s); cap.s = NULL; }
+    if (cap.st >= CAP_RUMBLE && cap.st <= CAP_DOOR) stageDrillShake(FALSE);
     cap.st = CAP_OFF;
     for (u16 i = 0; i < BEE_MAX; i++) beeFree(&bees[i]);
     for (u16 i = 0; i < SHOT_MAX; i++)
