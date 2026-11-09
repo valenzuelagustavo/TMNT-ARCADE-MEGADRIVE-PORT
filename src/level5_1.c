@@ -482,30 +482,45 @@ static s16 pileTake(void) {
 }
 
 // ---------------------------------------------------------------------------
-// El del MISIL / la GOMA (fw_thrower, celdas de 64x104, PAL2; arcade cuadros
-// 2650-2830 y 13530-13620). Entra con la cosa arriba de la cabeza, se alinea,
+// El del MISIL / la GOMA (08/11, como el arcade: kind 56 / 6A): el cuerpo (fw_thr_body)
+// y el objeto (fw_thr_rocket / fw_thr_tire) son DOS sprites; el objeto va en la
+// mano con el desplazamiento de la ROM y desaparece al tirarlo (ahi nace el
+// proyectil). (arcade cuadros 2650-2830 y 13530-13620). Entra con la cosa arriba de la cabeza, se alinea,
 // la tira y pasa a ser un morado comun (stageSpawnEnemyAt STAGE_IN_PLACE).
 // ---------------------------------------------------------------------------
 #define THR_MAX          2
-#define THR_W           64
-#define THR_H          104
+#define THR_BW          64     // celda del cuerpo (pies en la fila THR_BFEET)
+#define THR_BFEET       64
+// Objeto en la mano, mirando a la izquierda (ROM): borde izquierdo (ox) y borde de
+// ARRIBA (oy sobre los pies) de su celda (misil 64x32, goma 64x64).
+#define THR_OBJ_W       64
+#define THR_ROCKET_OX  (-24)
+#define THR_ROCKET_OY    74    // el 2do cuadro de la marcha: 73
+#define THR_ROCKET_AIM_OX (-40)
+#define THR_ROCKET_AIM_OY 82
+#define THR_TIRE_OX    (-24)
+#define THR_TIRE_OY      98
+#define THR_TIRE_THR_OX (-48)
+#define THR_TIRE_THR_OY 102
 #define THR_WALK_Q     256     // 1 px/f
 #define THR_LANE_Q     160
 #define THR_RANGE      120     // tira con la tortuga a esto o menos ...
 #define THR_ALIGN_DY     4     // ... en su carril
 #define THR_WALK_MAX   240     // o a los 4 s caminando
-#define THR_THROW_T     20
+#define THR_AIM_T        6     // antes de soltar: apunta (la ROM: 16 ticks y 4 de apuntar)
+#define THR_THROW_T     28     // 10 de espera + E0, F0 y vacio, 6 ticks cada uno (anim throw_low)
 #define THR_RELEASE_T   10
 #define THR_HP           2
 #define THR_HIT_CD      14
 #define THR_HALF_W      16
 #define THR_BODY_H      70
-#define THR_ANIM_MISSILE 0
-#define THR_ANIM_TIRE    2
-#define THR_ANIM_EMPTY   4
+#define THR_BANIM_CARRY  0
+#define THR_BANIM_AIM    1
+#define THR_BANIM_THROW  2
+#define THR_BANIM_WALK   3
 enum { THR_OFF = 0, THR_WALK, THR_THROW, THR_DONE };
 static struct {
-    u8 st, kind; s16 x, y; s8 dir; u16 t; u8 accX, accY, hp, cd; Sprite* s;
+    u8 st, kind; s16 x, y; s8 dir; u16 t; u8 accX, accY, hp, cd; Sprite* s; Sprite* o;
     s16 aimX;                    // (13/10) x de la tortuga: ahi apunta la bomba
 } thr[THR_MAX];
 
@@ -695,10 +710,13 @@ static void shotUpdate(Player** pls, u8 nPl, s16 camX) {
 static bool thrStart(u8 kind, s8 side, s16 camX) {
     for (u16 i = 0; i < THR_MAX; i++) {
         if (thr[i].st != THR_OFF) continue;
-        if (!sprVramFits(fw_thrower.maxNumTile)) return FALSE;
-        thr[i].s = SPR_addSprite(&fw_thrower, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+        const SpriteDefinition* od = kind ? &fw_thr_tire : &fw_thr_rocket;
+        if (!sprVramFits((u16)(fw_thr_body.maxNumTile + od->maxNumTile))) return FALSE;
+        thr[i].s = SPR_addSprite(&fw_thr_body, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
         if (!thr[i].s) return FALSE;
+        thr[i].o = SPR_addSprite(od, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
         SPR_setAutoAnimation(thr[i].s, FALSE);
+        if (thr[i].o) SPR_setAutoAnimation(thr[i].o, FALSE);
         thr[i].st = THR_WALK; thr[i].kind = kind; thr[i].t = 0;
         thr[i].dir = (side < 0) ? 1 : -1;
         thr[i].x = (side < 0) ? (s16)(camX - 24) : (s16)(camX + SCREEN_W + 24);
@@ -721,7 +739,12 @@ static bool thrStart(u8 kind, s8 side, s16 camX) {
     return FALSE;
 }
 
+static void thrObjFree(u16 i) {
+    if (thr[i].o) { SPR_releaseSprite(thr[i].o); thr[i].o = NULL; }
+}
+
 static void thrRelease(u16 i) {
+    thrObjFree(i);
     if (thr[i].s) { SPR_releaseSprite(thr[i].s); thr[i].s = NULL; }
     thr[i].st = THR_OFF;
 }
@@ -751,7 +774,8 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
         }
         if (thr[i].st == THR_OFF) continue;
         thr[i].t++;
-        u8 base = thr[i].kind ? THR_ANIM_TIRE : THR_ANIM_MISSILE;
+        s16 ox = 0, oy = 0;          // objeto en la mano (mirando a la izquierda); oy 0 = sin objeto
+        u8 ofr = 0;
         if (thr[i].st == THR_WALK) {
             if (tg) {
                 s16 tx = getPlayerHurtCX(tg), ty = getPlayerY(tg);
@@ -778,10 +802,24 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
                     thr[i].st = THR_THROW; thr[i].t = 0;
                 }
             }
-            SPR_setAnimAndFrame(thr[i].s, base, (thr[i].t >> 3) & 1);
+            u8 st = (thr[i].t >> 3) & 1;
+            SPR_setAnimAndFrame(thr[i].s, THR_BANIM_CARRY, st);
+            if (thr[i].kind) { ox = THR_TIRE_OX; oy = THR_TIRE_OY; ofr = 0; }
+            else             { ox = THR_ROCKET_OX; oy = (s16)(THR_ROCKET_OY - st); ofr = st; }
         } else if (thr[i].st == THR_THROW) {
-            if (thr[i].t < THR_RELEASE_T) SPR_setAnimAndFrame(thr[i].s, (u8)(base + 1), 0);
-            else SPR_setAnimAndFrame(thr[i].s, THR_ANIM_EMPTY, 0);
+            if (thr[i].t < THR_AIM_T) {
+                SPR_setAnimAndFrame(thr[i].s, THR_BANIM_CARRY, 0);
+                if (thr[i].kind) { ox = THR_TIRE_OX; oy = THR_TIRE_OY; ofr = 0; }
+                else             { ox = THR_ROCKET_OX; oy = THR_ROCKET_OY; ofr = 0; }
+            } else if (thr[i].t < THR_RELEASE_T) {
+                SPR_setAnimAndFrame(thr[i].s, THR_BANIM_AIM, 0);
+                if (thr[i].kind) { ox = THR_TIRE_THR_OX; oy = THR_TIRE_THR_OY; ofr = 0; }
+                else             { ox = THR_ROCKET_AIM_OX; oy = THR_ROCKET_AIM_OY; ofr = 2; }
+            } else {
+                u16 f = (u16)((thr[i].t - THR_RELEASE_T) / 6);
+                SPR_setAnimAndFrame(thr[i].s, THR_BANIM_THROW, (s16)(f > 2 ? 2 : f));
+                thrObjFree(i);
+            }
             if (thr[i].t == THR_RELEASE_T)
                 shotFire(thr[i].kind, (s16)(thr[i].x + thr[i].dir * 24), thr[i].y, thr[i].dir,
                          a16((s16)(thr[i].aimX - thr[i].x - thr[i].dir * 24)));
@@ -793,17 +831,28 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
             u16 t = (u16)(thr[i].accX + THR_WALK_Q);
             thr[i].accX = (u8)(t & 0xFF);
             thr[i].x = (s16)(thr[i].x - (s16)(t >> 8));
-            SPR_setAnimAndFrame(thr[i].s, THR_ANIM_EMPTY, (thr[i].t >> 3) & 1);
+            SPR_setAnimAndFrame(thr[i].s, THR_BANIM_WALK, (thr[i].t >> 2) & 7);
         } else {   // THR_DONE: pasa a ser un morado comun apenas haya lugar
-            SPR_setAnimAndFrame(thr[i].s, THR_ANIM_EMPTY, 0);
+            SPR_setAnimAndFrame(thr[i].s, THR_BANIM_THROW, 2);
             if (stageSpawnEnemyAt(ENEMY_TYPE_FOOT_SOLDIER, STAGE_IN_PLACE, thr[i].x, thr[i].y)) {
                 thrRelease(i);
                 continue;
             }
         }
         SPR_setHFlip(thr[i].s, thr[i].dir > 0);   // (13/10) el arte mira a la izquierda
-        SPR_setPosition(thr[i].s, (s16)(thr[i].x - THR_W / 2 - camX), (s16)(thr[i].y - THR_H - stageCamY));
+        SPR_setPosition(thr[i].s, (s16)(thr[i].x - THR_BW / 2 - camX), (s16)(thr[i].y - THR_BFEET - stageCamY));
         SPR_setDepth(thr[i].s, (s16)-thr[i].y);
+        if (thr[i].o) {
+            if (oy) {
+                if (!thr[i].kind) SPR_setFrame(thr[i].o, ofr);
+                bool fl = (thr[i].dir > 0);
+                s16 left = fl ? (s16)(-(ox + THR_OBJ_W)) : ox;     // espejado respecto de los pies
+                SPR_setHFlip(thr[i].o, fl);
+                SPR_setPosition(thr[i].o, (s16)(thr[i].x + left - camX), (s16)(thr[i].y - oy - stageCamY));
+                SPR_setVisibility(thr[i].o, VISIBLE);
+            } else SPR_setVisibility(thr[i].o, HIDDEN);
+            SPR_setDepth(thr[i].o, (s16)(-thr[i].y - 1));
+        }
     }
 }
 

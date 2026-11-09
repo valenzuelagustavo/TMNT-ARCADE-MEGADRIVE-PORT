@@ -40,7 +40,15 @@ IMAGE   bg_freeway_far    "images/lvl_5_freeway/bg_freeway_far_p0.png" NONE ALL
 SPRITE  fw_car_l   "images/lvl_5_freeway/fw_car_l.png"    12 13 FAST 0
 SPRITE  fw_car_r   "images/lvl_5_freeway/fw_car_r.png"    12 13 FAST 0
 SPRITE  fw_moto    "images/lvl_5_freeway/fw_moto.png"     15 8  NONE 0
-SPRITE  fw_thrower "images/lvl_5_freeway/fw_thrower.png"  8 13  FAST 0
+// (08/11) El del misil / la goma como en el arcade: el CUERPO y el OBJETO son sprites aparte
+// (tools/rip_arcade_carrier.py, de la ROM; antes fw_thrower los traia pegados).
+//   fw_thr_body   celdas de 64x72 (pies en la fila 64): anim 0 carga (2), 1 apunta, 2 tira
+//                 (E0, F0, vacio), 3 camina vacio (8). PAL2.
+//   fw_thr_rocket 64x32, 3 cuadros: carga (y 74), carga (y 73), apunta. PAL2.
+//   fw_thr_tire   64x64, 1 cuadro. PAL2.
+SPRITE  fw_thr_body   "images/lvl_5_freeway/fw_thr_body.png"   8 9  FAST 0
+SPRITE  fw_thr_rocket "images/lvl_5_freeway/fw_thr_rocket.png" 8 4  FAST 0
+SPRITE  fw_thr_tire   "images/lvl_5_freeway/fw_thr_tire.png"   8 8  FAST 0
 SPRITE  fw_missile "images/lvl_5_freeway/fw_missile.png"  8 4   FAST 0
 SPRITE  fw_tire    "images/lvl_5_freeway/fw_tire.png"     8 7   FAST 0
 // (13/10) la explosion de la bomba: los cuartos de la izquierda de la de
