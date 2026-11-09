@@ -5649,3 +5649,8 @@ El nivel se estiraba mas de 2:36 (mucho mas que los ~95 s de avance hasta la cam
 
 ### 09/11/2026 — Skate: el final llega a un avance FIJO
 Antes el final esperaba a que no quedara nadie vivo, y la duración dependía de cuánto se tardara en matar. Nuevo `StageLevel.forceEndX` (+ `levelDismiss`): al llegar el avance a ese valor se dejan de lanzar oleadas, se retiran los soldiers vivos y lo del nivel (helicópteros, balas, llamas) y se cuenta como terminado. Skate: `forceEndX` 26800 (~89 s a 5 px/f) y `bossFeetX` 27300 (antes 28400); arranca la camioneta ~90 s después de empezar el nivel, sin importar cuántos queden. Las oleadas que no llegaron a lanzarse se saltean.
+
+### 09/11/2026 — Skate: +4 s, la camioneta choca en la curva, sin tema de nivel completo
+- `forceEndX` 28000 y `bossFeetX` 28500 (+1200 de avance = 4 s más).
+- Final: la camioneta ya no se va por la derecha mientras la curva viene después de un rato largo; se queda en su lugar (la ruta corre) y cuando la baranda de la curva toca su frente (`sbgCurveScreenX` + `VAN_CURVE_HIT_X`/`VAN_FRONT_X`) salta a la cutscene (4 cuadros después). Tope de 420 cuadros si la curva no se empalma.
+- `StageLevel.noClearMusic`: el skate no toca el tema de nivel completo ni espera los segundos de fanfarria.

@@ -176,6 +176,15 @@ void sbgSetWrap(bool on) { sbgWrapOn = on; sbgWrapW = 0; sbgCurveOn = FALSE; sbg
 
 void sbgSetWrapCols(u16 cols) { sbgWrapW = cols; sbgCurveOn = FALSE; sbgWrapOff = 0; }
 
+static s16 sbgLastCamX;               // (09/11) el ultimo scroll de sbgUpdate
+
+// (09/11) x en pantalla del principio del tramo final (FALSE si no esta armado).
+bool sbgCurveScreenX(s16* x) {
+    if (!sbgCurveOn) return FALSE;
+    *x = (s16)((s16)(sbgCurveFrom - (s16)((u16)sbgLastCamX >> 3)) * 8 - (sbgLastCamX & 7));
+    return TRUE;
+}
+
 bool sbgCurveArm(u16 phase, u16 period) {
     if (!sbgWrapOn || !sbgWrapW || sbgCurveOn) return FALSE;
     for (u16 k = 1; k <= period + 1; k++) {
@@ -351,6 +360,7 @@ static void sbgStart(VDPPlane plane, u16 pal, u16 vramBase, u16 slots, s16 camX)
 }
 
 void sbgUpdate(s16 camX) {
+    sbgLastCamX = camX;
     ringUsed = 0;                     // la cola se vacio en el vblank
     // (12/10) Con la imagen repetida el scroll es u16 (da la vuelta a los
     // 65536 px = 8192 columnas, multiplo de las 64 del plano).

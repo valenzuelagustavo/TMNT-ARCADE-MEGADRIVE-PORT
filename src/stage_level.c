@@ -1449,10 +1449,12 @@ SceneId stageLevelRun(const StageLevel* L) {
         for (u8 k = 0; k < nPl; k++) playerPersistSave(pls[k]);
         XGM2_stop();
         XGM2_setLoopNumber(0);
-        playMusicVol(music_scene_clear, VOL_MUSIC_CLEAR);
-        u16 hold = (IS_PAL_SYSTEM ? 50 : 60) * STAGE_CLEAR_SECS;
-        while (hold > 0) { hold--; SYS_doVBlankProcess(); }
-        XGM2_stop();
+        if (!L->noClearMusic) {            // (09/11) el skate salta directo a la cutscene
+            playMusicVol(music_scene_clear, VOL_MUSIC_CLEAR);
+            u16 hold = (IS_PAL_SYSTEM ? 50 : 60) * STAGE_CLEAR_SECS;
+            while (hold > 0) { hold--; SYS_doVBlankProcess(); }
+            XGM2_stop();
+        }
         XGM2_setLoopNumber(-1);
     }
 

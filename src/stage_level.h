@@ -223,6 +223,7 @@ typedef struct {
     // (helicopteros, balas) y arranca el final. Asi la duracion no depende de cuanto se tarde en
     // matar a todos. 0 = sin tope (el final espera a que no quede nadie vivo).
     s16           forceEndX;
+    bool          noClearMusic;   // (09/11) al ganar no suena el tema de nivel completo ni se espera
     void          (*levelDismiss)(void);
     s16           skateLift;
     // (12/10) Actores de oleada (ver STAGE_SPECIAL). Pueden ser NULL.

@@ -94,6 +94,8 @@ void sbgSetWrap(bool on);
 // cumpla (col % cols) % period == phase, se dibuja ese tramo (la curva del skate). TRUE si quedo armado.
 void sbgSetWrapCols(u16 cols);
 bool sbgCurveArm(u16 phase, u16 period);
+// (09/11) x en pantalla (px) de la primera columna del tramo final; FALSE si todavia no se empalmo.
+bool sbgCurveScreenX(s16* x);
 
 // (01/10, garage) REGIONES VARIABLES: rectangulos de celdas del fondo (solo
 // el modo 1D: sbgInit/sbgInitRaw) con versiones alternas. La variante 0 es la

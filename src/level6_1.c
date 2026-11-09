@@ -757,7 +757,10 @@ static void copUpdate(Player** pls, u8 nPl) {
 #define VAN_BOARD_MAX    420
 #define VAN_INSIDE_T      12
 #define VAN_CLOSED_T      24
-#define VAN_HOLD_T       110       // (09/11) que se vea pasar la curva
+#define VAN_HOLD_T         4       // (09/11) el choque: casi directo a la cutscene
+#define VAN_FRONT_X      240       // el frente de la camioneta, desde su x (3 tiras de 80)
+#define VAN_CURVE_HIT_X  315       // donde la baranda de la curva empieza a doblar, desde su primera columna
+#define VAN_LEAVE_MAX    420       // tope de tiempo si la curva no llega
 #define VAN_SETTLE_MAX   120
 #define VAN_VRAM_T       120
 static const s16 vanEnterX[] = { -248, -188, -128, -86, -48, -18, 6, 24, 34, 40 };
@@ -955,11 +958,16 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
             XGM2_playPCMEx(car_sfx, sizeof(car_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
         }
         break;
-    case VS_LEAVE:
+    case VS_LEAVE: {
+        // (09/11) La camioneta sigue en su lugar (corre la ruta) hasta que la baranda de la curva la
+        // toca: ahi salta a la cutscene del choque. Si la curva no se empalma, tope de tiempo.
+        sbgCurveArm(LVL61_CURVE_PHASE, LVL61_CURVE_PERIOD);
         vanT++;
-        vanX = (s16)(VAN_PARK_X + (s16)(((u32)vanT * vanT) >> 2));    // arranca y acelera
-        if (vanX >= SCREEN_W + 8) { vanRelease(); vanSt = VS_HOLD; vanT = 0; }
+        s16 cx;
+        if ((sbgCurveScreenX(&cx) && (s16)(cx + VAN_CURVE_HIT_X) <= (s16)(vanX + VAN_FRONT_X)) || vanT >= VAN_LEAVE_MAX)
+            { vanSt = VS_HOLD; vanT = 0; }
         break;
+    }
     case VS_HOLD:
         if (++vanT >= VAN_HOLD_T) vanSt = VS_DONE;
         break;
@@ -1136,8 +1144,9 @@ static const StageLevel level61 = {
     .walkYMax     = LVL61_WALK_Y_MAX,
     .waves        = waves61,
     .nWaves       = sizeof(waves61) / sizeof(waves61[0]),
-    .bossFeetX    = 27300,          // (09/11) avance al que arranca el final (antes 28400)
-    .forceEndX    = 26800,          // (09/11) a este avance se corta todo (ver StageLevel.forceEndX)
+    .bossFeetX    = 28500,          // (09/11) avance al que arranca el final
+    .forceEndX    = 28000,          // (09/11) a este avance se corta todo (ver StageLevel.forceEndX)
+    .noClearMusic = TRUE,           // (09/11) sin el tema de nivel completo: directo a la cutscene
     .levelDismiss = lvl61Dismiss,
     .music        = music_skate,
     .musicVol     = 80,
