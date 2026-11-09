@@ -476,10 +476,10 @@ static void doorsUpdate(s16 camX, s16 lead) {
 }
 
 // ===========================================================================
-// PRUEBA (08/11): animacion de los colores 14 y 15 de la paleta del nivel (PAL0)
+// PRUEBA (08/11): animacion de los colores 13 y 14 de la paleta del nivel (PAL0)
 // ===========================================================================
 // Se intercambian entre si en 4 "tics" que se repiten: 2 LENTOS y 2 RAPIDOS.
-// El 15 es el negro de los contornos y el 14 el amarillo de los faroles: cambia todo el nivel.
+// El 13 es el rojo (los banquitos) y el 14 el amarillo (faroles); el 15 (negro) NO entra.
 // Para apagarlo: DOJO_PAL_CYCLE 0.
 #define DOJO_PAL_CYCLE   1
 #define PCY_SLOW        30              // frames de un tic lento
@@ -496,14 +496,14 @@ static void palCycleUpdate(void) {
     pcyT = 0;
     pcyIdx = (u8)((pcyIdx + 1) & 3);
     pcySwapped = !pcySwapped;
-    PAL_setColor(14, pal_dojo.data[pcySwapped ? 15 : 14]);
-    PAL_setColor(15, pal_dojo.data[pcySwapped ? 14 : 15]);
+    PAL_setColor(13, pal_dojo.data[pcySwapped ? 14 : 13]);
+    PAL_setColor(14, pal_dojo.data[pcySwapped ? 13 : 14]);
 #endif
 }
 
 static void palCycleRestore(void) {
 #if DOJO_PAL_CYCLE
-    if (pcySwapped) { PAL_setColor(14, pal_dojo.data[14]); PAL_setColor(15, pal_dojo.data[15]); }
+    if (pcySwapped) { PAL_setColor(13, pal_dojo.data[13]); PAL_setColor(14, pal_dojo.data[14]); }
 #endif
     pcySwapped = FALSE;
 }

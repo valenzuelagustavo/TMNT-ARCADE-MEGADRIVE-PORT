@@ -5587,6 +5587,6 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 
 La hoja del arcade del morado (732f425) puso en la fila 14 (`ENEMY_ANIM_GRAB`) 8 cuadros dibujados, y el soldier que agarra a una tortuga se veía encima del dibujo que ya trae la hoja de la tortuga (`ANIM_HELD`). La fila quedó transparente de nuevo (`foot_soldier_purple_13x13.png` y `ROWS` de `tools/gen_foot_purple_md.py`, con el cuadro `EMPTY`).
 
-### 08/11/2026 — Dojo: prueba de animación de los colores 14 y 15
+### 08/11/2026 — Dojo: prueba de animación de los colores 13 y 14
 
-`dojo_props.c`: los colores 14 (amarillo de los faroles) y 15 (negro de los contornos) de PAL0 se intercambian en ciclos de 4 tics: 2 lentos (30 frames) y 2 rápidos (8 frames). Es una prueba; se apaga con `DOJO_PAL_CYCLE 0` y se restaura la paleta al salir del nivel.
+`dojo_props.c`: los colores 13 (rojo) y 14 (amarillo) de PAL0 (el 15, negro, no entra) se intercambian en ciclos de 4 tics: 2 lentos (30 frames) y 2 rápidos (8 frames). Es una prueba; se apaga con `DOJO_PAL_CYCLE 0` y se restaura la paleta al salir del nivel.
