@@ -4,7 +4,7 @@ gen_foot_weapons_md.py (08/11) -- hojas del juego de los foot soldiers con arma,
 Parte de foot_<tipo>_sheet_md.png (tools/rip_arcade_foot_weapons.py + tools/gen_foot_sheet_arcade.py --pal),
 elige los cuadros de cada fila del juego (SPEC), los ESPEJA (el arcade mira a la izquierda, el juego a la
 derecha) y los acomoda en celdas parejas con los pies en (W/2, FY). Imprime el tamano de celda y los pies.
-Uso: python3 tools/gen_foot_weapons_md.py [tipo ...]   (white knife yellow gun hammer spear)
+Uso: python3 tools/gen_foot_weapons_md.py [tipo ...]   (white knife yellow gun fan hammer spear)
 """
 import json, sys
 from pathlib import Path
@@ -74,6 +74,19 @@ SPEC = {
     [('die', 1), ('die', 3), ('die', 5), ('die', 7), ('die', 8)],      # 6 EXPLODE (5f)
     fr(seq('shuffle_step', 0, 3), seq('shuffle_turn', 0, 1)),          # 7 TAUNT
     seq('flinch_bent_gun', 0, 3),                                      # 8
+ ]),
+ # (09/11) el del ABANICO (kind 07; en la ROM y en rip_arcade se llama 'axe'): mismas filas que el fusil
+ # (FAN_ANIM_* = GUN_ANIM_* en enemy.h) para reusar su codigo; tira 3 ondas (foot_fan_fx).
+ 'fan': ('axe', 'foot_fan_gen.png', [
+    seq('axe_soldier', 0),                                             # 0 IDLE
+    seq('axe_soldier', 0, 7),                                          # 1 WALK
+    seq('axe_soldier_1', 0, 7),                                        # 2 WALK_UP
+    seq('throw_axes', 0, 4) + [('axe_crouch_walk', 0)],                # 3 THROW (5f + agachado final)
+    seq('high_kick_axe', 0, 4),                                        # 4 KICK (patada alta)
+    seq('flinch_back_axe', 0),                                         # 5 HIT
+    [('die', 1), ('die', 3), ('die', 5), ('die', 7), ('die', 8)],      # 6 EXPLODE (5f)
+    fr(seq('shuffle_step', 0, 3), seq('shuffle_turn', 0, 1)),          # 7 TAUNT
+    seq('flinch_bent_axe', 0, 3),                                      # 8
  ]),
  'hammer': ('hammer', 'foot_hammer_gen.png', [
     seq('hammer_soldier', 0),                                          # 0 IDLE

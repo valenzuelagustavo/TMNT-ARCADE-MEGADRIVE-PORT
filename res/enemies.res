@@ -175,6 +175,11 @@ SPRITE foot_spear "sprites/foot_spear_gen.png" 18 9 FAST 6
 // Proyectiles: la bala del fusil ([0] en vuelo, [1] chispas en el piso, 6f)
 // en celdas de 16x24, y la lanza tirada (96x8).
 SPRITE foot_gun_fx "sprites/foot_gun_fx.png" 2 4 FAST 3
+// (09/11) El foot soldier del ABANICO (kind 07 del arcade; en la ROM figura como 'axe'): tools/gen_foot_weapons_md.py fan,
+// celda 72x72, pies (36,64), las mismas filas que foot_gun (FAN_ANIM_* = GUN_ANIM_*): [3] tira las ondas
+// (6f), [4] patada alta (5f). Su onda (kind 08): tools/gen_foot_fan_fx.py, 16x32, 4 cuadros (gira), origen (8,24).
+SPRITE foot_fan "sprites/foot_fan_gen.png" 9 9 FAST 6
+SPRITE foot_fan_fx "sprites/foot_fan_fx.png" 2 4 FAST 4
 SPRITE foot_spear_fx "sprites/foot_spear_fx.png" 12 5 FAST 0
 
 // --- Dinamita del foot soldier morado (18/09) --------------------------------

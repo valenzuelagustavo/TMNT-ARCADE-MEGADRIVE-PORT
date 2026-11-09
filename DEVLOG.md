@@ -5614,3 +5614,10 @@ La fila 14 vacía de la entrada anterior rompió la hoja: **rescomp descarta las
 - **Láseres** (kind 39/3A, electric column): espera de 8 tiempos (192…96), baja en 12 f, 48 f titilando (un frame sí y otro no), se va en 6; electrocuta (`playerElectroHit`). Gráfico nuevo rosa/blanco del arcade en PAL3 (`tools/gen_factory_laser.py`; antes blanco provisorio en PAL1).
 - **Mousers** (kind 4E, cloaca y fábrica; no las ratas de la nave de Baxter): corren a 0,75 px/f apuntando cada 8 f un rato al azar (< 240 f) o hasta 62 px, se arriman de costado a 0,5 px/f, muerden a ≤ 48 px; si se acaba el rato se sientan 120 f; con la tortuga en el piso se alejan 32 f y esperan. Antes: 0,42 px/f derecho a la tortuga.
 - **Granitor** (kind 1E): jugadas por pesos de la ROM (caminar / seguir / quedarse / saltar, duraciones 24-128), caminata apuntada en 16 direcciones cada 16 f a ~0,94 px/f (antes 0,58), ráfaga solo al terminar una jugada con una tortuga adelante a ≤ 140 px y 11 de lane (32/48/64/80 f, una llama cada 4, corta pasados 32 si pegó), culatazo con la chance por frame de la ROM, salto a 4 px/f con 40 f entre salto y temblor y **sin** daño al caer, se le puede pegar también disparando o golpeando. Se mantiene el anti-trabado.
+
+### 09/11/2026 — Foot soldier del ABANICO (kind 07) en The Factory
+
+El que la ROM llama "axe soldier" es en realidad el del **abanico**: `throw_axes` es el gesto con el que lanza **ondas** (kind 08, `axe_start`: 4 cuadros que giran). Nuevo tipo `ENEMY_TYPE_FOOT_SOLDIER_FAN` (8, PAL2):
+- Hoja `foot_fan` (`tools/gen_foot_weapons_md.py fan`, desde `rip_arcade/foot_axe`): celda 72x72, pies (36,64), las mismas 9 filas que el fusil (reusa su código: caminar, golpeado, muerte, la IA del arcade de "a distancia").
+- Ataque a distancia (`fanArcThrow`, 56 frames): una onda cada 16 frames, 3 en total (ROM `enemy_throw_axes`), a 4 px/f; atraviesa lo que toca y no se puede romper (`SHOT_FAN`, `foot_fan_fx` de `tools/gen_foot_fan_fx.py`). Cerca: patada alta (`fanArcKick`, `high_kick_axe` 8/6/6/6/8).
+- The Factory: los registros x512-513 y x1201 (antes iban como el del martillo).

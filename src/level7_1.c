@@ -44,14 +44,14 @@
 // arcade (ventanas 1064/1128/1184 -> 1041/1105/1169, huecos de los Mousers 230/358 -> 213/333,
 // la capsula a la camara 1175 = la 1200 de la capa B). lockX = esa camara, trigX = lockX + 180.
 // Lado +1 = entra por la derecha (bit 6 de flags sin poner). Kinds: 00 morado, 05 lanza,
-// 07 hacha (aca el martillo), 09 fusil, 0B boomerang (amarillo), 03/4B cuchillo, 15 ventana,
+// 07 abanico (tira ondas; la ROM lo llama 'axe'), 09 fusil, 0B boomerang (amarillo), 03/4B cuchillo, 15 ventana,
 // 18 dinamita, 4F hueco de Mousers, 53 Roadkill Rodney, 39 los lasers (factory_fx), 2B las
 // columnas con canon (techno_hazards), 28 tambores de aceite (no portados), 26 pizza, 1E Granitor.
 //   (antes: las paradas de camara medidas en el video, x 0,94, con naranjas donde la ROM tiene
 //   los del fusil y sin las ventanas, los dinamiteros, el segundo hueco ni los Rodney)
 #define P ENEMY_TYPE_FOOT_SOLDIER
 #define S ENEMY_TYPE_FOOT_SOLDIER_SPEAR
-#define H ENEMY_TYPE_FOOT_SOLDIER_HAMMER
+#define F ENEMY_TYPE_FOOT_SOLDIER_FAN       // (09/11) el del abanico
 #define G ENEMY_TYPE_FOOT_SOLDIER_GUN
 #define Y ENEMY_TYPE_FOOT_SOLDIER_YELLOW
 #define K ENEMY_TYPE_FOOT_SOLDIER_KNIFE
@@ -73,8 +73,8 @@ static const StageWave waves71[] = {
     {  140,    0, 5, { P, P, P, M, T },       { +1, -1, +1, 0, 0 },           { 0, 0, 0, 0, 0 } },
     // x358 el segundo hueco (rompe la pared al quedar a menos de 0x100 en pantalla)
     {  280,  100, 1, { M },                   { 0 },                          { 1 } },
-    // x512-513 hachas; x553-554 lanzas por la izquierda
-    {  315,  135, 2, { H, H },                { +1, +1 },                     { 0 } },
+    // x512-513 abanicos; x553-554 lanzas por la izquierda
+    {  315,  135, 2, { F, F },                { +1, +1 },                     { 0 } },
     {  356,  176, 2, { S, S },                { -1, -1 },                     { 0 } },
     // x608-610 y x704-706: lanzas (entre medio, los lasers: kind 39 x598/694/790)
     {  411,  231, 3, { S, S, S },             { +1, +1, +1 },                 { 0 } },
@@ -86,10 +86,10 @@ static const StageWave waves71[] = {
     // x1096 boomerang
     {  899,  719, 1, { Y },                   { +1 },                         { 0 } },
     // x1064 / x1128 / x1184: los de las VENTANAS (la camara se clava donde se ve cada una)
-    // con los boomerang x1160 y x1200, el hacha x1201 y el segundo dinamitero (x1244, barriles)
+    // con los boomerang x1160 y x1200, el abanico x1201 y el segundo dinamitero (x1244, barriles)
     {  971,  791, 2, { W, Y },                { 0, +1 },                      { 0, 0 } },
     { 1035,  855, 1, { W },                   { 0 },                          { 1 } },
-    { 1099,  919, 4, { W, Y, H, T },          { 0, +1, +1, 0 },               { 2, 0, 0, 1 } },
+    { 1099,  919, 4, { W, Y, F, T },          { 0, +1, +1, 0 },               { 2, 0, 0, 1 } },
     // x1544-1546 morados por la izquierda; la CAPSULA (capa B 0x4B000)
     { 1330, 1150, 3, { P, P, P },             { -1, -1, -1 },                 { 0 } },
     { 1355, 1172, 1, { C },                   { 0 },                          { CAP_X } },
@@ -102,7 +102,7 @@ static const StageWave waves71[] = {
 };
 #undef P
 #undef S
-#undef H
+#undef F
 #undef G
 #undef Y
 #undef K

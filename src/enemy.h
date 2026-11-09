@@ -16,6 +16,7 @@
 #define ENEMY_TYPE_FOOT_SOLDIER_HAMMER 5   // (06/10) morado del MARTILLO (PAL2)
 #define ENEMY_TYPE_FOOT_SOLDIER_SPEAR  6   // (06/10) morado de la LANZA (PAL2)
 #define ENEMY_TYPE_FOOT_SOLDIER_KNIFE  7   // (10/10) blanco del CUCHILLO (PAL3)
+#define ENEMY_TYPE_FOOT_SOLDIER_FAN    8   // (09/11) el del ABANICO (kind 07 del arcade, PAL2): tira 3 ondas
 
 #define MAX_ENEMIES         8
 #define ENEMY_SPEED         1
@@ -497,6 +498,23 @@
 // Celdas (px). Pies en el borde de abajo.
 // (08/11) Hojas del ARCADE (tools/gen_foot_weapons_md.py): los pies ya no estan en el borde de abajo.
 #define ENEMY_SPRITE_W_GUN     144
+// (09/11) ABANICO (foot_fan): celda 72x72, pies en (36,64). Usa el camino del fusil (mismas filas:
+// FAN_ANIM_* = GUN_ANIM_*), con su propio ataque: 3 ondas (kind 08) cada 16 frames, y patada alta.
+#define ENEMY_SPRITE_W_FAN      72
+#define ENEMY_SPRITE_H_FAN      72
+#define ENEMY_FOOT_OFFSET_FAN   64
+#define ENEMY_HP_FAN             4
+// Arcade (enemy_throw_axes 04EBD6): la anim 8/4/4/4/4 ticks, la ultima se queda, una onda cada 16
+// frames (16, 32, 48) y despues agachado (axe_crouch_walk). timer = time - 1 - transcurrido.
+#define FAN_ARC_THROW_TIME      56
+#define FAN_WAVE_T1             39
+#define FAN_WAVE_T2             23
+#define FAN_WAVE_T3              7
+#define FAN_ARC_KICK_TIME       34    // high_kick_axe: 8/6/6/6/8
+#define FAN_WAVE_DX             38    // la ROM: 0x28 adelante (x 0,94)
+#define FAN_WAVE_Z              18    //   y a 0x14 de alto
+#define FAN_WAVE_Q            1024    // 4 px/f (0x400), atraviesa lo que toca, no se rompe
+#define FAN_WAVE_W              16    // celda de foot_fan_fx
 #define ENEMY_SPRITE_H_GUN      72
 #define ENEMY_FOOT_OFFSET_GUN   64
 #define ENEMY_SPRITE_W_HAMMER  112
@@ -1081,6 +1099,7 @@ typedef struct {
 #define SHOT_BULLET   1
 #define SHOT_SPEAR    2
 #define SHOT_KNIFE    3    // (10/10) cuchillo del blanco
+#define SHOT_FAN      4    // (09/11) onda del abanico
 
 // Resetea el estado global de la IA (contador de atacantes simultáneos y
 // reparto de targets) e informa cuántos jugadores hay (1 o 2).

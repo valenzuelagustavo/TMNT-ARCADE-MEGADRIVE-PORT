@@ -1,0 +1,1607 @@
+{
+ "run_in": {
+  "rom_animation": "0x54908",
+  "cell_w": 64,
+  "cell_h": 80,
+  "feet_x": 32,
+  "feet_y": 72,
+  "frames": 7,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    6
+   ],
+   [
+    3,
+    6
+   ],
+   [
+    4,
+    6
+   ],
+   [
+    5,
+    6
+   ],
+   [
+    6,
+    6
+   ]
+  ],
+  "total_ticks": 42
+ },
+ "run_a": {
+  "rom_animation": "0x54954",
+  "cell_w": 48,
+  "cell_h": 64,
+  "feet_x": 24,
+  "feet_y": 56,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    6
+   ]
+  ],
+  "total_ticks": 18
+ },
+ "run_b": {
+  "rom_animation": "0x54978",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    6
+   ]
+  ],
+  "total_ticks": 18
+ },
+ "run_c": {
+  "rom_animation": "0x5499c",
+  "cell_w": 32,
+  "cell_h": 64,
+  "feet_x": 16,
+  "feet_y": 56,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    6
+   ]
+  ],
+  "total_ticks": 18
+ },
+ "run_d": {
+  "rom_animation": "0x549c0",
+  "cell_w": 32,
+  "cell_h": 64,
+  "feet_x": 16,
+  "feet_y": 56,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    6
+   ]
+  ],
+  "total_ticks": 18
+ },
+ "dash": {
+  "rom_animation": "0x54a78",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 8,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    3
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    3,
+    3
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    5,
+    3
+   ],
+   [
+    6,
+    3
+   ],
+   [
+    7,
+    3
+   ]
+  ],
+  "total_ticks": 24
+ },
+ "crouch_walk": {
+  "rom_animation": "0x549e4",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 64,
+  "frames": 5,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    8
+   ],
+   [
+    2,
+    24
+   ],
+   [
+    3,
+    8
+   ],
+   [
+    4,
+    24
+   ]
+  ],
+  "total_ticks": 72
+ },
+ "shuffle_start": {
+  "rom_animation": "0x54a18",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    24
+   ]
+  ],
+  "total_ticks": 36
+ },
+ "shuffle_step": {
+  "rom_animation": "0x54a38",
+  "cell_w": 64,
+  "cell_h": 56,
+  "feet_x": 32,
+  "feet_y": 48,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    8
+   ],
+   [
+    2,
+    8
+   ],
+   [
+    3,
+    8
+   ]
+  ],
+  "total_ticks": 32
+ },
+ "shuffle_turn": {
+  "rom_animation": "0x54a62",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 64,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ]
+  ],
+  "total_ticks": 12
+ },
+ "high_kick": {
+  "rom_animation": "0x54d76",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 64,
+  "frames": 5,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    6
+   ],
+   [
+    3,
+    6
+   ],
+   [
+    4,
+    8
+   ]
+  ],
+  "total_ticks": 34
+ },
+ "wall_spin": {
+  "rom_animation": "0x54eac",
+  "cell_w": 48,
+  "cell_h": 88,
+  "feet_x": 24,
+  "feet_y": 64,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    0,
+    18
+   ]
+  ],
+  "total_ticks": 30
+ },
+ "wall_slide_down": {
+  "rom_animation": "0x54ecc",
+  "cell_w": 96,
+  "cell_h": 64,
+  "feet_x": 48,
+  "feet_y": 56,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    8
+   ],
+   [
+    2,
+    8
+   ]
+  ],
+  "total_ticks": 24
+ },
+ "knocked_back": {
+  "rom_animation": "0x54c54",
+  "cell_w": 64,
+  "cell_h": 56,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "total_ticks": 9
+ },
+ "knocked_back_fly": {
+  "rom_animation": "0x54c6a",
+  "cell_w": 96,
+  "cell_h": 64,
+  "feet_x": 48,
+  "feet_y": 56,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    16
+   ],
+   [
+    0,
+    4
+   ],
+   [
+    2,
+    1
+   ]
+  ],
+  "total_ticks": 25
+ },
+ "walk": {
+  "rom_animation": "0x547c6",
+  "cell_w": 48,
+  "cell_h": 72,
+  "feet_x": 24,
+  "feet_y": 64,
+  "frames": 8,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    4,
+    6
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    6,
+    4
+   ],
+   [
+    7,
+    4
+   ]
+  ],
+  "total_ticks": 36
+ },
+ "walk_turn": {
+  "rom_animation": "0x5481c",
+  "cell_w": 48,
+  "cell_h": 72,
+  "feet_x": 24,
+  "feet_y": 64,
+  "frames": 8,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    4,
+    6
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    6,
+    4
+   ],
+   [
+    7,
+    4
+   ]
+  ],
+  "total_ticks": 36
+ },
+ "grab": {
+  "rom_animation": "0x54872",
+  "cell_w": 48,
+  "cell_h": 72,
+  "feet_x": 24,
+  "feet_y": 64,
+  "frames": 8,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    5
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    3,
+    3
+   ],
+   [
+    4,
+    5
+   ],
+   [
+    5,
+    3
+   ],
+   [
+    6,
+    3
+   ],
+   [
+    7,
+    3
+   ]
+  ],
+  "total_ticks": 28
+ },
+ "flinch_back": {
+  "rom_animation": "0x54b4e",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 5,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    8
+   ],
+   [
+    4,
+    6
+   ]
+  ],
+  "total_ticks": 26
+ },
+ "flinch_bent": {
+  "rom_animation": "0x54b82",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    8
+   ],
+   [
+    3,
+    6
+   ]
+  ],
+  "total_ticks": 26
+ },
+ "flinch_reel": {
+  "rom_animation": "0x54bac",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 64,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    8
+   ],
+   [
+    3,
+    6
+   ]
+  ],
+  "total_ticks": 26
+ },
+ "flinch_hunched": {
+  "rom_animation": "0x54bd6",
+  "cell_w": 32,
+  "cell_h": 56,
+  "feet_x": 16,
+  "feet_y": 48,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    14
+   ]
+  ],
+  "total_ticks": 22
+ },
+ "knocked_forward": {
+  "rom_animation": "0x54bec",
+  "cell_w": 48,
+  "cell_h": 48,
+  "feet_x": 24,
+  "feet_y": 48,
+  "frames": 1,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    0
+   ]
+  ],
+  "total_ticks": 0
+ },
+ "knocked_forward_fly": {
+  "rom_animation": "0x54bf6",
+  "cell_w": 64,
+  "cell_h": 56,
+  "feet_x": 32,
+  "feet_y": 48,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    1
+   ]
+  ],
+  "total_ticks": 9
+ },
+ "knocked_forward_lie_getup": {
+  "rom_animation": "0x54c16",
+  "cell_w": 64,
+  "cell_h": 56,
+  "feet_x": 32,
+  "feet_y": 48,
+  "frames": 6,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    8
+   ],
+   [
+    2,
+    8
+   ],
+   [
+    3,
+    8
+   ],
+   [
+    4,
+    8
+   ],
+   [
+    5,
+    8
+   ]
+  ],
+  "total_ticks": 48
+ },
+ "knocked_back_lie_getup": {
+  "rom_animation": "0x54c94",
+  "cell_w": 80,
+  "cell_h": 64,
+  "feet_x": 40,
+  "feet_y": 56,
+  "frames": 5,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    8
+   ],
+   [
+    2,
+    8
+   ],
+   [
+    3,
+    8
+   ],
+   [
+    4,
+    8
+   ]
+  ],
+  "total_ticks": 40
+ },
+ "jab": {
+  "rom_animation": "0x54cc8",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    8
+   ]
+  ],
+  "total_ticks": 24
+ },
+ "chop": {
+  "rom_animation": "0x54d02",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    8
+   ]
+  ],
+  "total_ticks": 24
+ },
+ "swing": {
+  "rom_animation": "0x54d3c",
+  "cell_w": 64,
+  "cell_h": 96,
+  "feet_x": 32,
+  "feet_y": 88,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    8
+   ]
+  ],
+  "total_ticks": 24
+ },
+ "jump_kick": {
+  "rom_animation": "0x54b1c",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 64,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    14
+   ],
+   [
+    1,
+    8
+   ]
+  ],
+  "total_ticks": 34
+ },
+ "die": {
+  "rom_animation": "0x54dba",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 9,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    4,
+    4
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    6,
+    4
+   ],
+   [
+    7,
+    4
+   ],
+   [
+    8,
+    4
+   ]
+  ],
+  "total_ticks": 36
+ },
+ "die_on_back": {
+  "rom_animation": "0x54e16",
+  "cell_w": 96,
+  "cell_h": 56,
+  "feet_x": 48,
+  "feet_y": 48,
+  "frames": 7,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    4,
+    4
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    6,
+    4
+   ]
+  ],
+  "total_ticks": 28
+ },
+ "wall_forward": {
+  "rom_animation": "0x54e62",
+  "cell_w": 48,
+  "cell_h": 80,
+  "feet_x": 24,
+  "feet_y": 72,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    0,
+    18
+   ]
+  ],
+  "total_ticks": 30
+ },
+ "wall_forward_slide_down": {
+  "rom_animation": "0x54e82",
+  "cell_w": 64,
+  "cell_h": 56,
+  "feet_x": 32,
+  "feet_y": 48,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    6
+   ],
+   [
+    3,
+    6
+   ]
+  ],
+  "total_ticks": 24
+ },
+ "throw_low": {
+  "rom_animation": "0x54f36",
+  "cell_w": 64,
+  "cell_h": 56,
+  "feet_x": 32,
+  "feet_y": 48,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    6
+   ]
+  ],
+  "total_ticks": 18
+ },
+ "crouch": {
+  "rom_animation": "0x54ace",
+  "cell_w": 32,
+  "cell_h": 64,
+  "feet_x": 16,
+  "feet_y": 56,
+  "frames": 1,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ]
+  ],
+  "total_ticks": 8
+ },
+ "leap": {
+  "rom_animation": "0x54ada",
+  "cell_w": 48,
+  "cell_h": 72,
+  "feet_x": 24,
+  "feet_y": 64,
+  "frames": 1,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    0
+   ]
+  ],
+  "total_ticks": 0
+ },
+ "dive_in_uncurl": {
+  "rom_animation": "0x54ae4",
+  "cell_w": 32,
+  "cell_h": 72,
+  "feet_x": 16,
+  "feet_y": 64,
+  "frames": 1,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    0
+   ]
+  ],
+  "total_ticks": 0
+ },
+ "dive_in_curl": {
+  "rom_animation": "0x54aee",
+  "cell_w": 32,
+  "cell_h": 48,
+  "feet_x": 16,
+  "feet_y": 32,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    3
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    3,
+    3
+   ]
+  ],
+  "total_ticks": 12
+ },
+ "dive_in_dive": {
+  "rom_animation": "0x5c566",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ]
+  ],
+  "total_ticks": 12
+ },
+ "hang_in_start": {
+  "rom_animation": "0x5c52c",
+  "cell_w": 32,
+  "cell_h": 88,
+  "feet_x": 16,
+  "feet_y": 64,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    8
+   ]
+  ],
+  "total_ticks": 16
+ },
+ "hang_in": {
+  "rom_animation": "0x4cf68",
+  "cell_w": 32,
+  "cell_h": 96,
+  "feet_x": 16,
+  "feet_y": 96,
+  "frames": 1,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ]
+  ],
+  "total_ticks": 4
+ },
+ "walk_in_walk": {
+  "rom_animation": "0x5c5a4",
+  "cell_w": 48,
+  "cell_h": 64,
+  "feet_x": 24,
+  "feet_y": 56,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    6
+   ],
+   [
+    1,
+    6
+   ]
+  ],
+  "total_ticks": 24
+ },
+ "step_out": {
+  "rom_animation": "0x4c7b2",
+  "cell_w": 32,
+  "cell_h": 72,
+  "feet_x": 16,
+  "feet_y": 64,
+  "frames": 6,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    4,
+    4
+   ],
+   [
+    5,
+    4
+   ]
+  ],
+  "total_ticks": 24
+ },
+ "step_out_bomber": {
+  "rom_animation": "0x547f8",
+  "cell_w": 32,
+  "cell_h": 72,
+  "feet_x": 16,
+  "feet_y": 64,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ]
+  ],
+  "total_ticks": 12
+ },
+ "step_down": {
+  "rom_animation": "0x4c444",
+  "cell_w": 48,
+  "cell_h": 64,
+  "feet_x": 24,
+  "feet_y": 64,
+  "frames": 1,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    0
+   ]
+  ],
+  "total_ticks": 0
+ },
+ "drop": {
+  "rom_animation": "0x4cb1e",
+  "cell_w": 32,
+  "cell_h": 64,
+  "feet_x": 16,
+  "feet_y": 64,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ]
+  ],
+  "total_ticks": 12
+ },
+ "hop_up": {
+  "rom_animation": "0x4cf5e",
+  "cell_w": 48,
+  "cell_h": 96,
+  "feet_x": 24,
+  "feet_y": 96,
+  "frames": 2,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    4
+   ]
+  ],
+  "total_ticks": 8
+ },
+ "crouch_to_hop": {
+  "rom_animation": "0x4cf3e",
+  "cell_w": 32,
+  "cell_h": 64,
+  "feet_x": 16,
+  "feet_y": 64,
+  "frames": 3,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    20
+   ],
+   [
+    2,
+    4
+   ]
+  ],
+  "total_ticks": 28
+ },
+ "axe_soldier": {
+  "rom_animation": "0x575aa",
+  "cell_w": 48,
+  "cell_h": 72,
+  "feet_x": 24,
+  "feet_y": 64,
+  "frames": 8,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    4,
+    6
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    6,
+    4
+   ],
+   [
+    7,
+    4
+   ]
+  ],
+  "total_ticks": 36
+ },
+ "axe_soldier_1": {
+  "rom_animation": "0x57600",
+  "cell_w": 48,
+  "cell_h": 72,
+  "feet_x": 24,
+  "feet_y": 64,
+  "frames": 8,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    4,
+    6
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    6,
+    4
+   ],
+   [
+    7,
+    4
+   ]
+  ],
+  "total_ticks": 36
+ },
+ "axe_soldier_2": {
+  "rom_animation": "0x57656",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 8,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    3
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    3
+   ],
+   [
+    3,
+    3
+   ],
+   [
+    4,
+    3
+   ],
+   [
+    5,
+    3
+   ],
+   [
+    6,
+    3
+   ],
+   [
+    7,
+    3
+   ]
+  ],
+  "total_ticks": 24
+ },
+ "throw_axes": {
+  "rom_animation": "0x576ac",
+  "cell_w": 80,
+  "cell_h": 64,
+  "feet_x": 40,
+  "feet_y": 56,
+  "frames": 5,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    4,
+    4
+   ]
+  ],
+  "total_ticks": 24
+ },
+ "axe_crouch_walk": {
+  "rom_animation": "0x576e4",
+  "cell_w": 48,
+  "cell_h": 64,
+  "feet_x": 24,
+  "feet_y": 56,
+  "frames": 1,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ]
+  ],
+  "total_ticks": 8
+ },
+ "axe_start": {
+  "rom_animation": "0x576f0",
+  "cell_w": 16,
+  "cell_h": 32,
+  "feet_x": 8,
+  "feet_y": 24,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    4
+   ]
+  ],
+  "total_ticks": 16
+ },
+ "high_kick_axe": {
+  "rom_animation": "0x5773a",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 64,
+  "frames": 5,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    8
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    6
+   ],
+   [
+    3,
+    6
+   ],
+   [
+    4,
+    8
+   ]
+  ],
+  "total_ticks": 34
+ },
+ "flinch_back_axe": {
+  "rom_animation": "0x5777e",
+  "cell_w": 64,
+  "cell_h": 80,
+  "feet_x": 32,
+  "feet_y": 72,
+  "frames": 5,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    4
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    4
+   ],
+   [
+    3,
+    8
+   ],
+   [
+    4,
+    6
+   ]
+  ],
+  "total_ticks": 26
+ },
+ "flinch_bent_axe": {
+  "rom_animation": "0x577b2",
+  "cell_w": 64,
+  "cell_h": 64,
+  "feet_x": 32,
+  "feet_y": 56,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    8
+   ],
+   [
+    3,
+    6
+   ]
+  ],
+  "total_ticks": 26
+ },
+ "flinch_reel_axe": {
+  "rom_animation": "0x577dc",
+  "cell_w": 64,
+  "cell_h": 72,
+  "feet_x": 32,
+  "feet_y": 64,
+  "frames": 4,
+  "sequence_[frame,ticks]": [
+   [
+    0,
+    6
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    2,
+    8
+   ],
+   [
+    3,
+    6
+   ]
+  ],
+  "total_ticks": 26
+ }
+}

@@ -50,6 +50,7 @@ static u8 enemyAnimIdle(const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_ANIM_IDLE;
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return KNIFE_ANIM_IDLE;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_ANIM_IDLE;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_ANIM_IDLE;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return HAMMER_ANIM_IDLE;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return SPEAR_ANIM_IDLE;
@@ -67,6 +68,7 @@ static u8 enemyAnimWalk(const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_ANIM_WALK;
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return KNIFE_ANIM_WALK;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_ANIM_WALK;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_ANIM_WALK;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return HAMMER_ANIM_WALK;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return SPEAR_ANIM_WALK;
@@ -80,6 +82,7 @@ static u8 enemyAnimWalkUp(const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_ANIM_WALK_UP;
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return KNIFE_ANIM_WALK_UP;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_ANIM_WALK_UP;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_ANIM_WALK_UP;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return HAMMER_ANIM_WALK_UP;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return SPEAR_ANIM_WALK_UP;
@@ -116,6 +119,7 @@ static u8 enemyAnimExplode(const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_ANIM_EXPLODE;
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return KNIFE_ANIM_EXPLODE;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_ANIM_EXPLODE;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_ANIM_EXPLODE;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return HAMMER_ANIM_EXPLODE;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return SPEAR_ANIM_EXPLODE;
@@ -147,7 +151,7 @@ static u8 enemyAnimHit(Enemy* e) {
     }
     if (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE)  return WHITE_ANIM_HIT;
     if (e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE)  return KNIFE_ANIM_HIT;
-    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN)    return GUN_ANIM_HIT;
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN || e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN) return GUN_ANIM_HIT;
     if (e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) return HAMMER_ANIM_HIT;
     if (e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR)  return SPEAR_ANIM_HIT;
     u8 hitAnim = (u8)(((e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW)
@@ -194,6 +198,7 @@ static u16 enemyExplodeTime(const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return WHITE_EXPLODE_TIME;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_EXPLODE_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_EXPLODE_TIME;   // (22/10)
         // (29/10) La lanza y (31/10) el martillo mueren con la muerte del
         // purple (6 frames x 8 ticks, armada en la fila de explosion de su
@@ -224,6 +229,8 @@ static u16 enemyExplodeResume(const Enemy* e) {
 static void enemyDeathPose(Enemy* e) {
     if (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN)
         e->footOffset = ENEMY_FOOT_OFFSET_GUN - GUN_DEATH_DROP;
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN)
+        e->footOffset = ENEMY_FOOT_OFFSET_FAN - GUN_DEATH_DROP;
 }
 
 // Devuelve el rango del hitbox del ataque actual según el tipo.
@@ -364,6 +371,18 @@ static const ComboStep gunArcButt[] = {
     { GUN_ANIM_BUTT, GUN_ARC_BUTT_TIME, 0, 0, 0, 0, PSEQ(gunArcButtSeq),
       gunArcButtBox, (u8)(sizeof(gunArcButtBox) / sizeof(AtkBox)) }
 };
+// (09/11) ABANICO del arcade: tira (throw_axes 8/4/4/4 y el ultimo hasta las 3 ondas, agachado al
+// final) y patada alta (high_kick_axe 8/6/6/6/8, pega en el 3er cuadro: la pierna arriba).
+static const AtkFrame fanArcThrowSeq[] = { {0, 8, 0}, {1, 4, 0}, {2, 4, 0}, {3, 4, 0}, {4, 28, 0}, {5, 8, 0} };
+static const AtkFrame fanArcKickSeq[]  = { {0, 8, 0}, {1, 6, 0}, {2, 6, 0}, {3, 6, 0}, {4, 8, 0} };
+static const AtkBox fanArcKickBox[] = { {19, 14, 22, 50} };
+static const ComboStep fanArcThrow[] = {
+    { GUN_ANIM_SHOOT, FAN_ARC_THROW_TIME, 0, 0, 0, 0, PSEQ(fanArcThrowSeq), NULL, 0 }
+};
+static const ComboStep fanArcKick[] = {
+    { GUN_ANIM_BUTT, FAN_ARC_KICK_TIME, 0, 0, 0, 0, PSEQ(fanArcKickSeq),
+      fanArcKickBox, (u8)(sizeof(fanArcKickBox) / sizeof(AtkBox)) }
+};
 static const ComboStep spearArcThrust[] = {
     { SPEAR_ANIM_THRUST, SPEAR_ARC_THRUST_TIME, 0, 0, 0, 0, PSEQ(spearArcThrustSeq),
       spearArcThrustBox, (u8)(sizeof(spearArcThrustBox) / sizeof(AtkBox)) }
@@ -445,6 +464,7 @@ static const ComboStep orangeComboThrow[] = { { ORANGE_ANIM_SHURIKEN,    ORANGE_
 
 static bool enemyHasWeapon(u8 type) {
     return type == ENEMY_TYPE_FOOT_SOLDIER_GUN ||
+           type == ENEMY_TYPE_FOOT_SOLDIER_FAN ||
            type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER ||
            type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR;
 }
@@ -479,6 +499,8 @@ static const ComboStep* comboStepsFor(u8 type, u8 attackType) {
             return (attackType == ENEMY_ATTACK_GUN) ? gunArcShoot : gunArcButt;
         return gunComboButt;
     }
+    if (type == ENEMY_TYPE_FOOT_SOLDIER_FAN)                    // (09/11)
+        return (attackType == ENEMY_ATTACK_GUN) ? fanArcThrow : fanArcKick;
     if (type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) return HAMMER_ARCADE_AI ? hammerArcSmash : hammerComboSwing;
     if (type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR) {
         if (SPEAR_ARCADE_AI)
@@ -574,7 +596,7 @@ static s16 enemyMinX(const Enemy* e) {
         e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) return e->cameraOffsetX;
     // (06/10) Fusil y lanza tiran desde lejos: el CENTRO no sale de camara
     // (la celda es ancha por el arma, el borde de la celda si puede salir).
-    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN ||
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN || e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN ||
         e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR)
         return (s16)(e->cameraOffsetX - e->w / 2 + 16);
     return -(s16)e->w;
@@ -755,6 +777,29 @@ void enemySpearSpawn(s16 cx, s16 lane, s8 dir) {
     }
 }
 
+// (09/11) Onda del abanico (kind 08 del arcade): recta a 4 px/f, girando; atraviesa lo que toca
+// y no se la puede romper.
+static void enemyFanWaveSpawn(s16 cx, s16 lane, s8 dir) {
+    s16 i = shotSlot();
+    if (i < 0) return;
+    shurikens[i].x = cx;
+    shurikens[i].y = lane;
+    shurikens[i].dir = dir;
+    shurikens[i].cameraOffsetX = 0;
+    shurikens[i].active = 1;
+    shurikens[i].kind = SHOT_FAN;
+    XGM2_playPCMEx(shuriken_throw_sfx, sizeof(shuriken_throw_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
+    shurikens[i].spark = 0;
+    shurikens[i].acc = 0;
+    shurikens[i].zq = (s16)(FAN_WAVE_Z << 8);
+    shurikens[i].sprite = SPR_addSprite(&foot_fan_fx, -32, -32, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+    if (shurikens[i].sprite) {
+        SPR_setDepth(shurikens[i].sprite, -(lane) - 1);
+        SPR_setHFlip(shurikens[i].sprite, (dir < 0));
+        SPR_setAnimationLoop(shurikens[i].sprite, TRUE);
+    }
+}
+
 // (10/10) Cuchillo del blanco: 'cx' es el centro (mundo), recto a la altura
 // de la mano. Se rompe contra un golpe de la tortuga (pedazos).
 static void enemyKnifeSpawn(s16 cx, s16 lane, s8 dir, u8 palette) {
@@ -805,6 +850,16 @@ void shurikenUpdate(s16 camX) {
             if (s->sprite)
                 SPR_setPosition(s->sprite, s->x - camX - 8,
                                 s->y - (s->zq >> 8) - 20 - stageCamY);
+            continue;
+        }
+        if (s->kind == SHOT_FAN) {
+            u16 t = (u16)(s->acc + FAN_WAVE_Q);
+            s->acc = (u8)(t & 0xFF);
+            s->x += s->dir * (s16)(t >> 8);
+            if (s->x < camX - FAN_WAVE_W || s->x > camX + 320 + FAN_WAVE_W) { shotFree(i); continue; }
+            if (s->sprite)
+                SPR_setPosition(s->sprite, s->x - camX - FAN_WAVE_W / 2,
+                                s->y - FAN_WAVE_Z - 24 - stageCamY);
             continue;
         }
         if (s->kind == SHOT_KNIFE) {
@@ -886,6 +941,7 @@ bool shurikenCheckHitPlayer(s16 px, s16 py, s16* hitX) {
                 if (hitX) *hitX = s->x;
                 lastShotKind = s->kind;
                 // (08/11) Impacto del arcade: bala = burst, cuchillo/lanza = struck (se quedan un rato).
+                if (s->kind == SHOT_FAN) return TRUE;      // (09/11) la onda sigue de largo
                 if (s->sprite) {
                     if (s->kind == SHOT_BULLET) {
                         s->spark = GUN_SPARK_TIME;
@@ -933,7 +989,8 @@ bool shurikenBreakByPlayerAttack(const Player* p) {
 
     bool broke = FALSE;
     for (u16 i = 0; i < MAX_SHURIKENS; i++) {
-        if (!shurikens[i].active || shurikens[i].kind == SHOT_BULLET) continue;
+        if (!shurikens[i].active || shurikens[i].kind == SHOT_BULLET ||
+            shurikens[i].kind == SHOT_FAN) continue;     // (09/11) la onda no se rompe
         if (shurikens[i].spark) continue;
         s16 scx = (shurikens[i].kind == SHOT_SPEAR) ? shurikens[i].x
                                                      : shurikens[i].x + 8;
@@ -1525,6 +1582,7 @@ const SpriteDefinition* enemySheetDef(u8 type) {
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return (dificultad == DIFICULTAD_ARCADE) ? &foot_soldier_knife : &foot_soldier_knife_mega;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return &foot_soldier_yellow;
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return &foot_gun;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:    return &foot_fan;      // (09/11)
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return (dificultad == DIFICULTAD_ARCADE) ? &foot_hammer : &foot_hammer_mega;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return &foot_spear;
         default:                             return &foot_soldier;
@@ -1538,6 +1596,7 @@ s16 enemySpriteW(u8 type) {
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return ENEMY_SPRITE_W_KNIFE;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return ENEMY_SPRITE_W_YELLOW;
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return ENEMY_SPRITE_W_GUN;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:    return ENEMY_SPRITE_W_FAN;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return ENEMY_SPRITE_W_HAMMER;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return ENEMY_SPRITE_W_SPEAR;
         default:                             return ENEMY_SPRITE_W_PURPLE;
@@ -1565,6 +1624,7 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
                    : (type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE)  ? ENEMY_HP_WHITE
                    : (type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) ? ENEMY_HP_YELLOW
                    : (type == ENEMY_TYPE_FOOT_SOLDIER_GUN)    ? ENEMY_HP_GUN
+                   : (type == ENEMY_TYPE_FOOT_SOLDIER_FAN)    ? ENEMY_HP_FAN
                    : (type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) ? ENEMY_HP_HAMMER
                    : (type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR)  ? ENEMY_HP_SPEAR
                                                               : ENEMY_HP_PURPLE;
@@ -1634,9 +1694,11 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
         // (06/10) Celdas de las hojas con arma, pies en el borde de abajo.
         e->w          = enemySpriteW(type);
         e->h          = (type == ENEMY_TYPE_FOOT_SOLDIER_GUN)    ? ENEMY_SPRITE_H_GUN :
+                        (type == ENEMY_TYPE_FOOT_SOLDIER_FAN)    ? ENEMY_SPRITE_H_FAN :
                         (type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) ? ENEMY_SPRITE_H_HAMMER :
                                                                    ENEMY_SPRITE_H_SPEAR;
         e->footOffset = (type == ENEMY_TYPE_FOOT_SOLDIER_GUN)    ? ENEMY_FOOT_OFFSET_GUN :
+                        (type == ENEMY_TYPE_FOOT_SOLDIER_FAN)    ? ENEMY_FOOT_OFFSET_FAN :
                         (type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) ? ENEMY_FOOT_OFFSET_HAMMER :
                                                                    ENEMY_FOOT_OFFSET_SPEAR;
     } else {
@@ -2021,6 +2083,7 @@ s16 enemyBodyHalfW(const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return ENEMY_BODY_HALF_W_WHITE;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return ENEMY_BODY_HALF_W_YELLOW;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER:
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return ENEMY_BODY_HALF_W_FW;
@@ -2287,6 +2350,7 @@ static bool playerAttackHitsEnemyBox(const Player* p, const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW:
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER:
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:
@@ -2307,6 +2371,7 @@ s16 enemyBodyH(const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return ENEMY_BODY_H_WHITE;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return ENEMY_BODY_H_YELLOW;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return ENEMY_BODY_H_GUN;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER:
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return ENEMY_BODY_H_FW;
@@ -2397,7 +2462,8 @@ static inline bool enemyArcadeAI(const Enemy* e) {
            (SPEAR_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR) ||
            (HAMMER_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) ||
            (YELLOW_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) ||
-           (GUN_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN);
+           (GUN_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN) ||
+           e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN;                          // (09/11)
 }
 
 // Piensa (arcade enemy_think). Devuelve el estado nuevo.
@@ -2453,7 +2519,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     bool knife  = (e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE);
     bool spear  = (e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR);
     bool hammer = (e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER);
-    bool gun    = (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN);
+    bool gun    = (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN || e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN);   // (09/11) el abanico usa su tabla
     if (gun && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
         adx >= 1 && !playerIsGrabbed(p)) {
         // (08/11) Pistola: su tabla del arcade (ver GUN_ARCADE_AI).
@@ -2837,6 +2903,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         // (29/10) Tampoco el de la lanza ni (31/10) el del martillo: terminan
         // con la explosion del purple.
         if (enemyHasWeapon(e->type) && e->type != ENEMY_TYPE_FOOT_SOLDIER_GUN &&
+            e->type != ENEMY_TYPE_FOOT_SOLDIER_FAN &&
             e->type != ENEMY_TYPE_FOOT_SOLDIER_SPEAR &&
             e->type != ENEMY_TYPE_FOOT_SOLDIER_HAMMER)
             SPR_setVisibility(e->sprite, (e->timer < FW_BLINK_TIME && (e->timer & 2))
@@ -3162,7 +3229,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                 bool meleeOk  = (e->attackCooldown == 0 &&
                                  enemiesAttacking < diffMaxAttackers &&
                                  absS16(dy) <= ENEMY_ATTACK_TOL_Y);
-                if (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN) {
+                if (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN || e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN) {
                     if (meleeOk && cdist <= GUN_SHOOT_MIN) {
                         e->attackType = ENEMY_ATTACK_FRONT;          // culatazo
                         wantAttack = TRUE;
@@ -3324,7 +3391,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                 s16  cdist    = absS16(cdx);
                 s16  screenX  = ecx - e->cameraOffsetX;
                 bool onScreen = (screenX > 16) && (screenX < ENEMY_SCREEN_W - 16);
-                s16  standoff = (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN)    ? GUN_STANDOFF :
+                s16  standoff = (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN || e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN) ? GUN_STANDOFF :
                                 (e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER) ? HAMMER_STANDOFF :
                                 e->spearThrow ? SPEAR_THROW_STANDOFF : SPEAR_STANDOFF;
                 if (!onScreen) {
@@ -3549,6 +3616,10 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                         (e->timer == 31 || e->timer == 23 || e->timer == 15 || e->timer == 7))
                         enemyBulletSpawn((s16)(getEnemyCenterX(e) + e->dir * GUN_MUZZLE_DX),
                                          e->y, e->dir);
+                    // (09/11) Las 3 ondas del abanico, una cada 16 frames.
+                    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN && e->attackType == ENEMY_ATTACK_GUN &&
+                        (e->timer == FAN_WAVE_T1 || e->timer == FAN_WAVE_T2 || e->timer == FAN_WAVE_T3))
+                        enemyFanWaveSpawn((s16)(getEnemyCenterX(e) + e->dir * FAN_WAVE_DX), e->y, e->dir);
                     // (08/11) La lanza del arcade sale a los 20 ticks del tiro.
                     if (SPEAR_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR &&
                         e->attackType == ENEMY_ATTACK_SPEAR_THROW &&
@@ -3914,6 +3985,7 @@ s16 enemyLedgeJumpAnim(const Enemy* e) {
     case ENEMY_TYPE_FOOT_SOLDIER:        a = ENEMY_LEDGE_ANIM_PURPLE; break;
     case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: a = ENEMY_LEDGE_ANIM_YELLOW; break;
     case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: a = ENEMY_LEDGE_ANIM_ORANGE; break;
+    case ENEMY_TYPE_FOOT_SOLDIER_FAN:
     case ENEMY_TYPE_FOOT_SOLDIER_GUN:    a = ENEMY_LEDGE_ANIM_GUN;    break;
     case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  a = ENEMY_LEDGE_ANIM_WHITE;  break;
     case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  a = ENEMY_LEDGE_ANIM_KNIFE;  break;
