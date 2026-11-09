@@ -335,7 +335,7 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 #define COP_BOMBER_OUT_X  (-72)
 #define COP_BOMB_FIRST     30     // la primera, apenas entra en pantalla
 #define COP_BODY_CY        53     // (09/11) el centro del cuerpo, sobre la punta del arma: 161 - 48 - 60
-#define COP_LIFE          900     // (09/11) arcade: el rosa se queda 900 frames adelante y despues se va
+#define COP_LIFE          480     // (09/11) arcade: el rosa se queda 900 frames adelante y despues se va
 enum { COP_OFF = 0, COP_FLY, COP_DEAD };
 enum { CS_BODY = 0, CS_ROTOR, CS_N };
 static struct {
@@ -1065,24 +1065,24 @@ static void lvl61Update(Player** pls, u8 nPl, s16 camX) {
 #define CV  SP_COP_PURPLE
 static const StageWave waves61[] = {
     // x480..5888: helicopteros rosas
-    {   107, 0, 3, { CP, CP, CP },                 { 0 }, { 0 } },
-    {  1700, 0, 3, { CP, CP, CP },                 { 0 }, { 0 } },
-    {  3300, 0, 3, { CP, CP, CP },                 { 0 }, { 0 } },
+    {   107, 0, 2, { CP, CP },                     { 0 }, { 0 } },
+    {  1700, 0, 2, { CP, CP },                     { 0 }, { 0 } },
+    {  3300, 0, 2, { CP, CP },                     { 0 }, { 0 } },
     // x6144..7938: cuchillos (de a 3: izq, der, izq...)
     {  4827, 0, 7, { WT, K, K, K, K, K, K },       { 0, +1, -1, +1, +1, -1, +1 }, { 0 } },
     {  5800, 0, 3, { K, K, K },                    { +1, -1, +1 }, { 0 } },
     // x8192..12032: helicopteros rosas
-    {  6533, 0, 4, { WT, CP, CP, CP },             { 0 }, { 0 } },
-    {  8100, 0, 3, { CP, CP, CP },                 { 0 }, { 0 } },
-    {  9200, 0, 2, { CP, CP },                     { 0 }, { 0 } },
+    {  6533, 0, 3, { WT, CP, CP },                 { 0 }, { 0 } },
+    {  8100, 0, 2, { CP, CP },                     { 0 }, { 0 } },
+    {  9200, 0, 1, { CP },                         { 0 }, { 0 } },
     // x12288..16256: abanicos (por la derecha) y fusiles (por la izquierda), de a 3
     {  9947, 0, 7, { WT, F, F, F, G, G, G },       { 0, +1, +1, +1, -1, -1, -1 }, { 0 } },
     { 11200, 0, 6, { F, F, F, G, G, G },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
     { 12400, 0, 6, { F, F, F, G, G, G },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
     // x16384..20224: helicopteros violetas (los de los misiles)
-    { 13360, 0, 4, { WT, CV, CV, CV },             { 0 }, { 0 } },
-    { 14600, 0, 3, { CV, CV, CV },                 { 0 }, { 0 } },
-    { 15800, 0, 2, { CV, CV },                     { 0 }, { 0 } },
+    { 13360, 0, 3, { WT, CV, CV },                 { 0 }, { 0 } },
+    { 14600, 0, 2, { CV, CV },                     { 0 }, { 0 } },
+    { 15800, 0, 1, { CV },                         { 0 }, { 0 } },
     // x20480..24320: cuchillos de a uno, de los dos lados
     { 16773, 0, 5, { WT, K, K, K, K },             { 0, +1, -1, +1, -1 }, { 0 } },
     { 18300, 0, 4, { K, K, K, K },                 { +1, -1, +1, -1 }, { 0 } },
@@ -1091,8 +1091,8 @@ static const StageWave waves61[] = {
     { 21400, 0, 6, { G, G, G, F, F, F },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
     { 22600, 0, 6, { F, F, F, G, G, G },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
     // x28672..32513: violeta + rosa (de a un color por vez: comparten PAL3)
-    { 23600, 0, 5, { WT, CV, CP, CV, CP },         { 0 }, { 0 } },
-    { 25200, 0, 4, { CV, CP, CV, CP },             { 0 }, { 0 } },
+    { 23600, 0, 3, { WT, CV, CP },                 { 0 }, { 0 } },
+    { 25200, 0, 2, { CV, CP },                     { 0 }, { 0 } },
 };
 #undef K
 #undef G
