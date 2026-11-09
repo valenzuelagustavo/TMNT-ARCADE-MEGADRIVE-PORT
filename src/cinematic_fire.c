@@ -131,8 +131,12 @@
 #define T_A_TOTAL           127   // Duracion de la escena A (30/09: 121 -> 127
                                   // para que entren los 4 saltos escalonados)
 
-#define T_BAL_FIRE_IN        10   // "Fire!!" entra
-#define T_BAL_FIRE_OUT       35   // ...y sale
+// (09/11) "Fire!!" 10 -> 18: el fundido de entrada dura T_FADE_IN (20) y Splinter en reposo casi no
+// se veia. Ahora se lo ve quieto hasta que termina la voz y recien ahi levanta el baston.
+#define T_BAL_FIRE_IN        18   // "Fire!!" entra
+#define T_BAL_FIRE_OUT       43   // ...y sale
+// fire.wav dura 0,52 s = 15,6 cuadros de cinematica: la voz se apaga ~16 cuadros despues de entrar.
+#define T_SPL_RAISE         (T_BAL_FIRE_IN + 16)   // 34: Splinter levanta el baston
 #define T_BAL_HANG_IN        58   // "Hang on, April" entra
 #define T_BAL_HANG_OUT       86   // ...y sale
 
@@ -156,8 +160,8 @@
 #define CLIMB_STAGGER        11
 #define T_CLIMB_END        (T_CLIMB_START + 3 * CLIMB_STAGGER + T_CLIMB_TIME)   // 125
 #define SPL_FRAME_IDLE        0   // Splinter arranca en su 1ra pose (reposo)
-#define SPL_FRAME_ALERT       1   // ...y pasa a la 2da (baston en alto) apenas
-                                  // aparece el globo "Fire!!", quedandose ahi
+#define SPL_FRAME_ALERT       1   // ...y pasa a la 2da (baston en alto) cuando termina
+                                  // la voz "Fire!!" (T_SPL_RAISE), quedandose ahi
                                   // el resto de la escena (no respira).
 
 #define T_BLACK              5    // Negro pleno de cada transicion
@@ -708,6 +712,8 @@ static bool roofSceneA(void) {
 
     for (u16 f = 0; f < T_A_TOTAL; f++) {
         // --- Globos de dialogo + pose de Splinter ---
+        // (09/11) Levanta el baston (2da pose) cuando termina la voz "Fire!!" y se queda asi.
+        if (f == T_SPL_RAISE) SPR_setAnimAndFrame(splinterSpr, 0, SPL_FRAME_ALERT);
         if (f == T_BAL_FIRE_IN) {
             SPR_setAnimAndFrame(baloonSpr, 0, 0);       // "Fire!!"
             SPR_setVisibility(baloonSpr, VISIBLE);
@@ -717,9 +723,6 @@ static bool roofSceneA(void) {
             // en sound.h pero el Z80 no lo atiende, y usarlo corrompe el
             // comando del driver -- bug encontrado 29/08, ver DEVLOG).
             XGM2_playPCMEx(fire_vo, sizeof(fire_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
-            // Splinter pasa a la 2da pose (baston en alto) justo cuando
-            // aparece este globo, y se queda ahi el resto de la escena.
-            SPR_setAnimAndFrame(splinterSpr, 0, SPL_FRAME_ALERT);
         } else if (f == T_BAL_FIRE_OUT) {
             SPR_setVisibility(baloonSpr, HIDDEN);
         } else if (f == T_BAL_HANG_IN) {
