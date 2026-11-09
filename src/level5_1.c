@@ -993,7 +993,7 @@ static void rodUpdate(Player** pls, u8 nPl, s16 camX) {
 static void rodRelease(void) {
     for (u16 i = 0; i < ROD_MAX; i++) {
         if (rod[i].sprite) { SPR_releaseSprite(rod[i].sprite); rod[i].sprite = NULL; }
-        if (rod[i].laserSpr) { SPR_releaseSprite(rod[i].laserSpr); rod[i].laserSpr = NULL; }
+        for (u8 b = 0; b < ROBOT_BOLTS; b++) if (rod[i].laserSpr[b]) { SPR_releaseSprite(rod[i].laserSpr[b]); rod[i].laserSpr[b] = NULL; }
         if (rod[i].bubble) { SPR_releaseSprite(rod[i].bubble); rod[i].bubble = NULL; }
         rod[i].state = ROBOT_INACTIVE;
     }

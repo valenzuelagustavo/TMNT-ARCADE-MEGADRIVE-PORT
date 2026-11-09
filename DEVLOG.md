@@ -5574,4 +5574,4 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 ### 08/11/2026 — Rodney: explosión de la ROM y ajustes de IA
 
 - **Explosión:** la fila 11 de `robot_whip.png` recoloraba el cuerpo (ojo y rueda en magenta). Ahora son los 9 cuadros de la ROM (anim `0x5879E`, 2 ticks c/u) con el cuerpo azul y la explosión aparte (`tools/gen_rodney_wreck.py`; original en `res/sprites/orig/`). `ROBOT_DEAD` avanza los cuadros a mano.
-- **IA (robot.c, vale para nivel 1 y carretera):** salud 12, golpe normal 2 / especial 7, látigo preferido a ≤100 px. Pendiente: 3 rayos cada 4 frames, sistema de lados, rush de 180 frames.
+- **IA (robot.c, vale para nivel 1 y carretera):** salud 12, golpe normal 2 / especial 7, látigo preferido a ≤100 px; rush a 3 px/f hasta 180 frames, frena al pasarse 80 px de la tortuga (derrape 24 f = 0,125 px/f²); ráfaga de 3 rayos cada 4 frames. Sin portar todavía: sistema de lados (2 por tortuga) y la espera mientras la tortuga está caída.

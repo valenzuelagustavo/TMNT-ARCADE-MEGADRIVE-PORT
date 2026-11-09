@@ -54,61 +54,88 @@ static s16 robotToward(s16 v, s16 to, s16 step) {
 // ---------------------------------------------------------------------------
 // LÁSER — proyectil de vida independiente (sub-sprite whip_waves, anim láser)
 // ---------------------------------------------------------------------------
-static void robotKillLaser(Robot* r) {
-    if (r->laserSpr) { SPR_releaseSprite(r->laserSpr); r->laserSpr = NULL; }
-    r->laserActive = FALSE;
+static void robotKillBolt(Robot* r, u8 i) {
+    if (r->laserSpr[i]) { SPR_releaseSprite(r->laserSpr[i]); r->laserSpr[i] = NULL; }
+    r->laserActive[i] = FALSE;
 }
 
-static void robotFireLaser(Robot* r) {
-    if (r->laserActive) return;
-    r->laserActive = TRUE;
+static void robotKillLaser(Robot* r) {
+    for (u8 i = 0; i < ROBOT_BOLTS; i++) robotKillBolt(r, i);
+    r->boltsLeft = 0;
+}
+
+static bool robotLaserBusy(Robot* r) {
+    for (u8 i = 0; i < ROBOT_BOLTS; i++) if (r->laserActive[i]) return TRUE;
+    return r->boltsLeft != 0;
+}
+
+static void robotFireBolt(Robot* r) {
+    u8 i = 0;
+    while (i < ROBOT_BOLTS && r->laserActive[i]) i++;
+    if (i >= ROBOT_BOLTS) return;
+    r->laserActive[i] = TRUE;
     // (16/10) "rodney shoot" del arcade. (06/11) CH2 con caida a CH3: ver sfx_mix.h.
     sfxShot(14);
-    r->laserDir = r->dir;
-    r->laserAcc = 0;
+    r->laserDir[i] = r->dir;
+    r->laserAcc[i] = 0;
     // Sale de la posición del arma (centro del cuerpo) hacia 'dir'.
-    r->laserX = (r->dir > 0) ? r->x : (r->x - WHIP_SPRITE_W);
-    r->laserY = r->y;
+    r->laserX[i] = (r->dir > 0) ? r->x : (r->x - WHIP_SPRITE_W);
+    r->laserY[i] = r->y;
     s16 drawY = (r->y - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY;   // a la altura de la punta del arma
     // (16/10) PAL3: el arte nuevo (gen_robot_enemies.py) va en la paleta del
     // foot blanco, que el 1-1 ya tiene cargada en PAL3.
-    r->laserSpr = SPR_addSprite(&whip_waves, r->laserX - r->cameraOffsetX, drawY,
-                                TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
-    if (r->laserSpr) {
-        SPR_setHFlip(r->laserSpr, (r->laserDir < 0));
-        SPR_setAnimationLoop(r->laserSpr, FALSE);
-        SPR_setAnim(r->laserSpr, WHIP_ANIM_LASER);
-        SPR_setDepth(r->laserSpr, -(r->y) - 1);
+    r->laserSpr[i] = SPR_addSprite(&whip_waves, r->laserX[i] - r->cameraOffsetX, drawY,
+                                   TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+    if (r->laserSpr[i]) {
+        SPR_setHFlip(r->laserSpr[i], (r->laserDir[i] < 0));
+        SPR_setAnimationLoop(r->laserSpr[i], FALSE);
+        SPR_setAnim(r->laserSpr[i], WHIP_ANIM_LASER);
+        SPR_setDepth(r->laserSpr[i], -(r->y) - 1);
     }
 }
 
+// Arranca la rafaga: el primero sale ya, los otros 2 cada ROBOT_BOLT_GAP frames.
+static void robotFireLaser(Robot* r) {
+    if (robotLaserBusy(r)) return;
+    r->boltsLeft = ROBOT_BOLTS - 1;
+    r->boltTick = 0;
+    robotFireBolt(r);
+}
+
 static void robotUpdateLaser(Robot* r, Player** ps, u8 n) {
-    if (!r->laserActive) return;
-    r->laserX += r->laserDir * robotStep(&r->laserAcc, ROBOT_LASER_Q);
-
-    // Se corta al salir de CAMARA: la X de sprite del VDP envuelve fuera de
-    // pantalla y el rayo reaparecia por el otro borde.
-    s16 sx = r->laserX - r->cameraOffsetX;
-    if (sx + WHIP_SPRITE_W < -16 || sx > ROBOT_SCREEN_W + 16) {
-        robotKillLaser(r);
-        return;
+    if (r->boltsLeft && ++r->boltTick >= ROBOT_BOLT_GAP) {
+        r->boltTick = 0;
+        r->boltsLeft--;
+        robotFireBolt(r);
     }
+    for (u8 b = 0; b < ROBOT_BOLTS; b++) {
+        if (!r->laserActive[b]) continue;
+        r->laserX[b] += r->laserDir[b] * robotStep(&r->laserAcc[b], ROBOT_LASER_Q);
 
-    for (u8 i = 0; i < n; i++) {
-        Player* p = ps[i];
-        if (!p) continue;
-        s16 pcx = getPlayerHurtCX(p);
-        s16 py  = getPlayerY(p);
-        if (pcx >= r->laserX && pcx <= r->laserX + WHIP_SPRITE_W &&
-            rabs(py - r->laserY) <= ROBOT_LASER_TOL_Y && playerCanBeHit(p)) {
-            playerHitBars(p, r->laserX + WHIP_SPRITE_W / 2, ROBOT_LASER_DMG);
-            robotKillLaser(r);
-            return;
+        // Se corta al salir de CAMARA: la X de sprite del VDP envuelve fuera de
+        // pantalla y el rayo reaparecia por el otro borde.
+        s16 sx = r->laserX[b] - r->cameraOffsetX;
+        if (sx + WHIP_SPRITE_W < -16 || sx > ROBOT_SCREEN_W + 16) {
+            robotKillBolt(r, b);
+            continue;
         }
+        bool hit = FALSE;
+        for (u8 i = 0; i < n && !hit; i++) {
+            Player* p = ps[i];
+            if (!p) continue;
+            s16 pcx = getPlayerHurtCX(p);
+            s16 py  = getPlayerY(p);
+            if (pcx >= r->laserX[b] && pcx <= r->laserX[b] + WHIP_SPRITE_W &&
+                rabs(py - r->laserY[b]) <= ROBOT_LASER_TOL_Y && playerCanBeHit(p)) {
+                playerHitBars(p, r->laserX[b] + WHIP_SPRITE_W / 2, ROBOT_LASER_DMG);
+                robotKillBolt(r, b);
+                hit = TRUE;
+            }
+        }
+        if (!hit && r->laserSpr[b])
+            SPR_setPosition(r->laserSpr[b], r->laserX[b] - r->cameraOffsetX,
+                            (r->laserY[b] - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY);
     }
-    if (r->laserSpr)
-        SPR_setPosition(r->laserSpr, r->laserX - r->cameraOffsetX,
-                        (r->laserY - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY);
 }
 
 // Alcance actual del látigo según el frame del lanzamiento.
@@ -202,9 +229,6 @@ void robotInit(Robot* r) {
     r->hurtDir = 1;
     r->hp = ROBOT_HP;
     r->anim = 0xFF;
-    r->laserSpr = NULL;
-    r->laserActive = FALSE;
-    r->laserDir = 1;
     r->bubble = NULL;
     r->minX = ROBOT_MIN_X;  r->maxX = ROBOT_MAX_X;
     r->laneTop = ROBOT_LANE_TOP;  r->laneBottom = ROBOT_LANE_BOTTOM;
@@ -332,11 +356,18 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
         case ROBOT_FLEE: {
             // Se da vuelta al salir de camara o al quedar lejos detras de la
             // tortuga: la cruza una y otra vez.
-            if (r->dir < 0 && (r->x < cameraX || r->x < pcx - ROBOT_FLEE_BEHIND))
-                r->dir = 1;
-            else if (r->dir > 0 && (r->x > cameraX + ROBOT_SCREEN_W ||
-                                    r->x > pcx + ROBOT_FLEE_BEHIND))
-                r->dir = -1;
+            // (08/11) ROM: corre hasta pasarse ROBOT_FLEE_BEHIND px de la tortuga
+            // (o 180 frames) y ahi frena (el derrape) y se da vuelta. Al salir
+            // de camara tambien da la vuelta.
+            if ((r->dir < 0 && r->x < cameraX) || (r->dir > 0 && r->x > cameraX + ROBOT_SCREEN_W)) {
+                robotToBrake(r);
+                break;
+            }
+            if ((r->dir > 0 && r->x > pcx + ROBOT_FLEE_BEHIND) ||
+                (r->dir < 0 && r->x < pcx - ROBOT_FLEE_BEHIND)) {
+                robotToBrake(r);
+                break;
+            }
             r->x += r->dir * robotStep(&r->accX, ROBOT_FLEE_Q);
             r->y = robotToward(r->y, py - ROBOT_FLEE_LANE_DY,
                                robotStep(&r->accY, ROBOT_FLEE_LANE_Q));
@@ -377,6 +408,7 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
                 robotRestartAnim(r, ROBOT_ANIM_WHIP_WINDUP, FALSE);
             } else {
                 robotEnter(r, ROBOT_LASER);
+                r->laserFired = FALSE;
                 robotRestartAnim(r, ROBOT_ANIM_LASER, FALSE);
             }
             break;
@@ -482,9 +514,9 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
         case ROBOT_LASER: {
             // (11/10) El rayo sale con el ultimo frame de la anim (el del rayo):
             // antes van el aro, el rulo y la flecha.
-            if (!r->laserActive && r->timer > ROBOT_LASER_FIRE_DELAY &&
+            if (!r->laserFired && r->timer > ROBOT_LASER_FIRE_DELAY &&
                 r->sprite->frameInd >= (s16)r->sprite->animation->numFrame - 1)
-                robotFireLaser(r);
+                { robotFireLaser(r); r->laserFired = TRUE; }
             if (r->timer >= ROBOT_LASER_T) robotToFlee(r);   // el rayo sigue solo
             break;
         }

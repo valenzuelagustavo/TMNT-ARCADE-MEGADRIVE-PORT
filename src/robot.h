@@ -89,6 +89,8 @@
 #define ROBOT_HP              12   // (08/11) ROM: salud 0x0C
 #define ROBOT_SPECIAL_DMG      7   // (08/11) golpe normal 2, especial ~7 (ROM)
 #define ROBOT_NORMAL_DMG       2
+#define ROBOT_BOLTS            3   // (08/11) rayos por disparo (ROM)
+#define ROBOT_BOLT_GAP         4   // frames entre rayos
 
 // ---------------------------------------------------------------------------
 // Movimiento. r->x es el CENTRO del cuerpo (mundo).
@@ -98,13 +100,13 @@
 #define ROBOT_LANE_BOTTOM    200
 #define ROBOT_MIN_X         1000   // tope de seguridad (el empuje lo puede sacar de cuadro)
 #define ROBOT_MAX_X         1300
-#define ROBOT_FLEE_T          72   // (11/10) rueda ...
-#define ROBOT_FLEE_Q         704   // ... a 2,75 px/f (video)
+#define ROBOT_FLEE_T         180   // (08/11) ROM: rush de hasta 180 frames ...
+#define ROBOT_FLEE_Q         768   // ... a 3 px/f (ROM)
 #define ROBOT_FLEE_LANE_Q     32   // corrige la lane a 0,125 px/f ...
 #define ROBOT_FLEE_LANE_DY    10   // ... quedando estos px por ENCIMA de la tortuga
-#define ROBOT_FLEE_BEHIND     67   // se da vuelta al quedar esto detras de la tortuga
+#define ROBOT_FLEE_BEHIND     80   // frena al pasarse esto de la tortuga (ROM 0x50)
 #define ROBOT_BRAKE_T         48   // frena mirando a la tortuga ...
-#define ROBOT_SKID_T          18   // (11/10) los primeros frames del freno: derrapa con chispas
+#define ROBOT_SKID_T          24   // (08/11) frena a 0,125 px/f2 desde 3 px/f = 24 f;   // (11/10) los primeros frames del freno: derrapa con chispas
 #define ROBOT_BRAKE_Q        256   // ... alineandose a 1 px/f
 #define ROBOT_WALK_START_TICKS 24  // anim de arranque [3] antes de pasar a [12]
 #define ROBOT_HURT_T          30   // (11/10) golpeado: arco hacia atras ...
@@ -226,11 +228,14 @@ typedef struct {
     u16         bubbleT;
 
     // Proyectil LÁSER (vida independiente)
-    Sprite*     laserSpr;
-    bool        laserActive;
-    s16         laserX, laserY;
-    s8          laserDir;
-    u8          laserAcc;
+    // (08/11) ROM: 3 rayos, uno cada 4 frames
+    Sprite*     laserSpr[ROBOT_BOLTS];
+    bool        laserActive[ROBOT_BOLTS];
+    s16         laserX[ROBOT_BOLTS], laserY[ROBOT_BOLTS];
+    s8          laserDir[ROBOT_BOLTS];
+    u8          laserAcc[ROBOT_BOLTS];
+    u8          boltsLeft, boltTick;
+    bool        laserFired;      // ya disparo en este ROBOT_LASER
 
     // (08/11) Limites propios (el 1-1 usa los ROBOT_MIN_X/MAX_X/LANE_* de arriba;
     // la autopista, donde tambien sale el Roadkill Rodney, los pone con robotSetBounds).
