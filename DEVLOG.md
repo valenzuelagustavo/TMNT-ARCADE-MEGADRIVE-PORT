@@ -5669,3 +5669,10 @@ Splinter en reposo casi no se veía (la pose cambiaba a los 10 cuadros, con el f
 
 ### 09/11/2026 — Cutscene Shredder/April (después de The Sewer): faltaba el primer plano (Bebop y Rocksteady)
 Solo se veía el fondo, April y la boca de Rocksteady suelta abajo a la derecha (un sprite sobre nada). Causa: `cut_sewer_fg` (y `cut_sewer_bg`, `cut_splinter_bg`) iban comprimidas (FAST, 28/10) y `VDP_loadTileSet` de una imagen comprimida pide al heap un bloque contiguo de todos sus tiles (8,8 KB el primer plano); después de jugar el nivel el heap queda fragmentado, no lo hay y la carga falla SIN AVISAR (la misma regla del 22/10: las IMAGE grandes van sin comprimir). Las tres vuelven a NONE (+~15 KB de ROM; LITE ya no entraba en 4 MB). Mismo síntoma que `title_menu_bg` y `char_select_bg`.
+
+### 09/11/2026 — Limpieza: hojas de sprites sin uso a `res/sprites/_descartados/`
+Auditoría de todos los PNG de `res/` contra los `.res`, `src/` y `tools/`. Movidas (git mv equivalente) las hojas que nadie lee:
+- `orig/*_antes_arcade.png` de los foot soldiers (9: boomerang amarillo, gun, gun_fx, hammer, knife, white, spear, spear_fx, knife_proj) → `_descartados/orig/`. Eran las versiones previas al rip del arcade.
+- `hit_buttons.png` → `_descartados/`. El `SPRITE hit_buttons` de chars.res no se usaba en `src/` (queda comentado).
+- `players/slash_new_13x13.png` → `_descartados/players/`. El `SPRITE slash_player` tampoco se usaba (queda comentado; `tools/gen_slash_sheet.py` la regenera si vuelve a hacer falta).
+Se dejaron en su lugar las hojas que son entrada o respaldo de un generador: `orig/` restante (baxter, purple, whip, taladro, traag), `players/orig/`, `don_anim_13x13.png` (lo lee gen_intro_assets.py), `rip_arcade/`, las secuencias de cutscenes y los `*_opt.png` que reescriben las herramientas.
