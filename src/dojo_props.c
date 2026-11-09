@@ -35,9 +35,9 @@ static void hitSfx(void) {
 // HUECOS en el piso
 // ===========================================================================
 #define HOLE_N          5
-#define HOLE_W         32              // celda de dojo_hole
-#define HOLE_H         16
-#define HOLE_DIG_TICKS 24              // 12 chico + 12 completo, y sale el morado
+#define HOLE_W         40              // celda de dojo_hole
+#define HOLE_H         24
+#define HOLE_DIG_TICKS 24              // 8 grietas + 8 rotura + 8 hueco, y sale el morado
 #define HOLE_HALF_W    11              // la trampa (pies de la tortuga)
 #define HOLE_HALF_H     7
 #define HOLE_OUT_DY    22              // donde reaparece la tortuga, debajo del hueco
@@ -81,7 +81,7 @@ static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
 
         s16 sx = (s16)(h->x - camX);
         bool near = (sx > -DP_MARGIN && sx < DP_SCREEN_W + DP_MARGIN);
-        u8 frame = (hSt[i] == HS_DIG && hT[i] < HOLE_DIG_TICKS / 2) ? 0 : 1;
+        u8 frame = (hSt[i] != HS_DIG) ? 2 : (u8)(hT[i] / (HOLE_DIG_TICKS / 3));
         if (hSt[i] == HS_DORMANT || !near) { holeRelease(i); continue; }
         if (!hSpr[i]) {
             if (!sprVramFits(dojo_hole.maxNumTile)) continue;

@@ -5643,3 +5643,6 @@ El que la ROM llama "axe soldier" es en realidad el del **abanico**: `throw_axes
 
 ### 09/11/2026 — Skate: nivel mas corto
 El nivel se estiraba mas de 2:36 (mucho mas que los ~95 s de avance hasta la camioneta): las oleadas van encadenadas y cada helicoptero rosa vivo se quedaba 900 frames. Menos helicopteros por oleada (6+5+5+4 en vez de ~19+10) y el rosa se va a los 480 frames.
+
+### 09/11/2026 — Dojo: el buraco nuevo de los foot soldiers
+`BURACO FOOT SOLDIER DOJO_FINAL.png` (3 cuadros: grietas, rotura, hueco) reemplaza al hueco genérico: `tools/gen_dojo_hole.py` lo pasa a `dojo_hole.png` (3 celdas de 40x24, PAL0, centradas). `dojo_props.c`: 8 ticks por cuadro durante la excavación (24 en total, antes 12+12) y el hueco queda abierto con el último.
