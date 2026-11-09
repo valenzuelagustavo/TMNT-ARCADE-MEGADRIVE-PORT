@@ -481,7 +481,7 @@ static void doorsUpdate(s16 camX, s16 lead) {
 // Se intercambian entre si en 4 "tics" que se repiten: 2 LENTOS y 2 RAPIDOS.
 // El 13 es el rojo (los banquitos) y el 14 el amarillo (faroles); el 15 (negro) NO entra.
 // Para apagarlo: DOJO_PAL_CYCLE 0.
-#define DOJO_PAL_CYCLE   1
+#define DOJO_PAL_CYCLE   0              // (08/11) desactivada
 #define PCY_SLOW        30              // frames de un tic lento
 #define PCY_FAST         8              // frames de un tic rapido
 static const u8 pcyTicks[4] = { PCY_SLOW, PCY_SLOW, PCY_FAST, PCY_FAST };

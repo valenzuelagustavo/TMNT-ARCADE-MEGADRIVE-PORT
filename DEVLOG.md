@@ -5599,3 +5599,7 @@ Leído `stage/drill_arrival.c` de la decompilación (areas 1 y 7, un paso por fr
 ### 08/11/2026 — Fix: anims del morado corridas por la fila GRAB vacía
 
 La fila 14 vacía de la entrada anterior rompió la hoja: **rescomp descarta las animaciones totalmente vacías** y la tabla `foot_soldier_animations` quedó con 23 entradas (de la 15 en adelante, todo corrido un lugar: `ENEMY_ANIM_RUN` mostraba la de la pared, etc.). Se restauró la fila 14 tal como estaba y el soldier ahora se **oculta por código** mientras agarra (`enemy.c`: HIDDEN al final de `updateEnemyN` si está en `ENEMY_STATE_GRAB`, y AUTO_FAST al principio en cualquier otro estado, para cubrir los caminos que retornan antes). `gen_foot_purple_md.py` vuelve a poner los cuadros de `grab`, con la advertencia.
+
+### 08/11/2026 — Dojo: animación de paleta desactivada
+
+`DOJO_PAL_CYCLE 0` en `dojo_props.c` (el código queda para volver a probarla).
