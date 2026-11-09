@@ -1053,6 +1053,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     ledgeOff = FALSE;
 
     s16 waveIdx     = -1;       // ultima oleada disparada
+    bool forceEnd   = FALSE;    // (09/11) ver StageLevel.forceEndX
     u8  waveSpawned = 0;
     u8  waveTot     = 0;        // (20/10) entradas + extra de la dificultad
     u16 vramWait    = 0;        // frames sin VRAM para el siguiente de la oleada
@@ -1225,7 +1226,18 @@ SceneId stageLevelRun(const StageLevel* L) {
             stageScroll = (u16)(stageScroll + (v >> 8));
             leadFeetX = stageProg;
         }
-        if ((waveIdx < 0 || waveSpawned >= waveTot) &&
+        // (09/11) Tope de avance (forceEndX): se corta todo y sigue el final.
+        if (L->forceEndX && L->autoScrollQ && !forceEnd && stageProg >= L->forceEndX) {
+            forceEnd = TRUE;
+            for (u16 i = 0; i < MAX_ENEMIES; i++) {
+                if (enemies[i].state == ENEMY_STATE_INACTIVE) continue;
+                if (enemies[i].sprite) { SPR_releaseSprite(enemies[i].sprite); enemies[i].sprite = NULL; }
+                enemies[i].state = ENEMY_STATE_INACTIVE;
+            }
+            alive = 0;
+            if (L->levelDismiss) L->levelDismiss();
+        }
+        if (!forceEnd && (waveIdx < 0 || waveSpawned >= waveTot) &&
             waveIdx + 1 < (s16)L->nWaves &&
             leadFeetX >= L->waves[waveIdx + 1].trigX &&
             !(L->waveBusy && L->waveBusy())) {
@@ -1235,7 +1247,7 @@ SceneId stageLevelRun(const StageLevel* L) {
             camLockX = L->waves[waveIdx].lockX;
             if (camLockX < cameraX) camLockX = cameraX;
         }
-        if (waveIdx >= 0) {
+        if (waveIdx >= 0 && !forceEnd) {
             const StageWave* w = &L->waves[waveIdx];
             while (waveSpawned < waveTot && alive < maxAlive) {
                 u8 we = waveEntry(w, waveSpawned);
@@ -1393,7 +1405,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         if (L->levelUpdate) L->levelUpdate(pls, nPl, cameraX);
 
         // --- Jefe ------------------------------------------------------------
-        bool wavesDone = (L->nWaves == 0) ||
+        bool wavesDone = (L->nWaves == 0) || forceEnd ||
                          (waveIdx == (s16)L->nWaves - 1 &&
                           waveSpawned >= waveTot && alive == 0);
         if (!bossStarted && wavesDone && cameraX >= camMaxX &&

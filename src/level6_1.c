@@ -999,6 +999,14 @@ static bool lvl61Special(u8 type, s8 side, s16 x, s16 camX) {
 
 static u16 lvl61SpecialAlive(void) { return copActive(); }
 
+// (09/11) Tope de avance (StageLevel.forceEndX): se retira lo que quede del nivel.
+static void lvl61Dismiss(void) {
+    for (u16 i = 0; i < COP_MAX; i++) if (cop[i].st != COP_OFF || cop[i].s[0]) copRelease(i);
+    copBaseRelease();
+    for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].s) { SPR_releaseSprite(shot[i].s); shot[i].s = NULL; shot[i].on = 0; }
+    for (u16 i = 0; i < FLAME_MAX; i++) if (flame[i].s) { SPR_releaseSprite(flame[i].s); flame[i].s = NULL; flame[i].on = 0; }
+}
+
 static void lvl61Init(void) {
     fr61 = 0;
     for (u16 i = 0; i < COP_MAX; i++) { cop[i].st = COP_OFF; for (u16 k = 0; k < CS_N; k++) cop[i].s[k] = NULL; cop[i].sh = NULL; }
@@ -1128,7 +1136,9 @@ static const StageLevel level61 = {
     .walkYMax     = LVL61_WALK_Y_MAX,
     .waves        = waves61,
     .nWaves       = sizeof(waves61) / sizeof(waves61[0]),
-    .bossFeetX    = 28400,          // avance al que termina (cuadro 6280 x 5)
+    .bossFeetX    = 27300,          // (09/11) avance al que arranca el final (antes 28400)
+    .forceEndX    = 26800,          // (09/11) a este avance se corta todo (ver StageLevel.forceEndX)
+    .levelDismiss = lvl61Dismiss,
     .music        = music_skate,
     .musicVol     = 80,
     .autoScrollQ  = LVL61_SCROLL_Q,

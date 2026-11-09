@@ -5646,3 +5646,6 @@ El nivel se estiraba mas de 2:36 (mucho mas que los ~95 s de avance hasta la cam
 
 ### 09/11/2026 — Dojo: el buraco nuevo de los foot soldiers
 `BURACO FOOT SOLDIER DOJO_FINAL.png` (3 cuadros: grietas, rotura, hueco) reemplaza al hueco genérico: `tools/gen_dojo_hole.py` lo pasa a `dojo_hole.png` (3 celdas de 40x24, PAL0, centradas). `dojo_props.c`: 8 ticks por cuadro durante la excavación (24 en total, antes 12+12) y el hueco queda abierto con el último.
+
+### 09/11/2026 — Skate: el final llega a un avance FIJO
+Antes el final esperaba a que no quedara nadie vivo, y la duración dependía de cuánto se tardara en matar. Nuevo `StageLevel.forceEndX` (+ `levelDismiss`): al llegar el avance a ese valor se dejan de lanzar oleadas, se retiran los soldiers vivos y lo del nivel (helicópteros, balas, llamas) y se cuenta como terminado. Skate: `forceEndX` 26800 (~89 s a 5 px/f) y `bossFeetX` 27300 (antes 28400); arranca la camioneta ~90 s después de empezar el nivel, sin importar cuántos queden. Las oleadas que no llegaron a lanzarse se saltean.

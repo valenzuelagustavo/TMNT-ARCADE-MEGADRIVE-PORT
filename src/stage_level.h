@@ -218,6 +218,12 @@ typedef struct {
     // autoScrollQ. Separada del avance para poder darle mas sensacion de
     // velocidad sin que las oleadas lleguen antes ni el nivel dure menos.
     u16           autoScrollVisQ;
+    // (09/11) Con autoScrollQ: avance (px) al que el nivel TERMINA pase lo que pase: se dejan de
+    // lanzar oleadas, los soldiers vivos se retiran y levelDismiss (si hay) retira lo del nivel
+    // (helicopteros, balas) y arranca el final. Asi la duracion no depende de cuanto se tarde en
+    // matar a todos. 0 = sin tope (el final espera a que no quede nadie vivo).
+    s16           forceEndX;
+    void          (*levelDismiss)(void);
     s16           skateLift;
     // (12/10) Actores de oleada (ver STAGE_SPECIAL). Pueden ser NULL.
     bool (*specialSpawn)(u8 type, s8 side, s16 x, s16 camX);
