@@ -5654,3 +5654,6 @@ Antes el final esperaba a que no quedara nadie vivo, y la duración dependía de
 - `forceEndX` 28000 y `bossFeetX` 28500 (+1200 de avance = 4 s más).
 - Final: la camioneta ya no se va por la derecha mientras la curva viene después de un rato largo; se queda en su lugar (la ruta corre) y cuando la baranda de la curva toca su frente (`sbgCurveScreenX` + `VAN_CURVE_HIT_X`/`VAN_FRONT_X`) salta a la cutscene (4 cuadros después). Tope de 420 cuadros si la curva no se empalma.
 - `StageLevel.noClearMusic`: el skate no toca el tema de nivel completo ni espera los segundos de fanfarria.
+
+### 09/11/2026 — Dojo: el soldier que sale por la puerta se veía un cuadro abajo a la izquierda
+Los soldiers de las puertas (`stageSpawnEnemyAt`, STAGE_FROM_BACK) se crean en `levelUpdate`, que corre después del bucle de soldiers: el sprite nuevo se dibujaba un cuadro en su posición cruda (x de mundo, sin la cámara) antes de su primer update. Se lo posiciona al crearlo, como ya se hacía con los de la caja de la camioneta (STAGE_FROM_TRUCK).

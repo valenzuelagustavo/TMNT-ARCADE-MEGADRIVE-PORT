@@ -836,10 +836,12 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
         stageEnemyList[i].state = ENEMY_STATE_INACTIVE;
         return FALSE;
     }
-    if (side == STAGE_FROM_TRUCK) {
+    if (side == STAGE_FROM_TRUCK || side == STAGE_FROM_BACK) {
         // (31/10) levelUpdate corre DESPUES del bucle de soldiers: sin esto el
         // sprite nuevo se veria un cuadro en su posicion cruda (de mundo, en el
         // piso) antes de que su primer update lo suba a la caja.
+        // (09/11) Tambien STAGE_FROM_BACK (las puertas del dojo): un soldier aparecia un cuadro
+        // abajo a la izquierda (su x de mundo sin la camara).
         Enemy* e = &stageEnemyList[i];
         setEnemyCamera(e, stageCamXv);
         SPR_setPosition(e->sprite, e->x - e->cameraOffsetX, e->y - e->footOffset - e->jumpZ - stageCamY);
