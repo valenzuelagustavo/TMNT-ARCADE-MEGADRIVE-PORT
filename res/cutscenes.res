@@ -21,9 +21,12 @@ SPRITE cut_leo "images/lvl_6_skate/leo_turtles_spr.png" 8 8 FAST 0
 //                    tools/gen_cut_splinter.py desde Cutscene_Factory/1587_*.png.
 // cut_splinter_mouth La parte que habla: 64x40 en (168,104), 13 cuadros (los
 //                    1587_1..13), la misma paleta que el fondo (PAL0).
-IMAGE  cut_splinter_bg    "images/lvl_7_factory/Cutscene_Factory/splinter_bg.png"    FAST ALL
+IMAGE  cut_splinter_bg    "images/lvl_7_factory/Cutscene_Factory/splinter_bg.png"    NONE
 SPRITE cut_splinter_mouth "images/lvl_7_factory/Cutscene_Factory/splinter_mouth.png" 8 5 FAST 0
 
+// (09/11) VUELVEN A NONE (regla del heap, ver DEVLOG 22/10): comprimidas, VDP_loadTileSet pide un bloque
+//   contiguo de todos sus tiles (cut_sewer_fg: 8,8 KB) y despues de una partida el heap no lo tiene: la
+//   carga falla sin avisar y el primer plano (Bebop y Rocksteady) no se dibuja. ~+15 KB de ROM.
 // (28/10) cut_splinter_bg, cut_sewer_bg y cut_sewer_fg van comprimidas (FAST = LZ4W) para ganar ~10 KB de
 //   ROM: en la cutscene el heap esta casi vacio (el pedido es de 5-9 KB). cut_accident (18 KB) sigue NONE.
 // (28/10) Despues de The Sewer (SCENE_CUT_SHREDDER_APRIL): Shredder se lleva a April y
@@ -43,8 +46,8 @@ IMAGE  cut_techno_fg     "images/lvl_8_techno/cut_techno_fg.png"     NONE ALL
 SPRITE cut_techno_leo    "images/lvl_8_techno/cut_techno_leo.png"    6 5 FAST 0
 SPRITE cut_techno_bubble "images/lvl_8_techno/cut_techno_bubble.png" 8 4 FAST 0
 
-IMAGE  cut_sewer_bg     "images/lvl_3_sewer/1432_1459_shredder_bg.png"   FAST ALL
-IMAGE  cut_sewer_fg     "images/lvl_3_sewer/bebop_rocksteady_28.png"     FAST ALL
+IMAGE  cut_sewer_bg     "images/lvl_3_sewer/1432_1459_shredder_bg.png"   NONE
+IMAGE  cut_sewer_fg     "images/lvl_3_sewer/bebop_rocksteady_28.png"     NONE
 SPRITE cut_sewer_april  "images/lvl_3_sewer/cut_april_spr.png"   10 16 FAST 0
 SPRITE cut_sewer_mouth  "images/lvl_3_sewer/cut_rock_mouth.png"   8 8 FAST 0
 SPRITE cut_sewer_bubble "images/lvl_3_sewer/cut_rock_bubble.png" 12 4 FAST 0

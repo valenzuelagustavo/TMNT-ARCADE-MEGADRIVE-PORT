@@ -5666,3 +5666,6 @@ Las dos hojas nuevas (`genesis/Arcade - Teenage Mutant Ninja Turtles.png` y `...
 
 ### 09/11/2026 — Cinemática de April: Splinter levanta el bastón al terminar el "Fire!!"
 Splinter en reposo casi no se veía (la pose cambiaba a los 10 cuadros, con el fundido de entrada todavía en curso: dura 20). Ahora "Fire!!" (globo + voz) entra en el cuadro 18 (antes 10; sale en el 43) y Splinter se queda quieto en su 1ª pose hasta que se apaga la voz (fire.wav, 0,52 s = ~16 cuadros): `T_SPL_RAISE` = 34, ahí pasa a la 2ª pose (bastón en alto). "Hang on, April" y la música no se tocan.
+
+### 09/11/2026 — Cutscene Shredder/April (después de The Sewer): faltaba el primer plano (Bebop y Rocksteady)
+Solo se veía el fondo, April y la boca de Rocksteady suelta abajo a la derecha (un sprite sobre nada). Causa: `cut_sewer_fg` (y `cut_sewer_bg`, `cut_splinter_bg`) iban comprimidas (FAST, 28/10) y `VDP_loadTileSet` de una imagen comprimida pide al heap un bloque contiguo de todos sus tiles (8,8 KB el primer plano); después de jugar el nivel el heap queda fragmentado, no lo hay y la carga falla SIN AVISAR (la misma regla del 22/10: las IMAGE grandes van sin comprimir). Las tres vuelven a NONE (+~15 KB de ROM; LITE ya no entraba en 4 MB). Mismo síntoma que `title_menu_bg` y `char_select_bg`.
