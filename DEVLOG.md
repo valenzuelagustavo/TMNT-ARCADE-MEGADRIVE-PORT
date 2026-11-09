@@ -5582,3 +5582,7 @@ Pedido: props del dojo (mockup del usuario). NO probado en emulador (sin toolcha
 - **Puertas:** las 6 que se abren (2da y 4ta de cada grupo; x 375/457, 704/786, 2100/2182; y 31) en `dojo_props.c`. Al acercarse el líder se abre, salen 3 morados (de a uno, saltando desde el fondo del piso) y se cierra con los cuadros al revés. El flip se decide por puerta (`doors[].flip`); el pomo de las 6 coincide con el arte, así que ninguna va espejada.
 - **Jefe:** `dojoPropsBoss(TRUE)` al empezar la pelea: cada 20 s se abre una puerta que se vea entera y sale un soldier. Se apaga cuando el Shogun empieza a morir.
 - **Cañas del piso:** desactivadas en todo el nivel (el código sigue, comentada la llamada a `bamboosUpdate`).
+
+### 08/11/2026 — Foot soldier: la fila GRAB vuelve a estar vacía
+
+La hoja del arcade del morado (732f425) puso en la fila 14 (`ENEMY_ANIM_GRAB`) 8 cuadros dibujados, y el soldier que agarra a una tortuga se veía encima del dibujo que ya trae la hoja de la tortuga (`ANIM_HELD`). La fila quedó transparente de nuevo (`foot_soldier_purple_13x13.png` y `ROWS` de `tools/gen_foot_purple_md.py`, con el cuadro `EMPTY`).
