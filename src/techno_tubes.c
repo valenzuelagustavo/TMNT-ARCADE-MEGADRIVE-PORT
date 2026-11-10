@@ -1,43 +1,41 @@
 // ===========================================================================
-// techno_tubes.c - tubos de spray congelante del TECHNODROME (25/10)
+// techno_tubes.c - boquillas de spray congelante del TECHNODROME (25/10, 10/11)
 // ===========================================================================
-// Ver techno_tubes.h.
+// Ver techno_tubes.h (comportamiento medido del arcade).
 #include <genesis.h>
 #include "techno_tubes.h"
 #include "level8_1_far.h"   // techno_tube, techno_spray
 #include "audio.h"
 #include "enemy.h"          // sprVramFits
 
-#define SCREEN_W        320
-
-#define TT_MAX            3
-#define TT_HITS           1        // golpes para destruirlo (26/10: de uno)
+#define TT_HITS           1        // golpes para destruirla
 #define TT_HIT_CD        14        // un golpe por swing
 #define TT_BODY_H        50
 #define TT_HALF_W         9
 
-// Tiempos (cuadros a 60 Hz)
-#define TT_RISE_N         6        // cuadros de la salida (0..5 del sprite)
-#define TT_AIM_T         16        // entero, apuntando, antes del chorro
-#define TT_SPRAY_T       80        // largo de cada chorro
-#define TT_FADE_T         6        // cuadros ralos al empezar y al terminar
-#define TT_PAUSE_T       24        // entre un chorro y el otro
-#define TT_BURSTS         2
-#define TT_SINK_STEP      5        // cuadros por cuadro al hundirse
-#define TT_DEAD_T        50        // destruido: queda y parpadea
+// Linea de tiempo (cuadros a 60 Hz), medida del arcade
+#define TT_RISE_T        21        // sube (6 cuadros del sprite)
+#define TT_SPRAY_ON      31        // empieza el chorro
+#define TT_SPRAY_OFF     91        // termina el chorro (60 cuadros); ya no se rompe
+#define TT_SINK_T        21        // se hunde
+#define TT_END_T       (TT_SPRAY_OFF + TT_SINK_T)
+#define TT_FADE_T         4        // cuadros "ralos" al empezar y al terminar el chorro
+#define TT_DEAD_T        50        // destruida: queda y parpadea
 #define TT_BOOM_BLINK    18
 
-// Chorro: hasta donde llega (px desde la boquilla) y tolerancia de lane
-#define TT_REACH         58
-#define TT_DY            10
+// Chorro: del arcade, de la boquilla -8 a -72 px (siempre hacia la izquierda)
+#define TT_REACH_NEAR     4        // + media tortuga (el hurtCX es el centro)
+#define TT_REACH_FAR     76
+#define TT_DY             8        // tolerancia de lane
+#define TT_JUMP_MAX      70        // por encima de esto el chorro pasa por debajo
 #define TT_DMG            2        // barras
 
-// Aparicion
-#define TT_SPAWN_MIN      70       // cuadros entre un tubo y el siguiente
-#define TT_SPAWN_RND      60
-#define TT_AHEAD_MIN      70       // a que distancia al frente de la tortuga
-#define TT_AHEAD_RND      70
-#define TT_NEAR_PLAYER    44       // nunca mas cerca que esto (X) de una tortuga en su lane
+// Las 5 filas (x = centro de los triangulos del piso, mundo) y su parametro
+static const s16 rowX[TT_ROWS]   = { 1082, 1146, 1210, 1274, 1338 };
+static const u8  rowPar[TT_ROWS] = {    1,    2,    1,    0,    0 };
+#define TT_PLACES   5
+static const u8 placesA[TT_PLACES] = { 24, 48, 72, 96, 120 };   // parametro 0 / 2
+static const u8 placesB[TT_PLACES] = { 12, 36, 60, 84, 108 };   // parametro 1
 
 // Cuadros del sprite
 #define TF_RISE_LAST       5
@@ -53,23 +51,21 @@
 #define TT_SPRAY_W        64
 #define TT_NOZZLE_DY      23       // el sprite del spray empieza tanto ARRIBA del del tubo
 
-typedef enum { TS_OFF, TS_RISE, TS_AIM, TS_SPRAY, TS_PAUSE, TS_SINK, TS_DEAD } TubeState;
+typedef enum { TS_OFF, TS_ACTIVE, TS_DEAD } TubeState;
 
 typedef struct {
     u8      st;
-    s8      dir;           // hacia donde tira: -1 izquierda, +1 derecha
-    s16     x, lane;       // mundo (centro, pies)
+    bool    done;          // rota: la fila no vuelve a disparar
+    s16     lane;          // lane (pies) de la boquilla que salio
     u16     t;
-    u8      burst;
     u8      hits;
     u8      hitCd;
-    u8      hitMask;
+    u8      hitMask;       // tortugas ya congeladas por este chorro
     Sprite* s;
     Sprite* sp;            // el spray (solo mientras tira)
 } Tube;
 
-static Tube   tubes[TT_MAX];
-static u16    spawnWait;
+static Tube tubes[TT_ROWS];
 
 static s16 iabs(s16 v) { return (s16)(v < 0 ? -v : v); }
 
@@ -84,150 +80,120 @@ static void tubeFree(Tube* b) {
 }
 
 void ttInit(void) {
-    for (u8 i = 0; i < TT_MAX; i++) { tubes[i].s = NULL; tubes[i].sp = NULL; tubes[i].st = TS_OFF; }
-    spawnWait = 90;     // el primero, un rato despues de entrar a la zona
+    for (u8 i = 0; i < TT_ROWS; i++) {
+        tubes[i].s = NULL; tubes[i].sp = NULL; tubes[i].st = TS_OFF; tubes[i].done = FALSE;
+    }
 }
 
 bool ttBusy(void) {
-    for (u8 i = 0; i < TT_MAX; i++) if (tubes[i].st != TS_OFF) return TRUE;
+    for (u8 i = 0; i < TT_ROWS; i++) if (tubes[i].st != TS_OFF) return TRUE;
     return FALSE;
 }
 
 void ttRelease(void) {
-    for (u8 i = 0; i < TT_MAX; i++) tubeFree(&tubes[i]);
+    for (u8 i = 0; i < TT_ROWS; i++) tubeFree(&tubes[i]);
 }
 
-// Cuadro del sprite del tubo segun el estado
-static s16 riseFrame(u16 t) {
-    // 0 y 1 (el disco) un poco mas lentos; despues 5 cuadros por cuadro
-    if (t < 5)  return 0;
-    if (t < 10) return 1;
-    u16 f = (u16)(2 + (t - 10) / 4);
-    return (s16)(f > TF_RISE_LAST ? TF_RISE_LAST : f);
-}
-#define TT_RISE_T   (10 + 4 * 4 + 2)   // 28: el cuadro 5 ya entero (26/10: antes 40)
-
-static void trySpawn(Player** pls, u8 nPl, s16 camX, s16 laneT, s16 laneB) {
-    Tube* b = NULL;
-    u8 alive = 0;
-    for (u8 i = 0; i < TT_MAX; i++) { if (tubes[i].st == TS_OFF) { if (!b) b = &tubes[i]; } else alive++; }
-    if (!b || alive >= TT_MAX) return;
-    if (!sprVramFits(techno_tube.maxNumTile)) return;
-    // (26/10) En cualquier lugar de la parte VISIBLE de la zona (adelante o
-    // atras de las tortugas: tapan el paso) y mirando para cualquier lado.
-    s16 x0 = (s16)(camX + 28), x1 = (s16)(camX + SCREEN_W - 28);
-    if (x0 < TT_X_MIN) x0 = TT_X_MIN;
-    if (x1 > TT_X_MAX) x1 = TT_X_MAX;
-    if (x1 <= x0) return;
-    s16 x = (s16)(x0 + (random() % (x1 - x0 + 1)));
-    s16 lane = (s16)(laneT + 14 + (random() % (laneB - laneT - 19)));
-    // ni encima de una tortuga ni pegado a otro tubo
+// Dispara la fila 'r' si una tortuga esta en la zona y en la lane de una de sus boquillas.
+static void tryTrigger(u8 r, Player** pls, u8 nPl, s16 laneB) {
+    Tube* b = &tubes[r];
+    const u8* places = (rowPar[r] == 1) ? placesB : placesA;
     for (u8 k = 0; k < nPl; k++) {
-        s16 cx = (s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2);
-        if (iabs((s16)(cx - x)) < TT_NEAR_PLAYER && iabs((s16)(getPlayerY(pls[k]) - lane)) < 24) return;
+        if (!playerCanBeHitAir(pls[k])) continue;           // no en una reaccion de golpe
+        s16 dx = (s16)(rowX[r] - getPlayerHurtCX(pls[k]));
+        if (dx < 0 || dx >= TT_TRIG_DIST) continue;
+        s16 y = getPlayerY(pls[k]);
+        for (u8 p = 0; p < TT_PLACES; p++) {
+            s16 lane = (s16)(laneB - places[p]);
+            if (iabs((s16)(y - lane)) >= TT_DY) continue;
+            if (!sprVramFits(techno_tube.maxNumTile)) return;
+            b->s = SPR_addSprite(&techno_tube, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+            if (!b->s) return;
+            SPR_setAutoAnimation(b->s, FALSE);
+            SPR_setAnimAndFrame(b->s, 0, 0);
+            b->st = TS_ACTIVE; b->t = 0; b->lane = lane;
+            b->hits = 0; b->hitCd = 0; b->hitMask = 0;
+            return;
+        }
     }
-    for (u8 i = 0; i < TT_MAX; i++) {
-        if (tubes[i].st == TS_OFF) continue;
-        if (iabs((s16)(tubes[i].x - x)) < 56 && iabs((s16)(tubes[i].lane - lane)) < 26) return;
-    }
-    b->s = SPR_addSprite(&techno_tube, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
-    if (!b->s) return;
-    b->dir = (random() & 1) ? 1 : -1;  // 26/10: tambien tiran a la derecha
-    SPR_setHFlip(b->s, b->dir > 0);
-    SPR_setAutoAnimation(b->s, FALSE);
-    SPR_setAnimAndFrame(b->s, 0, 0);
-    b->st = TS_RISE; b->t = 0; b->x = x; b->lane = lane;
-    b->burst = 0; b->hits = 0; b->hitCd = 0; b->hitMask = 0;
-    spawnWait = (u16)(TT_SPAWN_MIN + (random() % TT_SPAWN_RND));
 }
 
 static void startSpray(Tube* b) {
-    if (!sprVramFits(techno_spray.maxNumTile)) { b->st = TS_PAUSE; b->t = 0; return; }   // sin VRAM: se saltea
-    b->sp = SPR_addSprite(&techno_spray, -80, -80, TILE_ATTR(PAL3, FALSE, FALSE, b->dir > 0));
-    if (!b->sp) { b->st = TS_PAUSE; b->t = 0; return; }
+    if (!sprVramFits(techno_spray.maxNumTile)) return;      // sin VRAM: sin chorro (ni dano)
+    b->sp = SPR_addSprite(&techno_spray, -80, -80, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+    if (!b->sp) return;
     SPR_setAutoAnimation(b->sp, FALSE);
-    SPR_setHFlip(b->sp, b->dir > 0);
-    b->st = TS_SPRAY; b->t = 0; b->hitMask = 0;
     XGM2_playPCMEx(hydrant_sfx, sizeof(hydrant_sfx), SOUND_PCM_CH3, 9, TRUE, FALSE);
 }
 
 void ttUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, s16 laneT, s16 laneB,
               s16 leadFeetX, bool spawn) {
-    if (spawn && leadFeetX >= TT_ZONE_X0 && leadFeetX <= TT_ZONE_X1) {
-        if (spawnWait) spawnWait--;
-        else trySpawn(pls, nPl, camX, laneT, laneB);
-    }
-
-    for (u8 i = 0; i < TT_MAX; i++) {
-        Tube* b = &tubes[i];
-        if (b->st == TS_OFF) continue;
+    for (u8 r = 0; r < TT_ROWS; r++) {
+        Tube* b = &tubes[r];
+        if (b->st == TS_OFF) {
+            if (spawn && !b->done) tryTrigger(r, pls, nPl, laneB);
+            if (b->st == TS_OFF) continue;
+        }
+        s16 nx = rowX[r];
         b->t++;
         if (b->hitCd) b->hitCd--;
         s16 frame = TF_RISE_LAST;
         bool showSpray = FALSE;
         s16 sprayFrame = TS_SPRAY_A;
 
-        switch (b->st) {
-        case TS_RISE:
-            frame = riseFrame(b->t);
-            if (b->t >= TT_RISE_T) { b->st = TS_AIM; b->t = 0; }
-            break;
-        case TS_AIM:
-            if (b->t >= TT_AIM_T) startSpray(b);
-            break;
-        case TS_SPRAY: {
-            frame = TF_FIRE;
-            showSpray = TRUE;
-            if (b->t < TT_FADE_T)                   sprayFrame = (b->t & 2) ? TS_FADE_B : TS_FADE_A;
-            else if (b->t >= TT_SPRAY_T - TT_FADE_T) sprayFrame = (b->t & 2) ? TS_FADE_B : TS_FADE_A;
-            else                                    sprayFrame = (b->t & 4) ? TS_SPRAY_B : TS_SPRAY_A;
-            // Congela a la tortuga que el chorro alcance (una vez por chorro)
-            if (b->t >= TT_FADE_T && b->t < TT_SPRAY_T - TT_FADE_T) {
-                for (u8 k = 0; k < nPl; k++) {
-                    u8 bit = (u8)(1 << k);
-                    if (b->hitMask & bit) continue;
-                    if (!playerCanBeHit(pls[k])) continue;
-                    s16 fwd = (s16)((getPlayerHurtCX(pls[k]) - b->x) * b->dir);
-                    if (fwd < -4 || fwd > TT_REACH) continue;
-                    if (iabs((s16)(getPlayerY(pls[k]) - b->lane)) > TT_DY) continue;
-                    b->hitMask |= bit;
-                    XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-                    playerFreezeHit(pls[k], b->x, TT_DMG);
+        if (b->st == TS_ACTIVE) {
+            if (b->t < TT_RISE_T) {
+                frame = (s16)((b->t * 6) / TT_RISE_T);
+                if (frame > TF_RISE_LAST) frame = TF_RISE_LAST;
+            } else if (b->t < TT_SPRAY_ON) {
+                frame = TF_RISE_LAST;                       // entera, esperando
+            } else if (b->t < TT_SPRAY_OFF) {
+                frame = TF_FIRE;
+                if (b->t == TT_SPRAY_ON) startSpray(b);
+                if (b->sp) {
+                    showSpray = TRUE;
+                    u16 dt = (u16)(b->t - TT_SPRAY_ON);
+                    bool fade = (dt < TT_FADE_T) || (b->t >= TT_SPRAY_OFF - TT_FADE_T);
+                    if (fade) sprayFrame = (b->t & 1) ? TS_FADE_B : TS_FADE_A;
+                    else      sprayFrame = (b->t & 1) ? TS_SPRAY_B : TS_SPRAY_A;
+                    // Congela a la tortuga que el chorro alcance (una vez por chorro)
+                    if (!fade) {
+                        for (u8 k = 0; k < nPl; k++) {
+                            u8 bit = (u8)(1 << k);
+                            if (b->hitMask & bit) continue;
+                            if (!playerCanBeHitAir(pls[k])) continue;
+                            s16 fwd = (s16)(nx - getPlayerHurtCX(pls[k]));   // + = a la izquierda
+                            if (fwd < TT_REACH_NEAR || fwd > TT_REACH_FAR) continue;
+                            if (iabs((s16)(getPlayerY(pls[k]) - b->lane)) > TT_DY) continue;
+                            if (getPlayerJumpZ(pls[k]) > TT_JUMP_MAX) continue;
+                            b->hitMask |= bit;
+                            XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                            playerFreezeHit(pls[k], nx, TT_DMG);
+                        }
+                    }
                 }
-            }
-            if (b->t >= TT_SPRAY_T) {
+            } else {
                 sprayFree(b);
-                b->burst++;
-                b->st = (b->burst >= TT_BURSTS) ? TS_SINK : TS_PAUSE;
-                b->t = 0;
+                u16 step = (u16)(((b->t - TT_SPRAY_OFF) * 6) / TT_SINK_T);
+                if (b->t >= TT_END_T || step > TF_RISE_LAST) { tubeFree(b); continue; }
+                frame = (s16)(TF_RISE_LAST - step);
             }
-            break;
-        }
-        case TS_PAUSE:
-            if (b->t >= TT_PAUSE_T) { b->st = TS_AIM; b->t = (u16)(TT_AIM_T - 10); }
-            break;
-        case TS_SINK: {
-            u16 step = (u16)(b->t / TT_SINK_STEP);
-            if (step > TF_RISE_LAST) { tubeFree(b); continue; }
-            frame = (s16)(TF_RISE_LAST - step);
-            break;
-        }
-        case TS_DEAD:
+        } else {    // TS_DEAD
             frame = TF_DEAD;
             if (b->t >= TT_DEAD_T) { tubeFree(b); continue; }
-            break;
         }
 
-        // Golpes de las tortugas (entero y de pie)
-        if ((b->st == TS_AIM || b->st == TS_SPRAY || b->st == TS_PAUSE) && !b->hitCd) {
+        // Golpes de las tortugas: solo mientras esta entera (de t=21 a t=91)
+        if (b->st == TS_ACTIVE && b->t >= TT_RISE_T && b->t < TT_SPRAY_OFF && !b->hitCd) {
             for (u8 k = 0; k < nPl; k++) {
-                if (!playerAttackHitsBand(pls[k], b->x, b->lane, TT_HALF_W,
+                if (!playerAttackHitsBand(pls[k], nx, b->lane, TT_HALF_W,
                                           (s16)-TT_BODY_H, 0)) continue;
                 b->hitCd = TT_HIT_CD;
                 XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
                 if (++b->hits >= TT_HITS) {
                     sprayFree(b);
                     b->st = TS_DEAD; b->t = 0;
+                    b->done = TRUE;                 // la fila ya no vuelve a disparar
                     frame = TF_DEAD;
                     showSpray = FALSE;
                     addPlayerScore(pls[k], 1);
@@ -237,7 +203,7 @@ void ttUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, s16 laneT, s16 laneB,
         }
 
         // --- Dibujo -----------------------------------------------------------
-        s16 sx = (s16)(b->x - TT_SPR_W / 2 - camX);
+        s16 sx = (s16)(nx - TT_SPR_W / 2 - camX);
         s16 sy = (s16)(b->lane - (TT_SPR_H - 1) - camY);
         bool vis = !(b->st == TS_DEAD && b->t >= (TT_DEAD_T - TT_BOOM_BLINK) && (b->t & 2));
         SPR_setVisibility(b->s, vis ? VISIBLE : HIDDEN);
@@ -247,8 +213,7 @@ void ttUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, s16 laneT, s16 laneB,
         if (b->sp) {
             SPR_setVisibility(b->sp, showSpray ? VISIBLE : HIDDEN);
             SPR_setFrame(b->sp, sprayFrame);
-            s16 px = (b->dir < 0) ? (s16)(sx - TT_SPRAY_W + 1) : (s16)(sx + TT_SPR_W - 1);
-            SPR_setPosition(b->sp, px, (s16)(sy - TT_NOZZLE_DY));
+            SPR_setPosition(b->sp, (s16)(sx - TT_SPRAY_W + 1), (s16)(sy - TT_NOZZLE_DY));
             SPR_setDepth(b->sp, (s16)(-b->lane + 1));
         }
     }

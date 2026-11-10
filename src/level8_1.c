@@ -58,6 +58,7 @@
 #include "traag.h"
 #include "techno_hazards.h"   // (18/10) columnas con laser y bolas del ascensor
 #include "techno_tubes.h"     // (25/10) tubos de spray congelante (zona de los triangulos)
+#include "techno_bolt.h"      // (10/11) rayo del pod de la pared (zona de los triangulos)
 #include "techno_lasers.h"    // (30/10) las 3 barras laser de la puerta (electrocutan)
 #include "pause_menu.h"
 #include "audio.h"
@@ -153,7 +154,7 @@ static void elevSfxPlay(void) {
 #define L8_MAX_ALIVE_2P       2
 #define L8_START_X           40
 #define L8_CLEAR_SECS         5
-#define VOL_MUSIC            80
+#define VOL_MUSIC            90
 #define L8_DMA_QUEUE        200          // (10/10) entradas de la cola de DMA en este nivel
 #define L8_SPAWN_GIVEUP     180          // (10/10) 3 s sin VRAM para el siguiente -> se saltea
 #define L8_OFF_MARGIN        96          // (10/10) fuera de pantalla por mas de esto...
@@ -469,6 +470,7 @@ SceneId showScene81() {
                  cameraX, cameraY);
     thInit((u16)(elevVram + elevTiles + L8_BG_SLOTS), thTechnoPillars, TH_TECHNO_PILLARS, 110);
     ttInit();                  // (25/10)
+    tbInit();                  // (10/11)
     // (26/10) El hielo de la tortuga congelada va en PAL2 con su propia paleta;
     // al romperse PAL2 vuelve a la de los soldiers.
     playerSetFreezePalette(pal_frozen.data, PAL2, enemySheetPalette());
@@ -860,6 +862,8 @@ SceneId showScene81() {
                      alive == 0 && (wave == NULL || waveSpawned >= waveTot));
         else
             ttRelease();
+        // (10/11) Rayo del pod de la pared (solo arriba, mientras se ve).
+        tbUpdate(pls, nPl, cameraX, cameraY, L8_TOP_LANE_T, phase == PH_TOP);
 
         // --- (29/10) La puerta del fondo -----------------------------------------
         // Cerrada (sprite sobre el hueco que trae el mapa) mientras se pelea con
@@ -959,6 +963,7 @@ SceneId showScene81() {
     if (phase == PH_RIDE) XGM2_stopPCM(L8_ELEV_SFX_CH);   // salio en pleno viaje
     thRelease();               // (18/10)
     ttRelease();               // (25/10)
+    tbRelease();               // (10/11)
     shurikenReleaseAll();
     stageCamY = 0;
     if (doorSpr) { SPR_releaseSprite(doorSpr); doorSpr = NULL; }   // (29/10)
