@@ -142,6 +142,12 @@ static void elevSfxPlay(void) {
 #define L8_BOSS_DOOR_Y     2740          // ... con los pies a esta altura
 #define L8_BOSS_DOOR_HOLD    50          // frames quieto (la puerta cruza la sala)
 #define L8_LASER_DELAY       70          // (30/10) frames desde el golpe hasta que aparecen las barras (estimado)
+// (10/11) Final: muerto Traag las barras desaparecen y las tortugas caminan a la puerta y entran.
+#define L8_END_X           4592          // boca de la puerta (pies, mundo)
+#define L8_END_Y           2738
+#define L8_END_IN_X        4616          // adentro del hueco (hacia arriba a la derecha): ahi se esconden
+#define L8_END_IN_Y        2724
+#define L8_END_MAX_T        480          // tope (por si alguna se traba)
 // (18/10) Bolas en el viaje: dejan de salir cuando faltan ~360 px de bajada
 // (las que ya salieron terminan de cruzar el ascensor).
 #define L8_BALLS_STOP_Y   (L8_BOT_CAM_Y - 360)
@@ -566,6 +572,9 @@ SceneId showScene81() {
     bool allOut  = FALSE;
     bool win     = FALSE;
     SceneId jump = PAUSE_NO_JUMP;
+    bool endWalk = FALSE;                  // (10/11) Traag muerto: las tortugas entran por la puerta
+    u8   endPh[4] = { 0, 0, 0, 0 };        // 0 camina a la boca, 1 camina adentro, 2 ya entro
+    u16  endT = 0;
     pauseReset();
     idleMissileReset();
     while (running) {
@@ -573,7 +582,26 @@ SceneId showScene81() {
         if (jump != PAUSE_NO_JUMP) break;
 
         // --- Jugadores -----------------------------------------------------
-        for (u8 k = 0; k < nPl; k++) updatePlayer(pls[k]);
+        if (!endWalk) {
+            for (u8 k = 0; k < nPl; k++) updatePlayer(pls[k]);
+        } else {
+            // (10/11) Final: caminan solas a la boca de la puerta, siguen hacia adentro y se esconden.
+            endT++;
+            for (u8 k = 0; k < nPl; k++) {
+                if (endPh[k] >= 2) continue;
+                Player* p = pls[k];
+                if (isPlayerGameOver(p)) { endPh[k] = 2; continue; }
+                s16 ox = (s16)(-10 * k), oy = (s16)(6 * k);        // la 2da un poco atras
+                if (endPh[k] == 0) {
+                    if (playerCutsceneWalkTo(p, (s16)(L8_END_X + ox - FOOT_DX), (s16)(L8_END_Y + oy)))
+                        endPh[k] = 1;
+                } else if (playerCutsceneWalkTo(p, (s16)(L8_END_IN_X + ox - FOOT_DX), (s16)(L8_END_IN_Y + oy))
+                           || endT > L8_END_MAX_T) {
+                    endPh[k] = 2;
+                    if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);   // entro
+                }
+            }
+        }
         idleMissileUpdate(pls, nPl, cameraX, cameraY);   // (14/10) modo ARCADE
 
         s16 leadX = p1.x;
@@ -935,7 +963,20 @@ SceneId showScene81() {
             s8 killer = -1;
             if (traagPlayerHits(&traag, pls, nPl, &killer) && killer >= 0)
                 addPlayerScore(pls[(u8)killer], 5);
-            if (traagIsGone(&traag)) { win = TRUE; running = FALSE; }
+            // (10/11) Las barras desaparecen apenas Traag empieza a morir.
+            if (traagIsDying(&traag)) { laserDelay = 0; if (tlActive()) tlEnd(); }
+            if (traagIsGone(&traag) && !endWalk) {
+                endWalk = TRUE; endT = 0;
+                for (u8 k = 0; k < nPl; k++) {
+                    pls[k]->state = STATE_IDLE;
+                    pls[k]->jumpZ = 0; pls[k]->jumpZq = 0;
+                }
+            }
+            if (endWalk) {
+                bool all = TRUE;
+                for (u8 k = 0; k < nPl; k++) if (endPh[k] < 2) all = FALSE;
+                if (all || endT > L8_END_MAX_T + 60) { win = TRUE; running = FALSE; }
+            }
         }
 
         // --- Fondo, ascensor y sprites -----------------------------------------
