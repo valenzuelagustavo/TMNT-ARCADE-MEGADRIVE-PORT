@@ -18,19 +18,20 @@
 //             saltar con el apagavelas: salen volando en X alejandose de la
 //             tortuga y MATAN a los soldiers que cruzan (una vez cada uno), como
 //             los parquimetros del 2-1. No bloquean el paso.
-//  BAMBU      4 canas pegadas que salen del piso en ciclo: agujerito (aviso) ->
-//             suben -> arriba -> bajan -> descanso. Si al subir hay una tortuga
-//             parada encima (en el piso, no saltando) la golpean y la tumban.
+//  CANAS      (10/11) 5 lineas de 3 canas de bambu (una por punto), SOLO en el tramo
+//             del fondo que marco Gustavo (x 914..1376): las 3 de una linea salen a
+//             la vez (aviso -> suben -> arriba -> bajan -> descanso) y cada linea
+//             sale en otro momento. Si al subir hay una tortuga parada encima (en el
+//             piso, no saltando) la golpean y la tumban.
 //
-// Sprites: tools/gen_dojo_props.py (dojo_candle / dojo_bamboo / dojo_hole,
-// res/level_dojo.res). Las posiciones estan en las tablas de dojo_props.c.
+// Sprites: tools/gen_dojo_props.py (dojo_candle / dojo_hole), tools/gen_dojo_cane.py (dojo_cane),
+// res/level_dojo.res. Las posiciones estan en las tablas de dojo_props.c.
 // ===========================================================================
 void dojoPropsInit(void);
 void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX);
 void dojoPropsRelease(void);
-// (08/11) Pelea con el jefe: con TRUE se abre una puerta visible cada 20 s y sale un soldier.
-void dojoPropsBoss(bool on);
-// (08/11) Pelea con el jefe: con TRUE se abre una puerta visible cada 20 s y sale un soldier.
+// (10/11) Pelea con el jefe: con TRUE se abre UNA vez una puerta visible y salen 3 soldiers (no se
+// vuelve a abrir). Con FALSE (el jefe murio) no sale nadie mas.
 void dojoPropsBoss(bool on);
 
 #endif

@@ -29,10 +29,10 @@ BIN     bg_dojo_band1_map   "images/lvl_dojo/bg_dojo_band1_map.bin"   2 2 0 NONE
 // (05/11) Utileria (tools/gen_dojo_props.py, desde "sprites_bambu e vela.png"), PAL0:
 //   dojo_candle  32x64  anim 0: candelabro con la llama (3 cuadros); anim 1: el inclinado
 //                       con el apagavelas, sale volando
-//   dojo_bamboo  32x72  4 canas pegadas: cuadro 0 = agujerito, 1..5 = subiendo (a mano)
+//   dojo_cane    8x72   UNA caña (tools/gen_dojo_cane.py): cuadro 0 = agujerito, 1..5 = subiendo (a mano). (10/11: reemplaza a dojo_bamboo, las 4 pegadas)
 //   dojo_hole    40x24  buraco del piso (tools/gen_dojo_hole.py): 0 = grietas, 1 = rotura, 2 = hueco completo
 SPRITE  dojo_candle  "images/lvl_dojo/dojo_candle.png" 4 8 FAST 10
-SPRITE  dojo_bamboo  "images/lvl_dojo/dojo_bamboo.png" 4 9 FAST 0
+SPRITE  dojo_cane    "images/lvl_dojo/dojo_cane.png"   1 9 FAST 0
 SPRITE  dojo_hole    "images/lvl_dojo/dojo_hole.png"   5 3 FAST 0
 // (08/11) door_dojo 48x80 x4 cuadros (tools/gen_dojo_door.py, desde door_dojo.png): una de las puertas del fondo
 // abriendose (0 = cerrada, calza exacta con la pintada; 3 = el hueco negro). Se va a mano, y al reves para cerrar. PAL0.

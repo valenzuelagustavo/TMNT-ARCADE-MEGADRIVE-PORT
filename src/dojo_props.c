@@ -1,5 +1,5 @@
 #include "dojo_props.h"
-#include "level_dojo.h"        // dojo_candle, dojo_bamboo, dojo_hole (rescomp)
+#include "level_dojo.h"        // dojo_candle, dojo_cane, dojo_hole (rescomp)
 #include "stage_level.h"
 #include "enemy.h"
 #include "audio.h"
@@ -232,112 +232,122 @@ static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
 }
 
 // ===========================================================================
-// BAMBU
+// CAÑAS DE BAMBU del piso (10/11) -- solo en el tramo del fondo marcado por Gustavo
 // ===========================================================================
-#define BMB_N            4
-#define BMB_W           32              // celda de dojo_bamboo (32x72)
-#define BMB_CELL_H      72
-#define BMB_FOOT_ROW    70              // fila de la celda donde apoyan las canas
-#define BMB_HALF_W      16              // 4 canas pegadas
-#define BMB_HALF_D      10              // tolerancia de lane
-#define BMB_FRAMES       6              // 0 = agujero, 1..5 = subiendo
-#define BMB_WAIT_TICKS  60              // descanso (oculto)
-#define BMB_WARN_TICKS  45              // agujerito de aviso
-#define BMB_STEP_TICKS   2              // por cuadro al subir / bajar
-#define BMB_UP_TICKS    50              // arriba
-#define BMB_HIT_FRAMES   3              // se pega solo en los primeros cuadros de la subida
-#define BMB_KD_BARS      1
+// 5 LINEAS (las rojas de la captura, diagonales "\") con 3 cañas cada una (una por punto: adelante,
+// al medio y atras). Las 3 de una linea se sincronizan: aviso (agujerito) -> suben -> arriba ->
+// bajan -> descanso. Cada linea arranca en un momento distinto (CANE_DELAY) y despues repite el
+// mismo ciclo, asi nunca salen dos lineas a la vez. Al subir, la tortuga parada encima recibe 1
+// barra y cae (como el bambu viejo). Solo corre mientras la camara toca el tramo (CANE_X0..X1);
+// al salirse se apaga todo y al volver empieza de cero (con aviso). Coordenadas medidas sobre
+// la captura (x0 = 914 del fondo): centro de la caña = 917 + (primera columna visible), pies = tope + 64.
+#define CANE_LINES       5
+#define CANE_PER_LINE    3
+#define CANE_X0        914              // tramo (mundo): desde donde empieza la captura
+#define CANE_X1       1376
+#define CANE_W           8              // celda de dojo_cane (8x72)
+#define CANE_CELL_H     72
+#define CANE_FOOT_ROW   70              // fila de la celda donde apoya la caña
+#define CANE_FRAMES      6              // 0 = agujero, 1..5 = subiendo
+#define CANE_STEP        2              // frames por cuadro al subir / bajar
+#define CANE_WAIT_T     70              // descanso (oculto)
+#define CANE_WARN_T     40              // agujerito de aviso
+#define CANE_RISE_T     ((CANE_FRAMES - 1) * CANE_STEP)
+#define CANE_UP_T       45              // arriba
+#define CANE_FALL_T     ((CANE_FRAMES - 1) * CANE_STEP)
+#define CANE_CYCLE      (CANE_WAIT_T + CANE_WARN_T + CANE_RISE_T + CANE_UP_T + CANE_FALL_T)   // 175
+#define CANE_HIT_FRAMES  3              // se pega solo en los primeros cuadros de la subida
+#define CANE_HALF_W      6              // de la caña (+ medio cuerpo de la tortuga)
+#define CANE_HALF_D      9              // tolerancia de lane
+#define CANE_KD_BARS     1
 
-typedef struct { s16 x, y; u8 phase; } DojoBamboo;
-static const DojoBamboo bamboos[BMB_N] = {
-    //  x    y  desfase inicial (ticks de descanso que ya pasaron)
-    {  600, 185,  0 },
-    { 1000, 200, 30 },
-    { 1560, 185, 15 },
-    { 2060, 200, 45 },
+typedef struct { s16 x, y; } DojoCane;   // x = centro, y = pies (lane)
+static const DojoCane canes[CANE_LINES][CANE_PER_LINE] = {
+    { {  952, 158 }, {  976, 182 }, { 1004, 207 } },
+    { { 1049, 158 }, { 1073, 182 }, { 1097, 205 } },
+    { { 1148, 157 }, { 1176, 182 }, { 1202, 205 } },
+    { { 1193, 158 }, { 1219, 181 }, { 1243, 204 } },
+    { { 1279, 160 }, { 1302, 182 }, { 1321, 203 } },
 };
-enum { BS_WAIT = 0, BS_WARN, BS_RISE, BS_UP, BS_FALL };
-static struct {
-    Sprite* s;
-    u8      st, frame, t;
-    u8      hitMask;                    // jugadores ya golpeados en esta subida
-} bmb[BMB_N];
+// Ticks que espera cada linea antes de empezar su primer ciclo (todos distintos; desordenados a
+// proposito para que no sea una ola de izquierda a derecha).
+static const u16 caneDelay[CANE_LINES] = { 0, 105, 35, 140, 70 };
+enum { CN_WAIT = 0, CN_WARN, CN_RISE, CN_UP, CN_FALL };
+static Sprite* caneSpr[CANE_LINES][CANE_PER_LINE];
+static u8      caneHit[CANE_LINES];     // jugadores ya golpeados en esta subida (bits)
+static u16     caneCyc[CANE_LINES];     // numero de ciclo de la ultima vez (para limpiar caneHit)
+static u16     caneT;                   // frames desde que el tramo esta activo
 
-static void bambooRelease(u16 i) {
-    if (bmb[i].s) { SPR_releaseSprite(bmb[i].s); bmb[i].s = NULL; }
+static void caneReleaseLine(u16 l) {
+    for (u16 k = 0; k < CANE_PER_LINE; k++)
+        if (caneSpr[l][k]) { SPR_releaseSprite(caneSpr[l][k]); caneSpr[l][k] = NULL; }
 }
 
-static void bambooReset(u16 i) {
-    bambooRelease(i);
-    bmb[i].st = BS_WAIT;
-    bmb[i].t = bamboos[i].phase;
-    bmb[i].frame = 0;
-    bmb[i].hitMask = 0;
+static void canesReset(void) {
+    for (u16 l = 0; l < CANE_LINES; l++) { caneReleaseLine(l); caneHit[l] = 0; caneCyc[l] = 0xFFFF; }
+    caneT = 0;
 }
 
-static void bamboosUpdate(Player** pls, u8 nPl, s16 camX) {
-    for (u16 i = 0; i < BMB_N; i++) {
-        const s16 y = bamboos[i].y;
-        s16 sx = (s16)(bamboos[i].x - camX);
-        bool near = (sx > -DP_MARGIN && sx < DP_SCREEN_W + DP_MARGIN);
-        if (!near) { if (bmb[i].st != BS_WAIT || bmb[i].s) bambooReset(i); continue; }
+static void canesUpdate(Player** pls, u8 nPl, s16 camX) {
+    // Solo mientras la camara toca el tramo.
+    if (camX + DP_SCREEN_W < CANE_X0 - DP_MARGIN || camX > CANE_X1 + DP_MARGIN) {
+        if (caneT) canesReset();
+        return;
+    }
+    if (caneT < 60000) caneT++;
 
-        switch (bmb[i].st) {
-        case BS_WAIT:
-            if (bmb[i].t < BMB_WAIT_TICKS) { bmb[i].t++; break; }
-            bmb[i].st = BS_WARN; bmb[i].t = 0; bmb[i].frame = 0; bmb[i].hitMask = 0;
-            break;
-        case BS_WARN:
-            if (!bmb[i].s) break;               // sin sprite (VRAM) no corre el aviso
-            if (++bmb[i].t >= BMB_WARN_TICKS) { bmb[i].st = BS_RISE; bmb[i].t = 0; bmb[i].frame = 1; }
-            break;
-        case BS_RISE:
-            if (++bmb[i].t >= BMB_STEP_TICKS) {
-                bmb[i].t = 0;
-                if (bmb[i].frame >= BMB_FRAMES - 1) { bmb[i].st = BS_UP; }
-                else bmb[i].frame++;
-            }
-            break;
-        case BS_UP:
-            if (++bmb[i].t >= BMB_UP_TICKS) { bmb[i].st = BS_FALL; bmb[i].t = 0; }
-            break;
-        default:                                // BS_FALL
-            if (++bmb[i].t >= BMB_STEP_TICKS) {
-                bmb[i].t = 0;
-                if (bmb[i].frame <= 1) { bambooRelease(i); bmb[i].st = BS_WAIT; bmb[i].t = 0; bmb[i].frame = 0; }
-                else bmb[i].frame--;
-            }
-            break;
+    for (u16 l = 0; l < CANE_LINES; l++) {
+        // Etapa y cuadro de la linea (iguales para sus 3 cañas).
+        u8 st = CN_WAIT, frame = 0;
+        if (caneT > caneDelay[l]) {
+            u16 g   = (u16)(caneT - 1 - caneDelay[l]);
+            u16 cyc = (u16)(g / CANE_CYCLE);
+            u16 t   = (u16)(g % CANE_CYCLE);
+            if (cyc != caneCyc[l]) { caneCyc[l] = cyc; caneHit[l] = 0; }
+            if (t < CANE_WAIT_T) { st = CN_WAIT; }
+            else if ((t = (u16)(t - CANE_WAIT_T)) < CANE_WARN_T) { st = CN_WARN; frame = 0; }
+            else if ((t = (u16)(t - CANE_WARN_T)) < CANE_RISE_T) { st = CN_RISE; frame = (u8)(1 + t / CANE_STEP); }
+            else if ((t = (u16)(t - CANE_RISE_T)) < CANE_UP_T)   { st = CN_UP;   frame = CANE_FRAMES - 1; }
+            else { t = (u16)(t - CANE_UP_T); st = CN_FALL; frame = (u8)(CANE_FRAMES - 1 - t / CANE_STEP); }
+            if (frame >= CANE_FRAMES) frame = CANE_FRAMES - 1;
         }
 
-        // El golpe: al empezar a subir, a quien este parado encima.
-        if (bmb[i].st == BS_RISE && bmb[i].frame <= BMB_HIT_FRAMES) {
-            for (u8 k = 0; k < nPl; k++) {
-                if (bmb[i].hitMask & (1 << k)) continue;
-                if (!playerCanBeHit(pls[k])) continue;      // saltando / en el pozo / tirada: no
-                s16 fx = (s16)(pls[k]->x + DP_FOOT_DX);
-                if (a16((s16)(fx - bamboos[i].x)) > BMB_HALF_W + PLAYER_BODY_HALF_W / 2) continue;
-                if (a16((s16)(pls[k]->y - y)) > BMB_HALF_D) continue;
-                bmb[i].hitMask |= (u8)(1 << k);
-                hitSfx();
-                playerHitBarsKnockdown(pls[k], bamboos[i].x, BMB_KD_BARS);
-            }
-        }
+        if (st == CN_WAIT) { caneReleaseLine(l); continue; }
 
-        // Sprite: solo del aviso a que bajen.
-        if (bmb[i].st != BS_WAIT) {
-            if (!bmb[i].s) {
-                if (sprVramFits(dojo_bamboo.maxNumTile)) {
-                    bmb[i].s = SPR_addSprite(&dojo_bamboo, -64, -96, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
-                    if (bmb[i].s) SPR_setAutoAnimation(bmb[i].s, FALSE);
+        for (u16 k = 0; k < CANE_PER_LINE; k++) {
+            const DojoCane* c = &canes[l][k];
+            s16 sx = (s16)(c->x - camX);
+            bool near = (sx > -DP_MARGIN && sx < DP_SCREEN_W + DP_MARGIN);
+
+            // El golpe: al empezar a subir, a quien este parado encima.
+            if (st == CN_RISE && frame <= CANE_HIT_FRAMES && caneSpr[l][k]) {   // sin sprite (VRAM) no pega
+                for (u8 p = 0; p < nPl; p++) {
+                    if (!playerCanBeHit(pls[p])) continue;           // saltando / en el pozo / tirada: no
+                    s16 fx = (s16)(pls[p]->x + DP_FOOT_DX);
+                    if (a16((s16)(fx - c->x)) > CANE_HALF_W + PLAYER_BODY_HALF_W / 2) continue;
+                    if (a16((s16)(pls[p]->y - c->y)) > CANE_HALF_D) continue;
+                    if (caneHit[l] & (u8)(1 << p)) continue;
+                    caneHit[l] |= (u8)(1 << p);
+                    hitSfx();
+                    playerHitBarsKnockdown(pls[p], c->x, CANE_KD_BARS);
                 }
             }
-            if (bmb[i].s) {
-                SPR_setFrame(bmb[i].s, bmb[i].frame);
-                SPR_setPosition(bmb[i].s, (s16)(sx - BMB_W / 2), (s16)(y - BMB_FOOT_ROW - stageCamY));
-                // Solo el agujero: en el piso, detras de todo. Con las canas, por lane.
-                SPR_setDepth(bmb[i].s, bmb[i].frame ? (s16)(-y) : SPR_MAX_DEPTH);
+
+            // Sprite: del aviso a que terminan de bajar (solo si esta cerca de la pantalla).
+            if (!near) {
+                if (caneSpr[l][k]) { SPR_releaseSprite(caneSpr[l][k]); caneSpr[l][k] = NULL; }
+                continue;
             }
+            if (!caneSpr[l][k]) {
+                if (!sprVramFits(dojo_cane.maxNumTile)) continue;    // sin lugar: se reintenta
+                caneSpr[l][k] = SPR_addSprite(&dojo_cane, -64, -96, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+                if (!caneSpr[l][k]) continue;
+                SPR_setAutoAnimation(caneSpr[l][k], FALSE);
+            }
+            SPR_setFrame(caneSpr[l][k], frame);
+            SPR_setPosition(caneSpr[l][k], (s16)(sx - CANE_W / 2), (s16)(c->y - CANE_FOOT_ROW - stageCamY));
+            // Solo el agujero: en el piso, detras de todo. Con la caña, por lane.
+            SPR_setDepth(caneSpr[l][k], frame ? (s16)(-c->y) : SPR_MAX_DEPTH);
         }
     }
 }
@@ -349,7 +359,8 @@ static void bamboosUpdate(Player** pls, u8 nPl, s16 camX) {
 // arte con x = 375, 457, 704, 786, 2100, 2182; y 31). El cuadro 0 es identico a la puerta pintada, asi
 // que el sprite solo existe mientras se mueve. Al pasar el lider por trigX se abre, salen DOOR_SOLDIERS
 // morados (de a uno, DOOR_GAP frames) y se cierra (los cuadros al reves). En la pelea con el jefe
-// (dojoPropsBoss) se abre una puerta VISIBLE cada 20 s y sale uno solo.
+// (dojoPropsBoss) se abre UNA SOLA VEZ una puerta visible, salen DOOR_SOLDIERS morados y no se
+// vuelve a abrir en toda la pelea; si el jefe muere, los que quedan explotan (level_dojo.c).
 // Flip: el pomo del arte esta a la derecha; si el de la puerta pintada esta a la izquierda va 'flip'
 // (las 6 coinciden con el arte sin espejar).
 #define DOOR_N          6
@@ -376,7 +387,8 @@ static u8      dT[DOOR_N];
 static u8      dLeft[DOOR_N];           // soldiers que faltan por salir
 static Sprite* dSpr[DOOR_N];
 static bool    dBoss;                   // pelea con el jefe en curso
-static u16     dBossT;
+static bool    dBossOpened;             // la puerta del jefe ya se abrio (una sola vez)
+static bool    dBossDead;               // el jefe murio: no sale nadie mas
 
 static void doorRelease(u16 i) {
     if (dSpr[i]) { SPR_releaseSprite(dSpr[i]); dSpr[i] = NULL; }
@@ -387,8 +399,14 @@ static void doorStart(u16 i, u8 soldiers) {
 }
 
 void dojoPropsBoss(bool on) {
-    dBoss = on;
-    dBossT = 0;
+    if (on) {
+        dBoss = TRUE;
+        if (!dBossDead) dBossOpened = FALSE;
+    } else {                                // el jefe murio: nadie mas sale por ninguna puerta
+        dBoss = FALSE;
+        dBossDead = TRUE;
+        for (u16 i = 0; i < DOOR_N; i++) dLeft[i] = 0;
+    }
 }
 
 static void doorsUpdate(s16 camX, s16 lead) {
@@ -444,7 +462,7 @@ static void doorsUpdate(s16 camX, s16 lead) {
                 if (dSpr[i]) SPR_setFrame(dSpr[i], dFrame[i]);
                 if (dFrame[i] == 0) {                          // cerrada: vuelve la pintada
                     doorRelease(i);
-                    dSt[i] = dBoss ? DS_IDLE : DS_DONE;        // en la pelea se reusa; en el nivel, una vez
+                    dSt[i] = DS_DONE;                          // una sola vez (tambien en la pelea)
                 }
             }
             break;
@@ -456,21 +474,16 @@ static void doorsUpdate(s16 camX, s16 lead) {
         }
     }
 
-    // Pelea con el jefe: cada 20 s abre una puerta que se vea entera, alternando.
-    if (dBoss) {
-        if (++dBossT >= (u16)(20 * (IS_PAL_SYSTEM ? 50 : 60))) {
-            static u8 pick;
-            for (u8 k = 0; k < DOOR_N; k++) {
-                u16 i = (u16)((pick + k) % DOOR_N);
-                s16 sx = (s16)(doors[i].x - camX);
-                if (dSt[i] != DS_IDLE && dSt[i] != DS_DONE) continue;
-                if (sx < 0 || sx + DOOR_W > DP_SCREEN_W) continue;
-                doorStart(i, 1);
-                pick = (u8)(i + 1);
-                dBossT = 0;
-                break;
-            }
-            if (dBossT) dBossT = (u16)(20 * (IS_PAL_SYSTEM ? 50 : 60)) - 60;   // ninguna visible: reintenta en 1 s
+    // Pelea con el jefe: se abre UNA puerta que se vea entera (la de la pantalla final) y salen 3.
+    // Se reintenta cada frame hasta que haya una visible; despues no se vuelve a abrir.
+    if (dBoss && !dBossOpened && !dBossDead) {
+        for (u16 i = 0; i < DOOR_N; i++) {
+            s16 sx = (s16)(doors[i].x - camX);
+            if (dSt[i] != DS_IDLE && dSt[i] != DS_DONE) continue;
+            if (sx < 0 || sx + DOOR_W > DP_SCREEN_W) continue;
+            doorStart(i, DOOR_SOLDIERS);
+            dBossOpened = TRUE;
+            break;
         }
     }
 }
@@ -516,9 +529,10 @@ void dojoPropsInit(void) {
         cnd[i].s = NULL; cnd[i].x = candles[i].x; cnd[i].dir = 1; cnd[i].owner = -1;
         cnd[i].st = CS_STAND; cnd[i].t = 0; cnd[i].hitMask = 0;
     }
-    for (u16 i = 0; i < BMB_N; i++) { bmb[i].s = NULL; bambooReset(i); }
+    for (u16 l = 0; l < CANE_LINES; l++) for (u16 k = 0; k < CANE_PER_LINE; k++) caneSpr[l][k] = NULL;
+    canesReset();
     for (u16 i = 0; i < DOOR_N; i++) { dSt[i] = DS_IDLE; dSpr[i] = NULL; }
-    dBoss = FALSE; dBossT = 0;
+    dBoss = FALSE; dBossOpened = FALSE; dBossDead = FALSE;
     palCycleReset();
     dojoTigerInit();
 }
@@ -530,15 +544,14 @@ void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX) {
     candlesUpdate(pls, nPl, camX);
     doorsUpdate(camX, lead);
     palCycleUpdate();
-    // (08/11) Las canas del piso estan DESACTIVADAS en todo el nivel (se van a repensar):
-    // bamboosUpdate(pls, nPl, camX);
+    canesUpdate(pls, nPl, camX);        // (10/11) las canas: solo en su tramo
 }
 
 void dojoPropsRelease(void) {
     for (u16 i = 0; i < HOLE_N; i++) holeRelease(i);
     if (hBubble) { SPR_releaseSprite(hBubble); hBubble = NULL; }
     for (u16 i = 0; i < CND_N; i++) candleRelease(i);
-    for (u16 i = 0; i < BMB_N; i++) bambooRelease(i);
+    for (u16 l = 0; l < CANE_LINES; l++) caneReleaseLine(l);
     for (u16 i = 0; i < DOOR_N; i++) doorRelease(i);
     palCycleRestore();
     dojoTigerRelease();

@@ -2,7 +2,8 @@
 // level_dojo.c - Scene 5-2: THE DOJO (nivel exclusivo de NES) (04/11, fondo final 05/11)
 // ===========================================================================
 // Fondo + utileria (05/11, dojo_props.c): huecos de los que salen soldiers (y en los
-// que se cae), candelabros que salen volando y canas de bambu que suben del piso.
+// que se cae), candelabros que salen volando y (10/11) canas de bambu que suben del piso
+// en un tramo (con lanceros). Jefe: se abre una vez una puerta y salen 3 soldiers.
 // Sin oleadas: al llegar al final del fondo (camara clavada) entra el jefe SHOGUN
 // (07/11, shogun.c: lanza, y a los ~15 s se le separa la cabeza, que levita en
 // circulos) y al derrotarlo sigue la cutscene del Technodrome.
@@ -24,6 +25,7 @@
 #include "dojo_props.h"        // (05/11) huecos, candelabros y bambu
 #include "shogun.h"            // (07/11) el jefe
 #include "dojo_tiger.h"        // (07/11) los tigres de las puertas (oleadas)
+#include "sfx_mix.h"           // (10/11) sfxBoom: los soldiers explotan al morir el jefe
 
 #define LVLDOJO_END_FEET_X   (LVLDOJO_W - 200)
 #define SCREEN_W             320
@@ -56,21 +58,45 @@ static Shogun shogun;
 
 static void bossInitDojo(void) { shogunInit(&shogun); }
 
+static u16 bossEndWait;             // (10/11) frames esperando a que terminen de explotar los soldiers
+
 static void bossStartDojo(s16 camX, s16 levelW) {
     (void)levelW;
-    dojoPropsBoss(TRUE);            // (08/11) cada 20 s se abre una puerta y sale un soldier
-    dojoPropsBoss(TRUE);            // (08/11) cada 20 s se abre una puerta y sale un soldier
+    bossEndWait = 0;
+    dojoPropsBoss(TRUE);            // (10/11) se abre UNA vez la puerta de la pantalla final y salen 3 soldiers
     shogunSpawn(&shogun, (s16)(camX + 24), (s16)(camX + SCREEN_W - 24),
                 LVLDOJO_WALK_Y_MIN, LVLDOJO_WALK_Y_MAX);
 }
 
+// (10/11) Muerto el jefe, los soldiers que quedan (los de la puerta) explotan en el lugar. Los que
+// no se pueden tocar todavia (saliendo de la puerta) caen en un frame siguiente. Devuelve cuantos
+// siguen en juego (explotando o por explotar).
+static u16 bossKillFoot(bool kill) {
+    Enemy* en = stageEnemies();
+    u16 alive = 0;
+    for (u16 i = 0; en && i < MAX_ENEMIES; i++) {
+        Enemy* e = &en[i];
+        if (e->state == ENEMY_STATE_INACTIVE) continue;
+        alive++;
+        if (!kill || e->state == ENEMY_STATE_DEAD || e->state == ENEMY_STATE_SPAWNING) continue;
+        if (damageEnemy(e, (s16)(e->hp > 0 ? e->hp : ENEMY_HP))) sfxBoom(15);
+    }
+    return alive;
+}
+
 static bool bossUpdateDojo(Player** pls, u8 nPl, s16 camX) {
     shogunUpdate(&shogun, pls, nPl, camX);
-    if (shogunIsDying(&shogun)) dojoPropsBoss(FALSE);
+    bool dying = shogunIsDying(&shogun);
+    if (dying) dojoPropsBoss(FALSE);            // no sale nadie mas por la puerta
     s8 killer = -1;
     if (shogunPlayerHits(&shogun, pls, nPl, &killer) && killer >= 0)
         addPlayerScore(pls[(u8)killer], 5);
-    return shogunIsFinished(&shogun);
+    if (!dying) return FALSE;
+    u16 alive = bossKillFoot(TRUE);             // explotan los soldiers
+    if (!shogunIsFinished(&shogun)) return FALSE;
+    // El nivel termina cuando el jefe ya se fue Y no queda ningun soldier (tope de 10 s por si alguno se traba).
+    if (alive && ++bossEndWait < (u16)(10 * (IS_PAL_SYSTEM ? 50 : 60))) return FALSE;
+    return TRUE;
 }
 
 static bool bossDyingDojo(void) { return shogunIsDying(&shogun); }
@@ -85,7 +111,20 @@ static void bossReleaseDojo(void) { shogunRelease(&shogun); }
 // x = numero de puerta.
 // ---------------------------------------------------------------------------
 #define SP_TIGER  (STAGE_SPECIAL | 1)
+// (10/11) Tramo de las canas (x 914..1376, dojo_props.c): 2 oleadas de LANZEROS (foot soldier de la
+// lanza) mientras salen las canas. Van ANTES del tigre de la puerta 0 (trigX 1219); las oleadas
+// se disparan en orden de trigX.
+#define CANE_WAVE_A_X   940         // pies del lider que la disparan / camara clavada
+#define CANE_WAVE_A_LOCK 950
+#define CANE_WAVE_B_X  1060
+#define CANE_WAVE_B_LOCK 1080
 static const StageWave dojoWaves[] = {
+    { CANE_WAVE_A_X, CANE_WAVE_A_LOCK, 2,
+      { ENEMY_TYPE_FOOT_SOLDIER_SPEAR, ENEMY_TYPE_FOOT_SOLDIER_SPEAR },
+      { -1, +1 }, { 0, 0 } },
+    { CANE_WAVE_B_X, CANE_WAVE_B_LOCK, 3,
+      { ENEMY_TYPE_FOOT_SOLDIER_SPEAR, ENEMY_TYPE_FOOT_SOLDIER_SPEAR, ENEMY_TYPE_FOOT_SOLDIER_SPEAR },
+      { +1, -1, +1 }, { 0, 0, 0 } },
     { TG_DOOR0_X - TG_TRIG_DX, TG_DOOR0_X - TG_LOCK_DX, 1, { SP_TIGER }, { +1 }, { 0 } },
     { TG_DOOR1_X - TG_TRIG_DX, TG_DOOR1_X - TG_LOCK_DX, 1, { SP_TIGER }, { +1 }, { 1 } },
 };
