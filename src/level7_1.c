@@ -91,12 +91,15 @@ static const StageWave waves71[] = {
     { 1035,  855, 1, { W },                   { 0 },                          { 1 } },
     { 1099,  919, 4, { W, Y, F, T },          { 0, +1, +1, 0 },               { 2, 0, 0, 1 } },
     // x1544-1546 morados por la izquierda; la CAPSULA (capa B 0x4B000)
-    { 1330, 1150, 3, { P, P, P },             { -1, -1, -1 },                 { 0 } },
+    // (10/11) Tramo de las columnas con laser (camara 1330..1783): menos soldiers (morados 3 -> 2,
+    // boomerang 4 -> 2). La capsula traba la camara hasta que mueren TODAS sus abejas (waveBusy71) y
+    // recien despues salen los Rodney; la oleada siguiente espera a que mueran los Rodney.
+    { 1330, 1150, 2, { P, P },                { -1, -1 },                     { 0 } },
     { 1355, 1172, 1, { C },                   { 0 },                          { CAP_X } },
     // x1568-1570 tres Roadkill Rodney
     { 1371, 1191, 3, { R, R, R },             { 0, 0, 0 },                    { 0 } },
     // x1616-1618 y x1636 boomerang por la izquierda
-    { 1419, 1239, 4, { Y, Y, Y, Y },          { -1, -1, -1, -1 },             { 0 } },
+    { 1419, 1239, 2, { Y, Y },                { -1, -1 },                     { 0 } },
     // x1660 el que espera de espaldas (kind 4B: es uno del cuchillo)
     { 1463, 1283, 1, { K },                   { +1 },                         { 0 } },
 };
@@ -371,6 +374,14 @@ static bool special71(u8 type, s8 side, s16 x, s16 camX) {
 
 static u16 specialAlive71(void) {
     return (u16)(baxterRatAliveCount() + ffxAlive() + hole71Pending() + rod71Active());
+}
+
+// (10/11) La oleada siguiente NO arranca mientras siga la capsula del taladro (rumble, subida,
+// puerta, abejas sueltas y vivas) ni queden Rodney vivos: primero la capsula, despues los del
+// latigo, y recien muertos esos sigue el resto. La camara queda clavada todo ese tiempo
+// (stage_level no suelta camLockX con specialAlive > 0).
+static bool waveBusy71(void) {
+    return (bool)(ffxAlive() > 0 || rod71Active() > 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -869,6 +880,7 @@ static const StageLevel level71 = {
     .levelRelease = levelRelease71,
     .specialSpawn = special71,
     .specialAlive = specialAlive71,
+    .waveBusy     = waveBusy71,       // (10/11) capsula -> abejas muertas -> Rodney -> resto
     .nextScene    = SCENE_CUT_SPLINTER,   // (18/10) 5-1 -> Splinter -> 5-2 (dojo)
 };
 

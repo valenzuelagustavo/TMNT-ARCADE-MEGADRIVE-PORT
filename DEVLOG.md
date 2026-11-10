@@ -5852,3 +5852,9 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - Causa probable: `traagIsDying` incluye TRAAG_GONE, asi que `continueStepAll` quedaba congelado durante todo el `endWalk`: el companero seguia en CONT_SELECTING (continue ya gastado, retrato creado) y el nivel terminaba encima; ademas al empezar el `endWalk` se le forzaba STATE_IDLE al que estaba caido.
 - Arreglo (`src/level8_1.c`): con `endWalk` el continue vuelve a andar (`dying` incluye `!endWalk`); al caido no se le toca el estado; si vuelve a entrar durante el final (`endOut[]`) camina a la puerta como los demas; el nivel espera (tope ~11 s) mientras alguien este en CONT_SELECTING.
 - NO compilado completo ni probado en emulador. Si vuelve a salir el error, anotar el tipo de excepcion y el PC de la pantalla.
+
+## 10/11 (5) - The Factory (7-1): capsula -> abejas -> Rodney, y menos soldiers en el tramo de las columnas
+- Antes la oleada de los Rodney (trigX 1191) arrancaba apenas salia la capsula (su trigX es menor que el de la capsula), asi que abejas y Rodney salian a la vez, y las de boomerang tambien.
+- `src/level7_1.c`: nuevo `waveBusy71` (`ffxAlive() > 0 || rod71Active() > 0`): la oleada siguiente espera a que la capsula termine y mueran todas las abejas; salen los Rodney; recien muertos esos siguen las de boomerang/cuchillo. La camara queda clavada todo ese tiempo (specialAlive ya incluye capsula, abejas y Rodney).
+- Tramo de las columnas con laser (camara 1330..1783): morados 3 -> 2 y boomerang 4 -> 2 (el del cuchillo queda). `diffWaveExtra` sigue sumando por dificultad/jugadores.
+- NO compilado completo ni probado en emulador.
