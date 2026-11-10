@@ -5726,3 +5726,11 @@ Mismo procedimiento que el martillo y la lanza, en la gama de cada uno (`tools/f
 - Despues se sincronizo mega -> arcade con `tools/sync_white_wall_rows.py` (mismos pixeles en ambas hojas).
 - Resultado: todos los cuadros dentro de su celda; los tumbados apoyan en y=92-93 (como las demas filas, ground +4/+5 sobre los pies). Tamano de las hojas sin cambios (no toca `enemies.res` ni `enemy.h`).
 - No volver a correr `gen_foot_mega_recolor.py` ni `gen_foot_white.py` (pisarian el dibujo a mano).
+
+## 09/11 — Salto de altura variable (como el arcade)
+- Del estudio del control del arcade (port a PC `tmnt-port-1.0.5`, `turtle_jump_rise`): la subida recta de 5 px/f dura hasta 16 frames SOLO mientras se mantiene apretado el boton de salto; si se suelta, la gravedad arranca en ese frame. Nosotros subiamos siempre la altura completa.
+- `res/player.c` (`STATE_JUMPING`, control arcade): nuevo `p->jumpCut` (player.h). Mientras `jumpT < PLAYER_AJ_RISE_F` y el salto (logico `BUTTON_C`, ya remapeado por `playerRemapJoy`) no esta apretado, `jumpCut = 1` y la gravedad (`PLAYER_AJ_GRAV_Q`) empieza ya. Se pone a 0 al saltar y al aterrizar. No aplica a Slash.
+- Resultado simulado con el integrador (contra la rutina del arcade, mismos valores +-1 px): manteniendo ~118 px y 62 frames en el aire (igual que antes); un toque ~53 px y 36 frames; soltando a mitad, 60-100 px.
+- Animacion: en un salto corto, justo antes de tocar el piso va la ultima pose (aterrizaje), porque el aterrizaje llega antes de recorrer las poses.
+- No se toco el golpe en el aire (fisica/alturas): el codigo del arcade lo trata distinto de lo que medimos en video; se mide antes de cambiarlo. Pendiente tambien `PLAYER_DIAG_Y_Q` 336 -> 352 (diagonal del arcade).
+- Sin probar en emulador (solo chequeo de sintaxis).

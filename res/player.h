@@ -275,6 +275,12 @@ typedef enum {
 #define PLAYER_AJ_V_Q         1280   // 5 px/f
 #define PLAYER_AJ_RISE_F        14
 #define PLAYER_AJ_GRAV_Q        80   // 0,3125 px/f2
+// (09/11) SALTO DE ALTURA VARIABLE, como el arcade (turtle_jump_rise del port a PC:
+// la subida recta dura hasta 16 frames MIENTRAS se mantiene apretado el boton de
+// salto; si se suelta, la gravedad arranca en ese frame). Manteniendo: ~118 px, 62
+// frames en el aire (lo de siempre); un toque: ~53 px, 36 frames. Simulado con el
+// integrador de updatePlayer contra la rutina del arcade: mismos valores (+-1 px).
+// Solo las tortugas (no Slash).
 #define PLAYER_AJ_FALL_MAX       5
 #define PLAYER_AJ_KICK_FALL_MAX  7
 // Animacion del salto (hoja nueva, 10 frames), igual que el arcade: frame 0
@@ -695,6 +701,7 @@ typedef struct {
     u8          koPhase;     // muerte: 0 volando, 1 tirada, 2 esfumandose,
                              // 3 invisible
     u8          jumpT;       // frames desde el despegue (salto del arcade)
+    u8          jumpCut;     // (09/11) 1 = soltaste el salto durante la subida recta: ya frena
     // --- Combo del arcade (09/10, ver PLAYER_ARC_*) ---
     u8          arcAtk;      // 1 = golpe del combo arcade en curso (frames a mano)
     u8          arcMove;     // ARC_* de player.c (cual de los golpes)

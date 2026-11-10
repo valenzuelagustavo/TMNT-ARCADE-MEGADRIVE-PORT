@@ -1032,6 +1032,7 @@ void updatePlayer(Player* p) {
                 p->jumpZq    = 0;
                 p->jumpZ     = 0;
                 p->jumpT     = 0;
+                p->jumpCut   = 0;
                 if (PLAYER_ARCADE_CONTROL) {
                     // (09/10) Salto del arcade: ver PLAYER_AJ_* en player.h
                     p->jumpVq = -PLAYER_AJ_V_Q;
@@ -1160,9 +1161,14 @@ void updatePlayer(Player* p) {
             if (p->jumpT < 255) p->jumpT++;
 
             if (PLAYER_ARCADE_CONTROL) {
+                // (09/11) Altura variable: si durante la subida recta ya no
+                // esta apretado el salto, la gravedad empieza ahora.
+                if (!p->jumpCut && !p->isSlash && p->jumpT < PLAYER_AJ_RISE_F &&
+                    !(joy & BUTTON_C))
+                    p->jumpCut = 1;
                 // (09/10) Salto del arcade: recto hasta PLAYER_AJ_RISE_F,
                 // despues gravedad pareja con tope (mas alto con el golpe).
-                if (p->jumpT >= PLAYER_AJ_RISE_F) {
+                if (p->jumpT >= PLAYER_AJ_RISE_F || p->jumpCut) {
                     s32 cap = (s32)(p->isJumpKicking ? PLAYER_AJ_KICK_FALL_MAX
                                                      : PLAYER_AJ_FALL_MAX) << PLAYER_JUMP_Q;
                     p->jumpVq += PLAYER_AJ_GRAV_Q;
@@ -1337,6 +1343,10 @@ void updatePlayer(Player* p) {
                     f = 1 + (p->jumpT - PLAYER_AJ_F0_F) / PLAYER_AJ_POSE_F;
                     if (f > n - 1) f = n - 1;
                 }
+                // (09/11) Salto corto: aterriza antes de recorrer las poses, asi
+                // que justo antes de tocar el piso va la ultima (aterrizaje).
+                if (p->jumpCut && p->jumpVq > 0 && p->jumpZq <= (p->jumpVq << 1))
+                    f = n - 1;
                 SPR_setFrame(p->sprite, f);
             } else if (!p->isJumpKicking && playerHasNewSheet(p)) {
                 // Control del port: frame 0 subiendo, la vuelta desde el
@@ -1380,6 +1390,7 @@ void updatePlayer(Player* p) {
                 p->jumpZq  = 0;
                 p->jumpVq  = 0;
                 p->isJumpKicking = JUMPKICK_NONE;
+                p->jumpCut = 0;
                 p->state   = STATE_IDLE;
                 SPR_setAutoAnimation(p->sprite, TRUE);   // devolver la anim al motor
                 SPR_setAnimationLoop(p->sprite, TRUE);
