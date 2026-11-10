@@ -143,7 +143,9 @@
 #define ENEMY_ANIM_HIGHKICK   20   // patada alta (5)
 #define ENEMY_ANIM_RUN        21   // corre (dash, 8)
 #define ENEMY_ANIM_WALL       22   // contra la pared (2)
-#define ENEMY_ANIM_WALL_SLIDE 23   // baja por la pared (3)
+#define ENEMY_ANIM_WALL_SLIDE 23   // baja por la pared (0-1) y, (09/11), cae boca abajo y explota (2-8)
+#define ENEMY_FACEDOWN_EXPLODE_TIME 32   // (09/11) cuadros 2..8 de esa fila: 7 x 4 ticks + 4 el ultimo
+#define ENEMY_WALL_SLIDE_HOLD       4    // ticks con el cuadro 0 antes de pasar al 1 (baja por la pared)
 #define ENEMY_ANIM_MANHOLE    17   // (18/09) Salir por la ALCANTARILLA (6f).
                                    // (19/09) EN USO en el 2-1: el morado sale
                                    // de la boca de tormenta y tira la TAPA.
@@ -1080,6 +1082,7 @@ typedef struct {
     s16         flyVx;        // (08/11) velocidad en X, Q8, siempre >= 0 (la direccion es deathDir)
     u8          flyT;
     bool        flyWall;      // (08/11) puede pegar contra la pared (arranco adentro de la pantalla)
+    bool        deathFaceDown; // (09/11) el morado bajo por la pared: explota boca abajo (fila WALL_SLIDE)
     u8          throwT;       // frames desde que lo agarraron
     s8          throwDir;     // hacia donde mira la tortuga (vuela al reves)
     Player*     thrower;      // la tortuga que lo agarro (se lleva el punto)

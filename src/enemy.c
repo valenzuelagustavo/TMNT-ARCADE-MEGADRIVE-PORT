@@ -2058,6 +2058,7 @@ void enemyDeathPush(Enemy* e, s16 fromX, s8 facing, bool special) {
     e->dir     = (s8)-dir;                      // mira a la tortuga: sale de espaldas
     s16 sx = (s16)(cx - e->cameraOffsetX);
     e->flyWall = (sx > enemyBodyHalfW(e) && sx < 320 - enemyBodyHalfW(e));
+    e->deathFaceDown = FALSE;
     SPR_setAutoAnimation(e->sprite, FALSE);
     SPR_setAnimAndFrame(e->sprite, e->anim, 0);  // la pose del golpe que mata
 }
@@ -2159,6 +2160,11 @@ static s16 enemyWallAnim(const Enemy* e) {
 
 // Idem para "baja por la pared". El blanco solo tiene 2 cuadros: baja con el 1o (de cabeza, sin chispas) quieto.
 static void enemyWallSlideStart(Enemy* e) {
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER) {           // (09/11) cuadros 0-1 a mano; del 2 en adelante es la explosion
+        SPR_setAutoAnimation(e->sprite, FALSE);
+        SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_WALL_SLIDE, 0);
+        return;
+    }
     if (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) {
         SPR_setAutoAnimation(e->sprite, FALSE);
         SPR_setAnimAndFrame(e->sprite, WHITE_ANIM_WALL, 0);
@@ -2178,10 +2184,15 @@ static void deathFlyFinish(Enemy* e) {
     e->jumpVel = 0;
     e->deathDir = 0;
     e->deathSpeed = 0;
-    e->timer   = enemyExplodeResume(e);
     SPR_setAutoAnimation(e->sprite, TRUE);
     SPR_setAnimationLoop(e->sprite, FALSE);
-    SPR_setAnimAndFrame(e->sprite, e->anim, 1);
+    if (e->deathFaceDown) {              // (09/11) el morado que bajo por la pared: explota boca abajo
+        e->timer = ENEMY_FACEDOWN_EXPLODE_TIME;
+        SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_WALL_SLIDE, 2);
+    } else {
+        e->timer = enemyExplodeResume(e);
+        SPR_setAnimAndFrame(e->sprite, e->anim, 1);
+    }
     sfxBoom(15);
 }
 
@@ -2236,8 +2247,15 @@ static void deathFlyStep(Enemy* e) {
         break;
     case 5:                                             // baja por la pared
         e->jumpZq -= ENEMY_WALL_SLIDE_Q;
+        if (e->type == ENEMY_TYPE_FOOT_SOLDIER)         // (09/11) 2 cuadros de bajada, quieto en el 2o
+            SPR_setFrame(e->sprite, (e->flyT++ >= ENEMY_WALL_SLIDE_HOLD) ? 1 : 0);
         if (e->jumpZq <= 0) {
             e->jumpZq = 0;
+            if (e->type == ENEMY_TYPE_FOOT_SOLDIER) {   // (09/11) cae boca abajo y explota enseguida
+                e->deathFaceDown = TRUE;
+                deathFlyFinish(e);
+                return;
+            }
             e->thrown = 6;
             e->flyT   = 0;
             if (enemyWallAnim(e) >= 0) {                        // vuelve a la fila de la muerte

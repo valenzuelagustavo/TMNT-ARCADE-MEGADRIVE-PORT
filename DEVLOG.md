@@ -5683,3 +5683,9 @@ Gustavo dibujó en `foot_soldier_white_mega.png` dos cosas: la explosión de la 
 - `enemy.h`: `WHITE_ANIM_WALL` = 12; `WHITE_EXPLODE_TIME` 32 -> 48 (6 x 8); el cuchillo, que comparte la constante, pasa a `KNIFE_EXPLODE_TIME` = 32 (su hoja no cambió). `ENEMY_LEDGE_ANIM_WHITE` sigue en 11.
 - `enemy.c`: `enemyWallAnim()` / `enemyWallSlideStart()` reemplazan los tres `if (ORANGE || FOOT_SOLDIER)` de `deathFlyStep`; el blanco pegado a la pared alterna sus 2 cuadros (chispas) y al bajar por la pared se queda en el 1º, quieto.
 - rescomp lee las dos hojas sin errores (ROM +~3 KB). No probado en emulador.
+
+### 09/11/2026 — Foot soldier morado: cae boca abajo y explota sin darse vuelta
+Cuando el morado salía despedido, pegaba contra la pared y bajaba deslizándose, al llegar al piso volvía a la fila de muerte (boca ARRIBA) para explotar: quedaba raro. Gustavo agregó a la fila 23 (`ENEMY_ANIM_WALL_SLIDE`, que ya tenía 3 cuadros) la explosión boca abajo: ahora son 9 cuadros: 0-1 baja por la pared, 2 tirado boca abajo con chispa, 3-8 la explosión (aro punteado al final).
+- `enemy.c`: el cuadro 0 de la bajada pasa al 1 a los `ENEMY_WALL_SLIDE_HOLD` (4) ticks y se queda ahí (antes la fila se animaba sola; con 9 cuadros habría empezado a explotar en pleno deslizamiento). Al tocar el piso, `deathFaceDown` hace que `deathFlyFinish` siga en la misma fila desde el cuadro 2 y que la muerte dure `ENEMY_FACEDOWN_EXPLODE_TIME` (32 = 7 x 4 + 4). Sin la pausa de "tirado" de 25 ticks: el cuadro 2 ya trae la chispa de la explosión.
+- La muerte que no toca la pared sigue igual (cae boca arriba, fila 5).
+- No probado en emulador.
