@@ -51,12 +51,12 @@ SPRITE mike_player "/sprites/players/mike_new_13x13.png" 13 13 FAST 10
 SPRITE raph_player "/sprites/players/raph_new_13x13.png" 13 13 FAST 10
 // (26/10) SLASH (personaje secreto, secuencia A B A C A B B en el menu: 1 jugador).
 // tools/gen_slash_sheet.py: una fila por PlayerAnim, paleta de las tortugas.
-// (9/11) sin uso en src: la hoja paso a sprites/_descartados/players/ (la genera tools/gen_slash_sheet.py)
-// SPRITE slash_player "/sprites/players/slash_new_13x13.png" 13 13 FAST 8
+// (10/11) RESTAURADO: player.c lo usa (PLAYER_CHAR_SLASH, playerSheetPalette).
+SPRITE slash_player "/sprites/players/slash_new_13x13.png" 13 13 FAST 8
 SPRITE don_player  "/sprites/players/don_new_13x13.png"  13 13 FAST 10
 
 // (18/10) Cartel "HIT BUTTONS" arriba de la tortuga cuando un foot soldier la
 // agarra por la espalda (player.c, hitButtonsUpdate). 2 frames de 80x32 que
 // se alternan a mano. Usa la paleta de las tortugas (PAL1): no lleva PALETTE.
-// (9/11) sin uso en src: la hoja paso a sprites/_descartados/hit_buttons.png
-// SPRITE hit_buttons "/sprites/hit_buttons.png" 10 4 FAST 0
+// (10/11) RESTAURADO: player.c lo usa (hitButtonsUpdate).
+SPRITE hit_buttons "/sprites/hit_buttons.png" 10 4 FAST 0

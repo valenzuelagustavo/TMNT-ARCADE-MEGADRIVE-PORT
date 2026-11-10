@@ -5749,3 +5749,8 @@ Mismo procedimiento que el martillo y la lanza, en la gama de cada uno (`tools/f
 - Bug: `thrownStep` (enemigo lanzado con el agarre, `thrown == 2`) nunca ponia `deathFaceDown` ni miraba la pared: siempre caia y explotaba boca arriba. Solo el que moria de un golpe (`deathFlyStep`) tenia la version boca abajo.
 - `src/enemy.c`: al soltarlo se calcula `flyWall` (en pantalla => puede pegar contra el borde). En vuelo, si toca el borde de la pantalla (o la pared del nivel) pasa a `thrown = 4` (pegado -> baja por la pared -> boca abajo, los mismos estados de `deathFlyStep`). Si cae al piso sin tocar pared y el tipo tiene fila boca abajo (`enemyFaceDownAnim >= 0`), marca `deathFaceDown` y llama a `deathFlyFinish` (explosion boca abajo desde el cuadro 2). Los tipos sin esa fila siguen como antes.
 - Sin probar en emulador (solo sintaxis, 0 errores).
+
+## 10/11 - Arreglo de compilacion: slash_player y hit_buttons restaurados
+- El commit b317e46 (9/11) comento `slash_player` y `hit_buttons` en `res/chars.res` y movio sus PNG a `_descartados` diciendo "sin uso en src". Era un error: `res/player.c` los usa (PLAYER_CHAR_SLASH, `playerSheetPalette`, `hitButtonsUpdate`) y la compilacion fallaba con "'slash_player' undeclared" / "'hit_buttons' undeclared".
+- Restauradas las dos lineas SPRITE y movidas las hojas de vuelta a `res/sprites/hit_buttons.png` y `res/sprites/players/slash_new_13x13.png`.
+- Verificado: compilador m68k (gcc 11, `-m68000`, flags de SGDK) sobre todos los `src/*.c` y `res/*.c`: 0 errores; rescomp 3.95 procesa `chars.res`. No se enlazo ni se genero la ROM desde aca (el toolchain de SGDK en la PC es de Windows).
