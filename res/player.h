@@ -286,7 +286,7 @@ typedef enum {
 // (09/11) GOLPE EN EL AIRE, MEDIDO en el arcade (el codigo decompilado del port a PC
 // corrido en headless, frame a frame; tmnt-port-1.0.5). Lo elige la ALTURA a la que
 // se aprieta, NO la direccion (la direccion solo da hacia donde mira):
-//   < 56 px (Raph < 32)  baja   : sube ~28 px mas (v0 4 px/f) y avanza 2,5 px/f
+//   < 56 px (Raph tambien, 10/11)  baja   : sube ~28 px mas (v0 4 px/f) y avanza 2,5 px/f
 //   56 a 95 px           media  : casi no sube (v0 1 px/f)    y avanza 4   px/f
 //   >= 96 px             alta   : casi no sube (v0 1 px/f)    y avanza 2   px/f (giro)
 // Despues cae con gravedad 0,25 px/f2 (64 en Q8), sin tope practico (llega a ~7-8 px/f),
@@ -294,7 +294,7 @@ typedef enum {
 // ya venia cayendo: reinicia la velocidad vertical.
 #define PLAYER_AJ_KICK_GRAV_Q      64
 #define PLAYER_AJ_KICK_LOW_Z       56
-#define PLAYER_AJ_KICK_LOW_Z_RAPH  32
+#define PLAYER_AJ_KICK_LOW_Z_RAPH  56   // (10/11) era 32 (arcade): casi sin ventana; igual que las demas
 #define PLAYER_AJ_KICK_V0_LOW_Q   960   // 3,75 px/f
 #define PLAYER_AJ_KICK_DIP         4   // px que baja el cuerpo al arrancar el golpe (el arcade)
 #define PLAYER_AJ_KICK_V0_Q       256   // 1 px/f

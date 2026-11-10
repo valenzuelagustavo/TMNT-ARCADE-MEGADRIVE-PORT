@@ -13,7 +13,7 @@ def sim(d, raph=False):
         if kick:
             carry+=kick['vx']; mx=carry>>4; carry&=15; x+=mx
         if n==d and not kick:
-            low=32 if raph else 56
+            low=56  # (10/11) Raph usaba 32 (arcade); el port lo igualo a 56
             alto=zBefore>=96; mid=(not alto) and zBefore>=low
             kick=dict(vx=32 if alto else (64 if mid else 40), typ='alta' if alto else ('media' if mid else 'baja'))
             vq=-(Q if (alto or mid) else 960)
