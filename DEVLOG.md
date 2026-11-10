@@ -5719,3 +5719,10 @@ Mismo procedimiento que el martillo y la lanza, en la gama de cada uno (`tools/f
 - `gen_foot_ledge_jump.py`: TYPES solo conserva purple y naranja. Si se regeneran las hojas con `gen_foot_weapons_md.py` / `gen_foot_orange_md.py`, correr `foot_weapons_purple_rows.py` DESPUES.
 - ROM +~37 KB (rescomp). Aviso para probar: los cuadros del purple son mas grandes que los del fusil/abanico/cuchillo, asi que esos sprites piden mas tiles de VRAM por instancia (`maxNumTile`). No probado en emulador.
 - Aparte: en la fila 13 del blanco de espada (hoja mega) las celdas 4, 5 y 6 tienen dibujo que cruza el borde de la celda de 152 px (se ve cortado en juego): ver mensaje a Gustavo.
+
+## 09/11 — Alineado de los cuadros del blanco de espada (filas 12, 13 y 14)
+- Los cuadros que Gustavo puso a mano en `foot_soldier_white_mega.png` (fila 12 pared, 13 baja + explosion boca abajo, 14 salto del escalon) estaban colocados a ojo: en la fila 13 los cuadros 4 y 5 cruzaban el borde de su celda de 152 px y los cuerpos tumbados quedaban ~7 px por encima del piso de las demas filas del blanco.
+- Nuevo `tools/align_white_rows.py`: toma cada cuadro (con sus colores, sin recolorear nada) y lo lleva a la misma posicion respecto de los pies que tiene en el purple (pies del blanco (76, 88) vs (52, 96) del purple => dx +24, dy -8). Cuadro del aire del salto (90 px de alto): no entra con los pies en 88, queda con el borde superior en y=0. Verifica que la cantidad de pixeles no cambie. Idempotente.
+- Despues se sincronizo mega -> arcade con `tools/sync_white_wall_rows.py` (mismos pixeles en ambas hojas).
+- Resultado: todos los cuadros dentro de su celda; los tumbados apoyan en y=92-93 (como las demas filas, ground +4/+5 sobre los pies). Tamano de las hojas sin cambios (no toca `enemies.res` ni `enemy.h`).
+- No volver a correr `gen_foot_mega_recolor.py` ni `gen_foot_white.py` (pisarian el dibujo a mano).
