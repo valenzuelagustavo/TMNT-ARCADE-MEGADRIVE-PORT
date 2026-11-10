@@ -14,13 +14,15 @@
 //   C  azotea de April vista de cerca         (fondo 320x224, modo H40)
 //
 // PALETAS (el generador fuerza paletas COMPARTIDAS para no gastar lineas):
-//   Escena A: roof_bg_a -> PAL0 | roof_climb + roof_climb_far -> PAL1 (las 4
-//             tortugas juntas, 15 colores) | roof_splinter -> PAL2 |
-//             roof_baloon -> PAL3
+//   (10/11) Escenas A y C en DOS PLANOS: fondo de atras en BG_B y de adelante en BG_A
+//   (cada capa con su paleta de 15 colores, ver tools/gen_roof_layers.py).
+//   Escena A: roof_a_back -> PAL0 (BG_B) | roof_a_front -> PAL2 (BG_A) |
+//             roof_climb + roof_climb_far + roof_splinter + roof_baloon -> PAL1
+//             (todos comparten la paleta de 15 colores del arcade)
 //   Escena B: roof_bg_b -> PAL0 | roof_tiny + roof_far + roof_near -> PAL1
-//             (los tres salen del mismo PNG *_scale.png: MISMA paleta)
-//   Escena C: roof_bg_c -> PAL0 | leo_player -> PAL1 (ver abajo: la escena C
-//             NO usa este arte, usa las hojas del juego de chars.res)
+//   Escena C: roof_c_back -> PAL0 (BG_B) | roof_c_front -> PAL2 (BG_A) |
+//             leo_player -> PAL1 (ver abajo: la escena C usa las hojas del
+//             juego de chars.res)
 //
 // COMPRESION: los fondos van NONE porque el wipe de entrada los dibuja POR
 // PARTES desde ROM (VDP_setTileMapEx sobre un sub-rectangulo del tilemap) y
@@ -66,12 +68,13 @@ NEAR
 // --- Escena A: Splinter (2 poses de idle) y globos de dialogo ---
 // roof_baloon: frame 0 = "FIRE!!", frame 1 = "HANG ON, APRIL".
 
-// --- Escena A: humo animado sobre el incendio (streaming de tiles, NO
-// sprite: son 152 tiles/frame, con SPRITE cargarian los 3 frames a la vez
-// en VRAM = 362 tiles de golpe, justo lo que hizo falta recortarle a esta
-// escena ayer). Va como fondo: mismo truco que fire_strip.png/smoke_lvl1.png
-// (tira VERTICAL de tools/gen_roof_smoke.py, para que cada frame quede
-// contiguo en ROM), comparte la paleta de roof_bg_a (PAL0, paleta forzada
-// en el generador). NONE NONE porque se indexa por frame*152*32 bytes, el
-// dedup de rescomp rompe ese mapeo 1:1.
-TILESET roof_bg_a_smoke "images/roof_april_scene/genesis/roof_bg_a_smoke_strip.png" NONE NONE
+// --- Escenas A y C: cuadros de la animacion (humo y fuego) de cada capa (10/11) ---
+// Streaming de tiles (NO sprite): cada cuadro es una tira de celdas de 8x8 (solo las que cambian entre
+// cuadros, ver src/roof_cells.h) apiladas en una imagen de 8 px de ancho, para que el cuadro k sea un
+// bloque CONTIGUO en ROM (se indexa por k * n * 32 bytes). Comparten la paleta de su capa (la tira sale
+// con la paleta de la capa, tools/gen_roof_layers.py). NONE NONE: el dedup de rescomp rompe el mapeo 1:1.
+// A: 3 cuadros por capa. C: 7 cuadros por capa.
+TILESET roof_a_back_anim  "images/roof_april_scene/genesis/roof_a_back_anim.png"  NONE NONE
+TILESET roof_a_front_anim "images/roof_april_scene/genesis/roof_a_front_anim.png" NONE NONE
+TILESET roof_c_back_anim  "images/roof_april_scene/genesis/roof_c_back_anim.png"  NONE NONE
+TILESET roof_c_front_anim "images/roof_april_scene/genesis/roof_c_front_anim.png" NONE NONE

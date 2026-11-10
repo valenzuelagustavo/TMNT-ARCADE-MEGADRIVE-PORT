@@ -8,6 +8,9 @@ Salida: res/images/roof_april_scene/genesis/roof_*.png (PNG indexados, <=16
 colores, indice 0 SIEMPRE reservado a transparencia, paletas COMPARTIDAS entre
 los assets que conviven en pantalla para no gastar lineas de paleta de mas).
 
+(10/11) OJO: roof_bg_a y roof_bg_c (y su loop de abajo) quedaron OBSOLETOS: las escenas A y C ahora salen
+de tools/gen_roof_layers.py (dos capas). Aca solo sigue vigente roof_bg_b (recorte de TELA 1.png, idx 0 negro).
+
 Mapa de paletas que produce (ver cinematic_fire.c):
     Escena A : PAL0 roof_bg_a | PAL1 roof_climb | PAL2 roof_splinter | PAL3 roof_baloon
     Escena B : PAL0 roof_bg_b | PAL1 roof_far + roof_near (MISMA paleta)
@@ -179,6 +182,9 @@ tela1 = Image.open(os.path.join(OUT, 'TELA 1.png'))
 assert tela1.mode == 'P' and tela1.size == (320, 240)
 bg_b = tela1.crop((32, 16, 288, 240))
 assert 0 not in set(bg_b.getdata()), 'roof_bg_b no puede usar el indice 0'
+_p = list(bg_b.getpalette())
+_p[0:3] = [0, 0, 0]          # entrada 0 = NEGRO (backdrop del VDP); el arte la trae magenta
+bg_b.putpalette(_p)
 bg_b.save(os.path.join(OUT, 'roof_bg_b.png'))
 print('  roof_bg_b.png <- TELA 1.png (recorte 256x224, %d colores)' % len(set(bg_b.getdata())))
 

@@ -51,8 +51,10 @@
 // 2, asi que es invisible.
 //
 // PRESUPUESTO DE VRAM (plano 64x32 -> userTileMaxIndex ~1612):
-//   fondo mas caro (escena A) 754 tiles + 152 del bloque de humo animado
-//   (SMOKE_A_*, streameado justo despues del fondo, ver smokeAInit) = 906.
+//   (10/11) escena A, dos capas: tiles de las dos capas (~540 + ~270 sin las celdas animadas) mas un
+//   bloque de cuadros por capa (70 + 114 = 184) = ~1000. Escena C: tiles de las dos capas (~200 + ~20)
+//   mas doble bloque (2 x (120 + 248) = 736) = ~960 (ver roofLayerLoad). El tamano real lo da rescomp:
+//   mirar "tiles" en el log de la compilacion si se toca el arte.
 //   pico de sprites por escena (ver ROOF_SPR_TILES_A/B/C mas abajo):
 //     A: 4 tortugas chicas (56 c/u) + Splinter (48) + globo (32) = 304
 //     B: roof_tiny (42) + roof_far (99) + roof_near (210)       = 351
@@ -73,9 +75,10 @@
 // ===========================================================================
 
 #include "scenes.h"
-#include "roof_april.h"   // roof_bg_a_smoke (el humo de la escena A)
-#include "roof_april_far.h"   // (23/10, mapper) roof_bg_a/b/c, roof_climb, roof_climb_far,
+#include "roof_april.h"   // roof_[ac]_{back,front}_anim (cuadros del humo/fuego de las escenas A y C)
+#include "roof_april_far.h"   // (23/10, mapper) roof_a_*/roof_bg_b/roof_c_*, roof_climb, roof_climb_far,
                           // roof_tiny, roof_far, roof_near, roof_splinter, roof_baloon
+#include "roof_cells.h"  // (10/11) celdas animadas de las capas de las escenas A y C (generado)
 #include "player.h"       // ANIM_*, PLAYER_SPRITE_W/PLAYER_FOOT_OFFSET y, via
                           // chars.h, las hojas del juego (leo_player, ...)
 #include "audio.h"        // fire_vo, hang_on_april_vo (voice over de los globos)
@@ -95,18 +98,20 @@
 #define ROOF_SPR_TILES_B     384   // pico real 351 + margen
 #define ROOF_SPR_TILES_C     448   // pico real 393 + margen
 
-// Humo animado de la Escena A sobre el incendio: bloque de FONDO (no sprite),
-// mismo truco que fire_strip.png/smoke_lvl1.png (scenes.c). 8x19 tiles fijos
-// en x=184,y=0 (region de la llama en roof_bg_a.png). Con SPRITE los 3 frames
-// quedarian los 3 residentes en VRAM a la vez (362 tiles); como bloque de
-// fondo streameado solo 1 frame esta resiedente (152 tiles), reusando PAL0.
-#define SMOKE_A_TILES_X       23   // 184px / 8
-#define SMOKE_A_TILES_Y        0
-#define SMOKE_A_TILES_W         8   // 64px / 8
-#define SMOKE_A_TILES_H        19   // 152px / 8
-#define SMOKE_A_TILES        (SMOKE_A_TILES_W * SMOKE_A_TILES_H)   // 152
-#define SMOKE_A_FRAMES          3
-#define SMOKE_A_FRAME_INTERVAL  6   // ticks de cinematica (30fps efectivos)
+// (10/11) Escenas A y C en DOS PLANOS (arte del artista con paletas mejoradas, ver
+// tools/gen_roof_layers.py): capa de ATRAS en BG_B (PAL0) y capa de ADELANTE en BG_A (PAL2); las dos
+// son complementarias (donde una es transparente la otra no) y cada una trae su paleta de 16 colores.
+// Lo que se anima (humo y fuego) NO esta en el fondo fijo: las celdas que cambian entre cuadros
+// (src/roof_cells.h) viven en un bloque de VRAM por capa y el tilemap las apunta ahi. Los cuadros
+// salen de TILESET en ROM (NEAR, roof_april.res), tira de N celdas por cuadro.
+//   A: 3 cuadros, un bloque por capa (70 + 114 celdas), se pisa por DMA cada ROOF_A_INTERVAL ticks.
+//   C: 7 cuadros (248 + 120 celdas = 11,8 KB por cuadro: no entran en un vblank), con DOBLE bloque:
+//      el cuadro siguiente se va cargando por partes en el bloque oculto y a los ROOF_C_INTERVAL ticks
+//      se cambia el tilemap de golpe (roofLayerShow), asi las dos capas cambian juntas.
+#define ROOF_A_FRAMES          3
+#define ROOF_A_INTERVAL        6   // ticks de cinematica (30 fps efectivos), como el humo de antes
+#define ROOF_C_FRAMES          7
+#define ROOF_C_INTERVAL        4   // multiplo de 4: ver roofAnimStepC (carga en 3 ticks y cambia en el 4)
 
 // Celdas de las hojas de sprites (en pixeles)
 #define CLIMB_W             56
@@ -192,7 +197,7 @@
 #define T_BLACK_HOLD         12
 
 // ---------------------------------------------------------------------------
-// ESCENA A - calle y fachada. Coordenadas medidas sobre roof_bg_a.png (256x224)
+// ESCENA A - calle y fachada. Coordenadas medidas sobre el fondo de 256x224 (roof_a_back + roof_a_front)
 // ---------------------------------------------------------------------------
 // La vereda gris ocupa todo el angulo inferior izquierdo; el edificio en
 // llamas esta a la derecha y la columna de humo sube por x ~200..240.
@@ -224,7 +229,7 @@
 #define CLIMB_ARC_A        424
 #define CLIMB_ARC_B        468
 // Borde del techo: la linea donde empieza el piso gris de la azotea, medida
-// sobre roof_bg_a.png: y ~ 132 + 0,453*x (a partir de x~205 cae debajo de la
+// sobre ese fondo (256x224): y ~ 132 + 0,453*x (a partir de x~205 cae debajo de la
 // pantalla). Una tortuga que YA paso el vertice y tiene los pies mas abajo que
 // esa linea (+ CLIMB_EDGE_MARGIN, lo que ocupa el parapeto) cayo del otro lado
 // del borde: se la deja de dibujar.
@@ -280,7 +285,7 @@ static const u8  climbRank[4]    = {   1,   2,   0,   3 };
 static const s16 passDrift[4] = { 0, 20, -16, 10 };
 
 // ---------------------------------------------------------------------------
-// ESCENA C - azotea de April. Coordenadas sobre roof_bg_c.png (320x224)
+// ESCENA C - azotea de April. Coordenadas sobre el fondo de 320x224 (roof_c_back + roof_c_front)
 // ---------------------------------------------------------------------------
 // El piso de la azotea ocupa el centro; el vano oscuro por donde entran esta a
 // la derecha, contra el muro (su umbral cae en ~(238,156)). Las tortugas
@@ -309,44 +314,8 @@ static const s16 passDrift[4] = { 0, 20, -16, 10 };
 // no hace falta espejar. Poner TRUE si se invierte el sentido.
 #define C_WALK_FLIP      FALSE
 
-// Fuego animado de la Escena C: rotacion de paleta, AISLADA a la columna de
-// tiles donde vive la llama (no a todo PAL0 -- ver por que abajo).
-//
-// roof_bg_c.png reusa los indices 5-8 para MAS de una cosa: verificado con
-// PIL pixel a pixel, el indice 7 (salmon) es 100% pared/cornisa (0 pixeles
-// en la llama) y el indice 8 (rojo oscuro) es sobre todo pared/sombra
-// tambien (765 de 1642 pixeles fuera de la zona de la llama, esparcidos
-// hasta el fondo del skyline). Rotar los 4 de punta a punta de PAL0 (primer
-// intento) prendia fuego a la fachada entera de April, no solo a la llama
-// -- el "resultado complicado" que se veia.
-//
-// Los que SI son casi exclusivos de la llama son 5 (naranja) y 6 (amarillo):
-// idx 5 no aparece ni un pixel mas alla de x=63; idx 6 tiene un puñado de
-// puntitos sueltos en las ventanas del skyline (x>100) que quedan FUERA de
-// la columna que remapeamos. Por eso el ciclo usa SOLO esos dos (un
-// parpadeo naranja<->amarillo, tecnica estandar de "fire cycling" de 2
-// colores) y ademas los aisla en una COPIA de PAL0 (ver fireCIsolate):
-//   - PAL2 arranca como copia byte a byte de PAL0 (mismo puntero de origen
-//     en roofBuildPal), asi que en cualquier tile que apunte a PAL2 en vez
-//     de PAL0 los indices 0,1,2,3,4,7,8..15 se ven IDENTICOS a como los
-//     pinto el artista.
-//   - fireCIsolate() re-estampa SOLO la columna 0..FIRE_C_TILES_W-1 del
-//     tilemap (donde esta la llama, x=0..63px, confirmado visualmente con
-//     un overlay de los indices reales sobre el PNG) para que apunte a
-//     PAL2 en vez de PAL0. El resto del fondo (pared, cornisa, skyline,
-//     vano) sigue en PAL0, quieto.
-//   - fireCUpdate() rota SOLO roofPal[FIRE_C_FIRST..+FIRE_C_COUNT) (los
-//     indices 5-6 DENTRO de la linea PAL2) cada FIRE_C_CYCLE_INTERVAL
-//     ticks. PAL0 nunca se toca -- nada fuera de la columna de la llama
-//     puede parpadear, sin importar que reuse los mismos indices.
-#define FIRE_C_TILES_X          0   // Columna de tiles de la llama (x=0px)
-#define FIRE_C_TILES_Y          0
-#define FIRE_C_TILES_W          8   // 64px / 8 -- SOLO la columna de la llama
-#define FIRE_C_TILES_H         28   // 224px / 8 -- alto completo de pantalla
-#define FIRE_C_PAL_LINE         2   // PAL2: copia aislada de PAL0 (ver arriba)
-#define FIRE_C_FIRST      (FIRE_C_PAL_LINE * 16 + 5)   // CRAM 37: indice 5 de PAL2
-#define FIRE_C_COUNT             2   // Indices 5 y 6 (naranja <-> amarillo)
-#define FIRE_C_CYCLE_INTERVAL    4   // Ticks de cinematica entre cada paso
+// (10/11) El fuego de la escena C era una rotacion de paleta (indices 5 y 6 de la columna de la llama):
+// ahora son cuadros dibujados por el artista (ver ROOF_C_* arriba), asi que ya no hace falta.
 
 // Frames concretos de las hojas del juego (verificado: las cuatro sheets
 // tienen las 21 filas alineadas y la misma cantidad de frames en estas).
@@ -403,11 +372,8 @@ static const SpriteDefinition* const charSheet[4] = {
 static u16 roofPal[64];         // CRAM completa de la escena en curso
 static const u16 roofBlack[64] = { 0 };
 
-static u16 smokeAVramInd;   // Primer tile VRAM del bloque de humo (Escena A)
-static u16 smokeAFrame;     // Frame de animacion actual (0..SMOKE_A_FRAMES-1)
-static u16 smokeATimer;     // Cuenta hasta el proximo paso
-
-static u16 fireCTimer;      // Escena C: cuenta hasta el proximo paso de rotacion
+static u16 roofAnimT;       // ticks desde el ultimo cuadro (A) / fase del cambio (C)
+static u16 roofAnimF;       // cuadro que se ve
 
 // ---------------------------------------------------------------------------
 // Un "frame" de la cinematica = DOS VBlanks (30 fps efectivos sobre NTSC).
@@ -461,112 +427,139 @@ static void sprCenter(Sprite *s, s16 cx, s16 cy, s16 w, s16 h) {
     SPR_setPosition(s, cx - (w >> 1), cy - (h >> 1));
 }
 
+// FONDO EN CAPAS: carga, wipe de entrada y animacion (10/11)
 // ===========================================================================
-// FONDO: carga y wipe de entrada
-// ===========================================================================
-// Los tiles se cargan enteros de una (el fondo no se streamea: entra completo
-// en VRAM) y el tilemap se vuelca por partes para el wipe.
+// Una capa = un fondo fijo (IMAGE, con las celdas animadas en blanco) + sus cuadros de animacion
+// (TILESET) + las celdas del plano que se animan. Las escenas A y C usan dos capas (BG_B y BG_A);
+// la B, una sola y sin animacion (n = 0).
 // ---------------------------------------------------------------------------
-static u16 roofBgLoad(const Image *img) {
-    VDP_loadTileSet(img->tileset, TILE_USER_INDEX, DMA);
-    return TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX);
+typedef struct {
+    const Image   *img;        // fondo fijo
+    const TileSet *anim;       // cuadros: n celdas por cuadro, contiguas (NONE NONE); NULL = fija
+    const u8      *cells;      // (x, y) en tiles de cada celda animada
+    u16            n;          // cantidad de celdas animadas
+    VDPPlane       plane;      // BG_B (atras) o BG_A (adelante)
+    u16            pal;        // linea de paleta del plano
+    u16            bgIdx;      // primer tile del fondo fijo en VRAM
+    u16            animIdx[2]; // bloque(s) de VRAM de los cuadros (el [1] solo con doble bloque)
+    u16            shown;      // bloque que el tilemap esta mostrando
+} RoofLayer;
+
+// Sube la capa a VRAM desde 'vram' (el cuadro 0 queda en el bloque 0); devuelve el primer tile libre.
+static u16 roofLayerLoad(RoofLayer *L, u16 vram, bool dbl) {
+    L->bgIdx = vram;
+    L->shown = 0;
+    VDP_loadTileSet(L->img->tileset, vram, DMA);
+    vram += L->img->tileset->numTile;
+    if (L->n) {
+        L->animIdx[0] = vram;
+        VDP_loadTileData(L->anim->tiles, vram, L->n, DMA);
+        vram += L->n;
+        if (dbl) { L->animIdx[1] = vram; vram += L->n; }
+    }
+    return vram;
 }
 
-static void roofBgDrawRect(const Image *img, u16 attr,
-                           u16 x, u16 y, u16 w, u16 h) {
+// Rectangulo del fondo fijo (recortado a lo que tiene la imagen: la capa de adelante de C es mas angosta).
+static void roofLayerRect(const RoofLayer *L, u16 x, u16 y, u16 w, u16 h) {
+    u16 iw = L->img->tilemap->w, ih = L->img->tilemap->h;
+    if (x >= iw || y >= ih) return;
+    if (x + w > iw) w = iw - x;
+    if (y + h > ih) h = ih - y;
     if (!w || !h) return;
-    VDP_setTileMapEx(BG_B, img->tilemap, attr, x, y, x, y, w, h, DMA);
+    VDP_setTileMapEx(L->plane, L->img->tilemap,
+                     TILE_ATTR_FULL(L->pal, FALSE, FALSE, FALSE, L->bgIdx),
+                     x, y, x, y, w, h, DMA);
 }
 
-// Wipe tipo iris que crece desde la esquina superior izquierda. Solo se dibuja
-// lo NUEVO de cada paso (las columnas que se sumaron a lo alto de lo ya
-// revelado, mas las filas que se sumaron a lo ancho de lo anterior), asi el
-// DMA por frame queda chico.
-static bool roofBgWipe(const Image *img, u16 attr) {
-    const u16 cols = img->tilemap->w;
-    const u16 rows = img->tilemap->h;
+// Las celdas animadas dentro de [0,maxX) x [0,maxY) apuntan al bloque que se esta mostrando.
+static void roofLayerCells(const RoofLayer *L, u16 maxX, u16 maxY) {
+    for (u16 i = 0; i < L->n; i++) {
+        u16 x = L->cells[2 * i], y = L->cells[2 * i + 1];
+        if (x < maxX && y < maxY)
+            VDP_setTileMapXY(L->plane,
+                             TILE_ATTR_FULL(L->pal, FALSE, FALSE, FALSE, L->animIdx[L->shown] + i), x, y);
+    }
+}
+
+static void roofLayerDrawAll(const RoofLayer *L) {
+    roofLayerRect(L, 0, 0, L->img->tilemap->w, L->img->tilemap->h);
+    roofLayerCells(L, 64, 32);
+}
+
+// Carga (por DMA en cola) las celdas [from, from+count) del 'frame' en el bloque 'blk'.
+static void roofLayerFill(const RoofLayer *L, u16 blk, u16 frame, u16 from, u16 count) {
+    if (!L->n || !count) return;
+    VDP_loadTileData(L->anim->tiles + ((u32)(frame * L->n + from) * 8),
+                     L->animIdx[blk] + from, count, DMA_QUEUE);
+}
+
+// Muestra el bloque 'blk': todas las celdas de la capa pasan a apuntarlo (solo tilemap, no hay DMA).
+static void roofLayerShow(RoofLayer *L, u16 blk) {
+    L->shown = blk;
+    roofLayerCells(L, 64, 32);
+}
+
+// Wipe tipo iris que crece desde la esquina superior izquierda, sobre una o dos capas. Solo se dibuja
+// lo NUEVO de cada paso (las columnas que se sumaron a lo alto de lo ya revelado, mas las filas que se
+// sumaron a lo ancho de lo anterior), asi el DMA por frame queda chico. Las celdas animadas se vuelven a
+// apuntar enseguida de cada rectangulo, asi nunca se ve el fondo "en blanco".
+static bool roofLayersWipe(RoofLayer **ls, u16 nl) {
+    const u16 cols = ls[0]->img->tilemap->w;
+    const u16 rows = ls[0]->img->tilemap->h;
     u16 prevW = 0, prevH = 0;
 
     for (u16 t = 1; t <= T_WIPE; t++) {
         u16 w = (cols * t) / T_WIPE;
         u16 h = (rows * t) / T_WIPE;
-        if (w > prevW) roofBgDrawRect(img, attr, prevW, 0, w - prevW, h);
-        if (h > prevH) roofBgDrawRect(img, attr, 0, prevH, prevW, h - prevH);
+        for (u16 l = 0; l < nl; l++) {
+            if (w > prevW) roofLayerRect(ls[l], prevW, 0, w - prevW, h);
+            if (h > prevH) roofLayerRect(ls[l], 0, prevH, prevW, h - prevH);
+            roofLayerCells(ls[l], w, h);
+        }
         prevW = w; prevH = h;
         if (roofTick()) return FALSE;
     }
-    roofBgDrawRect(img, attr, 0, 0, cols, rows);
+    for (u16 l = 0; l < nl; l++) {
+        roofLayerRect(ls[l], 0, 0, cols, rows);
+        roofLayerCells(ls[l], cols, rows);
+    }
     return TRUE;
 }
 
 // ---------------------------------------------------------------------------
-// Humo animado de la Escena A (ver defines SMOKE_A_* mas arriba). Bloque de
-// FONDO fijo, streameado igual que el fuego/humo de scenes.c: un solo frame
-// (152 tiles) vive en VRAM, el tilemap lo referencia una vez, y cada
-// SMOKE_A_FRAME_INTERVAL ticks se pisa con el frame siguiente por DMA. No
-// hace falta tocar la paleta: roof_bg_a_smoke comparte PAL0 (paleta forzada
-// en tools/gen_roof_smoke.py para caer en las mismas entradas de CRAM que
-// roof_bg_a).
+// Animacion de la Escena A: un bloque por capa; cada ROOF_A_INTERVAL ticks se pisa con el cuadro siguiente
+// por DMA en cola (70 + 114 celdas = 5,9 KB).
 // ---------------------------------------------------------------------------
-static void smokeAInit(u16 vramInd) {
-    smokeAVramInd = vramInd;
-    smokeAFrame = 0;
-    smokeATimer = 0;
-
-    VDP_loadTileData(roof_bg_a_smoke.tiles, vramInd, SMOKE_A_TILES, DMA);
-    VDP_fillTileMapRectInc(BG_B,
-                            TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, vramInd),
-                            SMOKE_A_TILES_X, SMOKE_A_TILES_Y,
-                            SMOKE_A_TILES_W, SMOKE_A_TILES_H);
-}
-
-static void smokeAUpdate(void) {
-    if (++smokeATimer < SMOKE_A_FRAME_INTERVAL) return;
-    smokeATimer = 0;
-
-    smokeAFrame++;
-    if (smokeAFrame >= SMOKE_A_FRAMES) smokeAFrame = 0;
-
-    VDP_loadTileData(roof_bg_a_smoke.tiles + ((u32)smokeAFrame * SMOKE_A_TILES * 8),
-                      smokeAVramInd, SMOKE_A_TILES, DMA_QUEUE);
+static void roofAnimStepA(RoofLayer *back, RoofLayer *front) {
+    if (++roofAnimT < ROOF_A_INTERVAL) return;
+    roofAnimT = 0;
+    if (++roofAnimF >= ROOF_A_FRAMES) roofAnimF = 0;
+    roofLayerFill(back,  0, roofAnimF, 0, back->n);
+    roofLayerFill(front, 0, roofAnimF, 0, front->n);
 }
 
 // ---------------------------------------------------------------------------
-// Re-estampa SOLO la columna de tiles de la llama (FIRE_C_TILES_*) para que
-// apunte a PAL2 en vez de PAL0. Se llama UNA vez, despues de que
-// roofBgWipe ya dibujo el fondo entero en PAL0 -- esto no cambia que
-// grafico muestra cada tile (mismos indices de tile, mismo `img->tilemap`
-// como fuente), solo el bit de paleta de esa columna. El resto del fondo
-// (pared, cornisa, skyline, vano) queda en PAL0 sin tocar.
+// Animacion de la Escena C: doble bloque. En ROOF_C_INTERVAL (4) ticks: 0 = capa de atras (120 celdas),
+// 1 y 2 = las dos mitades de la de adelante (124 celdas c/u), 3 = se cambia el tilemap de las dos y listo.
+// Cada paso mueve menos de 4 KB por vblank.
 // ---------------------------------------------------------------------------
-static void fireCIsolate(const Image *img) {
-    VDP_setTileMapEx(BG_B, img->tilemap,
-                      TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, TILE_USER_INDEX),
-                      FIRE_C_TILES_X, FIRE_C_TILES_Y,
-                      FIRE_C_TILES_X, FIRE_C_TILES_Y,
-                      FIRE_C_TILES_W, FIRE_C_TILES_H, DMA);
+static void roofAnimStepC(RoofLayer *back, RoofLayer *front) {
+    u16 next = (u16)((roofAnimF + 1) % ROOF_C_FRAMES);
+    u16 blk  = (u16)(back->shown ^ 1);
+    switch (roofAnimT) {
+        case 0: roofLayerFill(back, blk, next, 0, back->n); break;
+        case 1: roofLayerFill(front, blk, next, 0, front->n / 2); break;
+        case 2: roofLayerFill(front, blk, next, front->n / 2, (u16)(front->n - front->n / 2)); break;
+        default:
+            roofLayerShow(back, blk);
+            roofLayerShow(front, blk);
+            roofAnimF = next;
+            break;
+    }
+    if (++roofAnimT >= ROOF_C_INTERVAL) roofAnimT = 0;
 }
 
-// ---------------------------------------------------------------------------
-// Fuego animado de la Escena C (ver defines FIRE_C_* mas arriba). Rotacion de
-// paleta pura sobre roofPal[FIRE_C_FIRST..+FIRE_C_COUNT), que vive en PAL2
-// (la copia aislada de PAL0, ver fireCIsolate). Con FIRE_C_COUNT=2 esto es
-// un simple ida-y-vuelta naranja<->amarillo (rotar un array de 2 elementos
-// es intercambiarlos). Se pisa con PAL_setColors, NUNCA con roofBuildPal
-// (que reconstruye las 4 lineas enteras desde los .res y nos haria perder
-// la rotacion acumulada).
-// ---------------------------------------------------------------------------
-static void fireCUpdate(void) {
-    if (++fireCTimer < FIRE_C_CYCLE_INTERVAL) return;
-    fireCTimer = 0;
-
-    u16 first = roofPal[FIRE_C_FIRST];
-    for (u16 i = 0; i < FIRE_C_COUNT - 1; i++)
-        roofPal[FIRE_C_FIRST + i] = roofPal[FIRE_C_FIRST + i + 1];
-    roofPal[FIRE_C_FIRST + FIRE_C_COUNT - 1] = first;
-
-    PAL_setColors(FIRE_C_FIRST, &roofPal[FIRE_C_FIRST], FIRE_C_COUNT, DMA);
-}
 
 // Corte duro a negro: apaga la CRAM, limpia planos y suelta los sprites que
 // queden de la escena anterior. Criterio de retorno unico en todo el modulo:
@@ -667,21 +660,28 @@ static void climbHideAll(void) {
 
 static bool roofSceneA(void) {
     SPR_initEx(ROOF_SPR_TILES_A);
-    u16 attr = roofBgLoad(&roof_bg_a);
-    VDP_setTileMapEx(BG_B, roof_bg_a.tilemap, attr, 0, 0, 0, 0,
-                     roof_bg_a.tilemap->w, roof_bg_a.tilemap->h, DMA);
-    // El bloque de humo va JUSTO despues del ultimo tile del fondo: no le
-    // pisa nada al fondo (que ya declaro sus 754 propios) ni al presupuesto
-    // de sprites (que vive en el otro extremo de la VRAM, ver SPR_initEx).
-    smokeAInit(TILE_USER_INDEX + roof_bg_a.tileset->numTile);
+    // (10/11) Dos capas: atras (BG_B, PAL0) y adelante (BG_A, PAL2). Los tiles de las dos y los bloques de
+    // cuadros del humo/fuego van uno tras otro desde TILE_USER_INDEX; los sprites viven en el otro extremo
+    // de la VRAM (ver SPR_initEx).
+    static RoofLayer layA[2];
+    layA[0] = (RoofLayer){ .img = &roof_a_back,  .anim = &roof_a_back_anim,  .cells = roof_a_back_cells,
+                           .n = ROOF_A_BACK_N,  .plane = BG_B, .pal = PAL0 };
+    layA[1] = (RoofLayer){ .img = &roof_a_front, .anim = &roof_a_front_anim, .cells = roof_a_front_cells,
+                           .n = ROOF_A_FRONT_N, .plane = BG_A, .pal = PAL2 };
+    u16 vramA = roofLayerLoad(&layA[0], TILE_USER_INDEX, FALSE);
+    vramA = roofLayerLoad(&layA[1], vramA, FALSE);
+    (void)vramA;
+    roofLayerDrawAll(&layA[0]);
+    roofLayerDrawAll(&layA[1]);
+    roofAnimT = 0; roofAnimF = 0;
 
-    // PAL0 fondo | PAL1 las 4 tortugas (paleta unificada) | PAL2 Splinter |
-    // PAL3 globos. Se arma la CRAM entera y se funde desde negro.
-    roofBuildPal(roof_bg_a.palette->data, roof_climb.palette->data,
-                 roof_splinter.palette->data, roof_baloon.palette->data);
+    // PAL0 capa de atras | PAL1 las 4 tortugas + Splinter + globos (los tres comparten la paleta unica del
+    // arcade) | PAL2 capa de adelante. Se arma la CRAM entera y se funde desde negro.
+    roofBuildPal(roof_a_back.palette->data, roof_climb.palette->data,
+                 roof_a_front.palette->data, NULL);
 
     splinterSpr = SPR_addSprite(&roof_splinter, SPL_X, SPL_Y,
-                                TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+                                TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
     if (!splinterSpr) return FALSE;
     // Arranca en la pose de reposo (frame 0); pasa a la de alerta cuando
     // aparece el globo "Fire!!" (ver el bucle de abajo) y se queda ahi.
@@ -689,7 +689,7 @@ static bool roofSceneA(void) {
     SPR_setDepth(splinterSpr, -1);   // Splinter, en la vereda, delante de todos
 
     baloonSpr = SPR_addSprite(&roof_baloon, BAL_X, BAL_Y,
-                              TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+                              TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
     if (!baloonSpr) return FALSE;
     SPR_setVisibility(baloonSpr, HIDDEN);
 
@@ -760,7 +760,7 @@ static bool roofSceneA(void) {
             climbHideAll();
         }
 
-        smokeAUpdate();
+        roofAnimStepA(&layA[0], &layA[1]);
 
         if (roofTick()) return FALSE;
     }
@@ -779,7 +779,9 @@ static bool roofSceneA(void) {
 // ---------------------------------------------------------------------------
 static bool roofSceneB(void) {
     SPR_initEx(ROOF_SPR_TILES_B);
-    u16 attr = roofBgLoad(&roof_bg_b);
+    static RoofLayer layB;
+    layB = (RoofLayer){ .img = &roof_bg_b, .plane = BG_B, .pal = PAL0 };
+    roofLayerLoad(&layB, TILE_USER_INDEX, FALSE);
     roofBuildPal(roof_bg_b.palette->data, roof_far.palette->data, NULL, NULL);
     PAL_setColors(0, roofPal, 64, DMA);
 
@@ -798,7 +800,8 @@ static bool roofSceneB(void) {
     SPR_setVisibility(passNearSpr, HIDDEN);
     SPR_update();
 
-    if (!roofBgWipe(&roof_bg_b, attr)) return FALSE;
+    RoofLayer *lsB[1] = { &layB };
+    if (!roofLayersWipe(lsB, 1)) return FALSE;
 
     for (u16 i = 0; i < 4; i++) {
         s16 drift = passDrift[i];
@@ -887,21 +890,27 @@ static void roofSetAF(Sprite* s, u16 anim, u16 fr) {
 
 static bool roofSceneC(void) {
     SPR_initEx(ROOF_SPR_TILES_C);
-    u16 attr = roofBgLoad(&roof_bg_c);
-    // PAL1 = paleta de las tortugas del juego (las 4 hojas comparten una sola,
-    // por eso alcanza con la de Leo, igual que en el nivel). PAL2 arranca
-    // como COPIA de PAL0 (mismo puntero de origen): la usa fireCIsolate
-    // para la columna de la llama, ver defines FIRE_C_* mas arriba.
-    roofBuildPal(roof_bg_c.palette->data, playerSheetPalette(),   // (08/11) o la del Arcade
-                 roof_bg_c.palette->data, NULL);
+    // (10/11) Dos capas: atras = la azotea (BG_B, PAL0), adelante = humo y fuego (BG_A, PAL2), las dos
+    // con doble bloque de cuadros (ver ROOF_C_*). PAL1 = paleta de las tortugas del juego (las 4 hojas
+    // comparten una sola, por eso alcanza con la de Leo, igual que en el nivel).
+    static RoofLayer layC[2];
+    layC[0] = (RoofLayer){ .img = &roof_c_back,  .anim = &roof_c_back_anim,  .cells = roof_c_back_cells,
+                           .n = ROOF_C_BACK_N,  .plane = BG_B, .pal = PAL0 };
+    layC[1] = (RoofLayer){ .img = &roof_c_front, .anim = &roof_c_front_anim, .cells = roof_c_front_cells,
+                           .n = ROOF_C_FRONT_N, .plane = BG_A, .pal = PAL2 };
+    u16 vramC = roofLayerLoad(&layC[0], TILE_USER_INDEX, TRUE);
+    vramC = roofLayerLoad(&layC[1], vramC, TRUE);
+    (void)vramC;
+    roofAnimT = 0; roofAnimF = 0;
+    roofBuildPal(roof_c_back.palette->data, playerSheetPalette(),   // (08/11) o la del Arcade
+                 roof_c_front.palette->data, NULL);
     PAL_setColors(0, roofPal, 64, DMA);
 
     for (u16 i = 0; i < C_ARRIVALS; i++) roofSpr[i] = NULL;
     SPR_update();
-    fireCTimer = 0;
 
-    if (!roofBgWipe(&roof_bg_c, attr)) return FALSE;
-    fireCIsolate(&roof_bg_c);
+    RoofLayer *lsC[2] = { &layC[0], &layC[1] };
+    if (!roofLayersWipe(lsC, 2)) return FALSE;
 
     // La escena dura lo que tarde la ultima en cruzar el vano, mas un respiro.
     u16 total = 0;
@@ -980,7 +989,7 @@ static bool roofSceneC(void) {
             }
         }
 
-        fireCUpdate();
+        roofAnimStepC(&layC[0], &layC[1]);
 
         if (roofTick()) return FALSE;
     }

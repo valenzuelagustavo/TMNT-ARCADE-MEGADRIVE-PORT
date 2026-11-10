@@ -8,9 +8,12 @@
 // lee crudo cuadro por cuadro) sigue en roof_april.res, NEAR.
 // Ver roof_april.res para el detalle de las escenas, paletas y compresion.
 // =============================================================================
-IMAGE  roof_bg_a     "images/roof_april_scene/genesis/roof_bg_a.png"     NONE
+// (10/11) Escenas A y C en dos capas (BG_B atras + BG_A adelante); tools/gen_roof_layers.py
+IMAGE  roof_a_back   "images/roof_april_scene/genesis/roof_a_back.png"   NONE
+IMAGE  roof_a_front  "images/roof_april_scene/genesis/roof_a_front.png"  NONE
 IMAGE  roof_bg_b     "images/roof_april_scene/genesis/roof_bg_b.png"     NONE
-IMAGE  roof_bg_c     "images/roof_april_scene/genesis/roof_bg_c.png"     NONE
+IMAGE  roof_c_back   "images/roof_april_scene/genesis/roof_c_back.png"   NONE
+IMAGE  roof_c_front  "images/roof_april_scene/genesis/roof_c_front.png"  NONE
 SPRITE roof_climb     "images/roof_april_scene/genesis/roof_climb.png"     7 8 FAST 0
 SPRITE roof_climb_far "images/roof_april_scene/genesis/roof_climb_far.png" 5 6 FAST 0
 SPRITE roof_tiny     "images/roof_april_scene/genesis/roof_tiny.png"     6  8 FAST 0
