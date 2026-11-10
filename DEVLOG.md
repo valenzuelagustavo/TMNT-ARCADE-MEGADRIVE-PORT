@@ -5806,3 +5806,8 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - `level6_1.c`: `LVL61_PLAYER_DROP` 3 -> `.skatePlayerDrop` (campo nuevo en `stage_level.h`); `stage_level.c` carga `playerSkateLift = skateLift - skatePlayerDrop` (5 -> 2). La tabla sigue donde estaba (usa `LVL61_SKATE_LIFT`) y los soldiers tambien: solo bajan las tortugas.
 - `player.c/.h`: en patineta, con la tortuga en `STATE_KO` ya en el piso (`jumpZ == 0`, o sea tirada, no volando), `playerDrawZ` resta `PLAYER_SKATE_KO_DROP` (6 px): antes quedaba con el cuerpo flotando arriba de la tabla.
 - Chequeo: NO compilado aca ni probado en emulador. A ajustar de vista: `LVL61_PLAYER_DROP` y `PLAYER_SKATE_KO_DROP`.
+
+## 10/11 - Technodrome: fondo retocado (lanzador del rayo)
+- El usuario rehizo a mano el dibujo del lanzador del rayo en `Claude outputs/techno_bg_completo.png` (render del mapa entero). Nuevo `tools/apply_techno_bg_edit.py`: compara ese PNG contra techno_tiles/map celda por celda (8x8), cuantiza lo cambiado a `techno_pal.png` y agrega los tiles nuevos; despues corre `pack_techno_map.py`. Resultado: 11 celdas cambiadas, 7 tiles nuevos (2445 -> 2452), 0 pixeles fuera de paleta; bloques de la ROM +128 bytes (201 unicos). Verificado que el mapa por bloques coincide con techno_map.bin.
+- OJO: `gen_level8_1.py` regenera techno_map/tiles desde las capturas del arcade y pisaria este retoque; si se vuelve a correr hay que volver a pasar apply_techno_bg_edit.py.
+- NO probado en emulador (hace falta recompilar: cambiaron techno_tiles/blocks/bidx).
