@@ -2163,30 +2163,25 @@ static s16 enemyWallAnim(const Enemy* e) {
 }
 
 // (09/11) El morado, el martillo y la lanza tienen la fila "baja por la pared (0-1) y cae boca abajo y
-// explota (2-8)". Devuelve esa fila o -1 (el blanco solo tiene los 2 cuadros de la pared).
+// explota". Devuelve esa fila o -1. (El blanco la tiene desde la 2da vuelta del 09/11: 0-1 baja, 2-7 explota.)
 static s16 enemyFaceDownAnim(const Enemy* e) {
     switch (e->type) {
         case ENEMY_TYPE_FOOT_SOLDIER:        return ENEMY_ANIM_WALL_SLIDE;
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_ANIM_WALL_SLIDE;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return HAMMER_ANIM_WALL_SLIDE;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return SPEAR_ANIM_WALL_SLIDE;
         default:                             return -1;
     }
 }
 
-// Idem para "baja por la pared". El blanco solo tiene 2 cuadros: baja con el 1o (de cabeza, sin chispas) quieto.
+// Idem para "baja por la pared" (el naranja solo tiene su fila de 3 cuadros, que se anima sola).
 static void enemyWallSlideStart(Enemy* e) {
     if (enemyFaceDownAnim(e) >= 0) {                    // (09/11) cuadros 0-1 a mano; del 2 en adelante es la explosion
         SPR_setAutoAnimation(e->sprite, FALSE);
         SPR_setAnimAndFrame(e->sprite, (u16)enemyFaceDownAnim(e), 0);
         return;
     }
-    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) {
-        SPR_setAutoAnimation(e->sprite, FALSE);
-        SPR_setAnimAndFrame(e->sprite, WHITE_ANIM_WALL, 0);
-        return;
-    }
-    SPR_setAnimAndFrame(e->sprite, (e->type == ENEMY_TYPE_FOOT_SOLDIER)
-                        ? ENEMY_ANIM_WALL_SLIDE : ORANGE_ANIM_WALL_SLIDE, 0);
+    SPR_setAnimAndFrame(e->sprite, ORANGE_ANIM_WALL_SLIDE, 0);
     SPR_setAnimationLoop(e->sprite, FALSE);
 }
 
@@ -2202,7 +2197,8 @@ static void deathFlyFinish(Enemy* e) {
     SPR_setAutoAnimation(e->sprite, TRUE);
     SPR_setAnimationLoop(e->sprite, FALSE);
     if (e->deathFaceDown) {              // (09/11) bajo por la pared: explota boca abajo
-        e->timer = enemyDeathManual(e) ? FW_FACEDOWN_TIME : ENEMY_FACEDOWN_EXPLODE_TIME;
+        e->timer = enemyDeathManual(e) ? FW_FACEDOWN_TIME
+                 : (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) ? WHITE_FACEDOWN_TIME : ENEMY_FACEDOWN_EXPLODE_TIME;
         SPR_setAnimAndFrame(e->sprite, (u16)enemyFaceDownAnim(e), 2);
     } else {
         e->timer = enemyExplodeResume(e);

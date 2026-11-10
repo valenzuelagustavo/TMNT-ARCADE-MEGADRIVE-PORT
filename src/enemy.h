@@ -201,6 +201,10 @@
 // tirado de espaldas contra la pared o el borde de la pantalla (2f: de cabeza y
 // con chispas). Solo la tienen las dos hojas del blanco de espada (arcade y mega).
 #define WHITE_ANIM_WALL        12
+// (09/11) Fila 13: baja por la pared (0-1) y cae boca abajo y explota (2-7, 6 cuadros x 8 ticks); fila 14: el salto del
+// escalon (3f: agachado, en el aire, agachado; ver ENEMY_LEDGE_ANIM_WHITE).
+#define WHITE_ANIM_WALL_SLIDE  13
+#define WHITE_FACEDOWN_TIME    48   // cuadros 2..7 (6) x 8
 
 // --- (10/10) Blanco del CUCHILLO (foot_soldier_knife, ver enemies.res) ---
 // Medido en el video del arcade (1-1, el blanco que aparece en la escalera y
@@ -1217,7 +1221,7 @@ bool enemyCanBeHit(const Enemy* e);
 #define ENEMY_LEDGE_ANIM_YELLOW    14
 #define ENEMY_LEDGE_ANIM_ORANGE    9
 #define ENEMY_LEDGE_ANIM_GUN       8
-#define ENEMY_LEDGE_ANIM_WHITE    11
+#define ENEMY_LEDGE_ANIM_WHITE    14    // (09/11) antes 11 = golpeado (flinch_reel_sword), no un salto
 #define ENEMY_LEDGE_ANIM_KNIFE     9
 #define ENEMY_LEDGE_ANIM_HAMMER    7    // (09/11) antes 6/7 apuntaba al cuadro de golpeado: ahora el salto del purple
 #define ENEMY_LEDGE_ANIM_SPEAR     8

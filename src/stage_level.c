@@ -321,6 +321,12 @@ static void ledgeJumpStep(Enemy* e, u16 i) {
         }
     }
     eStepZ[i] = z;
+    // (09/11) El blanco de espada trae el salto en 3 cuadros (agachado, en el aire, agachado): el
+    // parado y el inicio usan el 1o, el vuelo el 2o y el aterrizaje el 3o.
+    if (e->sprite->definition->animations[ljAnim[i]]->numFrame == 3) {
+        static const u8 fr3[4] = { 0, 0, 1, 2 };
+        fr = fr3[fr];
+    }
     SPR_setAutoAnimation(e->sprite, FALSE);
     SPR_setAnimAndFrame(e->sprite, ljAnim[i], fr);
     e->anim = (u8)ljAnim[i];
