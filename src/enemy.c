@@ -2012,6 +2012,7 @@ bool damageEnemy(Enemy* e, s16 dmg) {
     e->hp -= dmg;
     if (e->hp <= 0) {
         e->state = ENEMY_STATE_DEAD;
+        e->deathFaceDown = FALSE;
         e->deathDir = 0;             // sin empuje salvo que lo pida enemyDeathPush
         e->deathSpeed = 0;
         e->deathTick = 0;
@@ -2127,6 +2128,7 @@ bool enemyThrowStart(void* target, Player* p) {
     whiteJumpStop(e);
     e->hp         = 0;
     e->state      = ENEMY_STATE_DEAD;
+    e->deathFaceDown = FALSE;
     e->deathDir   = 0;
     e->deathSpeed = 0;
     e->timer      = 0;
@@ -2154,15 +2156,28 @@ static s16 enemyWallAnim(const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER:        return ENEMY_ANIM_WALL;
         case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return ORANGE_ANIM_WALL;
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_ANIM_WALL;
+        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return HAMMER_ANIM_WALL;     // (09/11) copiados del morado
+        case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return SPEAR_ANIM_WALL;
+        default:                             return -1;
+    }
+}
+
+// (09/11) El morado, el martillo y la lanza tienen la fila "baja por la pared (0-1) y cae boca abajo y
+// explota (2-8)". Devuelve esa fila o -1 (el blanco solo tiene los 2 cuadros de la pared).
+static s16 enemyFaceDownAnim(const Enemy* e) {
+    switch (e->type) {
+        case ENEMY_TYPE_FOOT_SOLDIER:        return ENEMY_ANIM_WALL_SLIDE;
+        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return HAMMER_ANIM_WALL_SLIDE;
+        case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return SPEAR_ANIM_WALL_SLIDE;
         default:                             return -1;
     }
 }
 
 // Idem para "baja por la pared". El blanco solo tiene 2 cuadros: baja con el 1o (de cabeza, sin chispas) quieto.
 static void enemyWallSlideStart(Enemy* e) {
-    if (e->type == ENEMY_TYPE_FOOT_SOLDIER) {           // (09/11) cuadros 0-1 a mano; del 2 en adelante es la explosion
+    if (enemyFaceDownAnim(e) >= 0) {                    // (09/11) cuadros 0-1 a mano; del 2 en adelante es la explosion
         SPR_setAutoAnimation(e->sprite, FALSE);
-        SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_WALL_SLIDE, 0);
+        SPR_setAnimAndFrame(e->sprite, (u16)enemyFaceDownAnim(e), 0);
         return;
     }
     if (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) {
@@ -2186,9 +2201,9 @@ static void deathFlyFinish(Enemy* e) {
     e->deathSpeed = 0;
     SPR_setAutoAnimation(e->sprite, TRUE);
     SPR_setAnimationLoop(e->sprite, FALSE);
-    if (e->deathFaceDown) {              // (09/11) el morado que bajo por la pared: explota boca abajo
-        e->timer = ENEMY_FACEDOWN_EXPLODE_TIME;
-        SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_WALL_SLIDE, 2);
+    if (e->deathFaceDown) {              // (09/11) bajo por la pared: explota boca abajo
+        e->timer = enemyDeathManual(e) ? FW_FACEDOWN_TIME : ENEMY_FACEDOWN_EXPLODE_TIME;
+        SPR_setAnimAndFrame(e->sprite, (u16)enemyFaceDownAnim(e), 2);
     } else {
         e->timer = enemyExplodeResume(e);
         SPR_setAnimAndFrame(e->sprite, e->anim, 1);
@@ -2247,11 +2262,11 @@ static void deathFlyStep(Enemy* e) {
         break;
     case 5:                                             // baja por la pared
         e->jumpZq -= ENEMY_WALL_SLIDE_Q;
-        if (e->type == ENEMY_TYPE_FOOT_SOLDIER)         // (09/11) 2 cuadros de bajada, quieto en el 2o
+        if (enemyFaceDownAnim(e) >= 0)                  // (09/11) 2 cuadros de bajada, quieto en el 2o
             SPR_setFrame(e->sprite, (e->flyT++ >= ENEMY_WALL_SLIDE_HOLD) ? 1 : 0);
         if (e->jumpZq <= 0) {
             e->jumpZq = 0;
-            if (e->type == ENEMY_TYPE_FOOT_SOLDIER) {   // (09/11) cae boca abajo y explota enseguida
+            if (enemyFaceDownAnim(e) >= 0) {            // (09/11) cae boca abajo y explota enseguida
                 e->deathFaceDown = TRUE;
                 deathFlyFinish(e);
                 return;
@@ -2926,8 +2941,9 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         }
         // (08/11) Martillo y lanza: cuadro de la muerte segun los ticks transcurridos.
         if (enemyDeathManual(e) && e->timer > 0) {
-            u16 el = (u16)(enemyExplodeTime(e) - e->timer);
+            u16 el = (u16)((e->deathFaceDown ? FW_FACEDOWN_TIME : enemyExplodeTime(e)) - e->timer);
             u16 f  = (u16)(el / FW_DEATH_TICKS);
+            if (e->deathFaceDown) f += 2;                  // (09/11) boca abajo: cuadros 2..8 de su fila
             if (f >= FW_DEATH_FRAMES) f = FW_DEATH_FRAMES - 1;
             SPR_setAutoAnimation(e->sprite, FALSE);
             SPR_setFrame(e->sprite, (s16)f);

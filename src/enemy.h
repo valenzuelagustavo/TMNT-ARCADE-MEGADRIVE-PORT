@@ -491,6 +491,11 @@
 #define HAMMER_ANIM_EXPLODE      5    // 9f (08/11, a mano: FW_DEATH_TICKS): (31/10) la muerte del purple (6 frames,
                                       // repartidos en 8 casillas de 6 ticks; ver
                                       // tools/hammer_purple_death.py)
+// (09/11) Filas 7-9: copiadas del purple (tools/foot_weapons_purple_rows.py). La 6 es un golpeado sin uso.
+// 7 = salto del escalon (ENEMY_LEDGE_ANIM_HAMMER), 8 = contra la pared (2f),
+// 9 = baja por la pared (0-1) y cae boca abajo y explota (2-8), como ENEMY_ANIM_WALL_SLIDE del purple.
+#define HAMMER_ANIM_WALL         8
+#define HAMMER_ANIM_WALL_SLIDE   9
 
 #define SPEAR_ANIM_IDLE          0
 #define SPEAR_ANIM_WALK          1    // 8f
@@ -501,6 +506,9 @@
 #define SPEAR_ANIM_EXPLODE       6    // 9f (08/11, a mano: FW_DEATH_TICKS): (29/10) la muerte del purple (6 frames,
                                       // repartidos en 8 casillas de 6 ticks; ver
                                       // tools/spear_purple_death.py)
+// (09/11) Filas 8-10: idem martillo. La 7 es un golpeado sin uso.
+#define SPEAR_ANIM_WALL          9
+#define SPEAR_ANIM_WALL_SLIDE   10
 
 // Celdas (px). Pies en el borde de abajo.
 // (08/11) Hojas del ARCADE (tools/gen_foot_weapons_md.py): los pies ya no estan en el borde de abajo.
@@ -525,11 +533,13 @@
 #define ENEMY_SPRITE_H_GUN      72
 #define ENEMY_FOOT_OFFSET_GUN   64
 #define ENEMY_SPRITE_W_HAMMER  112
-#define ENEMY_SPRITE_H_HAMMER   96
-#define ENEMY_FOOT_OFFSET_HAMMER 88
+// (09/11) Las dos celdas pasaron a 104 de alto con los pies en 96 (como el purple): los cuadros que se les
+// copiaron del purple (salto, pared, caida boca abajo) llegan 90 px sobre los pies.
+#define ENEMY_SPRITE_H_HAMMER  104
+#define ENEMY_FOOT_OFFSET_HAMMER 96
 #define ENEMY_SPRITE_W_SPEAR   144
-#define ENEMY_SPRITE_H_SPEAR    72
-#define ENEMY_FOOT_OFFSET_SPEAR 64
+#define ENEMY_SPRITE_H_SPEAR   104
+#define ENEMY_FOOT_OFFSET_SPEAR 96
 // Cuerpo (como el morado: el arma no cuenta como cuerpo).
 #define ENEMY_BODY_HALF_W_FW     14
 #define ENEMY_BODY_H_GUN         56
@@ -545,6 +555,7 @@
 #define FW_DEATH_FRAMES          9
 #define FW_DEATH_TICKS           4
 #define FW_DEATH_TIME           36
+#define FW_FACEDOWN_TIME        28   // (09/11) caida boca abajo: cuadros 2..8 (7) x FW_DEATH_TICKS
 #define FW_BLINK_TIME           24
 // (22/10) El del FUSIL muere con la muerte del naranja (vuela, cae y EXPLOTA):
 // 5 frames x FW_TICKS, sin parpadeo (la explosion lo termina). El cuerpo
@@ -1208,8 +1219,8 @@ bool enemyCanBeHit(const Enemy* e);
 #define ENEMY_LEDGE_ANIM_GUN       8
 #define ENEMY_LEDGE_ANIM_WHITE    11
 #define ENEMY_LEDGE_ANIM_KNIFE     9
-#define ENEMY_LEDGE_ANIM_HAMMER    6
-#define ENEMY_LEDGE_ANIM_SPEAR     7
+#define ENEMY_LEDGE_ANIM_HAMMER    7    // (09/11) antes 6/7 apuntaba al cuadro de golpeado: ahora el salto del purple
+#define ENEMY_LEDGE_ANIM_SPEAR     8
 s16 enemyLedgeJumpAnim(const Enemy* e);
 s16  getEnemyCenterX(const Enemy* e);
 s16  getEnemyCenterY(const Enemy* e);

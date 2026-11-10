@@ -168,10 +168,12 @@ SPRITE boomerang_sprite "sprites/boomerang.png" 4 4 FAST 4
 //   foot_spear   136x104 [0] idle [1] walk 8f [2] walk up 8f [3] estocada 5f
 //                        [4] tira la lanza 6f [5] golpe [6] cae 4f
 SPRITE foot_gun "sprites/foot_gun_gen.png" 18 9 FAST 6
-SPRITE foot_hammer "sprites/foot_hammer_gen.png" 14 12 FAST 6
+// (09/11) Celda 112x104 (era 112x96) y 10 filas: se sumaron salto del escalon, pared y caida boca abajo (tools/foot_weapons_purple_rows.py).
+SPRITE foot_hammer "sprites/foot_hammer_gen.png" 14 13 FAST 6
 // (08/11) MEGA MODE: martillo en la gama del Purple (el de arriba, naranja, es del ARCADE MODE).
-SPRITE foot_hammer_mega "sprites/foot_hammer_mega.png" 14 12 FAST 6
-SPRITE foot_spear "sprites/foot_spear_gen.png" 18 9 FAST 6
+SPRITE foot_hammer_mega "sprites/foot_hammer_mega.png" 14 13 FAST 6
+// (09/11) Celda 144x104 (era 144x72) y 11 filas: idem martillo (tools/foot_weapons_purple_rows.py).
+SPRITE foot_spear "sprites/foot_spear_gen.png" 18 13 FAST 6
 // Proyectiles: la bala del fusil ([0] en vuelo, [1] chispas en el piso, 6f)
 // en celdas de 16x24, y la lanza tirada (96x8).
 SPRITE foot_gun_fx "sprites/foot_gun_fx.png" 2 4 FAST 3
