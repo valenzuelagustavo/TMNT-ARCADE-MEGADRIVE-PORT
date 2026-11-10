@@ -1,5 +1,6 @@
 #include "dojo_props.h"
 #include "level_dojo.h"        // dojo_candle, dojo_cane, dojo_hole (rescomp)
+#include "level_dojo_bg.h"     // LVLDOJO_WALK_Y_MAX
 #include "stage_level.h"
 #include "enemy.h"
 #include "audio.h"
@@ -34,7 +35,7 @@ static void hitSfx(void) {
 // ===========================================================================
 // HUECOS en el piso
 // ===========================================================================
-#define HOLE_N          5
+#define HOLE_N         12
 #define HOLE_W         40              // celda de dojo_hole
 #define HOLE_H         24
 #define HOLE_DIG_TICKS 24              // 8 grietas + 8 rotura + 8 hueco, y sale el morado
@@ -45,14 +46,24 @@ static void hitSfx(void) {
 #define HOLE_BUBBLE_DY (-40)
 
 typedef struct { s16 x, y, trigX; } DojoHole;
-// x = centro, y = lane (pies del soldier que sale). y <= 192: la tortuga sale
-// HOLE_OUT_DY mas abajo y tiene que quedar dentro del piso (walkYMax 216).
+// x = centro, y = lane (pies del soldier que sale). La tortuga que se cae sale HOLE_OUT_DY mas
+// abajo, con tope en el borde del piso (walkYMax 216).
+// (10/11) Los 7 nuevos (724, 748, 1646, 1695, 1704, 1843, 1962) son las X que marco Gustavo en 3
+// capturas: se ubicaron en el fondo por comparacion con bg_dojo_md.png (camara x = 635, 1440 y 1727;
+// los huecos de antes caen en el mismo lugar con ese calculo). trigX = x - 160, como los de antes.
 static const DojoHole holes[HOLE_N] = {
     //  x     y   trigX
     {  430, 185,  270 },
+    {  724, 202,  564 },
+    {  748, 166,  588 },
     {  860, 175,  700 },
     { 1330, 190, 1170 },
+    { 1646, 181, 1486 },
+    { 1695, 200, 1535 },
+    { 1704, 160, 1544 },
     { 1780, 180, 1620 },
+    { 1843, 159, 1683 },
+    { 1962, 202, 1802 },
     { 2150, 190, 1990 },
 };
 enum { HS_DORMANT = 0, HS_DIG, HS_PENDING, HS_DONE };
@@ -104,8 +115,9 @@ static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
             if (hSt[i] < HS_PENDING) continue;       // abierto = ya salio (o esta por salir)
             if (a16((s16)(fx - holes[i].x)) > HOLE_HALF_W) continue;
             if (a16((s16)(fy - holes[i].y)) > HOLE_HALF_H) continue;
-            playerManholeFall(pls[k], (s16)(holes[i].x - DP_FOOT_DX),
-                              (s16)(holes[i].y + HOLE_OUT_DY));
+            s16 outY = (s16)(holes[i].y + HOLE_OUT_DY);
+            if (outY > LVLDOJO_WALK_Y_MAX) outY = LVLDOJO_WALK_Y_MAX;     // (10/11) huecos de abajo del piso
+            playerManholeFall(pls[k], (s16)(holes[i].x - DP_FOOT_DX), outY);
             break;
         }
     }
