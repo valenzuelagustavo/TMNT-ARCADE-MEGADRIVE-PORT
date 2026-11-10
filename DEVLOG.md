@@ -5744,3 +5744,8 @@ Mismo procedimiento que el martillo y la lanza, en la gama de cada uno (`tools/f
 - `res/player.c` (STATE_JUMPING, control arcade) + constantes `PLAYER_AJ_KICK_*` en `player.h`: tipo por altura previa al movimiento del frame (`zBefore`, como el arcade); `kickVxQ` (Q4) con acumulador en `kickCarry`; gravedad propia `PLAYER_AJ_KICK_GRAV_Q` 64 (tope 8); `walkStep` ya no corre durante el golpe. `PLAYER_AJ_SPIN_MIN_Z` 100 -> 96 (el umbral del arcade; el giro sale con o sin direccion).
 - Simulado el integrador contra 14 pulsaciones medidas (alturas 15-117 px, subiendo, arriba y bajando): maxima altura, frames en el aire y avance dentro de +-2 px / +-2 frames (`tools/arcade_trace/ksim3.py`).
 - Sin probar en emulador (solo sintaxis).
+
+## 09/11 - Muerte boca abajo tambien para el que se lanza con la llave (purple, blanco y demas con fila de pared)
+- Bug: `thrownStep` (enemigo lanzado con el agarre, `thrown == 2`) nunca ponia `deathFaceDown` ni miraba la pared: siempre caia y explotaba boca arriba. Solo el que moria de un golpe (`deathFlyStep`) tenia la version boca abajo.
+- `src/enemy.c`: al soltarlo se calcula `flyWall` (en pantalla => puede pegar contra el borde). En vuelo, si toca el borde de la pantalla (o la pared del nivel) pasa a `thrown = 4` (pegado -> baja por la pared -> boca abajo, los mismos estados de `deathFlyStep`). Si cae al piso sin tocar pared y el tipo tiene fila boca abajo (`enemyFaceDownAnim >= 0`), marca `deathFaceDown` y llama a `deathFlyFinish` (explosion boca abajo desde el cuadro 2). Los tipos sin esa fila siguen como antes.
+- Sin probar en emulador (solo sintaxis, 0 errores).

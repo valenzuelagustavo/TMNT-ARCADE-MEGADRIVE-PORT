@@ -2337,6 +2337,10 @@ static void thrownStep(Enemy* e) {
             e->jumpZq  = (s32)e->jumpZ << 8;
             e->jumpVel = ENEMY_THROWN_VZ_Q;
             e->dir     = e->throwDir;
+            {   // (09/11) sale volando hacia atras: si esta en pantalla puede pegar contra la pared
+                s16 sx = (s16)(getEnemyCenterX(e) - e->cameraOffsetX);
+                e->flyWall = (sx > enemyBodyHalfW(e) && sx < 320 - enemyBodyHalfW(e));
+            }
             e->anim    = enemyAnimExplode(e);
             SPR_setAnimAndFrame(e->sprite, e->anim, 0);
             enemyDeathPose(e);
@@ -2344,11 +2348,43 @@ static void thrownStep(Enemy* e) {
         }
     }
     if (e->thrown == 2) {
-        e->x = clampS16((s16)(e->x - e->throwDir * ENEMY_THROWN_VX),
-                        enemyMinX(e), enemyMaxX(e));
+        s16 nx = (s16)(e->x - e->throwDir * ENEMY_THROWN_VX);
+        // (09/11) Pared (borde de la pantalla o del nivel): se pega, baja y explota boca abajo,
+        // igual que el que muere de un golpe (deathFlyStep, estados 4 y 5).
+        if (enemyWallAnim(e) >= 0) {
+            s16 half = enemyBodyHalfW(e);
+            s16 ncx  = (s16)(nx + e->w / 2);
+            s16 wl   = (s16)(e->cameraOffsetX + half);
+            s16 wr   = (s16)(e->cameraOffsetX + 320 - half);
+            bool wall = FALSE;
+            if (e->flyWall && -e->throwDir < 0 && ncx < wl) { nx = (s16)(wl - e->w / 2); wall = TRUE; }
+            if (e->flyWall && -e->throwDir > 0 && ncx > wr) { nx = (s16)(wr - e->w / 2); wall = TRUE; }
+            if (-e->throwDir > 0 && nx > enemyMaxX(e))      { nx = enemyMaxX(e);          wall = TRUE; }
+            if (wall) {
+                e->x       = nx;
+                e->flyXq   = (s32)nx << 8;
+                e->flyVx   = 0;
+                e->deathDir = (s8)-e->throwDir;
+                e->thrown  = 4;
+                e->flyT    = 0;
+                XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 13, TRUE, FALSE);
+                SPR_setAutoAnimation(e->sprite, TRUE);
+                SPR_setAnimAndFrame(e->sprite, (u16)enemyWallAnim(e), 0);
+                SPR_setAnimationLoop(e->sprite, TRUE);
+                deathFlyStep(e);
+                return;
+            }
+        }
+        e->x = clampS16(nx, enemyMinX(e), enemyMaxX(e));
         e->jumpVel -= ENEMY_THROWN_GRAV_Q;
         e->jumpZq  += e->jumpVel;
         if (e->jumpZq <= 0) {
+            if (enemyFaceDownAnim(e) >= 0) {            // (09/11) lanzado con la llave: cae y explota boca abajo
+                e->jumpZq = 0;
+                e->deathFaceDown = TRUE;
+                deathFlyFinish(e);
+                return;
+            }
             // Al piso: sigue la muerte de siempre desde el frame tirado.
             e->thrown  = 0;
             e->jumpZ   = 0;
