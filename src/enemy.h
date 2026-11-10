@@ -192,9 +192,13 @@
 #define WHITE_ANIM_JUMP         6   // Salto: despegue + giro tipo bolita (5f)
 #define WHITE_ANIM_AIR_SLASH    7   // Espadazo cayendo desde el aire (2f)
 #define WHITE_ANIM_HIT          8   // Golpe recibido (2f)
-#define WHITE_ANIM_EXPLODE      9   // Muerte: cae al piso y explota (4f)
+#define WHITE_ANIM_EXPLODE      9   // Muerte: cae al piso y explota (6f; 09/11: 2 explosiones mas)
 #define WHITE_ANIM_KICK        10   // (15/10) Patada voladora (4f: despegue,
                                     // sube, patada, baja; frames a mano)
+// (09/11) Fila 12 (la ultima de la hoja; la 11 es el salto del escalon): el blanco
+// tirado de espaldas contra la pared o el borde de la pantalla (2f: de cabeza y
+// con chispas). Solo la tienen las dos hojas del blanco de espada (arcade y mega).
+#define WHITE_ANIM_WALL        12
 
 // --- (10/10) Blanco del CUCHILLO (foot_soldier_knife, ver enemies.res) ---
 // Medido en el video del arcade (1-1, el blanco que aparece en la escalera y
@@ -318,7 +322,8 @@
 // --- Tiempos (el sheet va a FAST 8: 8 ticks por frame) ---
 #define WHITE_SLASH_TIME       24   // 3 frames x 8 (vale para las 3 anims 3/4/5)
 #define WHITE_AIR_SLASH_TIME   16   // 2 frames x 8
-#define WHITE_EXPLODE_TIME     32   // 4 frames x 8
+#define WHITE_EXPLODE_TIME     48   // (09/11) 6 frames x 8 (eran 4: se sumaron 2 explosiones)
+#define KNIFE_EXPLODE_TIME     32   // 4 frames x 8 (el blanco del cuchillo conserva su hoja)
 #define WHITE_HIT_TIME         16   // 2 frames x 8
 
 // --- Ventanas de hitbox, en valores del timer que cuenta HACIA ATRAS ---

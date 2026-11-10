@@ -195,8 +195,8 @@ static u16 enemyAttackTime(const Enemy* e) {
 static u16 enemyExplodeTime(const Enemy* e) {
     switch (e->type) {
         case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return ORANGE_EXPLODE_TIME;
-        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:
-        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return WHITE_EXPLODE_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_EXPLODE_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return KNIFE_EXPLODE_TIME;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_EXPLODE_TIME;
         case ENEMY_TYPE_FOOT_SOLDIER_FAN:
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_EXPLODE_TIME;   // (22/10)
@@ -2146,6 +2146,29 @@ static s16 thrownVFlipShift(const Enemy* e) {
     return (s16)(2 * e->footOffset - e->h - enemyBodyH(e));
 }
 
+// (08/11) Los que tienen cuadros propios contra la pared: el morado, el naranja y (09/11) el
+// blanco de espada. Devuelve la fila de "pegado a la pared" o -1 si el tipo no la tiene.
+static s16 enemyWallAnim(const Enemy* e) {
+    switch (e->type) {
+        case ENEMY_TYPE_FOOT_SOLDIER:        return ENEMY_ANIM_WALL;
+        case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return ORANGE_ANIM_WALL;
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_ANIM_WALL;
+        default:                             return -1;
+    }
+}
+
+// Idem para "baja por la pared". El blanco solo tiene 2 cuadros: baja con el 1o (de cabeza, sin chispas) quieto.
+static void enemyWallSlideStart(Enemy* e) {
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) {
+        SPR_setAutoAnimation(e->sprite, FALSE);
+        SPR_setAnimAndFrame(e->sprite, WHITE_ANIM_WALL, 0);
+        return;
+    }
+    SPR_setAnimAndFrame(e->sprite, (e->type == ENEMY_TYPE_FOOT_SOLDIER)
+                        ? ENEMY_ANIM_WALL_SLIDE : ORANGE_ANIM_WALL_SLIDE, 0);
+    SPR_setAnimationLoop(e->sprite, FALSE);
+}
+
 // (08/11) Termina la muerte en el piso: sigue la animacion de muerte desde el
 // frame tirado, con la explosion y su sonido (como la llave al caer).
 static void deathFlyFinish(Enemy* e) {
@@ -2187,11 +2210,9 @@ static void deathFlyStep(Enemy* e) {
             e->flyT   = 0;
             e->flyVx  = 0;
             XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 13, TRUE, FALSE);
-            if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
-                e->type == ENEMY_TYPE_FOOT_SOLDIER) {          // (08/11) su cuadro contra la pared
+            if (enemyWallAnim(e) >= 0) {                        // (08/11) su cuadro contra la pared
                 SPR_setAutoAnimation(e->sprite, TRUE);
-                SPR_setAnimAndFrame(e->sprite, (e->type == ENEMY_TYPE_FOOT_SOLDIER)
-                                    ? ENEMY_ANIM_WALL : ORANGE_ANIM_WALL, 0);
+                SPR_setAnimAndFrame(e->sprite, (u16)enemyWallAnim(e), 0);
                 SPR_setAnimationLoop(e->sprite, TRUE);
             }
             break;
@@ -2210,12 +2231,7 @@ static void deathFlyStep(Enemy* e) {
     case 4:                                             // pegado a la pared
         if (++e->flyT >= ENEMY_WALL_STICK_T) {
             e->thrown = 5; e->flyT = 0;
-            if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
-                e->type == ENEMY_TYPE_FOOT_SOLDIER) {
-                SPR_setAnimAndFrame(e->sprite, (e->type == ENEMY_TYPE_FOOT_SOLDIER)
-                                    ? ENEMY_ANIM_WALL_SLIDE : ORANGE_ANIM_WALL_SLIDE, 0);
-                SPR_setAnimationLoop(e->sprite, FALSE);
-            }
+            if (enemyWallAnim(e) >= 0) enemyWallSlideStart(e);
         }
         break;
     case 5:                                             // baja por la pared
@@ -2224,8 +2240,7 @@ static void deathFlyStep(Enemy* e) {
             e->jumpZq = 0;
             e->thrown = 6;
             e->flyT   = 0;
-            if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
-                e->type == ENEMY_TYPE_FOOT_SOLDIER) {          // vuelve a la fila de la muerte
+            if (enemyWallAnim(e) >= 0) {                        // vuelve a la fila de la muerte
                 SPR_setAutoAnimation(e->sprite, FALSE);
                 SPR_setAnimAndFrame(e->sprite, e->anim, 1);
             } else {
