@@ -78,14 +78,21 @@ static void holeRelease(u16 i) {
     hLook[i] = 0;
 }
 
+static s16 propsCamX;                  // (10/11) la camara del cuadro (para level_dojo.c)
+s16 dojoPropsCamX(void) { return propsCamX; }
+
 static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
+    // (10/11) En el tramo del SEGUNDO tigre (desde que se dispara su oleada hasta que muere) no
+    // sale ningun soldier del piso: los huecos esperan (siguen dormidos / pendientes) y salen al
+    // morir el tigre. El resto del nivel queda igual.
+    const bool tigerSeg = (lead >= (s16)(TG_DOOR1_X - TG_TRIG_DX)) && !dojoTigerGone(1);
     for (u16 i = 0; i < HOLE_N; i++) {
         const DojoHole* h = &holes[i];
-        if (hSt[i] == HS_DORMANT && lead >= h->trigX) { hSt[i] = HS_DIG; hT[i] = 0; }
+        if (hSt[i] == HS_DORMANT && lead >= h->trigX && !tigerSeg) { hSt[i] = HS_DIG; hT[i] = 0; }
         if (hSt[i] == HS_DIG) {
             if (++hT[i] >= HOLE_DIG_TICKS) hSt[i] = HS_PENDING;
         }
-        if (hSt[i] == HS_PENDING) {
+        if (hSt[i] == HS_PENDING && !tigerSeg) {
             s8 dir = (lead < h->x) ? -1 : 1;
             if (stageSpawnHole(h->x, h->y, dir)) hSt[i] = HS_DONE;   // si no, se reintenta
         }
@@ -567,6 +574,7 @@ void dojoPropsInit(void) {
 
 void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX) {
     s16 lead = leadFeetX(pls, nPl);
+    propsCamX = camX;
     holesUpdate(pls, nPl, camX, lead);
     dojoTigerUpdate(pls, nPl, camX);
     candlesUpdate(pls, nPl, camX);

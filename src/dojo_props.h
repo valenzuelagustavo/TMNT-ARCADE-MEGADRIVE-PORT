@@ -30,6 +30,7 @@
 void dojoPropsInit(void);
 void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX);
 void dojoPropsRelease(void);
+s16  dojoPropsCamX(void);   // (10/11) camara del ultimo cuadro (la usa dojoWaveBusy)
 // (10/11) Pelea con el jefe: con TRUE se abre UNA vez una puerta visible y salen 3 soldiers (no se
 // vuelve a abrir). Con FALSE (el jefe murio) no sale nadie mas.
 void dojoPropsBoss(bool on);

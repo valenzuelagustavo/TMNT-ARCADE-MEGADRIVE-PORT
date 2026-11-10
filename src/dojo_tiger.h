@@ -94,6 +94,7 @@ void dojoTigerUpdate(Player** pls, u8 nPl, s16 camX);
 bool dojoTigerStart(u8 door);
 // Tigres activados que siguen en juego (la camara no se suelta).
 u16  dojoTigerAlive(void);
+bool dojoTigerGone(u8 door);   // (10/11) ya murio (el 2do tigre frena los huecos del piso)
 void dojoTigerRelease(void);
 
 #endif

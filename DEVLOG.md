@@ -5858,3 +5858,8 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - `src/level7_1.c`: nuevo `waveBusy71` (`ffxAlive() > 0 || rod71Active() > 0`): la oleada siguiente espera a que la capsula termine y mueran todas las abejas; salen los Rodney; recien muertos esos siguen las de boomerang/cuchillo. La camara queda clavada todo ese tiempo (specialAlive ya incluye capsula, abejas y Rodney).
 - Tramo de las columnas con laser (camara 1330..1783): morados 3 -> 2 y boomerang 4 -> 2 (el del cuchillo queda). `diffWaveExtra` sigue sumando por dificultad/jugadores.
 - NO compilado completo ni probado en emulador.
+
+## 10/11 (6) - Dojo: camara trabada en el tramo de las canas y sin huecos durante el 2do tigre
+- Canas (x 914..1376): las oleadas de lanceros (A trig 940 / B trig 1060) se encadenaban sin esperar a que murieran (la proxima se disparaba apenas la anterior terminaba de salir), y la camara se corria con soldiers vivos. `dojoWaveBusy` (level_dojo.c) ahora, mientras la camara no llegue a la puerta 0, no deja disparar la oleada siguiente con soldiers vivos (`stageAliveEnemies`): la camara queda clavada en la oleada en curso hasta matarlos a todos. `dojoPropsCamX()` (dojo_props.c) pasa la camara del cuadro.
+- 2do tigre: desde que el que va adelante pasa de x 1461 (TG_DOOR1_X - TG_TRIG_DX) y hasta que muere (`dojoTigerGone(1)`), los huecos del piso no se abren ni sueltan soldiers (`tigerSeg` en holesUpdate); quedan dormidos/pendientes y salen al morir el tigre.
+- NO compilado completo ni probado en emulador.

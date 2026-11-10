@@ -469,6 +469,9 @@ bool dojoTigerStart(u8 door) {
     return TRUE;
 }
 
+// (10/11) TRUE cuando el tigre de esa puerta ya murio (o se rindio): ver los huecos de dojo_props.c.
+bool dojoTigerGone(u8 door) { return (bool)(door < TG_N && tg[door].st == TS_GONE); }
+
 u16 dojoTigerAlive(void) {
     u16 n = 0;
     for (u8 i = 0; i < TG_N; i++) if (tg[i].armed && tg[i].st != TS_GONE) n++;

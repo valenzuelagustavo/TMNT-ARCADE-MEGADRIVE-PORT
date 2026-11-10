@@ -143,7 +143,13 @@ static u16 dojoSpecialAlive(void) { return dojoTigerAlive(); }
 
 // Con un tigre en juego la oleada de la otra puerta no se dispara (si no, la
 // camara se iria a la puerta 2 con el tigre 1 todavia vivo).
-static bool dojoWaveBusy(void) { return dojoTigerAlive() > 0; }
+// (10/11) Tramo de las canas (la camara todavia antes de la puerta 0): la oleada siguiente espera a
+// que mueran TODOS los soldiers. La camara queda clavada en la oleada en curso hasta matarlos y
+// recien ahi se dispara la proxima (antes encadenaban sin esperar y se podia avanzar con vivos).
+static bool dojoWaveBusy(void) {
+    if (dojoTigerAlive() > 0) return TRUE;
+    return (bool)(dojoPropsCamX() < (s16)(TG_DOOR0_X - TG_LOCK_DX) && stageAliveEnemies() > 0);
+}
 
 static const StageLevel levelDojo = {
     .bgRaw        = &dojoBg,
