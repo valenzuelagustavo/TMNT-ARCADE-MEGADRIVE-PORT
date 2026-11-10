@@ -50,15 +50,17 @@
 // de 320 (H40). El cambio de ancho se hace durante el negro de la transicion
 // 2, asi que es invisible.
 //
-// PRESUPUESTO DE VRAM (plano 64x32 -> userTileMaxIndex ~1612):
-//   (10/11) escena A, dos capas: tiles de las dos capas (~540 + ~270 sin las celdas animadas) mas un
-//   bloque de cuadros por capa (70 + 114 = 184) = ~1000. Escena C: tiles de las dos capas (~200 + ~20)
-//   mas doble bloque (2 x (120 + 248) = 736) = ~960 (ver roofLayerLoad). El tamano real lo da rescomp:
-//   mirar "tiles" en el log de la compilacion si se toca el arte.
+// PRESUPUESTO DE VRAM (planos 64x32: los mapas empiezan en 0xC000 = tile 1536, la fuente ocupa 1440..1535
+//   y los sprites van justo debajo: los tiles de fondo solo pueden llegar hasta 1440 - ROOF_SPR_TILES_x.
+//   OJO: antes se creia que el techo era ~1612; era 1440. Ahi estaban los tiles corruptos.)
+//   (10/11) escena A (sprites 272 -> fondo hasta 1168): 594 + 306 tiles de las dos capas + 70 + 114 de los
+//   bloques de cuadros = 16 + 1084 = 1100. Escena C (sprites 288 -> hasta 1152): 401 + 65 de las capas +
+//   frente 2 x 248 + atras 120 = 1098, y el 2do bloque de atras (120) en el hueco 0xD000 (ROOF_VRAM_GAP).
+//   Los numeros de tiles son los de rescomp (si se toca el arte hay que volver a verificarlos).
 //   pico de sprites por escena (ver ROOF_SPR_TILES_A/B/C mas abajo):
-//     A: 4 tortugas chicas (56 c/u) + Splinter (48) + globo (32) = 304
+//     A: 4 x (climb 29 + climb_far 18) + Splinter 28 + globo 32 = 248
 //     B: roof_tiny (42) + roof_far (99) + roof_near (210)       = 351
-//     C: 1 near + 2 chicas (las llegadas van escalonadas)       = 393
+//     C: hojas del juego (64 c/u), hasta 4                      = 256
 //   FIX tiles corruptos en escena A: antes se reservaba UN solo bloque de
 //   704 tiles (para cubrir el peor caso, escena C) durante TODA la
 //   cinematica, aunque la A solo necesita 304. Eso dejaba solo ~154 tiles
@@ -94,9 +96,18 @@
 // para las tres). Cada roofScene*() vuelve a llamar SPR_initEx() al
 // entrar (SPR_reset() ya invalida todo en roofCutToBlack), asi que
 // pedir menos durante la A no le saca nada a la B/C.
-#define ROOF_SPR_TILES_A     352   // pico real 304 (ver presupuesto) + margen
+// (10/11) maxNumTile REAL de cada sprite (rescomp): climb 29, climb_far 18, splinter 28, baloon 32, hojas del
+// juego 64. A: 4 x (29 + 18) + 28 + 32 = 248 | C: 4 x 64 = 256 (como mucho 3 vivas a la vez, ver arriveStart).
+// Antes se reservaban 352 / 448 (cuentas viejas con 169 tiles por hoja) y esa VRAM le faltaba a los fondos.
+#define ROOF_SPR_TILES_A     272   // pico real 248 + margen
 #define ROOF_SPR_TILES_B     384   // pico real 351 + margen
-#define ROOF_SPR_TILES_C     448   // pico real 393 + margen
+#define ROOF_SPR_TILES_C     288   // pico real 256 + margen
+
+// VRAM libre que SGDK no usa: con planos de 64x32 los mapas empiezan en 0xC000 (tile 1536), pero el
+// BG_A esta en 0xE000 y entre los dos (0xD000-0xDFFF, la ventana por defecto) hay 128 tiles utiles.
+// La ventana (que no usamos) se mueve a 0xE000 en showFireCinematic para que nadie escriba ahi.
+#define ROOF_VRAM_GAP       1664   // 0xD000 / 32
+#define ROOF_VRAM_GAP_LEN    128
 
 // (10/11) Escenas A y C en DOS PLANOS (arte del artista con paletas mejoradas, ver
 // tools/gen_roof_layers.py): capa de ATRAS en BG_B (PAL0) y capa de ADELANTE en BG_A (PAL2); las dos
@@ -445,19 +456,20 @@ typedef struct {
     u16            shown;      // bloque que el tilemap esta mostrando
 } RoofLayer;
 
-// Sube la capa a VRAM desde 'vram' (el cuadro 0 queda en el bloque 0); devuelve el primer tile libre.
-static u16 roofLayerLoad(RoofLayer *L, u16 vram, bool dbl) {
+// Sube el fondo fijo de la capa a VRAM desde 'vram'; devuelve el primer tile libre.
+static u16 roofLayerLoad(RoofLayer *L, u16 vram) {
     L->bgIdx = vram;
     L->shown = 0;
     VDP_loadTileSet(L->img->tileset, vram, DMA);
-    vram += L->img->tileset->numTile;
-    if (L->n) {
-        L->animIdx[0] = vram;
-        VDP_loadTileData(L->anim->tiles, vram, L->n, DMA);
-        vram += L->n;
-        if (dbl) { L->animIdx[1] = vram; vram += L->n; }
-    }
-    return vram;
+    return (u16)(vram + L->img->tileset->numTile);
+}
+
+// Ubica los bloques de cuadros de la capa (cada uno: n tiles seguidos) y sube el cuadro 0 al bloque 0.
+// idx1 solo hace falta con doble bloque (escena C).
+static void roofLayerBlocks(RoofLayer *L, u16 idx0, u16 idx1) {
+    L->animIdx[0] = idx0;
+    L->animIdx[1] = idx1;
+    if (L->n) VDP_loadTileData(L->anim->tiles, idx0, L->n, DMA);
 }
 
 // Rectangulo del fondo fijo (recortado a lo que tiene la imagen: la capa de adelante de C es mas angosta).
@@ -668,9 +680,10 @@ static bool roofSceneA(void) {
                            .n = ROOF_A_BACK_N,  .plane = BG_B, .pal = PAL0 };
     layA[1] = (RoofLayer){ .img = &roof_a_front, .anim = &roof_a_front_anim, .cells = roof_a_front_cells,
                            .n = ROOF_A_FRONT_N, .plane = BG_A, .pal = PAL2 };
-    u16 vramA = roofLayerLoad(&layA[0], TILE_USER_INDEX, FALSE);
-    vramA = roofLayerLoad(&layA[1], vramA, FALSE);
-    (void)vramA;
+    u16 vramA = roofLayerLoad(&layA[0], TILE_USER_INDEX);          // 594 tiles
+    vramA = roofLayerLoad(&layA[1], vramA);                        // + 306
+    roofLayerBlocks(&layA[0], vramA, 0);                           // + 70 celdas
+    roofLayerBlocks(&layA[1], (u16)(vramA + ROOF_A_BACK_N), 0);    // + 114 = 1100 < 1168 (ver ROOF_SPR_TILES_A)
     roofLayerDrawAll(&layA[0]);
     roofLayerDrawAll(&layA[1]);
     roofAnimT = 0; roofAnimF = 0;
@@ -781,7 +794,7 @@ static bool roofSceneB(void) {
     SPR_initEx(ROOF_SPR_TILES_B);
     static RoofLayer layB;
     layB = (RoofLayer){ .img = &roof_bg_b, .plane = BG_B, .pal = PAL0 };
-    roofLayerLoad(&layB, TILE_USER_INDEX, FALSE);
+    roofLayerLoad(&layB, TILE_USER_INDEX);
     roofBuildPal(roof_bg_b.palette->data, roof_far.palette->data, NULL, NULL);
     PAL_setColors(0, roofPal, 64, DMA);
 
@@ -898,9 +911,13 @@ static bool roofSceneC(void) {
                            .n = ROOF_C_BACK_N,  .plane = BG_B, .pal = PAL0 };
     layC[1] = (RoofLayer){ .img = &roof_c_front, .anim = &roof_c_front_anim, .cells = roof_c_front_cells,
                            .n = ROOF_C_FRONT_N, .plane = BG_A, .pal = PAL2 };
-    u16 vramC = roofLayerLoad(&layC[0], TILE_USER_INDEX, TRUE);
-    vramC = roofLayerLoad(&layC[1], vramC, TRUE);
-    (void)vramC;
+    u16 vramC = roofLayerLoad(&layC[0], TILE_USER_INDEX);          // 401 tiles
+    vramC = roofLayerLoad(&layC[1], vramC);                        // + 65 = 482
+    // Adelante: sus dos bloques seguidos (2 x 248). Atras: un bloque en la zona normal (482 + 496 + 120 =
+    // 1098 < 1152) y el otro en el hueco de la ventana (0xD000): la zona normal ya no da para el cuarto.
+    roofLayerBlocks(&layC[1], vramC, (u16)(vramC + ROOF_C_FRONT_N));
+    vramC = (u16)(vramC + 2 * ROOF_C_FRONT_N);
+    roofLayerBlocks(&layC[0], vramC, ROOF_VRAM_GAP);
     roofAnimT = 0; roofAnimF = 0;
     roofBuildPal(roof_c_back.palette->data, playerSheetPalette(),   // (08/11) o la del Arcade
                  roof_c_front.palette->data, NULL);
@@ -1006,6 +1023,7 @@ SceneId showFireCinematic(void) {
     // 320 durante el negro de la segunda transicion.
     VDP_setScreenWidth256();
     VDP_setPlaneSize(ROOF_PLANE_W, ROOF_PLANE_H, TRUE);
+    VDP_setWindowAddress(0xE000);   // la ventana no se usa: libera 0xD000-0xDFFF para tiles (ROOF_VRAM_GAP)
     // El SPR_initEx real de cada escena lo hace roofSceneA/B/C() al entrar
     // (presupuesto ajustado por escena, ver ROOF_SPR_TILES_A/B/C).
     VDP_setBackgroundColor(0);
@@ -1050,6 +1068,7 @@ SceneId showFireCinematic(void) {
     // titulo del nivel (plano circular 64x32, como lo deja la seleccion de
     // personaje).
     SPR_initEx(752);
+    VDP_setWindowAddress(0xD000);   // como lo deja VDP_setPlaneSize(64x32)
     // (18/09) keepAudio: el tema de la intro arranca a mitad de la cinematica
     // y tiene que seguir sonando durante el titulo del nivel, igual que en el
     // arcade. Lo corta showScene11Title al salir, justo antes de que el nivel
