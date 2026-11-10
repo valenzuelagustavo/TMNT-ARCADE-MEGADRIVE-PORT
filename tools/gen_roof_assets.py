@@ -166,12 +166,21 @@ def paste_centered(src, cell_w, cell_h):
 # (negro) es lo que se ve durante los cortes y el wipe.
 print('Fondos (PAL0 de cada escena):')
 for out_name, src_name in (('roof_bg_a.png', 'april_building_a.png'),
-                           ('roof_bg_b.png', 'sky_buildings.png'),
                            ('roof_bg_c.png', 'april_building_b.png')):
     rgba = load_rgba(src_name)
     pal  = collect_colors([rgba])
     assert len(pal) <= 16, '%s no entra en 16 colores (%d)' % (src_name, len(pal))
     save(out_name, build_indexed(rgba, pal, transparent=False), src_name)
+
+# (10/11) roof_bg_b (escena B, el edificio visto desde abajo) sale de la TELA 1 del artista (paleta
+# mejorada, 13 colores, indice 0 sin usar): 320x240 con la tira de muestras arriba (16 filas) y barras
+# negras a los costados; la imagen es el recorte de 256x224 que queda dentro. Indices tal cual.
+tela1 = Image.open(os.path.join(OUT, 'TELA 1.png'))
+assert tela1.mode == 'P' and tela1.size == (320, 240)
+bg_b = tela1.crop((32, 16, 288, 240))
+assert 0 not in set(bg_b.getdata()), 'roof_bg_b no puede usar el indice 0'
+bg_b.save(os.path.join(OUT, 'roof_bg_b.png'))
+print('  roof_bg_b.png <- TELA 1.png (recorte 256x224, %d colores)' % len(set(bg_b.getdata())))
 
 # ==========================================================================
 # 2) HOJAS NUEVAS DEL ARTISTA (paleta unica de 15 colores, indice 0 = transparente)
