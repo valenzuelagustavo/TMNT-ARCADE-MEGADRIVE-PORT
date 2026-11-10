@@ -5796,3 +5796,8 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 ## 10/11 - Raph: la patada baja en salto ahora se activa
 - `player.h`: `PLAYER_AJ_KICK_LOW_Z_RAPH` 32 -> 56 (igual que las otras tortugas). El 32 salia de `turtle_jump` del arcade (kind 3, `attack_height = 0x20`), pero en el port la ventana quedaba en ~5 cuadros tras el despegue (POP 11 + subida 5 px/f), asi que casi siempre salia la patada media. Ahora con Raph: < 56 px = baja, 56..95 = media, >= 96 = alta.
 - Chequeo: gcc m68k de player.c. NO probado en emulador. Si se quiere volver a lo del arcade, basta con poner 32 de nuevo.
+
+## 10/11 - Technodrome: laseres un poco mas abajo y Traag recibe patadas en salto
+- `techno_lasers.h`: `TL_TOP0` 2624 -> 2628 (las 3 barras 4 px mas abajo; la lane de descarga baja con ellas).
+- `traag.c/.h`: contra Traag la patada en salto casi nunca conectaba (en el piso si). Dos causas: la lane se pedia alineada a +-5/+7 igual que en el piso, y el cuerpo (90 px) quedaba corto para la patada vista desde el aire. Ahora, si la tortuga esta pateando en el aire, la lane admite -14/+16 (`TRAAG_AIR_DY_UP/DOWN`) y el cuerpo cuenta como 124 px (`TRAAG_AIR_BODY_H`). En el piso queda igual. Sigue pegando una sola vez por salto (`bossKickSpent`).
+- Chequeo: cambios triviales (constantes y un condicional); NO compilado aca ni probado en emulador. A ajustar de vista si ahora pega de mas.

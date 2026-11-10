@@ -60,6 +60,12 @@
 #define TRAAG_BODY_H         90
 #define TRAAG_HIT_DY_UP       5     // lane de la tortuga respecto de la suya
 #define TRAAG_HIT_DY_DOWN     7
+// (10/11) En el AIRE (patada en salto) el jefe casi no recibia golpes: la tortuga
+// no puede alinear la lane con la misma precision mientras vuela, y el cuerpo
+// (90) se quedaba corto para la patada alta. Para el que salta, mas margen.
+#define TRAAG_AIR_DY_UP      14
+#define TRAAG_AIR_DY_DOWN    16
+#define TRAAG_AIR_BODY_H    124
 
 #define TRAAG_HP             40     // arcade: 40 golpes (+ jugadores: diffBossHp)
 #define TRAAG_SPECIAL_DMG     5

@@ -597,8 +597,11 @@ bool traagPlayerHits(Traag* g, Player** pls, u8 nPl, s8* killer) {
     s16 gx = (s16)(g->xq >> 2);
     s16 gy = (s16)(g->yq >> 2);
     for (u8 k = 0; k < nPl; k++) {
-        if (!playerAttackHitsBoss(pls[k], gx, gy, TRAAG_BODY_HALF_W, TRAAG_BODY_H,
-                                  TRAAG_HIT_DY_UP, TRAAG_HIT_DY_DOWN)) continue;
+        bool air = isPlayerJumpKicking(pls[k]);
+        if (!playerAttackHitsBoss(pls[k], gx, gy, TRAAG_BODY_HALF_W,
+                                  air ? TRAAG_AIR_BODY_H : TRAAG_BODY_H,
+                                  air ? TRAAG_AIR_DY_UP : TRAAG_HIT_DY_UP,
+                                  air ? TRAAG_AIR_DY_DOWN : TRAAG_HIT_DY_DOWN)) continue;
         s16 dmg = isPlayerSpecialAttack(pls[k]) ? TRAAG_SPECIAL_DMG
                 : (isPlayerJumpKicking(pls[k]) ? TRAAG_JUMPKICK_DMG : 1);
         // (22/10) El mismo sonido que los robots del latigo (robot.c).

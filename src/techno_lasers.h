@@ -23,7 +23,7 @@
 
 #define TL_N          3
 #define TL_X0         4593     // borde izquierdo de la barra A (mundo) (10/11: +7, estaban corridas a la izquierda)
-#define TL_TOP0       2624     // tope de la barra A (mundo)
+#define TL_TOP0       2628     // tope de la barra A (mundo) (10/11: +4, bajadas un poco)
 #define TL_STEP         12     // corrimiento de una barra a la siguiente (x e y)
 #define TL_BODY         96     // alto del tubo; la base (la lane) = tope + TL_BODY
 
