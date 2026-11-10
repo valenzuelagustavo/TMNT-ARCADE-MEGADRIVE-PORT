@@ -1156,6 +1156,10 @@ void updatePlayer(Player* p) {
             // jumpZ = altura VISUAL sobre el piso (crece al saltar, vuelve a
             // 0 al aterrizar). 'y' ya NO se toca acá: sigue siendo la lane
             // real de profundidad, libre de moverse con arriba/abajo.
+            // (09/11) Altura del frame ANTERIOR: el arcade elige el golpe aereo
+            // con la altura que traia antes de moverse en este frame.
+            const s16 zBefore = p->jumpZ;
+            const s32 zqBefore = p->jumpZq;
             p->jumpZq -= p->jumpVq;
             p->jumpZ   = (s16)(p->jumpZq >> PLAYER_JUMP_Q);
             if (p->jumpT < 255) p->jumpT++;
@@ -1168,11 +1172,15 @@ void updatePlayer(Player* p) {
                     p->jumpCut = 1;
                 // (09/10) Salto del arcade: recto hasta PLAYER_AJ_RISE_F,
                 // despues gravedad pareja con tope (mas alto con el golpe).
-                if (p->jumpT >= PLAYER_AJ_RISE_F || p->jumpCut) {
-                    s32 cap = (s32)(p->isJumpKicking ? PLAYER_AJ_KICK_FALL_MAX
-                                                     : PLAYER_AJ_FALL_MAX) << PLAYER_JUMP_Q;
+                if (p->isJumpKicking) {
+                    // (09/11) Golpe en el aire: gravedad propia desde el frame del golpe.
+                    p->jumpVq += PLAYER_AJ_KICK_GRAV_Q;
+                    if (p->jumpVq > ((s32)PLAYER_AJ_KICK_FALL_MAX << PLAYER_JUMP_Q))
+                        p->jumpVq = (s32)PLAYER_AJ_KICK_FALL_MAX << PLAYER_JUMP_Q;
+                } else if (p->jumpT >= PLAYER_AJ_RISE_F || p->jumpCut) {
                     p->jumpVq += PLAYER_AJ_GRAV_Q;
-                    if (p->jumpVq > cap) p->jumpVq = cap;
+                    if (p->jumpVq > ((s32)PLAYER_AJ_FALL_MAX << PLAYER_JUMP_Q))
+                        p->jumpVq = (s32)PLAYER_AJ_FALL_MAX << PLAYER_JUMP_Q;
                 }
             } else
             // (28/09) Gravedad en punto fijo (Q8). Ver el bloque "Salto" de
@@ -1206,10 +1214,12 @@ void updatePlayer(Player* p) {
                 // direccion) sale disparada hacia donde mira; arriba/abajo
                 // siguen moviendo la lane. Sin golpe, el control de caminar.
                 if (p->isJumpKicking) {
-                    walkStep(p, joy, effRight, FALSE, NULL);
-                    p->x = clampS16(p->x + p->dir * ((p->isJumpKicking == JUMPKICK_STRONG)
-                                                     ? PLAYER_AIR_ATK_VX_DIR : PLAYER_AIR_ATK_VX),
-                                    p->boundLeft, effRight);
+                    // (09/11) Medido en el arcade: ni la lane ni la X se
+                    // mueven; avanza sola a la velocidad que dio la altura.
+                    p->kickCarry += p->kickVxQ;
+                    s16 mx = (s16)(p->kickCarry >> 4);
+                    p->kickCarry &= 0xF;
+                    p->x = clampS16(p->x + p->dir * mx, p->boundLeft, effRight);
                 } else {
                     walkStep(p, joy, effRight, TRUE, NULL);
                 }
@@ -1239,10 +1249,30 @@ void updatePlayer(Player* p) {
                 // (09/10) Sin direccion y en lo alto del salto: el giro.
                 bool giro = !fuerte && PLAYER_ARCADE_CONTROL && playerHasNewSheet(p) &&
                             p->jumpZ >= PLAYER_AJ_SPIN_MIN_Z;
+                if (PLAYER_ARCADE_CONTROL) {
+                    // (09/11) Como el arcade: la ALTURA elige el golpe (ver
+                    // PLAYER_AJ_KICK_* en player.h); la direccion no cuenta.
+                    s16 lowZ = (p->charIndex == 3) ? PLAYER_AJ_KICK_LOW_Z_RAPH : PLAYER_AJ_KICK_LOW_Z;
+                    bool alto = zBefore >= PLAYER_AJ_SPIN_MIN_Z;
+                    fuerte = !alto && zBefore >= lowZ;
+                    giro   = alto && playerHasNewSheet(p);
+                    p->kickVxQ = alto ? PLAYER_AJ_KICK_VX_HIGH_Q
+                               : (fuerte ? PLAYER_AJ_KICK_VX_MID_Q : PLAYER_AJ_KICK_VX_LOW_Q);
+                    p->kickCarry = 0;
+                }
                 p->isJumpKicking = fuerte ? JUMPKICK_STRONG : (giro ? JUMPKICK_SPIN : JUMPKICK_SOFT);
                 if (!giro) playJumpAttack(p);   // (16/10) el giro lleva el grunido
-                // (09/10) Arcade: si todavia subia, el golpe la frena arriba.
-                if (PLAYER_ARCADE_CONTROL && p->jumpVq < 0) p->jumpVq = 0;
+                // (09/11) Arcade: el golpe reinicia la velocidad vertical (suba
+                // o baje): la baja re-impulsa ~28 px, las otras casi no suben.
+                if (PLAYER_ARCADE_CONTROL) {
+                    p->jumpVq = -(s32)((fuerte || giro || zBefore >= PLAYER_AJ_SPIN_MIN_Z)
+                                       ? PLAYER_AJ_KICK_V0_Q : PLAYER_AJ_KICK_V0_LOW_Q);
+                    // En el frame del golpe el arcade no sube/baja lo de siempre:
+                    // vuelve a la altura anterior y se hunde PLAYER_AJ_KICK_DIP px.
+                    p->jumpZq = (zqBefore > ((s32)(PLAYER_AJ_KICK_DIP + 1) << PLAYER_JUMP_Q))
+                              ? zqBefore - ((s32)PLAYER_AJ_KICK_DIP << PLAYER_JUMP_Q) : zqBefore;
+                    p->jumpZ  = (s16)(p->jumpZq >> PLAYER_JUMP_Q);
+                }
                 // Auto-anim ya está apagada desde el inicio del salto: el
                 // frame elegido queda clavado hasta aterrizar.
                 // (22/09) Las sheets no tienen todas los mismos frames: Leo y
@@ -1274,7 +1304,7 @@ void updatePlayer(Player* p) {
                     // (JUMP_KICK_DIR) es tambien la de media altura; su
                     // JUMP_KICK queda para lo mas bajo del salto.
                     bool dirAnim = fuerte ||
-                        (p->charIndex == 3 && p->jumpZ >= PLAYER_RAPH_LOW_KICK_Z);
+                        (!PLAYER_ARCADE_CONTROL && p->charIndex == 3 && p->jumpZ >= PLAYER_RAPH_LOW_KICK_Z);
                     SPR_setAnimAndFrame(p->sprite, dirAnim ? ANIM_JUMP_KICK_DIR : ANIM_JUMP_KICK, 0);
                 } else {
                 SPR_setAnim(p->sprite, ANIM_JUMP_KICK);

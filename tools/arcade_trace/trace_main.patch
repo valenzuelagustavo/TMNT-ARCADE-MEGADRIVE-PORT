@@ -1,0 +1,44 @@
+--- src_copy/ports/headless/main.c	2026-11-10 02:28:44.080506844 +0000
++++ trace_main.c	2026-11-10 02:34:12.396486741 +0000
+@@ -49,6 +49,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <time.h>
++#include "game.h"
+ 
+ #ifdef _WIN32
+ __declspec(dllimport) void __stdcall Sleep(unsigned long milliseconds);
+@@ -355,6 +356,25 @@
+ 	}
+ }
+ 
++static void trace_frame(void)
++{
++	static int on = -1;
++	uint32_t t;
++	struct object *o;
++
++	if (on < 0)
++		on = getenv("TRACE") != NULL;
++	if (!on)
++		return;
++	t = PLAYER_SLOT(PLAYER_SLOT_ADDRESS(0))->turtle;
++	if (!t)
++		return;
++	o = OBJECT(t);
++	printf("T %" PRIu64 " x=%u y=%u h=%u hw=%u fh=%u routine=%u state=%u js=%u fall=%u mt=%u flags=%02x in=%02x\n", tmnt_board.frame,
++		(unsigned)o->x, (unsigned)o->y, (unsigned)o->height, (unsigned)o->height_whole, (unsigned)o->floor_height,
++		o->routine, o->state, (unsigned)o->turtle.jump_speed, o->turtle.falling, o->turtle.move_timer, o->flags, 0);
++}
++
+ static void on_frame_done(void)
+ {
+ 	/* the controls change when the VBLANK starts, then the frame's state is taken */
+@@ -386,6 +406,7 @@
+ 	if (sound_hashes)
+ 		fprintf(sound_hashes, "%" PRIu64 " %016" PRIx64 " %016" PRIx64 "\n", tmnt_board.frame,
+ 			tmnt_sound_samples_hash(), tmnt_sound_state_hash());
++	trace_frame();
+ 	if (FRAMES_RUN == dump_frame)
+ 		dump_memories();
+ 	if (video_dump_count)

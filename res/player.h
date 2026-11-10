@@ -282,7 +282,25 @@ typedef enum {
 // integrador de updatePlayer contra la rutina del arcade: mismos valores (+-1 px).
 // Solo las tortugas (no Slash).
 #define PLAYER_AJ_FALL_MAX       5
-#define PLAYER_AJ_KICK_FALL_MAX  7
+#define PLAYER_AJ_KICK_FALL_MAX  8
+// (09/11) GOLPE EN EL AIRE, MEDIDO en el arcade (el codigo decompilado del port a PC
+// corrido en headless, frame a frame; tmnt-port-1.0.5). Lo elige la ALTURA a la que
+// se aprieta, NO la direccion (la direccion solo da hacia donde mira):
+//   < 56 px (Raph < 32)  baja   : sube ~28 px mas (v0 4 px/f) y avanza 2,5 px/f
+//   56 a 95 px           media  : casi no sube (v0 1 px/f)    y avanza 4   px/f
+//   >= 96 px             alta   : casi no sube (v0 1 px/f)    y avanza 2   px/f (giro)
+// Despues cae con gravedad 0,25 px/f2 (64 en Q8), sin tope practico (llega a ~7-8 px/f),
+// y no se puede mover ni la X ni la lane (las direcciones se borran). Vale tambien si
+// ya venia cayendo: reinicia la velocidad vertical.
+#define PLAYER_AJ_KICK_GRAV_Q      64
+#define PLAYER_AJ_KICK_LOW_Z       56
+#define PLAYER_AJ_KICK_LOW_Z_RAPH  32
+#define PLAYER_AJ_KICK_V0_LOW_Q   960   // 3,75 px/f
+#define PLAYER_AJ_KICK_DIP         4   // px que baja el cuerpo al arrancar el golpe (el arcade)
+#define PLAYER_AJ_KICK_V0_Q       256   // 1 px/f
+#define PLAYER_AJ_KICK_VX_LOW_Q    40   // 2,5 px/f (Q4)
+#define PLAYER_AJ_KICK_VX_MID_Q    64   // 4 px/f
+#define PLAYER_AJ_KICK_VX_HIGH_Q   32   // 2 px/f
 // Animacion del salto (hoja nueva, 10 frames), igual que el arcade: frame 0
 // los primeros PLAYER_AJ_F0_F frames (casi toda la subida), despues cada pose
 // de la vuelta PLAYER_AJ_POSE_F frames y el ultimo (aterrizaje) queda hasta
@@ -301,7 +319,7 @@ typedef enum {
 // o mas: del frame 19 al 41 del salto, ~0,4 s alrededor del apice de 118): en
 // vez de la patada hace el GIRO del especial (ANIM_SPECIAL, mismos tiempos que
 // en el piso), con el dano de un golpe normal. Mas abajo, la patada.
-#define PLAYER_AJ_SPIN_MIN_Z   100
+#define PLAYER_AJ_SPIN_MIN_Z    96
 #define PLAYER_AIR_ATK_VX_DIR    4
 // Combo: 4 golpes con la hoja nueva (ATTACK_1..4), 3 con las viejas.
 #define PLAYER_COMBO_LEN_NEW     4
@@ -606,6 +624,7 @@ typedef struct {
     u8          airFrame;       // Frame actual del loop de ápice (1..n-2)
     u8          airTimer;       // Ticks hasta el próximo paso del loop
     u16         kickCarry;      // Fracción de px extra de la patada fuerte (Q16, 16=1px)
+    u8          kickVxQ;        // (09/11) avance del golpe aéreo en Q4 (16 = 1 px/f), según la altura
 
     // Ataque especial (botón A o B+C): mata foot soldiers de un golpe.
     // TODO: cuando exista HP, usarlo debe restar vida al jugador.

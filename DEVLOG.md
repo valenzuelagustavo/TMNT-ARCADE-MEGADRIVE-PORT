@@ -5734,3 +5734,13 @@ Mismo procedimiento que el martillo y la lanza, en la gama de cada uno (`tools/f
 - Animacion: en un salto corto, justo antes de tocar el piso va la ultima pose (aterrizaje), porque el aterrizaje llega antes de recorrer las poses.
 - No se toco el golpe en el aire (fisica/alturas): el codigo del arcade lo trata distinto de lo que medimos en video; se mide antes de cambiarlo. Pendiente tambien `PLAYER_DIAG_Y_Q` 336 -> 352 (diagonal del arcade).
 - Sin probar en emulador (solo chequeo de sintaxis).
+
+## 09/11 — Golpe en el aire como el arcade (MEDIDO)
+- Medido corriendo el codigo decompilado del arcade (port a PC `tmnt-port-1.0.5`) en headless, frame a frame: `tools/arcade_trace/` (README con como armarlo; 1500 frames = 0,3 s). Salto mantenido 117,5 px / 62 frames (= el nuestro); un toque de 2 frames 57,5 px (ya hecho en el commit anterior).
+- Golpe en el aire en el arcade (jump + ataque a distintas alturas, con y sin direccion/lane):
+  - lo elige la **ALTURA** al apretar, no la direccion: < 56 px (Raph < 32) "baja": sube ~28 px mas y avanza 2,5 px/f; 56-95 px "media": casi no sube y avanza 4 px/f; >= 96 px "alta" (el giro): casi no sube y avanza 2 px/f. La direccion solo da el lado al que mira (apretando izquierda sale 116/68/90 px hacia la izquierda, igual que a la derecha).
+  - Vertical: reinicia la velocidad (aunque venga cayendo): la baja re-impulsa (~3,75 px/f), las otras ~1 px/f; el cuerpo se hunde 4 px en el frame del golpe; despues cae con 0,25 px/f2 sin tope practico (llega a 7-8 px/f). Nosotros frenabamos en seco y caiamos con 0,3125 y tope 7: el golpe nuestro aterrizaba ~6 frames antes.
+  - La X y la LANE quedan bloqueadas durante el golpe (dy = 0 con arriba/abajo apretados). Nosotros dejabamos mover la lane.
+- `res/player.c` (STATE_JUMPING, control arcade) + constantes `PLAYER_AJ_KICK_*` en `player.h`: tipo por altura previa al movimiento del frame (`zBefore`, como el arcade); `kickVxQ` (Q4) con acumulador en `kickCarry`; gravedad propia `PLAYER_AJ_KICK_GRAV_Q` 64 (tope 8); `walkStep` ya no corre durante el golpe. `PLAYER_AJ_SPIN_MIN_Z` 100 -> 96 (el umbral del arcade; el giro sale con o sin direccion).
+- Simulado el integrador contra 14 pulsaciones medidas (alturas 15-117 px, subiendo, arriba y bajando): maxima altura, frames en el aire y avance dentro de +-2 px / +-2 frames (`tools/arcade_trace/ksim3.py`).
+- Sin probar en emulador (solo sintaxis).
