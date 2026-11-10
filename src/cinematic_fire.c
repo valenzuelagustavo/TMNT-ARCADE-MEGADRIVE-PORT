@@ -77,9 +77,9 @@
 // ===========================================================================
 
 #include "scenes.h"
-#include "roof_april.h"   // roof_[ac]_{back,front}_anim (cuadros del humo/fuego de las escenas A y C)
 #include "roof_april_far.h"   // (23/10, mapper) roof_a_*/roof_bg_b/roof_c_*, roof_climb, roof_climb_far,
-                          // roof_tiny, roof_far, roof_near, roof_splinter, roof_baloon
+                          // roof_tiny, roof_far, roof_near, roof_splinter, roof_baloon y (10/11) los cuadros
+                          // roof_[ac]_{back,front}_anim del humo/fuego (FAR: se leen con FAR_SAFE)
 #include "roof_cells.h"  // (10/11) celdas animadas de las capas de las escenas A y C (generado)
 #include "player.h"       // ANIM_*, PLAYER_SPRITE_W/PLAYER_FOOT_OFFSET y, via
                           // chars.h, las hojas del juego (leo_player, ...)
@@ -414,9 +414,12 @@ static bool roofWait(u16 frames) {
 static void roofBuildPal(const u16 *p0, const u16 *p1,
                          const u16 *p2, const u16 *p3) {
     const u16 *src[4] = { p0, p1, p2, p3 };
-    for (u16 line = 0; line < 4; line++)
+    // (10/11) Las paletas de los recursos FAR pueden quedar pasados los 3 MB: se leen con FAR_SAFE.
+    for (u16 line = 0; line < 4; line++) {
+        const u16 *s = src[line] ? (const u16 *)FAR_SAFE(src[line], 32) : NULL;
         for (u16 i = 0; i < 16; i++)
-            roofPal[line * 16 + i] = src[line] ? src[line][i] : 0;
+            roofPal[line * 16 + i] = s ? s[i] : 0;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -464,12 +467,33 @@ static u16 roofLayerLoad(RoofLayer *L, u16 vram) {
     return (u16)(vram + L->img->tileset->numTile);
 }
 
+// Buffer de RAM por el que pasan los cuadros (los TILESET de los cuadros son FAR: ni el DMA en cola ni la
+// CPU pueden leerlos directo, la ventana de banco puede apuntar a otro lado). Lo reserva cada escena
+// (roofSceneA/C) y lo suelta al salir. Tamano: A sube la capa de atras (70 celdas) y la de adelante (114)
+// en el mismo cuadro, C una tanda de hasta ROOF_CHUNK celdas por vez.
+#define ROOF_CHUNK      124                       // celdas por tanda (C: adelante va en 2 mitades)
+#define ROOF_BUF_BYTES  ((u32)(ROOF_A_BACK_N + ROOF_A_FRONT_N) * 32)    // 5888 >= 124 * 32
+static u8 *roofBuf = NULL;
+
+// Copia las celdas [from, from+count) del 'frame' de la capa al buffer (en 'bufOff') y devuelve su direccion.
+static const u32 *roofLayerStage(const RoofLayer *L, u16 frame, u16 from, u16 count, u16 bufOff) {
+    const u32 bytes = (u32)count * 32;
+    const u32 *src = L->anim->tiles + ((u32)(frame * L->n + from) * 8);
+    memcpy(roofBuf + bufOff, FAR_SAFE(src, bytes), bytes);
+    return (const u32 *)(roofBuf + bufOff);
+}
+
 // Ubica los bloques de cuadros de la capa (cada uno: n tiles seguidos) y sube el cuadro 0 al bloque 0.
-// idx1 solo hace falta con doble bloque (escena C).
+// idx1 solo hace falta con doble bloque (escena C). Necesita roofBuf.
 static void roofLayerBlocks(RoofLayer *L, u16 idx0, u16 idx1) {
     L->animIdx[0] = idx0;
     L->animIdx[1] = idx1;
-    if (L->n) VDP_loadTileData(L->anim->tiles, idx0, L->n, DMA);
+    if (!L->n || !roofBuf) return;
+    for (u16 from = 0; from < L->n; from += ROOF_CHUNK) {
+        u16 cnt = (u16)(L->n - from);
+        if (cnt > ROOF_CHUNK) cnt = ROOF_CHUNK;
+        VDP_loadTileData(roofLayerStage(L, 0, from, cnt, 0), (u16)(idx0 + from), cnt, DMA);
+    }
 }
 
 // Rectangulo del fondo fijo (recortado a lo que tiene la imagen: la capa de adelante de C es mas angosta).
@@ -499,11 +523,12 @@ static void roofLayerDrawAll(const RoofLayer *L) {
     roofLayerCells(L, 64, 32);
 }
 
-// Carga (por DMA en cola) las celdas [from, from+count) del 'frame' en el bloque 'blk'.
-static void roofLayerFill(const RoofLayer *L, u16 blk, u16 frame, u16 from, u16 count) {
-    if (!L->n || !count) return;
-    VDP_loadTileData(L->anim->tiles + ((u32)(frame * L->n + from) * 8),
-                     L->animIdx[blk] + from, count, DMA_QUEUE);
+// Carga (por DMA en cola, pasando por roofBuf en 'bufOff') las celdas [from, from+count) del 'frame' en el
+// bloque 'blk'. El buffer tiene que quedar intacto hasta el proximo vblank (la cola corre en roofTick).
+static void roofLayerFill(const RoofLayer *L, u16 blk, u16 frame, u16 from, u16 count, u16 bufOff) {
+    if (!L->n || !count || !roofBuf) return;
+    VDP_loadTileData(roofLayerStage(L, frame, from, count, bufOff),
+                     (u16)(L->animIdx[blk] + from), count, DMA_QUEUE);
 }
 
 // Muestra el bloque 'blk': todas las celdas de la capa pasan a apuntarlo (solo tilemap, no hay DMA).
@@ -547,8 +572,8 @@ static void roofAnimStepA(RoofLayer *back, RoofLayer *front) {
     if (++roofAnimT < ROOF_A_INTERVAL) return;
     roofAnimT = 0;
     if (++roofAnimF >= ROOF_A_FRAMES) roofAnimF = 0;
-    roofLayerFill(back,  0, roofAnimF, 0, back->n);
-    roofLayerFill(front, 0, roofAnimF, 0, front->n);
+    roofLayerFill(back,  0, roofAnimF, 0, back->n,  0);
+    roofLayerFill(front, 0, roofAnimF, 0, front->n, (u16)(back->n * 32));
 }
 
 // ---------------------------------------------------------------------------
@@ -560,9 +585,9 @@ static void roofAnimStepC(RoofLayer *back, RoofLayer *front) {
     u16 next = (u16)((roofAnimF + 1) % ROOF_C_FRAMES);
     u16 blk  = (u16)(back->shown ^ 1);
     switch (roofAnimT) {
-        case 0: roofLayerFill(back, blk, next, 0, back->n); break;
-        case 1: roofLayerFill(front, blk, next, 0, front->n / 2); break;
-        case 2: roofLayerFill(front, blk, next, front->n / 2, (u16)(front->n - front->n / 2)); break;
+        case 0: roofLayerFill(back, blk, next, 0, back->n, 0); break;
+        case 1: roofLayerFill(front, blk, next, 0, front->n / 2, 0); break;
+        case 2: roofLayerFill(front, blk, next, front->n / 2, (u16)(front->n - front->n / 2), 0); break;
         default:
             roofLayerShow(back, blk);
             roofLayerShow(front, blk);
@@ -670,7 +695,7 @@ static void climbHideAll(void) {
     }
 }
 
-static bool roofSceneA(void) {
+static bool roofSceneABody(void) {
     SPR_initEx(ROOF_SPR_TILES_A);
     // (10/11) Dos capas: atras (BG_B, PAL0) y adelante (BG_A, PAL2). Los tiles de las dos y los bloques de
     // cuadros del humo/fuego van uno tras otro desde TILE_USER_INDEX; los sprites viven en el otro extremo
@@ -901,7 +926,7 @@ static void roofSetAF(Sprite* s, u16 anim, u16 fr) {
     SPR_setAnimAndFrame(s, (s16)anim, (s16)fr);
 }
 
-static bool roofSceneC(void) {
+static bool roofSceneCBody(void) {
     SPR_initEx(ROOF_SPR_TILES_C);
     // (10/11) Dos capas: atras = la azotea (BG_B, PAL0), adelante = humo y fuego (BG_A, PAL2), las dos
     // con doble bloque de cuadros (ver ROOF_C_*). PAL1 = paleta de las tortugas del juego (las 4 hojas
@@ -1011,6 +1036,26 @@ static bool roofSceneC(void) {
         if (roofTick()) return FALSE;
     }
     return TRUE;
+}
+
+// (10/11) Las escenas A y C reservan el buffer de RAM de los cuadros (roofBuf) y lo sueltan al salir, salga
+// por donde salga (START incluido). Si no hay memoria se saltea la escena (no deberia pasar).
+static bool roofSceneA(void) {
+    roofBuf = (u8 *)MEM_alloc(ROOF_BUF_BYTES);
+    if (!roofBuf) return TRUE;
+    bool ok = roofSceneABody();
+    MEM_free(roofBuf);
+    roofBuf = NULL;
+    return ok;
+}
+
+static bool roofSceneC(void) {
+    roofBuf = (u8 *)MEM_alloc(ROOF_BUF_BYTES);
+    if (!roofBuf) return TRUE;
+    bool ok = roofSceneCBody();
+    MEM_free(roofBuf);
+    roofBuf = NULL;
+    return ok;
 }
 
 // ===========================================================================

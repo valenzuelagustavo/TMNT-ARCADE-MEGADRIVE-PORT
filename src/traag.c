@@ -364,7 +364,9 @@ static void seqStill(Traag* g, u8 row, u8 f) {
 
 void traagSpawn(Traag* g, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
                 TraagTopAtFn topAt) {
-    for (u16 i = 0; i < 16; i++) traagPal[i] = traag_boss.palette->data[i];
+    // (10/11) La paleta de un recurso FAR puede quedar pasados los 3 MB (ventana de banco): FAR_SAFE.
+    const u16* palSrc = (const u16*)FAR_SAFE(traag_boss.palette->data, 32);
+    for (u16 i = 0; i < 16; i++) traagPal[i] = palSrc[i];
     bossFlashBurn(traagPal, traagPalBurn);
     PAL_setPalette(PAL3, traagPal, DMA);
     // (21/10) PAL2 (la de los soldiers, que ya no quedan): la explosion de

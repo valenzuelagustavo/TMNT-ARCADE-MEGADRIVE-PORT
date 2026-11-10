@@ -68,13 +68,7 @@ NEAR
 // --- Escena A: Splinter (2 poses de idle) y globos de dialogo ---
 // roof_baloon: frame 0 = "FIRE!!", frame 1 = "HANG ON, APRIL".
 
-// --- Escenas A y C: cuadros de la animacion (humo y fuego) de cada capa (10/11) ---
-// Streaming de tiles (NO sprite): cada cuadro es una tira de celdas de 8x8 (solo las que cambian entre
-// cuadros, ver src/roof_cells.h) apiladas en una imagen de 8 px de ancho, para que el cuadro k sea un
-// bloque CONTIGUO en ROM (se indexa por k * n * 32 bytes). Comparten la paleta de su capa (la tira sale
-// con la paleta de la capa, tools/gen_roof_layers.py). NONE NONE: el dedup de rescomp rompe el mapeo 1:1.
-// A: 3 cuadros por capa. C: 7 cuadros por capa.
-TILESET roof_a_back_anim  "images/roof_april_scene/genesis/roof_a_back_anim.png"  NONE NONE
-TILESET roof_a_front_anim "images/roof_april_scene/genesis/roof_a_front_anim.png" NONE NONE
-TILESET roof_c_back_anim  "images/roof_april_scene/genesis/roof_c_back_anim.png"  NONE NONE
-TILESET roof_c_front_anim "images/roof_april_scene/genesis/roof_c_front_anim.png" NONE NONE
+// --- Escenas A y C: cuadros de la animacion (humo y fuego) ---
+// (10/11) Las tiras `roof_[ac]_{back,front}_anim` (TILESET, ~98 KB) pasaron a roof_april_far.res: en NEAR
+// empujaban lo NEAR 66 KB por encima de los 3 MB y las paletas/datos de ahi se leian con otro banco
+// (la paleta de Traag salia en blanco/celeste). Este archivo ya no tiene recursos, solo estas notas.
