@@ -54,9 +54,9 @@
 #define ENEMY_SPRITE_W_WHITE   152   // (08/11) hoja del ARCADE: 152x96, pies en la fila 88
 #define ENEMY_SPRITE_H_WHITE    96
 #define ENEMY_FOOT_OFFSET_WHITE 88
-#define ENEMY_SPRITE_W_KNIFE    80   // (08/11) cuchillo: 80x80, pies en la fila 72
-#define ENEMY_SPRITE_H_KNIFE    80
-#define ENEMY_FOOT_OFFSET_KNIFE 72
+#define ENEMY_SPRITE_W_KNIFE    96   // (09/11) cuchillo: 96x104 (era 80x80, pies en la fila 72), pies en (48, 96)
+#define ENEMY_SPRITE_H_KNIFE   104
+#define ENEMY_FOOT_OFFSET_KNIFE 96
 #define ENEMY_HP            4    // Daño que mata a CUALQUIER foot soldier de un
                                  // golpe (especial de la tortuga, bola de hierro)
 // ---------------------------------------------------------------------------
@@ -180,6 +180,8 @@
 #define ORANGE_ANIM_RUN          15   // corre (8: carga y rodeo)
 #define ORANGE_ANIM_WALL         16   // contra la pared, de espaldas (2)
 #define ORANGE_ANIM_WALL_SLIDE   17   // baja por la pared (3)
+#define ORANGE_ANIM_FACEDOWN     18   // (09/11) sus 2 cuadros de bajada + 2-8 caida boca abajo y explosion (copiada del purple)
+#define ORANGE_FACEDOWN_TIME     32   // 7 cuadros x 4 ticks + 4
 
 // ---------------------------------------------------------------------------
 // Animaciones del foot soldier BLANCO (orden de filas en el sheet de espada).
@@ -225,6 +227,12 @@
 #define KNIFE_ANIM_HIT          6
 #define KNIFE_ANIM_EXPLODE      7
 #define KNIFE_ANIM_FLYKICK      8   // (15/10) Patada voladora (4f, a mano)
+// (09/11) Filas 10-12 (copiadas del purple en la gama del blanco: tools/foot_weapons_purple_rows.py): 10 = salto del
+// escalon (ENEMY_LEDGE_ANIM_KNIFE), 11 = contra la pared (2f), 12 = baja (0-1) y cae boca abajo y explota (2-8).
+// La 9 es un golpeado sin uso.
+#define KNIFE_ANIM_WALL        11
+#define KNIFE_ANIM_WALL_SLIDE  12
+#define KNIFE_FACEDOWN_TIME    40   // (09/11) cuadros 2..8 (7) x 5 ticks + 5
 #define KNIFE_HIT_TIME         16
 #define KNIFE_STANDOFF         70   // distancia (centros) a la que se planta
 #define KNIFE_CLOSE            44   // <= esto: punalada o patada
@@ -264,11 +272,15 @@
 #define YELLOW_ANIM_SWING      11   // swing (4f)
 #define YELLOW_ANIM_HIGHKICK   12   // patada alta (5f)
 #define YELLOW_ANIM_KICK       13   // agachado + patada voladora (4f)
-// 14 = salto del escalon (ENEMY_LEDGE_ANIM_YELLOW)
+// 14 = golpeado sin uso. (09/11) 15 = salto del escalon (ENEMY_LEDGE_ANIM_YELLOW), 16 = contra la pared (2f),
+// 17 = baja (0-1) y cae boca abajo y explota (2-8): copiadas del purple (tools/foot_weapons_purple_rows.py).
+#define YELLOW_ANIM_WALL       16
+#define YELLOW_ANIM_WALL_SLIDE 17
+#define YELLOW_FACEDOWN_TIME   48   // 7 cuadros x 6 ticks + 6
 
 #define ENEMY_SPRITE_W_YELLOW   96   // (08/11) hoja del ARCADE: 96x96, pies en la fila 88
-#define ENEMY_SPRITE_H_YELLOW   96
-#define ENEMY_FOOT_OFFSET_YELLOW 88
+#define ENEMY_SPRITE_H_YELLOW  104   // (09/11) era 96 con los pies en 88: cuadros del purple
+#define ENEMY_FOOT_OFFSET_YELLOW 96
 // Cuerpo medido sobre el arte (idle y walk): x 18..43 del frame, tope y=17.
 #define ENEMY_BODY_HALF_W_YELLOW 14
 #define ENEMY_BODY_H_YELLOW      60
@@ -486,6 +498,12 @@
                                       // shurikens: vuela, cae, se prende, explota
                                       // (tools/gun_orange_death.py)
 #define GUN_ANIM_TAUNT           7    // 6f: para el fusil
+// (09/11) Filas 9-11 del fusil y del abanico (FAN_ANIM_* = GUN_ANIM_*), copiadas del purple en la gama del naranja
+// (tools/foot_weapons_purple_rows.py): 9 = salto del escalon (ENEMY_LEDGE_ANIM_GUN), 10 = contra la pared (2f),
+// 11 = baja (0-1) y cae boca abajo y explota (2-8). La 8 es un golpeado sin uso.
+#define GUN_ANIM_WALL           10
+#define GUN_ANIM_WALL_SLIDE     11
+#define GUN_FACEDOWN_TIME       48   // 7 cuadros x 6 ticks + 6
 
 #define HAMMER_ANIM_IDLE         0
 #define HAMMER_ANIM_WALK         1    // 8f
@@ -519,9 +537,9 @@
 #define ENEMY_SPRITE_W_GUN     144
 // (09/11) ABANICO (foot_fan): celda 72x72, pies en (36,64). Usa el camino del fusil (mismas filas:
 // FAN_ANIM_* = GUN_ANIM_*), con su propio ataque: 3 ondas (kind 08) cada 16 frames, y patada alta.
-#define ENEMY_SPRITE_W_FAN      72
-#define ENEMY_SPRITE_H_FAN      72
-#define ENEMY_FOOT_OFFSET_FAN   64
+#define ENEMY_SPRITE_W_FAN      96   // (09/11) celda 96x104 con los pies en (48, 96) (era 72x72): cuadros del purple
+#define ENEMY_SPRITE_H_FAN     104
+#define ENEMY_FOOT_OFFSET_FAN   96
 #define ENEMY_HP_FAN             4
 // Arcade (enemy_throw_axes 04EBD6): la anim 8/4/4/4/4 ticks, la ultima se queda, una onda cada 16
 // frames (16, 32, 48) y despues agachado (axe_crouch_walk). timer = time - 1 - transcurrido.
@@ -534,8 +552,8 @@
 #define FAN_WAVE_Z              18    //   y a 0x14 de alto
 #define FAN_WAVE_Q            1024    // 4 px/f (0x400), atraviesa lo que toca, no se rompe
 #define FAN_WAVE_W              16    // celda de foot_fan_fx
-#define ENEMY_SPRITE_H_GUN      72
-#define ENEMY_FOOT_OFFSET_GUN   64
+#define ENEMY_SPRITE_H_GUN     104   // (09/11) era 72 con los pies en 64: cuadros del purple
+#define ENEMY_FOOT_OFFSET_GUN   96
 #define ENEMY_SPRITE_W_HAMMER  112
 // (09/11) Las dos celdas pasaron a 104 de alto con los pies en 96 (como el purple): los cuadros que se les
 // copiaron del purple (salto, pared, caida boca abajo) llegan 90 px sobre los pies.
@@ -1218,11 +1236,11 @@ bool enemyCanBeHit(const Enemy* e);
 // aire (sube y baja), 3 aterrizaje. Devuelve el indice de esa fila para el tipo del soldier, o -1
 // si la hoja cargada no la tiene (entonces el escalon se sigue "caminando"). Lo maneja stage_level.c.
 #define ENEMY_LEDGE_ANIM_PURPLE   18
-#define ENEMY_LEDGE_ANIM_YELLOW    14
+#define ENEMY_LEDGE_ANIM_YELLOW    15    // (09/11) antes 14 = golpeado, no un salto
 #define ENEMY_LEDGE_ANIM_ORANGE    9
-#define ENEMY_LEDGE_ANIM_GUN       8
+#define ENEMY_LEDGE_ANIM_GUN       9     // (09/11) antes 8 = golpeado (fusil y abanico)
 #define ENEMY_LEDGE_ANIM_WHITE    14    // (09/11) antes 11 = golpeado (flinch_reel_sword), no un salto
-#define ENEMY_LEDGE_ANIM_KNIFE     9
+#define ENEMY_LEDGE_ANIM_KNIFE    10     // (09/11) antes 9 = golpeado
 #define ENEMY_LEDGE_ANIM_HAMMER    7    // (09/11) antes 6/7 apuntaba al cuadro de golpeado: ahora el salto del purple
 #define ENEMY_LEDGE_ANIM_SPEAR     8
 s16 enemyLedgeJumpAnim(const Enemy* e);

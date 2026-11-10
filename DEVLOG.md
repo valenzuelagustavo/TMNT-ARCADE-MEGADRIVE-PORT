@@ -5707,3 +5707,15 @@ Gustavo sumó a `foot_soldier_white_mega.png` (ahora 15 filas, 1216x1440): fila 
 
 ### 09/11/2026 — Foot soldier blanco: los retoques de la hoja MEGA pasan tambien a la del ARCADE
 Los ~700 px blancos que Gustavo agrego a mano en las filas 0-8, 10 y 11 de `foot_soldier_white_mega.png` se llevaron a `foot_soldier_white_gen.png` (mismo camino inverso del recoloreo: `tools/sync_white_wall_rows.py` ahora sincroniza TODAS las filas, mega -> arcade). Filas tocadas en el arcade: 0, 1, 2, 4, 6, 7, 8 y 11 (19 a 126 px cada una, todos pixeles transparentes o de borde que pasan a blanco). La hoja mega es la que se edita a mano: no correr `gen_foot_mega_recolor.py` ni `gen_foot_white.py`.
+
+### 09/11/2026 — Cuchillo, amarillo, fusil, abanico y naranja: salto del escalon, pared y caida boca abajo (adaptados del purple)
+Mismo procedimiento que el martillo y la lanza, en la gama de cada uno (`tools/foot_weapons_purple_rows.py`, ahora con una tabla por hoja):
+- Cuchillo (arcade y mega): filas 10 (salto), 11 (pared), 12 (baja + boca abajo + explosion). Colores con el mismo mapeo que uso Gustavo al pasar el purple al blanco de espada (comparado pixel a pixel); la mega, con el recoloreo `whites` sobre las filas nuevas. Celda 80x80 -> 96x104, pies en (48, 96).
+- Amarillo (`Foot_Soldier_Yellow_boomerang.png`): filas 15, 16, 17; traje 1,2,3 -> 8,7,6. Celda 96x96 -> 96x104.
+- Fusil (`foot_gun_gen.png`) y abanico (`foot_fan_gen.png`): filas 9, 10, 11 (los dos comparten filas, `FAN_ANIM_*` = `GUN_ANIM_*`); traje naranja (10,9,7). Fusil 144x72 -> 144x104; abanico 72x72 -> 96x104 (los cuadros del purple llegan 47 px a cada lado de los pies). Las dos hojas pasan de 8 a 9 columnas (la caida boca abajo lleva 9 cuadros).
+- Naranja: ya tenia pared (fila 16) y bajada (17), pero explotaba boca arriba. Fila nueva 18 = sus 2 cuadros de bajada + los 7 de la explosion boca abajo del purple en naranja (`ORANGE_ANIM_FACEDOWN`).
+- `enemy.h`: celdas y pies nuevos (cuchillo 96x104, abanico 96x104, yellow y fusil alto 104; pies siempre en 96), `*_ANIM_WALL` / `*_ANIM_WALL_SLIDE` y `*_FACEDOWN_TIME` por tipo (8 x los ticks por cuadro de cada hoja: cuchillo 40, yellow y fusil/abanico 48, naranja 32). `ENEMY_LEDGE_ANIM_KNIFE/YELLOW/GUN` pasan a 10/15/9: apuntaban a filas de golpeado (el mismo bug del blanco, el martillo y la lanza). `enemies.res`: 12 13 (cuchillo, abanico), 12 13 (yellow), 18 13 (fusil).
+- `enemy.c`: `enemyWallAnim()`, `enemyFaceDownAnim()` y `enemyFaceDownTime()` cubren los 9 tipos con pared; el codigo viejo de la bajada del naranja quedo sin uso.
+- `gen_foot_ledge_jump.py`: TYPES solo conserva purple y naranja. Si se regeneran las hojas con `gen_foot_weapons_md.py` / `gen_foot_orange_md.py`, correr `foot_weapons_purple_rows.py` DESPUES.
+- ROM +~37 KB (rescomp). Aviso para probar: los cuadros del purple son mas grandes que los del fusil/abanico/cuchillo, asi que esos sprites piden mas tiles de VRAM por instancia (`maxNumTile`). No probado en emulador.
+- Aparte: en la fila 13 del blanco de espada (hoja mega) las celdas 4, 5 y 6 tienen dibujo que cruza el borde de la celda de 152 px (se ve cortado en juego): ver mensaje a Gustavo.

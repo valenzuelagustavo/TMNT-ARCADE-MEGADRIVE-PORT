@@ -2158,6 +2158,10 @@ static s16 enemyWallAnim(const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_ANIM_WALL;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return HAMMER_ANIM_WALL;     // (09/11) copiados del morado
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return SPEAR_ANIM_WALL;
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return KNIFE_ANIM_WALL;
+        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_ANIM_WALL;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
+        case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_ANIM_WALL;
         default:                             return -1;
     }
 }
@@ -2170,7 +2174,27 @@ static s16 enemyFaceDownAnim(const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_ANIM_WALL_SLIDE;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return HAMMER_ANIM_WALL_SLIDE;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return SPEAR_ANIM_WALL_SLIDE;
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return KNIFE_ANIM_WALL_SLIDE;
+        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_ANIM_WALL_SLIDE;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
+        case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_ANIM_WALL_SLIDE;
+        case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return ORANGE_ANIM_FACEDOWN;
         default:                             return -1;
+    }
+}
+
+// Cuanto dura la caida boca abajo + explosion (cuadros 2..) de cada tipo, en ticks.
+static u16 enemyFaceDownTime(const Enemy* e) {
+    switch (e->type) {
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_FACEDOWN_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return KNIFE_FACEDOWN_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_FACEDOWN_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
+        case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_FACEDOWN_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return ORANGE_FACEDOWN_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER:
+        case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return FW_FACEDOWN_TIME;     // a mano: 4 ticks por cuadro
+        default:                             return ENEMY_FACEDOWN_EXPLODE_TIME;
     }
 }
 
@@ -2181,7 +2205,7 @@ static void enemyWallSlideStart(Enemy* e) {
         SPR_setAnimAndFrame(e->sprite, (u16)enemyFaceDownAnim(e), 0);
         return;
     }
-    SPR_setAnimAndFrame(e->sprite, ORANGE_ANIM_WALL_SLIDE, 0);
+    SPR_setAnimAndFrame(e->sprite, ORANGE_ANIM_WALL_SLIDE, 0);   // (ya no se usa: todos los que tienen pared tienen caida boca abajo)
     SPR_setAnimationLoop(e->sprite, FALSE);
 }
 
@@ -2197,8 +2221,7 @@ static void deathFlyFinish(Enemy* e) {
     SPR_setAutoAnimation(e->sprite, TRUE);
     SPR_setAnimationLoop(e->sprite, FALSE);
     if (e->deathFaceDown) {              // (09/11) bajo por la pared: explota boca abajo
-        e->timer = enemyDeathManual(e) ? FW_FACEDOWN_TIME
-                 : (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE) ? WHITE_FACEDOWN_TIME : ENEMY_FACEDOWN_EXPLODE_TIME;
+        e->timer = enemyFaceDownTime(e);
         SPR_setAnimAndFrame(e->sprite, (u16)enemyFaceDownAnim(e), 2);
     } else {
         e->timer = enemyExplodeResume(e);

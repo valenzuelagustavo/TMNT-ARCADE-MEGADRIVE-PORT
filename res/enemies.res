@@ -118,9 +118,10 @@ SPRITE foot_soldier_white_mega "sprites/foot_soldier_white_mega.png" 19 12 FAST 
 // [4] punalada (3f, a mano) | [5] patada (3f, a mano) | [6] golpe (2f) |
 // [7] muerte (la de la espada, 4f). time 5: el caminar del arcade va a 4-6
 // cuadros por pose.
-SPRITE foot_soldier_knife "sprites/foot_soldier_knife_gen.png" 10 10 FAST 5
+// (09/11) Celda 96x104 (era 80x80), 13 filas y 9 columnas: salto, pared y caida boca abajo (tools/foot_weapons_purple_rows.py). Idem mega, yellow, gun, fan y naranja.
+SPRITE foot_soldier_knife "sprites/foot_soldier_knife_gen.png" 12 13 FAST 5
 // (08/11) MEGA MODE (ver foot_soldier_white_mega).
-SPRITE foot_soldier_knife_mega "sprites/foot_soldier_knife_mega.png" 10 10 FAST 5
+SPRITE foot_soldier_knife_mega "sprites/foot_soldier_knife_mega.png" 12 13 FAST 5
 
 // (10/10) Cuchillo tirado por el blanco del cuchillo: 3 frames de 40x24
 // (5x3 tiles), sin auto-animacion: [0] en vuelo, [1] chispazo, [2] pedazos.
@@ -147,7 +148,7 @@ SPRITE shuriken_sprite "sprites/shuriken_anim.png" 2 2 FAST 4
 //   [5] Muerte (6f)
 //   [6] [7] [8] Golpe recibido (1f cada una, se alternan en cada golpe)
 // Va a 6 ticks por frame (ver YELLOW_TICKS en enemy.h).
-SPRITE foot_soldier_yellow "sprites/Foot_Soldier_Yellow_boomerang.png" 12 12 FAST 6
+SPRITE foot_soldier_yellow "sprites/Foot_Soldier_Yellow_boomerang.png" 12 13 FAST 6
 
 // El boomerang: 32x32 = 4x4 tiles, PAL2. [0] girando (8f, en loop)
 // [1] le pega a una tortuga (2f) | [2] roto por un golpe de tortuga (3f).
@@ -167,7 +168,7 @@ SPRITE boomerang_sprite "sprites/boomerang.png" 4 4 FAST 4
 //                        [3] martillazo 6f [4] golpe 3f [5] cae 4f
 //   foot_spear   136x104 [0] idle [1] walk 8f [2] walk up 8f [3] estocada 5f
 //                        [4] tira la lanza 6f [5] golpe [6] cae 4f
-SPRITE foot_gun "sprites/foot_gun_gen.png" 18 9 FAST 6
+SPRITE foot_gun "sprites/foot_gun_gen.png" 18 13 FAST 6
 // (09/11) Celda 112x104 (era 112x96) y 10 filas: se sumaron salto del escalon, pared y caida boca abajo (tools/foot_weapons_purple_rows.py).
 SPRITE foot_hammer "sprites/foot_hammer_gen.png" 14 13 FAST 6
 // (08/11) MEGA MODE: martillo en la gama del Purple (el de arriba, naranja, es del ARCADE MODE).
@@ -180,7 +181,7 @@ SPRITE foot_gun_fx "sprites/foot_gun_fx.png" 2 4 FAST 3
 // (09/11) El foot soldier del ABANICO (kind 07 del arcade; en la ROM figura como 'axe'): tools/gen_foot_weapons_md.py fan,
 // celda 72x72, pies (36,64), las mismas filas que foot_gun (FAN_ANIM_* = GUN_ANIM_*): [3] tira las ondas
 // (6f), [4] patada alta (5f). Su onda (kind 08): tools/gen_foot_fan_fx.py, 16x32, 4 cuadros (gira), origen (8,24).
-SPRITE foot_fan "sprites/foot_fan_gen.png" 9 9 FAST 6
+SPRITE foot_fan "sprites/foot_fan_gen.png" 12 13 FAST 6
 SPRITE foot_fan_fx "sprites/foot_fan_fx.png" 2 4 FAST 4
 SPRITE foot_spear_fx "sprites/foot_spear_fx.png" 12 5 FAST 0
 

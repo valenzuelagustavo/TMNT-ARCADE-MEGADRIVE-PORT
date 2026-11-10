@@ -29,12 +29,8 @@ SPR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'res', 'spr
 #          centrar), mapa del traje morado (1,2,3) -> indices de esa paleta o None = igual)
 TYPES = {
     'purple': ('foot_soldier_purple_13x13.png', 64, 80, 18, (1, 2, 3), None),
-    'yellow': ('Foot_Soldier_Yellow_boomerang.png', 64, 80, 9, (6, 7, 8), {1: 8, 2: 7, 3: 6}),
     'orange': ('Foot_Soldier_Orange_new.png', 104, 104, 9, (7, 9, 10), {1: 10, 2: 9, 3: 7}),
-    'gun':    ('foot_gun_gen.png', 120, 72, 8, (7, 9, 10), {1: 10, 2: 9, 3: 7}),
-    'white':  ('foot_soldier_white_gen.png', 104, 104, 11, (11, 3), {1: 13, 2: 12, 3: 11}),
-    'knife':  ('foot_soldier_knife_gen.png', 104, 104, 9, (11, 3), {1: 13, 2: 12, 3: 11}),
-    # (09/11) 'hammer' y 'spear' salieron: sus hojas del arcade ya no tienen esta grilla; el salto, la pared y la caida
+    # (09/11) salieron 'hammer', 'spear', 'knife', 'white', 'yellow' y 'gun' (y 'fan'): sus hojas del arcade ya no tienen esta grilla; el salto, la pared y la caida
     # boca abajo se les agregan con tools/foot_weapons_purple_rows.py (copiados del purple).
 }
 SRC_CELL_W = 64
