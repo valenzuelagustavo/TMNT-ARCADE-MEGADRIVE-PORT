@@ -310,6 +310,10 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
     }
 
     case TS_FLASH: {
+        if (!t->sil && sprVramFits(dojo_tsil.maxNumTile)) {     // (10/11) reintenta si no entro
+            t->sil = SPR_addSpriteSafe(&dojo_tsil, -64, -64, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+            if (t->sil) { SPR_setAutoAnimation(t->sil, FALSE); SPR_setDepth(t->sil, SPR_MAX_DEPTH); t->look = 0; }
+        }
         if (t->sil) {
             u8 f = (u8)((t->t / TG_FLASH_STEP) & 1);
             if (t->look != f + 1) { SPR_setFrame(t->sil, f); t->look = (u8)(f + 1); }
@@ -455,6 +459,12 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
 }
 
 bool dojoTigerStart(u8 door) {
+    // (10/11) El tigre solo se activa cuando NO queda ningun foot soldier vivo: con soldiers en
+    // pantalla no hay VRAM para la silueta y el tigre y la puerta cambiaban de cuadro esperando.
+    // (Devolver FALSE hace que el nivel lo reintente cada cuadro; la camara ya esta clavada.)
+    Enemy* en = stageEnemies();
+    for (u16 i = 0; en && i < MAX_ENEMIES; i++)
+        if (en[i].state != ENEMY_STATE_INACTIVE) return FALSE;
     if (door < TG_N && tg[door].st == TS_DORMANT) tg[door].armed = TRUE;
     return TRUE;
 }

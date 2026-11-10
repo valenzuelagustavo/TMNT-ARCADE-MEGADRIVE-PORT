@@ -18,8 +18,10 @@
 //             lane, ataca: levanta la lanza (SHOGUN_WIND, aviso) y baja el
 //             golpe (SHOGUN_SPEAR_DMG barras, derriba). La lanza llega lejos.
 //   CABEZA    pasados SHOGUN_HEAD_T frames de pelea (~15 s) se le SEPARA la
-//             cabeza: sale volando y empieza a LEVITAR en un circulo amplio por
-//             toda la arena. La cabeza NO se puede golpear pero si lastima
+//             cabeza: sale volando y empieza a LEVITAR en un 8 (simbolo de infinito)
+//             por toda la arena. (10/11) Despues de SHOGUN_ORBIT_LOOPS vueltas
+//             completas, si el jefe sigue vivo, VUELVE al cuello y se pega: el cuerpo
+//             se cura SHOGUN_HEAL_PCT % de su vida y a los ~15 s se vuelve a separar. La cabeza NO se puede golpear pero si lastima
 //             (SHOGUN_HEAD_DMG): se esquiva saltando. Solo el cuerpo recibe
 //             dano. Sin cabeza el cuerpo camina mas rapido y ataca mas seguido.
 //   APARECE   (07/11) ya adentro de la arena, quieto, titilando cada vez menos
@@ -100,7 +102,12 @@
 #define SHOGUN_NECK_Z       84    // altura del centro de la cabeza pegada
 #define SHOGUN_HEAD_RISE_Z 110    // tope de la subida (se recorta debajo del HUD)
 #define SHOGUN_ORBIT_Z      62    // altura de vuelo
-#define SHOGUN_ORBIT_STEP    4    // angulo (0..1023) por frame: ~256 frames la vuelta
+#define SHOGUN_ORBIT_STEP    4    // angulo (0..1023) por frame: ~256 frames la vuelta del 8
+#define SHOGUN_ORBIT_LOOPS   4    // (10/11) vueltas completas al 8 antes de volver al cuerpo
+#define SHOGUN_ORBIT_A0    256    // angulo inicial: el cruce del 8 (centro de la arena)
+#define SHOGUN_ORBIT_DZ     18    // el 8 tambien sube/baja: +-18 px de altura (contra la lane)
+#define SHOGUN_RETURN_SPEED  4    // px/f volviendo al cuello (se suma d/10)
+#define SHOGUN_HEAL_PCT     30    // % de la vida maxima que cura al pegarse de nuevo
 #define SHOGUN_ORBIT_MARGIN 26    // el circulo queda a esto de los bordes de la arena
 #define SHOGUN_HEAD_HOME     3    // px/f yendo hacia el circulo
 #define SHOGUN_HEAD_HIT_DX  18
@@ -115,7 +122,7 @@ typedef enum {
     SHOGUN_SPLIT, SHOGUN_DEATH, SHOGUN_GONE
 } ShogunState;
 
-typedef enum { HEAD_NONE, HEAD_RISE, HEAD_ORBIT, HEAD_DROP, HEAD_DONE } ShogunHeadState;
+typedef enum { HEAD_NONE, HEAD_RISE, HEAD_ORBIT, HEAD_RETURN, HEAD_DROP, HEAD_DONE } ShogunHeadState;
 
 typedef struct {
     Sprite*     sprite;

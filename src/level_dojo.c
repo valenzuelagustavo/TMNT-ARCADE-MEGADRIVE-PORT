@@ -129,6 +129,10 @@ static const StageWave dojoWaves[] = {
     { TG_DOOR1_X - TG_TRIG_DX, TG_DOOR1_X - TG_LOCK_DX, 1, { SP_TIGER }, { +1 }, { 1 } },
 };
 
+// (10/11) Entrada: sin intro, pero con introStep != NULL las tortugas arrancan escondidas y entran
+// CAYENDO desde arriba (dropStraight: derecho, como saliendo del hueco del ascensor).
+static bool dojoIntroStep(s16 camX) { (void)camX; return FALSE; }
+
 static bool dojoSpecialSpawn(u8 type, s8 side, s16 x, s16 camX) {
     (void)side; (void)camX;
     if (type == SP_TIGER) return dojoTigerStart((u8)x);
@@ -167,6 +171,8 @@ static const StageLevel levelDojo = {
     .bossDying    = bossDyingDojo,
     .bossRelease  = bossReleaseDojo,
     .nextScene    = SCENE_CUT_TECHNODROME,
+    .introStep    = dojoIntroStep,
+    .dropStraight = TRUE,
     .levelInit    = dojoPropsInit,
     .levelUpdate  = dojoPropsUpdate,
     .levelRelease = dojoPropsRelease,

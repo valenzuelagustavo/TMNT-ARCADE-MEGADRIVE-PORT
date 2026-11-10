@@ -205,6 +205,9 @@ typedef struct {
     // salto desde la izquierda (como en el 2-1) y arranca el nivel.
     void (*introBegin)(u16* target);
     bool (*introStep)(s16 camX);
+    // (10/11) TRUE: la entrada cayendo es DERECHO desde arriba (el Dojo: como saliendo del hueco
+    // del ascensor), sin arrancar a la izquierda ni derivar a la derecha.
+    bool dropStraight;
     void (*levelUpdate)(Player** pls, u8 nPl, s16 camX);
     void (*levelRelease)(void);
     // (12/10) FONDO QUE CORRE SOLO (Scene 6, patinetas): autoScrollQ != 0 =

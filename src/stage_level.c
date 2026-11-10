@@ -1111,12 +1111,12 @@ SceneId stageLevelRun(const StageLevel* L) {
             SYS_doVBlankProcess();
         }
         for (u8 k = 0; k < nPl; k++) {
-            pls[k]->x = (s16)(pls[k]->x - STAGE_DROP_BACK);
+            if (!L->dropStraight) pls[k]->x = (s16)(pls[k]->x - STAGE_DROP_BACK);
             if (pls[k]->sprite) SPR_setVisibility(pls[k]->sprite, VISIBLE);
             playerDropIn(pls[k], (s16)(STAGE_DROP_Z + k * STAGE_DROP_STAGGER));
             updatePlayer(pls[k]);
         }
-        dropTicks = STAGE_DROP_TICKS;
+        dropTicks = L->dropStraight ? 0 : STAGE_DROP_TICKS;
     }
 
     bool running = TRUE;

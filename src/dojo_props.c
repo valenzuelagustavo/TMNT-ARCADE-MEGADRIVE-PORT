@@ -359,8 +359,10 @@ static void canesUpdate(Player** pls, u8 nPl, s16 camX) {
 // arte con x = 375, 457, 704, 786, 2100, 2182; y 31). El cuadro 0 es identico a la puerta pintada, asi
 // que el sprite solo existe mientras se mueve. Al pasar el lider por trigX se abre, salen DOOR_SOLDIERS
 // morados (de a uno, DOOR_GAP frames) y se cierra (los cuadros al reves). En la pelea con el jefe
-// (dojoPropsBoss) se abre UNA SOLA VEZ una puerta visible, salen DOOR_SOLDIERS morados y no se
-// vuelve a abrir en toda la pelea; si el jefe muere, los que quedan explotan (level_dojo.c).
+// (dojoPropsBoss) se abre una puerta visible y salen DOOR_SOLDIERS morados; (10/11) cada 8 s de
+// pelea sale otra oleada de 3 (por la otra puerta visible), pero NUNCA se pisan: la siguiente no
+// sale hasta que los tres anteriores murieron. Si el jefe muere, los que quedan explotan
+// (level_dojo.c).
 // Flip: el pomo del arte esta a la derecha; si el de la puerta pintada esta a la izquierda va 'flip'
 // (las 6 coinciden con el arte sin espejar).
 #define DOOR_N          6
@@ -374,6 +376,7 @@ static void canesUpdate(Player** pls, u8 nPl, s16 camX) {
 #define DOOR_GAP        28
 #define DOOR_HOLD       22              // el ultimo salio -> empieza a cerrar
 #define DOOR_TRIG_DX   150              // abre cuando el lider esta a esto de la puerta
+#define DOOR_BOSS_SECS   8              // (10/11) segundos de pelea entre una oleada y la siguiente
 typedef struct { s16 x; bool flip; } DojoDoor;
 static const DojoDoor doors[DOOR_N] = {
     {  375, FALSE }, {  457, FALSE },
@@ -387,7 +390,8 @@ static u8      dT[DOOR_N];
 static u8      dLeft[DOOR_N];           // soldiers que faltan por salir
 static Sprite* dSpr[DOOR_N];
 static bool    dBoss;                   // pelea con el jefe en curso
-static bool    dBossOpened;             // la puerta del jefe ya se abrio (una sola vez)
+static u16     dBossT;                  // (10/11) cuadros que faltan para la proxima oleada del jefe
+static u8      dBossDoor;               // (10/11) por que puerta se empieza a buscar (va rotando)
 static bool    dBossDead;               // el jefe murio: no sale nadie mas
 
 static void doorRelease(u16 i) {
@@ -401,7 +405,8 @@ static void doorStart(u16 i, u8 soldiers) {
 void dojoPropsBoss(bool on) {
     if (on) {
         dBoss = TRUE;
-        if (!dBossDead) dBossOpened = FALSE;
+        dBossT = 0;                         // la primera sale ya
+        dBossDoor = 0;
     } else {                                // el jefe murio: nadie mas sale por ninguna puerta
         dBoss = FALSE;
         dBossDead = TRUE;
@@ -474,16 +479,27 @@ static void doorsUpdate(s16 camX, s16 lead) {
         }
     }
 
-    // Pelea con el jefe: se abre UNA puerta que se vea entera (la de la pantalla final) y salen 3.
-    // Se reintenta cada frame hasta que haya una visible; despues no se vuelve a abrir.
-    if (dBoss && !dBossOpened && !dBossDead) {
-        for (u16 i = 0; i < DOOR_N; i++) {
-            s16 sx = (s16)(doors[i].x - camX);
-            if (dSt[i] != DS_IDLE && dSt[i] != DS_DONE) continue;
-            if (sx < 0 || sx + DOOR_W > DP_SCREEN_W) continue;
-            doorStart(i, DOOR_SOLDIERS);
-            dBossOpened = TRUE;
-            break;
+    // Pelea con el jefe (10/11): cada DOOR_BOSS_SECS segundos se abre una puerta que se vea entera
+    // y salen 3, pero solo si ya no queda nadie de la oleada anterior (puertas cerradas y ningun
+    // soldier vivo). Pasados los 8 s se espera hasta que mueran, y sale en cuanto mueren.
+    if (dBoss && !dBossDead) {
+        if (dBossT) dBossT--;
+        if (dBossT == 0) {
+            bool busy = FALSE;
+            for (u16 i = 0; i < DOOR_N; i++)
+                if ((dSt[i] != DS_IDLE && dSt[i] != DS_DONE) || dLeft[i]) busy = TRUE;
+            Enemy* en = stageEnemies();
+            for (u16 i = 0; !busy && en && i < MAX_ENEMIES; i++)
+                if (en[i].state != ENEMY_STATE_INACTIVE) busy = TRUE;
+            for (u16 n = 0; !busy && n < DOOR_N; n++) {
+                u16 i = (u16)((dBossDoor + n) % DOOR_N);
+                s16 sx = (s16)(doors[i].x - camX);
+                if (sx < 0 || sx + DOOR_W > DP_SCREEN_W) continue;     // solo las que se ven enteras
+                doorStart(i, DOOR_SOLDIERS);
+                dBossDoor = (u8)((i + 1) % DOOR_N);
+                dBossT = (u16)(DOOR_BOSS_SECS * (IS_PAL_SYSTEM ? 50 : 60));
+                break;
+            }
         }
     }
 }
@@ -532,7 +548,7 @@ void dojoPropsInit(void) {
     for (u16 l = 0; l < CANE_LINES; l++) for (u16 k = 0; k < CANE_PER_LINE; k++) caneSpr[l][k] = NULL;
     canesReset();
     for (u16 i = 0; i < DOOR_N; i++) { dSt[i] = DS_IDLE; dSpr[i] = NULL; }
-    dBoss = FALSE; dBossOpened = FALSE; dBossDead = FALSE;
+    dBoss = FALSE; dBossT = 0; dBossDoor = 0; dBossDead = FALSE;
     palCycleReset();
     dojoTigerInit();
 }

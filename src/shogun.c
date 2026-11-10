@@ -283,13 +283,46 @@ static s16 approach(s16 v, s16 to, s16 base) {
     return sToward(v, to, (s16)(base + d / 10));
 }
 
-static void headOrbitPoint(const Shogun* s, s16* tx, s16* tl) {
+// (10/11) Recorrido en 8 (lemniscata de Gerono, horizontal): x = cos(a), y = sin(2a). Cruza por el
+// centro de la arena y cada lobo llega a un borde. La lane sube/baja +-ry y la altura se mueve al
+// reves (+-SHOGUN_ORBIT_DZ) para que en pantalla el 8 sea mas alto que lo que dan las lanes solas.
+static void headOrbitPoint(const Shogun* s, s16* tx, s16* tl, s16* tz) {
     s16 mid  = (s16)((s->arenaLeft + s->arenaRight) / 2);
     s16 lmid = (s16)((s->laneTop + s->laneBot) / 2);
     s16 rx = (s16)((s->arenaRight - s->arenaLeft) / 2 - SHOGUN_ORBIT_MARGIN);
     s16 ry = (s16)((s->laneBot - s->laneTop) / 2);
+    u16 a2 = (u16)((s->orbitA * 2) & 1023);
+    s32 s2 = sinFix16(a2);
     *tx = (s16)(mid  + (s16)(((s32)cosFix16(s->orbitA) * rx) >> FIX16_FRAC_BITS));
-    *tl = (s16)(lmid + (s16)(((s32)sinFix16(s->orbitA) * ry) >> FIX16_FRAC_BITS));
+    *tl = (s16)(lmid + (s16)((s2 * ry) >> FIX16_FRAC_BITS));
+    *tz = (s16)(SHOGUN_ORBIT_Z - (s16)((s2 * SHOGUN_ORBIT_DZ) >> FIX16_FRAC_BITS));
+}
+
+// La cabeza lastima a la tortuga que toca (una vez cada SHOGUN_HEAD_CD). Saltando se esquiva.
+static void headHurt(Shogun* s, Player** pls, u8 nPl) {
+    for (u8 k = 0; k < nPl; k++) {
+        if (s->headCd[k & 1] || !playerCanBeHit(pls[k])) continue;
+        if (sabs((s16)(getPlayerHurtCX(pls[k]) - s->hx)) >= SHOGUN_HEAD_HIT_DX) continue;
+        if (sabs((s16)(getPlayerY(pls[k]) - s->hl)) >= SHOGUN_HEAD_HIT_DY) continue;
+        s->headCd[k & 1] = SHOGUN_HEAD_CD;
+        XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        playerHitBars(pls[k], s->hx, SHOGUN_HEAD_DMG);
+    }
+}
+
+// La cabeza se pega al cuello: el cuerpo se cura y la cuenta de 15 s arranca de nuevo.
+static void headReattach(Shogun* s) {
+    headFree(s);
+    s->headState = HEAD_DONE;       // nada que actualizar hasta la proxima separacion
+    s->headless = FALSE;
+    s->fightT = 0;
+    s16 max = diffBossHp(SHOGUN_HP);
+    s32 hp = (s32)s->hp + (s32)max * SHOGUN_HEAL_PCT / 100;
+    s->hp = (s16)(hp > max ? max : hp);
+    s->anim = 0xFF;                 // vuelve a poner la animacion con cabeza
+    s->flash = 8;
+    XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    stageShake(6);
 }
 
 static void headUpdate(Shogun* s, Player** pls, u8 nPl, s16 bodyX, s16 bodyY) {
@@ -311,21 +344,33 @@ static void headUpdate(Shogun* s, Player** pls, u8 nPl, s16 bodyX, s16 bodyY) {
     }
     case HEAD_ORBIT: {
         s->orbitA = (u16)((s->orbitA + SHOGUN_ORBIT_STEP) & 1023);
-        s16 tx, tl;
-        headOrbitPoint(s, &tx, &tl);
+        s16 tx, tl, tz;
+        headOrbitPoint(s, &tx, &tl, &tz);
         s->hx = approach(s->hx, tx, SHOGUN_HEAD_HOME);
         s->hl = approach(s->hl, tl, SHOGUN_HEAD_HOME);
-        s->hz = approach(s->hz, SHOGUN_ORBIT_Z, 2);
+        s->hz = approach(s->hz, tz, 3);
         if (s->headT % SHOGUN_HEAD_BLINK == 0)
             SPR_setFrame(s->head, (s16)((s->headT / SHOGUN_HEAD_BLINK) & 1));
-        // Lastima (una vez cada SHOGUN_HEAD_CD por tortuga). Saltando se esquiva.
-        for (u8 k = 0; k < nPl; k++) {
-            if (s->headCd[k & 1] || !playerCanBeHit(pls[k])) continue;
-            if (sabs((s16)(getPlayerHurtCX(pls[k]) - s->hx)) >= SHOGUN_HEAD_HIT_DX) continue;
-            if (sabs((s16)(getPlayerY(pls[k]) - s->hl)) >= SHOGUN_HEAD_HIT_DY) continue;
-            s->headCd[k & 1] = SHOGUN_HEAD_CD;
-            XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-            playerHitBars(pls[k], s->hx, SHOGUN_HEAD_DMG);
+        headHurt(s, pls, nPl);
+        // (10/11) Cuatro vueltas completas al 8: si el jefe sigue vivo, vuelve al cuerpo.
+        if (s->headT >= (u16)(SHOGUN_ORBIT_LOOPS * (1024 / SHOGUN_ORBIT_STEP))) {
+            s->headState = HEAD_RETURN;
+            s->headT = 0;
+        }
+        break;
+    }
+    case HEAD_RETURN: {
+        // Vuelve al cuello (sigue al cuerpo, que camina) y se pega cuando el cuerpo no esta atacando.
+        s->hx = approach(s->hx, bodyX, SHOGUN_RETURN_SPEED);
+        s->hl = approach(s->hl, bodyY, SHOGUN_RETURN_SPEED);
+        s->hz = approach(s->hz, SHOGUN_NECK_Z, 3);
+        if (s->headT % SHOGUN_HEAD_BLINK == 0)
+            SPR_setFrame(s->head, (s16)((s->headT / SHOGUN_HEAD_BLINK) & 1));
+        headHurt(s, pls, nPl);
+        if (sabs((s16)(s->hx - bodyX)) <= 4 && sabs((s16)(s->hl - bodyY)) <= 3 &&
+            sabs((s16)(s->hz - SHOGUN_NECK_Z)) <= 4 && s->state == SHOGUN_CHASE) {
+            headReattach(s);
+            return;
         }
         break;
     }
@@ -370,7 +415,7 @@ static void shogunKill(Shogun* s) {
     s->blinks = 0;
     PAL_setPalette(PAL3, sgPal, DMA);
     sgPlay(s, SHOGUN_ANIM_DEATH, 0);
-    if ((s->headState == HEAD_RISE || s->headState == HEAD_ORBIT) && s->head) {
+    if ((s->headState == HEAD_RISE || s->headState == HEAD_ORBIT || s->headState == HEAD_RETURN) && s->head) {
         s->headState = HEAD_DROP;
         SPR_setAnimAndFrame(s->head, 3, 0);       // tirada
     }
@@ -528,6 +573,7 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
             if (s->headState == HEAD_RISE) {
                 s->headState = HEAD_ORBIT;
                 s->headT = 0;
+                s->orbitA = SHOGUN_ORBIT_A0;      // (10/11) arranca por el cruce del 8
                 SPR_setAnimAndFrame(s->head, 0, 0);
             }
             s->atkCd = SHOGUN_CD_HL;
