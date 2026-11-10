@@ -5846,3 +5846,9 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - Robustez: `traagSpawn` y `roofBuildPal` leen las paletas con `FAR_SAFE` (si vuelven a caer pasados los 3 MB no se rompe).
 - Chequeo: gcc m68k `-fsyntax-only` (con y sin ENABLE_BANK_SWITCH) sin errores propios; rescomp corre bien con el .res nuevo. NO compilado completo ni probado en emulador: al compilar, `check_mapper.py` tiene que terminar en `OK` y NEAR por debajo de 0x300000. Si el humo de la escena C o de la A se ve cortado, mirar `ROOF_BUF_BYTES` y la cola de DMA.
 - Moraleja (para lo que se agregue): lo NEAR crece sin avisar; revisar `NEAR hasta` del check despues de agregar assets NEAR grandes, y no leer por CPU `->palette->data` de recursos FAR sin `FAR_SAFE`.
+
+## 10/11 (4) - Technodrome a 2 jugadores: nivel termina con el companero eligiendo tortuga
+- Sintoma (reporte): el companero se quedo sin vidas y estaba por elegir tortuga en el continue cuando murio Traag y termino el nivel; acto seguido salio el error. NO se pudo reproducir ni leer la pantalla de error: el arreglo ataca el estado anomalo que se veia en el codigo.
+- Causa probable: `traagIsDying` incluye TRAAG_GONE, asi que `continueStepAll` quedaba congelado durante todo el `endWalk`: el companero seguia en CONT_SELECTING (continue ya gastado, retrato creado) y el nivel terminaba encima; ademas al empezar el `endWalk` se le forzaba STATE_IDLE al que estaba caido.
+- Arreglo (`src/level8_1.c`): con `endWalk` el continue vuelve a andar (`dying` incluye `!endWalk`); al caido no se le toca el estado; si vuelve a entrar durante el final (`endOut[]`) camina a la puerta como los demas; el nivel espera (tope ~11 s) mientras alguien este en CONT_SELECTING.
+- NO compilado completo ni probado en emulador. Si vuelve a salir el error, anotar el tipo de excepcion y el PC de la pantalla.

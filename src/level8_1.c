@@ -574,6 +574,7 @@ SceneId showScene81() {
     SceneId jump = PAUSE_NO_JUMP;
     bool endWalk = FALSE;                  // (10/11) Traag muerto: las tortugas entran por la puerta
     u8   endPh[4] = { 0, 0, 0, 0 };        // 0 camina a la boca, 1 camina adentro, 2 ya entro
+    bool endOut[4] = { FALSE, FALSE, FALSE, FALSE };   // (10/11) estaba fuera de juego al terminar
     u16  endT = 0;
     pauseReset();
     idleMissileReset();
@@ -588,9 +589,15 @@ SceneId showScene81() {
             // (10/11) Final: caminan solas a la boca de la puerta, siguen hacia adentro y se esconden.
             endT++;
             for (u8 k = 0; k < nPl; k++) {
-                if (endPh[k] >= 2) continue;
                 Player* p = pls[k];
-                if (isPlayerGameOver(p)) { endPh[k] = 2; continue; }
+                // (10/11) El que estaba fuera y vuelve a entrar con el continue mientras
+                // termina el nivel (el continue sigue andando): camina a la puerta como los demas.
+                if (endPh[k] >= 2 && endOut[k] && !isPlayerGameOver(p)) {
+                    endOut[k] = FALSE; endPh[k] = 0;
+                    p->state = STATE_IDLE; p->jumpZ = 0; p->jumpZq = 0;
+                }
+                if (endPh[k] >= 2) continue;
+                if (isPlayerGameOver(p)) { endPh[k] = 2; endOut[k] = TRUE; continue; }
                 s16 ox = (s16)(-10 * k), oy = (s16)(6 * k);        // la 2da un poco atras
                 if (endPh[k] == 0) {
                     if (playerCutsceneWalkTo(p, (s16)(L8_END_X + ox - FOOT_DX), (s16)(L8_END_Y + oy)))
@@ -756,7 +763,9 @@ SceneId showScene81() {
         }
         for (u8 k = 0; k < nPl; k++) hudPlayerUpdate(&huds[k]);
 
-        bool dying = bossStarted && traagIsDying(&traag);
+        // (10/11) Con Traag ya muerto (endWalk) el continue vuelve a andar: antes quedaba
+        // congelado a mitad de la seleccion de tortuga y el nivel terminaba encima.
+        bool dying = bossStarted && traagIsDying(&traag) && !endWalk;
         if (!dying && continueStepAll(conts, pls, huds, nPl, fps)) { allOut = TRUE; break; }
 
         // --- Hacer entrar a los de la oleada en curso ------------------------
@@ -968,14 +977,18 @@ SceneId showScene81() {
             if (traagIsGone(&traag) && !endWalk) {
                 endWalk = TRUE; endT = 0;
                 for (u8 k = 0; k < nPl; k++) {
+                    if (isPlayerGameOver(pls[k])) continue;   // (10/11) el caido no se toca
                     pls[k]->state = STATE_IDLE;
                     pls[k]->jumpZ = 0; pls[k]->jumpZq = 0;
                 }
             }
             if (endWalk) {
-                bool all = TRUE;
-                for (u8 k = 0; k < nPl; k++) if (endPh[k] < 2) all = FALSE;
-                if (all || endT > L8_END_MAX_T + 60) { win = TRUE; running = FALSE; }
+                bool all = TRUE, anySel = FALSE;
+                for (u8 k = 0; k < nPl; k++) {
+                    if (endPh[k] < 2) all = FALSE;
+                    if (conts[k].state == CONT_SELECTING) anySel = TRUE;   // (10/11) eligiendo tortuga: esperarlo
+                }
+                if ((all && !anySel) || endT > L8_END_MAX_T + 660) { win = TRUE; running = FALSE; }
             }
         }
 
