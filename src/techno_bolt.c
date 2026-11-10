@@ -10,6 +10,7 @@
 #define SCREEN_W      320
 #define TB_SPR_W       16
 #define TB_SPR_H      128    // dos sprites (el de abajo en vflip, empalma justo)
+#define TB_INIT_H      16    // la punta, justo arriba del primero (techno_bolt_init)
 #define TB_JUMP_OK     14    // saltando mas alto que esto se pasa por arriba del rayo
 #define TB_LANE_UP     12    // el rayo tambien llega un poco "arriba" de la lane de arriba
 #define TB_DY_FULL     12    // tolerancia de lane (media altura de la caja del arcade)
@@ -21,6 +22,7 @@ static const u16 reachT[4] = { 24, 58, 154, 188 };
 
 static Sprite* sprA = NULL;
 static Sprite* sprB = NULL;
+static Sprite* sprI = NULL;     // la punta
 static bool    on;
 static u16     t;          // cuadros en el estado actual
 static u16     waitT;
@@ -29,10 +31,11 @@ static u8      hitMask;
 static void freeSprites(void) {
     if (sprA) { SPR_releaseSprite(sprA); sprA = NULL; }
     if (sprB) { SPR_releaseSprite(sprB); sprB = NULL; }
+    if (sprI) { SPR_releaseSprite(sprI); sprI = NULL; }
 }
 
 void tbInit(void) {
-    sprA = sprB = NULL;
+    sprA = sprB = sprI = NULL;
     on = FALSE; t = 0; hitMask = 0;
     waitT = 60;
 }
@@ -60,6 +63,8 @@ void tbUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, s16 laneT, bool run) {
             sprB = SPR_addSpriteSafe(&techno_bolt, 0, -256, TILE_ATTR(PAL3, FALSE, TRUE, FALSE));
             if (sprA) { SPR_setAutoAnimation(sprA, FALSE); SPR_setDepth(sprA, -100); }
             if (sprB) { SPR_setAutoAnimation(sprB, FALSE); SPR_setDepth(sprB, -100); }
+            sprI = SPR_addSpriteSafe(&techno_bolt_init, 0, -256, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+            if (sprI) { SPR_setAutoAnimation(sprI, FALSE); SPR_setDepth(sprI, -100); }
             XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx),
                            SOUND_PCM_CH3, 8, TRUE, FALSE);
         }
@@ -81,6 +86,10 @@ void tbUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, s16 laneT, bool run) {
     if (sprA) {
         SPR_setFrame(sprA, frame);
         SPR_setPosition(sprA, sx, (s16)(TB_TOP_Y - camY));
+    }
+    if (sprI) {                                       // la punta: mismo cuadro que el rayo
+        SPR_setFrame(sprI, frame);
+        SPR_setPosition(sprI, sx, (s16)(TB_TOP_Y - TB_INIT_H - camY));
     }
     if (sprB) {
         SPR_setFrame(sprB, frame);
