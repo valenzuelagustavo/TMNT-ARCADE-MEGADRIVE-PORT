@@ -5704,3 +5704,6 @@ Gustavo sumó a `foot_soldier_white_mega.png` (ahora 15 filas, 1216x1440): fila 
 - `enemy.h`: `WHITE_ANIM_WALL_SLIDE` 13, `WHITE_FACEDOWN_TIME` 48 (6 x 8), `ENEMY_LEDGE_ANIM_WHITE` 11 -> 14 (la 11 es un golpeado, no un salto: el bug que se vio con el martillo y la lanza). `enemy.c`: `enemyFaceDownAnim()` suma al blanco, y se saco su caso viejo de bajada quieta.
 - `stage_level.c` (`ledgeJumpStep`): las filas de salto de 3 cuadros se mapean parado/inicio -> 1o, vuelo -> 2o, aterrizaje -> 3o (el purple, el martillo y la lanza traen 4).
 - rescomp lee las dos hojas sin errores. No probado en emulador.
+
+### 09/11/2026 — Foot soldier blanco: los retoques de la hoja MEGA pasan tambien a la del ARCADE
+Los ~700 px blancos que Gustavo agrego a mano en las filas 0-8, 10 y 11 de `foot_soldier_white_mega.png` se llevaron a `foot_soldier_white_gen.png` (mismo camino inverso del recoloreo: `tools/sync_white_wall_rows.py` ahora sincroniza TODAS las filas, mega -> arcade). Filas tocadas en el arcade: 0, 1, 2, 4, 6, 7, 8 y 11 (19 a 126 px cada una, todos pixeles transparentes o de borde que pasan a blanco). La hoja mega es la que se edita a mano: no correr `gen_foot_mega_recolor.py` ni `gen_foot_white.py`.
