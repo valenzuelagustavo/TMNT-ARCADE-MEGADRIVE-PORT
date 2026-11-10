@@ -5801,3 +5801,8 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - `techno_lasers.h`: `TL_TOP0` 2624 -> 2628 (las 3 barras 4 px mas abajo; la lane de descarga baja con ellas).
 - `traag.c/.h`: contra Traag la patada en salto casi nunca conectaba (en el piso si). Dos causas: la lane se pedia alineada a +-5/+7 igual que en el piso, y el cuerpo (90 px) quedaba corto para la patada vista desde el aire. Ahora, si la tortuga esta pateando en el aire, la lane admite -14/+16 (`TRAAG_AIR_DY_UP/DOWN`) y el cuerpo cuenta como 124 px (`TRAAG_AIR_BODY_H`). En el piso queda igual. Sigue pegando una sola vez por salto (`bossKickSpent`).
 - Chequeo: cambios triviales (constantes y un condicional); NO compilado aca ni probado en emulador. A ajustar de vista si ahora pega de mas.
+
+## 10/11 - Skate: tortugas 3 px mas abajo y la muerta apoyada en la tabla
+- `level6_1.c`: `LVL61_PLAYER_DROP` 3 -> `.skatePlayerDrop` (campo nuevo en `stage_level.h`); `stage_level.c` carga `playerSkateLift = skateLift - skatePlayerDrop` (5 -> 2). La tabla sigue donde estaba (usa `LVL61_SKATE_LIFT`) y los soldiers tambien: solo bajan las tortugas.
+- `player.c/.h`: en patineta, con la tortuga en `STATE_KO` ya en el piso (`jumpZ == 0`, o sea tirada, no volando), `playerDrawZ` resta `PLAYER_SKATE_KO_DROP` (6 px): antes quedaba con el cuerpo flotando arriba de la tabla.
+- Chequeo: NO compilado aca ni probado en emulador. A ajustar de vista: `LVL61_PLAYER_DROP` y `PLAYER_SKATE_KO_DROP`.

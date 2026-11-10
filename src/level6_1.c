@@ -47,6 +47,7 @@
 #define LVL61_WALK_Y_MIN    134
 #define LVL61_WALK_Y_MAX    206
 #define LVL61_SKATE_LIFT      5     // la tortuga parada sobre la tabla (13/10: 10 flotaba)
+#define LVL61_PLAYER_DROP     3     // (10/11) las tortugas (no los soldiers) 3 px mas abajo: mejor centradas en la tabla
 #define LVL61_SCROLL_Q    1280      // 5 px/f de AVANCE (oleadas y final; el arcade va a 6)
 // (09/11) La ruta que se repite son sus primeras 797 columnas; despues vienen las 85 de la CURVA del
 // final, sacada de la capa A del arcade (tools/gen_skate_curve.py). Se empalma con sbgCurveArm cuando la
@@ -1153,6 +1154,7 @@ static const StageLevel level61 = {
     .autoScrollQ  = LVL61_SCROLL_Q,
     .autoScrollVisQ = LVL61_SCROLL_VIS_Q,
     .skateLift    = LVL61_SKATE_LIFT,
+    .skatePlayerDrop = LVL61_PLAYER_DROP,
     .levelInit    = lvl61Init,
     .levelUpdate  = lvl61Update,
     .levelRelease = lvl61Release,

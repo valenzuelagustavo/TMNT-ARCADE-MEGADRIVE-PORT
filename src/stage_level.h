@@ -229,6 +229,7 @@ typedef struct {
     bool          noClearMusic;   // (09/11) al ganar no suena el tema de nivel completo ni se espera
     void          (*levelDismiss)(void);
     s16           skateLift;
+    s16           skatePlayerDrop;   // (10/11) px que BAJAN las tortugas respecto de skateLift (los soldiers no)
     // (12/10) Actores de oleada (ver STAGE_SPECIAL). Pueden ser NULL.
     bool (*specialSpawn)(u8 type, s8 side, s16 x, s16 camX);
     u16  (*specialAlive)(void);

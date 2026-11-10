@@ -989,7 +989,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     stageProg = 0; stageProgAcc = 0; stageScroll = 0; stageVisAcc = 0;
     farAccX = 0; farRem = 0; farLast = 0;      // (09/11) ver applyScroll
     sbgSetWrap(L->autoScrollQ != 0);
-    playerSkateLift = L->skateLift;
+    playerSkateLift = (s16)(L->skateLift - L->skatePlayerDrop);   // (10/11)
     enemySkateMode  = (bool)(L->skateLift != 0);
     sbgSetRegions(L->bgRegions, L->nBgRegions);   // (01/10) NULL/0 casi siempre
     if (L->bgRaw)

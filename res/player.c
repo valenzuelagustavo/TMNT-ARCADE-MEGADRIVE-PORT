@@ -446,6 +446,9 @@ s16 playerSkateLift = 0;
 
 s16 playerDrawZ(const Player* p) {
     s16 z = (s16)(p->jumpZ + playerSkateLift);
+    // (10/11) Patineta: muerta y tirada en el piso (ya no vuela) la tortuga se apoya en la
+    // tabla, no flota PLAYER_SKATE_KO_DROP px arriba de ella.
+    if (playerSkateLift && p->state == STATE_KO && p->jumpZ == 0) z -= PLAYER_SKATE_KO_DROP;
     // (09/10) Cada pose del salto a la altura que tiene en el arcade.
     if (p->state == STATE_JUMPING && p->sprite && p->sprite->animInd == ANIM_JUMP && !p->isSlash &&
         p->charIndex < PDX_CHARS && p->sprite->frameInd >= 0 && p->sprite->frameInd < PDX_FRAMES)

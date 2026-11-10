@@ -871,6 +871,7 @@ bool isPlayerJumping(const Player* p);
 s16  getPlayerJumpZ(const Player* p);
 // (12/10) Patineta (Scene 6): != 0 la tortuga se dibuja asi de mas arriba
 // (parada en la tabla) y al moverse no camina. La pone y la saca el nivel.
+#define PLAYER_SKATE_KO_DROP  6   // (10/11) px que baja la tortuga muerta en patineta (tirada sobre la tabla)
 extern s16 playerSkateLift;
 
 // Dejarse caer hasta una lane mas adelante (newFeetY > y). Mueve la
