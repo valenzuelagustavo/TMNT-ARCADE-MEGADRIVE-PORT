@@ -5835,3 +5835,6 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - A queda en 1100 (< 1168). C: 482 de fondos + frente 2 x 248 + atras 120 = 1098 (< 1152), y el 2do bloque de atras va en el hueco 0xD000-0xDFFF (`ROOF_VRAM_GAP`, 128 tiles que SGDK no usa porque ahi estaba la ventana; se mueve a 0xE000 al entrar y vuelve a 0xD000 al salir).
 - `roofLayerLoad` ahora solo sube el fondo; `roofLayerBlocks(L, idx0, idx1)` ubica los bloques de cuadros.
 - Chequeo: gcc m68k -fsyntax-only sin errores propios; tiles reales de rescomp (594/306/401/65). NO probado en emulador.
+
+## 10/11 - Version 0.5.0
+- `scenes.c`: `GAME_VERSION` 0.4.8 -> 0.5.0 (se ve en el menu de titulo, junto a la fecha de compilacion).
