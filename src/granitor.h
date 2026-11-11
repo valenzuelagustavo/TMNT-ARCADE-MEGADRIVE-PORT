@@ -83,12 +83,11 @@
 #define GRAN_FAR_DX         87     // lanzallamas mas lejos que esto
 
 // Culatazo
-#define GRAN_PUNCH_T        21
-#define GRAN_PUNCH_HIT_T     4     // frames que pega desde el impacto
-#define GRAN_PUNCH_HIT_DX   64
-#define GRAN_PUNCH_HIT_W    40
+// (11/11) Las cajas y tiempos salen de la ROM (rock_soldier_site_animations 014DA0, anims 5/9/10):
+// ver granBlow* en granitor.c. Ya no hay GRAN_PUNCH_T / _HIT_DX / _HIT_W.
 #define GRAN_HIT_DY_UP      12     // (18/10) lane de la tortuga respecto de la suya (antes 5/7)
 #define GRAN_HIT_DY_DOWN    12
+#define GRAN_BLOW_DY        11     // (11/11) lane del culatazo: profundidad 7 + 4 de la tortuga (ROM)
 #define GRAN_PUNCH_DMG       1
 
 // Lanzallamas
@@ -97,9 +96,12 @@
 #define GRAN_FLAME_DX       78     // (18/10) la llama nace en la punta del arma (x +71 de la celda)
 #define GRAN_FLAME_Q      1067     // 4,17 px/f
 #define GRAN_FLAME_LIFE     23
-#define GRAN_FLAME_HALF_W   12
-#define GRAN_FLAME_DY_UP     3     // lane de la tortuga respecto de la llama
-#define GRAN_FLAME_DY_DOWN   5
+// (11/11) Llama = el "gun blast" del arcade (kind 34, animacion 014FC2): ataque de profundidad 8
+// (+4 de la tortuga = 12 de lane), ancho 1..16 que crece y vuelve (+12 de la tortuga), a una altura
+// de 48..80 px: a una tortuga parada (cuerpo 0..50) solo le llega entre las edades 7 y 18.
+#define GRAN_FLAME_DY       12
+#define GRAN_FLAME_AGE_MIN   7
+#define GRAN_FLAME_AGE_MAX  18
 #define GRAN_FLAME_DMG       1
 #define MAX_GRANITOR_FLAMES  5
 
@@ -110,6 +112,7 @@
 #define GRAN_QUAKE_DMG       1
 
 #define GRAN_HURT_TICKS     12
+#define GRAN_FIRE_RECOVER   16     // (11/11) arma abajo tras la rafaga (anim 4 del arcade: 16 f)
 // (18/10) Anti-trabado y cercania (ver arriba).
 #define GRAN_STREAK_MAX      2    // (07/11: 3 -> 2, feedback)
 #define GRAN_STREAK_RESET   50     // frames sin recibir golpes que cortan la racha
@@ -167,6 +170,9 @@ typedef struct {
     u8            walkOn;       // "sigue caminando" (no vuelve a elegir tortuga)
     u8            blows;
     u16           fireT;        // frames de rafaga que quedan
+    u8            fireRec;      // (11/11) frames de pausa tras la rafaga
+    u8            blowKind;     // (11/11) culatazo A/B/C del arcade (0..2)
+    u8            punchHit;     // (11/11) tortugas ya golpeadas por este culatazo
 } Granitor;
 
 void granitorInit(Granitor* g);

@@ -127,7 +127,7 @@ def boom():
     src = Image.open(os.path.join(R, "sprites", "krang_boom_gen.png"))
     gp = Image.open(os.path.join(R, "sprites", "granitor_boss.png")).getpalette()
     remap = np.zeros(256, np.uint8)
-    for s, d in ((6, 3), (7, 11), (8, 15), (12, 4)):   # blanco, amarillo, naranja, rojo
+    for s, d in ((6, 9), (7, 4), (8, 2), (12, 1)):   # blanco, amarillo, naranja, rojo (paleta nueva de Granitor, 11/11)
         remap[s] = d
     a = np.array(src)
     assert set(np.unique(a)) <= {0, 6, 7, 8, 12}

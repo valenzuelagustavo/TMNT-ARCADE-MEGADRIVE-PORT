@@ -88,6 +88,11 @@ static void flameFire(s16 x, s16 lane, s8 dir) {
     }
 }
 
+// (11/11) Semiancho del ataque de la llama por edad (animacion 014FC2: 2,2,3,4,4,4,3 cuadros).
+static s16 flameW(u8 age) {
+    return age < 2 ? 1 : age < 4 ? 5 : age < 7 ? 9 : age < 11 ? 14 : age < 15 ? 16 : age < 19 ? 14 : 12;
+}
+
 void granitorFlameUpdate(Player** pls, u8 nPl, s16 camX) {
     for (u16 i = 0; i < MAX_GRANITOR_FLAMES; i++) {
         if (!flames[i].active) continue;
@@ -102,10 +107,14 @@ void granitorFlameUpdate(Player** pls, u8 nPl, s16 camX) {
         for (u8 k = 0; k < nPl; k++) {
             u8 bit = (u8)(1 << k);
             if ((flames[i].hitMask & bit) || !playerCanBeHit(pls[k])) continue;
+            // (11/11) Caja del arcade: ancho que crece 1..16 (+ el de la tortuga), 12 de lane, y
+            // a una tortuga parada solo le llega con la llama grande (edades 7..18).
+            u8 age = (u8)(flames[i].t - 1);
+            if (age < GRAN_FLAME_AGE_MIN || age > GRAN_FLAME_AGE_MAX) continue;
             s16 px = getPlayerHurtCX(pls[k]);
-            if (gabs((s16)(px - flames[i].x)) >= GRAN_FLAME_HALF_W) continue;
+            if (gabs((s16)(px - flames[i].x)) > (s16)(flameW(age) + PLAYER_BODY_HALF_W)) continue;
             s16 dy = (s16)(getPlayerY(pls[k]) - flames[i].lane);
-            if (dy < -GRAN_FLAME_DY_UP || dy > GRAN_FLAME_DY_DOWN) continue;
+            if (gabs(dy) > GRAN_FLAME_DY) continue;
             flames[i].hitMask |= bit;
             granShotHit = TRUE;                // (09/11) la rafaga termina antes (ver GRAN_FIRE)
             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
@@ -306,6 +315,7 @@ void granitorSpawn(Granitor* g, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 
     g->streakT = 0;
     g->closeCd = 0;
     g->blows = 0; g->vx = g->vy = 0; g->moveT = 0; g->walkOn = 0; g->fireT = 0;   // (09/11)
+    g->fireRec = 0; g->blowKind = 0; g->punchHit = 0;                              // (11/11)
     g->dir = -1;
     g->anim = 0xFF;
     g->flash = 0;
@@ -378,9 +388,34 @@ static void granKill(Granitor* g) {
     gBoomsChain((s16)(g->xq >> 2), (s16)(g->yq >> 2));   // (18/10)
 }
 
-// (18/10) Culatazo hacia 'dir' (contraataque o tortuga pegada).
-static void granStartPunch(Granitor* g, s8 dir) {
+// (11/11) Culatazo del arcade: 3 versiones (anims 5/9/10) segun tortugas en juego y golpes dados
+// (rock_soldier_site_moves 011D1A: 0 = A rapido, 1 = B, 2 = C lento). Cada una: preparacion, brazo
+// arriba (caja alta, no toca a una tortuga parada), golpe de frente y remate que pega alrededor,
+// y 24 frames quieto con el arma abajo.
+static const u8 granBlowKind[5][4] = { { 0, 0, 0, 0 }, { 0, 1, 1, 2 }, { 0, 0, 1, 2 }, { 0, 0, 1, 2 }, { 0, 0, 0, 2 } };
+static const u8 granBlowWind[3] = { 2, 5, 6 };
+static const u8 granBlowP1[3]   = { 2, 4, 3 };
+static const u8 granBlowP2[3]   = { 4, 5, 5 };
+static const u8 granBlowP3[3]   = { 6, 8, 9 };
+#define GRAN_BLOW_HOLD     24
+#define GRAN_BLOW_FRONT_X  42      // centro de la caja del golpe de frente (adelante)
+#define GRAN_BLOW_FRONT_W  (21 + PLAYER_BODY_HALF_W)
+#define GRAN_BLOW_AROUND_X (-5)    // centro del remate (apenas ATRAS del centro)
+#define GRAN_BLOW_AROUND_W (24 + PLAYER_BODY_HALF_W)
+
+static u8 granTurtlesIn(Player** pls, u8 nPl) {
+    u8 n = 0;
+    for (u8 k = 0; k < nPl; k++) if (!isPlayerGameOver(pls[k])) n++;
+    if (n < 1) n = 1;
+    if (n > 4) n = 4;
+    return n;
+}
+
+// (18/10) Culatazo hacia 'dir' (contraataque o tortuga pegada). (11/11) 'kind' = A/B/C.
+static void granStartPunch(Granitor* g, s8 dir, u8 kind) {
     g->dir = dir;
+    g->blowKind = kind;
+    g->punchHit = 0;
     granEnter(g, GRAN_PUNCH);
     granManual(g, GRAN_ANIM_PUNCH, 0);
 }
@@ -409,13 +444,15 @@ bool granitorPlayerHits(Granitor* g, Player** pls, u8 nPl, s8* killer) {
             if (killer) *killer = (s8)k;
             return TRUE;
         }
+        g->blows = 0;      // (11/11) arcade (rock_soldier_struck): un golpe recibido reinicia la cuenta
         // (18/10) Anti-trabado: pasada la racha, este golpe lo absorbe y
         // contraataca con el culatazo hacia el que le pego.
         g->streakT = GRAN_STREAK_RESET;
         if (++g->streak > GRAN_STREAK_MAX) {
             g->streak = 0;
             g->flash = 0;
-            granStartPunch(g, (getPlayerHurtCX(pls[k]) >= gx) ? 1 : -1);
+            granStartPunch(g, (getPlayerHurtCX(pls[k]) >= gx) ? 1 : -1,
+                           granBlowKind[granTurtlesIn(pls, nPl)][g->blows]);
             XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 12, TRUE, FALSE);
             return FALSE;
         }
@@ -536,10 +573,11 @@ static void granMoveDone(Granitor* g, Player** pls, u8 nPl, u8 last, s16 dX, s16
         if (isPlayerGameOver(pls[k]) || !playerCanBeHit(pls[k])) continue;
         s16 fx = (s16)((getPlayerHurtCX(pls[k]) - x) * g->dir);
         s16 fy = (s16)(getPlayerY(pls[k]) - y);
-        if (fx < 0 || fx > GRAN_AHEAD_DX || gabs(fy) > GRAN_AHEAD_DY) continue;
+        if (fx < 0 || fx >= GRAN_AHEAD_DX || gabs(fy) >= GRAN_AHEAD_DY) continue;   // (11/11) estricto (ROM: < 0x8C, < 0x0B)
         granEnter(g, GRAN_FIRE);
         granManual(g, GRAN_ANIM_FIRE, 0);
         g->fireT = granBursts[random() & 3];
+        g->fireRec = 0;
         granShotHit = FALSE;
         return;
     }
@@ -550,22 +588,21 @@ static void granMoveDone(Granitor* g, Player** pls, u8 nPl, u8 last, s16 dX, s16
 static bool granTryBlow(Granitor* g, Player** pls, u8 nPl) {
     if (g->closeCd) return FALSE;
     s16 x = (s16)(g->xq >> 2), y = (s16)(g->yq >> 2);
-    u8 tip = 0;
-    for (u8 k = 0; k < nPl; k++) if (!isPlayerGameOver(pls[k])) tip++;
-    if (tip < 1) tip = 1;
-    if (tip > 4) tip = 4;
+    u8 tip = granTurtlesIn(pls, nPl);
     for (u8 k = 0; k < nPl; k++) {
         if (isPlayerGameOver(pls[k]) || !playerCanBeHit(pls[k])) continue;
         s16 dx = (s16)(getPlayerHurtCX(pls[k]) - x);
         s16 dy = (s16)(getPlayerY(pls[k]) - y);
-        if (gabs(dx) > GRAN_CLOSE_DX || gabs(dy) > GRAN_CLOSE_DY) continue;
+        // (11/11) Estricto como la ROM (dx < 0x3C, dy < 0x0C).
+        if (gabs(dx) >= GRAN_CLOSE_DX || gabs(dy) >= GRAN_CLOSE_DY) continue;
         u8 behind = (((dx >= 0) ? 1 : -1) != g->dir) ? 1 : 0;
         u8 idx = (u8)(tip * 4 + g->blows * 2 + behind);
         if (idx >= sizeof(granReach)) idx = sizeof(granReach) - 1;
         if ((u8)(random() & 63) >= granReach[idx]) return FALSE;
+        u8 kind = granBlowKind[tip][g->blows];     // (11/11) antes de contar este golpe, como la ROM
         if (++g->blows >= 4) g->blows = 3;
         g->closeCd = GRAN_CLOSE_CD;
-        granStartPunch(g, (dx >= 0) ? 1 : -1);
+        granStartPunch(g, (dx >= 0) ? 1 : -1, kind);
         return TRUE;
     }
     return FALSE;
@@ -643,30 +680,46 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
 
     case GRAN_FIRE:
         // Rafaga: un tiro (llama) cada 4 frames; pasados los 32 corta si alguno pego.
+        // (11/11) Terminada la rafaga el arcade deja el arma abajo 16 frames (anim 4) antes de
+        // la proxima jugada: una ventana para acercarse.
+        if (g->fireRec) {
+            if (--g->fireRec == 0) granNextMove(g, 5, dX, dY);
+            break;
+        }
         if ((g->timer % GRAN_FIRE_EVERY) == 1)
             flameFire((s16)(x + g->dir * GRAN_FLAME_DX), y, g->dir);
         if (g->timer >= g->fireT || (g->timer >= GRAN_FIRE_MIN && granShotHit))
-            granNextMove(g, 5, dX, dY);
+            g->fireRec = GRAN_FIRE_RECOVER;
         break;
 
     case GRAN_PUNCH: {
-        // 21 frames: 0-1-2 de preparacion y el 3 (impacto) hasta el final;
-        // pega solo en el primer tramo del impacto.
-        u8 f = (g->timer < 5) ? 0 : (g->timer < 10) ? 1 : (g->timer < 14) ? 2 : 3;
+        // (11/11) Tiempos y cajas de la ROM (ver granBlow*): preparacion, brazo arriba, golpe de
+        // frente (9..75 px adelante), remate (de 41 detras a 31 adelante) y 24 frames quieto.
+        // El primer tramo que alcanza a una tortuga parada la golpea; una vez por culatazo.
+        u8 kd = g->blowKind;
+        u8 e1 = granBlowWind[kd];
+        u8 e2 = (u8)(e1 + granBlowP1[kd]);
+        u8 e3 = (u8)(e2 + granBlowP2[kd]);
+        u8 e4 = (u8)(e3 + granBlowP3[kd]);
+        u8 f = (g->timer <= e1) ? 0 : (g->timer <= e2) ? 1 : (g->timer <= e3) ? 2 : 3;
         SPR_setFrame(g->sprite, f);
-        if (g->timer >= 14 && g->timer < 14 + GRAN_PUNCH_HIT_T) {
-            s16 hx = (s16)(x + g->dir * GRAN_PUNCH_HIT_DX);
+        if (g->timer > e2 && g->timer <= e4) {
+            bool front = (g->timer <= e3);
+            s16 hx = (s16)(x + g->dir * (front ? GRAN_BLOW_FRONT_X : GRAN_BLOW_AROUND_X));
+            s16 hw = front ? GRAN_BLOW_FRONT_W : GRAN_BLOW_AROUND_W;
             for (u8 k = 0; k < nPl; k++) {
+                if ((g->punchHit >> k) & 1) continue;
                 if (!playerCanBeHit(pls[k])) continue;
                 s16 kx = getPlayerHurtCX(pls[k]);
-                if (gabs((s16)(kx - hx)) >= GRAN_PUNCH_HIT_W) continue;
+                if (gabs((s16)(kx - hx)) > hw) continue;
                 s16 ky = (s16)(getPlayerY(pls[k]) - y);
-                if (ky < -GRAN_HIT_DY_UP || ky > GRAN_HIT_DY_DOWN) continue;
+                if (gabs(ky) > GRAN_BLOW_DY) continue;
+                g->punchHit |= (u8)(1 << k);
                 XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
                 playerHitBarsKnockdown(pls[k], x, GRAN_PUNCH_DMG);
             }
         }
-        if (g->timer >= GRAN_PUNCH_T) granNextMove(g, 5, dX, dY);
+        if (g->timer >= e4 + GRAN_BLOW_HOLD) granNextMove(g, 5, dX, dY);
         break;
     }
 
@@ -693,7 +746,7 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
 
     case GRAN_HURT:
         if (g->timer >= GRAN_HURT_TICKS) {
-            if (!granTryBlow(g, pls, nPl)) granNextMove(g, 5, dX, dY);
+            if (!granTryBlow(g, pls, nPl)) granNextMove(g, 6, dX, dY);   // (11/11) fila 6 (recuperarse), como la ROM
         }
         break;
 
