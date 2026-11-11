@@ -158,6 +158,19 @@ static void elevSfxPlay(void) {
 #define FOOT_DX  (PLAYER_SPRITE_W / 2)
 #define L8_MAX_ALIVE_1P       3
 #define L8_MAX_ALIVE_2P       2
+
+// (11/11) ESPACIAR LAS ENTRADAS (ver STAGE_SPAWN_GAP en stage_level.c): un soldier por vez y con
+// la cola de DMA del cuadro baja; si nunca baja, pasados SPAWN_FORCE cuadros entra igual.
+#define SPAWN_GAP        20
+#define SPAWN_DMA_MAX  3000
+#define SPAWN_FORCE      30
+static u8 spawnCd, spawnDmaWait;
+static bool spawnGate(void) {
+    if (spawnCd) return FALSE;
+    if (DMA_getQueueTransferSize() > SPAWN_DMA_MAX && spawnDmaWait < SPAWN_FORCE) { spawnDmaWait++; return FALSE; }
+    return TRUE;
+}
+static void spawnDone(void) { spawnCd = SPAWN_GAP; spawnDmaWait = 0; }
 #define L8_START_X           40
 #define L8_CLEAR_SECS         5
 #define VOL_MUSIC            90
@@ -523,6 +536,7 @@ SceneId showScene81() {
         enemies[i].sprite = NULL;
     }
     u16 maxAlive = dosJugadores ? L8_MAX_ALIVE_2P : L8_MAX_ALIVE_1P;
+    spawnCd = 0; spawnDmaWait = 0;                    // (11/11)
     static u16 offTime[MAX_ENEMIES];
     for (u16 i = 0; i < MAX_ENEMIES; i++) offTime[i] = 0;
 
@@ -770,6 +784,7 @@ SceneId showScene81() {
 
         // --- Hacer entrar a los de la oleada en curso ------------------------
         if (doorCd) doorCd--;
+        if (spawnCd) spawnCd--;                      // (11/11)
         if (wave && phase != PH_RIDE) {
             s16 lt = (phase == PH_TOP) ? L8_TOP_LANE_T : L8_BOT_LANE_T;
             s16 lb = (phase == PH_TOP) ? L8_TOP_LANE_B : L8_BOT_LANE_B;
@@ -788,6 +803,7 @@ SceneId showScene81() {
                     break;
                 }
                 spawnWait = 0;
+                if (!spawnGate()) break;            // (11/11) de a uno
                 // (18/10) Abajo todos entran por la DERECHA: el jugador tiene
                 // que avanzar.
                 s8 sd = (phase == PH_BOTTOM) ? 1 : wave->side[we];
@@ -798,6 +814,7 @@ SceneId showScene81() {
                 } else {
                     spawnWaveEnemy(&enemies[i], sd, wave->type[we], cameraX, lt, lb);
                 }
+                spawnDone();
                 waveSpawned++;
                 alive++;
             }

@@ -123,6 +123,28 @@ Enemy* stageEnemies(void) { return stageEnemyList; }
 u8 stageScriptMask = 0;           // (23/10) ver stage_level.h
 static u16 stageMaxAliveV = 3;      // (12/10) el tope de vivos en curso
 
+// (11/11) ESPACIAR LAS ENTRADAS. Cada soldier que entra sube de golpe los tiles de su primer cuadro
+// (hasta ~2-3 KB con las hojas del arcade) y, si entran varios juntos, todos animan en fase y
+// siguen subiendo cuadros a la vez. En consola real el VBlank de NTSC es corto (~7 KB) y la cola de
+// DMA que se pasa de ahi termina en pantalla: tiles rotos, paletas con puntitos, ralentizaciones.
+// (En el emulador el DMA no cuesta tiempo, por eso no se veia.) Ahora entra UNO cada
+// STAGE_SPAWN_GAP cuadros y solo con la cola de DMA del cuadro baja (STAGE_SPAWN_DMA_MAX bytes);
+// si el cuadro nunca baja, pasados STAGE_SPAWN_FORCE cuadros entra igual (no se traba el nivel).
+#define STAGE_SPAWN_GAP       20
+#define STAGE_SPAWN_DMA_MAX   3000
+#define STAGE_SPAWN_FORCE     30
+static u8 stageSpawnCd;
+static u8 stageSpawnWait;
+static bool spawnGate(void) {
+    if (stageSpawnCd) return FALSE;
+    if (DMA_getQueueTransferSize() > STAGE_SPAWN_DMA_MAX && stageSpawnWait < STAGE_SPAWN_FORCE) {
+        stageSpawnWait++;
+        return FALSE;
+    }
+    return TRUE;
+}
+static void spawnDone(void) { stageSpawnCd = STAGE_SPAWN_GAP; stageSpawnWait = 0; }
+
 // (21/10) Tope de vivos del nivel en curso (ver maxAlive1P/2P en stage_level.h).
 static u16 aliveCap(bool dos) {
     u16 v = dos ? (cur->maxAlive2P ? cur->maxAlive2P : STAGE_MAX_ALIVE_2P)
@@ -830,6 +852,7 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
     // STAGE_IN_PLACE reemplaza a un actor que ya estaba peleando (el del
     // misil): no espera lugar en el tope de vivos.
     if (side != STAGE_IN_PLACE && stageAliveEnemies() >= stageMaxAliveV) return FALSE;
+    if (side != STAGE_IN_PLACE && !spawnGate()) return FALSE;     // (11/11) espaciadas
     u16 i;
     for (i = 0; i < MAX_ENEMIES; i++)
         if (stageEnemyList[i].state == ENEMY_STATE_INACTIVE) break;
@@ -854,6 +877,7 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
         SPR_setHFlip(e->sprite, (e->dir < 0));
         SPR_setDepth(e->sprite, -(e->y));
     }
+    if (side != STAGE_IN_PLACE) spawnDone();
     return TRUE;
 }
 
@@ -867,6 +891,7 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
 bool stageSpawnManhole(s16 holeX, s16 holeY, s8 dir) {
     if (!cur || !stageEnemyList) return FALSE;
     if (stageAliveEnemies() >= stageMaxAliveV) return FALSE;
+    if (!spawnGate()) return FALSE;                               // (11/11)
     u16 i;
     for (i = 0; i < MAX_ENEMIES; i++)
         if (stageEnemyList[i].state == ENEMY_STATE_INACTIVE) break;
@@ -878,6 +903,7 @@ bool stageSpawnManhole(s16 holeX, s16 holeY, s8 dir) {
                           (s16)(holeY + STAGE_MANHOLE_DY + ENEMY_MANHOLE_HOP_DROP), dir, PAL2);
     if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
     setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    spawnDone();
     return TRUE;
 }
 
@@ -890,6 +916,7 @@ void stageResumeMusic(void) { if (cur && cur->music) playMusicVol(cur->music, cu
 Enemy* stageClaimEnemy(u8 type) {
     if (!cur || !stageEnemyList) return NULL;
     if (stageAliveEnemies() >= stageMaxAliveV) return NULL;
+    if (!spawnGate()) return NULL;                                // (11/11)
     u16 i;
     for (i = 0; i < MAX_ENEMIES; i++)
         if (stageEnemyList[i].state == ENEMY_STATE_INACTIVE) break;
@@ -902,6 +929,7 @@ Enemy* stageClaimEnemy(u8 type) {
 bool stageClaimDone(Enemy* e) {
     if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
     setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    spawnDone();                                                  // (11/11)
     return TRUE;
 }
 
@@ -909,6 +937,7 @@ bool stageClaimDone(Enemy* e) {
 bool stageSpawnHole(s16 holeX, s16 holeY, s8 dir) {
     if (!cur || !stageEnemyList) return FALSE;
     if (stageAliveEnemies() >= stageMaxAliveV) return FALSE;
+    if (!spawnGate()) return FALSE;                               // (11/11)
     u16 i;
     for (i = 0; i < MAX_ENEMIES; i++)
         if (stageEnemyList[i].state == ENEMY_STATE_INACTIVE) break;
@@ -923,6 +952,7 @@ bool stageSpawnHole(s16 holeX, s16 holeY, s8 dir) {
     }
     if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
     setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    spawnDone();
     return TRUE;
 }
 
@@ -1055,6 +1085,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     stageMaxAliveV = maxAlive;
 
     stageScriptMask = 0;               // (23/10)
+    stageSpawnCd = 0; stageSpawnWait = 0;   // (11/11)
     if (L->bossInit) L->bossInit();
     if (L->levelInit) L->levelInit();
     bool bossStarted = FALSE;
@@ -1216,6 +1247,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         if (!dying && continueStepAll(conts, pls, huds, nPl, fps)) { allOut = TRUE; break; }
 
         // --- Oleadas --------------------------------------------------------
+        if (stageSpawnCd) stageSpawnCd--;     // (11/11)
         u16 alive = 0;
         for (u16 i = 0; i < MAX_ENEMIES; i++)
             if (enemies[i].state != ENEMY_STATE_INACTIVE) alive++;
@@ -1273,6 +1305,7 @@ SceneId stageLevelRun(const StageLevel* L) {
                 // (la hoja mas chica); si tampoco entra, a los 2,5 s se lo
                 // saltea. La oleada nunca se traba.
                 u8 ty = w->type[we];
+                if (ty < STAGE_SPECIAL && !spawnGate()) break;      // (11/11) de a uno
                 if (ty >= STAGE_SPECIAL) {
                     // (12/10) Actor del nivel: no ocupa lugar de soldier.
                     if (L->specialSpawn &&
@@ -1317,6 +1350,7 @@ SceneId stageLevelRun(const StageLevel* L) {
                 }
                 waveSpawned++;
                 alive++;
+                spawnDone();                                        // (11/11)
             }
             // (22/10) 'alive' se conto al principio del cuadro: un actor que
             // arranco recien (el tractor del 3-1) todavia no estaba y la camara

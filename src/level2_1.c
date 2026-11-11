@@ -298,6 +298,19 @@ extern u8 cantidadJugadores;
 #define LVL21_MAX_ALIVE_1P     3
 #define LVL21_MAX_ALIVE_2P     2
 
+// (11/11) ESPACIAR LAS ENTRADAS (ver STAGE_SPAWN_GAP en stage_level.c): un soldier por vez y con
+// la cola de DMA del cuadro baja; si nunca baja, pasados SPAWN_FORCE cuadros entra igual.
+#define SPAWN_GAP        20
+#define SPAWN_DMA_MAX  3000
+#define SPAWN_FORCE      30
+static u8 spawnCd, spawnDmaWait;
+static bool spawnGate(void) {
+    if (spawnCd) return FALSE;
+    if (DMA_getQueueTransferSize() > SPAWN_DMA_MAX && spawnDmaWait < SPAWN_FORCE) { spawnDmaWait++; return FALSE; }
+    return TRUE;
+}
+static void spawnDone(void) { spawnCd = SPAWN_GAP; spawnDmaWait = 0; }
+
 // Fin del nivel: X de PIES a partir del cual, con la camara en su tope, se
 // da por terminado el nivel (el auto quemado del final).
 // (17/09) Con la camara en 2240 el borde derecho de la pantalla deja los pies
@@ -1622,6 +1635,7 @@ SceneId showScene21() {
         eClimb[i]  = 0;
     }
     u16 maxAlive = dosJugadores ? LVL21_MAX_ALIVE_2P : LVL21_MAX_ALIVE_1P;
+    spawnCd = 0; spawnDmaWait = 0;                    // (11/11)
 
     // Guion: bocas de tormenta + el tirador de dinamita. tntInit/lidInit dejan
     // los dos proyectiles en OFF (son estado de modulo, no del stack: si una
@@ -1868,6 +1882,7 @@ SceneId showScene21() {
         // CONGELADO: ni bocas de tormenta ni dinamita. No es solo estetico --
         // el jefe se lleva 77 tiles de sprites y un soldier de 80 mas no entra
         // en el presupuesto del nivel.
+        if (spawnCd) spawnCd--;                       // (11/11)
         for (u16 m = 0; m < LVL21_MANHOLES && !bossStarted; m++) {
             if (mhState[m] == MH_DONE) continue;
             if (mhState[m] == MH_DORMANT) {
@@ -1876,6 +1891,7 @@ SceneId showScene21() {
                 mhReleaseLid(m);           // la tapa pasa a ser la del sprite
             }
             if (alive >= maxAlive) continue;          // se reintenta el frame que viene
+            if (!spawnGate()) continue;               // (11/11) de a uno
             if (tvHoldsSpawns()) continue;            // (30/09) con la tele prendida, no
             // (30/09) Sin VRAM para el sheet tambien espera: un soldier sin
             // sprite no se anima ni muere, y trabaria el guion de oleadas.
@@ -1895,6 +1911,7 @@ SceneId showScene21() {
                 eClimb[i]  = 0;
                 mhState[m] = MH_DONE;
                 alive++;
+                spawnDone();                          // (11/11)
                 // (30/09) Guion: la 2da boca (frente a la tele) dispara E3, la
                 // 3ra dispara E6 y el de la 4ta cuenta para el grupo de la
                 // cornisa (E11 espera a que mueran los tres).
@@ -1943,7 +1960,7 @@ SceneId showScene21() {
             if (l21SideGap[1]) l21SideGap[1]--;
             u8 scan = 0;
             // (30/09) Con la tele prendida no entra nadie (ver tvHoldsSpawns).
-            while (!tvHoldsSpawns() && scan < l21qN && scan < 4 && alive < maxAlive) {
+            while (!tvHoldsSpawns() && scan < l21qN && scan < 4 && alive < maxAlive && spawnGate()) {
                 L21Req* r = &l21q[(l21qHead + scan) % L21Q_SIZE];
                 u8   sideIx   = (r->side > 0) ? 1 : 0;
                 bool usesSide = (r->kind == L21K_WALK || r->kind == L21K_SOMERSAULT ||
@@ -1969,6 +1986,7 @@ SceneId showScene21() {
                 eWasDead[i] = FALSE;
                 if (usesSide) l21SideGap[sideIx] = LVL21_SIDE_GAP;
                 alive++;
+                spawnDone();                              // (11/11)
                 // Sacarlo de la cola (corriendo los que estaban detras).
                 for (u8 j = scan; j + 1 < l21qN; j++)
                     l21q[(l21qHead + j) % L21Q_SIZE] = l21q[(l21qHead + j + 1) % L21Q_SIZE];

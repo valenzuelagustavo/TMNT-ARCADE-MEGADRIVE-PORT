@@ -61,6 +61,19 @@ o con `DMA_QUEUE`): `factory_capsule`, `taladro_capsula`, `sparks`,
 - Lo NEAR tiene que entrar en 3 MB: `check_mapper.py` lo controla en cada
   build.
 
+## Cuadros de sprite SIN comprimir en FAR: patch de DMA (11/11)
+
+rescomp deja SIN comprimir los cuadros chicos aunque el sprite diga `FAST` (si el LZ4W no achica,
+queda `compression = 0`). Medido en la 0.5.0: 70 tilesets sin comprimir pasados el 0x300000 (proyectiles
+y efectos: `shredder_fx`, `frosty_missile`, `tnt_sprite`, `foot_gun_fx`, `techno_tube`, `krang_zap`,
+`boomerang_sprite`, 1 cuadro del `foot_soldier`, etc.). El motor de sprites los sube con
+`DMA_queueDma(FAR_SAFE(...))`: el DMA sale en el VBlank y, si en el medio otro `FAR_SAFE` cambio la
+ventana de banco, lee OTROS bytes: tiles rotos aleatorios en consola real (el reporte de hardware de la 0.5.0).
+
+Arreglo: `tools\mapper\sgdk_sprite_far_dma.patch` (parche a `C:\SGDK\src\sprite_eng.c`, funcion `loadTiles`):
+si el cuadro esta en >= 0x300000 se copia a la RAM del DMA (`DMA_copyAndQueueDma`) mientras el banco esta
+mapeado. Aplicarlo (a mano son 6 lineas) y correr `build_sgdk_lib_ssf.bat`; `check_mapper.py` avisa si falta.
+
 ## Compilar
 
 (LITE: solo `tools\mapper\build_rom_plain.bat`, no necesita nada mas.)

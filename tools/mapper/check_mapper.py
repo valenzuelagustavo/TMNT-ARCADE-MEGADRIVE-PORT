@@ -147,6 +147,19 @@ def main():
             return 1
         else:
             print('SGDK: arreglo LZ4W_LOOKBACK presente y lib_ssf actualizada.')
+        # (11/11) Cuadros de sprite SIN comprimir en FAR: el DMA en cola los lee del banco ya cambiado.
+        gdk = os.environ.get('GDK_WIN', 'C:\\SGDK')
+        spr = os.path.join(gdk, 'src', 'sprite_eng.c')
+        lib = os.path.join(gdk, 'lib_ssf', 'libmd.a')
+        if os.path.isfile(spr):
+            if 'TMNT port (11/11)' not in open(spr, encoding='latin1').read():
+                print('AVISO: C:\\SGDK\\src\\sprite_eng.c NO tiene el arreglo de DMA FAR (sgdk_sprite_far_dma.patch):')
+                print('       cuadros chicos sin comprimir (proyectiles, efectos) pasados los 3 MB pueden salir rotos en')
+                print('       consola real. Aplicar el patch y correr tools\\mapper\\build_sgdk_lib_ssf.bat.')
+            elif os.path.isfile(lib) and os.path.getmtime(lib) < os.path.getmtime(spr):
+                print('AVISO: sprite_eng.c tiene el arreglo de DMA FAR pero lib_ssf\\libmd.a es mas vieja: correr build_sgdk_lib_ssf.bat.')
+            else:
+                print('SGDK: arreglo de DMA FAR de sprites presente y lib_ssf actualizada.')
     return 0
 
 

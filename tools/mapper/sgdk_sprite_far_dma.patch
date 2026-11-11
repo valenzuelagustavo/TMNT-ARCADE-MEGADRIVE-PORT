@@ -1,0 +1,23 @@
+--- a/src/sprite_eng.c
++++ b/src/sprite_eng.c
+@@ -2016,8 +2016,19 @@
+         }
+         else
+         {
++            bool queued = FALSE;
++#if (ENABLE_BANK_SWITCH != 0)
++            // TMNT port (11/11): uncompressed frame located in the bank-switched area (>= 0x300000).
++            // The queued DMA runs later, during VBlank, and by then another FAR_SAFE() call may have
++            // remapped the window to a different bank: the DMA would read the wrong bytes (random
++            // corrupted tiles on real hardware). Copy the tiles to the DMA temp buffer (RAM) now,
++            // while the bank is mapped, and let the DMA read from RAM.
++            if ((u32) tileset->tiles >= 0x300000)
++                queued = DMA_copyAndQueueDma(DMA_VRAM, FAR_SAFE(tileset->tiles, lenInWord * 2), (sprite->attribut & TILE_INDEX_MASK) * 32, lenInWord, 2);
++#endif
+             // just queue DMA operation to transfer tileset data to VRAM
+-            DMA_queueDma(DMA_VRAM, FAR_SAFE(tileset->tiles, lenInWord * 2), (sprite->attribut & TILE_INDEX_MASK) * 32, lenInWord, 2);
++            if (!queued)
++                DMA_queueDma(DMA_VRAM, FAR_SAFE(tileset->tiles, lenInWord * 2), (sprite->attribut & TILE_INDEX_MASK) * 32, lenInWord, 2);
+ 
+ #ifdef SPR_DEBUG
+             KLog_U3("  loadTiles - queue DMA: from=", (u32) tileset->tiles, " to=", (sprite->attribut & TILE_INDEX_MASK) * 32, " size in word=", lenInWord);

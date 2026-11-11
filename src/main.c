@@ -16,6 +16,15 @@ int main()
     // fuego 64).
     SPR_initEx(752);
 
+    // (11/11) PRESUPUESTO DE DMA POR CUADRO. SGDK arranca con 7200 bytes en NTSC (8000 en PAL) y el
+    // motor de sprites demora los cuadros de animacion que no entran. En consola real el VBlank
+    // tambien tiene que alcanzar para la tabla de sprites, los scrolls, las paletas y las paradas
+    // del Z80 (HALT_Z80_ON_DMA): con 7200 se pasaba y salian tiles rotos / puntitos de paleta
+    // (reporte de hardware, v0.5.0). En NTSC se baja a DMA_CAP_NTSC; en PAL el VBlank es el doble
+    // de largo y queda el default. Ajustar si en hardware sobra o falta.
+#define DMA_CAP_NTSC 6000
+    if (!IS_PAL_SYSTEM) DMA_setMaxTransferSize(DMA_CAP_NTSC);
+
     // --- Multitap (14/09) ---------------------------------------------------
     // El modo secreto de 4 tortugas necesita JOY_3/JOY_4, que solo existen con
     // un TeamPlayer / Sega Tap conectado. NO hace falta declararlo a mano: el
