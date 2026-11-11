@@ -5881,3 +5881,6 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
   - Un golpe recibido reinicia la cuenta de culatazos (rock_soldier_struck: blows = 0); al recuperarse usa la fila 6 de pesos (antes la 5); comparaciones estrictas (dx < 60, dy < 12; adelante dx < 140, dy < 11).
 - NO se tocaron (decision de diseno, ver reporte): invulnerabilidad tras un golpe (arcade 28 f de quejido + 8 = 36; port 12), +2 golpes de vida por jugador, dano del especial (5) y de la patada voladora (2) cuando en el arcade cada golpe cuenta 1, y el hurtbox (arcade 10 de semiancho y 0..90 de alto; port 20 y 30..84, medido sobre el arte).
 - NO compilado completo (solo gcc -fsyntax-only de granitor.c) ni probado en emulador.
+
+## 11/11 (3) - Version 0.5.1
+- GAME_VERSION 0.5.0 -> 0.5.1 (src/scenes.c). Incluye: arreglos de hardware de la 0.5.0 (spawns espaciados, tope de DMA NTSC, patch de sprites FAR), Factory/Dojo (camara y oleadas), Granitor (paleta nueva e IA/hitboxes del arcade) y la hoja nueva de la lanza.
