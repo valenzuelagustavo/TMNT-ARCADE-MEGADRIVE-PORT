@@ -368,6 +368,14 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
                 robotToBrake(r);
                 break;
             }
+            // (12/11) Tope de la arena (r->maxX / r->minX): ahi frena y se da vuelta igual que al
+            // salir de camara. Antes seguia "caminando" contra el tope hasta agotar los 180 cuadros
+            // (3 s), porque el clamp del final del update lo dejaba clavado y nunca se pasaba de
+            // la tortuga ni salia de camara (reporte de Nostromo1978: "lento, torpe, pegado a la pared").
+            if ((r->dir > 0 && r->x >= r->maxX) || (r->dir < 0 && r->x <= r->minX)) {
+                robotToBrake(r);
+                break;
+            }
             r->x += r->dir * robotStep(&r->accX, ROBOT_FLEE_Q);
             r->y = robotToward(r->y, py - ROBOT_FLEE_LANE_DY,
                                robotStep(&r->accY, ROBOT_FLEE_LANE_Q));

@@ -5938,3 +5938,9 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - NO cambia la pared del nivel (`levelMaxX` y la diagonal del 1-1, `enemyMaxX`): esa sigue valiendo siempre.
 - Limites: el tope del nivel de arriba del 8-1 (L8_TOP_CAM_MAX_X 1348) no esta incluido (solo su camLockX); si ahi falta la pared, agregarlo.
 - NO compilado completo (gcc -fsyntax-only de enemy, stage_level, level2_1, level8_1 y scenes) ni probado en emulador.
+
+## 12/11 (9) - Robot del 1-1 (y rodneys de 5-1/7-1) pegado a la pared (reporte 2 de Nostromo1978)
+- Causa (leyendo el codigo, no confirmada en emulador): en ROBOT_FLEE el robot corre en `r->dir` hasta (a) salir de camara, (b) pasarse 80 px de la tortuga o (c) 180 cuadros. Con la tortuga a su derecha corre hacia la derecha, pero el tope de la arena es `r->maxX` (ROBOT_MAX_X 1300; la camara esta clavada en 1056, asi que 1376 nunca se alcanza) y el clamp del final del update lo deja clavado ahi: no sale de camara ni se pasa de la tortuga, asi que "camina" contra la pared hasta agotar los 180 cuadros (3 s), con la animacion de rodar. De ahi lo "lento, torpe, pegado a la pared". A la izquierda no pasaba (el borde de camara, 1056, queda antes del tope 1000).
+- Arreglo (robot.c, ROBOT_FLEE): si `dir > 0 && x >= maxX` o `dir < 0 && x <= minX` pasa directo a `robotToBrake` (derrape, se da vuelta y ataca), igual que al salir de camara. Vale tambien para los rodneys de 5-1 y 7-1 (mismos limites por robotSetBounds).
+- Limite: si la tortuga queda pegada al tope, el robot frena, ataca, vuelve a correr hacia ella, vuelve a frenar contra el tope (no camina en el lugar, pero repite). Si se ve raro, dar la vuelta (dir = -dir) al chocar en vez de frenar.
+- NO compilado completo (gcc -fsyntax-only de robot.c) ni probado en emulador.
