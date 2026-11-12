@@ -1,4 +1,5 @@
 #include "street_2_1.h"
+#include "props_2_1_far.h"   // (12/11) l21_hydrant_spray/jet, l21_bill_front/flat (FAR)
 #include "enemy.h"    // sprVramFits
 #include "audio.h"    // scream_april, window_broken_sfx, hydrant_sfx
 

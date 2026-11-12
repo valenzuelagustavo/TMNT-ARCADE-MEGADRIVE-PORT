@@ -66,11 +66,9 @@ SPRITE tv_dine_bubble "sprites/tonight_i_dinne_baloon.png" 8 4 FAST 0
 // -----------------------------------------------------------------------------
 SPRITE l21_win_front     "sprites/l21_win_front.png"      5 10 FAST 0
 SPRITE l21_win_side      "sprites/l21_win_side.png"       3 10 FAST 0
+// (12/11) l21_hydrant_spray, l21_hydrant_jet, l21_bill_front y l21_bill_flat pasaron a props_2_1_far.res (FAR):
+// lo NEAR se pasaba de 3 MB por 2,7 KB.
 SPRITE l21_hydrant       "sprites/l21_hydrant.png"        4 6  FAST 0
-SPRITE l21_hydrant_spray "sprites/l21_hydrant_spray.png" 10 9  FAST 0
-SPRITE l21_hydrant_jet   "sprites/l21_hydrant_jet.png"   14 4  FAST 0
-SPRITE l21_bill_front    "sprites/l21_bill_front.png"    14 8  FAST 0
-SPRITE l21_bill_flat     "sprites/l21_bill_flat.png"     16 4  FAST 0
 SPRITE l21_skategirl     "sprites/l21_skategirl.png"      7 8  FAST 0
 // (11/10) La pizza de la cornisa: 4 frames de 40x48 (cerrada, abriendo, abierta
 // con "ENERGY"). Sale de res/sprites/pizza.png. PAL0.
