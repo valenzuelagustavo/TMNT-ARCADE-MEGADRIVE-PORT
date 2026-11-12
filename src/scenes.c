@@ -4247,6 +4247,7 @@ SceneId showScene11() {
         // 5. Actualizar enemigos con IA.
         // 5. Actualizar enemigos con IA. updateEnemy recibe los Player* (los
         //    usa el agarre por la espalda del morado); la separación va primero.
+        enemySetScreenWalls(cameraX >= CAM_MAX_X || (cameraLockX >= 0 && cameraX >= cameraLockX));   // (12/11)
         separateEnemies(enemies, MAX_ENEMIES);
 
         for (u16 i = 0; i < MAX_ENEMIES; i++) {
@@ -5626,6 +5627,7 @@ SceneId showScene12() {
         }
 
         // 5. Enemigos: separación + IA.
+        enemySetScreenWalls(cameraX >= LEVEL2_CAM_MAX_X || (cameraLockX >= 0 && cameraX >= cameraLockX));   // (12/11)
         separateEnemies(enemies, MAX_ENEMIES);
         for (u16 i = 0; i < MAX_ENEMIES; i++) {
             if (enemies[i].state == ENEMY_STATE_INACTIVE) continue;

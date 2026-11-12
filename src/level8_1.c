@@ -826,6 +826,7 @@ SceneId showScene81() {
         stageCamY = cameraY;
 
         // --- Foot soldiers -----------------------------------------------------
+        enemySetScreenWalls((camLockX >= 0 && cameraX >= camLockX) || cameraX >= L8_BOT_CAM_MAX_X);   // (12/11)
         separateEnemies(enemies, MAX_ENEMIES);
         for (u16 i = 0; i < MAX_ENEMIES; i++) {
             Enemy* e = &enemies[i];

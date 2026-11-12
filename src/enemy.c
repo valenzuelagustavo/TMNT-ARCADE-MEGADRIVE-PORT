@@ -1970,6 +1970,9 @@ void setEnemyCamera(Enemy* e, s16 camX) {
     e->cameraOffsetX = camX;
 }
 
+static bool enemyScreenWalls = FALSE;   // (12/11) ver enemySetScreenWalls (enemy.h)
+void enemySetScreenWalls(bool on) { enemyScreenWalls = on; }
+
 // ---------------------------------------------------------------------------
 // DAÑO Y MUERTE
 // ---------------------------------------------------------------------------
@@ -2058,7 +2061,7 @@ void enemyDeathPush(Enemy* e, s16 fromX, s8 facing, bool special) {
     e->jumpVel = ENEMY_KILL_VZ_Q;
     e->dir     = (s8)-dir;                      // mira a la tortuga: sale de espaldas
     s16 sx = (s16)(cx - e->cameraOffsetX);
-    e->flyWall = (sx > enemyBodyHalfW(e) && sx < 320 - enemyBodyHalfW(e));
+    e->flyWall = (enemyScreenWalls && sx > enemyBodyHalfW(e) && sx < 320 - enemyBodyHalfW(e));   // (12/11) solo con la camara clavada
     e->deathFaceDown = FALSE;
     SPR_setAutoAnimation(e->sprite, FALSE);
     SPR_setAnimAndFrame(e->sprite, e->anim, 0);  // la pose del golpe que mata
@@ -2339,7 +2342,7 @@ static void thrownStep(Enemy* e) {
             e->dir     = e->throwDir;
             {   // (09/11) sale volando hacia atras: si esta en pantalla puede pegar contra la pared
                 s16 sx = (s16)(getEnemyCenterX(e) - e->cameraOffsetX);
-                e->flyWall = (sx > enemyBodyHalfW(e) && sx < 320 - enemyBodyHalfW(e));
+                e->flyWall = (enemyScreenWalls && sx > enemyBodyHalfW(e) && sx < 320 - enemyBodyHalfW(e));   // (12/11)
             }
             e->anim    = enemyAnimExplode(e);
             SPR_setAnimAndFrame(e->sprite, e->anim, 0);

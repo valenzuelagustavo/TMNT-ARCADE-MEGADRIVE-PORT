@@ -1364,6 +1364,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         splashUpdate(cameraX);
 
         // --- Foot soldiers ---------------------------------------------------
+        enemySetScreenWalls(cameraX >= camMaxX || (camLockX >= 0 && cameraX >= camLockX));   // (12/11)
         separateEnemies(enemies, MAX_ENEMIES);
         for (u16 i = 0; i < MAX_ENEMIES; i++) {
             Enemy* e = &enemies[i];

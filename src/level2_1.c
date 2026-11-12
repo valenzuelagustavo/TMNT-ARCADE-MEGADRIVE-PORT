@@ -1998,6 +1998,7 @@ SceneId showScene21() {
         mhUpdateLids(cameraX, cameraY);
         tvUpdate(pls, nPl, cameraX, cameraY, !bossStarted);
 
+        enemySetScreenWalls(bossStarted);   // (12/11) camara clavada solo en la pelea del jefe
         separateEnemies(enemies, MAX_ENEMIES);
         for (u16 i = 0; i < MAX_ENEMIES; i++) {
             Enemy* e = &enemies[i];

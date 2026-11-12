@@ -1215,6 +1215,12 @@ void updateEnemy(Enemy* e, Player* player1, Player* player2, bool twoPlayers);
 // funcionan igual con 2 que con 4.
 void updateEnemyN(Enemy* e, Player** pls, u8 nPl);
 void setEnemyCamera(Enemy* e, s16 camX);
+// (12/11) PARED DE PANTALLA para los que salen volando (muerte / llave): el borde de la
+// pantalla solo es pared si la CAMARA esta clavada (sala bloqueada o fin del nivel), como
+// en el arcade; con la camara libre el soldado sigue de largo. Cada nivel la pone cada
+// frame ANTES de actualizar a los enemigos (FALSE por defecto: nadie la pone = sin pared
+// de pantalla). La pared del nivel (levelMaxX / diagonal) no depende de esto.
+void enemySetScreenWalls(bool on);
 // Cambia la franja de profundidad, la pared diagonal (xTop = 0 -> sin pared) y
 // el ancho del nivel. Llamar DESPUES de initEnemySpawn().
 void setEnemyBounds(Enemy* e, s16 laneTop, s16 laneBottom,
