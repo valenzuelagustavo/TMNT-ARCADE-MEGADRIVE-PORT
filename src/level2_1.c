@@ -666,9 +666,17 @@ static void clampToWalk(s16* px, s16* py, s16 prevX, s16 prevY,
     *py = prevY;
 }
 
+// (12/11) "Cayendo de la cornisa/pared": desde que playerFallTo lo manda a la calle (porque se
+// quedo corto, o se bajo de la cornisa) hasta que pisa la calle. Mientras dura, el carril (y) no
+// puede volver a subir a la zona de pared: apretando ARRIBA en el aire el carril subia de nuevo
+// unos px, el aterrizaje caia otra vez "adentro" de la pared (no es calle ni cornisa), playerFallTo
+// lo volvia a mandar a la calle con otro saltito (PLAYER_DROP_HOP_Q) y asi, en bucle, "pequenos
+// rebotes" hasta soltar ARRIBA. Reporte de Gustavo (salto medio a la cornisa quedandose corto).
+static bool plFall[MAX_PLAYERS];
+
 // Un paso de jugador: recorte + entrada/salida de la cornisa.
-// 'onPlat' entra con el estado del frame anterior y sale con el nuevo.
-static void playerStepStreet(Player* p, s16 prevX, s16 prevY,
+// 'onPlat' entra con el estado del frame anterior y sale con el nuevo. k = indice del jugador.
+static void playerStepStreet(Player* p, u8 k, s16 prevX, s16 prevY,
                              bool* onPlat, bool* wasAir) {
     bool air = isPlayerJumping(p);
     s16  fx  = p->x + FOOT_DX;
@@ -678,13 +686,14 @@ static void playerStepStreet(Player* p, s16 prevX, s16 prevY,
     if (*onPlat && !air && (p->y > LVL21_PLAT_Y1 || !inPlatX(fx))) {
         if (p->y < LVL21_PLAT_Y0) p->y = LVL21_PLAT_Y0;   // no deberia pasar
         playerFallTo(p, walkTopAt(fx));
+        plFall[k] = TRUE;
         *onPlat = FALSE;
         *wasAir = TRUE;
         return;
     }
 
     // SUBIRSE: el tiron extra de los ultimos px, mientras se pide arriba.
-    if (air && inPlatX(fx) && (JOY_readJoypad(p->joyId) & BUTTON_UP) &&
+    if (air && !plFall[k] && inPlatX(fx) && (JOY_readJoypad(p->joyId) & BUTTON_UP) &&
         p->y > LVL21_PLAT_Y1 && p->y <= LVL21_PLAT_Y1 + LVL21_LEDGE_ASSIST) {
         p->y -= LVL21_LEDGE_PULL;
         if (p->y < LVL21_PLAT_Y1) p->y = LVL21_PLAT_Y1;
@@ -692,6 +701,12 @@ static void playerStepStreet(Player* p, s16 prevX, s16 prevY,
 
     clampToWalk(&p->x, &p->y, prevX, prevY, FOOT_DX, air);
     fx = p->x + FOOT_DX;
+
+    // (12/11) Cayendo a la calle: el carril no vuelve a subir a la pared. Si el movimiento del
+    // frame lo subio por encima del borde de la calle de esta columna, se lo devuelve ahi
+    // (playerFallTo suma la diferencia a la altura: el sprite no pega un salto en pantalla).
+    if (plFall[k] && air && walkTopAt(fx) <= walkBotAt(fx) && p->y < walkTopAt(fx))
+        playerFallTo(p, walkTopAt(fx));
 
     // ATERRIZAJE: recien ahi se decide si quedo arriba o abajo.
     if (*wasAir && !air) {
@@ -701,8 +716,12 @@ static void playerStepStreet(Player* p, s16 prevX, s16 prevY,
             *onPlat = TRUE;                 // clavo el salto en la cornisa
         } else {
             *onPlat = FALSE;
-            if (!onStreet(fx, p->y))        // aterrizo contra los portones
+            if (!onStreet(fx, p->y)) {      // aterrizo contra los portones
                 playerFallTo(p, walkTopAt(fx));
+                plFall[k] = TRUE;           // (12/11) cae a la calle sin volver a subir
+            } else {
+                plFall[k] = FALSE;          // piso la calle: se puede volver a intentar
+            }
         }
     }
     *wasAir = isPlayerJumping(p);
@@ -1468,7 +1487,7 @@ static bool lvl21OutroStep(Player** pls, u8 nPl, bool* onPlat, bool* wasAir) {
             } else {
                 s16 px = p->x, py = p->y;
                 updatePlayer(p);
-                playerStepStreet(p, px, py, &onPlat[k], &wasAir[k]);
+                playerStepStreet(p, k, px, py, &onPlat[k], &wasAir[k]);
             }
             break;
 
@@ -1584,6 +1603,7 @@ SceneId showScene21() {
     // aire (para detectar el frame del aterrizaje).
     bool plOnPlat[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
     bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
+    for (u8 k = 0; k < MAX_PLAYERS; k++) plFall[k] = FALSE;   // (12/11)
     for (u8 k = 0; k < nPl; k++) {
         // La calle no es un pasillo recto: al motor se le da la franja de
         // profundidad COMPLETA (la cornisa incluida) y el recorte fino lo hace
@@ -1736,7 +1756,7 @@ SceneId showScene21() {
 
             s16 prevX = pls[k]->x, prevY = pls[k]->y;
             updatePlayer(pls[k]);
-            playerStepStreet(pls[k], prevX, prevY, &plOnPlat[k], &plWasAir[k]);
+            playerStepStreet(pls[k], k, prevX, prevY, &plOnPlat[k], &plWasAir[k]);
 
             // ¿Piso una boca de tormenta ya destapada? (saltando no cuenta:
             // playerManholeFall se apoya en playerCanBeHit, que descarta
