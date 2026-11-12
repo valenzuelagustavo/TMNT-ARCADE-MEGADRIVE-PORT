@@ -3,6 +3,7 @@
 #include "level_dojo_far.h"    // dojo_tdoor, dojo_tsil, dojo_tiger, dojo_tshadow, dojo_tflame
 #include "level_dojo_bg.h"     // LVLDOJO_WALK_Y_MIN / MAX
 #include "stage_level.h"
+#include "dojo_props.h"       // dojoPropsCamX (watchdog del tigre)
 #include "enemy.h"             // sprVramFits
 #include "audio.h"
 #include "sfx_mix.h"           // sfxBoom
@@ -127,10 +128,13 @@ static Player* nearestPlayer(Player** pls, u8 nPl, s16 x) {
     return best;
 }
 
+static u16 startWait;      // (12/11) cuadros esperando que el tigre pueda arrancar con enemigos vivos invisibles
+
 void dojoTigerInit(void) {
     memset(tg, 0, sizeof(tg));
     for (u8 i = 0; i < TG_N; i++) { tg[i].st = TS_DORMANT; tg[i].anim = 0xFF; }
     frameCnt = 0;
+    startWait = 0;
     palOn = FALSE;
     buildFlashPals();
 }
@@ -462,9 +466,28 @@ bool dojoTigerStart(u8 door) {
     // (10/11) El tigre solo se activa cuando NO queda ningun foot soldier vivo: con soldiers en
     // pantalla no hay VRAM para la silueta y el tigre y la puerta cambiaban de cuadro esperando.
     // (Devolver FALSE hace que el nivel lo reintente cada cuadro; la camara ya esta clavada.)
+    // (12/11) WATCHDOG (reporte de 2 testers de la 0.5.0: camara clavada en la puerta 0 con la puerta
+    // todavia pintada y nadie a la vista): si hay enemigos "vivos" pero NINGUNO se ve en pantalla
+    // durante TG_WATCH_T cuadros, se los saca y el tigre arranca. Si alguno se ve, se pelea normal.
     Enemy* en = stageEnemies();
-    for (u16 i = 0; en && i < MAX_ENEMIES; i++)
-        if (en[i].state != ENEMY_STATE_INACTIVE) return FALSE;
+    s16 camX = dojoPropsCamX();
+    bool any = FALSE, seen = FALSE;
+    for (u16 i = 0; en && i < MAX_ENEMIES; i++) {
+        if (en[i].state == ENEMY_STATE_INACTIVE) continue;
+        any = TRUE;
+        if (en[i].sprite && en[i].x > (s16)(camX - TG_WATCH_MARGIN) && en[i].x < (s16)(camX + 320 + TG_WATCH_MARGIN))
+            seen = TRUE;
+    }
+    if (any) {
+        if (seen) { startWait = 0; return FALSE; }
+        if (++startWait < TG_WATCH_T) return FALSE;
+        for (u16 i = 0; i < MAX_ENEMIES; i++) {
+            if (en[i].state == ENEMY_STATE_INACTIVE) continue;
+            if (en[i].sprite) { SPR_releaseSprite(en[i].sprite); en[i].sprite = NULL; }
+            en[i].state = ENEMY_STATE_INACTIVE;
+        }
+    }
+    startWait = 0;
     if (door < TG_N && tg[door].st == TS_DORMANT) tg[door].armed = TRUE;
     return TRUE;
 }

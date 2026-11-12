@@ -67,6 +67,8 @@
 #define TG_EXIT_MARGIN   90       // sale de escena a esto fuera de pantalla
 #define TG_REENTER_T     45       // frames afuera antes de volver a entrar
 #define TG_REENTER_X     60       // vuelve a aparecer a esto fuera del borde
+#define TG_WATCH_T      300       // (12/11) cuadros con enemigos vivos pero ninguno a la vista antes de sacarlos
+#define TG_WATCH_MARGIN 64        // ... y cuanto afuera de la pantalla todavia cuenta como "a la vista"
 #define TG_CROUCH_RETRY 150       // sin VRAM para el tigre: reintenta hasta esto y se rinde
 
 #define TG_HIT_HALF_W    30       // lo que le pega a la tortuga (X) y lo que se le puede pegar

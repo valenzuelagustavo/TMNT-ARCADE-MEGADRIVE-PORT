@@ -5893,3 +5893,9 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - ARREGLO 2 (dojo_props.c): una puerta (3 soldiers) o un hueco (1) nuevo arranca solo si vivos + pendientes (dLeft de puertas + huecos cavados/pendientes) + lo suyo <= tope de vivos + 2 (`dpRoomFor`, nuevo `stageMaxAlive()`). Antes se abrian todas las que el jugador iba pasando y la cola crecia sin limite. La pelea con el jefe (puertas por tiempo) no cambia.
 - Efecto en el juego: si el jugador corre mas rapido que las oleadas, las puertas/huecos que quedan atras ya no se abren (menos soldiers que antes, pero sin cola ni corrupcion); los huecos esperan su turno porque no tienen limite de x.
 - NO compilado completo (solo gcc -fsyntax-only de dojo_props.c, stage_level.c, level_dojo.c y sprite_eng.c) ni probado en emulador ni consola.
+
+## 12/11 (2) - Version 0.5.2: watchdog del tigre de la puerta 0 (camara clavada sin enemigos a la vista)
+- Reporte (2 testers, 0.5.0): se quedan trabados en el Dojo con la camara clavada en la puerta 0 (x≈1198), la puerta todavia pintada y nadie a la vista. El tigre solo se arma (`dojoTigerStart`) si NINGUN enemigo esta activo, asi que tiene que haber uno "vivo" que no se ve ni llega a pelear (o un cuadro de VRAM/DMA perdido). No se encontro la causa de origen.
+- Watchdog (dojo_tiger.c): si hay enemigos activos pero ninguno con sprite dentro de la pantalla (+TG_WATCH_MARGIN 64 px) durante TG_WATCH_T 300 cuadros (~5-6 s) mientras el tigre espera, se los saca (sprite liberado, INACTIVE) y el tigre arranca. Si alguno se ve, se pelea normal y el contador vuelve a 0. Es una red de seguridad, no un arreglo del origen.
+- GAME_VERSION 0.5.1 -> 0.5.2 (src/scenes.c). Incluye tambien el reintento de subida de tiles de SGDK (hay que correr build_sgdk_lib_ssf.bat) y el tope de cola de puertas/huecos del Dojo.
+- NO compilado completo (solo gcc -fsyntax-only de dojo_tiger.c y scenes.c) ni probado en emulador ni consola.
