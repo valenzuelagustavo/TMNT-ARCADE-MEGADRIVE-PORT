@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
 """
+OBSOLETO (12/11): la caja de pizza es UNA sola (pizza_box, paleta de las tortugas, tools/gen_pizza_box.py).
+Su salida esta en res/sprites/_descartados/ y ya no se usa; este script queda de referencia.
+
+
 gen_sewer_pizza.py (03/11) -- la caja de PIZZA del Sewer, en la paleta del foot blanco (PAL3)
 ==============================================================================================
 Fuente: res/images/lvl_5_freeway/fw_pizza.png (160x48 = 4 cuadros de 40x48: cerrada, abriendo, abierta,
@@ -23,6 +27,10 @@ MAP = {0: 0, 2: 15, 8: 11, 9: 12, 10: 12, 12: 13, 13: 7, 15: 13}
 
 
 def main():
+    raise SystemExit('OBSOLETO: ver tools/gen_pizza_box.py (la caja de pizza es una sola, pizza_box)')
+
+
+def _main_viejo():
     src = Image.open(SRC)
     a = np.array(src)
     out = np.zeros_like(a)

@@ -64,6 +64,10 @@ def frame(info, name, i):
 
 
 def main():
+    raise SystemExit('OBSOLETO (12/11): Traag usa la paleta nueva de Gustavo (tools/gen_traag_new_palette.py); este script pisaria res/sprites/traag_boss.png con la hoja vieja.')
+
+
+def _main_viejo():
     info = json.load(open(RIP / 'traag_anims.json'))
     praw, cols = palette()
     sheet = Image.new('RGBA', (CELL_W * 9, CELL_H * len(ROWS)), (0, 0, 0, 0))

@@ -220,20 +220,7 @@ def main():
             if sp[x, y]:
                 bp[x, y] = BOOM_MAP[sp[x, y]]
     boom.save(os.path.join(D, 'garage_boom.png'), transparency=0)
-    # (12/10) La caja de pizza ("Pizza time!" antes del ascensor): la misma
-    # hoja del 2-1 (res/sprites/l21_pizza.png, 4 frames de 40x48) pasada a la
-    # paleta del fondo del garage, para ir en PAL0.
-    l21 = Image.open(os.path.join(ROOT, 'res', 'sprites', 'l21_pizza.png'))
-    l21rgba = l21.convert('RGBA')
-    lp, la = l21.load(), l21rgba.load()
-    for y in range(l21.size[1]):
-        for x in range(l21.size[0]):
-            if lp[x, y] == 0:
-                la[x, y] = (0, 0, 0, 0)
-    tmp = os.path.join(D, '_pizza_tmp.png')
-    l21rgba.save(tmp)
-    remap(tmp, pal).save(os.path.join(D, 'garage_pizza.png'), transparency=0)
-    os.remove(tmp)
+    # (12/11) La caja de pizza (garage_pizza.png) ya no se genera: ahora es pizza_box (tools/gen_pizza_box.py).
     # El auto: 172x100 -> 176x104, en DOS mitades de 88x104 (un frame de
     # 22x13 tiles necesitaria 24 sprites de hardware; el tope de SGDK es 16).
     car = Image.new('P', (176, 104), 0)

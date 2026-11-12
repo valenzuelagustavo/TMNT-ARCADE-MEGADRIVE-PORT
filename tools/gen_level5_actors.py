@@ -193,10 +193,7 @@ def main():
     # --- Pizza y capa lejana en la paleta de la ruta (PAL0) ------------------
     road = Image.open(os.path.join(D, 'bg_freeway.png'))
     rpal = pal_of(road)
-    pz = Image.open(os.path.join(SPR, 'l21_pizza.png'))
-    pzr = np.array(pz.convert('RGBA'))
-    pzr[np.array(pz) == 0, 3] = 0
-    save_p(remap_rgba(pzr, rpal), rpal, os.path.join(D, 'fw_pizza.png'))
+    # (12/11) fw_pizza.png ya no se genera: la caja de pizza es pizza_box (tools/gen_pizza_box.py).
     far = Image.open(os.path.join(D, 'bg_freeway_far.png'))
     fa = np.array(far)
     fpal_far = pal_of(far)

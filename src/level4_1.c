@@ -59,6 +59,7 @@
 #include "boss_vo.h"           // (01/10)
 #include "garage_van.h"        // (30/10) la camioneta de las tortugas
 #include "props_2_1.h"         // (12/10) pizza_time_bubble (el globo del 2-1)
+#include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "sfx_mix.h"
 
 #define SCREEN_W            320
@@ -666,8 +667,8 @@ static void pizzaUpdate41(Player** pls, u8 nPl, s16 camX) {
         Enemy* en = stageEnemies();
         for (u16 i = 0; i < MAX_ENEMIES; i++)
             if (en[i].state != ENEMY_STATE_INACTIVE) return;
-        if (!sprVramFits(garage_pizza.maxNumTile)) return;
-        pzSpr = SPR_addSprite(&garage_pizza, 0, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+        if (!sprVramFits(pizza_box.maxNumTile)) return;
+        pzSpr = SPR_addSprite(&pizza_box, 0, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
         if (!pzSpr) return;
         SPR_setAutoAnimation(pzSpr, FALSE);
         pzState = PZ_SLIDE;

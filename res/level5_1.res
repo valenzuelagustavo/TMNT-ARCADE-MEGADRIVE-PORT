@@ -55,7 +55,7 @@ SPRITE  fw_tire    "images/lvl_5_freeway/fw_tire.png"     8 7   FAST 0
 // Baxter (anim 0 arriba, 1 abajo; 8 frames de 64x64, PAL2); el codigo pone
 // los de la derecha espejados
 SPRITE  fw_bomb_boom "images/lvl_5_freeway/fw_bomb_boom.png" 8 8 FAST 0
-SPRITE  fw_pizza   "images/lvl_5_freeway/fw_pizza.png"    5 6   FAST 0
+// (12/11) fw_pizza ya no existe: la caja de pizza es una sola, pizza_box (pizza_far.res, PAL1 = la de las tortugas).
 // (23/10) Arte nuevo del artista:
 //   fw_moto_alone  la moto SIN el foot soldier (120x64, misma paleta que
 //                  fw_moto: PAL3). Cuando le pegan al de la moto, el soldier

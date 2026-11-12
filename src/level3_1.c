@@ -36,6 +36,7 @@
 #include "enemy.h"             // ENEMY_TYPE_*
 #include "baxter.h"
 #include "props_2_1.h"        // (03/11) pizza_time_bubble
+#include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "boss_vo.h"           // (01/10)
 #include "audio.h"
 #include "player.h"
@@ -594,8 +595,8 @@ static void swPizzaUpdate(Player** pls, u8 nPl, s16 camX) {
         return;
     }
     if (!swPzSpr) {
-        if (!sprVramFits(sewer_pizza.maxNumTile)) return;
-        swPzSpr = SPR_addSprite(&sewer_pizza, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+        if (!sprVramFits(pizza_box.maxNumTile)) return;
+        swPzSpr = SPR_addSprite(&pizza_box, -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
         if (!swPzSpr) return;
         SPR_setAutoAnimation(swPzSpr, FALSE);
     }

@@ -66,7 +66,7 @@ SPRITE van_bumper "images/lvl_7_factory/van_bumper_gen.png" 8 8 FAST 0
 // (03/11) Hueco del piso de donde salen los Mousers (tools/gen_factory_hole.py):
 // 3 poses (se abre), negro de la paleta del blanco (PAL3).
 SPRITE factory_hole "images/lvl_7_factory/factory_hole.png" 3 2 FAST 0
-SPRITE factory_pizza "images/lvl_7_factory/factory_pizza.png" 5 6 FAST 0
+// (12/11) factory_pizza ya no existe: la caja de pizza es una sola, pizza_box (pizza_far.res, PAL1 = la de las tortugas).
 
 // (09/11) Las 3 ventanas ROTAS (tools/gen_factory_window.py): cuadro k = ventana k, 40x64,
 // PAL0 (la del fondo). Las rompen los soldiers que saltan por ellas (kind 15 del arcade).

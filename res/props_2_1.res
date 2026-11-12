@@ -72,7 +72,7 @@ SPRITE l21_hydrant       "sprites/l21_hydrant.png"        4 6  FAST 0
 SPRITE l21_skategirl     "sprites/l21_skategirl.png"      7 8  FAST 0
 // (11/10) La pizza de la cornisa: 4 frames de 40x48 (cerrada, abriendo, abierta
 // con "ENERGY"). Sale de res/sprites/pizza.png. PAL0.
-SPRITE l21_pizza         "sprites/l21_pizza.png"          5 6  FAST 0
+// (12/11) l21_pizza ya no existe: la caja de pizza es una sola, pizza_box (pizza_far.res, PAL1 = la de las tortugas).
 
 // (11/10) Globos de voice over del 2-1, cortados de la hoja de globos del
 // arcade (res/images/globos/globos_arcade.png) por tools/gen_globos.py, con el

@@ -1,5 +1,6 @@
 #include "street_2_1.h"
 #include "props_2_1_far.h"   // (12/11) l21_hydrant_spray/jet, l21_bill_front/flat (FAR)
+#include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "enemy.h"    // sprVramFits
 #include "audio.h"    // scream_april, window_broken_sfx, hydrant_sfx
 
@@ -497,8 +498,8 @@ static void pizzaUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
         return;
     }
     if (!pizzaSpr) {
-        if (!sprVramFits(l21_pizza.maxNumTile)) return;
-        pizzaSpr = SPR_addSprite(&l21_pizza, 0, 0, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+        if (!sprVramFits(pizza_box.maxNumTile)) return;
+        pizzaSpr = SPR_addSprite(&pizza_box, 0, 0, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
         if (!pizzaSpr) return;
         SPR_setAutoAnimation(pizzaSpr, FALSE);
     }

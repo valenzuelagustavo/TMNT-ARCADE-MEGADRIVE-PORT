@@ -21,6 +21,10 @@ CELL = 144
 
 
 def clean_boss():
+    raise SystemExit('OBSOLETO (12/11): Traag usa la paleta nueva de Gustavo (tools/gen_traag_new_palette.py); este script pisaria res/sprites/traag_boss.png con la hoja vieja.')
+
+
+def _clean_boss_viejo():
     src = os.path.join(SPR, 'orig', 'traag_boss_antes_limpieza.png')
     im = Image.open(src)
     a = np.array(im)

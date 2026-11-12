@@ -28,6 +28,7 @@
 #include "level3_1.h"          // (18/10) sewer_mouser(_boom): los Mousers
 #include "baxter.h"            // (18/10) baxterRat*: los Mousers sueltos
 #include "factory_fx.h"        // (18/10) lasers, capsula y abejas
+#include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "techno_hazards.h"    // (18/10) las columnas con laser del final
 #include "robot.h"             // (09/11) Roadkill Rodney (kind 53 del arcade)
 #include "level1.h"            // (09/11) robot_whip
@@ -607,8 +608,8 @@ static void pizzaUpdate71(Player** pls, u8 nPl, s16 camX) {
     for (u8 i = 0; i < PZ71_N; i++) {
         if (pz71St[i] == PZ_DONE) continue;
         if (pz71St[i] == PZ_OFF) {
-            if (!sprVramFits(factory_pizza.maxNumTile)) continue;   // se reintenta
-            pz71Spr[i] = SPR_addSprite(&factory_pizza, 0, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+            if (!sprVramFits(pizza_box.maxNumTile)) continue;   // se reintenta
+            pz71Spr[i] = SPR_addSprite(&pizza_box, 0, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
             if (!pz71Spr[i]) continue;
             SPR_setAutoAnimation(pz71Spr[i], FALSE);
             pz71St[i] = PZ_WAIT;

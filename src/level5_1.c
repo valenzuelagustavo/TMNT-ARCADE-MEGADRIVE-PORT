@@ -41,6 +41,7 @@
 #include <genesis.h>
 #include "scenes.h"
 #include "level5_1.h"          // pal_freeway, bg_freeway_*, fw_* (rescomp)
+#include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "stage_level.h"
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits
 #include "robot.h"             // (08/11) Roadkill Rodney (robot del latigo) del arcade
@@ -896,8 +897,8 @@ static void pizzaUpdate(Player** pls, u8 nPl, s16 camX) {
         return;
     }
     if (!pzSpr) {
-        if (!sprVramFits(fw_pizza.maxNumTile)) return;
-        pzSpr = SPR_addSprite(&fw_pizza, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+        if (!sprVramFits(pizza_box.maxNumTile)) return;
+        pzSpr = SPR_addSprite(&pizza_box, -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
         if (!pzSpr) return;
         SPR_setAutoAnimation(pzSpr, FALSE);
     }

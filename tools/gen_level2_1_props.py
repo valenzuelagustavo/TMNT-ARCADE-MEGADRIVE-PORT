@@ -272,33 +272,8 @@ def main():
     save(flat, "l21_bill_flat.png")
     print("     tiles", tiles_used(flat[:, :128]), tiles_used(flat[:, 128:]))
 
-    # --- Pizza (11/10) ---------------------------------------------------------
-    # pizza.png (res/sprites): 4 frames sueltos de la caja (cerrada, abriendo,
-    # abierta con "ENERGY" subiendo). Ya viene en la paleta del fondo. Cada
-    # frame se alinea por el borde IZQUIERDO de la caja, que queda en x=4 de
-    # una celda de 40x48 (la imagen mide 47 de alto: 1 fila de relleno arriba).
-    im = Image.open(os.path.join(SPR, "pizza.png"))
-    pa = np.asarray(im)
-    prgb = np.asarray(im.convert("RGB"))
-    pidx = to_lvl21(prgb, pa != 0)
-    cols = np.nonzero((pa != 0).any(0))[0]
-    segs, s0, pv = [], cols[0], cols[0]
-    for c in cols[1:]:
-        if c > pv + 1:
-            segs.append((s0, pv)); s0 = c
-        pv = c
-    segs.append((s0, pv))
-    if len(segs) != 4:
-        sys.exit("pizza.png: esperaba 4 frames, hay %d" % len(segs))
-    cells = []
-    for (a0, a1) in segs:
-        cell = np.zeros((48, 40), np.uint8)
-        w = a1 - a0 + 1
-        cell[1:48, 4:4 + w] = pidx[:, a0:a1 + 1]
-        cells.append(cell)
-    pz = np.hstack(cells)
-    save(pz, "l21_pizza.png")
-    print("     tiles", [tiles_used(c) for c in cells])
+    # --- Pizza: (12/11) YA NO SE GENERA ACA. La caja de pizza es una sola (res/sprites/pizza_box.png, paleta de
+    # las tortugas, PAL1): tools/gen_pizza_box.py. l21_pizza.png quedo en res/sprites/_descartados/.
 
     # --- Chica en skate (paleta propia) ---------------------------------------
     im = Image.open(os.path.join(IMG, "skategirl.png"))

@@ -85,4 +85,4 @@ SPRITE  sewer_pole "images/lvl_3_sewer/sewer_pole_pal3.png" 2 22 FAST 0
 
 // (03/11) La caja de PIZZA de despues de los postes: 4 cuadros de 40x48 (cerrada, abriendo, abierta,
 // con "ENERGY"), PAL3. tools/gen_sewer_pizza.py (parte de fw_pizza.png del 5-1).
-SPRITE  sewer_pizza "images/lvl_3_sewer/sewer_pizza_pal3.png" 5 6 FAST 0
+// (12/11) sewer_pizza ya no existe: la caja de pizza es una sola, pizza_box (pizza_far.res, PAL1 = la de las tortugas).

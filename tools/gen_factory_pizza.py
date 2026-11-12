@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
 """
+OBSOLETO (12/11): la caja de pizza es UNA sola (pizza_box, paleta de las tortugas, tools/gen_pizza_box.py).
+Su salida esta en res/sprites/_descartados/ y ya no se usa; este script queda de referencia.
+
+
 gen_factory_pizza.py (03/11) -- la caja de PIZZA de la pelea con Granitor (Scene 7), en la paleta de la fabrica (PAL0)
 =====================================================================================================================
 Fuente: res/images/lvl_5_freeway/fw_pizza.png (160x48 = 4 cuadros de 40x48: cerrada, abriendo, abierta, abierta con
@@ -27,6 +31,10 @@ BOXES = [(1748, 116), (1765, 140)]
 
 
 def main():
+    raise SystemExit('OBSOLETO: ver tools/gen_pizza_box.py (la caja de pizza es una sola, pizza_box)')
+
+
+def _main_viejo():
     src = Image.open(SRC)
     a = np.array(src)
     out = np.zeros_like(a)
