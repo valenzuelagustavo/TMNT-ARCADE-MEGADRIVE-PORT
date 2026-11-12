@@ -9,6 +9,8 @@
 # por detras de derecha a izquierda, cada uno en un solo tono.
 #
 # FUENTES
+#   res/images/hiscore/tela pontuação.png     (12/11) hoja de Gustavo: fila 2 = retratos SIN fondo (si falta,
+#       se cortan del selector con el borrado de fondo de abajo)
 #   res/images/hud/select player_15 CORES.png   retratos del selector (64x128
 #       en x = 13 + 77*t, y = 81; fondo plano de color por tortuga)
 #   res/images/option_menu/option_font.png      letras 7x7 (ASCII 32..126)
@@ -183,7 +185,30 @@ PANEL_BG = [9, 15, 11, 12]          # color del fondo plano de cada retrato
 POCKET_Y = [70, 0, 60, 60]
 
 
+TELA = os.path.join(IMG, 'hiscore', 'tela pontuação.png')
+
+
+def portraits_from_tela():
+    """(12/11) Hoja de Gustavo 'tela pontuação.png' (320x450, paleta del selector): fila 1 = retratos con
+    fondo (los del selector, identicos), fila 2 = SIN fondo (los de hs_portraits.png, Leo y Don con el fondo
+    de los huecos ya borrado a mano), fila 3 = siluetas (la misma mascara que la fila 2: en la carga de
+    iniciales se dibujan con la paleta negra, hsPalBlack, y dan exactamente esa silueta)."""
+    im = Image.open(TELA)
+    a = np.array(im)
+    pal = im.getpalette()[:48]
+    out = np.zeros((128, 64 * 4), np.uint8)
+    for t in range(4):
+        x0 = 13 + 77 * t
+        out[:, t * 64:(t + 1) * 64] = a[161:289, x0:x0 + 64]
+    o = Image.fromarray(out, 'P')
+    o.putpalette(pal + [0] * (768 - len(pal)))
+    o.save(os.path.join(IMG, 'hiscore', 'hs_portraits.png'), transparency=0)
+    return pal
+
+
 def portraits():
+    if os.path.isfile(TELA):
+        return portraits_from_tela()
     im = Image.open(os.path.join(IMG, 'hud', 'select player_15 CORES.png'))
     a = np.array(im)
     pal = im.getpalette()[:48]

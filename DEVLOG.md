@@ -5899,3 +5899,10 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - Watchdog (dojo_tiger.c): si hay enemigos activos pero ninguno con sprite dentro de la pantalla (+TG_WATCH_MARGIN 64 px) durante TG_WATCH_T 300 cuadros (~5-6 s) mientras el tigre espera, se los saca (sprite liberado, INACTIVE) y el tigre arranca. Si alguno se ve, se pelea normal y el contador vuelve a 0. Es una red de seguridad, no un arreglo del origen.
 - GAME_VERSION 0.5.1 -> 0.5.2 (src/scenes.c). Incluye tambien el reintento de subida de tiles de SGDK (hay que correr build_sgdk_lib_ssf.bat) y el tope de cola de puertas/huecos del Dojo.
 - NO compilado completo (solo gcc -fsyntax-only de dojo_tiger.c y scenes.c) ni probado en emulador ni consola.
+
+## 12/11 (3) - Retratos del highscore: hoja "tela pontuação.png"
+- Gustavo dejo res/images/hiscore/tela pontuação.png (320x450, la paleta del selector): fila 1 = retratos con fondo (identicos a los del selector, `select player_15 CORES.png`: no hay nada que cambiar ahi), fila 2 = retratos SIN fondo, fila 3 = siluetas.
+- res/images/hiscore/hs_portraits.png (SPRITE 8x16 tiles, 4 frames, indice 0 transparente) se regenero con la fila 2: cambian solo Leo (89 px) y Don (172 px), que tenian restos de fondo en los huecos entre el arma y el cuerpo; Mike y Raph quedan identicos. La paleta es la misma.
+- Siluetas (fila 3): su mascara coincide pixel a pixel con la de la fila 2, y la carga de iniciales ya dibuja las tortugas que no entran con la paleta negra (`hsPalBlack`) sobre el mismo sprite, asi que da exactamente esa silueta. No hace falta un sprite nuevo (ahorra VRAM).
+- tools/gen_highscore.py: `portraits()` ahora lee la fila 2 de la hoja (`portraits_from_tela`) si existe; si falta, corta del selector como antes. Se corrio solo `portraits()` (no se regeneran hiscore_gfx.c/.h).
+- NO compilado ni probado en emulador.
