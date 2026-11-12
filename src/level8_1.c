@@ -48,6 +48,7 @@
 #include "scenes.h"
 #include "difficulty.h"  // (20/10) foot soldiers extra por oleada
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level8_1.h"          // pal_techno, techno_tiles/map, techno_elevator
 #include "level1.h"            // hud_font
 #include "enemies.h"           // foot_soldier (paleta)
@@ -592,6 +593,7 @@ SceneId showScene81() {
     u16  endT = 0;
     pauseReset();
     idleMissileReset();
+    playerBadgeReset();   // (12/11)
     while (running) {
         jump = pausePoll(pls, nPl);
         if (jump != PAUSE_NO_JUMP) break;
@@ -1017,6 +1019,7 @@ SceneId showScene81() {
         applyScroll(cameraX, cameraY, elevFine, DMA_QUEUE);
         drawPlayers(pls, nPl, cameraX, cameraY);
 
+        playerBadgeUpdate(pls, nPl, cameraX, cameraY);   // (12/11)
         SPR_update();
         SYS_doVBlankProcess();
     }

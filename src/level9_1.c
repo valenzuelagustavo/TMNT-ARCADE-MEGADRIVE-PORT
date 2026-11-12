@@ -40,6 +40,7 @@
 #include "boss_vo.h"           // (01/10)
 #include "enemies.h"           // explosion_sprite (13/10)
 #include "sfx_mix.h"
+#include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 
 #ifndef IS_PAL_SYSTEM
 #define IS_PAL_SYSTEM IS_PALSYSTEM
@@ -260,6 +261,7 @@ SceneId showScene91() {
     u16  tick    = 0;
     SceneId jump = PAUSE_NO_JUMP;
     pauseReset();
+    playerBadgeReset();   // (12/11)
     bossVoReset();
     while (running) {
         jump = pausePoll(pls, nPl);
@@ -430,6 +432,7 @@ SceneId showScene91() {
             wasWhite = FALSE;                            // PAL3 la repone portalCycle
         }
         drawPlayers(pls, nPl, camX, camY);
+        playerBadgeUpdate(pls, nPl, camX, camY);   // (12/11)
         SPR_update();
         SYS_doVBlankProcess();
     }

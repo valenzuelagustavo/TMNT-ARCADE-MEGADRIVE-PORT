@@ -8,6 +8,7 @@
 #include <genesis.h>
 #include "stage_level.h"
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level1.h"            // hud_font
 #include "enemies.h"           // foot_soldier (paleta)
 #include "hud.h"
@@ -1158,6 +1159,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     SceneId jump = PAUSE_NO_JUMP;
     pauseReset();
     idleMissileReset();
+    playerBadgeReset();   // (12/11)
     bossVoReset();
     while (running) {
         jump = pausePoll(pls, nPl);
@@ -1486,6 +1488,7 @@ SceneId stageLevelRun(const StageLevel* L) {
             applyScroll(bgX, DMA_QUEUE);
         }
 
+        playerBadgeUpdate(pls, nPl, cameraX, stageCamY);   // (12/11)
         SPR_update();
         SYS_doVBlankProcess();
     }

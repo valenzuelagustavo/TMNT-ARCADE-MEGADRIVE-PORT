@@ -101,6 +101,7 @@
 #include "difficulty.h"  // (20/10) foot soldiers extra por evento
 #include "scenes.h"
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level2_1.h"        // lvl21_pal, lvl21_sec00..10 (generado por rescomp)
 #include "level2_1_map.h"    // lvl21Map, tablas de secciones y de camara
 #include "level2_1_limits.h" // lvl21WalkTop/Bot + la cornisa (generado)
@@ -1709,6 +1710,7 @@ SceneId showScene21() {
     SceneId jump = PAUSE_NO_JUMP;   // (26/09) nivel elegido en el menu de pausa
     pauseReset();
     idleMissileReset();
+    playerBadgeReset();   // (12/11)
     bossVoReset();
     while (running) {
         // Pausa (START del control 1). Primero de todo en el frame.
@@ -2324,6 +2326,7 @@ SceneId showScene21() {
         // (26/09) El viejo atajo START + A (cortar el nivel) se fue: ahora START
         // abre la pausa, y desde ahi se salta a cualquier nivel.
 
+        if (!outro) playerBadgeUpdate(pls, nPl, cameraX, cameraY);   // (12/11)
         SPR_update();
         SYS_doVBlankProcess();
     }

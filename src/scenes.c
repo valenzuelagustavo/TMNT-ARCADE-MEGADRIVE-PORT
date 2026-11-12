@@ -1,6 +1,7 @@
 #include "scenes.h"
 #include "build_config.h"   // (01/11) TMNT_FULL / TMNT_LITE
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "intro.h"   // sega_logo_spr, rocksteady_spr
 #include "menus.h"   // title_menu_bg, title_cursor, char_select_bg/badge/head
 #include "mode_select.h"   // (03/11) ms_banner, ms_mega, ms_arcade (rescomp)
@@ -3801,6 +3802,7 @@ SceneId showScene11() {
     SceneId jump = PAUSE_NO_JUMP;   // (26/09) nivel elegido en el menu de pausa
     pauseReset();
     idleMissileReset();
+    playerBadgeReset();   // (12/11)
     while (1) {
         // 0. Pausa (START del control 1). Va ANTES de los continues: el START
         //    que revive al jugador 1 no tiene que abrir la pausa.
@@ -4484,6 +4486,7 @@ SceneId showScene11() {
                                 floorFireY[ff] - FLOOR_FIRE_H);
         }
 
+        playerBadgeUpdate(pls, nPl, cameraX, 0);   // (12/11)
         SPR_update();
         SYS_doVBlankProcess();
     }
@@ -5153,6 +5156,7 @@ SceneId showScene12() {
     SceneId jump = PAUSE_NO_JUMP;   // (26/09) nivel elegido en el menu de pausa
     pauseReset();
     idleMissileReset();
+    playerBadgeReset();   // (12/11)
     bossVoReset();
     while (1) {
         // 0. Pausa (START del control 1), antes de los continues.
@@ -5887,6 +5891,7 @@ SceneId showScene12() {
         // 8b. Animar el humo del techo + su scroll de parallax.
         smokeUpdate(dispCam);
 
+        if (cutScene == 0) playerBadgeUpdate(pls, nPl, cameraX, 0);   // (12/11)
         SPR_update();
         SYS_doVBlankProcess();
     }
