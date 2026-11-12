@@ -81,6 +81,17 @@ static void holeRelease(u16 i) {
 static s16 propsCamX;                  // (10/11) la camara del cuadro (para level_dojo.c)
 s16 dojoPropsCamX(void) { return propsCamX; }
 
+// (11/11b) Cola de espera: puertas abiertas y huecos cavados esperan, con el sprite quieto, a que
+// haya lugar (tope de vivos 3). Si el jugador corre, se acumulaban muchas a la vez (sprites de
+// puerta/hueco + soldiers entrando) y en consola real el sprite engine perdia subidas de tiles
+// (BG y puertas corruptos). Ahora una puerta/hueco nuevo arranca solo si lo que ya debe salir
+// (vivos + pendientes) mas lo suyo entra en el tope + DP_QUEUE_EXTRA.
+#define DP_QUEUE_EXTRA   2
+static u16 dpOwed(void);                        // soldiers que deben salir de puertas y huecos ya abiertos
+static bool dpRoomFor(u16 n) {
+    return (bool)(stageAliveEnemies() + dpOwed() + n <= stageMaxAlive() + DP_QUEUE_EXTRA);
+}
+
 static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
     // (10/11) En el tramo del SEGUNDO tigre (desde que se dispara su oleada hasta que muere) no
     // sale ningun soldier del piso: los huecos esperan (siguen dormidos / pendientes) y salen al
@@ -88,7 +99,7 @@ static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
     const bool tigerSeg = (lead >= (s16)(TG_DOOR1_X - TG_TRIG_DX)) && !dojoTigerGone(1);
     for (u16 i = 0; i < HOLE_N; i++) {
         const DojoHole* h = &holes[i];
-        if (hSt[i] == HS_DORMANT && lead >= h->trigX && !tigerSeg) { hSt[i] = HS_DIG; hT[i] = 0; }
+        if (hSt[i] == HS_DORMANT && lead >= h->trigX && !tigerSeg && dpRoomFor(1)) { hSt[i] = HS_DIG; hT[i] = 0; }
         if (hSt[i] == HS_DIG) {
             if (++hT[i] >= HOLE_DIG_TICKS) hSt[i] = HS_PENDING;
         }
@@ -433,10 +444,18 @@ void dojoPropsBoss(bool on) {
     }
 }
 
+static u16 dpOwed(void) {
+    u16 n = 0;
+    for (u16 i = 0; i < DOOR_N; i++) n += dLeft[i];
+    for (u16 i = 0; i < HOLE_N; i++) if (hSt[i] == HS_DIG || hSt[i] == HS_PENDING) n++;
+    return n;
+}
+
 static void doorsUpdate(s16 camX, s16 lead) {
     for (u16 i = 0; i < DOOR_N; i++) {
         const DojoDoor* d = &doors[i];
-        if (!dBoss && dSt[i] == DS_IDLE && lead >= (s16)(d->x - DOOR_TRIG_DX) && lead <= (s16)(d->x + 60))
+        if (!dBoss && dSt[i] == DS_IDLE && lead >= (s16)(d->x - DOOR_TRIG_DX) && lead <= (s16)(d->x + 60) &&
+            dpRoomFor(DOOR_SOLDIERS))
             doorStart(i, DOOR_SOLDIERS);
         if (dSt[i] == DS_IDLE || dSt[i] == DS_DONE) continue;
 

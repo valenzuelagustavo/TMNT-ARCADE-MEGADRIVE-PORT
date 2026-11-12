@@ -839,6 +839,8 @@ static void spawnWaveEnemy(Enemy* e, u8 type, s8 side, s16 camX, s16 atX) {
     setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
 }
 
+u16 stageMaxAlive(void) { return stageMaxAliveV; }
+
 u16 stageAliveEnemies(void) {
     u16 n = 0;
     if (!stageEnemyList) return 0;

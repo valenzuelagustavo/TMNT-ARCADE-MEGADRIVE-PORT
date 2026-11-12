@@ -1,0 +1,72 @@
+--- a/src/sprite_eng.c
++++ b/src/sprite_eng.c
+@@ -67,7 +67,7 @@
+ 
+ //static VDPSprite* updateSpriteTable(Sprite* sprite, VDPSprite* vdpSprite);
+ 
+-static void loadTiles(Sprite* sprite);
++static bool loadTiles(Sprite* sprite);
+ static Sprite* sortSprite(Sprite* sprite);
+ static void moveAfter(Sprite* pos, Sprite* sprite);
+ static u16 getSpriteIndex(Sprite* sprite);
+@@ -1508,9 +1508,12 @@
+         {
+             if (status & NEED_TILES_UPLOAD)
+             {
+-                loadTiles(sprite);
+-                // tiles upload and sprite table done
+-                status &= ~NEED_TILES_UPLOAD;
++                // TMNT port (11/11b): if the DMA queue / temp buffer is full the upload used to be
++                // silently lost (sprite drawn with stale tiles forever). Keep the flag and retry
++                // on the next SPR_update instead.
++                if (loadTiles(sprite))
++                    // tiles upload and sprite table done
++                    status &= ~NEED_TILES_UPLOAD;
+             }
+ 
+             // update SAT now
+@@ -1976,8 +1979,9 @@
+     return status;
+ }
+ 
+-static void loadTiles(Sprite* sprite)
+-{
++static bool loadTiles(Sprite* sprite)
++{
++    bool ok = TRUE;
+     START_PROFIL
+ 
+     TileSet* tileset = sprite->frame->tileset;
+@@ -1998,9 +2002,13 @@
+ 
+             // unpack in temp buffer obtained from DMA queue
+             if (buf) unpack(compression, (u8*) FAR_SAFE(tileset->tiles, lenInWord * 2), buf);
++            else
++            {
++                ok = FALSE;
+ #if (LIB_LOG_LEVEL >= LOG_LEVEL_ERROR)
+-            else KLog("  loadTiles: unpack tileset failed (DMA temporary buffer is full)");
++                KLog("  loadTiles: unpack tileset failed (DMA temporary buffer is full)");
+ #endif
++            }
+ 
+ #ifdef SPR_DEBUG
+             char str1[32];
+@@ -2028,7 +2036,7 @@
+ #endif
+             // just queue DMA operation to transfer tileset data to VRAM
+             if (!queued)
+-                DMA_queueDma(DMA_VRAM, FAR_SAFE(tileset->tiles, lenInWord * 2), (sprite->attribut & TILE_INDEX_MASK) * 32, lenInWord, 2);
++                ok = DMA_queueDma(DMA_VRAM, FAR_SAFE(tileset->tiles, lenInWord * 2), (sprite->attribut & TILE_INDEX_MASK) * 32, lenInWord, 2);
+ 
+ #ifdef SPR_DEBUG
+             KLog_U3("  loadTiles - queue DMA: from=", (u32) tileset->tiles, " to=", (sprite->attribut & TILE_INDEX_MASK) * 32, " size in word=", lenInWord);
+@@ -2037,6 +2045,8 @@
+     }
+ 
+     END_PROFIL(PROFIL_LOADTILES)
++
++    return ok;
+ }
+ 
+ static Sprite* sortSprite(Sprite* sprite)

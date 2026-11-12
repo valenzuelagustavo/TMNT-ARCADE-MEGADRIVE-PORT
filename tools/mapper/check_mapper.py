@@ -160,6 +160,11 @@ def main():
                 print('AVISO: sprite_eng.c tiene el arreglo de DMA FAR pero lib_ssf\\libmd.a es mas vieja: correr build_sgdk_lib_ssf.bat.')
             else:
                 print('SGDK: arreglo de DMA FAR de sprites presente y lib_ssf actualizada.')
+            # (11/11b) Subida de tiles que se perdia con la cola DMA llena (0.5.1, Dojo 5-2 en consola real).
+            if 'TMNT port (11/11b)' not in open(spr, encoding='latin1').read():
+                print('AVISO: C:\\SGDK\\src\\sprite_eng.c NO tiene el reintento de subida de tiles (sgdk_sprite_upload_retry.patch):')
+                print('       con muchos sprites a la vez (Dojo) la cola DMA se llena y puertas/huecos quedan con tiles rotos.')
+                print('       Aplicar el patch y correr tools\\mapper\\build_sgdk_lib_ssf.bat.')
     return 0
 
 

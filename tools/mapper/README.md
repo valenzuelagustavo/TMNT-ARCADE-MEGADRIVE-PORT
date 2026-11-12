@@ -74,6 +74,16 @@ Arreglo: `tools\mapper\sgdk_sprite_far_dma.patch` (parche a `C:\SGDK\src\sprite_
 si el cuadro esta en >= 0x300000 se copia a la RAM del DMA (`DMA_copyAndQueueDma`) mientras el banco esta
 mapeado. Aplicarlo (a mano son 6 lineas) y correr `build_sgdk_lib_ssf.bat`; `check_mapper.py` avisa si falta.
 
+### Subidas de tiles que se perdian (11/11b, 0.5.2)
+
+`loadTiles` de SGDK ignoraba el resultado de la cola DMA (80 entradas) y del buffer temporal (8 KB): si estaban
+llenos, la subida se perdia y el sprite quedaba con los tiles viejos para siempre (en las puertas/huecos del Dojo,
+que tienen el cuadro quieto, eso se ve como graficos rotos hasta que cambian de cuadro). Con muchos sprites a la
+vez (Dojo corriendo a la derecha) pasa en consola real y no en emulador.
+Arreglo: `tools\mapper\sgdk_sprite_upload_retry.patch` (`C:\SGDK\src\sprite_eng.c`): `loadTiles` devuelve si pudo
+encolar y `SPR_update` conserva `NEED_TILES_UPLOAD` para reintentar en el proximo cuadro. Despues de aplicarlo,
+`build_sgdk_lib_ssf.bat`; `check_mapper.py` avisa si falta.
+
 ## Compilar
 
 (LITE: solo `tools\mapper\build_rom_plain.bat`, no necesita nada mas.)

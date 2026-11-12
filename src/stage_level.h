@@ -317,6 +317,7 @@ u16 stageExtraVram(void);
 void stageShake(u8 frames);
 // Soldiers vivos (estado != INACTIVE).
 u16 stageAliveEnemies(void);
+u16 stageMaxAlive(void);       // (11/11) tope de vivos en curso (3 en 1P, 2 en 2P)
 // (23/10) Jugadores guionados: con el bit k prendido stage_level NO llama a
 // updatePlayer para ese jugador (lo mueve el nivel con playerCutscene*) y no
 // corre el misil de quieto (ARCADE). Se pone en 0 al entrar a cada nivel.
