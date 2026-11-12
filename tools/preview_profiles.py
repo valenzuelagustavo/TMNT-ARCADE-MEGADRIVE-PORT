@@ -63,7 +63,8 @@ def slide_x(t):
 
 def frame(name, data, info, tick=None, ndata=5, ninfo=4):
     f = Image.new('RGBA', (W, H), (0, 0, 0, 255))
-    p = Image.open(os.path.join(PROF, '%s_profile.png' % name)).convert('RGBA')
+    idx = ['leo', 'mike', 'don', 'raph'].index(name)      # (12/11) retratos del selector: 4 cuadros
+    p = Image.open(os.path.join(PROF, 'profile_portraits.png')).convert('RGBA').crop((idx * 64, 0, idx * 64 + 64, 128))
     x = PROFILE_REST_X if tick is None else slide_x(tick)
     f.paste(p, (x, PROFILE_Y), p)
     if tick is None:

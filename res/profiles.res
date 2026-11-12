@@ -11,15 +11,14 @@
 // el retrato ENTRA deslizandose desde el borde derecho: un sprite se mueve
 // pixel a pixel sin tocar el tilemap.
 //
-// Cada PNG tiene su PROPIA paleta (los 4 no entran juntos en 16 colores), pero
-// como en pantalla hay uno solo por vez, el codigo carga en PAL0 la paleta del
-// que salio sorteado. El indice 0 esta declarado transparente en los 4 PNG y no
-// lo usa el arte -> no hay agujeros.
+// (12/11) Los 4 comparten la paleta del selector (en PAL0). El indice 0 es transparente y
+// no lo usa el arte -> no hay agujeros.
 //
 // COMENTARIOS EN ASCII PURO (rescomp lee los .res con Cp1252).
 // =============================================================================
 
-SPRITE profile_leo  "images/profiles/leo_profile.png"  8 16 FAST 0
-SPRITE profile_mike "images/profiles/mike_profile.png" 8 16 FAST 0
-SPRITE profile_don  "images/profiles/don_profile.png"  8 16 FAST 0
-SPRITE profile_raph "images/profiles/raph_profile.png" 8 16 FAST 0
+// (12/11) Un solo SPRITE de 4 cuadros (0 Leo, 1 Mike, 2 Don, 3 Raph) con los retratos del selector de
+// personajes (images/profiles/profile_portraits.png, tools/gen_profile_portraits.py) y UNA paleta para
+// los 4 (el codigo la carga en PAL0). Reemplaza a profile_leo/mike/don/raph (los PNG viejos, cada uno con
+// su paleta, estan en images/profiles/_descartados/).
+SPRITE profile_portraits "images/profiles/profile_portraits.png" 8 16 FAST 0

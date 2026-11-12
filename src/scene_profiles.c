@@ -27,7 +27,7 @@
 // ===========================================================================
 
 #include "scenes.h"
-#include "profiles.h"   // profile_leo, profile_mike, profile_don, profile_raph
+#include "profiles.h"   // profile_portraits (4 cuadros: Leo, Mike, Don, Raph; los del selector)
 #include "level1.h"     // title_font, title_font_pal (la fuente arcade)
 #include "audio.h"      // music_profiles ("02 - Character Profiles.vgm")
 #include "hiscore.h"    // (22/10) hiscoreBoardAttract: despues de los perfiles, la tabla
@@ -74,34 +74,33 @@
 // es el mismo que usa el resto del juego: 0=Leo 1=Mike 2=Don 3=Raph.
 // ---------------------------------------------------------------------------
 typedef struct {
-    const SpriteDefinition *portrait;
     const char             *data[DATA_LINES];   // nombre, edad, altura, peso, arma
     const char             *info[INFO_LINES];   // descripcion
 } TurtleProfile;
 
 static const TurtleProfile turtleProfiles[4] = {
-    {   &profile_leo,
+    {
         { "LEONARDO", "16", "5'01''", "155 LBS", "KATANA BLADE" },
         { " LEADER OF THE BOYS.",
           " IF GETS SERIOUS, HIS SWORDS START",
           "SLICING EVERYTHING IN SIGHT .....",
           "INCLUDING SALAMI PIZZA!" } },
 
-    {   &profile_mike,
+    {
         { "MICHAELANGELO", "15", "5'00''", "150 LBS", "NUNCHAKUS" },
         { " PARTY DUDE AND PIZZA CONNOISSEUR",
           "EXTRAORDINAIRE.",
           " TAKES OCCASIONAL BREAK FROM",
           "PARTYING TO SMASH HEADS...AND FOOTS!" } },
 
-    {   &profile_don,
+    {
         { "DONATELLO", "15", "4'09''", "145 LBS", "BO STAFF" },
         { " HIPPEST MACHINE FREAK THIS SIDE",
           "OF SHELLVILLE.",
           " AVOIDS SUSHI LIKE A BAD CASE",
           "OF RUST!" } },
 
-    {   &profile_raph,
+    {
         { "RAPHAEL", "15", "5'01''", "147 LBS", "PAIR OF SAI" },
         { " WILD BOY OF THE BUNCH.",
           " RAW ENERGY CAN FINISH OFF A FOOT..",
@@ -179,9 +178,17 @@ SceneId showProfiles(void) {
     VDP_setTextPalette(PAL2);
 
     // --- Retrato: su paleta va a PAL0 (en pantalla hay uno solo por vez) ---
-    PAL_setPalette(PAL0, tp->portrait->palette->data, DMA);
-    Sprite *portrait = SPR_addSprite(tp->portrait, PROFILE_START_X, PROFILE_Y,
+    // (12/11) Los 4 retratos son los del selector: un sprite de 4 cuadros con UNA paleta (FAR: se copia
+    // a RAM con FAR_SAFE por si cae pasado los 3 MB).
+    u16 portraitPal[16];
+    memcpy(portraitPal, FAR_SAFE(profile_portraits.palette->data, 32), 32);
+    PAL_setPalette(PAL0, portraitPal, DMA);
+    Sprite *portrait = SPR_addSprite(&profile_portraits, PROFILE_START_X, PROFILE_Y,
                                      TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    if (portrait) {
+        SPR_setAutoAnimation(portrait, FALSE);
+        SPR_setFrame(portrait, pick);
+    }
 
     playMusicVol(music_profiles, PROFILE_MUSIC_VOL);
 
