@@ -13,7 +13,7 @@ Sale con codigo 1 si la cabecera no coincide con la edicion pedida o si LITE pas
 Si todo esta bien copia out/rom.bin a out/tmnt_megadrive_port_<version>_<edicion>.bin
 (la version sale de GAME_VERSION en src/scenes.c). Esa copia es la que se publica.
 
-(04/11) La copia FULL sale rellena con 0xFF hasta 5 MB (0x500000): el Everdrive MD v2.6
+(04/11) (12/11: ahora en un archivo aparte, _full_pad5mb.bin; _full.bin queda sin relleno) La copia FULL rellena sale con 0xFF hasta 5 MB (0x500000): el Everdrive MD v2.6
 solo activa el bank switching con ROMs de mas de 4 MB, y los testers que la rellenaban a
 mano la corrompian. Los bytes de relleno nunca se leen; out/rom.bin queda tal cual.
 """
@@ -69,15 +69,21 @@ def main():
         if len(d) > FULL_PAD_SIZE:
             print('ERROR: FULL pasa de 5 MB (%d KB): no se puede rellenar' % (len(d) // 1024))
             return 1
+        # (12/11) Salen DOS archivos: _full.bin (la ROM tal cual) y _full_pad5mb.bin (rellena con 0xFF
+        # hasta 5 MB: la que hay que dar a los testers con Everdrive basicos / v2.6).
+        shutil.copyfile(ROM, dst)
+        pad = dst[:-4] + '_pad5mb.bin'
         out = d + b'\xff' * (FULL_PAD_SIZE - len(d))
-        with open(dst, 'wb') as f:
+        with open(pad, 'wb') as f:
             f.write(out)
         # Relectura: que el archivo escrito mida 5 MB y empiece igual que la ROM.
-        chk = open(dst, 'rb').read()
+        chk = open(pad, 'rb').read()
         if len(chk) != FULL_PAD_SIZE or chk[:len(d)] != d:
             print('ERROR: el archivo rellenado no coincide con la ROM')
             return 1
         print('FULL: %d KB de ROM + relleno 0xFF hasta %d KB' % (len(d) // 1024, FULL_PAD_SIZE // 1024))
+        print('OK -> %s (sin relleno)' % os.path.relpath(dst, ROOT))
+        dst = pad
     else:
         shutil.copyfile(ROM, dst)
     print('OK -> %s' % os.path.relpath(dst, ROOT))

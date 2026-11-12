@@ -12,7 +12,7 @@ expone al codigo como `TMNT_FULL` / `TMNT_LITE` (y `TMNT_EDITION`). Hoy el conte
 dos. Cuando la ROM pase de 4 MB, lo "extra" que no entre se envuelve en `#if TMNT_FULL ... #endif` y sus
 recursos van en `.res` propios que LITE no incluye. LITE muestra `LITE` en el menu de titulo (para los
 reportes de bugs). Cada script termina con `check_edition.py`, que comprueba la cabecera (y que LITE
-entre en 4 MB) y deja `out\tmnt_megadrive_port_<version>_full.bin` / `_lite.bin`: esa copia es la que se publica.
+entre en 4 MB) y deja `out\tmnt_megadrive_port_<version>_full_pad5mb.bin` (FULL rellena a 5 MB: la que se publica; tambien deja `_full.bin` sin relleno) / `_lite.bin`.
 
 ## Mapper SSF (bank switch)
 

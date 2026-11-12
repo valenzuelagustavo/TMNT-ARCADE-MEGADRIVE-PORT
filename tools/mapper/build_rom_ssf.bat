@@ -5,7 +5,7 @@ rem ===========================================================================
 rem Desde cualquier carpeta: compila el proyecto con ENABLE_BANK_SWITCH=1 y la
 rem libreria de C:\SGDK\lib_ssf (ver build_sgdk_lib_ssf.bat) y despues revisa
 rem el reparto de la ROM con check_mapper.py y la cabecera con check_edition.py
-rem (deja out\tmnt_megadrive_port_<version>_full.bin). Ver src\build_config.h.
+rem (deja out\tmnt_megadrive_port_<version>_full.bin y _full_pad5mb.bin). Ver src\build_config.h.
 rem
 rem Hace un "clean" antes: los objetos de out\ compilados sin el flag (la rama
 rem main, Genesis Code) no se pueden mezclar con estos.
