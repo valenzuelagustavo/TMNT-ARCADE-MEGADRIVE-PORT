@@ -233,20 +233,28 @@ static s16 ledgeSnap(s16 y) {
     return (y - cur->ledgeTop <= cur->ledgeBot - y) ? cur->ledgeTop : cur->ledgeBot;
 }
 
-static void ledgePlayer(Player* p, s16 prevX, s16 prevY, bool* wasAir) {
-    if (!ledgeOn()) return;
+// (12/11) *fall = "cayendo al piso de abajo": desde que playerFallTo lo manda a 'lb' hasta que
+// pisa. En el aire el carril puede subir (apretando ARRIBA) y volver a meterse en la banda: el
+// aterrizaje caia otra vez adentro, playerFallTo lo mandaba abajo con otro saltito
+// (PLAYER_DROP_HOP_Q) y asi en bucle ("pequenos rebotes" hasta soltar ARRIBA; mismo bug que el
+// 2-1). Mientras cae, si el carril quedo por encima de 'lb' dentro del tramo del escalon, se lo
+// devuelve a 'lb' (playerFallTo suma la diferencia a la altura: el sprite no salta).
+static void ledgePlayer(Player* p, s16 prevX, s16 prevY, bool* wasAir, bool* fall) {
+    if (!ledgeOn()) { *fall = FALSE; return; }
     const s16 lt = cur->ledgeTop, lb = cur->ledgeBot;
     // (18/10) Fuera del tramo del escalon (plataforma de la fabrica) la banda
     // es piso comun: solo cuenta con los pies dentro de [ledgeX0, ledgeX1).
     bool at = ledgeAtX((s16)(p->x + FOOT_DX));
     if (!isPlayerJumping(p)) {
         if (*wasAir) {                              // aterrizo este frame
+            *fall = FALSE;
             if (at && inLedge(p->y)) {
                 if (p->y <= lt + LEDGE_SNAP) p->y = lt;
-                else playerFallTo(p, lb);
+                else { playerFallTo(p, lb); *fall = TRUE; }
             }
         } else if (at && prevY <= lt && p->y > lt) {    // se paso del borde
             playerFallTo(p, lb);
+            *fall = TRUE;
         } else if (at && prevY >= lb && p->y < lb) {    // contra el escalon
             p->y = lb;
         } else if (at && inLedge(p->y)) {
@@ -256,6 +264,8 @@ static void ledgePlayer(Player* p, s16 prevX, s16 prevY, bool* wasAir) {
         // (18/10) Arriba, los costados en diagonal son pared.
         s16 out = ledgeTopOut((s16)(p->x + FOOT_DX), p->y);
         if (out) p->x = (s16)(p->x - out);
+    } else if (*fall && at && p->y < lb) {
+        playerFallTo(p, lb);                        // (12/11) cayendo: el carril no vuelve a subir
     }
     *wasAir = isPlayerJumping(p);
 }
@@ -1084,6 +1094,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         eStepZ[i] = 0; ljT[i] = 0;
     }
     bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
+    bool plFall[MAX_PLAYERS]   = { FALSE, FALSE, FALSE, FALSE };   // (12/11) ver ledgePlayer
     u16 maxAlive = aliveCap(dosJugadores);
     stageMaxAliveV = maxAlive;
 
@@ -1175,7 +1186,7 @@ SceneId stageLevelRun(const StageLevel* L) {
             s16 prevX = pls[k]->x, prevY = pls[k]->y;
             updatePlayer(pls[k]);
             clampWalk(&pls[k]->x, &pls[k]->y, prevX, prevY, FOOT_DX);
-            ledgePlayer(pls[k], prevX, prevY, &plWasAir[k]);
+            ledgePlayer(pls[k], prevX, prevY, &plWasAir[k], &plFall[k]);
         }
         // (18/10) Deriva de la entrada cayendo (despues de la intro).
         if (dropTicks > 0) {
