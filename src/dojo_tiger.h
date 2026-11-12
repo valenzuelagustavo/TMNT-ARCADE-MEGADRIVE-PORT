@@ -12,7 +12,7 @@
 // artista redibujo con el tigre pintado (calzan EXACTO con el arte: x 1319 y
 // 1561, y 31, 78x80): el sprite de la puerta se dibuja encima del fondo.
 //
-//   PINTADO   la puerta con el tigre pintado (respira: 2 cuadros). (07/11) Lo
+//   PINTADO   la puerta con el tigre pintado (quieta, cuadro 0; (12/11) ya no respira). (07/11) Lo
 //             activa una OLEADA del nivel (level_dojo.c, dojoTigerStart): la
 //             camara queda clavada con la puerta en pantalla hasta matarlo.
 //   PARPADEO  se saca la puerta pintada y el tigre queda como SILUETA blanca /

@@ -92,6 +92,13 @@ static bool dpRoomFor(u16 n) {
     return (bool)(stageAliveEnemies() + dpOwed() + n <= stageMaxAlive() + DP_QUEUE_EXTRA);
 }
 
+// (12/11) Los HUECOS no hacen cola: no se ve ninguno hasta que su soldier puede salir. Antes valian
+// DP_QUEUE_EXTRA lugares de mas y se abrian hasta 5 huecos a la vez con el tope en 3 vivos; los 2
+// de mas se quedaban abiertos, vacios, hasta que mataban a alguien. (Las puertas si siguen con cola.)
+static bool dpRoomNow(u16 n) {
+    return (bool)(stageAliveEnemies() + dpOwed() + n <= stageMaxAlive());
+}
+
 static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
     // (10/11) En el tramo del SEGUNDO tigre (desde que se dispara su oleada hasta que muere) no
     // sale ningun soldier del piso: los huecos esperan (siguen dormidos / pendientes) y salen al
@@ -99,7 +106,7 @@ static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
     const bool tigerSeg = (lead >= (s16)(TG_DOOR1_X - TG_TRIG_DX)) && !dojoTigerGone(1);
     for (u16 i = 0; i < HOLE_N; i++) {
         const DojoHole* h = &holes[i];
-        if (hSt[i] == HS_DORMANT && lead >= h->trigX && !tigerSeg && dpRoomFor(1)) { hSt[i] = HS_DIG; hT[i] = 0; }
+        if (hSt[i] == HS_DORMANT && lead >= h->trigX && !tigerSeg && dpRoomNow(1)) { hSt[i] = HS_DIG; hT[i] = 0; }   // (12/11) solo si sale ya
         if (hSt[i] == HS_DIG) {
             if (++hT[i] >= HOLE_DIG_TICKS) hSt[i] = HS_PENDING;
         }

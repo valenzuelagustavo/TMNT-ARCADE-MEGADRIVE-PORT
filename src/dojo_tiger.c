@@ -307,8 +307,9 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
             SPR_setDepth(t->door, SPR_MAX_DEPTH);   // detras de todo, delante del fondo
             t->look = 0;
         }
-        u8 f = (u8)((frameCnt / TG_BREATH_T) & 1);
-        if (t->look != f + 1) { SPR_setFrame(t->door, f); t->look = (u8)(f + 1); }
+        // (12/11) QUIETA en el cuadro 0 (tigre "fundido"): antes "respiraba" entre el 0 y el 1 (el
+        // resaltado) y parecia que ya se estaba activando. El resaltado/parpadeo es solo el aviso
+        // (la silueta de TS_FLASH) cuando le toca salir.
         SPR_setPosition(t->door, sx, (s16)(TG_DOOR_Y - stageCamY));
         break;
     }
