@@ -21,11 +21,13 @@
 
 static struct { s16 x, y, cam; u16 t; } imIdle[MAX_PLAYERS];
 static struct { u8 on; s16 x, y, z; u8 tick, fr; Sprite* s; } imMis;
+static bool imHold = FALSE;   // (12/11) la escena lo pone en TRUE durante la entrada/pelea del jefe
 static struct { Sprite* s[4]; u8 owner[4]; s16 cx, cy; u8 frame, tick; } imBoom;
 
 void idleMissileReset(void) {
     for (u16 k = 0; k < MAX_PLAYERS; k++) { imIdle[k].t = 0; imIdle[k].x = imIdle[k].y = imIdle[k].cam = -32000; }
     imMis.on = 0; imMis.s = NULL;
+    imHold = FALSE;
     for (u16 q = 0; q < 4; q++) imBoom.s[q] = NULL;
 }
 
@@ -141,6 +143,8 @@ static void imMisUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
                     (s16)(imMis.y - imMis.z - IM_H - camY));
 }
 
+void idleMissileHold(bool hold) { imHold = hold; }
+
 void idleMissileUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
     if (dificultad != DIFICULTAD_ARCADE) return;
     const u16 limit = (u16)((IS_PAL_SYSTEM ? 50 : 60) * IDLE_MISSILE_SECS);
@@ -149,7 +153,7 @@ void idleMissileUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
         bool still = (bool)(p->sprite && !isPlayerGameOver(p) && p->state == STATE_IDLE &&
                             p->x == imIdle[k].x && p->y == imIdle[k].y && camX == imIdle[k].cam);
         imIdle[k].x = p->x; imIdle[k].y = p->y; imIdle[k].cam = camX;
-        if (!still) { imIdle[k].t = 0; continue; }
+        if (!still || imHold) { imIdle[k].t = 0; continue; }   // (12/11) con imHold el contador no corre
         if (++imIdle[k].t >= limit && !imMis.on && !imBoom.s[0]) {
             imIdle[k].t = 0;
             imFire(p, camY);

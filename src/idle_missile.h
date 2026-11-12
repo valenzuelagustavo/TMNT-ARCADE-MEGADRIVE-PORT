@@ -23,6 +23,10 @@
 #define IDLE_MISSILE_SECS   7
 
 void idleMissileReset(void);
+// (12/11) hold = TRUE: el contador de quieto no corre (el misil que ya cayo sigue). Se
+// llama cada frame ANTES de idleMissileUpdate. La 1-2 lo usa en la entrada y la pelea
+// con el jefe (la capsula, la voz y la entrada del jefe te dejan parado a la fuerza).
+void idleMissileHold(bool hold);
 void idleMissileUpdate(Player** pls, u8 nPl, s16 camX, s16 camY);
 
 #endif

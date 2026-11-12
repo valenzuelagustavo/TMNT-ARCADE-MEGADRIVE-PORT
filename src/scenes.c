@@ -5169,6 +5169,7 @@ SceneId showScene12() {
                 if (!isPlayerGameOver(pls[k])) playerCutsceneWatch(pls[k]);
         } else {
             for (u8 k = 0; k < nPl; k++) updatePlayer(pls[k]);
+            idleMissileHold(phase == 3);               // (12/11) no en la entrada/pelea del jefe
             idleMissileUpdate(pls, nPl, cameraX, 0);   // (14/10) modo ARCADE
         }
 
