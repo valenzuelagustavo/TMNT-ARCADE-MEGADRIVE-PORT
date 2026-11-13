@@ -2223,17 +2223,22 @@ static s16 thrownVFlipShift(const Enemy* e) {
 // paleta, al frente) con sus 3 cuadros a mano, y al terminar se saca. El enemigo sigue ocupando su lugar
 // (state DEAD, thrown 7) hasta el final, asi que nada nuevo entra mientras dura.
 // ---------------------------------------------------------------------------
-// (13/11) Cualquier soldier de la paleta del morado (el morado, la lanza y el martillo), no solo el ultimo:
+// (13/11) El cuadro grande del naranja es el mismo con otros dos indices de color (misma paleta, PAL2).
+static const SpriteDefinition* scaleThrowDef(const Enemy* e) {
+    return (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) ? &foot_scale_throw_orange : &foot_scale_throw;
+}
+
+// (13/11) Cualquier soldier de la paleta del morado (el morado, la lanza y el martillo) y el naranja, no solo el ultimo:
 // el cooldown de la llave (PLAYER_THROW_CD_F) ya la espacia. Es AL AZAR (SCALE_THROW_PCT %): si no sale,
 // vuela hacia atras como siempre. Se tira el dado una vez, al soltarlo.
 static bool scaleThrowOk(const Enemy* e) {
     if (dificultad == DIFICULTAD_ARCADE) return FALSE;     // (13/11) solo en MEGA MODE
     if (e->type != ENEMY_TYPE_FOOT_SOLDIER && e->type != ENEMY_TYPE_FOOT_SOLDIER_SPEAR &&
-        e->type != ENEMY_TYPE_FOOT_SOLDIER_HAMMER) return FALSE;
+        e->type != ENEMY_TYPE_FOOT_SOLDIER_HAMMER && e->type != ENEMY_TYPE_FOOT_SOLDIER_ORANGE) return FALSE;
     // Con otros enemigos en pantalla la VRAM puede no alcanzar para los 224 tiles del cuadro grande: se
     // comprueba ANTES de sacar el sprite del soldier (si no entra, vuela hacia atras como siempre).
     if (!e->sprite || !e->sprite->definition) return FALSE;
-    if ((u16)SPR_getFreeVRAM() + e->sprite->definition->maxNumTile < foot_scale_throw.maxNumTile) return FALSE;
+    if ((u16)SPR_getFreeVRAM() + e->sprite->definition->maxNumTile < scaleThrowDef(e)->maxNumTile) return FALSE;
     return (u8)(random() % 100) < SCALE_THROW_PCT;
 }
 
@@ -2268,8 +2273,9 @@ static bool scaleThrowStart(Enemy* e) {
     SPR_releaseSprite(e->sprite);                 // primero el del soldier: libera su VRAM
     e->sprite = NULL;
     if (e->thrower) addPlayerScore(e->thrower, 1);
-    if (sprVramFits(foot_scale_throw.maxNumTile))
-        e->sprite = SPR_addSprite(&foot_scale_throw, 0, 0, TILE_ATTR(pal, TRUE, FALSE, FALSE));
+    const SpriteDefinition* def = scaleThrowDef(e);   // solo mira e->type: el sprite del soldier ya se solto
+    if (sprVramFits(def->maxNumTile))
+        e->sprite = SPR_addSprite(def, 0, 0, TILE_ATTR(pal, TRUE, FALSE, FALSE));
     if (!e->sprite) { scaleThrowFinish(e); return TRUE; }     // sin lugar en VRAM: desaparece sin animacion
     e->thrown = 7;
     e->throwT = 0;

@@ -768,7 +768,8 @@
 //     va hacia atras a 3 px/f (~100 px).
 //   - Al tocar el piso sigue la anim de muerte desde el frame tirado.
 // (13/11) LLAVE HACIA LA PANTALLA: si el soldier que se tira es de la paleta del MORADO (morado, lanza o
-// martillo), solo en Mega Mode y con SCALE_THROW_PCT % de probabilidad, al
+// martillo) o es el NARANJA (usa foot_scale_throw_orange: los mismos cuadros con otros dos indices de color),
+// solo en Mega Mode y con SCALE_THROW_PCT % de probabilidad, al
 // soltarlo (en vez del vuelo hacia atras) se saca su sprite y se muestra foot_scale_throw (3 cuadros de
 // 112x128, el soldier tirado hacia la camara) al frente, centrado en su cuerpo; al terminar se saca y el
 // soldier queda muerto (e->thrown = 7).

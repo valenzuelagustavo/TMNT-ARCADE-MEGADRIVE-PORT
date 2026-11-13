@@ -63,6 +63,9 @@ SPRITE foot_soldier "sprites/foot_soldier_purple_13x13.png" 13 13 FAST 4
 // (13/11) La llave hacia la pantalla: 3 cuadros de 112x128 (14x16 tiles) del morado "lanzado hacia
 // la camara", la misma paleta que el morado (PAL2). Sin animacion propia: enemy.c pasa los cuadros a mano.
 SPRITE foot_scale_throw "sprites/foot_scale_throw.png" 14 16 FAST 0
+// (13/11) Lo mismo para el NARANJA: los mismos cuadros y la misma paleta (PAL2); solo cambian dos indices
+// (2 -> 10 y 3 -> 9: los del traje morado por los del naranja). ~2,4 KB en ROM.
+SPRITE foot_scale_throw_orange "sprites/foot_scale_throw_orange.png" 14 16 FAST 0
 
 // Foot Soldier Naranja: sheet de 416x936 = grilla 4x9 de frames de 104x104px.
 // Misma grilla que las tortugas/regular. Usa PAL2 (la paleta unica de enemigos).
