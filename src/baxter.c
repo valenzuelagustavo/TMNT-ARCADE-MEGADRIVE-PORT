@@ -1,4 +1,5 @@
 #include "baxter.h"
+#include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // hit_turtles, foot_soldier_explode, mouser_hit_sfx
 #include "enemy.h"    // sprVramFits / sprDefragLock (30/09)
@@ -824,6 +825,7 @@ static void baxterBoomCreate(Baxter* b) {
 }
 
 static void baxterKill(Baxter* b) {
+    bossMusicDeath();                  // (13/11) se corta el tema del jefe
     b->hp    = 0;
     b->state = BAXTER_DEAD;
     b->boomFrame = 0;

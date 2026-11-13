@@ -1,4 +1,5 @@
 #include "shogun.h"
+#include "boss_vo.h"
 #include "difficulty.h"    // diffBossHp / diffBossTrack
 #include "audio.h"         // boss_hit, hit_turtles, boss_scream_rocksteady_vo
 #include "sfx_mix.h"       // sfxBoom
@@ -411,6 +412,7 @@ static void shogunStartSplit(Shogun* s, s16 x, s16 y) {
 
 static void shogunKill(Shogun* s) {
     s->hp = 0;
+    bossMusicDeath();                  // (13/11) se corta el tema del jefe
     sgEnter(s, SHOGUN_DEATH);
     s->blinks = 0;
     PAL_setPalette(PAL3, sgPal, DMA);

@@ -1,4 +1,5 @@
 #include "traag.h"
+#include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // boss_hit, hit_turtles, mouser_hit_sfx
 #include "enemy.h"    // sprDefragLock
@@ -584,6 +585,7 @@ static void traagBlowHits(Traag* g, Player** pls, u8 nPl) {
 
 static void traagKill(Traag* g) {
     g->hp = 0;
+    bossMusicDeath();                  // (13/11) se corta el tema del jefe
     g->state = TRAAG_DEATH;
     g->timer = 0;
     PAL_setPalette(PAL3, traagPal, DMA);

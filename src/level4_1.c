@@ -1171,6 +1171,7 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
         // cuando termina (boss_vo.h). Hasta ahi sigue el del garage.
         bossVoStart(boss_scream_bebop_vo, sizeof(boss_scream_bebop_vo),
                     music_boss, 80);
+        bossMusicSetBosses(2);          // (13/11) el tema se corta con la muerte del 2do jefe
         bebopSpawnArena(&bebop, &arena41);
         // PAL2 (ya sin soldiers): la paleta compartida "quemada", para el
         // parpadeo de vida baja de los dos jefes.

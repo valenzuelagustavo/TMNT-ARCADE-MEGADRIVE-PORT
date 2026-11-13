@@ -370,6 +370,7 @@ static void toraStartDash(Tora* t, s16 px) {
 
 static void toraKill(Tora* t) {
     t->hp = 0;
+    bossMusicDeath();                  // (13/11) se corta el tema del jefe
     toraSayRelease(t);
     toraDropBall(t);
     toraEnter(t, TORA_DEATH);

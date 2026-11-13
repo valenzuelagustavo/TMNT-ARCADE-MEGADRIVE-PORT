@@ -1,4 +1,5 @@
 #include "granitor.h"
+#include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // boss_hit, hit_turtles, foot_soldier_explode
 #include "boss_flash.h"
@@ -378,6 +379,7 @@ static void granToWalk(Granitor* g)  { granEnter(g, GRAN_WALK); g->accX = g->acc
 
 static void granKill(Granitor* g) {
     g->hp = 0;
+    bossMusicDeath();                  // (13/11) se corta el tema del jefe
     granEnter(g, GRAN_DEATH);
     g->dPhase = 0;
     g->blinks = 0;

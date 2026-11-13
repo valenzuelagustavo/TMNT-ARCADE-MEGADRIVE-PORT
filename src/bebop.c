@@ -1,4 +1,5 @@
 #include "bebop.h"
+#include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "level2_1_limits.h"   // lvl21WalkTop/Bot: la calle real del tramo final
 #include "audio.h"             // boss_scream_bebop_vo
@@ -470,6 +471,7 @@ bool bebopDamageEx(Bebop* b, s16 dmg, bool special) {
 
     if (b->hp <= 0) {
         b->hp = 0;
+        bossMusicDeath();          // (13/11) se corta el tema del jefe (con Rocksteady, el del ultimo)
         bebopEnter(b, BEBOP_DEAD);
         b->timer = BEBOP_DEAD_HOLD;
         bebopFlashOff(b);

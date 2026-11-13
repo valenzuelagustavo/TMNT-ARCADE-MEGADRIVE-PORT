@@ -26,4 +26,11 @@ void bossVoUpdate(void);
 bool bossVoActive(void);    // TRUE mientras habla (el tema todavia no entro)
 void bossVoReset(void);
 
+// (13/11) Muerte de un jefe: se corta el tema en el instante del golpe final (antes seguia
+// sonando hasta el jingle de fin de nivel y se pisaban). Llamar ANTES del grito / sonido de
+// muerte (el stop va primero, como en Krang y Shredder). Con dos jefes a la vez (4-1: Bebop +
+// Rocksteady) el nivel avisa con bossMusicSetBosses(2) y el tema se corta con el ultimo.
+void bossMusicSetBosses(u8 n);
+void bossMusicDeath(void);
+
 #endif

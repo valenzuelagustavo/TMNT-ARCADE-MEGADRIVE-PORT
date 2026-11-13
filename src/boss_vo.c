@@ -18,7 +18,20 @@ static u16       framesLeft   = 0;    // frames hasta arrancar el tema
 // frame arriesga que el arranque del tema nulo lo pise en CH1.
 #define BOSS_VO_STOP_DELAY  2
 
+static u8 bossesLeft = 1;     // (13/11) jefes que faltan matar para cortar el tema
+
+void bossMusicSetBosses(u8 n) { bossesLeft = n ? n : 1; }
+
+void bossMusicDeath(void) {
+    if (bossesLeft > 1) { bossesLeft--; return; }
+    bossesLeft = 1;
+    pendingMusic = NULL;      // si el tema todavia esperaba la voz de entrada, no arranca despues
+    framesLeft   = 0;
+    XGM2_stop();
+}
+
 void bossVoReset(void) {
+    bossesLeft = 1;
     pendingMusic = NULL;
     pendingVo    = NULL;
     startDelay   = 0;

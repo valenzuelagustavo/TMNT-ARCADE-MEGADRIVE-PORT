@@ -1,4 +1,5 @@
 #include "rocksteady.h"
+#include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"   // hit_turtles (sonido de patada del jefe)
 
@@ -324,6 +325,7 @@ static void rsToKnockdown(Rocksteady* r) {
 
 static void rsToDead(Rocksteady* r) {
     r->hp = 0;
+    bossMusicDeath();                 // (13/11) se corta el tema del jefe (con Bebop, el del ultimo)
     r->state = ROCKSTEADY_DEAD;
     XGM2_stopPCM(SOUND_PCM_CH3);
     rocksteadyRestartAnim(r, ROCKSTEADY_ANIM_HURT, FALSE);
