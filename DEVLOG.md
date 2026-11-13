@@ -5978,3 +5978,7 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - Efecto colateral a mirar: el tema (music_intro_arcade, UNA pasada sin loop, 15,08 s) arranca 50 cuadros = 1,7 s antes y termina 1,7 s antes: queda mas silencio al final del titulo "SCENE 1" (hasta que showScene11Title lo apaga y el nivel entra con music_level1). Si molesta: dejarlo con loop (XGM2_setLoopNumber(-1)) y apagarlo en el titulo (ya lo hace title11StopMusic solo cuando termina), o arrancar music_level1 en vez de esperar.
 - Si en consola real "Hang on, April" se oye cortado/bajo con la musica encima, subir su prioridad no sirve (ya es 15): bajar CINEMATIC_MUSIC_VOL (90) un poco.
 - NO compilado completo (gcc -fsyntax-only de cinematic_fire.c) ni probado en emulador ni consola.
+
+## 12/11 (15) - Central Park (3-1, nieve): musica del nivel 80 -> 90
+- level_snow.c: `.musicVol` de `music_winter` pasa de 80 a 90 (pedido de Gustavo). El tema del jefe (Tora, `.bossMusicVol` y el 80 de `bossVoStart`) queda en 80.
+- NO compilado completo (gcc -fsyntax-only de level_snow.c) ni oido en emulador/consola.
