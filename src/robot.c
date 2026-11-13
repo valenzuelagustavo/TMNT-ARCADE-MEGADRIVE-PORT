@@ -542,6 +542,7 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
                     r->z = 0;
                     if (r->dying) {
                         r->state = ROBOT_DEAD;
+                        sfxBoom(15);                              // (12/11) la explosion de los foot soldiers
                         robotRestartAnim(r, ROBOT_ANIM_DESTROY, FALSE);
                         SPR_setAutoAnimation(r->sprite, FALSE);   // (08/11) cuadros a mano, 2 ticks c/u
                         r->timer = 0;

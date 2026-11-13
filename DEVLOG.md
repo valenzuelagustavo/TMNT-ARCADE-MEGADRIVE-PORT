@@ -5990,3 +5990,7 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - Sprites nuevos FAR (`res/level7_1_far.res`, FAST; NEAR no crece): `splinter_tied` 5x10 y `splinter_free` 7x10, de `tools/gen_factory_splinter_free.py` (paleta de las tortugas, PAL1). README del mapper actualizado.
 - Sin VRAM para el sprite (se reintenta 120 frames) Splinter queda colgado y sigue la salida: no se traba el nivel.
 - NO compilado completo (gcc -fsyntax-only de level7_1.c, stage_level.c y player.c) ni probado en emulador/consola. Mirar: la soga alargandose sin huecos, el pase atado->libre, el arco del salto al hueco (x 1872) y `check_mapper` (NEAR no deberia cambiar mucho: solo el codigo).
+
+## 12/11 (17) - Robot del latigo (Roadkill Rodney): al explotar suena la misma explosion que los foot soldiers
+- robot.c: al pasar a `ROBOT_DEAD` (golpe final, al tocar el piso) se llama `sfxBoom(15)` (sfx_mix.h: `foot_soldier_explode`, CH2 con caida a CH3), el mismo que usan los foot soldiers y la dinamita. Antes explotaba sin sonido propio.
+- NO compilado completo (gcc -fsyntax-only de robot.c) ni oido en emulador/consola.
