@@ -2223,9 +2223,12 @@ static s16 thrownVFlipShift(const Enemy* e) {
 // paleta, al frente) con sus 3 cuadros a mano, y al terminar se saca. El enemigo sigue ocupando su lugar
 // (state DEAD, thrown 7) hasta el final, asi que nada nuevo entra mientras dura.
 // ---------------------------------------------------------------------------
-// (13/11) El cuadro grande del naranja es el mismo con otros dos indices de color (misma paleta, PAL2).
+// (13/11) El cuadro grande: el del morado (PAL2), el naranja (PAL2, otros dos indices) y el blanco/cuchillo (PAL3, la
+// paleta del blanco). La linea de paleta sale del propio soldier (scaleThrowStart).
 static const SpriteDefinition* scaleThrowDef(const Enemy* e) {
-    return (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) ? &foot_scale_throw_orange : &foot_scale_throw;
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) return &foot_scale_throw_orange;
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE || e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) return &foot_scale_throw_white;   // PAL3
+    return &foot_scale_throw;
 }
 
 // (13/11) Cualquier soldier de la paleta del morado (el morado, la lanza y el martillo) y el naranja, no solo el ultimo:
@@ -2234,7 +2237,8 @@ static const SpriteDefinition* scaleThrowDef(const Enemy* e) {
 static bool scaleThrowOk(const Enemy* e) {
     if (dificultad == DIFICULTAD_ARCADE) return FALSE;     // (13/11) solo en MEGA MODE
     if (e->type != ENEMY_TYPE_FOOT_SOLDIER && e->type != ENEMY_TYPE_FOOT_SOLDIER_SPEAR &&
-        e->type != ENEMY_TYPE_FOOT_SOLDIER_HAMMER && e->type != ENEMY_TYPE_FOOT_SOLDIER_ORANGE) return FALSE;
+        e->type != ENEMY_TYPE_FOOT_SOLDIER_HAMMER && e->type != ENEMY_TYPE_FOOT_SOLDIER_ORANGE &&
+        e->type != ENEMY_TYPE_FOOT_SOLDIER_WHITE  && e->type != ENEMY_TYPE_FOOT_SOLDIER_KNIFE) return FALSE;
     // Con otros enemigos en pantalla la VRAM puede no alcanzar para los 224 tiles del cuadro grande: se
     // comprueba ANTES de sacar el sprite del soldier (si no entra, vuela hacia atras como siempre).
     if (!e->sprite || !e->sprite->definition) return FALSE;

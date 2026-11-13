@@ -66,6 +66,9 @@ SPRITE foot_scale_throw "sprites/foot_scale_throw.png" 14 16 FAST 0
 // (13/11) Lo mismo para el NARANJA: los mismos cuadros y la misma paleta (PAL2); solo cambian dos indices
 // (2 -> 10 y 3 -> 9: los del traje morado por los del naranja). ~2,4 KB en ROM.
 SPRITE foot_scale_throw_orange "sprites/foot_scale_throw_orange.png" 14 16 FAST 0
+// (13/11) Y para el BLANCO y el del CUCHILLO (van en PAL3, con la paleta del blanco): los mismos cuadros con los
+// indices de esa paleta (tools/gen_scale_throw_white.py).
+SPRITE foot_scale_throw_white "sprites/foot_scale_throw_white.png" 14 16 FAST 0
 
 // Foot Soldier Naranja: sheet de 416x936 = grilla 4x9 de frames de 104x104px.
 // Misma grilla que las tortugas/regular. Usa PAL2 (la paleta unica de enemigos).
