@@ -3,9 +3,6 @@
 #ifndef _RES_PROFILES_H_
 #define _RES_PROFILES_H_
 
-extern const SpriteDefinition profile_leo;
-extern const SpriteDefinition profile_mike;
-extern const SpriteDefinition profile_don;
-extern const SpriteDefinition profile_raph;
+extern const SpriteDefinition profile_portraits;
 
 #endif // _RES_PROFILES_H_

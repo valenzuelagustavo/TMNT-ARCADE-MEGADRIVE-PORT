@@ -17,7 +17,6 @@ extern const SpriteDefinition garage_barrel;
 extern const SpriteDefinition garage_car_l;
 extern const SpriteDefinition garage_car_r;
 extern const SpriteDefinition garage_boom;
-extern const SpriteDefinition garage_pizza;
 extern const SpriteDefinition april_garage;
 extern const Palette pal_van;
 

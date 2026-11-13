@@ -3,9 +3,9 @@
 #ifndef _RES_LEVEL6_1_H_
 #define _RES_LEVEL6_1_H_
 
-extern const u8 skate_tiles[54464];
-extern const u8 skate_cols[29400];
-extern const u8 skate_coloff[1594];
+extern const u8 skate_tiles[71840];
+extern const u8 skate_cols[34160];
+extern const u8 skate_coloff[1764];
 extern const Palette pal_skate;
 extern const Image bg_skate_far;
 extern const SpriteDefinition sk_cop_body;
@@ -16,5 +16,7 @@ extern const SpriteDefinition sk_flame;
 extern const SpriteDefinition sk_board_turtle;
 extern const SpriteDefinition sk_board_foot;
 extern const SpriteDefinition sk_shadow;
+extern const SpriteDefinition sk_van_body;
+extern const SpriteDefinition sk_van_door;
 
 #endif // _RES_LEVEL6_1_H_
