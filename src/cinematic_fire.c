@@ -156,13 +156,15 @@
 #define T_BAL_HANG_IN        58   // "Hang on, April" entra
 #define T_BAL_HANG_OUT       86   // ...y sale
 
-// (18/09) La musica entra APENAS TERMINA el voice over "Hang on, April", como
-// tiene que ser. Medido sobre el WAV de origen
-// (res/audio/hang_on_april.wav, mono 11025 Hz, 9030 muestras): dura 0,819 s =
-// 24,6 frames de cinematica, y arranca en T_BAL_HANG_IN. O sea que la voz se
-// apaga en el frame 82,6; el 84 deja un respiro de dos frames y todavia cae
-// con el globo en pantalla (sale dos frames despues, en T_BAL_HANG_OUT).
-#define T_MUSIC_IN  (T_BAL_HANG_IN + 26)   // 84
+// (12/11) La musica entra APENAS TERMINA el grito "Fire!!" y Splinter habla ENCIMA de ella
+// ("Hang on, April" ya suena con el tema andando). Feedback de un jugador. Antes (18/09) entraba
+// despues de "Hang on, April" (T_BAL_HANG_IN + 26 = 84), para no pisar la voz.
+// fire.wav dura 0,52 s = 15,6 cuadros de cinematica y arranca en T_BAL_FIRE_IN (18): se apaga en
+// el 33,6; el 34 es el mismo cuadro en que Splinter levanta el baston (T_SPL_RAISE). La voz va por
+// CH2 y la musica por el canal de musica del driver, asi que conviven (como los "Attack!" del
+// nivel). Como arranca 50 cuadros (1,7 s) antes, el tema (una sola pasada, 15,08 s) tambien
+// termina 1,7 s antes: mas silencio al final del titulo, hasta que entra music_level1.
+#define T_MUSIC_IN  (T_BAL_FIRE_IN + 16)   // 34
 
 // Mismo nivel que el resto de la musica del juego (VOL_MUSIC_* en scenes.c).
 #define CINEMATIC_MUSIC_VOL  90
@@ -770,8 +772,8 @@ static bool roofSceneABody(void) {
             XGM2_playPCMEx(hang_on_april_vo, sizeof(hang_on_april_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
         } else if (f == T_MUSIC_IN) {
             // Tema de la intro arcade ("01 - Opening Demo"), que hasta ahora
-            // solo sonaba en SCENE_INTRO_ARCADE. Entra sin pisar la voz: el
-            // VO ya termino (ver T_MUSIC_IN).
+            // solo sonaba en SCENE_INTRO_ARCADE. (12/11) Entra al terminar el "Fire!!" y
+            // "Hang on, April" suena encima (ver T_MUSIC_IN).
             //
             // setLoopNumber va SIEMPRE ANTES del play -- el driver latchea el
             // numero de loops en el instante del play (misma trampa que
