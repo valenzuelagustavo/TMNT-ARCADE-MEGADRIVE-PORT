@@ -3,7 +3,6 @@
 #include "hud.h"     // (31/10) hudHealSoon
 #include "audio.h"   // foot_soldier_explode (la llave), hit_foot_sfx, shuriken_throw_sfx
 #include "sfx_mix.h"
-#include "stage_level.h"   // (13/11) stageEnemies: la llave hacia la pantalla solo con un enemigo vivo
 
 // Ancho visible de la MegaDrive en píxeles. Se redefine localmente (igual
 // que en scenes.c/intro_arcade.c) para no acoplar enemy.c a un header de
@@ -2218,12 +2217,35 @@ static s16 thrownVFlipShift(const Enemy* e) {
 // paleta, al frente) con sus 3 cuadros a mano, y al terminar se saca. El enemigo sigue ocupando su lugar
 // (state DEAD, thrown 7) hasta el final, asi que nada nuevo entra mientras dura.
 // ---------------------------------------------------------------------------
+// Registro de los enemigos que se actualizan (cada updateEnemyN anota su puntero y el frame): sirve en
+// CUALQUIER nivel (1-1, 2-1 y los de stage_level), cada uno con su propia lista. Un enemigo cuenta como
+// vivo si se actualizo en los ultimos SCALE_THROW_SEEN frames y no esta INACTIVE; los punteros viejos
+// (de otro nivel) quedan con la marca vieja y no cuentan.
+#define ENEMY_REG_MAX    24
+#define SCALE_THROW_SEEN  3
+static struct { Enemy* e; u16 t; } enemyReg[ENEMY_REG_MAX];
+
+static void enemyRegTouch(Enemy* e) {
+    u16 now = (u16)vtimer;
+    u8 pick = 0;
+    u16 worst = 0;
+    for (u8 i = 0; i < ENEMY_REG_MAX; i++) {
+        if (enemyReg[i].e == e) { enemyReg[i].t = now; return; }
+        u16 age = enemyReg[i].e ? (u16)(now - enemyReg[i].t) : 0xFFFF;     // libre = el peor
+        if (age >= worst) { worst = age; pick = i; }
+    }
+    enemyReg[pick].e = e;
+    enemyReg[pick].t = now;
+}
+
 static bool scaleThrowOk(const Enemy* e) {
     if (e->type != ENEMY_TYPE_FOOT_SOLDIER) return FALSE;
-    Enemy* list = stageEnemies();
-    if (!list || e < list || e >= list + MAX_ENEMIES) return FALSE;      // no es de la lista del nivel
-    for (u16 i = 0; i < MAX_ENEMIES; i++)
-        if (&list[i] != e && list[i].state != ENEMY_STATE_INACTIVE) return FALSE;
+    u16 now = (u16)vtimer;
+    for (u8 i = 0; i < ENEMY_REG_MAX; i++) {
+        const Enemy* o = enemyReg[i].e;
+        if (!o || o == e) continue;
+        if ((u16)(now - enemyReg[i].t) <= SCALE_THROW_SEEN && o->state != ENEMY_STATE_INACTIVE) return FALSE;
+    }
     return TRUE;
 }
 
@@ -3066,7 +3088,9 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
 void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     if (nPl < 1) nPl = 1;
     if (nPl > ENEMY_MAX_TARGETS) nPl = ENEMY_MAX_TARGETS;
-    if (e->state == ENEMY_STATE_INACTIVE || !e->sprite) return;
+    if (e->state == ENEMY_STATE_INACTIVE) return;
+    enemyRegTouch(e);                  // (13/11) ver scaleThrowOk
+    if (!e->sprite) return;
     // (08/11) Fuera del agarre el morado vuelve a verse (lo oculta el final de esta funcion; ver ahi).
     // Aca arriba para cubrir tambien los caminos que retornan antes (golpeado, muerte).
     if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state != ENEMY_STATE_GRAB)
