@@ -699,6 +699,11 @@
 // 0,25 px/frame2 -> desde 64 px toca el piso en ~23 frames, dentro de los 32
 // que dura la patada.
 #define ENEMY_WINDOW_FALL_GRAV_Q  64
+// (13/11) Caida desde el ANDAMIO del cartel (2-1, initEnemyScaffoldDropSpawn): agachado (cuadro 1 de la
+// fila del salto) mientras el cartel cae, salta (cuadro 2), aterriza (cuadro 3) y pasa a CHASE.
+#define ENEMY_SCAF_HOLD      16   // frames agachado (lo que tarda el cartel en caer: 80 px a 5 px/f)
+#define ENEMY_SCAF_FALL_MAX  60   // tope de seguridad de la caida (de 51 px sobran ~20 frames)
+#define ENEMY_SCAF_LAND       8   // frames de aterrizaje
 
 // Muerte con explosión (anim 5 = 4 frames x 8) y rotura de puerta al spawnear
 // (anim 7: se reproduce desde el 2do frame → quedan 4 frames x 8).
@@ -1171,6 +1176,9 @@ void initEnemyElevatorSpawn(Enemy* e, s16 doorCenterX, u8 palette);
 // off-screen y se desplaza hacia la pantalla durante ENEMY_KICK_LUNGE frames.
 // dir: +1 entra desde la izquierda, -1 desde la derecha.
 void initEnemyKickSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
+// (13/11) Cae de un andamio desde 'z' px sobre su lane usando la fila del salto del tipo (agachado ->
+// aire -> aterrizaje). Si la hoja no la trae, entra con la patada de siempre.
+void initEnemyScaffoldDropSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type, s16 z);
 
 // Spawnea un foot soldier morado entrando con VOLTERETA (anim 15) desde fuera
 // de pantalla: se desplaza más rápido en X durante ENEMY_SOMERSAULT_TIME frames

@@ -1785,6 +1785,57 @@ void initEnemyKickSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type
     SPR_setAnimationLoop(e->sprite, FALSE);
 }
 
+// (13/11) Caida desde el ANDAMIO del cartel del 2-1 (ver ENEMY_SCAF_*). Antes entraban con la
+// patada de entrada: en el amarillo esa fila es la de GUARDIA y no tiene la gravedad de la ventana
+// (solo la del morado), asi que quedaban flotando 51 px en el aire hasta cortarse el SPAWNING.
+// Ahora usan la fila del salto del tipo: cuadro 1 (agachado) esperando, 2 en el aire, 3 al aterrizar.
+// lidThrow: 3 espera, 4 cae, 5 aterriza (los pasa scaffStep).
+void initEnemyScaffoldDropSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type, s16 z) {
+    initEnemySpawn(e, spawnX, y, 0, palette, type);
+    e->state = ENEMY_STATE_SPAWNING;
+    e->dir   = dir;
+    s16 a = enemyLedgeJumpAnim(e);
+    if (a < 0) {                                  // sin fila de salto: la patada de siempre
+        e->timer = ENEMY_KICK_TIME;
+        e->anim  = (type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) ? ORANGE_ANIM_KICK : ENEMY_ANIM_KICK;
+        SPR_setAnimAndFrame(e->sprite, e->anim, 0);
+        SPR_setAnimationLoop(e->sprite, FALSE);
+        e->jumpZ = z; e->jumpZq = (s32)z << 8; e->jumpVel = 0;
+        return;
+    }
+    e->timer    = (u16)(ENEMY_SCAF_HOLD + ENEMY_SCAF_FALL_MAX + ENEMY_SCAF_LAND);
+    e->lidThrow = 3;
+    e->jumpZ    = z;
+    e->jumpZq   = (s32)z << 8;
+    e->jumpVel  = 0;
+    e->anim     = (u8)a;
+    SPR_setAnimAndFrame(e->sprite, a, 1);
+    SPR_setAnimationLoop(e->sprite, FALSE);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+}
+
+static void scaffStep(Enemy* e) {
+    s16 f = 1;
+    if (e->lidThrow == 3) {                                   // agachado sobre el andamio
+        if ((u16)(ENEMY_SCAF_HOLD + ENEMY_SCAF_FALL_MAX + ENEMY_SCAF_LAND) - e->timer >= ENEMY_SCAF_HOLD) {
+            e->lidThrow = 4; e->jumpVel = 0;
+        }
+    }
+    if (e->lidThrow == 4) {                                   // salta y cae
+        e->jumpVel += ENEMY_WINDOW_FALL_GRAV_Q;
+        e->jumpZq  -= e->jumpVel;
+        if (e->jumpZq <= 0) {
+            e->jumpZq = 0; e->jumpVel = 0;
+            e->lidThrow = 5;
+            e->timer = ENEMY_SCAF_LAND;                       // aterrizaje, y despues CHASE
+        }
+        e->jumpZ = (s16)(e->jumpZq >> 8);
+        f = 2;
+    }
+    if (e->lidThrow == 5) { e->jumpZ = 0; f = 3; }
+    if (e->sprite) SPR_setFrame(e->sprite, f);
+}
+
 // Spawn SALTANDO del blanco (anims 6): entra desde fuera de pantalla con el
 // mismo arco vertical que su ataque aereo -- 107px de alto, igual que el salto
 // de las tortugas -- avanzando WHITE_JUMP_SPEED px/frame, y al tocar el piso
@@ -3086,6 +3137,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
             }
         }
         if (e->lidThrow == 2) holeStep(e);   // (05/11) salida de un hueco (Dojo)
+        if (e->lidThrow >= 3) scaffStep(e);  // (13/11) caida del andamio del cartel (2-1)
         // Voltereta de entrada: avanza en X durante TODO el SPAWNING (más rápido
         // que el walk; el sprite hace la voltereta sola con la anim 15).
         if (e->somersault == 2) {                 // (29/09) entrada caminando
@@ -3101,6 +3153,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         else {
             e->state = ENEMY_STATE_CHASE;
             e->jumpZ = 0;
+            e->jumpZq = 0; e->jumpVel = 0;      // (13/11) nada de altura que quede colgada al pasar a CHASE
             e->lidThrow = 0;
             // La salida por alcantarilla corre con la animacion automatica
             // APAGADA (ver manholeStep): si no se vuelve a prender, el soldier

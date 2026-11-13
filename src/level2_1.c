@@ -1186,10 +1186,10 @@ static bool l21SpawnReq(Enemy* e, const L21Req* r, s16 camX, s16 camY,
         s16 y = d->y;
         if (y < top + 4) y = (s16)(top + 4);
         if (y > bot - 4) y = (s16)(bot - 4);
-        initEnemyKickSpawn(e, (s16)(d->x - ENEMY_SPRITE_W_PURPLE / 2), y, d->dir, PAL2, r->type);
-        e->jumpZ   = d->z;
-        e->jumpZq  = (s32)d->z << 8;
-        e->jumpVel = 0;
+        // (13/11) Los del andamio del cartel: agachados (cuadro 1 de la fila del salto) mientras el cartel
+        // cae y despues saltan y aterrizan con esa misma fila (antes: la patada, que en el amarillo es la
+        // fila de guardia, y se quedaba flotando en el aire).
+        initEnemyScaffoldDropSpawn(e, (s16)(d->x - ENEMY_SPRITE_W_PURPLE / 2), y, d->dir, PAL2, r->type, d->z);
         return TRUE;
     }
 
