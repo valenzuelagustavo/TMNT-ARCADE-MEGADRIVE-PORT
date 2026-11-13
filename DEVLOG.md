@@ -6063,3 +6063,8 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - Causa: en `updateEnemyN` (estado DEAD) `thrown >= 3` va a `deathFlyStep` (la muerte del arcade usa thrown 3-6) y yo habia puesto la llave hacia la pantalla en `thrown = 7`: ese estado caia en `deathFlyStep`, que no lo conoce y no hace nada, asi que `scaleThrowStep` solo corria la vez que lo arrancaba `scaleThrowStart` y el enemigo quedaba ocupando el lugar para siempre.
 - enemy.c: `if (e->thrown == 7) { scaleThrowStep(e); return; }` antes del `>= 3` en updateEnemyN.
 - NO compilado completo (gcc -fsyntax-only de enemy.c OK) ni probado en consola. Mirar: los 3 cuadros corren (6+6+10 ticks), desaparece, la ola sigue.
+
+## 13/11 (11) - La llave hacia la pantalla: el sprite se desplaza apenas mientras cae
+- Pedido (Gustavo): que el sprite se mueva levemente en una direccion mientras "cae hacia la pantalla".
+- enemy.c/.h: `scaleThrowStep` suma `-throwDir * throwT * SCALE_THROW_DRIFT` px al centro (SCALE_THROW_DRIFT = 1 px por tick, ~22 px en los 22 ticks): hacia donde iba a volar, o sea el lado contrario al que mira la tortuga. Para cambiar el sentido o la cantidad: el signo en scaleThrowStep / SCALE_THROW_DRIFT (agregar un termino en cy si se quiere tambien vertical).
+- NO compilado completo (gcc -fsyntax-only de enemy.c OK) ni probado en consola.

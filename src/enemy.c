@@ -2263,7 +2263,8 @@ static void scaleThrowStep(Enemy* e) {
     u8 f = 0, t = e->throwT;
     while (f < SCALE_THROW_FRAMES && t >= ticks[f]) { t = (u8)(t - ticks[f]); f++; }
     if (f >= SCALE_THROW_FRAMES) { scaleThrowFinish(e); return; }
-    s16 cx = (s16)(e->x + e->w / 2 - e->cameraOffsetX);
+    // Se desplaza apenas hacia donde iba a volar (el lado contrario al que mira la tortuga) mientras cae.
+    s16 cx = (s16)(e->x + e->w / 2 - e->cameraOffsetX - e->throwDir * (s16)(e->throwT * SCALE_THROW_DRIFT));
     s16 cy = (s16)(e->y - e->jumpZ - stageCamY - enemyBodyH(e) / 2);    // al medio del cuerpo que se llevaba
     SPR_setAutoAnimation(e->sprite, FALSE);
     SPR_setAnimAndFrame(e->sprite, 0, f);

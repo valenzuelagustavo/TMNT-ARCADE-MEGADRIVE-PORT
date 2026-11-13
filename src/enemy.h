@@ -758,6 +758,7 @@
 #define SCALE_THROW_W          112
 #define SCALE_THROW_H          128
 #define SCALE_THROW_FRAMES       3
+#define SCALE_THROW_DRIFT        1   // px por tick hacia donde iba a volar (atras de la tortuga): ~22 px en total
 #define SCALE_THROW_TICKS      { 6, 6, 10 }   // ticks de cada cuadro (el ultimo, el mas grande, se queda un poco mas)
 #define ENEMY_THROWN_CARRY_F    16
 #define ENEMY_THROWN_POSE_F      4
