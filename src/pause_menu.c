@@ -228,7 +228,7 @@ static void drawItem(u16 item, bool blinkOff) {
     u16 y = (u16)(ROW_ITEMS + item - firstItem);
     boxClear(0, y, PAUSE_BOX_W);
     if (item == 0) {
-        if (!(blinkOff && selItem == 0)) boxText("SEGUIR", COL_NAME, y);
+        if (!(blinkOff && selItem == 0)) boxText("RESUME", COL_NAME, y);
         return;
     }
     const PauseRow* r = &levelRows[item - 1];
@@ -295,16 +295,16 @@ SceneId pausePoll(Player** pls, u8 nPl) {
 
     const bool withSelect = levelSelectOn;
     if (withSelect) {
-        boxTextCentered("PAUSA", ROW_TITLE);
-        boxTextCentered("START: ELEGIR", ROW_HINT);
-        // Arranca siempre en SEGUIR: START, START sale de la pausa.
+        boxTextCentered("PAUSE", ROW_TITLE);
+        boxTextCentered("START: SELECT", ROW_HINT);
+        // Arranca siempre en RESUME (SEGUIR): START, START sale de la pausa.
         selItem = 0;
         selSub = 0;
         firstItem = 0;
         drawItems(FALSE);
     } else {
-        boxTextCentered("PAUSA", 2);
-        boxTextCentered("START: SEGUIR", 5);
+        boxTextCentered("PAUSE", 2);
+        boxTextCentered("START: RESUME", 5);
     }
 
     u16 blink = 0;

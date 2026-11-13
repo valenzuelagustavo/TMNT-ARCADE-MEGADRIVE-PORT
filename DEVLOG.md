@@ -6010,3 +6010,7 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 ## 13/11 - Stage 1: el fuego de los ascensores 3 px a la derecha (reporte de Gustavo)
 - scenes.c: `ELEV_SPARK_HALF_W` 20 -> 17. El sprite `spark_ascensor` se ubica en `sx - ELEV_SPARK_HALF_W` (las dos posiciones, al crearlo y al seguir la camara), asi que baja 3 px hacia la izquierda de su centro -> corre 3 px a la derecha; pisaba 3 px el marco izquierdo del ascensor.
 - NO compilado completo (gcc -fsyntax-only de scenes.c) ni visto en pantalla.
+
+## 13/11 (2) - Menu de pausa en ingles
+- pause_menu.c: "PAUSA" -> "PAUSE", "SEGUIR" -> "RESUME", "START: ELEGIR" -> "START: SELECT", "START: SEGUIR" -> "START: RESUME". Mismo largo que antes: no cambia el centrado ni el ancho del cuadro. Es la fuente ASCII de SGDK (todas las letras estan). Lo demas del menu ya estaba en ingles (SCENE 1..6, FINAL, 1-1.. EPI, CRE).
+- NO compilado completo (gcc -fsyntax-only de pause_menu.c) ni visto en pantalla.
