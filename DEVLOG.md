@@ -6073,3 +6073,9 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - Pedido (Gustavo): que solo este disponible en Mega Mode.
 - enemy.c: `scaleThrowOk` devuelve FALSE con `dificultad == DIFICULTAD_ARCADE` (Mega Mode = el modo que no es Arcade, `DIFICULTAD_NORMAL`, como en enemySheetPalette/enemySheetDef). En Arcade Mode la llave sale siempre como en el arcade.
 - NO compilado completo (gcc -fsyntax-only de enemy.c OK) ni probado en consola.
+
+## 13/11 (13) - Sombra de las tortugas cuando saltan
+- Reporte (feedback de un jugador): la sombra que se ve caminando desaparece al saltar y se pierde la referencia de profundidad.
+- Causa: la sombra esta HORNEADA en el arte de las tortugas (gris, indice 4 de PAL1, ~27x6 px bajo los pies) y los frames del salto no la traen.
+- Cambios: res/sprites/jump_shadow.png (64x8, 2 frames de 32x8: ovalo alargado grande y ovalo mas chico, indice 4 con la paleta de las tortugas) + `SPRITE jump_shadow ... 4 1 FAST 0` en chars.res. player.c: `jumpShadowUpdate` (al final de updatePlayer, con x/y/jumpZ de ese frame) crea el sprite mientras `state == STATE_JUMPING`, lo deja en la lane (no sube con jumpZ), elige frame por altura (`jumpZ >= JSH_HIGH_Z` = 40 -> frame chico), depth -y+1 (detras de la tortuga) y lo suelta al aterrizar o al ser golpeada en el aire. No se muestra en la patineta (playerSkateLift). Player.jumpShSpr (player.h), NULL en initPlayer. Ajustes en player.c: JSH_HIGH_Z, JSH_DX (corrimiento hacia atras, 6 px como la sombra horneada), JSH_DY (altura sobre la lane).
+- NO compilado completo (gcc -fsyntax-only de player.c OK; rescomp no corrido) ni probado en consola. Mirar: que el ovalo aparezca bajo la tortuga al saltar y desaparezca al caer, que se achique en lo alto, que quede alineado con la sombra de caminar (si no, JSH_DX/JSH_DY), y que con 4 jugadores saltando juntos no falte VRAM/sprites. Hay que recompilar limpio (cambia la struct Player y chars.res).

@@ -221,6 +221,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->palIdx        = palette;
     p->hitBtnSpr     = NULL;     // (18/10) el motor de sprites ya se reinicio
     p->hitBtnT       = 0;
+    p->jumpShSpr     = NULL;     // (13/11) idem: el motor de sprites ya se reinicio
     p->bossKickSpent = 0;
     p->heldFrame     = 0;
     p->biteFlip      = 0;
@@ -784,6 +785,44 @@ static void hitButtonsUpdate(Player* p) {
 
 static void playerEnterKO(Player* p);   // (25/10) lo usa STATE_DEMUTANT
 
+// ---------------------------------------------------------------------------
+// (13/11) SOMBRA DEL SALTO. El arte de las tortugas trae la sombra horneada en
+// el piso (gris, indice 4 de PAL1) y los frames del salto no, asi que al saltar
+// se perdia la referencia de profundidad. Mientras dura STATE_JUMPING se
+// muestra un ovalo gris (sprite jump_shadow, 2 frames de 32x8) pegado al piso,
+// en la lane del jugador (y), sin subir con jumpZ: se achica cuando esta alto.
+//   JSH_HIGH_Z  desde esta altura (jumpZ) se usa el frame chico.
+//   JSH_DX      la sombra horneada no esta en el centro del frame sino ~6 px hacia
+//               atras (de espaldas a donde mira): se copia ese corrimiento.
+//   JSH_DY      el borde de arriba del ovalo (8 px de alto) queda a esto sobre la lane.
+// El sprite se crea al despegar y se suelta al aterrizar (o al ser golpeada en el aire).
+// En la patineta (playerSkateLift) no se muestra: ese nivel trae sus propias sombras.
+// ---------------------------------------------------------------------------
+#define JSH_W        32
+#define JSH_H         8
+#define JSH_HIGH_Z   40
+#define JSH_DX        6
+#define JSH_DY        7
+
+static void jumpShadowRelease(Player* p) {
+    if (p->jumpShSpr) { SPR_releaseSprite(p->jumpShSpr); p->jumpShSpr = NULL; }
+}
+
+static void jumpShadowUpdate(Player* p) {
+    if (p->state != STATE_JUMPING || playerSkateLift != 0) { jumpShadowRelease(p); return; }
+    if (!p->jumpShSpr) {
+        p->jumpShSpr = SPR_addSprite(&jump_shadow, -128, -128,
+                                     TILE_ATTR(p->palIdx, FALSE, FALSE, FALSE));
+        if (!p->jumpShSpr) return;          // sin VRAM: sin sombra, el salto sigue igual
+        SPR_setAutoAnimation(p->jumpShSpr, FALSE);
+    }
+    SPR_setFrame(p->jumpShSpr, (p->jumpZ >= JSH_HIGH_Z) ? 1 : 0);
+    s16 cx = (s16)(p->x + PLAYER_SPRITE_W / 2 + ((p->dir < 0) ? JSH_DX : -JSH_DX) - p->cameraOffsetX);
+    SPR_setPosition(p->jumpShSpr, (s16)(cx - JSH_W / 2), (s16)(p->y - JSH_DY - stageCamY));
+    // Detras de la tortuga (su depth es -y) y de lo que pise la misma lane.
+    SPR_setDepth(p->jumpShSpr, (s16)(-(p->y) + 1));
+}
+
 // (26/10) Paleta propia del hielo (ver playerSetFreezePalette).
 static const u16* frzIce     = NULL;
 static const u16* frzRestore = NULL;
@@ -903,10 +942,12 @@ void updatePlayer(Player* p) {
     // devolveria basura -- y los estados que esperan SPR_isAnimationDone se
     // colgarian para siempre. Sin sprite el jugador queda invisible e inerte,
     // pero el juego sigue.
-    if (!p->sprite) { hitButtonsRelease(p); return; }
+    if (!p->sprite) { hitButtonsRelease(p); jumpShadowRelease(p); return; }
     // (18/10) Al principio, antes de cualquier return temprano de los estados:
     // asi el cartel se suelta siempre que termina el agarre.
     hitButtonsUpdate(p);
+    // (13/11) Si ya no esta saltando se suelta la sombra aunque este frame salga antes de tiempo.
+    if (p->jumpShSpr && p->state != STATE_JUMPING) jumpShadowRelease(p);
 
     u16 joy = playerRemapJoy(JOY_readJoypad(p->joyId));   // (10/10) CONTROL PAD de opciones
 
@@ -1708,6 +1749,8 @@ void updatePlayer(Player* p) {
     // En SGDK, menor 'depth' = más al frente, por eso usamos -y. Sirve igual
     // para P1, P2 y futuros enemigos que usen este mismo criterio.
     SPR_setDepth(p->sprite, -(p->y));
+
+    jumpShadowUpdate(p);     // (13/11) ya con x, y y jumpZ de este frame
 }
 
 static s16 absPS16(s16 v) {

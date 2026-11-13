@@ -60,3 +60,8 @@ SPRITE don_player  "/sprites/players/don_new_13x13.png"  13 13 FAST 10
 // se alternan a mano. Usa la paleta de las tortugas (PAL1): no lleva PALETTE.
 // (10/11) RESTAURADO: player.c lo usa (hitButtonsUpdate).
 SPRITE hit_buttons "/sprites/hit_buttons.png" 10 4 FAST 0
+
+// (13/11) Sombra de la tortuga mientras salta (player.c, jumpShadowUpdate): 2 frames de 32x8
+// (ovalo alargado, el gris de la sombra horneada = indice 4 de PAL1), el frame se elige por altura.
+// Usa la paleta de las tortugas (PAL1): no lleva PALETTE.
+SPRITE jump_shadow "/sprites/jump_shadow.png" 4 1 FAST 0

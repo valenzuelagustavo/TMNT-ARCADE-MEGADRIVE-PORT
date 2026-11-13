@@ -742,6 +742,8 @@ typedef struct {
     Sprite*     hitBtnSpr;   // hit_buttons arriba de la cabeza (solo agarrada
                              // por la espalda por un foot soldier), o NULL
     u8          hitBtnT;     // ticks para alternar sus dos frames
+    // --- Sombra del salto (13/11) ---
+    Sprite*     jumpShSpr;   // ovalo gris en el piso mientras salta (jumpShadowUpdate), o NULL
 } Player;
 
 // ---------------------------------------------------------------------------
