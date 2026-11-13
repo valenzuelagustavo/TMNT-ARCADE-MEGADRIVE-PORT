@@ -540,7 +540,7 @@ static bool bebopContact(Bebop* b, Player** pls, u8 nPl, s16 fwd, s16 back) {
         if (dy < -BEBOP_HIT_DY_UP || dy > BEBOP_HIT_DY_DOWN) continue;
         s16 rel = (s16)((getPlayerHurtCX(pls[k]) - cx) * b->dir);   // + = adelante
         if (rel > fwd || rel < -back) continue;
-        playerHitBarsKnockdown(pls[k], cx, BEBOP_CONTACT_DMG);
+        playerHitBarsFly(pls[k], cx, BEBOP_CONTACT_DMG);   // (13/11) attack 7 del arcade: vuela
         hit = TRUE;
     }
     return hit;

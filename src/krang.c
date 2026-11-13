@@ -343,7 +343,7 @@ void krangShotsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
             if (kabs((s16)(getPlayerY(pls[k]) - fists[i].lane)) > KRANG_FIST_DY) continue;
             fists[i].hitMask |= bit;
             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-            playerHitBars(pls[k], fists[i].x, KRANG_FIST_DMG);
+            playerHitBarsFly(pls[k], fists[i].x, KRANG_FIST_DMG);   // (13/11) attack 0x87 del arcade: vuela
         }
         if (fists[i].sprite) {
             // Despega con chispas (frames 1-2) y sigue con la llama (3-4).
@@ -376,7 +376,7 @@ void krangShotsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
                 if (kabs((s16)(getPlayerY(pls[k]) - beams[i].lane)) > KRANG_BOLT_DY) continue;
                 beams[i].hitMask |= bit;
                 XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-                playerHitBarsKnockdown(pls[k], beams[i].x, KRANG_BOLT_DMG);
+                playerHitBarsFly(pls[k], beams[i].x, KRANG_BOLT_DMG);   // (13/11) laser, attack 7 del arcade: vuela
                 // (16/10) El rayo electrocuta: "turtles shock pain" (CH1, voz).
                 XGM2_playPCMEx(shock_pain_vo, sizeof(shock_pain_vo), SOUND_PCM_CH2, 12, TRUE, FALSE);
             }

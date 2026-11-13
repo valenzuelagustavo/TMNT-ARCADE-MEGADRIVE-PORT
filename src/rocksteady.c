@@ -447,7 +447,7 @@ static void rsContact(Rocksteady* r, Player** pls, u8 nPl, s16 fwd, s16 back) {
         if (dy < -RS_HIT_DY_UP || dy > RS_HIT_DY_DOWN) continue;
         s16 rel = (getPlayerHurtCX(p) - bcx) * r->dir;   // + = adelante
         if (rel > fwd || rel < -back) continue;
-        playerHitBarsKnockdown(p, bcx, ROCKSTEADY_CONTACT_DMG);
+        playerHitBarsFly(p, bcx, ROCKSTEADY_CONTACT_DMG);   // (13/11) attack 7 del arcade: vuela
         XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
     }
 }

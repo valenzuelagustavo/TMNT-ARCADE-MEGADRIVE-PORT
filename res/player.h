@@ -348,6 +348,11 @@ typedef enum {
 #define PLAYER_ARCADE_HIT_BARS   2
 #define PLAYER_KD_Z             35
 #define PLAYER_KD_VX             3
+// (13/11) Del arcade (turtle_hit_speeds): el golpe con attack 7 (puño y carga de Rocksteady/Bebop,
+// laser y puño de Krang) manda a volar con drift 0x800 / salto 0x600 contra 0x500 / 0x400 del derribo
+// comun (attack 0 o 4): 1,6x mas lejos y 1,5x mas alto. La ultima barra (muerte) siempre vuela.
+#define PLAYER_KD_VX_FLY         5
+#define PLAYER_KD_Z_FLY         52
 #define PLAYER_KD_ROLL_F         6
 #define PLAYER_KD_INV_EXTRA     10
 // Muerte: sale volando (el volteo hasta tocar el piso), tirada PLAYER_DEAD_LIE_F
@@ -712,6 +717,7 @@ typedef struct {
     s16         walkAccX;    // acumuladores Q8 de la caminata
     s16         walkAccY;
     u8          walkTick;    // frames en la caminata (pose = walkTick / PLAYER_WALK_TICKS)
+    u8          kdFly;       // (13/11) 1 = el volteo es el VUELO del arcade (reaccion 7: mas lejos y mas alto)
     u8          kdArcade;    // 1 = el derribo en curso es el VOLTEO (tabla KdStep)
     u8          kdIdx;       // paso del volteo
     u8          kdT;         // frames en ese paso
@@ -916,6 +922,10 @@ void damagePlayerLight(Player* p, s16 attackerX);  // (01/11) idem damagePlayer 
 
 // Golpe que resta VARIAS barras de una (p.ej. el láser del robot = 4).
 void playerHitBars(Player* p, s16 attackerX, u8 bars);
+
+// (13/11) Golpe de jefe con attack 7 del arcade: derriba como playerHitBarsKnockdown pero la tortuga
+// sale VOLANDO (mas lejos y mas alto, PLAYER_KD_*_FLY). El resto de los derribos son el comun (attack 0/4).
+void playerHitBarsFly(Player* p, s16 attackerX, u8 bars);
 
 // Golpe de PROYECTIL (14/09): igual que damagePlayer/playerHitBars pero usa
 // playerCanBeHitAir, o sea que TAMBIEN conecta con la tortuga en el aire. Lo

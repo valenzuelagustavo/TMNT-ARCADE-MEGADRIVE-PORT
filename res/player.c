@@ -237,6 +237,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->walkAccY      = 0;
     p->walkTick      = 0;
     p->kdArcade      = 0;
+    p->kdFly         = 0;
     p->kdIdx         = 0;
     p->kdT           = 0;
     p->kdAirT        = 0;
@@ -2098,8 +2099,10 @@ static bool volteoStep(Player* p, s16 effRight, bool stopAtFloor) {
     const KdStep* k = &t[p->kdIdx];
     if (k->air) {
         s32 tt = ++p->kdAirT, T = p->kdAirTotal;
-        p->jumpZ = (s16)((4 * PLAYER_KD_Z * tt * (T - tt)) / (T * T));
-        p->x = clampS16(p->x + p->hurtDir * PLAYER_KD_VX, p->boundLeft, effRight);
+        s32 kz = p->kdFly ? PLAYER_KD_Z_FLY  : PLAYER_KD_Z;     // (13/11) vuelo del arcade
+        s16 kv = p->kdFly ? PLAYER_KD_VX_FLY : PLAYER_KD_VX;
+        p->jumpZ = (s16)((4 * kz * tt * (T - tt)) / (T * T));
+        p->x = clampS16(p->x + p->hurtDir * kv, p->boundLeft, effRight);
     } else {
         p->jumpZ = 0;
         if (p->kdT < PLAYER_KD_ROLL_F && p->kdIdx > 0 && t[p->kdIdx - 1].air)
@@ -2238,6 +2241,7 @@ static void playerEnterKO(Player* p) {
     // lado) y sigue la secuencia de koArcadeStep.
     if (PLAYER_ARCADE_CONTROL) {
         p->kdArcade   = 0;
+        p->kdFly      = 1;                      // (13/11) la ultima barra siempre vuela (reaccion 7)
         p->hurtTimer  = 0;
         p->invincible = 0;                      // STATE_KO ya no recibe golpes
         if (p->hurtDir != 0) {
@@ -2273,7 +2277,11 @@ static void playerEnterKO(Player* p) {
 // no, reacción de golpe (frente/espalda) con knockback e i-frames.
 // (17/10) 'exact': las barras se restan TAL CUAL, sin pasar por
 // playerDiffBars (ver footHitBars).
+static bool pendingFly = FALSE;    // (13/11) lo arma playerHitBarsFly para el golpe que viene
+
 static void playerTakeHitEx(Player* p, s16 attackerX, u8 bars, bool volteo, bool exact) {
+    bool fly = pendingFly;
+    pendingFly = FALSE;
     p->slashGuard = 0;
     // (26/10) Slash: al golpearlo suena lo mismo que cuando le pegan a un jefe.
     if (p->isSlash) XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
@@ -2316,6 +2324,7 @@ static void playerTakeHitEx(Player* p, s16 attackerX, u8 bars, bool volteo, bool
     if (PLAYER_ARCADE_CONTROL && volteo && p->state != STATE_GRABBED) {
         p->state      = STATE_KNOCKED_DOWN;
         p->kdArcade   = 1;
+        p->kdFly      = fly ? 1 : 0;
         startVolteo(p, side);
         u16 inv = volteoTotal(p) + PLAYER_KD_INV_EXTRA;
         p->invincible = (u8)((inv > 255) ? 255 : inv);
@@ -2649,6 +2658,13 @@ void playerReleaseGrab(Player* p) {
     SPR_setAutoAnimation(p->sprite, TRUE);
     SPR_setAnimationLoop(p->sprite, TRUE);
     SPR_setAnim(p->sprite, ANIM_IDLE);
+}
+
+// (13/11) Derribo con VUELO (attack 7 del arcade). Ver PLAYER_KD_VX_FLY.
+void playerHitBarsFly(Player* p, s16 attackerX, u8 bars) {
+    pendingFly = TRUE;
+    playerHitBarsKnockdown(p, attackerX, bars);
+    pendingFly = FALSE;
 }
 
 // Pone a la tortuga en STATE_GRABBED reproduciendo la anim de agarre/
