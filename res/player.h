@@ -543,6 +543,12 @@ typedef enum {
 // Al agotarse la barra se pierde una vida y la barra se recarga; al llegar a
 // 0 vidas -> game over (lo maneja scenes.c volviendo a la pantalla inicial).
 #define PLAYER_MAX_HEALTH   10  // Barras de vida al maximo (frame 0 del sprite)
+// (13/11) El ESPECIAL (B+C, A, y el giro de Raph) cuesta vida en Mega Mode (feedback de un jugador).
+// Nunca lo deja en 0: con poca vida baja solo hasta 1 barra. En Arcade Mode no cuesta (como el arcade).
+#define PLAYER_SPECIAL_COST  2
+// (13/11) Tras hacer la LLAVE (final del combo) no se puede repetir por este tiempo: el golpe final
+// del combo sale normal. 270 frames = 4,5 s a 60 Hz (el feedback pide 4-5 s).
+#define PLAYER_THROW_CD_F   270
 #define PLAYER_START_LIVES   3  // Vidas iniciales por defecto
 
 // Vidas iniciales CONFIGURABLES (pantalla OPCIONES: 3 / 5 / 7). Arranca en
@@ -744,6 +750,7 @@ typedef struct {
     u8          hitBtnT;     // ticks para alternar sus dos frames
     // --- Sombra del salto (13/11) ---
     Sprite*     jumpShSpr;   // ovalo gris en el piso mientras salta (jumpShadowUpdate), o NULL
+    u16         throwCd;     // (13/11) frames que faltan para poder volver a hacer la llave
 } Player;
 
 // ---------------------------------------------------------------------------
@@ -842,6 +849,9 @@ bool isPlayerSpecialAttack(const Player* p);
 // siempre) y, en SLASH, cualquier ataque o el salto. Los sitios que hacen
 // 'isPlayerSpecialAttack(p) ? ENEMY_HP : 1' contra soldiers usan esta.
 bool isPlayerKillAttack(const Player* p);
+// (13/11) TRUE en el giro de lo alto del salto (JUMPKICK_SPIN, el "ataque con arma volador"): mata a
+// los foot soldiers de una, como el especial (enemyPlayerDamage). Los jefes lo toman como una patada.
+bool isPlayerSpinAttack(const Player* p);
 // (26/10) SLASH: personaje secreto. playerChar(0) devuelve PLAYER_CHAR_SLASH con
 // slashMode (el menu lo activa con A B A C A B B y 1 jugador). Un solo jugador.
 #define PLAYER_CHAR_SLASH  4

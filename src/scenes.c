@@ -4303,11 +4303,12 @@ SceneId showScene11() {
             // Golpe contra la HURTBOX del cuerpo del soldier (no contra el
             // borde transparente del frame): playerAttackHitsBox solapa la
             // caja del ataque con el cuerpo real segun el tipo.
+            bool    knock = FALSE;   // (13/11) patada voladora: derriba
             s16     dmg      = 0;
             Player* attacker = NULL;
             for (u8 k = 0; k < nPl; k++) {
                 if (!playerAttackHitsEnemy(pls[k], &enemies[i])) continue;   // (02/10) hurtbox por tipo
-                dmg = isPlayerKillAttack(pls[k]) ? ENEMY_HP : 1; attacker = pls[k];
+                dmg = enemyPlayerDamage(&enemies[i], pls[k], &knock); attacker = pls[k];
                 break;
             }
 
@@ -4315,6 +4316,7 @@ SceneId showScene11() {
                 // (16/10) damageEnemy toca hit_foot en CUALQUIER golpe (antes
                 // aca sonaba hit_turtles solo con la patada con salto).
                 damageEnemy(&enemies[i], dmg);
+                if (knock && enemies[i].state == ENEMY_STATE_HURT) enemyKnockdown(&enemies[i], attacker);   // (13/11)
                 // El enemigo pasó enemyCanBeHit (estaba vivo). Si este golpe lo
                 // dejó en DEAD, es una baja: +1 punto al jugador que lo remató.
                 if (attacker && enemies[i].state == ENEMY_STATE_DEAD) {
@@ -5693,16 +5695,18 @@ SceneId showScene12() {
             s16 ey = getEnemyCenterY(&enemies[i]);
 
             // Hurtbox del cuerpo (ver el mismo bloque del nivel 1).
+            bool    knock = FALSE;   // (13/11) patada voladora: derriba
             s16     dmg      = 0;
             Player* attacker = NULL;
             for (u8 k = 0; k < nPl; k++) {
                 if (!playerAttackHitsEnemy(pls[k], &enemies[i])) continue;   // (02/10) hurtbox por tipo
-                dmg = isPlayerKillAttack(pls[k]) ? ENEMY_HP : 1; attacker = pls[k];
+                dmg = enemyPlayerDamage(&enemies[i], pls[k], &knock); attacker = pls[k];
                 break;
             }
 
             if (dmg > 0) {
                 damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
+                if (knock && enemies[i].state == ENEMY_STATE_HURT) enemyKnockdown(&enemies[i], attacker);   // (13/11)
                 if (attacker && enemies[i].state == ENEMY_STATE_DEAD) {
                     // (08/11) sin sfxBoom: la explosion suena al caer (enemyDeathPush)
                     addPlayerScore(attacker, 1);

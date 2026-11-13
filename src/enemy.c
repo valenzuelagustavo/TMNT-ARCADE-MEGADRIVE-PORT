@@ -1677,6 +1677,8 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     e->spearThrow = (type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR) ? (u8)(SPEAR_ARCADE_AI ? 1 : (random() & 1)) : 0;
     e->spearHits  = SPEAR_ARC_HITS;
     e->thrown   = 0;
+    e->kickHits = 0;
+    e->knockPh  = 0;
     e->throwT   = 0;
     e->throwDir = 1;
     e->thrower  = NULL;
@@ -2028,8 +2030,12 @@ void setEnemyCamera(Enemy* e, s16 camX) {
     e->cameraOffsetX = camX;
 }
 
+// (13/11) Feedback: los soldados chocaban contra los bordes de la pantalla (paredes invisibles, con el
+// sonido de jefe). Ahora solo chocan contra paredes REALES (las del nivel, enemyMaxX) y, si no hay
+// nada visible que los frene, salen volando fuera de la pantalla. Se conserva el setter (los niveles
+// lo siguen llamando) pero ya no tiene efecto.
 static bool enemyScreenWalls = FALSE;   // (12/11) ver enemySetScreenWalls (enemy.h)
-void enemySetScreenWalls(bool on) { enemyScreenWalls = on; }
+void enemySetScreenWalls(bool on) { enemyScreenWalls = on; (void)enemyScreenWalls; }
 
 // ---------------------------------------------------------------------------
 // DAÑO Y MUERTE
@@ -2119,7 +2125,8 @@ void enemyDeathPush(Enemy* e, s16 fromX, s8 facing, bool special) {
     e->jumpVel = ENEMY_KILL_VZ_Q;
     e->dir     = (s8)-dir;                      // mira a la tortuga: sale de espaldas
     s16 sx = (s16)(cx - e->cameraOffsetX);
-    e->flyWall = (enemyScreenWalls && sx > enemyBodyHalfW(e) && sx < 320 - enemyBodyHalfW(e));   // (12/11) solo con la camara clavada
+    e->flyWall = FALSE;   // (13/11) sin paredes invisibles: sale volando fuera de la pantalla (ver ENEMY_SCREEN_WALLS)
+    (void)sx;
     e->deathFaceDown = FALSE;
     SPR_setAutoAnimation(e->sprite, FALSE);
     SPR_setAnimAndFrame(e->sprite, e->anim, 0);  // la pose del golpe que mata
@@ -2395,7 +2402,7 @@ static void deathFlyStep(Enemy* e) {
             e->thrown = 4;
             e->flyT   = 0;
             e->flyVx  = 0;
-            XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 13, TRUE, FALSE);
+            XGM2_playPCMEx(hit_foot_sfx, sizeof(hit_foot_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (13/11) el "PAF" del golpe seco; boss_hit (el "Ow") es solo de los jefes
             if (enemyWallAnim(e) >= 0) {                        // (08/11) su cuadro contra la pared
                 SPR_setAutoAnimation(e->sprite, TRUE);
                 SPR_setAnimAndFrame(e->sprite, (u16)enemyWallAnim(e), 0);
@@ -2483,7 +2490,8 @@ static void thrownStep(Enemy* e) {
             e->dir     = e->throwDir;
             {   // (09/11) sale volando hacia atras: si esta en pantalla puede pegar contra la pared
                 s16 sx = (s16)(getEnemyCenterX(e) - e->cameraOffsetX);
-                e->flyWall = (enemyScreenWalls && sx > enemyBodyHalfW(e) && sx < 320 - enemyBodyHalfW(e));   // (12/11)
+                e->flyWall = FALSE;   // (13/11) sin paredes invisibles (ver ENEMY_SCREEN_WALLS)
+                (void)sx;
             }
             e->anim    = enemyAnimExplode(e);
             SPR_setAnimAndFrame(e->sprite, e->anim, 0);
@@ -2511,7 +2519,7 @@ static void thrownStep(Enemy* e) {
                 e->deathDir = (s8)-e->throwDir;
                 e->thrown  = 4;
                 e->flyT    = 0;
-                XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 13, TRUE, FALSE);
+                XGM2_playPCMEx(hit_foot_sfx, sizeof(hit_foot_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (13/11) el "PAF" del golpe seco; boss_hit (el "Ow") es solo de los jefes
                 SPR_setAutoAnimation(e->sprite, TRUE);
                 SPR_setAnimAndFrame(e->sprite, (u16)enemyWallAnim(e), 0);
                 SPR_setAnimationLoop(e->sprite, TRUE);
@@ -3087,6 +3095,105 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     return ENEMY_STATE_CHASE;
 }
 
+// ---------------------------------------------------------------------------
+// (13/11) PATADA VOLADORA / GIRO ALTO contra los foot soldiers (feedback de un jugador, ver ENEMY_KICK_HITS).
+//   - Giro de lo alto del salto (el "ataque con arma volador"): mata de una, igual que el especial.
+//   - Patada voladora (suave o fuerte): 1/3 de la vida, y lo TIRA (enemyKnockdown); la 3ra lo mata.
+//   - Lo demas (combo, etc.): 1 golpe como siempre; el especial mata.
+// ---------------------------------------------------------------------------
+static bool enemyCanKnock(const Enemy* e) {
+    return e->type == ENEMY_TYPE_FOOT_SOLDIER        || e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
+           e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE  || e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE  ||
+           e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW;
+}
+
+s16 enemyPlayerDamage(Enemy* e, const Player* p, bool* knock) {
+    *knock = FALSE;
+    if (isPlayerKillAttack(p) || isPlayerSpinAttack(p)) return ENEMY_HP;
+    if (!isPlayerJumpKicking(p)) return 1;
+    if (e->kickHits < 255) e->kickHits++;
+    if (e->kickHits >= ENEMY_KICK_HITS) return (e->hp > 0) ? e->hp : ENEMY_HP;   // la 3ra: muere
+    *knock = enemyCanKnock(e);
+    return 1;
+}
+
+// Derribo no letal: vuela un poco hacia atras con la pose de la caida (la misma de la muerte), queda
+// tirado y se para. state = HURT (sigue vivo: cuenta para el nivel y no se lo puede golpear).
+void enemyKnockdown(Enemy* e, const Player* p) {
+    if (!e->sprite || e->state != ENEMY_STATE_HURT || !enemyCanKnock(e)) return;
+    s16 cx  = getEnemyCenterX(e);
+    s16 pcx = (s16)(p->x + PLAYER_SPRITE_W / 2);
+    s8  dir = (cx > pcx) ? 1 : (cx < pcx) ? -1 : ((getPlayerDir(p) >= 0) ? 1 : -1);
+    e->thrown   = 8;
+    e->knockPh  = 0;
+    e->flyT     = 0;
+    e->deathDir = dir;
+    e->deathSpeed = 0;
+    e->flyXq    = (s32)e->x << 8;
+    e->flyVx    = ENEMY_KNOCK_VX_Q;
+    e->jumpZq   = (s32)e->jumpZ << 8;
+    e->jumpVel  = ENEMY_KNOCK_VZ_Q;
+    e->dir      = (s8)-dir;                      // mira a la tortuga: sale de espaldas
+    e->flyWall  = FALSE;
+    e->deathFaceDown = FALSE;
+    e->invincible = 3;
+    enemyRestartAnim(e, enemyAnimExplode(e), FALSE);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+    SPR_setFrame(e->sprite, 0);
+}
+
+static void knockStep(Enemy* e) {
+    e->invincible = 3;                           // intocable mientras vuela y esta tirado
+    if (e->knockPh == 0) {                       // volando
+        if (e->flyVx > ENEMY_KILL_DRAG_Q) e->flyVx -= ENEMY_KILL_DRAG_Q; else e->flyVx = 0;
+        e->flyXq += (s32)e->deathDir * e->flyVx;
+        s16 nx = (s16)(e->flyXq >> 8);
+        s16 cx = clampS16(nx, enemyMinX(e), enemyMaxX(e));
+        if (cx != nx) { e->flyXq = (s32)cx << 8; e->flyVx = 0; }   // pared real del nivel
+        e->x = cx;
+        e->jumpVel -= ENEMY_KILL_GRAV_Q;
+        if (e->jumpVel < ENEMY_KILL_VZ_MIN_Q) e->jumpVel = ENEMY_KILL_VZ_MIN_Q;
+        e->jumpZq += e->jumpVel;
+        if (e->jumpZq <= 0) {                    // cayo: tirado
+            e->jumpZq = 0;
+            e->knockPh = 1;
+            e->flyT = 0;
+            SPR_setFrame(e->sprite, 1);
+        }
+    } else {                                     // tirado, deslizandose
+        if (e->flyVx > 0) {
+            if (e->flyVx > ENEMY_LIE_DRAG_Q) e->flyVx -= ENEMY_LIE_DRAG_Q; else e->flyVx = 0;
+            e->flyXq += (s32)e->deathDir * e->flyVx;
+            e->x = clampS16((s16)(e->flyXq >> 8), enemyMinX(e), enemyMaxX(e));
+        }
+        if (++e->flyT >= ENEMY_KNOCK_LIE_T) {    // se para y sigue
+            e->thrown    = 0;
+            e->knockPh   = 0;
+            e->jumpZ     = 0;
+            e->jumpZq    = 0;
+            e->jumpVel   = 0;
+            e->deathDir  = 0;
+            e->state     = ENEMY_STATE_CHASE;
+            e->timer     = 0;
+            e->manualAnim = 0;
+            e->invincible = ENEMY_KNOCK_RISE_INV;
+            e->attackCooldown = ENEMY_HURT_COOLDOWN;
+            SPR_setAutoAnimation(e->sprite, TRUE);
+            enemySetAnim(e, enemyAnimWalk(e), TRUE);
+            SPR_setPosition(e->sprite, e->x - e->cameraOffsetX + enemyShakeX(e),
+                            e->y - e->footOffset - stageCamY);
+            SPR_setDepth(e->sprite, (s16)(-(e->y) - 1));
+            return;
+        }
+    }
+    e->jumpZ = (s16)(e->jumpZq >> 8);
+    SPR_setVFlip(e->sprite, FALSE);
+    SPR_setHFlip(e->sprite, (e->dir < 0));
+    SPR_setPosition(e->sprite, e->x - e->cameraOffsetX + enemyShakeX(e),
+                    e->y - e->footOffset - e->jumpZ - stageCamY);
+    SPR_setDepth(e->sprite, (s16)(-(e->y) - 1));
+}
+
 void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     if (nPl < 1) nPl = 1;
     if (nPl > ENEMY_MAX_TARGETS) nPl = ENEMY_MAX_TARGETS;
@@ -3116,6 +3223,8 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     }
 
     u16 explodeTime = enemyExplodeTime(e);
+
+    if (e->thrown == 8) { knockStep(e); return; }     // (13/11) derribado por la patada voladora
 
     if (e->state == ENEMY_STATE_DEAD) {
         if (e->thrown == 7) { scaleThrowStep(e); return; } // (13/11) la llave hacia la pantalla (antes que el >= 3)

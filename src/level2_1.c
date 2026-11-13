@@ -2087,14 +2087,16 @@ SceneId showScene21() {
         for (u16 i = 0; i < MAX_ENEMIES; i++) {
             if (!enemyCanBeHit(&enemies[i])) continue;
             Player* att = NULL;
+            bool    knock = FALSE;   // (13/11) patada voladora: derriba
             s16 dmg = 0;
             for (u8 k = 0; k < nPl; k++) {
                 if (!playerAttackHitsEnemy(pls[k], &enemies[i])) continue;   // (02/10) hurtbox por tipo
-                dmg = isPlayerKillAttack(pls[k]) ? ENEMY_HP : 1; att = pls[k];
+                dmg = enemyPlayerDamage(&enemies[i], pls[k], &knock); att = pls[k];
                 break;
             }
             if (dmg > 0) {
-                damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
+                damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
+                if (knock && enemies[i].state == ENEMY_STATE_HURT) enemyKnockdown(&enemies[i], att);   // (13/11)
                 if (att && enemies[i].state == ENEMY_STATE_DEAD) {
                     // (08/11) sin sfxBoom: la explosion suena al caer (enemyDeathPush)
                     addPlayerScore(att, 1);

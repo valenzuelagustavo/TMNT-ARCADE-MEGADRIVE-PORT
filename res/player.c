@@ -222,6 +222,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->hitBtnSpr     = NULL;     // (18/10) el motor de sprites ya se reinicio
     p->hitBtnT       = 0;
     p->jumpShSpr     = NULL;     // (13/11) idem: el motor de sprites ya se reinicio
+    p->throwCd       = 0;
     p->bossKickSpent = 0;
     p->heldFrame     = 0;
     p->biteFlip      = 0;
@@ -461,6 +462,11 @@ s16 playerDrawZ(const Player* p) {
 }
 
 static void startSpecial(Player* p) {
+    // (13/11) Cuesta vida en Mega Mode (PLAYER_SPECIAL_COST), pero nunca lo mata: deja 1 barra como minimo.
+    if (dificultad != DIFICULTAD_ARCADE && p->health > 1) {
+        s16 cost = (p->health > PLAYER_SPECIAL_COST + 1) ? PLAYER_SPECIAL_COST : (s16)(p->health - 1);
+        p->health = (s16)(p->health - cost);
+    }
     p->state           = STATE_ATTACKING;
     p->comboStep       = 0;
     p->comboBuffered   = 0;
@@ -646,7 +652,9 @@ static void arcNext(Player* p) {
     p->arcStep++;
     p->comboStep = p->arcStep;
     void* t = p->arcTarget;
-    if (t && enemyThrowStart(t, p)) {
+    // (13/11) La llave tiene cooldown (PLAYER_THROW_CD_F): mientras corre, el golpe final sale normal.
+    if (t && p->throwCd == 0 && enemyThrowStart(t, p)) {
+        p->throwCd = PLAYER_THROW_CD_F;
         arcStartMove(p, ARC_THROW);
         return;
     }
@@ -946,6 +954,7 @@ void updatePlayer(Player* p) {
     // (18/10) Al principio, antes de cualquier return temprano de los estados:
     // asi el cartel se suelta siempre que termina el agarre.
     hitButtonsUpdate(p);
+    if (p->throwCd) p->throwCd--;          // (13/11) cooldown de la llave
     // (13/11) Si ya no esta saltando se suelta la sombra aunque este frame salga antes de tiempo.
     if (p->jumpShSpr && p->state != STATE_JUMPING) jumpShadowRelease(p);
 
@@ -1984,6 +1993,10 @@ static const u16 turtleArcadePal[16] = {
 const u16* playerSheetPalette(void) {
     if (slashMode) return slash_player.palette->data;
     return (dificultad == DIFICULTAD_ARCADE) ? turtleArcadePal : leo_player.palette->data;
+}
+
+bool isPlayerSpinAttack(const Player* p) {
+    return (!p->isSlash && p->state == STATE_JUMPING && p->isJumpKicking == JUMPKICK_SPIN);
 }
 
 bool isPlayerKillAttack(const Player* p) {

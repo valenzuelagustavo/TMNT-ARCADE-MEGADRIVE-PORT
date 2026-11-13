@@ -741,6 +741,16 @@
 #define ENEMY_LIE_T                25
 #define ENEMY_WALL_STICK_T         30
 #define ENEMY_WALL_SLIDE_Q        256
+// (13/11) PATADA VOLADORA contra un foot soldier (feedback: es el 'control de multitud' del arcade):
+// cada patada le saca 1/3 de la vida y lo TIRA al piso; la 3ra lo mata. El golpe giratorio de lo alto
+// del salto lo mata de una (como el especial, ver enemyPlayerDamage). Solo se tira a los soldados
+// comunes (morado, naranja, blanco, cuchillo, amarillo): martillo, lanza, pistola y abanico (y los
+// jefes) reciben el mismo dano pero se quedan parados.
+#define ENEMY_KICK_HITS             3
+#define ENEMY_KNOCK_VX_Q          768    // vuelo corto hacia atras (Q8 px/f; el de la muerte es 1152)
+#define ENEMY_KNOCK_VZ_Q          768
+#define ENEMY_KNOCK_LIE_T          40    // ticks tirado antes de pararse
+#define ENEMY_KNOCK_RISE_INV       24    // ticks invulnerable al pararse (no se lo patea dos veces)
 // (09/10) LA LLAVE (gameplayARCADE/tmnt.avi, video 2: frames 2106..2160 con el
 // naranja y 4206..4258 con el blanco). La tortuga agarra al soldier que tiene
 // pegado y lo tira por encima del hombro hacia atras; lo mata. El soldier:
@@ -1131,6 +1141,8 @@ typedef struct {
     bool        flyWall;      // (08/11) puede pegar contra la pared (arranco adentro de la pantalla)
     bool        deathFaceDown; // (09/11) el morado bajo por la pared: explota boca abajo (fila WALL_SLIDE)
     u8          throwT;       // frames desde que lo agarraron
+    u8          kickHits;     // (13/11) patadas voladoras recibidas (a la ENEMY_KICK_HITS-esima muere)
+    u8          knockPh;      // (13/11) thrown == 8 (derribo no letal): 0 volando, 1 tirado
     s8          throwDir;     // hacia donde mira la tortuga (vuela al reves)
     Player*     thrower;      // la tortuga que lo agarro (se lleva el punto)
 } Enemy;
@@ -1250,6 +1262,11 @@ s16 enemyShakeX(const Enemy* e);
 // alejandolo de 'fromX' (el centro de la tortuga; si coinciden, hacia donde
 // ella mira). 'special' = el especial, que lo lanza mas lejos.
 void enemyDeathPush(Enemy* e, s16 fromX, s8 facing, bool special);
+// (13/11) Dano del golpe del jugador a un foot soldier (1 normal; mata el especial y el giro alto;
+// la patada voladora cuenta 3 por soldier). *knock = TRUE si despues de damageEnemy hay que
+// llamar a enemyKnockdown (solo si sigue vivo, state HURT).
+s16  enemyPlayerDamage(Enemy* e, const Player* p, bool* knock);
+void enemyKnockdown(Enemy* e, const Player* p);
 // (08/11) La muerte vuela en arco (ver ENEMY_KILL_*) y la EXPLOSION (y su sonido)
 // llega al caer: los que llaman a enemyDeathPush ya no tocan sfxBoom.
 bool enemyCanBeHit(const Enemy* e);
