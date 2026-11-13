@@ -276,7 +276,7 @@
 // 17 = baja (0-1) y cae boca abajo y explota (2-8): copiadas del purple (tools/foot_weapons_purple_rows.py).
 #define YELLOW_ANIM_WALL       16
 #define YELLOW_ANIM_WALL_SLIDE 17
-#define YELLOW_FACEDOWN_TIME   48   // 7 cuadros x 6 ticks + 6
+#define YELLOW_FACEDOWN_TIME   FW_FACEDOWN_TIME   // (13/11) a mano, 4 ticks por cuadro (cuadros 2..8)
 
 #define ENEMY_SPRITE_W_YELLOW   96   // (08/11) hoja del ARCADE: 96x96, pies en la fila 88
 #define ENEMY_SPRITE_H_YELLOW  104   // (09/11) era 96 con los pies en 88: cuadros del purple
@@ -289,7 +289,7 @@
 // 9 frames duraban 1,2 s).
 #define YELLOW_TICKS             6
 #define YELLOW_THROW_TIME       54   // 9 frames x 6
-#define YELLOW_EXPLODE_TIME     36   // 6 frames x 6
+#define YELLOW_EXPLODE_TIME     24   // (13/11) 6 frames x 4 (a mano, FW_DEATH_TICKS): a 6 ticks por cuadro se veia lenta
 // El boomerang se ve en la mano en los frames 2..5 y ya no esta en el 6 (el
 // brazo estirado hacia adelante): sale al EMPEZAR el frame 6. Con el timer
 // contando hacia atras: 54 - 6x6 = 18.

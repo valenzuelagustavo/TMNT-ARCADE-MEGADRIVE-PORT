@@ -213,14 +213,21 @@ static u16 enemyExplodeTime(const Enemy* e) {
 
 // (08/11) Los de martillo y lanza llevan sus cuadros de la muerte a mano (9 x 4 ticks): la
 // hoja va a 6 ticks por cuadro y se veia lenta y se cortaba antes del ultimo cuadro.
+// (13/11) Tambien el amarillo (boomerang): su explosion tiene 6 cuadros, no 9.
 static bool enemyDeathManual(const Enemy* e) {
-    return e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER || e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR;
+    return e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER || e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR ||
+           e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW;
+}
+
+// Cuadros de la fila de explosion normal (la de boca abajo siempre tiene 9: FW_DEATH_FRAMES).
+static u16 enemyDeathFrames(const Enemy* e) {
+    return (e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) ? 6 : FW_DEATH_FRAMES;
 }
 
 // Ticks que le quedan a la muerte despues de la caida (se retoma desde el cuadro tirado, el 1).
 static u16 enemyExplodeResume(const Enemy* e) {
     u16 t = enemyExplodeTime(e);
-    return (u16)(t - t / (enemyDeathManual(e) ? FW_DEATH_FRAMES : 6));
+    return (u16)(t - t / (enemyDeathManual(e) ? enemyDeathFrames(e) : 6));
 }
 
 // (22/10) El del fusil muere con la hoja del naranja: el cuerpo tirado va
@@ -3053,7 +3060,8 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
             u16 el = (u16)((e->deathFaceDown ? FW_FACEDOWN_TIME : enemyExplodeTime(e)) - e->timer);
             u16 f  = (u16)(el / FW_DEATH_TICKS);
             if (e->deathFaceDown) f += 2;                  // (09/11) boca abajo: cuadros 2..8 de su fila
-            if (f >= FW_DEATH_FRAMES) f = FW_DEATH_FRAMES - 1;
+            u16 nf = e->deathFaceDown ? FW_DEATH_FRAMES : enemyDeathFrames(e);
+            if (f >= nf) f = nf - 1;
             SPR_setAutoAnimation(e->sprite, FALSE);
             SPR_setFrame(e->sprite, (s16)f);
         }
