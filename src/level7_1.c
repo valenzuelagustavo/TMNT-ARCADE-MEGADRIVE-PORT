@@ -29,6 +29,7 @@
 #include "baxter.h"            // (18/10) baxterRat*: los Mousers sueltos
 #include "factory_fx.h"        // (18/10) lasers, capsula y abejas
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
+#include "level7_1_far.h"     // (12/11) splinter_tied / splinter_free: Splinter liberado (FAR)
 #include "techno_hazards.h"    // (18/10) las columnas con laser del final
 #include "robot.h"             // (09/11) Roadkill Rodney (kind 53 del arcade)
 #include "level1.h"            // (09/11) robot_whip
@@ -514,6 +515,35 @@ static u16 splWait;
 static u8  splStep, splTick;       // splStep: 0 = quieto; 1.. = paso del forcejeo
 static u8  splFrame;
 
+// (12/11) LIBERACION: con Granitor desarmado la soga baja a Splinter hasta el piso (se alarga
+// mientras baja) y ahi se suelta: pasa a splinter_free (3 cuadros, parado moviendo los brazos).
+// El overlay de BG_A no se puede mover en vertical, asi que al empezar a bajar se lo borra y el
+// mismo dibujo (cuadro 0) sigue como sprite (splinter_tied, FAR). Cada 3 filas la soga repite su
+// dibujo, por eso SPL_DROP_DY es multiplo de 3: un segundo tramo de soga (splRope2), puesto en
+// la fila multiplo de 3 que sigue, tapa el hueco que deja el cuerpo al bajar.
+#define SPL_BODY_X       (SPL_COL * 8)         // x de mundo del cuerpo atado
+#define SPL_BODY_Y         32                  // y de pantalla (fila 4 de tiles)
+#define SPL_FEET_Y        106                  // pies del cuerpo atado (sin bajar)
+#define SPL_DROP_DY        30                  // cuanto baja hasta el piso (multiplo de 3)
+#define SPL_DROP_T          2                  // frames por px de bajada
+#define SPL_WAIT_T         40                  // quieto antes de bajar
+#define SPL_LAND_T         12                  // quieto en el piso antes de soltarse
+#define SPL_FREE_X       1928                  // x de mundo del cuadro de splinter_free (56 px)
+#define SPL_FREE_H         80
+#define SPL_FREE_FEET     (SPL_FEET_Y + SPL_DROP_DY)   // pies al llegar al piso
+#define SPL_FREE_T          8                  // frames por cuadro de los brazos
+#define SPL_FREE_HOLD     100                  // frames libre antes de que las tortugas salten
+#define SPL_FAIL_MAX      120                  // frames esperando VRAM antes de rendirse
+typedef enum { SPLR_TIED = 0, SPLR_WAIT, SPLR_SPAWN, SPLR_CLEAR, SPLR_DROP, SPLR_LAND,
+               SPLR_FREE, SPLR_DONE } SplPhase;
+static const u8 splFreeSeq[] = { 0, 1, 2, 1 };
+static Sprite* splRope2;           // tramo de soga que se alarga
+static Sprite* splTied;            // el cuerpo atado bajando
+static Sprite* splFree;            // Splinter suelto
+static u8  splPhase;
+static u8  splDy, splFail, splFStep;
+static u16 splT, splHold;
+
 static void splinterSetFrame(u8 f) {
     splFrame = f;
     stageOverlayFrame(splinter_tide_ts.tiles + (u32)f * (SPL_TW * SPL_TH) * 8);
@@ -522,6 +552,8 @@ static void splinterSetFrame(u8 f) {
 
 static void splinterInit71(void) {
     splRope = NULL;
+    splRope2 = NULL; splTied = NULL; splFree = NULL;      // (12/11) los libera clearScene
+    splPhase = SPLR_TIED; splDy = 0; splFail = 0; splFStep = 0; splT = 0; splHold = 0;
     splWait = SPL_STILL_MIN;
     splStep = 0;
     splTick = 0;
@@ -530,9 +562,12 @@ static void splinterInit71(void) {
 
 static void splinterUpdate71(Player** pls, u8 nPl, s16 camX) {
     (void)pls; (void)nPl;
+    if (splPhase >= SPLR_FREE) return;            // (12/11) ya sin soga: lo lleva splinterFree71
 
     // Quieto -> forcejeo (SPL_CYCLES vueltas de splStruggle) -> quieto
-    if (splStep == 0) {
+    if (splPhase != SPLR_TIED) {
+        // (12/11) Liberandose: quieto (el cuadro 0 es el del sprite que baja)
+    } else if (splStep == 0) {
         if (splWait) splWait--;
         else { splStep = 1; splTick = 0; splinterSetFrame(splStruggle[0]); }
     } else if (++splTick >= SPL_ANIM_T) {
@@ -563,7 +598,97 @@ static void splinterUpdate71(Player** pls, u8 nPl, s16 camX) {
 }
 
 static void splinterRelease71(void) {
-    if (splRope) { SPR_releaseSprite(splRope); splRope = NULL; }
+    if (splRope)  { SPR_releaseSprite(splRope);  splRope  = NULL; }
+    if (splRope2) { SPR_releaseSprite(splRope2); splRope2 = NULL; }   // (12/11)
+    if (splTied)  { SPR_releaseSprite(splTied);  splTied  = NULL; }
+    if (splFree)  { SPR_releaseSprite(splFree);  splFree  = NULL; }
+}
+
+// (12/11) Splinter se libera. Se llama cada frame desde bossUpdate71 una vez que Granitor cayo;
+// devuelve TRUE cuando ya paso SPL_FREE_HOLD frames suelto (o si no hubo VRAM para el dibujo):
+// ahi arranca la salida de las tortugas. Sigue animandolo despues, mientras ellas saltan.
+static bool splinterFree71(s16 camX) {
+    const s16 bx = (s16)(SPL_BODY_X - camX);
+    const s16 rx = (s16)(SPL_COL * 8 + SPL_ROPE_DX - camX);
+    const u16 at = TILE_ATTR(PAL1, FALSE, FALSE, FALSE);
+    switch (splPhase) {
+    case SPLR_TIED:
+        splinterSetFrame(0);                       // deja de forcejear
+        splPhase = SPLR_WAIT; splT = 0;
+        break;
+
+    case SPLR_WAIT:
+        if (++splT >= SPL_WAIT_T) { splPhase = SPLR_SPAWN; splFail = 0; }
+        break;
+
+    case SPLR_SPAWN:                               // el sprite aparece ENCIMA del overlay...
+        if (!splTied && sprVramFits(splinter_tied.maxNumTile))
+            splTied = SPR_addSprite(&splinter_tied, bx, (s16)(SPL_BODY_Y - stageCamY), at);
+        if (splTied) {
+            SPR_setAutoAnimation(splTied, FALSE);
+            SPR_setDepth(splTied, (s16)-(SPL_FEET_Y + stageCamY));
+            splPhase = SPLR_CLEAR;
+        } else if (++splFail > SPL_FAIL_MAX) {
+            splPhase = SPLR_DONE;                  // sin VRAM: sigue colgado y sale la salida
+        }
+        break;
+
+    case SPLR_CLEAR:                               // ...y un frame despues se borra el overlay
+        stageOverlayClear();
+        splPhase = SPLR_DROP; splDy = 0; splT = 0;
+        break;
+
+    case SPLR_DROP:
+        if (++splT >= SPL_DROP_T) { splT = 0; if (splDy < SPL_DROP_DY) splDy++; }
+        SPR_setPosition(splTied, bx, (s16)(SPL_BODY_Y + splDy - stageCamY));
+        SPR_setDepth(splTied, (s16)-(SPL_FEET_Y + splDy + stageCamY));
+        if (splDy > 0) {
+            // El tramo nuevo de soga: en la fila multiplo de 3 que cubre hasta la cabeza.
+            const s16 ry = (s16)(((splDy + 2) / 3) * 3 - stageCamY);
+            if (!splRope2 && sprVramFits(splinter_rope.maxNumTile)) {
+                splRope2 = SPR_addSprite(&splinter_rope, rx, ry, at);
+                if (splRope2) {
+                    SPR_setAutoAnimation(splRope2, FALSE);
+                    SPR_setDepth(splRope2, SPR_MAX_DEPTH);
+                    SPR_setFrame(splRope2, 0);
+                }
+            }
+            if (splRope2) SPR_setPosition(splRope2, rx, ry);
+        }
+        if (splDy >= SPL_DROP_DY) { splPhase = SPLR_LAND; splT = 0; splFail = 0; }
+        break;
+
+    case SPLR_LAND:                                // llego al piso: se suelta
+        if (++splT < SPL_LAND_T) break;
+        if (splTied)  { SPR_releaseSprite(splTied);  splTied  = NULL; }   // (primero: libera VRAM)
+        if (splRope)  { SPR_releaseSprite(splRope);  splRope  = NULL; }
+        if (splRope2) { SPR_releaseSprite(splRope2); splRope2 = NULL; }
+        if (!splFree && sprVramFits(splinter_free.maxNumTile))
+            splFree = SPR_addSprite(&splinter_free, (s16)(SPL_FREE_X - camX),
+                                    (s16)(SPL_FREE_FEET - SPL_FREE_H - stageCamY), at);
+        if (splFree) {
+            SPR_setAutoAnimation(splFree, FALSE);
+            SPR_setDepth(splFree, (s16)-(SPL_FREE_FEET + stageCamY));
+            SPR_setFrame(splFree, splFreeSeq[0]);
+            splPhase = SPLR_FREE; splT = 0; splFStep = 0; splHold = 0;
+        } else if (++splFail > SPL_FAIL_MAX) {
+            splPhase = SPLR_DONE;
+        }
+        break;
+
+    case SPLR_FREE:                                // parado moviendo los brazos (0-1-2-1)
+        if (++splT >= SPL_FREE_T) {
+            splT = 0;
+            splFStep = (u8)((splFStep + 1) & 3);
+            SPR_setFrame(splFree, splFreeSeq[splFStep]);
+        }
+        SPR_setPosition(splFree, (s16)(SPL_FREE_X - camX), (s16)(SPL_FREE_FEET - SPL_FREE_H - stageCamY));
+        if (splHold < SPL_FREE_HOLD) splHold++;
+        break;
+
+    default: break;
+    }
+    return (bool)(splPhase == SPLR_DONE || (splPhase == SPLR_FREE && splHold >= SPL_FREE_HOLD));
 }
 
 // ---------------------------------------------------------------------------
@@ -825,6 +950,8 @@ static bool bossUpdate71(Player** pls, u8 nPl, s16 camX) {
         addPlayerScore(pls[(u8)killer], 5);
     // (03/11) Desarmado: las tortugas saltan al hueco del ascensor (bossExit71).
     if (!granitorIsGone(&granitor)) return FALSE;
+    // (12/11) Antes se libera a Splinter (la soga lo baja al piso y se suelta).
+    if (!splinterFree71(camX)) return FALSE;
     return bossExit71(pls, nPl);
 }
 

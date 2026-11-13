@@ -2871,7 +2871,12 @@ static void playerRenderAt(Player* p) {
     // pero el juego sigue.
     if (!p->sprite) return;
 
-    playerSetSpritePos(p, p->x - p->cameraOffsetX, p->y - PLAYER_FOOT_OFFSET - stageCamY);
+    // (12/11) Con la altura del salto: antes la ignoraba y los saltos guionados (salida al
+    // hueco del ascensor de la fabrica, patada voladora) se veian arrastrandose por el piso.
+    // Solo se suma jumpZ y la pose del salto, no la patineta (esa la pone quien la use).
+    s16 z = p->jumpZ;
+    if (p->state == STATE_JUMPING) z = (s16)(playerDrawZ(p) - playerSkateLift);
+    playerSetSpritePos(p, p->x - p->cameraOffsetX, p->y - PLAYER_FOOT_OFFSET - z - stageCamY);
     SPR_setDepth(p->sprite, -(p->y));
 }
 

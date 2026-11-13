@@ -309,6 +309,8 @@ void stageResumeMusic(void);
 s16 stageShakeNow(void);
 // (18/10) Carga los ovW*ovH tiles de un frame del overlay (ver ovW).
 void stageOverlayFrame(const u32* tiles);
+// (12/11) Deja en blanco los tiles del overlay (el nivel lo pasa a sprites: Splinter liberado en 7-1).
+void stageOverlayClear(void);
 // (18/10) Primer tile de los extraTiles del nivel en curso.
 u16 stageExtraVram(void);
 // (18/10) TEMBLOR de pantalla: 'frames' cuadros de sacudida horizontal de los

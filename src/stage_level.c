@@ -413,6 +413,19 @@ void stageOverlayFrame(const u32* tiles) {
     if (cur && cur->ovW) VDP_loadTileData(tiles, ovVram, (u16)(cur->ovW * cur->ovH), DMA_QUEUE);
 }
 
+// (12/11) Overlay en blanco: 5 tiles por vez desde un bloque de ceros en la pila (CPU: se sube ya,
+// no hay que dejar el bloque vivo hasta el VBlank como en DMA_QUEUE).
+void stageOverlayClear(void) {
+    if (!cur || !cur->ovW) return;
+    u32 z[8 * 5];
+    for (u16 i = 0; i < 8 * 5; i++) z[i] = 0;
+    const u16 n = (u16)(cur->ovW * cur->ovH);
+    for (u16 i = 0; i < n; i += 5) {
+        u16 c = (u16)(n - i); if (c > 5) c = 5;
+        VDP_loadTileData(z, (u16)(ovVram + i), c, CPU);
+    }
+}
+
 static void fgDrawCol(s16 col) {
     // (18/10) Sin primer plano (o en modo liviano) solo se dibuja el overlay.
     const TileMap* tm = (cur->fg && !stageLite) ? cur->fg->tilemap : NULL;
