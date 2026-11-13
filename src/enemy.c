@@ -2219,42 +2219,22 @@ static s16 thrownVFlipShift(const Enemy* e) {
 
 // ---------------------------------------------------------------------------
 // (13/11) LLAVE HACIA LA PANTALLA (ver SCALE_THROW_* en enemy.h). Solo en el momento en que se suelta
-// al MORADO tirado con la llave y es el UNICO enemigo vivo de la lista del nivel (stageEnemies; en los
-// niveles que no la usan no pasa nunca). Se saca el sprite del soldier, se pone foot_scale_throw (misma
+// a un soldier de la paleta del morado (morado, lanza, martillo) tirado con la llave, al azar. Se saca el sprite del soldier, se pone foot_scale_throw (misma
 // paleta, al frente) con sus 3 cuadros a mano, y al terminar se saca. El enemigo sigue ocupando su lugar
 // (state DEAD, thrown 7) hasta el final, asi que nada nuevo entra mientras dura.
 // ---------------------------------------------------------------------------
-// Registro de los enemigos que se actualizan (cada updateEnemyN anota su puntero y el frame): sirve en
-// CUALQUIER nivel (1-1, 2-1 y los de stage_level), cada uno con su propia lista. Un enemigo cuenta como
-// vivo si se actualizo en los ultimos SCALE_THROW_SEEN frames y no esta INACTIVE; los punteros viejos
-// (de otro nivel) quedan con la marca vieja y no cuentan.
-#define ENEMY_REG_MAX    24
-#define SCALE_THROW_SEEN  3
-static struct { Enemy* e; u16 t; } enemyReg[ENEMY_REG_MAX];
-
-static void enemyRegTouch(Enemy* e) {
-    u16 now = (u16)vtimer;
-    u8 pick = 0;
-    u16 worst = 0;
-    for (u8 i = 0; i < ENEMY_REG_MAX; i++) {
-        if (enemyReg[i].e == e) { enemyReg[i].t = now; return; }
-        u16 age = enemyReg[i].e ? (u16)(now - enemyReg[i].t) : 0xFFFF;     // libre = el peor
-        if (age >= worst) { worst = age; pick = i; }
-    }
-    enemyReg[pick].e = e;
-    enemyReg[pick].t = now;
-}
-
+// (13/11) Cualquier soldier de la paleta del morado (el morado, la lanza y el martillo), no solo el ultimo:
+// el cooldown de la llave (PLAYER_THROW_CD_F) ya la espacia. Es AL AZAR (SCALE_THROW_PCT %): si no sale,
+// vuela hacia atras como siempre. Se tira el dado una vez, al soltarlo.
 static bool scaleThrowOk(const Enemy* e) {
     if (dificultad == DIFICULTAD_ARCADE) return FALSE;     // (13/11) solo en MEGA MODE
-    if (e->type != ENEMY_TYPE_FOOT_SOLDIER) return FALSE;
-    u16 now = (u16)vtimer;
-    for (u8 i = 0; i < ENEMY_REG_MAX; i++) {
-        const Enemy* o = enemyReg[i].e;
-        if (!o || o == e) continue;
-        if ((u16)(now - enemyReg[i].t) <= SCALE_THROW_SEEN && o->state != ENEMY_STATE_INACTIVE) return FALSE;
-    }
-    return TRUE;
+    if (e->type != ENEMY_TYPE_FOOT_SOLDIER && e->type != ENEMY_TYPE_FOOT_SOLDIER_SPEAR &&
+        e->type != ENEMY_TYPE_FOOT_SOLDIER_HAMMER) return FALSE;
+    // Con otros enemigos en pantalla la VRAM puede no alcanzar para los 224 tiles del cuadro grande: se
+    // comprueba ANTES de sacar el sprite del soldier (si no entra, vuela hacia atras como siempre).
+    if (!e->sprite || !e->sprite->definition) return FALSE;
+    if ((u16)SPR_getFreeVRAM() + e->sprite->definition->maxNumTile < foot_scale_throw.maxNumTile) return FALSE;
+    return (u8)(random() % 100) < SCALE_THROW_PCT;
 }
 
 // Termina la muerte sin explosion de hoja: el soldier ya no esta; se libera el lugar.
@@ -3211,7 +3191,6 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     if (nPl < 1) nPl = 1;
     if (nPl > ENEMY_MAX_TARGETS) nPl = ENEMY_MAX_TARGETS;
     if (e->state == ENEMY_STATE_INACTIVE) return;
-    enemyRegTouch(e);                  // (13/11) ver scaleThrowOk
     if (!e->sprite) return;
     // (08/11) Fuera del agarre el morado vuelve a verse (lo oculta el final de esta funcion; ver ahi).
     // Aca arriba para cubrir tambien los caminos que retornan antes (golpeado, muerte).
