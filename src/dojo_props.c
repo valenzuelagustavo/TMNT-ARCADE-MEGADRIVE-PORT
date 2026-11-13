@@ -66,7 +66,15 @@ static const DojoHole holes[HOLE_N] = {
     { 1962, 202, 1802 },
     { 2150, 190, 1990 },
 };
+// (12/11) PARADAS OBLIGATORIAS (ver dojoStopStart). A que parada pertenece cada hueco (-1 = ninguna:
+// sigue saliendo por posicion, como el de x 1330 que cae en la pelea del primer tigre). Las paradas
+// van en el orden de x del nivel; las 6 puertas (mas abajo) y los 12 huecos quedan repartidos asi:
+//   0 puerta 375 | 1 hueco 430 + puerta 457 | 2 puerta 704 | 3 huecos 724, 748 y 860 | 4 puerta 786
+//   (aca van las 2 oleadas de lanceros de las canas y los 2 tigres) | 5 huecos 1646, 1695 y 1704 (al
+//   morir el 2do tigre) | 6 huecos 1780, 1843 y 1962 | 7 puertas 2100 y 2182 + hueco 2150.
+static const s8 holeStop[HOLE_N] = { 1, 3, 3, 3, -1, 5, 5, 5, 6, 6, 6, 7 };
 enum { HS_DORMANT = 0, HS_DIG, HS_PENDING, HS_DONE };
+static u8      hArm[HOLE_N];           // (12/11) su parada ya empezo
 static u8      hSt[HOLE_N];
 static u8      hT[HOLE_N];
 static Sprite* hSpr[HOLE_N];
@@ -86,15 +94,12 @@ s16 dojoPropsCamX(void) { return propsCamX; }
 // puerta/hueco + soldiers entrando) y en consola real el sprite engine perdia subidas de tiles
 // (BG y puertas corruptos). Ahora una puerta/hueco nuevo arranca solo si lo que ya debe salir
 // (vivos + pendientes) mas lo suyo entra en el tope + DP_QUEUE_EXTRA.
-#define DP_QUEUE_EXTRA   2
 static u16 dpOwed(void);                        // soldiers que deben salir de puertas y huecos ya abiertos
-static bool dpRoomFor(u16 n) {
-    return (bool)(stageAliveEnemies() + dpOwed() + n <= stageMaxAlive() + DP_QUEUE_EXTRA);
-}
 
 // (12/11) Los HUECOS no hacen cola: no se ve ninguno hasta que su soldier puede salir. Antes valian
-// DP_QUEUE_EXTRA lugares de mas y se abrian hasta 5 huecos a la vez con el tope en 3 vivos; los 2
-// de mas se quedaban abiertos, vacios, hasta que mataban a alguien. (Las puertas si siguen con cola.)
+// 2 lugares de mas y se abrian hasta 5 huecos a la vez con el tope en 3 vivos; los 2 de mas se
+// quedaban abiertos, vacios, hasta que mataban a alguien. Las PUERTAS usan la misma regla: una puerta
+// no se abre hasta que hay lugar para su primer soldier.
 static bool dpRoomNow(u16 n) {
     return (bool)(stageAliveEnemies() + dpOwed() + n <= stageMaxAlive());
 }
@@ -106,7 +111,9 @@ static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
     const bool tigerSeg = (lead >= (s16)(TG_DOOR1_X - TG_TRIG_DX)) && !dojoTigerGone(1);
     for (u16 i = 0; i < HOLE_N; i++) {
         const DojoHole* h = &holes[i];
-        if (hSt[i] == HS_DORMANT && lead >= h->trigX && !tigerSeg && dpRoomNow(1)) { hSt[i] = HS_DIG; hT[i] = 0; }   // (12/11) solo si sale ya
+        // (12/11) solo si sale ya; los de una parada, cuando esta empieza (hArm); el resto, por posicion
+        const bool go = (holeStop[i] < 0) ? (lead >= h->trigX) : (hArm[i] != 0);
+        if (hSt[i] == HS_DORMANT && go && !tigerSeg && dpRoomNow(1)) { hSt[i] = HS_DIG; hT[i] = 0; }
         if (hSt[i] == HS_DIG) {
             if (++hT[i] >= HOLE_DIG_TICKS) hSt[i] = HS_PENDING;
         }
@@ -420,7 +427,10 @@ static const DojoDoor doors[DOOR_N] = {
     {  704, FALSE }, {  786, FALSE },
     { 2100, FALSE }, { 2182, FALSE },
 };
+// (12/11) Parada de cada puerta (ver holeStop). Ya no se abren por posicion: solo cuando empieza su parada.
+static const s8 doorStop[DOOR_N] = { 0, 1, 2, 4, 7, 7 };
 enum { DS_IDLE = 0, DS_OPENING, DS_OPEN, DS_CLOSING, DS_DONE };
+static u8      dArm[DOOR_N];            // (12/11) su parada ya empezo
 static u8      dSt[DOOR_N];
 static u8      dFrame[DOOR_N];
 static u8      dT[DOOR_N];
@@ -430,6 +440,7 @@ static bool    dBoss;                   // pelea con el jefe en curso
 static u16     dBossT;                  // (10/11) cuadros que faltan para la proxima oleada del jefe
 static u8      dBossDoor;               // (10/11) por que puerta se empieza a buscar (va rotando)
 static bool    dBossDead;               // el jefe murio: no sale nadie mas
+static u16     stopStuck;               // (12/11) frames con una parada pendiente y ningun soldier vivo
 
 static void doorRelease(u16 i) {
     if (dSpr[i]) { SPR_releaseSprite(dSpr[i]); dSpr[i] = NULL; }
@@ -458,11 +469,40 @@ static u16 dpOwed(void) {
     return n;
 }
 
+// (12/11) PARADAS: arma las puertas y huecos del grupo k. Despues salen solos (de a uno, con lugar).
+bool dojoStopStart(u8 k) {
+    for (u16 i = 0; i < HOLE_N; i++) if (holeStop[i] == (s8)k) hArm[i] = 1;
+    for (u16 i = 0; i < DOOR_N; i++) if (doorStop[i] == (s8)k) dArm[i] = 1;
+    stopStuck = 0;
+    return TRUE;
+}
+
+// TRUE mientras alguna puerta o hueco armado no termino de sacar a sus soldiers.
+bool dojoStopPending(void) {
+    for (u16 i = 0; i < HOLE_N; i++) if (hArm[i] && hSt[i] != HS_DONE) return TRUE;
+    for (u16 i = 0; i < DOOR_N; i++) if (dArm[i] && dSt[i] != DS_DONE) return TRUE;
+    return FALSE;
+}
+
+// Red de seguridad: si falta salir alguno y no hay NINGUN soldier vivo durante DP_STOP_STUCK frames
+// (sin VRAM para el sprite de la puerta con 4 jugadores, tope que nunca libera...), se da por
+// terminada la parada para que no quede la camara clavada para siempre.
+#define DP_STOP_STUCK   480
+static void stopWatchdog(void) {
+    if (!dojoStopPending() || stageAliveEnemies() > 0) { stopStuck = 0; return; }
+    if (++stopStuck < DP_STOP_STUCK) return;
+    stopStuck = 0;
+    for (u16 i = 0; i < HOLE_N; i++) if (hArm[i] && hSt[i] != HS_DONE) hSt[i] = HS_DONE;
+    for (u16 i = 0; i < DOOR_N; i++) if (dArm[i] && dSt[i] != DS_DONE) {
+        doorRelease(i); dSt[i] = DS_DONE; dLeft[i] = 0;
+    }
+}
+
 static void doorsUpdate(s16 camX, s16 lead) {
+    (void)lead;
     for (u16 i = 0; i < DOOR_N; i++) {
         const DojoDoor* d = &doors[i];
-        if (!dBoss && dSt[i] == DS_IDLE && lead >= (s16)(d->x - DOOR_TRIG_DX) && lead <= (s16)(d->x + 60) &&
-            dpRoomFor(DOOR_SOLDIERS))
+        if (!dBoss && dSt[i] == DS_IDLE && dArm[i] && dpRoomNow(1))
             doorStart(i, DOOR_SOLDIERS);
         if (dSt[i] == DS_IDLE || dSt[i] == DS_DONE) continue;
 
@@ -584,7 +624,7 @@ static void palCycleRestore(void) {
 
 // ===========================================================================
 void dojoPropsInit(void) {
-    for (u16 i = 0; i < HOLE_N; i++) { hSt[i] = HS_DORMANT; hT[i] = 0; hSpr[i] = NULL; hLook[i] = 0; }
+    for (u16 i = 0; i < HOLE_N; i++) { hSt[i] = HS_DORMANT; hT[i] = 0; hSpr[i] = NULL; hLook[i] = 0; hArm[i] = 0; }
     hBubble = NULL;
     for (u16 i = 0; i < CND_N; i++) {
         cnd[i].s = NULL; cnd[i].x = candles[i].x; cnd[i].dir = 1; cnd[i].owner = -1;
@@ -592,7 +632,8 @@ void dojoPropsInit(void) {
     }
     for (u16 l = 0; l < CANE_LINES; l++) for (u16 k = 0; k < CANE_PER_LINE; k++) caneSpr[l][k] = NULL;
     canesReset();
-    for (u16 i = 0; i < DOOR_N; i++) { dSt[i] = DS_IDLE; dSpr[i] = NULL; }
+    for (u16 i = 0; i < DOOR_N; i++) { dSt[i] = DS_IDLE; dSpr[i] = NULL; dArm[i] = 0; }
+    stopStuck = 0;
     dBoss = FALSE; dBossT = 0; dBossDoor = 0; dBossDead = FALSE;
     palCycleReset();
     dojoTigerInit();
@@ -605,6 +646,7 @@ void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX) {
     dojoTigerUpdate(pls, nPl, camX);
     candlesUpdate(pls, nPl, camX);
     doorsUpdate(camX, lead);
+    stopWatchdog();                     // (12/11)
     palCycleUpdate();
     canesUpdate(pls, nPl, camX);        // (10/11) las canas: solo en su tramo
 }

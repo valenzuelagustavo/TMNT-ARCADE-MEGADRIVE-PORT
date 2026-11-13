@@ -111,6 +111,12 @@ static void bossReleaseDojo(void) { shogunRelease(&shogun); }
 // x = numero de puerta.
 // ---------------------------------------------------------------------------
 #define SP_TIGER  (STAGE_SPECIAL | 1)
+// (12/11) PARADA OBLIGATORIA: un grupo de puertas y huecos (dojo_props.c, x = numero de parada). Camara
+// clavada hasta que salieron todos sus soldiers y murieron.
+#define SP_STOP   (STAGE_SPECIAL | 2)
+// Camara clavada con el primer hueco/puerta del grupo ~121 px adentro (como los tigres); la parada se
+// dispara con el que va adelante 21 px pasado ese punto.
+#define STOP_WAVE(lock, k)  { (lock) + 21, (lock), 1, { SP_STOP }, { +1 }, { (k) } }
 // (10/11) Tramo de las canas (x 914..1376, dojo_props.c): 2 oleadas de LANZEROS (foot soldier de la
 // lanza) mientras salen las canas. Van ANTES del tigre de la puerta 0 (trigX 1219); las oleadas
 // se disparan en orden de trigX.
@@ -119,6 +125,11 @@ static void bossReleaseDojo(void) { shogunRelease(&shogun); }
 #define CANE_WAVE_B_X  1060
 #define CANE_WAVE_B_LOCK 1080
 static const StageWave dojoWaves[] = {
+    STOP_WAVE( 254, 0),             // (12/11) puerta 375
+    STOP_WAVE( 309, 1),             // hueco 430 + puerta 457
+    STOP_WAVE( 583, 2),             // puerta 704
+    STOP_WAVE( 603, 3),             // huecos 724, 748 y 860
+    STOP_WAVE( 665, 4),             // puerta 786
     { CANE_WAVE_A_X, CANE_WAVE_A_LOCK, 2,
       { ENEMY_TYPE_FOOT_SOLDIER_SPEAR, ENEMY_TYPE_FOOT_SOLDIER_SPEAR },
       { -1, +1 }, { 0, 0 } },
@@ -127,6 +138,9 @@ static const StageWave dojoWaves[] = {
       { +1, -1, +1 }, { 0, 0, 0 } },
     { TG_DOOR0_X - TG_TRIG_DX, TG_DOOR0_X - TG_LOCK_DX, 1, { SP_TIGER }, { +1 }, { 0 } },
     { TG_DOOR1_X - TG_TRIG_DX, TG_DOOR1_X - TG_LOCK_DX, 1, { SP_TIGER }, { +1 }, { 1 } },
+    STOP_WAVE(1525, 5),             // (12/11) huecos 1646, 1695 y 1704 (al morir el 2do tigre)
+    STOP_WAVE(1659, 6),             // huecos 1780, 1843 y 1962
+    STOP_WAVE(1979, 7),             // puertas 2100 y 2182 + hueco 2150 (antes del jefe)
 };
 
 // (10/11) Entrada: sin intro, pero con introStep != NULL las tortugas arrancan escondidas y entran
@@ -136,19 +150,23 @@ static bool dojoIntroStep(s16 camX) { (void)camX; return FALSE; }
 static bool dojoSpecialSpawn(u8 type, s8 side, s16 x, s16 camX) {
     (void)side; (void)camX;
     if (type == SP_TIGER) return dojoTigerStart((u8)x);
+    if (type == SP_STOP)  return dojoStopStart((u8)x);       // (12/11)
     return TRUE;
 }
 
-static u16 dojoSpecialAlive(void) { return dojoTigerAlive(); }
+// (12/11) Una parada cuenta como 1 actor vivo mientras le falte sacar algun soldier.
+static u16 dojoSpecialAlive(void) { return (u16)(dojoTigerAlive() + (dojoStopPending() ? 1 : 0)); }
 
 // Con un tigre en juego la oleada de la otra puerta no se dispara (si no, la
 // camara se iria a la puerta 2 con el tigre 1 todavia vivo).
 // (10/11) Tramo de las canas (la camara todavia antes de la puerta 0): la oleada siguiente espera a
 // que mueran TODOS los soldiers. La camara queda clavada en la oleada en curso hasta matarlos y
 // recien ahi se dispara la proxima (antes encadenaban sin esperar y se podia avanzar con vivos).
+// (12/11) Con las paradas es para todo el nivel: la siguiente no se dispara hasta que la anterior termino
+// de sacar a sus soldiers y murieron todos.
 static bool dojoWaveBusy(void) {
-    if (dojoTigerAlive() > 0) return TRUE;
-    return (bool)(dojoPropsCamX() < (s16)(TG_DOOR0_X - TG_LOCK_DX) && stageAliveEnemies() > 0);
+    if (dojoTigerAlive() > 0 || dojoStopPending()) return TRUE;
+    return (bool)(stageAliveEnemies() > 0);
 }
 
 static const StageLevel levelDojo = {

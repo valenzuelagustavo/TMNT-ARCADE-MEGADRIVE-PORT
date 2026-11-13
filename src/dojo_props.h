@@ -34,5 +34,11 @@ s16  dojoPropsCamX(void);   // (10/11) camara del ultimo cuadro (la usa dojoWave
 // (10/11) Pelea con el jefe: con TRUE se abre UNA vez una puerta visible y salen 3 soldiers (no se
 // vuelve a abrir). Con FALSE (el jefe murio) no sale nadie mas.
 void dojoPropsBoss(bool on);
+// (12/11) PARADAS OBLIGATORIAS: cada grupo de puertas y huecos es una parada (oleada STAGE_SPECIAL de
+// level_dojo.c). dojoStopStart(k) arma sus puertas y huecos (salen solos, de a uno, respetando el
+// tope de vivos); dojoStopPending() es TRUE mientras falte salir alguno: con los soldiers vivos
+// mantiene clavada la camara. Los huecos/puertas que no son de ninguna parada siguen por posicion.
+bool dojoStopStart(u8 k);
+bool dojoStopPending(void);
 
 #endif
