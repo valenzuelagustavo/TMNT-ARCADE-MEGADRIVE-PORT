@@ -6006,3 +6006,7 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - `dojoWaveBusy` ahora vale para todo el nivel: la parada siguiente no se dispara con la anterior pendiente ni con soldiers vivos (antes solo antes de la puerta del 1er tigre).
 - Red de seguridad (`stopWatchdog`): parada pendiente con 0 soldiers vivos durante 480 frames (sin VRAM para la puerta, etc.) se da por terminada, para no dejar la camara clavada.
 - NO compilado completo (gcc -fsyntax-only de dojo_props.c y level_dojo.c) ni probado en consola. Probar: que cada parada clave la camara con la puerta/hueco a la vista, que no se pueda pasar de largo, 2 jugadores (tope 2), y que despues de la 12 entre el Shogun.
+
+## 13/11 - Stage 1: el fuego de los ascensores 3 px a la derecha (reporte de Gustavo)
+- scenes.c: `ELEV_SPARK_HALF_W` 20 -> 17. El sprite `spark_ascensor` se ubica en `sx - ELEV_SPARK_HALF_W` (las dos posiciones, al crearlo y al seguir la camara), asi que baja 3 px hacia la izquierda de su centro -> corre 3 px a la derecha; pisaba 3 px el marco izquierdo del ascensor.
+- NO compilado completo (gcc -fsyntax-only de scenes.c) ni visto en pantalla.

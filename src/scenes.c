@@ -206,7 +206,7 @@ static Sprite* sparksAddSprite(const SpriteDefinition* sizeDef, u16 vramInd,
 #define LEVEL1_ELEV_COUNT     2
 #define ELEV_SPRITE_TOP_Y    48    // Y de pantalla del tope del sprite (el hueco va de y=51 a 127)
 #define ELEV_HALF_W          24    // ascensor_door = 48px de ancho → mitad, para centrar en el hueco
-#define ELEV_SPARK_HALF_W    20    // spark_ascensor = 40px de ancho → mitad
+#define ELEV_SPARK_HALF_W    17    // spark_ascensor = 40px de ancho → mitad (20) menos 3: (13/11) el fuego va 3 px a la derecha, pisaba el marco izquierdo del ascensor
 #define ELEV_SPARK_TOP_Y    104    //Parte inferior de la puerta (48+80-24=104), fuego asoma abajo
 #define ELEV_CENTER_MIN      40    // "centradas": ambos centros con screenX ≥ esto...
 #define ELEV_CENTER_MAX     280    // ...y ≤ esto (ambas puertas cómodamente dentro de la pantalla)
