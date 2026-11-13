@@ -6068,3 +6068,8 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - Pedido (Gustavo): que el sprite se mueva levemente en una direccion mientras "cae hacia la pantalla".
 - enemy.c/.h: `scaleThrowStep` suma `-throwDir * throwT * SCALE_THROW_DRIFT` px al centro (SCALE_THROW_DRIFT = 1 px por tick, ~22 px en los 22 ticks): hacia donde iba a volar, o sea el lado contrario al que mira la tortuga. Para cambiar el sentido o la cantidad: el signo en scaleThrowStep / SCALE_THROW_DRIFT (agregar un termino en cy si se quiere tambien vertical).
 - NO compilado completo (gcc -fsyntax-only de enemy.c OK) ni probado en consola.
+
+## 13/11 (12) - La llave hacia la pantalla: solo en MEGA MODE
+- Pedido (Gustavo): que solo este disponible en Mega Mode.
+- enemy.c: `scaleThrowOk` devuelve FALSE con `dificultad == DIFICULTAD_ARCADE` (Mega Mode = el modo que no es Arcade, `DIFICULTAD_NORMAL`, como en enemySheetPalette/enemySheetDef). En Arcade Mode la llave sale siempre como en el arcade.
+- NO compilado completo (gcc -fsyntax-only de enemy.c OK) ni probado en consola.

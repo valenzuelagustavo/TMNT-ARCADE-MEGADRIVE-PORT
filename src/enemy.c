@@ -2239,6 +2239,7 @@ static void enemyRegTouch(Enemy* e) {
 }
 
 static bool scaleThrowOk(const Enemy* e) {
+    if (dificultad == DIFICULTAD_ARCADE) return FALSE;     // (13/11) solo en MEGA MODE
     if (e->type != ENEMY_TYPE_FOOT_SOLDIER) return FALSE;
     u16 now = (u16)vtimer;
     for (u8 i = 0; i < ENEMY_REG_MAX; i++) {
