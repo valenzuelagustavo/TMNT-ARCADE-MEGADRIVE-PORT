@@ -3116,6 +3116,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     u16 explodeTime = enemyExplodeTime(e);
 
     if (e->state == ENEMY_STATE_DEAD) {
+        if (e->thrown == 7) { scaleThrowStep(e); return; } // (13/11) la llave hacia la pantalla (antes que el >= 3)
         if (e->thrown >= 3) { deathFlyStep(e); return; }   // (08/11) muerte del arcade
         if (e->thrown) { thrownStep(e); return; }   // (09/10) la llave
         // (27/09) Empuje de la muerte (ver ENEMY_DEATH_PUSH): se desliza

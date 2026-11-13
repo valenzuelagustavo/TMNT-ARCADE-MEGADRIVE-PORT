@@ -6057,3 +6057,9 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - Causa probable: `scaleThrowOk` miraba la lista `stageEnemies()` de stage_level, que solo usan 3-1, 4-1, 5-1, 6-1, 7-1, Dojo y Nieve; el 1-1 y el 2-1 llevan su propia lista de enemigos, asi que ahi la condicion nunca se cumplia. (No lo pude probar: es lo que se ve en el codigo.)
 - enemy.c: registro propio (`enemyReg`, 24 entradas): cada `updateEnemyN` anota su puntero y el frame (`enemyRegTouch`, antes del chequeo de sprite). `scaleThrowOk` da TRUE si es el morado y ningun otro enemigo registrado se actualizo en los ultimos 3 frames sin estar INACTIVE (los punteros de otros niveles quedan con marca vieja y no cuentan). Se saco la dependencia de stage_level.
 - NO compilado completo (gcc -fsyntax-only de enemy.c OK) ni probado en consola.
+
+## 13/11 (10) - La llave hacia la pantalla: ya no se queda trabada en el primer cuadro
+- Reporte (Gustavo, captura del 1-2 con el sprite grande clavado en el cuadro 0).
+- Causa: en `updateEnemyN` (estado DEAD) `thrown >= 3` va a `deathFlyStep` (la muerte del arcade usa thrown 3-6) y yo habia puesto la llave hacia la pantalla en `thrown = 7`: ese estado caia en `deathFlyStep`, que no lo conoce y no hace nada, asi que `scaleThrowStep` solo corria la vez que lo arrancaba `scaleThrowStart` y el enemigo quedaba ocupando el lugar para siempre.
+- enemy.c: `if (e->thrown == 7) { scaleThrowStep(e); return; }` antes del `>= 3` en updateEnemyN.
+- NO compilado completo (gcc -fsyntax-only de enemy.c OK) ni probado en consola. Mirar: los 3 cuadros corren (6+6+10 ticks), desaparece, la ola sigue.
