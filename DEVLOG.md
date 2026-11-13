@@ -5994,3 +5994,7 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 ## 12/11 (17) - Robot del latigo (Roadkill Rodney): al explotar suena la misma explosion que los foot soldiers
 - robot.c: al pasar a `ROBOT_DEAD` (golpe final, al tocar el piso) se llama `sfxBoom(15)` (sfx_mix.h: `foot_soldier_explode`, CH2 con caida a CH3), el mismo que usan los foot soldiers y la dinamita. Antes explotaba sin sonido propio.
 - NO compilado completo (gcc -fsyntax-only de robot.c) ni oido en emulador/consola.
+
+## 12/11 (18) - Voz "Come and get them" (cut_scenes.c, Splinter): mas volumen
+- `res/audio/6650/come_and_get_them.wav` (`come_get_vo`): ganancia x2,3 (pico 11737 -> 26995 de 32767, como `attack`, `any_prettier` y `fire`, que rondan 27000). Mismo largo y formato (6650 Hz, 16 bits mono), sin recortes. Original guardado en `out/_scratch_come_and_get_them_orig.wav`.
+- Hay que recompilar para oirlo (el WAV entra en la ROM por rescomp). Sin probar en emulador/consola.
