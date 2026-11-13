@@ -6014,3 +6014,6 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 ## 13/11 (2) - Menu de pausa en ingles
 - pause_menu.c: "PAUSA" -> "PAUSE", "SEGUIR" -> "RESUME", "START: ELEGIR" -> "START: SELECT", "START: SEGUIR" -> "START: RESUME". Mismo largo que antes: no cambia el centrado ni el ancho del cuadro. Es la fuente ASCII de SGDK (todas las letras estan). Lo demas del menu ya estaba en ingles (SCENE 1..6, FINAL, 1-1.. EPI, CRE).
 - NO compilado completo (gcc -fsyntax-only de pause_menu.c) ni visto en pantalla.
+
+## 13/11 (3) - Version 0.5.3
+- GAME_VERSION 0.5.2 -> 0.5.3 (src/scenes.c). Incluye desde la 0.5.2: paradas obligatorias del Dojo (puertas y huecos), puertas/huecos que solo abren con lugar para su soldier, Splinter liberado y salto de las tortugas al ascensor en la fabrica (7-1), explosion del robot del latigo con el sonido de los foot soldiers, voz "Come and get them" con mas volumen, fuego de los ascensores del 1-1 corrido 3 px, menu de pausa en ingles, globo "nUP" y parpadeo al empezar cada nivel, y los arreglos de los reportes de Nostromo1978 (misil, pared de pantalla y robot en el tope de la arena) y de los rebotes en cornisas (2-1, cloaca, fabrica).
