@@ -2226,7 +2226,9 @@ static s16 thrownVFlipShift(const Enemy* e) {
 // (13/11) El cuadro grande: el del morado (PAL2), el naranja (PAL2, otros dos indices) y el blanco/cuchillo (PAL3, la
 // paleta del blanco). La linea de paleta sale del propio soldier (scaleThrowStart).
 static const SpriteDefinition* scaleThrowDef(const Enemy* e) {
-    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE) return &foot_scale_throw_orange;
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE || e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN ||
+        e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN) return &foot_scale_throw_orange;   // pistola y abanico: el traje naranja
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) return &foot_scale_throw_yellow;
     if (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE || e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) return &foot_scale_throw_white;   // PAL3
     return &foot_scale_throw;
 }
@@ -2238,7 +2240,9 @@ static bool scaleThrowOk(const Enemy* e) {
     if (dificultad == DIFICULTAD_ARCADE) return FALSE;     // (13/11) solo en MEGA MODE
     if (e->type != ENEMY_TYPE_FOOT_SOLDIER && e->type != ENEMY_TYPE_FOOT_SOLDIER_SPEAR &&
         e->type != ENEMY_TYPE_FOOT_SOLDIER_HAMMER && e->type != ENEMY_TYPE_FOOT_SOLDIER_ORANGE &&
-        e->type != ENEMY_TYPE_FOOT_SOLDIER_WHITE  && e->type != ENEMY_TYPE_FOOT_SOLDIER_KNIFE) return FALSE;
+        e->type != ENEMY_TYPE_FOOT_SOLDIER_WHITE  && e->type != ENEMY_TYPE_FOOT_SOLDIER_KNIFE &&
+        e->type != ENEMY_TYPE_FOOT_SOLDIER_YELLOW && e->type != ENEMY_TYPE_FOOT_SOLDIER_GUN   &&
+        e->type != ENEMY_TYPE_FOOT_SOLDIER_FAN) return FALSE;
     // Con otros enemigos en pantalla la VRAM puede no alcanzar para los 224 tiles del cuadro grande: se
     // comprueba ANTES de sacar el sprite del soldier (si no entra, vuela hacia atras como siempre).
     if (!e->sprite || !e->sprite->definition) return FALSE;
