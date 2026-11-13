@@ -735,8 +735,14 @@ static bool lvl41Special(u8 type, s8 side, s16 x, s16 camX) {
     (void)side; (void)x; (void)camX;
     if (type != SP_TRUCK) return TRUE;
     if (trkState == TRK_IDLE) {
+        // (13/11) Como double_door_wait del arcade: las puertas saltan de
+        // golpe (el primer cuadro ya, sin esperar) y suena el portazo (efecto
+        // 0x3F del arcade: el golpe pesado, el mismo de los aterrizajes de
+        // los jefes; aca krang_drop_sfx).
         trkState = TRK_OPENING;
-        trkFrame = 0;
+        trkFrame = 1;
+        sbgSetVariant(LVL41_REG_TRUCK, trkFrame);
+        XGM2_playPCMEx(krang_drop_sfx, sizeof(krang_drop_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
         trkT = TRUCK_STEP_TICKS;
     } else if (trkState == TRK_DONE) {
         trkState = TRK_OUT;
