@@ -3101,6 +3101,18 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
 //   - Patada voladora (suave o fuerte): 1/3 de la vida, y lo TIRA (enemyKnockdown); la 3ra lo mata.
 //   - Lo demas (combo, etc.): 1 golpe como siempre; el especial mata.
 // ---------------------------------------------------------------------------
+// Fila del soldier tirado sin explosion, o -1 si no tiene (el morado/naranja usan el cuadro 1 de su muerte).
+static s16 enemyKnockAnim(const Enemy* e) {
+    s16 a = -1;
+    switch (e->type) {
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  a = WHITE_ANIM_KNOCK;  break;
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  a = KNIFE_ANIM_KNOCK;  break;
+        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: a = YELLOW_ANIM_KNOCK; break;
+        default: return -1;
+    }
+    return (e->sprite && e->sprite->definition && a < (s16)e->sprite->definition->numAnimation) ? a : -1;
+}
+
 static bool enemyCanKnock(const Enemy* e) {
     return e->type == ENEMY_TYPE_FOOT_SOLDIER        || e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
            e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE  || e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE  ||
@@ -3137,7 +3149,8 @@ void enemyKnockdown(Enemy* e, const Player* p) {
     e->flyWall  = FALSE;
     e->deathFaceDown = FALSE;
     e->invincible = 3;
-    enemyRestartAnim(e, enemyAnimExplode(e), FALSE);
+    s16 ka = enemyKnockAnim(e);
+    enemyRestartAnim(e, (ka >= 0) ? (u8)ka : enemyAnimExplode(e), FALSE);   // (13/11) sin chispa si la hoja trae el cuadro limpio
     SPR_setAutoAnimation(e->sprite, FALSE);
     SPR_setFrame(e->sprite, 0);
 }
@@ -3158,7 +3171,7 @@ static void knockStep(Enemy* e) {
             e->jumpZq = 0;
             e->knockPh = 1;
             e->flyT = 0;
-            SPR_setFrame(e->sprite, 1);
+            SPR_setFrame(e->sprite, (enemyKnockAnim(e) >= 0) ? 0 : 1);   // tirado (la fila nueva tiene un solo cuadro)
         }
     } else {                                     // tirado, deslizandose
         if (e->flyVx > 0) {

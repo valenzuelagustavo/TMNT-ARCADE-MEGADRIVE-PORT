@@ -747,6 +747,12 @@
 // comunes (morado, naranja, blanco, cuchillo, amarillo): martillo, lanza, pistola y abanico (y los
 // jefes) reciben el mismo dano pero se quedan parados.
 #define ENEMY_KICK_HITS             3
+// (13/11) Fila nueva al final de las hojas del blanco (arcade y mega), del cuchillo (arcade y mega) y del
+// amarillo: 1 cuadro con el soldier tirado SIN chispa de explosion (tools/add_knock_row.py). El morado y el
+// naranja no la necesitan: su cuadro 1 de la fila de muerte ya es el tirado limpio.
+#define WHITE_ANIM_KNOCK           15
+#define KNIFE_ANIM_KNOCK           13
+#define YELLOW_ANIM_KNOCK          18
 #define ENEMY_KNOCK_VX_Q          768    // vuelo corto hacia atras (Q8 px/f; el de la muerte es 1152)
 #define ENEMY_KNOCK_VZ_Q          768
 #define ENEMY_KNOCK_LIE_T          40    // ticks tirado antes de pararse
