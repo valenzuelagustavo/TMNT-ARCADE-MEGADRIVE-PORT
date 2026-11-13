@@ -751,6 +751,14 @@
 //     (apice ~58 px a los 14 frames) y cae a los ~34 frames; mientras tanto
 //     va hacia atras a 3 px/f (~100 px).
 //   - Al tocar el piso sigue la anim de muerte desde el frame tirado.
+// (13/11) LLAVE HACIA LA PANTALLA: si el soldier que se tira es el MORADO y es el UNICO enemigo vivo, al
+// soltarlo (en vez del vuelo hacia atras) se saca su sprite y se muestra foot_scale_throw (3 cuadros de
+// 112x128, el soldier tirado hacia la camara) al frente, centrado en su cuerpo; al terminar se saca y el
+// soldier queda muerto (e->thrown = 7).
+#define SCALE_THROW_W          112
+#define SCALE_THROW_H          128
+#define SCALE_THROW_FRAMES       3
+#define SCALE_THROW_TICKS      { 6, 6, 10 }   // ticks de cada cuadro (el ultimo, el mas grande, se queda un poco mas)
 #define ENEMY_THROWN_CARRY_F    16
 #define ENEMY_THROWN_POSE_F      4
 #define ENEMY_THROWN_VX          3
@@ -1113,7 +1121,7 @@ typedef struct {
     u8          spearThrow;   // 1 = todavia tiene la lanza para tirar
     u8          spearHits;    // (08/11) estocadas que le quedan antes de tirar la lanza (arcade: 3)
     // --- La LLAVE de la tortuga (09/10, ver ENEMY_THROWN_*) ---
-    u8          thrown;       // 0 = no; 1 = en manos de la tortuga; 2 = volando
+    u8          thrown;       // 0 = no; 1 = en manos de la tortuga; 2 = volando; 7 = hacia la pantalla (SCALE_THROW_*)
                               // (08/11) 3 = muerto volando (arco del arcade), 4 = pegado
                               // a la pared, 5 = bajando por la pared, 6 = tirado
     s32         flyXq;        // (08/11) X (borde izq de la celda) en Q8 durante el vuelo

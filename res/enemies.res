@@ -60,6 +60,10 @@
 // (queda en sprites/orig/foot_soldier_purple_13x13_antes_arcade.png).
 SPRITE foot_soldier "sprites/foot_soldier_purple_13x13.png" 13 13 FAST 4
 
+// (13/11) La llave hacia la pantalla: 3 cuadros de 112x128 (14x16 tiles) del morado "lanzado hacia
+// la camara", la misma paleta que el morado (PAL2). Sin animacion propia: enemy.c pasa los cuadros a mano.
+SPRITE foot_scale_throw "sprites/foot_scale_throw.png" 14 16 FAST 0
+
 // Foot Soldier Naranja: sheet de 416x936 = grilla 4x9 de frames de 104x104px.
 // Misma grilla que las tortugas/regular. Usa PAL2 (la paleta unica de enemigos).
 // Animaciones (filas):

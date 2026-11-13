@@ -3,6 +3,7 @@
 #include "hud.h"     // (31/10) hudHealSoon
 #include "audio.h"   // foot_soldier_explode (la llave), hit_foot_sfx, shuriken_throw_sfx
 #include "sfx_mix.h"
+#include "stage_level.h"   // (13/11) stageEnemies: la llave hacia la pantalla solo con un enemigo vivo
 
 // Ancho visible de la MegaDrive en píxeles. Se redefine localmente (igual
 // que en scenes.c/intro_arcade.c) para no acoplar enemy.c a un header de
@@ -2210,6 +2211,61 @@ static s16 thrownVFlipShift(const Enemy* e) {
     return (s16)(2 * e->footOffset - e->h - enemyBodyH(e));
 }
 
+// ---------------------------------------------------------------------------
+// (13/11) LLAVE HACIA LA PANTALLA (ver SCALE_THROW_* en enemy.h). Solo en el momento en que se suelta
+// al MORADO tirado con la llave y es el UNICO enemigo vivo de la lista del nivel (stageEnemies; en los
+// niveles que no la usan no pasa nunca). Se saca el sprite del soldier, se pone foot_scale_throw (misma
+// paleta, al frente) con sus 3 cuadros a mano, y al terminar se saca. El enemigo sigue ocupando su lugar
+// (state DEAD, thrown 7) hasta el final, asi que nada nuevo entra mientras dura.
+// ---------------------------------------------------------------------------
+static bool scaleThrowOk(const Enemy* e) {
+    if (e->type != ENEMY_TYPE_FOOT_SOLDIER) return FALSE;
+    Enemy* list = stageEnemies();
+    if (!list || e < list || e >= list + MAX_ENEMIES) return FALSE;      // no es de la lista del nivel
+    for (u16 i = 0; i < MAX_ENEMIES; i++)
+        if (&list[i] != e && list[i].state != ENEMY_STATE_INACTIVE) return FALSE;
+    return TRUE;
+}
+
+// Termina la muerte sin explosion de hoja: el soldier ya no esta; se libera el lugar.
+static void scaleThrowFinish(Enemy* e) {
+    if (e->sprite) { SPR_releaseSprite(e->sprite); e->sprite = NULL; }
+    releaseTarget(e->target);
+    e->thrown = 0;
+    e->state  = ENEMY_STATE_INACTIVE;
+    sfxBoom(15);                                  // el golpe contra la pantalla
+}
+
+static void scaleThrowStep(Enemy* e) {
+    static const u8 ticks[SCALE_THROW_FRAMES] = SCALE_THROW_TICKS;
+    u8 f = 0, t = e->throwT;
+    while (f < SCALE_THROW_FRAMES && t >= ticks[f]) { t = (u8)(t - ticks[f]); f++; }
+    if (f >= SCALE_THROW_FRAMES) { scaleThrowFinish(e); return; }
+    s16 cx = (s16)(e->x + e->w / 2 - e->cameraOffsetX);
+    s16 cy = (s16)(e->y - e->jumpZ - stageCamY - enemyBodyH(e) / 2);    // al medio del cuerpo que se llevaba
+    SPR_setAutoAnimation(e->sprite, FALSE);
+    SPR_setAnimAndFrame(e->sprite, 0, f);
+    SPR_setPosition(e->sprite, (s16)(cx - SCALE_THROW_W / 2), (s16)(cy - SCALE_THROW_H / 2));
+    SPR_setDepth(e->sprite, SPR_MIN_DEPTH);       // por delante de todo
+    e->throwT++;
+}
+
+// TRUE si tomo el control (el llamador no sigue con el vuelo de siempre).
+static bool scaleThrowStart(Enemy* e) {
+    if (!scaleThrowOk(e)) return FALSE;
+    u16 pal = (u16)((e->sprite->attribut & TILE_ATTR_PALETTE_MASK) >> TILE_ATTR_PALETTE_SFT);
+    SPR_releaseSprite(e->sprite);                 // primero el del soldier: libera su VRAM
+    e->sprite = NULL;
+    if (e->thrower) addPlayerScore(e->thrower, 1);
+    if (sprVramFits(foot_scale_throw.maxNumTile))
+        e->sprite = SPR_addSprite(&foot_scale_throw, 0, 0, TILE_ATTR(pal, TRUE, FALSE, FALSE));
+    if (!e->sprite) { scaleThrowFinish(e); return TRUE; }     // sin lugar en VRAM: desaparece sin animacion
+    e->thrown = 7;
+    e->throwT = 0;
+    scaleThrowStep(e);                            // ya en este frame: que no se vea en (0,0)
+    return TRUE;
+}
+
 // (08/11) Los que tienen cuadros propios contra la pared: el morado, el naranja y (09/11) el
 // blanco de espada. Devuelve la fila de "pegado a la pared" o -1 si el tipo no la tiene.
 static s16 enemyWallAnim(const Enemy* e) {
@@ -2381,6 +2437,7 @@ static void deathFlyStep(Enemy* e) {
 
 static void thrownStep(Enemy* e) {
     bool vflip = FALSE;
+    if (e->thrown == 7) { scaleThrowStep(e); return; }       // (13/11) hacia la pantalla
     if (e->thrown == 1) {
         Player* p = e->thrower;
         if (p && playerIsThrowing(p) && e->throwT < ENEMY_THROWN_CARRY_F) {
@@ -2392,6 +2449,8 @@ static void thrownStep(Enemy* e) {
             vflip    = (k >= 2);
             e->throwT++;
         } else {
+            // (13/11) Soltado de verdad (no cortado) y es el ultimo morado: va hacia la pantalla.
+            if (p && e->throwT >= ENEMY_THROWN_CARRY_F && scaleThrowStart(e)) return;
             // Lo suelta (o le cortaron la llave a la tortuga): sale volando
             // hacia atras con la pose del golpe que mata.
             e->thrown  = 2;
