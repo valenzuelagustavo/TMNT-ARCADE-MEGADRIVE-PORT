@@ -124,11 +124,17 @@ static void playerOnFrameChange(Sprite* s) {
     SPR_setPosition(s, base + playerFrameDX(s, ch), s->y - 0x80);
 }
 
+static void jumpShadowFollow(Player* p, s16 sx, s16 sy);   // (14/11) ver "SOMBRA DEL SALTO"
+
 // Ubica el sprite de la tortuga: (sx, sy) = esquina del frame en pantalla.
 void playerSetSpritePos(Player* p, s16 sx, s16 sy) {
     if (!p->sprite) return;
     p->sprite->data = ((u32)(p->isSlash ? 0xFF : p->charIndex) << 16) | (u16)sx;
     SPR_setPosition(p->sprite, sx + playerFrameDX(p->sprite, p->charIndex), sy);
+    // (14/11) La sombra del salto sigue a quien ubica a la tortuga con la camara VERTICAL
+    // (2-1, 8-1, 9-1 y el stage_level lo hacen a mano despues de updatePlayer, que solo
+    // conoce stageCamY, y en el 2-1/8-1 vale 0).
+    if (p->jumpShSpr) jumpShadowFollow(p, sx, sy);
 }
 
 // ---------------------------------------------------------------------------
@@ -814,6 +820,15 @@ static void playerEnterKO(Player* p);   // (25/10) lo usa STATE_DEMUTANT
 
 static void jumpShadowRelease(Player* p) {
     if (p->jumpShSpr) { SPR_releaseSprite(p->jumpShSpr); p->jumpShSpr = NULL; }
+}
+
+// (sx, sy) son los de playerSetSpritePos (esquina del frame en pantalla): los pies sobre la lane
+// quedan en sy + PLAYER_FOOT_OFFSET + playerDrawZ(p) (el salto y su pose ya van dentro de sy).
+static void jumpShadowFollow(Player* p, s16 sx, s16 sy) {
+    if (!p->jumpShSpr) return;
+    s16 cx = (s16)(sx + PLAYER_SPRITE_W / 2 + ((p->dir < 0) ? JSH_DX : -JSH_DX));
+    s16 feetY = (s16)(sy + PLAYER_FOOT_OFFSET + playerDrawZ(p));
+    SPR_setPosition(p->jumpShSpr, (s16)(cx - JSH_W / 2), (s16)(feetY - JSH_DY));
 }
 
 static void jumpShadowUpdate(Player* p) {
