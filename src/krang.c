@@ -80,6 +80,11 @@ static struct {
     u8      frame, tick;
 } booms[KRANG_BOOMS];
 static u8 whiteFlash;     // ticks de sala en blanco que quedan
+// (13/11) Frames que quedan del "I'm invincible!" de la cabeza (krang_speech_vo, CH2,
+// prioridad 15). Mientras dura, las explosiones de la cadena suenan por CH3: la primera
+// salia en el MISMO frame que la voz, por CH2 (sfxBoom), y como el Z80 todavia no marco el
+// canal como ocupado, XGM2_playPCMEx la dejaba pasar y pisaba los argumentos de la voz.
+static u16 voGuard;
 
 // Donde salen, respecto del centro del cuerpo (la primera, justo ahi).
 static const s8 boomOff[KRANG_BOOMS][2] = { { 0, 0 }, { -30, -30 }, { 28, 22 }, { 10, -44 } };
@@ -196,7 +201,10 @@ static void boomStart(u16 i) {
     booms[i].state = 2;
     booms[i].frame = 0;
     booms[i].tick = 0;
-    sfxBoom(15);
+    if (voGuard)
+        XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    else
+        sfxBoom(15);
     if (SPR_getLargestFreeVRAMBlock() < T) return;
     sp[0] = boomMaster(0);
     if (!sp[0]) return;
@@ -233,6 +241,7 @@ static void boomsChain(s16 x, s16 y) {
 
 static void boomsUpdate(s16 camX, s16 camY) {
     if (whiteFlash) whiteFlash--;
+    if (voGuard) voGuard--;
     bool live = FALSE, any = FALSE;
     for (u16 i = 0; i < KRANG_BOOMS; i++) {
         if (!booms[i].state) continue;
@@ -427,6 +436,7 @@ static u16 krangPal[16], krangPalBurn[16];
 
 void krangInit(Krang* k) {
     sayBub = NULL; sayT = 0; landedNow = FALSE;   // (23/10)
+    voGuard = 0;
     memset(k, 0, sizeof(Krang));
     k->state = KRANG_INACTIVE;
     k->dir = -1;
@@ -591,6 +601,7 @@ static void headSpawn(Krang* k) {
     }
     k->z = KRANG_HEAD_DZ;
     XGM2_playPCMEx(krang_speech_vo, sizeof(krang_speech_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+    voGuard = SAY_T + 8;                         // (13/11) las explosiones no pisan la voz
     sayStart();                                  // (23/10) con su globo
 }
 
