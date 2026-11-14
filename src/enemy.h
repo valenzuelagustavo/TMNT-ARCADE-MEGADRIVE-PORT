@@ -1267,6 +1267,13 @@ void setEnemyCamera(Enemy* e, s16 camX);
 // frame ANTES de actualizar a los enemigos (FALSE por defecto: nadie la pone = sin pared
 // de pantalla). La pared del nivel (levelMaxX / diagonal) no depende de esto.
 void enemySetScreenWalls(bool on);
+// (14/11) PAREDES de la voltereta tambien para los enemigos: el que sale volando hacia la
+// derecha (llave o muerte) y toca una de esas paredes se pega con su animacion contra la pared
+// (como en el borde del nivel). probe(frontX, feetY) -> TRUE si el punto esta dentro de la pared
+// (frontX = borde de adelante del cuerpo, feetY = su lane). Cada nivel la fija en su init
+// (NULL = sin paredes) y la pisa clearScene.
+typedef bool (*EnemyWallProbe)(s16 frontX, s16 feetY);
+void enemySetWallProbe(EnemyWallProbe probe);
 // Cambia la franja de profundidad, la pared diagonal (xTop = 0 -> sin pared) y
 // el ancho del nivel. Llamar DESPUES de initEnemySpawn().
 void setEnemyBounds(Enemy* e, s16 laneTop, s16 laneBottom,

@@ -810,6 +810,10 @@ void playerSetWallProbe(PlayerWallProbe probe);
 typedef struct { s16 x0, x1; } PlayerWallSpan;
 s8 playerWallBySpans(const Player* p, s16 feetX, const PlayerWallSpan* spans, u8 n,
                      s16 (*topAt)(s16 worldX));
+// (14/11) Lo mismo para los ENEMIGOS que salen volando (llave / muerte): frontX = borde de
+// adelante del cuerpo (eje + mitad del cuerpo), feetY = su lane. TRUE si ese punto esta dentro de la pared.
+bool playerWallAtFront(s16 frontX, s16 feetY, const PlayerWallSpan* spans, u8 n,
+                       s16 (*topAt)(s16 worldX));
 s8 playerEndWallProbe(const Player* p, s16 feetX);   // la pared diagonal del 1-1 (setPlayerEndWall)
 #define PLAYER_FLIP_MIN_Z      64    // altura minima para engancharse (arcade 0x40)
 #define PLAYER_FLIP_PLANT_F     8    // cuadros apoyada (arcade move_timer = 8)

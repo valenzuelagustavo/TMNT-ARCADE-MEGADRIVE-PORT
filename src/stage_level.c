@@ -166,6 +166,11 @@ static s8 stageWallProbe(const Player* p, s16 feetX) {
     return playerWallBySpans(p, feetX, cur->flipSpans, cur->flipN, stageWalkTopAt);
 }
 
+static bool stageEnemyWall(s16 frontX, s16 feetY) {
+    if (!cur || !cur->flipSpans) return FALSE;
+    return playerWallAtFront(frontX, feetY, cur->flipSpans, cur->flipN, stageWalkTopAt);
+}
+
 s16 stageWalkTopAt(s16 fx) {
     if (!cur || !cur->walkTop) return cur ? cur->walkYMin : 0;
     s16 c = (s16)(fx >> 3);
@@ -1101,6 +1106,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         setPlayerCamera(pls[k], cameraX);
     }
     playerSetWallProbe((L->flipSpans && L->flipN) ? stageWallProbe : NULL);   // (14/11)
+    enemySetWallProbe((L->flipSpans && L->flipN) ? stageEnemyWall : NULL);    // (14/11) los soldiers contra la misma pared
 
     VDP_loadFont(&hud_font, DMA);
     VDP_setTextPlane(hudPl);

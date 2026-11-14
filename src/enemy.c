@@ -581,6 +581,10 @@ static s16 distS16(s16 a, s16 b) {
     return absS16(a - b);
 }
 
+// (14/11) Paredes de la voltereta (ver enemySetWallProbe en enemy.h).
+static EnemyWallProbe flyWallProbe = NULL;
+void enemySetWallProbe(EnemyWallProbe probe) { flyWallProbe = probe; }
+
 static s16 enemyMaxX(const Enemy* e) {
     s16 levelMax = e->levelMaxX - e->w;
     if (!e->wallXTop) return levelMax;        // nivel sin pared diagonal
@@ -2400,6 +2404,18 @@ static void deathFlyFinish(Enemy* e) {
     sfxBoom(15);
 }
 
+// (14/11) Yendo a la derecha de e->x a *nx: si el frente del cuerpo entra en una pared de la
+// voltereta, retrocede *nx hasta justo afuera y devuelve TRUE.
+static bool enemyFlipWallHit(const Enemy* e, s16* nx) {
+    if (!flyWallProbe) return FALSE;
+    s16 off = (s16)(e->w / 2 + enemyBodyHalfW(e));
+    if (!flyWallProbe((s16)(*nx + off), e->y)) return FALSE;
+    s16 x = *nx;
+    while (x > e->x && flyWallProbe((s16)(x + off), e->y)) x--;
+    *nx = x;
+    return TRUE;
+}
+
 // (08/11) La muerte del arcade: vuelo en arco, pared, tirado (ver ENEMY_KILL_*).
 static void deathFlyStep(Enemy* e) {
     s16 half = enemyBodyHalfW(e);
@@ -2417,6 +2433,7 @@ static void deathFlyStep(Enemy* e) {
             if (e->deathDir > 0 && ncx > wr) { nx = (s16)(wr - e->w / 2); wall = TRUE; }
         }
         if (e->deathDir > 0 && nx > enemyMaxX(e)) { nx = enemyMaxX(e); wall = TRUE; }   // pared del nivel
+        if (e->deathDir > 0 && enemyFlipWallHit(e, &nx)) wall = TRUE;                  // (14/11) pared de la voltereta
         e->x = nx;
         e->flyXq = wall ? ((s32)nx << 8) : nq;
         if (wall) {
@@ -2534,6 +2551,7 @@ static void thrownStep(Enemy* e) {
             if (e->flyWall && -e->throwDir < 0 && ncx < wl) { nx = (s16)(wl - e->w / 2); wall = TRUE; }
             if (e->flyWall && -e->throwDir > 0 && ncx > wr) { nx = (s16)(wr - e->w / 2); wall = TRUE; }
             if (-e->throwDir > 0 && nx > enemyMaxX(e))      { nx = enemyMaxX(e);          wall = TRUE; }
+            if (-e->throwDir > 0 && enemyFlipWallHit(e, &nx)) wall = TRUE;                // (14/11) pared de la voltereta
             if (wall) {
                 e->x       = nx;
                 e->flyXq   = (s32)nx << 8;

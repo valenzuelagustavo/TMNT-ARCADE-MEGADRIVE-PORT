@@ -853,6 +853,15 @@ s8 playerWallBySpans(const Player* p, s16 feetX, const PlayerWallSpan* spans, u8
     return 0;
 }
 
+bool playerWallAtFront(s16 frontX, s16 feetY, const PlayerWallSpan* spans, u8 n,
+                       s16 (*topAt)(s16 worldX)) {
+    for (u8 i = 0; i < n; i++) {
+        if (frontX < spans[i].x0 || frontX > spans[i].x1 + PLAYER_FLIP_TOUCH) continue;
+        if (!topAt || topAt(frontX) > feetY) return TRUE;
+    }
+    return FALSE;
+}
+
 s8 playerEndWallProbe(const Player* p, s16 feetX) {
     if (!p->wallXTop) return 0;
     return (feetX >= levelEndWallX(p, p->y) - PLAYER_SPRITE_W / 2 - PLAYER_FLIP_TOUCH) ? 1 : 0;

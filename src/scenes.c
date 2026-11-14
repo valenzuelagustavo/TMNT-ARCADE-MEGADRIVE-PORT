@@ -427,13 +427,17 @@ u8 continuesIniciales = 3;
 static void hudForgetSprites(void);
 
 // (14/11) 1-2: la pared del fondo derecho (rectangulo del arcade en X de mundo 367-404).
+static const PlayerWallSpan scene12WallSpans[1] = { { 372, 9999 } };
 static s8 scene12WallProbe(const Player* p, s16 feetX) {
-    static const PlayerWallSpan sp[1] = { { 372, 9999 } };
-    return playerWallBySpans(p, feetX, sp, 1, NULL);
+    return playerWallBySpans(p, feetX, scene12WallSpans, 1, NULL);
+}
+static bool scene12EnemyWall(s16 frontX, s16 feetY) {   // los soldiers que salen volando, contra la misma pared
+    return playerWallAtFront(frontX, feetY, scene12WallSpans, 1, NULL);
 }
 
 void clearSceneEx(bool keepAudio) {
     playerSetWallProbe(NULL);   // (14/11) cada nivel fija sus paredes de voltereta al arrancar
+    enemySetWallProbe(NULL);
     PAL_fadeOutAll(20, FALSE);
     while(PAL_isDoingFade()) {
         SYS_doVBlankProcess();
@@ -5009,6 +5013,7 @@ SceneId showScene12() {
     initPlayer(&p1, playerChar(0), JOY_1, PAL1, 40, 182);
     setPlayerRightBound(&p1, SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
     playerSetWallProbe(scene12WallProbe);   // (14/11) voltereta contra la pared derecha del 1-2
+    enemySetWallProbe(scene12EnemyWall);    // (14/11) y los soldiers contra esa pared
 
     // Jugadores 2..4: se reparten en X para no nacer uno encima del otro.
     // (17/09) Nacian en 160 / 200 / 240, o sea FUERA de la franja muerta de la

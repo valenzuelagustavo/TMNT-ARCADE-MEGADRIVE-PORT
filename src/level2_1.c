@@ -619,6 +619,10 @@ static const PlayerWallSpan lvl21FlipSpans[4] = {
 static s8 lvl21WallProbe(const Player* p, s16 feetX) {
     return playerWallBySpans(p, feetX, lvl21FlipSpans, 4, walkTopAt);
 }
+// (14/11) Las mismas paredes para los soldiers que salen volando (llave / muerte).
+static bool lvl21EnemyWall(s16 frontX, s16 feetY) {
+    return playerWallAtFront(frontX, feetY, lvl21FlipSpans, 4, walkTopAt);
+}
 
 // Calle (el piso de siempre). Una columna sin calle tiene top > bot.
 static bool onStreet(s16 fx, s16 fy) {
@@ -1633,6 +1637,7 @@ SceneId showScene21() {
         playerDropIn(pls[k], (s16)(LVL21_DROP_Z + k * LVL21_DROP_STAGGER));
     }
     playerSetWallProbe(lvl21WallProbe);   // (14/11) voltereta contra la pared
+    enemySetWallProbe(lvl21EnemyWall);    // (14/11) y los soldiers contra la misma pared
     u16 dropTicks = LVL21_DROP_TICKS;
 
     VDP_loadFont(&hud_font, DMA);
