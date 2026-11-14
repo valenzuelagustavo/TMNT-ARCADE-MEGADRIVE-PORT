@@ -130,6 +130,11 @@ static void elevSfxPlay(void) {
 #define L8_BOT_LANE_T      2696
 #define L8_BOT_LANE_B      2808
 #define L8_BOSS_FEET_X     4420
+// (14/11) PARED en diagonal (45 grados) de la sala de Traag: el borde del piso, medido en la captura
+// con la camara trabada (4352, 2592), es x - y = 1859 en el mundo (a la altura de la puerta, y 2740,
+// da x 4599: justo el hueco por el que sale Traag). Los pies no pasan de ahi (L8_BOT_WALL_M de margen).
+#define L8_BOT_WALL_C     1859
+#define L8_BOT_WALL_M        6
 // (29/10) LA PUERTA por la que entra Traag (en el arcade la revienta de un
 // golpe desde adentro). El mapa trae el hueco ya abierto (tools/gen_techno_door.py)
 // y la puerta cerrada es un sprite encima, que se cambia por la que sale
@@ -413,6 +418,11 @@ static s16 padRightX(const Player* p, s16 ex, s16 ey) {
     return (s16)(ex + L8_FLOOR_R0 - (p->y - ey) - L8_FLOOR_MARGIN - FOOT_DX);
 }
 
+// (14/11) Tope derecho (X de MUNDO del sprite) de la sala de Traag a la altura de los pies de 'p'.
+static s16 botWallRightX(const Player* p) {
+    return (s16)(p->y + L8_BOT_WALL_C - L8_BOT_WALL_M - FOOT_DX);
+}
+
 static bool onPad(const Player* p, s16 ex, s16 ey) {
     s16 ly = (s16)(p->y - ey);
     if (ly < L8_FLOOR_T || ly > L8_FLOOR_B) return FALSE;
@@ -487,6 +497,7 @@ static void spawnWaveEnemy(Enemy* e, s8 side, u8 type, s16 camX, s16 laneT, s16 
 // (#001063) se INTERCAMBIAN cada TP_SWAP_T frames (solo caen en esos detalles: ~21 mil y ~19 mil px de
 // todo el mapa, casi todo en la fila 0 de bloques).
 #define TP_SWAP_T     12               // frames por estado del intercambio
+#define TP_SWAP_ON     0               // (14/11) DESACTIVADO: se veia mal (1 = el intercambio 7 <-> 2 prendido)
 static u16 tpBase[16];
 static u16 tpCur[16];
 static u16 tpT;
@@ -527,7 +538,9 @@ static void techPalStep(void) {
     nc[12] = tpScale(tpBase[12], (u16)(11 - num));       // el azul late a contramano
     nc[4]  = tpYellow[(tpT / TP_LAMP_T) & 3];
     nc[9]  = tpLamp[(tpT / TP_LAMP_T) % 6];
+#if TP_SWAP_ON
     if ((tpT / TP_SWAP_T) & 1) { nc[7] = tpBase[2]; nc[2] = tpBase[7]; }   // (14/11) 7 <-> 2
+#endif
     bool ch = FALSE;
     for (u16 i = 0; i < 16; i++)
         if (nc[i] != tpCur[i]) { tpCur[i] = nc[i]; ch = TRUE; }
@@ -859,7 +872,15 @@ SceneId showScene81() {
                 // A la izquierda del ascensor esta el pozo (borde diagonal).
                 s16 lb = padLeftX(pls[k], elevX, elevY);
                 setPlayerLeftBound(pls[k], (cameraX > lb) ? cameraX : lb);
-                setPlayerRightBound(pls[k], cameraX + SCREEN_W - PLAYER_SPRITE_W);
+                s16 rbB = (s16)(cameraX + SCREEN_W - PLAYER_SPRITE_W);
+                if (!endWalk) {
+                    // (14/11) la pared diagonal: tambien al subir contra ella (si no, la Y que cambia
+                    // te deja del otro lado), igual que el borde del ascensor.
+                    s16 wr = botWallRightX(pls[k]);
+                    if (wr < rbB) rbB = wr;
+                    if (pls[k]->x > wr) pls[k]->x = wr;
+                }
+                setPlayerRightBound(pls[k], rbB);
             }
         }
         for (u8 k = 0; k < nPl; k++) setPlayerCamera(pls[k], cameraX);
