@@ -841,9 +841,6 @@ static void jumpShadowFollow(Player* p, s16 sx, s16 sy) {
 // si todavia falta) y el 5 al llegar casi al piso. Aterriza como cualquier salto, mirando a
 // la pared (como el arcade).
 // ---------------------------------------------------------------------------
-#ifndef PLAYER_FLIP_DEBUG
-#define PLAYER_FLIP_DEBUG 1   // (14/11) TEMPORAL: lectura en pantalla de la voltereta (0 = apagado)
-#endif
 static PlayerWallProbe flipProbe = NULL;
 void playerSetWallProbe(PlayerWallProbe probe) { flipProbe = probe; }
 
@@ -1302,30 +1299,6 @@ void updatePlayer(Player* p) {
                 wallFlipStep(p, effRight);
                 break;
             }
-#if PLAYER_FLIP_DEBUG
-            // (14/11) DIAGNOSTICO TEMPORAL: P1, linea 3, mientras salta. pr=hay sonda, an=hoja con
-            // voltereta, z=altura, k=golpe en el aire, w=lo que dice la sonda (9 = sin sonda),
-            // x=X de los pies, d=pad derecha/izquierda. Sacar con PLAYER_FLIP_DEBUG 0.
-            if (p->joyId == JOY_1) {
-                char fb[44];
-                s16 fw = flipProbe ? (s16)flipProbe(p, (s16)(p->x + PLAYER_SPRITE_W / 2)) : 9;
-                sprintf(fb, "pr%d an%d z%03d k%d w%d x%04d d%d  ", flipProbe ? 1 : 0,
-                        playerHasFlipAnim(p) ? 1 : 0, (int)p->jumpZ, (int)p->isJumpKicking, (int)fw,
-                        (int)(p->x + PLAYER_SPRITE_W / 2), (joy & BUTTON_RIGHT) ? 1 : ((joy & BUTTON_LEFT) ? 2 : 0));
-                VDP_drawText(fb, 1, 3);
-                // El texto vive en BG_A y scrollea con la camara: puede quedar fuera de pantalla.
-                // Por eso TAMBIEN se tiñe el contorno (color 1 de PAL1) de la tortuga:
-                // rojo = no hay sonda, amarillo = hoja sin voltereta, azul = salto bajo (<64),
-                // verde = alto pero la sonda dice 0 (sin pared), magenta = hay pared pero no
-                // aprieta hacia ella, blanco = TODO listo (tiene que arrancar la voltereta).
-                {
-                    u16 fc = !flipProbe ? 0x00E : !playerHasFlipAnim(p) ? 0x0EE :
-                             (p->jumpZ < PLAYER_FLIP_MIN_Z) ? 0xE00 : (fw == 0) ? 0x0E0 :
-                             !(((fw > 0) && (joy & BUTTON_RIGHT)) || ((fw < 0) && (joy & BUTTON_LEFT))) ? 0xE0E : 0xEEE;
-                    PAL_setColor(PAL1 * 16 + 1, fc);
-                }
-            }
-#endif
             if (flipProbe && playerHasFlipAnim(p) && !p->isSlash && !p->isJumpKicking &&
                 p->jumpZ >= PLAYER_FLIP_MIN_Z) {
                 s8 wside = flipProbe(p, (s16)(p->x + PLAYER_SPRITE_W / 2));
