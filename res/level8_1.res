@@ -53,6 +53,10 @@ SPRITE techno_ball        "images/lvl_8_techno/techno_ball.png"        4 4 FAST 
 // que cruza la pantalla). Usan la paleta del mapa (PAL0, la de pal_techno).
 SPRITE techno_door_closed "images/lvl_8_techno/techno_door_closed.png" 6 18 FAST 0
 SPRITE techno_door_fly    "images/lvl_8_techno/techno_door_fly.png"    8 12 FAST 0
+// (14/11) La puerta por donde salen los foot soldiers (hueco de la pared de arriba, x 768-799 y 48-110):
+// 5 cuadros de 32x64 (tools/gen_techno_door_foots.py, desde door_technodrome_foots.png). Mismos
+// indices que pal_techno: se dibuja en PAL0. Cuadro 0 cerrada ... 4 abierta (time 0: lo avanza el codigo).
+SPRITE techno_door_foots  "images/lvl_8_techno/techno_door_foots.png"  4 8 FAST 0
 
 // (30/10) La barra LASER de la puerta (tools/gen_techno_laser.py): 2 cuadros de
 // 8x104 (1x13 tiles) con los colores de las tortugas, asi que se dibuja en PAL1.

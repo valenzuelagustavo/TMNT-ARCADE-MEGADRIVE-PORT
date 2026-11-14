@@ -205,6 +205,15 @@ typedef enum { PH_TOP, PH_RIDE, PH_BOTTOM } TechnoPhase;
 #define L8_SIDE_DOOR    2
 #define L8_DOOR_CX    784          // centro del hueco (mundo)
 #define L8_DOOR_GAP    45          // cuadros entre uno y el siguiente
+// (14/11) La puerta del hueco (sprite techno_door_foots, 32x64, 5 cuadros): cerrada hasta que arranca la
+// oleada de la puerta; se abre UNA vez (con capsule_door_sfx, como la capsula del taladro) y se descarta.
+// Recien entonces salen los foots. Mundo: esquina de arriba a la izquierda del hueco.
+#define L8_FDOOR_X        768
+#define L8_FDOOR_Y         48
+#define L8_FDOOR_SHOW_X   400          // camara desde la que se crea (el hueco entra en pantalla en ~448)
+#define L8_FDOOR_LEAD      12          // cuadros con la puerta cerrada desde que suena el sonido
+#define L8_FDOOR_STEP      12          // cuadros de reloj por cuadro de animacion (1..4)
+#define L8_FDOOR_HOLD      16          // cuadros con la puerta abierta antes de descartarla y soltar al 1ro
 #define D L8_SIDE_DOOR
 // (14/11) Columnas con laser (techno_hazards.c, x 560/614/668): al llegar a L8_PIL_TRIG (pies del lider) la
 // camara se traba en L8_PIL_LOCK (las 3 a la vista) hasta que las 3 estan rotas (thPillarsAllDead); despues
@@ -573,6 +582,9 @@ SceneId showScene81() {
     u8  arm         = 0;               // frames con todos encima del ascensor
     u16 spawnWait   = 0;               // (10/10) frames sin poder hacer entrar al siguiente
     u16 doorCd      = 0;               // (23/10) espera entre los que salen por la puerta
+    Sprite* footDoor = NULL;           // (14/11) la puerta animada del hueco de los foots
+    u8  footDoorSt  = 0;               // 0 sin crear, 1 cerrada, 2 abriendose, 3 ya descartada
+    u16 footDoorT   = 0;
     u16 rideAcc     = 0;               // (18/10) fraccion de px del viaje (Q8)
 
     // Revelado: PAL0 el mapa, PAL1 las tortugas, PAL2 los soldiers, PAL3 la
@@ -810,6 +822,60 @@ SceneId showScene81() {
         bool dying = bossStarted && traagIsDying(&traag) && !endWalk;
         if (!dying && continueStepAll(conts, pls, huds, nPl, fps)) { allOut = TRUE; break; }
 
+        // --- (14/11) La puerta de los foots ---------------------------------------
+        // Se crea al acercarse la camara (oculta hasta que el hueco entra en pantalla). Al arrancar la
+        // oleada de la puerta suena capsule_door_sfx y se abre una vez: LEAD cerrada, despues los cuadros
+        // 1-4 de a STEP, HOLD abierta; se descarta y recien ahi sale el 1ro (ver footDoorSt en el spawn).
+        // Sin VRAM no se crea y los foots salen directo. Al irse del tramo de arriba se suelta.
+        if (footDoorSt < 3) {
+            bool doorWave = (phase == PH_TOP && wave && wave->side[0] == L8_SIDE_DOOR);
+            if (phase != PH_TOP) {
+                if (footDoor) { SPR_releaseSprite(footDoor); footDoor = NULL; }
+                footDoorSt = 3;
+            } else {
+                if (footDoorSt == 0 && (cameraX >= L8_FDOOR_SHOW_X || doorWave)) {
+                    footDoor = SPR_addSpriteSafe(&techno_door_foots, 0, -256,
+                                                 TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+                    if (footDoor) {
+                        SPR_setDepth(footDoor, SPR_MAX_DEPTH);   // detras de todos
+                        SPR_setFrame(footDoor, 0);
+                        footDoorSt = 1;
+                    } else if (doorWave) {
+                        footDoorSt = 3;                          // sin VRAM: sale sin animacion
+                    }
+                }
+                if (footDoorSt == 1 && doorWave) {
+                    footDoorSt = 2;
+                    footDoorT  = 0;
+                    XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx),
+                                   SOUND_PCM_CH3, 15, TRUE, FALSE);
+                }
+                if (footDoorSt == 2) {
+                    footDoorT++;
+                    u16 fr = 0;
+                    if (footDoorT >= L8_FDOOR_LEAD) {
+                        fr = (u16)(1 + (footDoorT - L8_FDOOR_LEAD) / L8_FDOOR_STEP);
+                        if (fr > 4) fr = 4;
+                    }
+                    SPR_setFrame(footDoor, (s16)fr);
+                    if (footDoorT >= L8_FDOOR_LEAD + 4 * L8_FDOOR_STEP + L8_FDOOR_HOLD) {
+                        SPR_releaseSprite(footDoor);
+                        footDoor = NULL;
+                        footDoorSt = 3;
+                    }
+                }
+                if (footDoor) {      // mismo cuidado que doorSpr: la X del VDP da la vuelta
+                    s16 fdx = (s16)(L8_FDOOR_X - cameraX);
+                    if (fdx >= SCREEN_W || fdx <= -32) {
+                        SPR_setVisibility(footDoor, HIDDEN);
+                    } else {
+                        SPR_setVisibility(footDoor, VISIBLE);
+                        SPR_setPosition(footDoor, fdx, (s16)(L8_FDOOR_Y - cameraY));
+                    }
+                }
+            }
+        }
+
         // --- Hacer entrar a los de la oleada en curso ------------------------
         if (doorCd) doorCd--;
         if (spawnCd) spawnCd--;                      // (11/11)
@@ -836,7 +902,7 @@ SceneId showScene81() {
                 // que avanzar.
                 s8 sd = (phase == PH_BOTTOM) ? 1 : wave->side[we];
                 if (sd == L8_SIDE_DOOR) {
-                    if (doorCd) break;              // de a uno por la puerta
+                    if (doorCd || footDoorSt == 1 || footDoorSt == 2) break;   // de a uno; (14/11) esperan a la puerta
                     spawnDoorEnemy(&enemies[i], lt, lb);
                     doorCd = L8_DOOR_GAP;
                 } else {
@@ -1071,6 +1137,7 @@ SceneId showScene81() {
     stageCamY = 0;
     if (doorSpr) { SPR_releaseSprite(doorSpr); doorSpr = NULL; }   // (29/10)
     if (doorFly) { SPR_releaseSprite(doorFly); doorFly = NULL; }
+    if (footDoor) { SPR_releaseSprite(footDoor); footDoor = NULL; }   // (14/11)
     tlEnd();                                                       // (30/10)
     traagRelease(&traag);
     DMA_setMaxQueueSizeToDefault();
