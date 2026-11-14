@@ -46,15 +46,15 @@ SPRITE  fw_moto    "images/lvl_5_freeway/fw_moto.png"     15 8  NONE 0
 //                 (E0, F0, vacio), 3 camina vacio (8). PAL2.
 //   fw_thr_rocket 64x32, 3 cuadros: carga (y 74), carga (y 73), apunta. PAL2.
 //   fw_thr_tire   64x64, 1 cuadro. PAL2.
-SPRITE  fw_thr_body   "images/lvl_5_freeway/fw_thr_body.png"   8 9  FAST 0
-SPRITE  fw_thr_rocket "images/lvl_5_freeway/fw_thr_rocket.png" 8 4  FAST 0
-SPRITE  fw_thr_tire   "images/lvl_5_freeway/fw_thr_tire.png"   8 8  FAST 0
-SPRITE  fw_missile "images/lvl_5_freeway/fw_missile.png"  8 4   FAST 0
-SPRITE  fw_tire    "images/lvl_5_freeway/fw_tire.png"     8 7   FAST 0
+// (14/11) fw_thr_body -> res/level5_1_far.res (FAR)
+// (14/11) fw_thr_rocket -> res/level5_1_far.res (FAR)
+// (14/11) fw_thr_tire -> res/level5_1_far.res (FAR)
+// (14/11) fw_missile -> res/level5_1_far.res (FAR)
+// (14/11) fw_tire -> res/level5_1_far.res (FAR)
 // (13/10) la explosion de la bomba: los cuartos de la izquierda de la de
 // Baxter (anim 0 arriba, 1 abajo; 8 frames de 64x64, PAL2); el codigo pone
 // los de la derecha espejados
-SPRITE  fw_bomb_boom "images/lvl_5_freeway/fw_bomb_boom.png" 8 8 FAST 0
+// (14/11) fw_bomb_boom -> res/level5_1_far.res (FAR)
 // (12/11) fw_pizza ya no existe: la caja de pizza es una sola, pizza_box (pizza_far.res, PAL1 = la de las tortugas).
 // (23/10) Arte nuevo del artista:
 //   fw_moto_alone  la moto SIN el foot soldier (120x64, misma paleta que
@@ -66,6 +66,6 @@ SPRITE  fw_bomb_boom "images/lvl_5_freeway/fw_bomb_boom.png" 8 8 FAST 0
 //   fw_tire_pile   las gomas apiladas detras de las vallas (pile_tire.png,
 //                  2 frames de 56x80: 0 tres gomas, 1 dos). Ya viene en el
 //                  orden de indices de los foot soldiers: PAL2.
-SPRITE  fw_moto_alone "images/lvl_5_freeway/fw_moto_alone-sheet.png" 15 8 FAST 0
+// (14/11) fw_moto_alone -> res/level5_1_far.res (FAR)
 SPRITE  fw_valla      "images/lvl_5_freeway/fw_valla_md.png"         12 13 FAST 0
-SPRITE  fw_tire_pile  "images/lvl_5_freeway/pile_tire.png"           7 10 FAST 0
+// (14/11) fw_tire_pile -> res/level5_1_far.res (FAR)

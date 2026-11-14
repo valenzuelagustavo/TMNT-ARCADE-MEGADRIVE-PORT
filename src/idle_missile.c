@@ -1,6 +1,7 @@
 #include "idle_missile.h"
 #include "idle_missile_res.h"   // idle_missile (rescomp)
 #include "level5_1.h"           // fw_bomb_boom: la explosion de Baxter en PAL2
+#include "level5_1_far.h"       // (14/11) fw_bomb_boom (FAR)
 #include "enemy.h"              // sprVramFits
 #include "audio.h"              // foot_soldier_explode
 #include "sfx_mix.h"

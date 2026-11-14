@@ -41,6 +41,7 @@
 #include <genesis.h>
 #include "scenes.h"
 #include "level5_1.h"          // pal_freeway, bg_freeway_*, fw_* (rescomp)
+#include "level5_1_far.h"     // (14/11) fw_thr_*, fw_missile, fw_tire, fw_bomb_boom, fw_moto_alone, fw_tire_pile (FAR)
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "stage_level.h"
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits

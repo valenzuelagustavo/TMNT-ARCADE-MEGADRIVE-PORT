@@ -1,0 +1,17 @@
+// =============================================================================
+// level5_1_far.res - sprites de la autopista que van en la parte FAR de la ROM (14/11)
+// =============================================================================
+// La zona NEAR (los primeros 3 MB, lo que el codigo lee directo de la ROM) paso de 3 MB por
+// 8,7 KB (check_mapper). Estos sprites solo los carga el motor de sprites (SPR_addSprite, FAST),
+// no hace falta que esten en NEAR (igual que level7_1_far.res / props_2_1_far.res) y ninguno se
+// usa por su paleta (.palette) ni por tilesets sueltos: salen de res/level5_1.res sin tocar el
+// arte ni los tamanos. Paleta PAL2 (ver los comentarios de level5_1.res).
+// =============================================================================
+SPRITE  fw_thr_body   "images/lvl_5_freeway/fw_thr_body.png"   8 9  FAST 0
+SPRITE  fw_thr_rocket "images/lvl_5_freeway/fw_thr_rocket.png" 8 4  FAST 0
+SPRITE  fw_thr_tire   "images/lvl_5_freeway/fw_thr_tire.png"   8 8  FAST 0
+SPRITE  fw_missile "images/lvl_5_freeway/fw_missile.png"  8 4   FAST 0
+SPRITE  fw_tire    "images/lvl_5_freeway/fw_tire.png"     8 7   FAST 0
+SPRITE  fw_bomb_boom "images/lvl_5_freeway/fw_bomb_boom.png" 8 8 FAST 0
+SPRITE  fw_moto_alone "images/lvl_5_freeway/fw_moto_alone-sheet.png" 15 8 FAST 0
+SPRITE  fw_tire_pile  "images/lvl_5_freeway/pile_tire.png"           7 10 FAST 0
