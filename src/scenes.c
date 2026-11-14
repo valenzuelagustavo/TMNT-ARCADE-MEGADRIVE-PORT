@@ -18,6 +18,7 @@
 #include "gameover.h"    // (02/11) CONTINUE grande y cartel de GAME OVER
 #include "rocksteady.h"  // jefe final del nivel 2 (cápsula del taladro; rocksteady_boss, boss_bullet)
 #include "sfx_mix.h"
+#include "stage_level.h"   // (14/11) stageShakeStep/Clear: vibracion de la llave contra la pantalla
 
 // Compatibilidad entre versiones de SGDK (el macro cambió de nombre)
 #ifndef IS_PAL_SYSTEM
@@ -606,7 +607,8 @@ static void bgUpdate(s16 cameraX) {
     // horizontal en modo POR TILE (y ese modo es GLOBAL a los dos planos), aca ya
     // no alcanza VDP_setHorizontalScroll (escribe una sola entrada): hay que
     // alimentar la tabla completa de BG_B con todas las filas al mismo -cameraX.
-    for (u16 i = 0; i < SCROLL_TILE_ROWS; i++) bgScrollTbl[i] = -cameraX;
+    s16 sh = stageShakeStep();                  // (14/11) vibracion (llave contra la pantalla)
+    for (u16 i = 0; i < SCROLL_TILE_ROWS; i++) bgScrollTbl[i] = (s16)(-cameraX + sh);
     VDP_setHorizontalScrollTile(BG_B, 0, bgScrollTbl, SCROLL_TILE_ROWS, DMA_QUEUE);
 }
 
@@ -3737,6 +3739,7 @@ SceneId showScene11() {
     u16 elevTimer = 0;
 
     s16 cameraX = 0;   // Borde izquierdo de la cámara en coordenadas de mundo
+    stageShakeClear();
     bgUpdate(0);       // Scroll inicial
 
     // --- Fade-in desde negro: todo el setup (fondo, fuego, HUD, jugadores) se
@@ -4713,7 +4716,8 @@ static void bgInit2(void) {
 // Scroll del fondo del nivel 2: solo alimenta la tabla H-scroll de BG_B (el
 // mapa ya está completo en el plano, no hay columnas nuevas que revelar).
 static void bgUpdate2(s16 cameraX) {
-    for (u16 i = 0; i < SCROLL_TILE_ROWS; i++) bgScrollTbl[i] = -cameraX;
+    s16 sh = stageShakeStep();                  // (14/11) vibracion (llave contra la pantalla)
+    for (u16 i = 0; i < SCROLL_TILE_ROWS; i++) bgScrollTbl[i] = (s16)(-cameraX + sh);
     VDP_setHorizontalScrollTile(BG_B, 0, bgScrollTbl, SCROLL_TILE_ROWS, DMA_QUEUE);
 }
 
@@ -5068,6 +5072,7 @@ SceneId showScene12() {
     }
 
     s16 cameraX = 0;   // Borde izquierdo de la cámara en coordenadas de mundo
+    stageShakeClear();
     bgUpdate2(0);      // Scroll inicial
 
     // Ritmo de frames (lo usa la cuenta regresiva del continue).

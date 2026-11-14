@@ -785,6 +785,8 @@
 #define SCALE_THROW_FRAMES       3
 #define SCALE_THROW_DRIFT        1   // px por tick hacia donde iba a volar (atras de la tortuga): ~22 px en total
 #define SCALE_THROW_TICKS      { 6, 6, 10 }   // ticks de cada cuadro (el ultimo, el mas grande, se queda un poco mas)
+#define SCALE_THROW_SHAKE_FRAMES 8   // (14/11) vibracion de camara al golpe contra la pantalla: 8 cuadros...
+#define SCALE_THROW_SHAKE_AMP    2   // ...de +-2 px (el temblor de los jefes es de 3)
 #define ENEMY_THROWN_CARRY_F    16
 #define ENEMY_THROWN_POSE_F      4
 #define ENEMY_THROWN_VX          3

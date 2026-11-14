@@ -56,6 +56,7 @@
 #include "hud.h"
 #include "enemy.h"
 #include "stage_bg.h"
+#include "stage_level.h"   // (14/11) stageShakeStep/Clear
 #include "traag.h"
 #include "techno_hazards.h"   // (18/10) columnas con laser y bolas del ascensor
 #include "techno_tubes.h"     // (25/10) tubos de spray congelante (zona de los triangulos)
@@ -389,9 +390,10 @@ static s16 elevUpdate(s16 sx, TransferMethod tm) {
 static s16 scrA[ROWS], scrB[ROWS];
 
 static void applyScroll(s16 camX, s16 camY, s16 elevFine, TransferMethod tm) {
+    s16 sh = stageShakeStep();                  // (14/11) vibracion (llave contra la pantalla)
     for (u16 r = 0; r < ROWS; r++) {
-        scrB[r] = (s16)-camX;
-        scrA[r] = (r < HUD_ROWS) ? 0 : elevFine;
+        scrB[r] = (s16)(-camX + ((r < HUD_ROWS) ? 0 : sh));
+        scrA[r] = (r < HUD_ROWS) ? 0 : (s16)(elevFine + sh);
     }
     VDP_setHorizontalScrollTile(BG_A, 0, scrA, ROWS, tm);
     VDP_setHorizontalScrollTile(BG_B, 0, scrB, ROWS, tm);
@@ -582,6 +584,7 @@ SceneId showScene81() {
     playerSetFreezePalette(pal_frozen.data, PAL2, enemySheetPalette());
     techPalInit();
     stageCamY = cameraY;
+    stageShakeClear();
     s16 elevFine = elevUpdate((s16)(elevX - cameraX), DMA);
     applyScroll(cameraX, cameraY, elevFine, DMA);
 

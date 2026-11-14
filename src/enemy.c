@@ -3,6 +3,7 @@
 #include "hud.h"     // (31/10) hudHealSoon
 #include "audio.h"   // foot_soldier_explode (la llave), hit_foot_sfx, shuriken_throw_sfx
 #include "sfx_mix.h"
+#include "stage_level.h"   // (14/11) stageShakeAmp: vibracion al golpe contra la pantalla
 
 // Ancho visible de la MegaDrive en píxeles. Se redefine localmente (igual
 // que en scenes.c/intro_arcade.c) para no acoplar enemy.c a un header de
@@ -2283,6 +2284,7 @@ static void scaleThrowFinish(Enemy* e) {
     e->thrown = 0;
     e->state  = ENEMY_STATE_INACTIVE;
     sfxBoom(15);                                  // el golpe contra la pantalla
+    stageShakeAmp(SCALE_THROW_SHAKE_FRAMES, SCALE_THROW_SHAKE_AMP);   // (14/11) vibracion de camara
 }
 
 static void scaleThrowStep(Enemy* e) {

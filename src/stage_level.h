@@ -319,6 +319,12 @@ u16 stageExtraVram(void);
 // planos (fondo y primer plano, no el HUD ni los sprites), como la capsula
 // del 1-2. Si ya estaba temblando se queda con el mas largo.
 void stageShake(u8 frames);
+// (14/11) Igual con amplitud propia en px (stageShake usa 3) y, para los niveles con
+// scroll propio, stageShakeStep() (corrimiento del frame; avanza el temblor, 1 vez por
+// cuadro) y stageShakeClear() (al armar el nivel).
+void stageShakeAmp(u8 frames, u8 amp);
+s16  stageShakeStep(void);
+void stageShakeClear(void);
 // Soldiers vivos (estado != INACTIVE).
 u16 stageAliveEnemies(void);
 u16 stageMaxAlive(void);       // (11/11) tope de vivos en curso (3 en 1P, 2 en 2P)

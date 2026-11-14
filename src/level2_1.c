@@ -109,6 +109,7 @@
 #include "player.h"
 #include "hud.h"
 #include "enemy.h"    // foot soldiers
+#include "stage_level.h"   // (14/11) stageShakeStep/Clear
 #include "bebop.h"    // jefe del nivel (24/09)
 #include "meters_2_1.h" // parquimetros (25/09)
 #include "street_2_1.h" // (11/10) ventanas rotas, hidrantes, cartel, chica en skate
@@ -528,6 +529,7 @@ static void lvl21BgInit(u16 vramBase, s16 camX, s16 camY) {
     VDP_setPlaneSize(BG_PLANE_W, BG_PLANE_H, TRUE);
     VDP_clearPlane(BG_B, TRUE);
 
+    stageShakeClear();                // (14/11) sin temblor pendiente de otro nivel
     lvl21EnsureSections(camX + camY, TRUE);
 
     planeCol = (camX + SCREEN_PIXEL_WIDTH - 1) >> 3;
@@ -575,7 +577,7 @@ static void lvl21BgUpdate(s16 camX, s16 camY) {
     // problema que resolvio Ray en su version de esta calle (bgUpdate3, en su
     // scenes.c): el scroll va a la cola y se aplica en el VBlank, junto con
     // los tiles y los sprites de ese frame.
-    VDP_setHorizontalScrollVSync(BG_B, -camX);
+    VDP_setHorizontalScrollVSync(BG_B, (s16)(-camX + stageShakeStep()));   // (14/11) + vibracion
     VDP_setVerticalScrollVSync(BG_B, camY);
 }
 

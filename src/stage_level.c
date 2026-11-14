@@ -395,11 +395,25 @@ u16 stageExtraVram(void) { return extraVram; }
 // (18/10) Temblor: +-STAGE_SHAKE_AMP px alternando cada 2 cuadros.
 #define STAGE_SHAKE_AMP 3
 static u8 shakeT;
-void stageShake(u8 frames) { if (frames > shakeT) shakeT = frames; }
+static u8 shakeAmp = STAGE_SHAKE_AMP;
+void stageShakeAmp(u8 frames, u8 amp) {
+    u8 prev = shakeT;
+    if (frames > shakeT) shakeT = frames;
+    if (!prev || amp > shakeAmp) shakeAmp = amp;
+}
+void stageShake(u8 frames) { stageShakeAmp(frames, STAGE_SHAKE_AMP); }
 static s16 shakeX(void) {
     if (!shakeT) return 0;
-    return ((shakeT >> 1) & 1) ? STAGE_SHAKE_AMP : -STAGE_SHAKE_AMP;
+    return ((shakeT >> 1) & 1) ? (s16)shakeAmp : -(s16)shakeAmp;
 }
+// (14/11) Para los niveles con scroll propio (1-1, 1-2, 2-1, 8-1): da el corrimiento
+// de ESTE frame y avanza el temblor. Se llama una vez por cuadro, al aplicar el scroll.
+s16 stageShakeStep(void) {
+    s16 sh = shakeX();
+    if (shakeT) shakeT--;
+    return sh;
+}
+void stageShakeClear(void) { shakeT = 0; }
 
 // (09/11) Temblor del TALADRO, el mismo de la capsula del 1-2 (tablas shake_x del arcade,
 // ROM 030652): un paso cada 2 frames, ciclo de 8 con +-2 px que suma 0. Mientras esta
