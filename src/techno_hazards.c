@@ -62,9 +62,10 @@
 // piso: el laser va a la altura del pecho y se esquiva saltando.
 const ThPillarDef thTechnoPillars[TH_TECHNO_PILLARS] = {
     // x    lane zMin zMax  vel  1er tiro  laneMin laneMax dir
-    {  560, 200,   8,   8,  11,  50,       140,    240,   -1 },
-    {  614, 150,  10,  10,  16,  20,       140,    240,   -1 },
-    {  668, 232,   8,   8,  14,  35,       140,    240,   +1 },
+    {  560, 200,   8,   8,  19,  50,       140,    240,   -1 },
+    {  614, 150,  10,  10,  28,  20,       140,    240,   -1 },
+    {  668, 232,   8,   8,  24,  35,       140,    240,   +1 },
+    // (14/11) vel x1,75 (antes 11 / 16 / 14 = 0,69 / 1,0 / 0,875 px/f): 1,19 / 1,75 / 1,5 px/f.
 };
 
 typedef struct {

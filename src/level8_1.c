@@ -209,11 +209,13 @@ typedef enum { PH_TOP, PH_RIDE, PH_BOTTOM } TechnoPhase;
 typedef struct { s16 trigX, lockX; u8 n; s8 side[TW_MAX]; u8 type[TW_MAX]; } TechnoWave;
 static const TechnoWave topWaves[] = {
     {  200,    0, 3, { +1, -1, +1 },             { W, W, W } },
-    {  540,  360, 4, { +1, +1, -1, +1 },         { W, W, W, W } },
+    // (14/11) Oleadas de la zona de las columnas con laser (x 540, 760 y 820) desactivadas por
+    // rendimiento (ralentizacion con columnas + soldiers): para volver a activarlas, descomentar.
+    // {  540,  360, 4, { +1, +1, -1, +1 },         { W, W, W, W } },
     // (23/10) 3 morados por el hueco de la puerta (camara en 600: la puerta
     // queda en x 168-199 de pantalla).
-    {  760,  600, 3, { D, D, D },                { P, P, P } },
-    {  820,  640, 4, { -1, +1, +1, -1 },         { W, S, W, S } },
+    // {  760,  600, 3, { D, D, D },                { P, P, P } },
+    // {  820,  640, 4, { -1, +1, +1, -1 },         { W, S, W, S } },
     // (26/10) Las oleadas de x 1080 (blancos del cuchillo + morados) y x 1300
     // (morados + lanzas) se sacaron: de x 1040 a 1390 (el piso de los
     // triangulos) esta la zona de los TUBOS de spray congelante, y sin
