@@ -6178,3 +6178,9 @@ Pedido de Gustavo (capturas con el 8 dibujado y las X de los huecos, estas ultim
 - src/techno_hazards.c/.h: thPillarsAllDead() (todas las de la tabla de thInit rotas: 4 golpes cada una).
 - Sin soldiers hasta la puerta: la camara trabada no deja pasar de x ~636, asi que la oleada de x 760 no se dispara hasta que se rompen las columnas.
 - NO compilado completo (gcc -fsyntax-only de level8_1.c y techno_hazards.c, limpio) ni probado en consola. Mirar: que la camara se trabe con las 3 columnas como en la captura, que se suelte con la 3ra rota (y no antes), que al avanzar quede en 632 con solo la ultima columna a la vista y salgan los 3 morados por la puerta; si hay un jugador congelado/KO, que no quede trabado.
+
+## 14/11 (6) - Technodrome (8-1): parpadeo de paleta entre #CECECE y #001063
+- Pedido (Gustavo): una segunda animacion de paleta que alterne el #CECECE (indice 7) y el #001063 (indice 2) del mapa.
+- Revision: los dos indices casi solo aparecen en la fila 0 de bloques del mapa (la franja del techo) y en un tramo del pozo (bloques x 16-18, y 10); no tocan los grises del piso ni las paredes. 7: ~21 mil px, 2: ~19 mil px de todo el mapa.
+- src/level8_1.c (techPalStep): cada TP_SWAP_T = 12 frames los dos colores se intercambian (7 <-> 2). Va en el mismo PAL_setColors de 16 colores que ya se manda por DMA_QUEUE: sin tiles ni DMA extra. Para cambiar el ritmo: TP_SWAP_T.
+- NO compilado completo (gcc -fsyntax-only de level8_1.c, limpio) ni visto en pantalla. Mirar: que el techo parpadee y que no cambie nada que no deba (si algun detalle del fondo usa esos mismos indices, se va a ver).

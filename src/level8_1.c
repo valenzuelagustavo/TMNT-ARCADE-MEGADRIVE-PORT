@@ -407,6 +407,10 @@ static void spawnWaveEnemy(Enemy* e, s8 side, u8 type, s16 camX, s16 laneT, s16 
 // Los grises del piso y las paredes (5, 7, 13, 14, 15) y el resto no cambian.
 #define TP_PULSE_T     6               // frames por paso de la rampa
 #define TP_LAMP_T      5               // frames por color de las lucecitas
+// (14/11) Parpadeo del techo (franja de arriba del mapa y algo del pozo): los indices 7 (#CECECE) y 2
+// (#001063) se INTERCAMBIAN cada TP_SWAP_T frames (solo caen en esos detalles: ~21 mil y ~19 mil px de
+// todo el mapa, casi todo en la fila 0 de bloques).
+#define TP_SWAP_T     12               // frames por estado del intercambio
 static u16 tpBase[16];
 static u16 tpCur[16];
 static u16 tpT;
@@ -447,6 +451,7 @@ static void techPalStep(void) {
     nc[12] = tpScale(tpBase[12], (u16)(11 - num));       // el azul late a contramano
     nc[4]  = tpYellow[(tpT / TP_LAMP_T) & 3];
     nc[9]  = tpLamp[(tpT / TP_LAMP_T) % 6];
+    if ((tpT / TP_SWAP_T) & 1) { nc[7] = tpBase[2]; nc[2] = tpBase[7]; }   // (14/11) 7 <-> 2
     bool ch = FALSE;
     for (u16 i = 0; i < 16; i++)
         if (nc[i] != tpCur[i]) { tpCur[i] = nc[i]; ch = TRUE; }
