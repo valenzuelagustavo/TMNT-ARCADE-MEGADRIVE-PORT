@@ -609,6 +609,32 @@ static s16 enemyMinX(const Enemy* e) {
     return -(s16)e->w;
 }
 
+// (14/11) Cota DERECHA de movimiento al perseguir/mantener distancia. enemyMaxX solo conoce el
+// final del NIVEL: sin cota de camara a la derecha, un soldier que retrocedia/rodeaba (la lanza,
+// la pistola, el abanico: guardan distancia) se iba caminando hacia la derecha fuera de la
+// pantalla, hasta 1000+ px; con la camara clavada (parada obligatoria) la tortuga no puede
+// alcanzarlo y queda inmatable (el X de 9 bits del VDP lo dibujaba "teletransportado" al medio
+// caminando en el lugar). Igual que enemyMinX: los de arma largan el CENTRO dentro de camara; el
+// resto no pasa del borde derecho con el borde izquierdo de la celda. Entrando (SPAWNING) no rige.
+// Solo para el movimiento normal: las caidas/vuelos/lanzamientos siguen con enemyMaxX.
+static s16 enemyChaseMaxX(const Enemy* e) {
+    s16 m = enemyMaxX(e);
+    if (e->state == ENEMY_STATE_SPAWNING) return m;
+    s16 lim = (s16)(e->cameraOffsetX + ENEMY_SCREEN_W);
+    switch (e->type) {
+        case ENEMY_TYPE_FOOT_SOLDIER_ORANGE:
+        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW:
+        case ENEMY_TYPE_FOOT_SOLDIER_GUN:
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
+        case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:
+            lim = (s16)(lim - e->w / 2 - 8);
+            break;
+        default:
+            break;
+    }
+    return (lim < m) ? lim : m;
+}
+
 // ---------------------------------------------------------------------------
 // Salto del foot soldier BLANCO — un paso de física (29/09: punto fijo Q8)
 // ---------------------------------------------------------------------------
@@ -3061,10 +3087,12 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     e->paAccX = (s16)(e->paAccX - mx * 256);
     e->paAccY = (s16)(e->paAccY - my * 256);
     if (mx) {
-        s16 nx = clampS16((s16)(e->x + mx), enemyMinX(e), enemyMaxX(e));
+        s16 nx = clampS16((s16)(e->x + mx), enemyMinX(e), enemyChaseMaxX(e));   // (14/11) cota de camara a la derecha
         if (nx == e->x && e->paMove == PA_MV_CIRCLE) e->paCw = (s8)-e->paCw;   // choco: al reves
         e->x = nx;
     }
+    // (14/11) Si ya quedo pasado el borde (la camara se clavo con el afuera), se lo trae.
+    if (e->x > enemyChaseMaxX(e)) e->x = enemyChaseMaxX(e);
     if (my) {
         s16 ny = clampS16((s16)(e->y + my), e->laneTop, e->laneBottom);
         if (ny == e->y && e->paMove == PA_MV_CIRCLE) e->paCw = (s8)-e->paCw;
@@ -3822,8 +3850,9 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
             }
             if (moveX != 0) {
                 e->x += moveX;
-                e->x = clampS16(e->x, enemyMinX(e), enemyMaxX(e));
+                e->x = clampS16(e->x, enemyMinX(e), enemyChaseMaxX(e));   // (14/11)
             }
+            if (e->x > enemyChaseMaxX(e)) e->x = enemyChaseMaxX(e);       // (14/11)
 
             // --- Morado: GIRO al invertir el sentido de la maniobra ---
             // La anim 11 (giro, 2 frames) se reproduce cuando el soldier
