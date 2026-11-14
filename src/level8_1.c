@@ -63,6 +63,7 @@
 #include "techno_lasers.h"    // (30/10) las 3 barras laser de la puerta (electrocutan)
 #include "pause_menu.h"
 #include "audio.h"
+#include "pizza_far.h"        // (14/11) pizza_box: la caja de pizza de la pelea con Traag (PAL1)
 #include "sfx_mix.h"
 
 #ifndef IS_PAL_SYSTEM
@@ -173,6 +174,70 @@ static bool spawnGate(void) {
 }
 static void spawnDone(void) { spawnCd = SPAWN_GAP; spawnDmaWait = 0; }
 #define L8_START_X           40
+// ---------------------------------------------------------------------------
+// (14/11) LA PIZZA de la pelea con Traag + su "CRUSH THE TURTLES!"
+// ---------------------------------------------------------------------------
+// Pizza: una caja tirada arriba a la izquierda de la sala donde se traba la camara (captura del
+// arcade: cuadro 0 de esa pantalla = mundo 4352 x 2592; la caja ocupa x 9-43, y 132-147 de la
+// pantalla). Aparece cuando entra Traag y queda hasta que una tortuga la toca: recupera toda la
+// vida, se abre con "ENERGY" y desaparece (mismo esquema que level7_1.c y level5_1.c, sprite
+// pizza_box en PAL1).
+#define L8_PZ_X          4357    // celda de 40x48 (mundo): la caja queda en la pantalla x 9-41
+#define L8_PZ_FEET       2738    // pies de la caja (mundo): pantalla y 146
+#define L8_PZ_FEET_DY      46    // la caja apoya en la fila 46 de la celda
+#define L8_PZ_BOX_X0        4
+#define L8_PZ_BOX_X1       35
+#define L8_PZ_PICK_DX      14
+#define L8_PZ_PICK_DY      14
+#define L8_PZ_OPEN_T        8
+#define L8_PZ_SHOW_T       68
+enum { PZ8_OFF = 0, PZ8_WAIT, PZ8_OPEN, PZ8_DONE };
+static u8 pz8St; static u16 pz8T; static Sprite* pz8Spr; static bool pz8On;
+
+static void pizzaInit8(void) { pz8St = PZ8_OFF; pz8T = 0; pz8Spr = NULL; pz8On = FALSE; }
+static void pizzaRelease8(void) { if (pz8Spr) { SPR_releaseSprite(pz8Spr); pz8Spr = NULL; } }
+
+static void pizzaUpdate8(Player** pls, u8 nPl, s16 camX, s16 camY) {
+    if (!pz8On || pz8St == PZ8_DONE) return;
+    if (!pz8Spr) {
+        if (!sprVramFits(pizza_box.maxNumTile)) return;   // se reintenta
+        pz8Spr = SPR_addSprite(&pizza_box, -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+        if (!pz8Spr) return;
+        SPR_setAutoAnimation(pz8Spr, FALSE);
+        pz8St = PZ8_WAIT;
+    }
+    if (pz8St == PZ8_WAIT) {
+        for (u8 k = 0; k < nPl; k++) {
+            Player* p = pls[k];
+            if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+            s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
+            if (fx < L8_PZ_X + L8_PZ_BOX_X0 - L8_PZ_PICK_DX || fx > L8_PZ_X + L8_PZ_BOX_X1 + L8_PZ_PICK_DX) continue;
+            s16 dy = (s16)(p->y - L8_PZ_FEET);
+            if ((dy < 0 ? -dy : dy) > L8_PZ_PICK_DY) continue;
+            p->health = PLAYER_MAX_HEALTH;                // toda la vida
+            XGM2_playPCMEx(get_pizza_sfx, sizeof(get_pizza_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            pz8St = PZ8_OPEN; pz8T = 0;
+            break;
+        }
+    } else if (pz8St == PZ8_OPEN) {
+        if (++pz8T >= 2 * L8_PZ_OPEN_T + L8_PZ_SHOW_T) {
+            pizzaRelease8();
+            pz8St = PZ8_DONE;
+            return;
+        }
+    }
+    s16 f = 0;
+    if (pz8St == PZ8_OPEN) f = (pz8T < L8_PZ_OPEN_T) ? 1 : (pz8T < 2 * L8_PZ_OPEN_T) ? 2 : 3;
+    SPR_setAnimAndFrame(pz8Spr, 0, f);
+    SPR_setPosition(pz8Spr, (s16)(L8_PZ_X - camX), (s16)(L8_PZ_FEET - L8_PZ_FEET_DY - camY));
+    SPR_setDepth(pz8Spr, (s16)(-L8_PZ_FEET));
+}
+
+// "Crush the turtles!": la primera vez a los ~5 s de que entra Traag y despues cada 10-15 s
+// (voz por CH2 con prioridad 15, como las otras voces de los niveles).
+#define L8_CRUSH_FIRST   300
+#define L8_CRUSH_MIN     600
+#define L8_CRUSH_RND     300
 #define L8_CLEAR_SECS         5
 #define VOL_MUSIC            90
 #define L8_DMA_QUEUE        200          // (10/10) entradas de la cola de DMA en este nivel
@@ -565,6 +630,8 @@ SceneId showScene81() {
     static Traag traag;
     traagInit(&traag);
     bool bossStarted = FALSE;
+    u16  crushCd = 0;                  // (14/11) cuenta atras del "crush the turtles"
+    pizzaInit8();                      // (14/11) la pizza de la pelea con Traag
     Sprite* doorSpr = NULL;            // (29/10) la puerta cerrada del fondo
     Sprite* doorFly = NULL;            // (29/10) la puerta ya volando
     s16     doorFlyX = 0;
@@ -1045,6 +1112,8 @@ SceneId showScene81() {
             waveSpawned >= waveTot &&
             alive == 0 && cameraX >= L8_BOT_CAM_MAX_X && leadFeetX >= L8_BOSS_FEET_X) {
             bossStarted = TRUE;
+            pz8On = TRUE;                  // (14/11) aparece la pizza
+            crushCd = L8_CRUSH_FIRST;
             XGM2_setLoopNumber(-1);
             playMusicVol(music_boss, VOL_MUSIC);
             // (29/10) Traag revienta la puerta y sale por el hueco. Primero se
@@ -1082,6 +1151,16 @@ SceneId showScene81() {
         }
         if (bossStarted) {
             traagUpdate(&traag, pls, nPl, cameraX, cameraY);
+            // (14/11) La voz de Traag, cada tanto mientras pelea (no al morir).
+            if (!traagIsDying(&traag) && !traagIsGone(&traag)) {
+                if (crushCd) crushCd--;
+                else {
+                    XGM2_playPCMEx(crush_the_turtles_vo, sizeof(crush_the_turtles_vo),
+                                   SOUND_PCM_CH2, 15, TRUE, FALSE);
+                    crushCd = (u16)(L8_CRUSH_MIN + (random() % L8_CRUSH_RND));
+                }
+            }
+            pizzaUpdate8(pls, nPl, cameraX, cameraY);
             traagMissileUpdate(pls, nPl, cameraX, cameraY);
             s8 killer = -1;
             if (traagPlayerHits(&traag, pls, nPl, &killer) && killer >= 0)
@@ -1140,6 +1219,7 @@ SceneId showScene81() {
     if (footDoor) { SPR_releaseSprite(footDoor); footDoor = NULL; }   // (14/11)
     tlEnd();                                                       // (30/10)
     traagRelease(&traag);
+    pizzaRelease8();                                               // (14/11)
     DMA_setMaxQueueSizeToDefault();
     VDP_setTextPriority(0);
     VDP_setTextPalette(PAL0);

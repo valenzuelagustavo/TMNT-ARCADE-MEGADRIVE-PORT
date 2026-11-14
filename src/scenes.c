@@ -5414,13 +5414,15 @@ SceneId showScene12() {
                             // compartida de los jefes (Bebop/Rocksteady/April)
                             // y usa el indice 1 (el negro de los contornos):
                             // ya no se fuerza a blanco, el HUD dibuja con PAL1.
-                            PAL_setPalette(PAL3, rocksteady_boss.palette->data, DMA);
+                            // (14/11) rocksteady_boss es FAR (level2_far.res): su paleta se lee con
+                            // FAR_SAFE, se copia a RAM y de ahi va a CRAM.
+                            memcpy(bossPal, FAR_SAFE(rocksteady_boss.palette->data, 32), 32);
+                            PAL_setPalette(PAL3, bossPal, DMA);
                             // Buffers del flash: normal + versión "quemada"
                             // (cada canal RGB duplicado, clampeado a 0xF). El
                             // índice 0 se mantiene transparente.
                             for (u16 ci = 0; ci < 16; ci++) {
-                                u16 c = rocksteady_boss.palette->data[ci];
-                                bossPal[ci] = c;
+                                u16 c = bossPal[ci];
                                 if (ci == 0) flashPal[ci] = bossPal[ci];
                                 else {
                                     u16 r = (c >> 8)  & 0xF, g = (c >> 4) & 0xF, b = c & 0xF;

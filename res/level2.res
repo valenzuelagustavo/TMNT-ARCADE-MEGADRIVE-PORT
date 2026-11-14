@@ -90,7 +90,7 @@ SPRITE say_your_prayers "sprites/say_your_prayers.png" 12 4 FAST 0
 // hoja anterior (rocksteady_boss.png, que el generador usa de referencia).
 // La paleta nueva SI usa el indice 1 (el negro de los contornos): ya no se
 // fuerza PAL3[1] a blanco (el HUD dibuja con PAL1).
-SPRITE rocksteady_boss "sprites/rocksteady_boss_gen.png" 13 13 FAST 6
+// (14/11) rocksteady_boss pasa a res/level2_far.res (FAR): la zona NEAR estaba al limite de 3 MB.
 
 // Bala del disparo de Rocksteady: 48x16 = TRES frames de 16x16 (2x2 tiles),
 // en una sola fila -> una animacion de 3 frames.

@@ -2,7 +2,8 @@
 #define _ROCKSTEADY_H_
 
 #include <genesis.h>
-#include "level2.h"      // rocksteady_boss, boss_bullet (SPRITE)
+#include "level2.h"      // boss_bullet (SPRITE)
+#include "level2_far.h"  // (14/11) rocksteady_boss (SPRITE, FAR)
 #include "player.h"      // el jefe interactúa con el/los jugador(es)
 #include "boss_flash.h"  // (03/10) parpadeo de vida baja por linea de sprite
 
