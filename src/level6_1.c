@@ -684,6 +684,7 @@ static void copUpdate(Player** pls, u8 nPl) {
                     shotFire(cop[i].x, cop[i].lane, (s16)(cop[i].alt + 20), cop[i].dir, TRUE);
                     cop[i].fire = (u16)(COP_FIRE_MIN + 30 + (random() % COP_FIRE_RND));
                 } else {
+                    if (cop[i].shots == 0) sfxMachinegun(12);   // (14/11) una vez por rafaga de 3 balas
                     shotFire((s16)(cop[i].x + cop[i].dir * COP_MUZZLE_X), cop[i].lane,
                              cop[i].alt, cop[i].dir, FALSE);
                     if (++cop[i].shots >= 3) {

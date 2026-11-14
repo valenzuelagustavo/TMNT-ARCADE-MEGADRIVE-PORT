@@ -2,7 +2,7 @@
 #define _SFX_MIX_H_
 
 #include <genesis.h>
-#include "audio.h"      // foot_soldier_explode, rodney_shoot_sfx (rescomp)
+#include "audio.h"      // foot_soldier_explode, rodney_shoot_sfx, machinegun_sfx (rescomp)
 
 // ===========================================================================
 // MEZCLA DE SFX (06/11) -- explosiones y disparos por CH2
@@ -40,6 +40,18 @@ static inline void sfxShot(u8 fallbackPrio)
     if (!XGM2_playPCMEx(rodney_shoot_sfx, sizeof(rodney_shoot_sfx),
                         SOUND_PCM_CH2, SFX_SHOT_CH2_PRIO, TRUE, FALSE))
         XGM2_playPCMEx(rodney_shoot_sfx, sizeof(rodney_shoot_sfx),
+                       SOUND_PCM_CH3, fallbackPrio, TRUE, FALSE);
+}
+
+// (14/11) AMETRALLADORA (machinegun.wav, 0,56 s): una vez por RAFAGA, no por bala. La usan
+// Rocksteady (ronda de 3 tiros), los foot soldiers de la pistola (4 tiros) y los helicopteros
+// rosas del skate (3 balas). Mismo canal y prioridad que los demas disparos (CH2, 11) y, si CH2
+// esta ocupado, CH3 con la prioridad que se pase.
+static inline void sfxMachinegun(u8 fallbackPrio)
+{
+    if (!XGM2_playPCMEx(machinegun_sfx, sizeof(machinegun_sfx),
+                        SOUND_PCM_CH2, SFX_SHOT_CH2_PRIO, TRUE, FALSE))
+        XGM2_playPCMEx(machinegun_sfx, sizeof(machinegun_sfx),
                        SOUND_PCM_CH3, fallbackPrio, TRUE, FALSE);
 }
 

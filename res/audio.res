@@ -318,6 +318,9 @@ WAV rodney_shoot_sfx   "audio/6650/gen/rodney_shoot.wav" XGM2 6650
 WAV rodney_stop_sfx    "audio/6650/gen/rodney_stop.wav" XGM2 6650
 WAV get_pizza_sfx      "audio/6650/gen/get_pizza.wav" XGM2 6650
 WAV shock_pain_vo      "audio/6650/gen/shock_pain.wav" XGM2 6650
+// (14/11) Ametralladora (machinegun.wav de Gustavo, 0,56 s, 8 kHz): una vez por RAFAGA, la de Rocksteady,
+// la de los foot soldiers de la pistola y la de los helicopteros del skate (src/sfx_mix.h, sfxMachinegun).
+WAV machinegun_sfx "audio/6650/machinegun.wav" XGM2 6650
 
 // forzando ejecucion
 

@@ -2,6 +2,7 @@
 #include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"   // hit_turtles (sonido de patada del jefe)
+#include "sfx_mix.h"  // (14/11) sfxMachinegun
 
 // ===========================================================================
 // ROCKSTEADY — implementación (jefe del nivel 2)
@@ -754,6 +755,7 @@ void rocksteadyUpdateN(Rocksteady* r, s16 cameraX, Player** pls, u8 nPl) {
             u8 shot = (u8)(r->ft / RS_SHOT_PERIOD);
             if (r->ft == 0) r->dir = d;
             if (ph == 0) {
+                if (r->ft == 0) sfxMachinegun(14);   // (14/11) la ametralladora, una vez por ronda de 3 tiros
                 rsFire(r, up);
                 SPR_setFrame(r->sprite, (up ? ROCKSTEADY_SHOOT_FR_UP : ROCKSTEADY_SHOOT_FR_H) + (shot & 1));
             } else if (ph == RS_SHOT_PERIOD / 2) {

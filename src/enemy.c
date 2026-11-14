@@ -4012,6 +4012,9 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                                         e->y, e->dir, e->palette);
                     // (08/11) Rafaga de la pistola del arcade: 4 tiros, uno cada 8 ticks.
                     if (GUN_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN &&
+                        e->attackType == ENEMY_ATTACK_GUN && e->timer == 31)
+                        sfxMachinegun(12);   // (14/11) la ametralladora, una vez por rafaga de 4 tiros
+                    if (GUN_ARCADE_AI && e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN &&
                         e->attackType == ENEMY_ATTACK_GUN &&
                         (e->timer == 31 || e->timer == 23 || e->timer == 15 || e->timer == 7))
                         enemyBulletSpawn((s16)(getEnemyCenterX(e) + e->dir * GUN_MUZZLE_DX),
@@ -4120,6 +4123,9 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                 }
 
                 // (06/10) Rafaga del fusil: dos balas con los fogonazos.
+                if (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN && e->attackType == ENEMY_ATTACK_GUN &&
+                    e->timer == GUN_SHOT1_TIMER)
+                    sfxMachinegun(12);   // (14/11) la ametralladora, una vez por rafaga
                 if (e->attackType == ENEMY_ATTACK_GUN &&
                     (e->timer == GUN_SHOT1_TIMER || e->timer == GUN_SHOT2_TIMER))
                     enemyBulletSpawn((s16)(getEnemyCenterX(e) + e->dir * GUN_MUZZLE_DX),
