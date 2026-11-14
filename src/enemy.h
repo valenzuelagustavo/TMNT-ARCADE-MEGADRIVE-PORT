@@ -1469,6 +1469,16 @@ void tntReleaseAll(void);
 #define TNT_ARC_APEX          72   // altura extra del arco sobre la recta
 #define TNT_HAND_Z            56   // altura de la mano sobre los pies del que tira
 #define TNT_HAND_DX           74   // x de la mano dentro del frame (mirando a la derecha; 08/11: 54 + 20 de la celda nueva)
+// (14/11) REBOTES: al tocar el piso el cartucho rebota levemente DOS veces (arco de TNT_BOUNCE1_APEX
+// px en TNT_BOUNCE1_FRAMES cuadros, despues otro mas chico) siguiendo hacia donde iba, y recien
+// entonces explota. El punto de explosion sigue siendo (landX, landY): el vuelo toca el piso
+// TNT_BOUNCE1_DX + TNT_BOUNCE2_DX px antes y los rebotes lo llevan hasta ahi.
+#define TNT_BOUNCE1_FRAMES    14
+#define TNT_BOUNCE1_APEX      14
+#define TNT_BOUNCE1_DX         5
+#define TNT_BOUNCE2_FRAMES    10
+#define TNT_BOUNCE2_APEX       6
+#define TNT_BOUNCE2_DX         3
 #define TNT_W                 24   // ancho/alto del sprite del cartucho
 #define TNT_EXPLOSION_W       64   // ancho/alto del sprite de la explosión
 #define TNT_EXPLOSION_FRAMES  42   // 7 frames x 6 ticks

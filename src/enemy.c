@@ -1313,7 +1313,7 @@ u8 boomerangStep(Player** pls, u8 nPl, s16 camX, s16 camY) {
 // la misma cuenta del arco de la cinematica: 0 en las dos puntas y maxima en
 // el medio.
 // ---------------------------------------------------------------------------
-typedef enum { TNT_OFF, TNT_FLYING, TNT_BLAST } TntState;
+typedef enum { TNT_OFF, TNT_FLYING, TNT_BOUNCE, TNT_BLAST } TntState;   // (14/11) + rebotes
 
 static struct {
     TntState state;
@@ -1323,6 +1323,9 @@ static struct {
     s16      x,  y,  z;      // posicion actual
     u16      t;              // frames transcurridos
     u8       palette;
+    s16      xl;             // (14/11) donde toca el piso el vuelo (x1 menos lo que recorren los rebotes)
+    s8       sgn;            // (14/11) hacia donde iba (-1/0/+1)
+    u8       bounce;         // (14/11) rebote en curso (0 = el 1ro, 1 = el 2do)
 } tnt;
 
 void tntInit(void) {
@@ -1345,6 +1348,9 @@ void tntLaunch(s16 x, s16 y, s8 dir, s16 landX, s16 landY, u8 palette) {
     tnt.z0 = TNT_HAND_Z;
     tnt.x1 = landX;
     tnt.y1 = landY;
+    tnt.sgn = (s8)((landX > tnt.x0) ? 1 : ((landX < tnt.x0) ? -1 : 0));
+    tnt.xl  = (s16)(landX - tnt.sgn * (TNT_BOUNCE1_DX + TNT_BOUNCE2_DX));
+    tnt.bounce = 0;
     tnt.x  = tnt.x0;
     tnt.y  = tnt.y0;
     tnt.z  = tnt.z0;
@@ -1366,7 +1372,7 @@ void tntLaunch(s16 x, s16 y, s8 dir, s16 landX, s16 landY, u8 palette) {
 // camY es 0 en el 1-1 (no hay scroll vertical) y el scroll real en el 2-1.
 static void tntDraw(s16 camX, s16 camY) {
     if (!tnt.sprite) return;
-    if (tnt.state == TNT_FLYING) {
+    if (tnt.state == TNT_FLYING || tnt.state == TNT_BOUNCE) {
         SPR_setPosition(tnt.sprite,
                         (s16)(tnt.x - TNT_W / 2 - camX),
                         (s16)(tnt.y - tnt.z - TNT_W / 2 - camY));
@@ -1390,7 +1396,7 @@ bool tntUpdateEx(s16 camX, s16 camY) {
         u16 T = TNT_FLIGHT_FRAMES;
         u16 t = (tnt.t > T) ? T : tnt.t;
 
-        tnt.x = (s16)(tnt.x0 + ((s32)(tnt.x1 - tnt.x0) * t) / T);
+        tnt.x = (s16)(tnt.x0 + ((s32)(tnt.xl - tnt.x0) * t) / T);
         tnt.y = (s16)(tnt.y0 + ((s32)(tnt.y1 - tnt.y0) * t) / T);
         // Recta de z0 a 0 + parabola de TNT_ARC_APEX (0 en las puntas)
         s32 base = (s32)tnt.z0 - ((s32)tnt.z0 * t) / T;
@@ -1398,7 +1404,31 @@ bool tntUpdateEx(s16 camX, s16 camY) {
         tnt.z = (s16)(base + arc);
 
         if (tnt.t >= T) {
-            // Toco el piso: el cartucho se convierte en la explosion. Se
+            // (14/11) Toco el piso: antes de explotar rebota dos veces.
+            tnt.state  = TNT_BOUNCE;
+            tnt.bounce = 0;
+            tnt.t      = 0;
+            tnt.z      = 0;
+            tntDraw(camX, camY);
+            return FALSE;
+        }
+        tntDraw(camX, camY);
+        return FALSE;
+    }
+
+    if (tnt.state == TNT_BOUNCE) {
+        tnt.t++;
+        u16 B   = tnt.bounce ? TNT_BOUNCE2_FRAMES : TNT_BOUNCE1_FRAMES;
+        s16 ap  = tnt.bounce ? TNT_BOUNCE2_APEX   : TNT_BOUNCE1_APEX;
+        s16 dx  = tnt.bounce ? TNT_BOUNCE2_DX     : TNT_BOUNCE1_DX;
+        s16 bx0 = tnt.bounce ? (s16)(tnt.xl + tnt.sgn * TNT_BOUNCE1_DX) : tnt.xl;
+        u16 t   = (tnt.t > B) ? B : tnt.t;
+        tnt.x = (s16)(bx0 + tnt.sgn * (s16)(((s32)dx * t) / B));
+        tnt.z = (s16)(((s32)ap * 4 * t * (B - t)) / ((s32)B * B));
+        if (tnt.t >= B) {
+            if (!tnt.bounce) { tnt.bounce = 1; tnt.t = 0; tntDraw(camX, camY); return FALSE; }
+            tnt.x = tnt.x1; tnt.z = 0;
+            // Termino el ultimo rebote: el cartucho se convierte en la explosion. Se
             // reusa el MISMO slot de sprite: se libera el del tnt (9 tiles) y
             // se pide el de la explosion (64), asi nunca conviven los dos.
             if (tnt.sprite) SPR_releaseSprite(tnt.sprite);
