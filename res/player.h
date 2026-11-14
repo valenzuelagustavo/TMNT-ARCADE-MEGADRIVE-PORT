@@ -74,11 +74,16 @@ typedef enum {
                              // turtle_frosen.png remapeado a PAL1
                              // (tools/add_frozen_rows.py). A mano.
     ANIM_FROZEN_BREAK = 29,  // (25/10) El hielo se rompe y la libera (2 cuadros).
-    ANIM_ELECTRO      = 30   // (30/10) Electrocutada por los laseres de la puerta
+    ANIM_ELECTRO      = 30,  // (30/10) Electrocutada por los laseres de la puerta
                              // del Technodrome: 2 cuadros que se alternan (el
                              // esqueleto y la silueta negra). Por ahora el MISMO
                              // arte (Leo) en las 4 hojas: tools/gen_turtle_electro.py
                              // y tools/add_electro_row.py. Cuadros a mano (STATE_HURT).
+    ANIM_WALL_FLIP    = 31   // (14/11) VOLTERETA CONTRA LA PARED (arcade, turtle_wall_jump):
+                             // 6 cuadros: 0 apoyada en la pared, 1-4 vuelta de espaldas en
+                             // el aire, 5 pisando el piso. Arte pensado con la pared a la
+                             // DERECHA (mira a la derecha y se patea hacia la izquierda);
+                             // con la pared a la izquierda se espeja. tools/add_flip_row.py.
 } PlayerAnim;
 
 // Hoja NUEVA (09/10): trae ANIM_ATTACK_4 y ANIM_JUMP_KICK_DIR. Las hojas viejas
@@ -90,6 +95,7 @@ typedef enum {
 #define playerHasDemutAnim(p)   ((p)->numAnims > ANIM_DEMUTANT)
 #define playerHasFrozenAnim(p)  ((p)->numAnims > ANIM_FROZEN_BREAK)
 #define playerHasElectroAnim(p) ((p)->numAnims > ANIM_ELECTRO)
+#define playerHasFlipAnim(p)    ((p)->numAnims > ANIM_WALL_FLIP)   // (14/11) Slash y las hojas viejas no
 
 // ---------------------------------------------------------------------------
 // Estados lógicos del personaje
@@ -698,6 +704,9 @@ typedef struct {
     u8          grabType;    // GRAB_TYPE_WHIP (látigo del robot) o GRAB_TYPE_FOOT
     u8          heldFrame;   // Frame actual del loop manual de ANIM_HELD (0-2)
     u8          biteFlip;    // (03/11) la mordida del Mouser espejo el sprite: restaurar al soltar
+    u8          flipPhase;   // (14/11) voltereta de pared: 0 no, 1 apoyada en la pared, 2 en el aire
+    u8          flipT;       // (14/11) cuadros en la fase actual
+    s8          flipSide;    // (14/11) +1 pared a la derecha, -1 a la izquierda
     u8          heldTimer;   // Ticks hasta el próximo paso del loop de HELD
     u8          heldHit;     // Frames restantes del frame 3 de HELD (golpe en el agarre)
     u16         demutT;      // (25/10) Frames en STATE_DEMUTANT
@@ -780,6 +789,35 @@ void setPlayerLane(Player* p, s16 top, s16 bottom);
 // Pared diagonal al final del nivel, interpolada entre las dos lanes.
 // xTop == 0 desactiva la pared (niveles que no la tienen).
 void setPlayerEndWall(Player* p, s16 xTop, s16 xBottom);
+
+// ---------------------------------------------------------------------------
+// (14/11) VOLTERETA CONTRA LA PARED. En el arcade (turtle_jump_top / turtle_wall_jump, repo
+// del port de PC) la tortuga que esta a mas de 0x40 px del piso, en el salto, y empuja hacia
+// una pared que toca (bit de contacto del mapa del piso) queda apoyada en ella 8 cuadros
+// (move_timer) y despues cae alejandose 0x300 (3 px) por cuadro, con gravedad 0x28 (40 en Q8)
+// desde velocidad 0, sin control ni ataques, hasta tocar el piso. Las paredes salen del mapa
+// del piso (ROM, no esta en el repo): aca las pone cada nivel con una SONDA.
+//   probe(p, feetX) -> +1 si hay pared a la derecha tocando a la tortuga, -1 a la izquierda,
+//   0 nada. feetX = centro de los pies (p->x + PLAYER_SPRITE_W / 2); p->y es la lane.
+// Los niveles la fijan en su init (NULL = sin paredes) y la pisa clearScene.
+// ---------------------------------------------------------------------------
+typedef s8 (*PlayerWallProbe)(const Player* p, s16 feetX);
+void playerSetWallProbe(PlayerWallProbe probe);
+// Tramos de pared a la DERECHA por X de mundo de los pies. Con topAt (tope caminable por X)
+// la pared existe solo donde el borde de adelante esta mas abajo que la lane de la tortuga
+// (escalon o diagonal que sube con X: es lo que marcan las capturas del arcade); sin topAt
+// (NULL) vale todo el tramo. Cada tramo es el par {x0, x1}.
+typedef struct { s16 x0, x1; } PlayerWallSpan;
+s8 playerWallBySpans(const Player* p, s16 feetX, const PlayerWallSpan* spans, u8 n,
+                     s16 (*topAt)(s16 worldX));
+s8 playerEndWallProbe(const Player* p, s16 feetX);   // la pared diagonal del 1-1 (setPlayerEndWall)
+#define PLAYER_FLIP_MIN_Z      64    // altura minima para engancharse (arcade 0x40)
+#define PLAYER_FLIP_PLANT_F     8    // cuadros apoyada (arcade move_timer = 8)
+#define PLAYER_FLIP_VX          3    // px/cuadro alejandose (arcade 0x300)
+#define PLAYER_FLIP_GRAV_Q     40    // gravedad Q8 por cuadro (arcade 0x28), arranca en 0
+#define PLAYER_FLIP_FRAME_T     7    // cuadros de reloj por cuadro de la vuelta (1-4)
+#define PLAYER_FLIP_LAND_Z     12    // por debajo de esta altura va el cuadro 5 (pisando)
+#define PLAYER_FLIP_TOUCH      10    // px del eje de los pies a la pared (para las sondas)
 
 void setPlayerLeftBound(Player* p, s16 leftBound);
 

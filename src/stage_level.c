@@ -160,6 +160,12 @@ static u8  stageProgAcc;
 static u8  stageVisAcc;             // (14/10) resto del scroll que se ve (autoScrollVisQ)
 s16 stageProgress(void) { return stageProg; }
 
+// (14/11) Voltereta contra la pared: tramos del nivel + el tope caminable.
+static s8 stageWallProbe(const Player* p, s16 feetX) {
+    if (!cur || !cur->flipSpans) return 0;
+    return playerWallBySpans(p, feetX, cur->flipSpans, cur->flipN, stageWalkTopAt);
+}
+
 s16 stageWalkTopAt(s16 fx) {
     if (!cur || !cur->walkTop) return cur ? cur->walkYMin : 0;
     s16 c = (s16)(fx >> 3);
@@ -1080,6 +1086,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         setPlayerRightBound(pls[k], cameraX + SCREEN_W - PLAYER_SPRITE_W);
         setPlayerCamera(pls[k], cameraX);
     }
+    playerSetWallProbe((L->flipSpans && L->flipN) ? stageWallProbe : NULL);   // (14/11)
 
     VDP_loadFont(&hud_font, DMA);
     VDP_setTextPlane(hudPl);

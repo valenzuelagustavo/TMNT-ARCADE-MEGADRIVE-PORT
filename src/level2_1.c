@@ -608,6 +608,16 @@ static inline u16 walkCol(s16 fx) {
 static inline s16 walkTopAt(s16 fx) { return (s16)lvl21WalkTop[walkCol(fx)]; }
 static inline s16 walkBotAt(s16 fx) { return (s16)lvl21WalkBot[walkCol(fx)]; }
 
+// (14/11) VOLTERETA CONTRA LA PARED: los 4 tramos que marco el usuario sobre capturas del
+// arcade (X de mundo de pies). En todos el tope caminable SUBE con X (escalon en 1036 y
+// diagonales en 830-880, 1603-1651 y 2488-2523): la pared es el borde de adelante.
+static const PlayerWallSpan lvl21FlipSpans[4] = {
+    { 830, 880 }, { 1021, 1049 }, { 1603, 1651 }, { 2488, 2523 }
+};
+static s8 lvl21WallProbe(const Player* p, s16 feetX) {
+    return playerWallBySpans(p, feetX, lvl21FlipSpans, 4, walkTopAt);
+}
+
 // Calle (el piso de siempre). Una columna sin calle tiene top > bot.
 static bool onStreet(s16 fx, s16 fy) {
     if (fx < 0 || fx >= LVL21_WORLD_W) return FALSE;
@@ -1620,6 +1630,7 @@ SceneId showScene21() {
         setPlayerCamera(pls[k], cameraX);
         playerDropIn(pls[k], (s16)(LVL21_DROP_Z + k * LVL21_DROP_STAGGER));
     }
+    playerSetWallProbe(lvl21WallProbe);   // (14/11) voltereta contra la pared
     u16 dropTicks = LVL21_DROP_TICKS;
 
     VDP_loadFont(&hud_font, DMA);

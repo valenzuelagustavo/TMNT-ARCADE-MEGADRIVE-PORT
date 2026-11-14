@@ -1097,6 +1097,8 @@ static void bossRelease31(void) {
     baxterRelease(&baxter);
 }
 
+static const PlayerWallSpan lvl31FlipSpans[1] = { { 1127, 1187 } };
+
 static const StageLevel level31 = {
     .bgRaw        = &sewer31,
     .fg           = &bg_sewer_fg,
@@ -1108,6 +1110,8 @@ static const StageLevel level31 = {
     .camYMin      = -32,            // (29/09) la camara sube 32 px: se ve el techo
     .bgSlots      = 864,            // >= 861, el peor caso medido (fondo de 32 filas)
     .levelW       = LVL31_W,
+    .flipSpans    = lvl31FlipSpans,  // (14/11) voltereta: la diagonal del fondo del canal
+    .flipN        = 1,
     .walkTop      = swWalkTop,      // (03/11) copia de lvl31WalkTop + la pared de postes
     .walkCols     = LVL31_COLS,
     .walkYMin     = LVL31_WALK_MIN, // tope de la vereda (pies)

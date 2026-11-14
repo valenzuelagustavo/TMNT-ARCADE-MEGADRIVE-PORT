@@ -183,6 +183,9 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->jumpZ         = 0;
     p->isJumpKicking = FALSE;
     p->kickCarry     = 0;
+    p->flipPhase     = 0;            // (14/11)
+    p->flipT         = 0;
+    p->flipSide      = 0;
     p->joyId         = joyId;
     p->dmgCarry      = 0;
     p->prevJoy       = 0;
@@ -831,6 +834,69 @@ static void jumpShadowFollow(Player* p, s16 sx, s16 sy) {
     SPR_setPosition(p->jumpShSpr, (s16)(cx - JSH_W / 2), (s16)(feetY - JSH_DY));
 }
 
+// ---------------------------------------------------------------------------
+// (14/11) VOLTERETA CONTRA LA PARED (ver el bloque de player.h). Fase 1: apoyada (cuadro 0,
+// PLAYER_FLIP_PLANT_F cuadros, quieta en el aire). Fase 2: cae alejandose de la pared a
+// PLAYER_FLIP_VX px por cuadro: los cuadros 1-4 cada PLAYER_FLIP_FRAME_T cuadros (el 4 queda
+// si todavia falta) y el 5 al llegar casi al piso. Aterriza como cualquier salto, mirando a
+// la pared (como el arcade).
+// ---------------------------------------------------------------------------
+static PlayerWallProbe flipProbe = NULL;
+void playerSetWallProbe(PlayerWallProbe probe) { flipProbe = probe; }
+
+s8 playerWallBySpans(const Player* p, s16 feetX, const PlayerWallSpan* spans, u8 n,
+                     s16 (*topAt)(s16 worldX)) {
+    for (u8 i = 0; i < n; i++) {
+        if (feetX < spans[i].x0 - PLAYER_FLIP_TOUCH || feetX > spans[i].x1) continue;
+        if (!topAt || topAt((s16)(feetX + PLAYER_FLIP_TOUCH)) > p->y) return 1;
+    }
+    return 0;
+}
+
+s8 playerEndWallProbe(const Player* p, s16 feetX) {
+    if (!p->wallXTop) return 0;
+    return (feetX >= levelEndWallX(p, p->y) - PLAYER_SPRITE_W / 2 - PLAYER_FLIP_TOUCH) ? 1 : 0;
+}
+
+static void wallFlipStart(Player* p, s8 side) {
+    p->flipPhase     = 1;
+    p->flipT         = 0;
+    p->flipSide      = side;
+    p->isJumpKicking = FALSE;
+    p->jumpVq        = 0;
+    p->dir           = side;
+    SPR_setHFlip(p->sprite, (bool)(side < 0));
+    SPR_setAutoAnimation(p->sprite, FALSE);
+    SPR_setAnimationLoop(p->sprite, FALSE);
+    SPR_setAnimAndFrame(p->sprite, ANIM_WALL_FLIP, 0);
+}
+
+static void wallFlipStep(Player* p, s16 effRight) {
+    if (p->flipPhase == 1) {
+        if (++p->flipT >= PLAYER_FLIP_PLANT_F) { p->flipPhase = 2; p->flipT = 0; p->jumpVq = 0; }
+        return;
+    }
+    if (p->flipT < 255) p->flipT++;
+    p->jumpVq += PLAYER_FLIP_GRAV_Q;
+    p->jumpZq -= p->jumpVq;
+    p->jumpZ   = (s16)(p->jumpZq >> PLAYER_JUMP_Q);
+    p->x = clampS16((s16)(p->x - p->flipSide * PLAYER_FLIP_VX), p->boundLeft, effRight);
+    u16 nf = p->sprite->animation->numFrame;
+    u16 f  = (u16)(1 + (p->flipT - 1) / PLAYER_FLIP_FRAME_T);
+    if (f > 4) f = 4;
+    if (p->jumpZ <= PLAYER_FLIP_LAND_Z) f = 5;
+    if (f > nf - 1) f = (u16)(nf - 1);
+    if (p->sprite->frameInd != (s16)f) SPR_setFrame(p->sprite, f);
+    if (p->jumpZq <= 0) {
+        p->jumpZ = 0; p->jumpZq = 0; p->jumpVq = 0;
+        p->flipPhase = 0;
+        p->state = STATE_IDLE;
+        SPR_setAutoAnimation(p->sprite, TRUE);
+        SPR_setAnimationLoop(p->sprite, TRUE);
+        SPR_setAnim(p->sprite, ANIM_IDLE);
+    }
+}
+
 static void jumpShadowUpdate(Player* p) {
     if (p->state != STATE_JUMPING || playerSkateLift != 0) { jumpShadowRelease(p); return; }
     if (!p->jumpShSpr) {
@@ -972,6 +1038,10 @@ void updatePlayer(Player* p) {
     if (p->throwCd) p->throwCd--;          // (13/11) cooldown de la llave
     // (13/11) Si ya no esta saltando se suelta la sombra aunque este frame salga antes de tiempo.
     if (p->jumpShSpr && p->state != STATE_JUMPING) jumpShadowRelease(p);
+    if (p->flipPhase && p->state != STATE_JUMPING) {                   // (14/11) la corto un golpe
+        p->flipPhase = 0;
+        if (p->sprite) { SPR_setAutoAnimation(p->sprite, TRUE); SPR_setAnimationLoop(p->sprite, TRUE); }
+    }
 
     u16 joy = playerRemapJoy(JOY_readJoypad(p->joyId));   // (10/10) CONTROL PAD de opciones
 
@@ -1219,6 +1289,21 @@ void updatePlayer(Player* p) {
                 p->bcWindow--;
                 if (!p->isJumpKicking && justPressed(joy, p->prevJoy, BUTTON_B)) {
                     startSpecial(p);
+                    break;
+                }
+            }
+            // (14/11) Voltereta contra la pared: en marcha (apoyada o cayendo) manda ella;
+            // si no, se engancha con la tortuga alta, sin golpe en el aire, empujando
+            // hacia una pared que la sonda del nivel dice que toca.
+            if (p->flipPhase) {
+                wallFlipStep(p, effRight);
+                break;
+            }
+            if (flipProbe && playerHasFlipAnim(p) && !p->isSlash && !p->isJumpKicking &&
+                p->jumpZ >= PLAYER_FLIP_MIN_Z) {
+                s8 wside = flipProbe(p, (s16)(p->x + PLAYER_SPRITE_W / 2));
+                if ((wside > 0 && (joy & BUTTON_RIGHT)) || (wside < 0 && (joy & BUTTON_LEFT))) {
+                    wallFlipStart(p, wside);
                     break;
                 }
             }

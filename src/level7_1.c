@@ -963,6 +963,8 @@ static void bossRelease71(void) {
     granitorRelease(&granitor);
 }
 
+static const PlayerWallSpan lvl71FlipSpans[1] = { { 1956, 2001 } };
+
 static const StageLevel level71 = {
     .bg           = &bg_factory,
     .fg           = &bg_factory_fg,
@@ -980,6 +982,8 @@ static const StageLevel level71 = {
     .extraTiles   = TH_VRAM_TILES,     // (18/10) columnas con laser (techno_hazards)
     .bgSlots      = 384,            // >= 358, el peor caso medido
     .levelW       = LVL71_W,
+    .flipSpans    = lvl71FlipSpans,    // (14/11) voltereta: la diagonal del final de la fabrica
+    .flipN        = 1,
     .walkTop      = lvl71WalkTop,
     .walkCols     = LVL71_COLS,
     .walkYMin     = LVL71_TOP_MIN,

@@ -155,6 +155,8 @@ typedef struct {
     u16           backdrop;     // indice de CRAM del color de fondo (0 = PAL0[0])
     u16           bgSlots;      // cache del fondo (>= peor caso en 42 columnas)
     s16           levelW;       // ancho en px
+    const PlayerWallSpan* flipSpans;  // (14/11) tramos de pared para la voltereta (NULL = sin)
+    u8            flipN;
     const u8*     walkTop;      // tope caminable por columna de 8 px
     u16           walkCols;
     s16           walkYMin;     // franja de profundidad del motor (pies)

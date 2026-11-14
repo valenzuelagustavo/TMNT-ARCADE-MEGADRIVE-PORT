@@ -425,7 +425,14 @@ u8 continuesIniciales = 3;
 // ---------------------------------------------------------------------------
 static void hudForgetSprites(void);
 
+// (14/11) 1-2: la pared del fondo derecho (rectangulo del arcade en X de mundo 367-404).
+static s8 scene12WallProbe(const Player* p, s16 feetX) {
+    static const PlayerWallSpan sp[1] = { { 372, 9999 } };
+    return playerWallBySpans(p, feetX, sp, 1, NULL);
+}
+
 void clearSceneEx(bool keepAudio) {
+    playerSetWallProbe(NULL);   // (14/11) cada nivel fija sus paredes de voltereta al arrancar
     PAL_fadeOutAll(20, FALSE);
     while(PAL_isDoingFade()) {
         SYS_doVBlankProcess();
@@ -3558,6 +3565,7 @@ SceneId showScene11() {
     Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
     initPlayer(&p1, playerChar(0), JOY_1, PAL1, 40, 182);   // 5 tiles desde el borde izq
     setPlayerRightBound(&p1, SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
+    playerSetWallProbe(playerEndWallProbe);   // (14/11) voltereta contra la pared diagonal del 1-1
 
     // Jugadores 2..4: se reparten en X para no nacer uno encima del otro.
     // (17/09) Nacian en 160 / 200 / 240, o sea FUERA de la franja muerta de la
@@ -4996,6 +5004,7 @@ SceneId showScene12() {
     Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
     initPlayer(&p1, playerChar(0), JOY_1, PAL1, 40, 182);
     setPlayerRightBound(&p1, SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
+    playerSetWallProbe(scene12WallProbe);   // (14/11) voltereta contra la pared derecha del 1-2
 
     // Jugadores 2..4: se reparten en X para no nacer uno encima del otro.
     // (17/09) Nacian en 160 / 200 / 240, o sea FUERA de la franja muerta de la
