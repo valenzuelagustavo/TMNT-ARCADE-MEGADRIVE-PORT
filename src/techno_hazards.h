@@ -63,6 +63,8 @@ extern const ThPillarDef thTechnoPillars[TH_TECHNO_PILLARS];
 void thInit(u16 vram, const ThPillarDef* defs, u8 n, s16 zTopK);
 // Columnas + lasers (fase de arriba). camY: la Y de la camara del nivel.
 void thPillarsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY);
+// (14/11) TRUE cuando todas las columnas de la tabla pasada a thInit estan rotas.
+bool thPillarsAllDead(void);
 // Bolas (viaje). elevX/elevY: esquina del ascensor (mundo); spawn = TRUE
 // mientras pueden salir bolas nuevas (las que ya estan terminan su camino).
 void thBallsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY,

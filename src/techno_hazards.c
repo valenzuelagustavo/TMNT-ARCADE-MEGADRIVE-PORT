@@ -265,6 +265,12 @@ static void pillarSetLook(Pillar* p, u16 head, u16 seg) {
     for (u16 k = 0; k < PIL_SEGS; k++) SPR_setVRAMTileIndex(p->seg[k], (s16)(thVram + seg));
 }
 
+bool thPillarsAllDead(void) {
+    for (u16 i = 0; i < pilN && i < PIL_MAX; i++)
+        if (!pils[i].dead) return FALSE;
+    return TRUE;
+}
+
 void thPillarsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
     // Rayitos: un solo juego de tiles para todas las columnas que disparan.
     if (++elecTick >= TH_ELEC_T) {
