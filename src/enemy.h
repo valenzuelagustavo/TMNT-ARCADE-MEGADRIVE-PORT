@@ -731,8 +731,14 @@
 //   ENEMY_WALL_STICK_T frames (enemy_spin_animation 6+6+18) con un golpe seco,
 //   baja deslizandose a 1 px/f (height -= 0x100) y queda tirado.
 // Q8: 256 = 1 px/f.
-#define ENEMY_KILL_VX_Q          1152
-#define ENEMY_KILL_VX_SPECIAL_Q  1408   // el especial lo tira un poco mas lejos (no es del arcade)
+// (14/11) Reporte de un tester (0.5.3): "se deslizan lejisimos, a veces fuera de pantalla, como en una cinta".
+// Las cifras de la ROM (vx 1152, freno 8; tirado freno 16) dan ~195 px en total (128 de vuelo + 67 tirado; 253
+// con el especial), 2/3 de la pantalla. Se pasan a LA MITAD a pedido (vx y frenos a la mitad: mismos
+// tiempos, la mitad de distancia: ~98 px, ~125 con el especial). Valores del arcade: 1152 / 1408, frenos 8 / 16.
+#define ENEMY_KILL_VX_Q           576
+#define ENEMY_KILL_VX_SPECIAL_Q   704   // el especial lo tira un poco mas lejos (no es del arcade)
+#define ENEMY_DEATH_DRAG_Q          4   // freno del vuelo de la muerte (arcade 8)
+#define ENEMY_DEATH_LIE_DRAG_Q      8   // freno tirado, de la muerte (arcade 16)
 #define ENEMY_KILL_DRAG_Q           8
 #define ENEMY_KILL_VZ_Q          1024
 #define ENEMY_KILL_GRAV_Q          64

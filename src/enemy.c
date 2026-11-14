@@ -2403,7 +2403,7 @@ static void deathFlyStep(Enemy* e) {
     s16 half = enemyBodyHalfW(e);
     switch (e->thrown) {
     case 3: {                                           // volando
-        if (e->flyVx > ENEMY_KILL_DRAG_Q) e->flyVx -= ENEMY_KILL_DRAG_Q; else e->flyVx = 0;
+        if (e->flyVx > ENEMY_DEATH_DRAG_Q) e->flyVx -= ENEMY_DEATH_DRAG_Q; else e->flyVx = 0;
         s32 nq = e->flyXq + (s32)e->deathDir * e->flyVx;
         s16 nx = (s16)(nq >> 8);
         s16 ncx = (s16)(nx + e->w / 2);
@@ -2470,7 +2470,7 @@ static void deathFlyStep(Enemy* e) {
         break;
     case 6:                                             // tirado, deslizandose
         if (e->flyVx > 0) {
-            if (e->flyVx > ENEMY_LIE_DRAG_Q) e->flyVx -= ENEMY_LIE_DRAG_Q; else e->flyVx = 0;
+            if (e->flyVx > ENEMY_DEATH_LIE_DRAG_Q) e->flyVx -= ENEMY_DEATH_LIE_DRAG_Q; else e->flyVx = 0;
             e->flyXq += (s32)e->deathDir * e->flyVx;
             e->x = clampS16((s16)(e->flyXq >> 8), enemyMinX(e), enemyMaxX(e));
         }
