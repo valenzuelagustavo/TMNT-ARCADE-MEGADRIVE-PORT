@@ -26,11 +26,10 @@
 //   adelante; revienta al tocar el piso y la explosion voltea.
 //   CULATAZO   con una tortuga CERCA (60 px a los lados, 12 de lane) tira
 //              cada frame una chance (de 64) que depende de los jugadores, de
-//              los culatazos seguidos y de si esta debil (menos de la mitad):
+//              los culatazos seguidos y de si esta debil (menos de 20 golpes):
 //              se da vuelta y pega (5 variantes de tiempos, 3 cajas: arriba
-//              adelante, al medio y abajo pegado al cuerpo). Se lo puede
-//              interrumpir solo mientras levanta el arma, y no despues de
-//              TRAAG_STREAK_MAX golpes seguidos (anti-trabado).
+//              adelante, al medio y abajo pegado al cuerpo). (14/11) Se lo puede
+//              interrumpir en CUALQUIER cuadro del culatazo y no hay anti-trabado, como en el arcade.
 //   GOLPEADO   cada golpe lo deja 28 frames en el cuadro amarillo, sin recibir
 //              dano, y 8 mas sin poder ser golpeado. Despues sigue con otra
 //              movida (y los culatazos vuelven a su chance mas alta).
@@ -67,9 +66,11 @@
 #define TRAAG_AIR_DY_DOWN    16
 #define TRAAG_AIR_BODY_H    124
 
-#define TRAAG_HP             40     // arcade: 40 golpes (+ jugadores: diffBossHp)
-#define TRAAG_SPECIAL_DMG     5
-#define TRAAG_JUMPKICK_DMG    2
+// (14/11, rama bosses-arcade-exact) Arcade (rock_soldier_technodrome_start, ROM health_bars 0x28): 40 golpes + 1 por
+// jugador en juego, sin escalar por dificultad. CADA golpe resta 1 (rock_soldier_struck): el especial y la patada
+// voladora ya no restan 5 y 2.
+#define TRAAG_HP             40
+#define TRAAG_HITS_PER_PLAYER 1
 
 // Caminata (Q8). Arcade: 1 px/f en X y 3 en lane, un frame si y otro no;
 // aca X a la mitad (0,5 px/f) y lane a un cuarto (0,75 px/f).
@@ -92,7 +93,7 @@
 // Golpeado
 #define TRAAG_STRUCK_T       28
 #define TRAAG_HIT_DELAY       8
-#define TRAAG_STREAK_MAX      3     // golpes seguidos -> culatazo sin interrupcion
+// (14/11) Sin rachas ni "armadura" anti-trabado: en el arcade se lo interrumpe en cualquier cuadro del culatazo.
 
 // Misil
 #define MAX_TRAAG_MISSILES    2
@@ -156,8 +157,6 @@ typedef struct {
     u8               blows;        // culatazos seguidos (0..3)
     u8               blowV;        // variante del culatazo
     u8               hitMask;      // tortugas ya golpeadas por este culatazo
-    u8               streak;       // golpes recibidos desde el ultimo culatazo terminado
-    bool             armor;        // este culatazo no se interrumpe
     bool             fired;
     BossFlash        flashLow;     // parpadeo de vida baja
     s16              arenaLeft, arenaRight;

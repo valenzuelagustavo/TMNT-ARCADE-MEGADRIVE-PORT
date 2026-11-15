@@ -323,8 +323,8 @@ void traagInit(Traag* g) {
     g->sprite = NULL;
     g->state = TRAAG_INACTIVE;
     g->dir = -1;
-    g->hpMax = diffBossHp(TRAAG_HP);
-    g->hp = g->hpMax; diffBossTrack(&g->hp);
+    g->hpMax = diffBossHitsArcade(TRAAG_HP, TRAAG_HITS_PER_PLAYER);
+    g->hp = g->hpMax;
     g->laneTop = 142; g->laneBot = 196;
     g->topAt = NULL;
     missileInitAll();
@@ -382,8 +382,8 @@ void traagSpawn(Traag* g, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBo
         SPR_setVisibility(g->sprite, VISIBLE);
     }
     g->state = TRAAG_ENTER;
-    g->hpMax = diffBossHp(TRAAG_HP);
-    g->hp = g->hpMax; diffBossTrack(&g->hp);
+    g->hpMax = diffBossHitsArcade(TRAAG_HP, TRAAG_HITS_PER_PLAYER);
+    g->hp = g->hpMax;
     g->xq = (s16)((arenaRight + 56) * 4);
     g->yq = (s16)(((laneTop + laneBot) / 2) * 4);
     g->dir = -1;
@@ -413,13 +413,11 @@ bool traagIsGone(const Traag* g)  { return g->state == TRAAG_GONE; }
 bool traagIsDying(const Traag* g) { return g->state == TRAAG_DEATH || g->state == TRAAG_GONE; }
 
 bool traagCanBeHit(const Traag* g) {
-    // Arcade: se le pega en todas sus movidas, disparando y en el culatazo;
-    // no golpeado ni en el hit_delay. (08/11) En el culatazo solo mientras
-    // levanta el arma (paso 0), y con TRAAG_STREAK_MAX golpes seguidos sin que
-    // termine uno, el siguiente culatazo no se interrumpe (anti-trabado).
+    // Arcade: se le pega en todas sus movidas, disparando y en el culatazo (en CUALQUIER cuadro: el bit
+    // "golpeable" solo se baja al recibir un golpe); no golpeado ni en el hit_delay.
+    // (14/11) Antes el culatazo solo se interrumpia en el paso 0 y con rachas no se interrumpia.
     if (!g->sprite || g->invuln) return FALSE;
-    if (g->state == TRAAG_BLOW) return g->step == 0 && !g->armor;
-    return g->state == TRAAG_STAND || g->state == TRAAG_WALK || g->state == TRAAG_WALK_ON ||
+    return g->state == TRAAG_BLOW || g->state == TRAAG_STAND || g->state == TRAAG_WALK || g->state == TRAAG_WALK_ON ||
            g->state == TRAAG_TAUNT || g->state == TRAAG_FIRE;
 }
 
@@ -553,14 +551,13 @@ static bool traagThink(Traag* g, Player** pls, u8 nPl) {
     if (k < 0) return FALSE;
     u8 pi = playersInPlay(pls, nPl);
     pi = (pi < 1) ? 0 : (u8)((pi > 4 ? 4 : pi) - 1);
-    bool weak = g->hp * 2 < g->hpMax;
+    bool weak = g->hp < 20;            // (14/11) arcade: hits_left < 0x14 (antes: menos de la mitad)
     u8 chance = weak ? REACH2[pi][g->blows] : REACH[pi][g->blows];
     if (rnd(64) >= chance) return FALSE;
     g->dir = (plX(pls[(u8)k]) >= (g->xq >> 2)) ? 1 : -1;
     g->blowV = BLOWV[pi][g->blows];
     if (++g->blows > 3) g->blows = 3;
     g->hitMask = 0;
-    g->armor = (g->streak >= TRAAG_STREAK_MAX);
     g->state = TRAAG_BLOW;
     seqStart(g, TRAAG_ANIM_BLOW, SQ_BLOW[g->blowV], 5, FALSE);
     return TRUE;
@@ -606,12 +603,10 @@ bool traagPlayerHits(Traag* g, Player** pls, u8 nPl, s8* killer) {
                                   air ? TRAAG_AIR_BODY_H : TRAAG_BODY_H,
                                   air ? TRAAG_AIR_DY_UP : TRAAG_HIT_DY_UP,
                                   air ? TRAAG_AIR_DY_DOWN : TRAAG_HIT_DY_DOWN)) continue;
-        s16 dmg = isPlayerSpecialAttack(pls[k]) ? TRAAG_SPECIAL_DMG
-                : (isPlayerJumpKicking(pls[k]) ? TRAAG_JUMPKICK_DMG : 1);
+        s16 dmg = 1;      // (14/11) arcade: cada golpe resta 1, sea cual sea
         // (22/10) El mismo sonido que los robots del latigo (robot.c).
         XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
         g->hp -= dmg;
-        if (g->streak < 255) g->streak++;
         if (g->hp <= 0) {
             traagKill(g);
             if (killer) *killer = (s8)k;
@@ -710,8 +705,6 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
         traagBlowHits(g, pls, nPl);
         seqTick(g);
         if (g->seqDone) {
-            g->streak = 0;                 // termino un culatazo
-            g->armor = FALSE;
             traagNextMove(g, pls, nPl, 5);
         }
         break;
