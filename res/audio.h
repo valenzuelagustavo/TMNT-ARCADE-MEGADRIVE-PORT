@@ -50,6 +50,8 @@ extern const u8 rodney_shoot_sfx[3072];
 extern const u8 rodney_stop_sfx[1280];
 extern const u8 get_pizza_sfx[4352];
 extern const u8 shock_pain_vo[4608];
+extern const u8 machinegun_sfx[3840];
+extern const u8 crush_the_turtles_vo[6400];
 extern const u8 car_highway_sfx[6400];
 extern const u8 elevator_tecnodrome_sfx[10752];
 extern const u8 tora_vo[7680];

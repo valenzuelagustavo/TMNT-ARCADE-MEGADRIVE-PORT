@@ -17,6 +17,7 @@ extern const SpriteDefinition techno_pillar_sh;
 extern const SpriteDefinition techno_ball;
 extern const SpriteDefinition techno_door_closed;
 extern const SpriteDefinition techno_door_fly;
+extern const SpriteDefinition techno_door_foots;
 extern const SpriteDefinition techno_laser_bar;
 
 #endif // _RES_LEVEL8_1_H_

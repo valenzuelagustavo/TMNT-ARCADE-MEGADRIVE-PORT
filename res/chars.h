@@ -10,5 +10,6 @@ extern const SpriteDefinition raph_player;
 extern const SpriteDefinition slash_player;
 extern const SpriteDefinition don_player;
 extern const SpriteDefinition hit_buttons;
+extern const SpriteDefinition jump_shadow;
 
 #endif // _RES_CHARS_H_
