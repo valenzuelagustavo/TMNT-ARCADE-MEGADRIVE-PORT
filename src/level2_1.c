@@ -614,8 +614,13 @@ static inline s16 walkBotAt(s16 fx) { return (s16)lvl21WalkBot[walkCol(fx)]; }
 // arcade (X de mundo de pies). En todos el tope caminable SUBE con X (escalon en 1036 y
 // diagonales en 830-880, 1603-1651 y 2488-2523): la pared es el borde de adelante.
 static const PlayerWallSpan lvl21FlipSpans[4] = {
-    { 830, 880 }, { 1021, 1049 }, { 1603, 1651 }, { 2488, 2523 }
+    { 830, 880 }, { 1021, 1049 }, { 1603, 1887 }, { 2488, 2559 }
 };
+// (15/11) Comentario de la comunidad (0.5.5): "en el nivel 2 hay lugares donde los enemigos deberian
+// chocar con las paredes y deslizarse". Los tramos 3 y 4 llegaban solo hasta donde habia marcado la
+// voltereta (1651 y 2523), pero la diagonal sigue: el tope caminable (lvl21WalkTop) sube con X desde
+// 1560 hasta 1887 (de 207 a 543; desde 1888 es horizontal otra vez) y desde 2472 hasta el final del
+// nivel (2559). Se extienden a toda la diagonal; el inicio queda donde estaba (1603 / 2488).
 static s8 lvl21WallProbe(const Player* p, s16 feetX) {
     return playerWallBySpans(p, feetX, lvl21FlipSpans, 4, walkTopAt);
 }
