@@ -1107,6 +1107,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     }
     playerSetWallProbe((L->flipSpans && L->flipN) ? stageWallProbe : NULL);   // (14/11)
     enemySetWallProbe((L->flipSpans && L->flipN) ? stageEnemyWall : NULL);    // (14/11) los soldiers contra la misma pared
+    enemySetOpenRight(L->autoScrollQ != 0);                                   // (15/11) skate: sin pared invisible a la derecha
 
     VDP_loadFont(&hud_font, DMA);
     VDP_setTextPlane(hudPl);

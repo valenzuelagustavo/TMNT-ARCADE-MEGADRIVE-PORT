@@ -585,6 +585,15 @@ static s16 distS16(s16 a, s16 b) {
 static EnemyWallProbe flyWallProbe = NULL;
 void enemySetWallProbe(EnemyWallProbe probe) { flyWallProbe = probe; }
 
+// (15/11) Reporte de la comunidad (0.5.5): en el nivel de la patineta quedaba una pared invisible a la
+// derecha. Ese nivel tiene la camara fija (levelW = 320: lo que corre es el fondo), asi que el borde
+// de la pantalla contaba como "pared del nivel" para los que salen volando (muerte / llave /
+// derribo) y se pegaban contra el aire. Con enemySetOpenRight(TRUE) (stage_level lo pone cuando el
+// nivel tiene autoScrollQ) esos vuelos no tienen pared a la derecha: siguen de largo, fuera de la
+// pantalla (tope: justo afuera de la camara, para que el sprite no de la vuelta en el VDP).
+static bool enemyOpenRight = FALSE;
+void enemySetOpenRight(bool on) { enemyOpenRight = on; }
+
 static s16 enemyMaxX(const Enemy* e) {
     s16 levelMax = e->levelMaxX - e->w;
     if (!e->wallXTop) return levelMax;        // nivel sin pared diagonal
@@ -594,6 +603,13 @@ static s16 enemyMaxX(const Enemy* e) {
     s16 wallX     = e->wallXTop + (s16)(wallRange * (e->y - e->laneTop) / laneRange);
     s16 wallMax   = wallX - e->w;
     return (wallMax < levelMax) ? wallMax : levelMax;
+}
+
+// Cota derecha de los VUELOS (muerte, llave, derribo): la del nivel, o con enemySetOpenRight la
+// camara + 330 (la celda del sprite queda toda afuera de la pantalla).
+static s16 enemyFlyMaxX(const Enemy* e) {
+    if (enemyOpenRight) return (s16)(e->cameraOffsetX + 330);
+    return enemyMaxX(e);
 }
 
 // Cota izquierda de movimiento por tipo. El morado conserva la negativa
@@ -2462,7 +2478,7 @@ static void deathFlyStep(Enemy* e) {
             if (e->deathDir < 0 && ncx < wl) { nx = (s16)(wl - e->w / 2); wall = TRUE; }
             if (e->deathDir > 0 && ncx > wr) { nx = (s16)(wr - e->w / 2); wall = TRUE; }
         }
-        if (e->deathDir > 0 && nx > enemyMaxX(e)) { nx = enemyMaxX(e); wall = TRUE; }   // pared del nivel
+        if (e->deathDir > 0 && nx > enemyFlyMaxX(e)) { nx = enemyFlyMaxX(e); wall = TRUE; }   // pared del nivel
         if (e->deathDir > 0 && enemyFlipWallHit(e, &nx)) wall = TRUE;                  // (14/11) pared de la voltereta
         e->x = nx;
         e->flyXq = wall ? ((s32)nx << 8) : nq;
@@ -2521,7 +2537,7 @@ static void deathFlyStep(Enemy* e) {
         if (e->flyVx > 0) {
             if (e->flyVx > ENEMY_DEATH_LIE_DRAG_Q) e->flyVx -= ENEMY_DEATH_LIE_DRAG_Q; else e->flyVx = 0;
             e->flyXq += (s32)e->deathDir * e->flyVx;
-            e->x = clampS16((s16)(e->flyXq >> 8), enemyMinX(e), enemyMaxX(e));
+            e->x = clampS16((s16)(e->flyXq >> 8), enemyMinX(e), enemyFlyMaxX(e));
         }
         if (++e->flyT >= ENEMY_LIE_T) { deathFlyFinish(e); return; }
         break;
@@ -2580,7 +2596,7 @@ static void thrownStep(Enemy* e) {
             bool wall = FALSE;
             if (e->flyWall && -e->throwDir < 0 && ncx < wl) { nx = (s16)(wl - e->w / 2); wall = TRUE; }
             if (e->flyWall && -e->throwDir > 0 && ncx > wr) { nx = (s16)(wr - e->w / 2); wall = TRUE; }
-            if (-e->throwDir > 0 && nx > enemyMaxX(e))      { nx = enemyMaxX(e);          wall = TRUE; }
+            if (-e->throwDir > 0 && nx > enemyFlyMaxX(e))      { nx = enemyFlyMaxX(e);          wall = TRUE; }
             if (-e->throwDir > 0 && enemyFlipWallHit(e, &nx)) wall = TRUE;                // (14/11) pared de la voltereta
             if (wall) {
                 e->x       = nx;
@@ -2597,7 +2613,7 @@ static void thrownStep(Enemy* e) {
                 return;
             }
         }
-        e->x = clampS16(nx, enemyMinX(e), enemyMaxX(e));
+        e->x = clampS16(nx, enemyMinX(e), enemyFlyMaxX(e));
         e->jumpVel -= ENEMY_THROWN_GRAV_Q;
         e->jumpZq  += e->jumpVel;
         if (e->jumpZq <= 0) {
@@ -3256,7 +3272,7 @@ static void knockStep(Enemy* e) {
         if (e->flyVx > ENEMY_KILL_DRAG_Q) e->flyVx -= ENEMY_KILL_DRAG_Q; else e->flyVx = 0;
         e->flyXq += (s32)e->deathDir * e->flyVx;
         s16 nx = (s16)(e->flyXq >> 8);
-        s16 cx = clampS16(nx, enemyMinX(e), enemyMaxX(e));
+        s16 cx = clampS16(nx, enemyMinX(e), enemyFlyMaxX(e));
         if (cx != nx) { e->flyXq = (s32)cx << 8; e->flyVx = 0; }   // pared real del nivel
         e->x = cx;
         e->jumpVel -= ENEMY_KILL_GRAV_Q;
@@ -3272,7 +3288,7 @@ static void knockStep(Enemy* e) {
         if (e->flyVx > 0) {
             if (e->flyVx > ENEMY_LIE_DRAG_Q) e->flyVx -= ENEMY_LIE_DRAG_Q; else e->flyVx = 0;
             e->flyXq += (s32)e->deathDir * e->flyVx;
-            e->x = clampS16((s16)(e->flyXq >> 8), enemyMinX(e), enemyMaxX(e));
+            e->x = clampS16((s16)(e->flyXq >> 8), enemyMinX(e), enemyFlyMaxX(e));
         }
         if (++e->flyT >= ENEMY_KNOCK_LIE_T) {    // se para y sigue
             e->thrown    = 0;

@@ -1268,6 +1268,10 @@ void setEnemyCamera(Enemy* e, s16 camX);
 // frame ANTES de actualizar a los enemigos (FALSE por defecto: nadie la pone = sin pared
 // de pantalla). La pared del nivel (levelMaxX / diagonal) no depende de esto.
 void enemySetScreenWalls(bool on);
+// (15/11) Sin pared a la derecha para los vuelos (muerte / llave / derribo): niveles de camara fija con
+// fondo que corre (la patineta, levelW = 320), donde el borde de la pantalla no es una pared. stage_level
+// lo fija en cada nivel (TRUE si tiene autoScrollQ); scenes.c clearScene lo apaga.
+void enemySetOpenRight(bool on);
 // (14/11) PAREDES de la voltereta tambien para los enemigos: el que sale volando hacia la
 // derecha (llave o muerte) y toca una de esas paredes se pega con su animacion contra la pared
 // (como en el borde del nivel). probe(frontX, feetY) -> TRUE si el punto esta dentro de la pared

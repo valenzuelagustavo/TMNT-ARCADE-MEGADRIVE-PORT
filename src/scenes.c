@@ -443,6 +443,7 @@ static bool scene12EnemyWall(s16 frontX, s16 feetY) {   // los soldiers que sale
 void clearSceneEx(bool keepAudio) {
     playerSetWallProbe(NULL);   // (14/11) cada nivel fija sus paredes de voltereta al arrancar
     enemySetWallProbe(NULL);
+    enemySetOpenRight(FALSE);          // (15/11)
     PAL_fadeOutAll(20, FALSE);
     while(PAL_isDoingFade()) {
         SYS_doVBlankProcess();
