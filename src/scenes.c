@@ -16,6 +16,11 @@
 #include "pause_menu.h" // pausa con START del control 1 + selector de niveles (26/09)
 #include "boss_vo.h"     // (01/10) voz de entrada de los jefes antes del tema
 #include "gameover.h"    // (02/11) CONTINUE grande y cartel de GAME OVER
+#include "level2_far.h"    // (15/11) rocksteady_boss (silueta del titulo)
+#include "enemies.h"        // (15/11) bebop_boss
+#include "granitor_res.h"   // (15/11) granitor_boss
+#include "level_snow_far.h" // (15/11) snow_tora
+#include "final_bosses.h"   // (15/11) shredder_boss
 #include "rocksteady.h"  // jefe final del nivel 2 (cápsula del taladro; rocksteady_boss, boss_bullet)
 #include "sfx_mix.h"
 #include "stage_level.h"   // (14/11) stageShakeStep/Clear: vibracion de la llave contra la pantalla
@@ -2873,6 +2878,68 @@ static void titleDrawText(const char* text, u16 x, u16 y) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// SILUETA DEL JEFE bajo el titulo de la SCENE (15/11, solo Mega Mode)
+// ---------------------------------------------------------------------------
+// Debajo del texto "SCENE N / frase" camina en el lugar el jefe del tramo, de UN solo color
+// (silueta plana): se dibuja con una linea de paleta propia (PAL2, libre en los titulos: PAL0 es
+// la fuente y PAL1 el HUD) con los 16 colores iguales, asi el sprite no usa sus colores. Para
+// cambiar el color: TITLE_SIL_COLOR (formato VDP 0x0BGR). Los datos de cada jefe salen de medir
+// la fila de caminar de su hoja: 'cx' = centro en X de lo opaco dentro de la celda, 'bottom' =
+// fila de los pies + 1 (la silueta queda centrada en pantalla y con los pies en TITLE_SIL_BASE_Y).
+// El texto sube TITLE_SIL_RISE filas en Mega para que no se pise con el jefe mas alto (~92 px).
+// Si no hay VRAM para el sprite (SPR_addSpriteSafe da NULL) simplemente no se muestra.
+#define TITLE_SIL_COLOR   0x0E08     // violeta/magenta intenso
+#define TITLE_SIL_BASE_Y  216        // pies, en pixeles de pantalla
+#define TITLE_SIL_TICKS   6          // frames por cuadro de la caminata
+#define TITLE_SIL_RISE    2          // filas que sube el texto
+
+typedef struct { const SpriteDefinition* def; u8 anim; s16 cx; s16 bottom; } TitleSil;
+static const TitleSil titleSils[6] = {
+    { &rocksteady_boss, 1,  48, 104 },   // SCENE 1: Rocksteady (caminar = fila 1)
+    { &bebop_boss,      2,  67, 120 },   // SCENE 2: Bebop
+    { &snow_tora,       0,  50, 104 },   // SCENE 3: Tora
+    { &granitor_boss,   2,  90, 143 },   // SCENE 4: Granitor
+    { &granitor_boss,   2,  90, 143 },   // SCENE 5: Granitor
+    { &shredder_boss,   1,  82,  95 },   // SCENE 6: Shredder
+};
+static Sprite* titleSilSpr = NULL;
+static u8      titleSilTick, titleSilFrame, titleSilN;
+
+static u16 titleRise(void) { return (gameMode == GAME_MODE_MEGA) ? TITLE_SIL_RISE : 0; }
+
+static void titleSilBegin(u8 scene) {
+    titleSilSpr = NULL;
+    if (gameMode != GAME_MODE_MEGA || scene < 1 || scene > 6) return;
+    const TitleSil* t = &titleSils[scene - 1];
+    u16 pal[16];
+    for (u16 i = 0; i < 16; i++) pal[i] = TITLE_SIL_COLOR;
+    PAL_setColors(32, pal, 16, CPU);                        // PAL2
+    titleSilSpr = SPR_addSpriteSafe(t->def, (s16)(160 - t->cx), (s16)(TITLE_SIL_BASE_Y - t->bottom),
+                                    TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
+    if (!titleSilSpr) return;
+    SPR_setAutoAnimation(titleSilSpr, FALSE);               // algunas hojas traen timer 0
+    SPR_setAnim(titleSilSpr, t->anim);
+    SPR_setFrame(titleSilSpr, 0);
+    titleSilN = (u8)t->def->animations[t->anim]->numFrame;
+    titleSilTick = 0; titleSilFrame = 0;
+}
+
+static void titleSilStep(void) {
+    if (!titleSilSpr || titleSilN < 2) return;
+    if (++titleSilTick < TITLE_SIL_TICKS) return;
+    titleSilTick = 0;
+    if (++titleSilFrame >= titleSilN) titleSilFrame = 0;
+    SPR_setFrame(titleSilSpr, titleSilFrame);
+}
+
+static void titleSilEnd(void) {
+    if (!titleSilSpr) return;
+    SPR_releaseSprite(titleSilSpr);
+    titleSilSpr = NULL;
+    SPR_update();
+}
+
 static void titleHudBegin(void) {
     titleNPl = numJugadores();
     VDP_loadTileSet(&title_font, TITLE_FONT_VRAM, DMA);
@@ -2911,6 +2978,7 @@ static bool titleHudFull(void) {
 // Un frame: una raya mas cada TITLE_REFILL_TICKS. 'fill' = llenar de una
 // (se salteo el titulo con START).
 static void titleHudStep(bool fill) {
+    titleSilStep();                        // (15/11) caminata de la silueta del jefe
     if (!titleHudOn) return;
     bool tick = (++titleRefillTick >= TITLE_REFILL_TICKS);
     if (tick) titleRefillTick = 0;
@@ -3160,18 +3228,20 @@ SceneId showScene11Title() {
     const char* line3 = "APRIL OUT!!";
 
     titleHudBegin();   // (01/10) HUD de la partida + recarga de la barra
+    titleSilBegin(1);  // (15/11) silueta de Rocksteady (solo Mega)
+    const u16 rise = titleRise();
 
     // Aparición letra a letra (START saltea la animación)
     bool skipped;
-    skipped = drawTextTypewriter(line1, 16, 10, TITLE_CHAR_DELAY);
-    if (!skipped) skipped = drawTextTypewriter(line2, 11, 13, TITLE_CHAR_DELAY);
-    if (!skipped) skipped = drawTextTypewriter(line3, 14, 15, TITLE_CHAR_DELAY);
+    skipped = drawTextTypewriter(line1, 16, (u16)(10 - rise), TITLE_CHAR_DELAY);
+    if (!skipped) skipped = drawTextTypewriter(line2, 11, (u16)(13 - rise), TITLE_CHAR_DELAY);
+    if (!skipped) skipped = drawTextTypewriter(line3, 14, (u16)(15 - rise), TITLE_CHAR_DELAY);
 
     // Si salteó, mostramos el texto completo de una
     if (skipped) {
-        titleDrawText(line1, 16, 10);
-        titleDrawText(line2, 11, 13);
-        titleDrawText(line3, 14, 15);
+        titleDrawText(line1, 16, (u16)(10 - rise));
+        titleDrawText(line2, 11, (u16)(13 - rise));
+        titleDrawText(line3, 14, (u16)(15 - rise));
     }
 
     // Mantener el texto completo 2 segundos (60 fps NTSC / 50 fps PAL)
@@ -3184,6 +3254,7 @@ SceneId showScene11Title() {
     // frame una vez que ya está parado.
     titleHold((IS_PAL_SYSTEM ? 50 : 60) * 2, title11StopMusic);
     titleHudEnd();
+    titleSilEnd();
 
     // Restaurar la fuente por defecto de SGDK para el resto del juego
     VDP_loadFont(&font_default, DMA);
@@ -3223,18 +3294,21 @@ SceneId showScene21Title() {
     const char* line2 = "C'MON, AFTER THAT SHREDDER CREEP!!";
 
     titleHudBegin();   // (01/10)
+    titleSilBegin(2);  // (15/11) silueta de Bebop (solo Mega)
+    const u16 rise = titleRise();
 
     bool skipped;
-    skipped = drawTextTypewriter(line1, 16, 10, TITLE_CHAR_DELAY);
-    if (!skipped) skipped = drawTextTypewriter(line2, 3, 13, TITLE_CHAR_DELAY);
+    skipped = drawTextTypewriter(line1, 16, (u16)(10 - rise), TITLE_CHAR_DELAY);
+    if (!skipped) skipped = drawTextTypewriter(line2, 3, (u16)(13 - rise), TITLE_CHAR_DELAY);
 
     if (skipped) {
-        titleDrawText(line1, 16, 10);
-        titleDrawText(line2, 3, 13);
+        titleDrawText(line1, 16, (u16)(10 - rise));
+        titleDrawText(line2, 3, (u16)(13 - rise));
     }
 
     titleHold((IS_PAL_SYSTEM ? 50 : 60) * 2, NULL);
     titleHudEnd();
+    titleSilEnd();
 
     VDP_loadFont(&font_default, DMA);
 
@@ -3267,17 +3341,20 @@ static SceneId showStageTitle(const char* line1, const char* line2, SceneId next
     u16 col2 = (u16)((40 - strlen(line2)) / 2);
 
     titleHudBegin();   // (01/10)
+    titleSilBegin((u8)(line1[6] - '0'));   // (15/11) silueta del jefe del tramo ("SCENE N")
+    const u16 rise = titleRise();
 
     bool skipped;
-    skipped = drawTextTypewriter(line1, col1, 10, TITLE_CHAR_DELAY);
-    if (!skipped) skipped = drawTextTypewriter(line2, col2, 13, TITLE_CHAR_DELAY);
+    skipped = drawTextTypewriter(line1, col1, (u16)(10 - rise), TITLE_CHAR_DELAY);
+    if (!skipped) skipped = drawTextTypewriter(line2, col2, (u16)(13 - rise), TITLE_CHAR_DELAY);
     if (skipped) {
-        titleDrawText(line1, col1, 10);
-        titleDrawText(line2, col2, 13);
+        titleDrawText(line1, col1, (u16)(10 - rise));
+        titleDrawText(line2, col2, (u16)(13 - rise));
     }
 
     titleHold((IS_PAL_SYSTEM ? 50 : 60) * 2, NULL);
     titleHudEnd();
+    titleSilEnd();
 
     VDP_loadFont(&font_default, DMA);
     clearScene();
