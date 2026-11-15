@@ -285,7 +285,7 @@ void granitorInit(Granitor* g) {
     g->sprite = NULL;
     g->state = GRAN_INACTIVE;
     g->dir = -1;
-    g->hp = diffBossHp(GRAN_HP); diffBossTrack(&g->hp);
+    g->hp = g->hpMax = diffBossHitsArcade(GRAN_HP, GRAN_HITS_PER_PLAYER);
     g->anim = 0xFF;
     g->laneTop = 142; g->laneBot = 196;
     g->topAt = NULL;
@@ -303,7 +303,8 @@ void granitorSpawn(Granitor* g, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 
         g->sprite = SPR_addSpriteSafe(&granitor_boss, -160, -160,
                                       TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
     g->state = GRAN_ENTER;
-    g->hp = diffBossHp(GRAN_HP); diffBossTrack(&g->hp);
+    g->hp = diffBossHitsArcade(GRAN_HP, GRAN_HITS_PER_PLAYER);
+    g->hpMax = g->hp;
     // (18/10) Cae desde arriba frente a la puerta del ascensor, en la mitad
     // de atras de la franja.
     g->xq = (s16)((arenaLeft + GRAN_DROP_DX) * 4);
@@ -433,31 +434,20 @@ bool granitorPlayerHits(Granitor* g, Player** pls, u8 nPl, s8* killer) {
         if (!playerAttackHitsBossBand(pls[k], (s16)(gx + g->dir * GRAN_BODY_DX), gy, GRAN_BODY_HALF_W,
                                       (s16)(-top), (s16)(-GRAN_BODY_BOT),
                                       GRAN_HIT_DY_UP, GRAN_HIT_DY_DOWN)) continue;
-        s16 dmg = isPlayerSpecialAttack(pls[k]) ? GRAN_SPECIAL_DMG
-                : (isPlayerJumpKicking(pls[k]) ? GRAN_JUMPKICK_DMG : 1);
+        s16 dmg = 1;      // (14/11) arcade: cada golpe resta 1, sea cual sea
         // (22/10) Gustavo: el mismo sonido que los robots del latigo (Roadkill
         // Rodney, robot.c) cuando les pegas. Antes: hit_foot_sfx (rock soldier).
         XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
         g->hp -= dmg;
         g->flash = 8;
-        g->invuln = GRAN_HURT_TICKS;
+        g->invuln = GRAN_HURT_TICKS + GRAN_HIT_DELAY;    // (14/11) 28 de golpe + 8 de hit_delay
         if (g->hp <= 0) {
             granKill(g);
             if (killer) *killer = (s8)k;
             return TRUE;
         }
         g->blows = 0;      // (11/11) arcade (rock_soldier_struck): un golpe recibido reinicia la cuenta
-        // (18/10) Anti-trabado: pasada la racha, este golpe lo absorbe y
-        // contraataca con el culatazo hacia el que le pego.
-        g->streakT = GRAN_STREAK_RESET;
-        if (++g->streak > GRAN_STREAK_MAX) {
-            g->streak = 0;
-            g->flash = 0;
-            granStartPunch(g, (getPlayerHurtCX(pls[k]) >= gx) ? 1 : -1,
-                           granBlowKind[granTurtlesIn(pls, nPl)][g->blows]);
-            XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 12, TRUE, FALSE);
-            return FALSE;
-        }
+        // (14/11) Sin anti-trabado (rachas): en el arcade un golpe siempre lo aturde y se interrumpe lo que hacia.
         granEnter(g, GRAN_HURT);
         granManual(g, GRAN_ANIM_DAMAGE, GRAN_DMG_FLASH);
         XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 12, TRUE, FALSE);
@@ -597,8 +587,10 @@ static bool granTryBlow(Granitor* g, Player** pls, u8 nPl) {
         s16 dy = (s16)(getPlayerY(pls[k]) - y);
         // (11/11) Estricto como la ROM (dx < 0x3C, dy < 0x0C).
         if (gabs(dx) >= GRAN_CLOSE_DX || gabs(dy) >= GRAN_CLOSE_DY) continue;
-        u8 behind = (((dx >= 0) ? 1 : -1) != g->dir) ? 1 : 0;
-        u8 idx = (u8)(tip * 4 + g->blows * 2 + behind);
+        // (14/11) ROM (rock_soldier_site_think): +1 al indice cuando MIRA a la tortuga (antes estaba invertido:
+        // sumaba 1 cuando la tenia a la espalda). Pegada de frente: 25% por cuadro; a la espalda: 50%.
+        u8 facing = (((dx >= 0) ? 1 : -1) == g->dir) ? 1 : 0;
+        u8 idx = (u8)(tip * 4 + g->blows * 2 + facing);
         if (idx >= sizeof(granReach)) idx = sizeof(granReach) - 1;
         if ((u8)(random() & 63) >= granReach[idx]) return FALSE;
         u8 kind = granBlowKind[tip][g->blows];     // (11/11) antes de contar este golpe, como la ROM
@@ -626,7 +618,6 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
     g->timer++;
     if (g->flash)    g->flash--;
     if (g->invuln)   g->invuln--;
-    if (g->streakT && --g->streakT == 0) g->streak = 0;
     if (g->closeCd && g->state != GRAN_PUNCH) g->closeCd--;
     gBoomsUpdate(camX);
 
@@ -786,7 +777,7 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
     }
 
     // Parpadeo de vida baja (PAL3 es solo suya y de sus llamas).
-    if (g->state != GRAN_DEATH && bossFlashStep(&g->flashLow, g->hp, diffBossHp(GRAN_HP)))
+    if (g->state != GRAN_DEATH && bossFlashStep(&g->flashLow, g->hp, g->hpMax))
         PAL_setPalette(PAL3, g->flashLow.on ? granPalBurn : granPal, DMA_QUEUE);
 
     // Arena y lane (con la pared del nivel).

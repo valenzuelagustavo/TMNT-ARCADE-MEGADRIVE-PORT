@@ -42,6 +42,10 @@ u8   diffWaveExtra(u8 n);
 u16  diffCooldown(u16 base);
 // Vida de un jefe escalada.
 s16  diffBossHp(s16 base);
+// (14/11) Vida de los jefes DEL ARCADE (Granitor, Traag, Krang): golpes = base + 'perPlayer' por jugador en
+// juego, sin escalar por nivel de dificultad (rock_soldier_*_start / krang_appear_setup: health_bars +
+// jugadores * 2 | 1 | 2). Cada golpe resta 1. Se calcula al aparecer el jefe: sumarse P2 en plena pelea no cambia nada.
+s16  diffBossHitsArcade(s16 base, u8 perPlayer);
 // El jefe se anota al arrancar: si P2 se suma en medio de la pelea, a su vida
 // actual se le suma la proporcion que corresponde.
 void diffBossTrack(s16* hp);

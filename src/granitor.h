@@ -29,11 +29,9 @@
 //   (18/10, pedido de Gustavo):
 //   ENTRADA   cae desde arriba cerca de la puerta del ascensor; al caer
 //             (y al caer de cada salto) tiembla la pantalla (stageShake).
-//   ANTI-TRABADO  aguanta GRAN_STREAK_MAX golpes seguidos; el siguiente lo
-//             absorbe y contraataca en el acto con el culatazo hacia el que le
-//             pega. Ademas da el culatazo a cualquier tortuga pegada a el (lane
-//             +-GRAN_CLOSE_DY), no solo a la perfectamente alineada: antes se
-//             lo trababa pegandole desde una lane de al lado.
+//   (14/11) YA NO HAY ANTI-TRABADO: el arcade no lo tiene (ver BOSSES_ARCADE_DATA.md). Un golpe lo aturde 28
+//             cuadros y no se le puede volver a pegar 8 mas; interrumpe lo que hacia (culatazo o rafaga).
+//             Da el culatazo a cualquier tortuga pegada a el (lane +-GRAN_CLOSE_DY).
 //   MUERTE    parpadea, se quiebra y queda un montoncito que desaparece,
 //             con EXPLOSIONES en cadena sobre el cuerpo (como Krang).
 // ===========================================================================
@@ -67,9 +65,11 @@
 // cabeza: el salto llega a 123 px y la patada pasaba por arriba del torso.
 #define GRAN_BODY_TOP_AIR  124
 
+// (14/11, rama bosses-arcade-exact) Arcade (rock_soldier_site_start, ROM health_bars 0x28): 40 golpes + 2 por
+// jugador en juego, sin escalar por dificultad. CADA golpe resta 1 (rock_soldier_struck): el especial y la patada
+// voladora ya no restan 5 y 2.
 #define GRAN_HP             40
-#define GRAN_SPECIAL_DMG     5
-#define GRAN_JUMPKICK_DMG    2
+#define GRAN_HITS_PER_PLAYER 2
 
 // Movimiento (Q8: 256 = 1 px por frame)
 #define GRAN_WALK_Q        149     // 0,58 px/f
@@ -111,13 +111,15 @@
 #define GRAN_LAND_T         30     // medio segundo despues de caer
 #define GRAN_QUAKE_DMG       1
 
-#define GRAN_HURT_TICKS     12
+// (14/11) Golpeado (arcade): 28 cuadros en la anim de golpe (rock_soldier_recover, timer 0x1C) y despues 8 mas
+// de hit_delay sin poder pegarle (ya caminando o atacando): 36 en total. Antes eran 12.
+#define GRAN_HURT_TICKS     28
+#define GRAN_HIT_DELAY       8
 #define GRAN_FIRE_RECOVER   16     // (11/11) arma abajo tras la rafaga (anim 4 del arcade: 16 f)
 // (18/10) Anti-trabado y cercania (ver arriba).
-#define GRAN_STREAK_MAX      2    // (07/11: 3 -> 2, feedback)
-#define GRAN_STREAK_RESET   50     // frames sin recibir golpes que cortan la racha
+// (14/11) Sin rachas anti-trabado: no existen en el arcade (un golpe siempre lo aturde 28 + 8 cuadros).
 #define GRAN_CLOSE_DY       12
-#define GRAN_CLOSE_CD       60     // despues de un culatazo "de cercania", tanto sin repetirlo
+#define GRAN_CLOSE_CD        0     // (14/11) 60 -> 0: el arcade no tiene espera entre culatazos de cercania
 // (18/10) Entrada: cae desde arriba en arenaLeft + GRAN_DROP_DX (la puerta).
 #define GRAN_DROP_DX       176
 #define GRAN_DROP_Z        200
@@ -150,7 +152,7 @@ typedef struct {
     u8            landed;
     s16           camX;
     s8            dir;
-    s16           hp;
+    s16           hp, hpMax;        // (14/11) hpMax = golpes al aparecer (40 + 2 por jugador)
     u8            anim;
     u16           timer;
     u8            flash;        // golpe: parpadeo corto
