@@ -3232,8 +3232,11 @@ static bool enemyCanKnock(const Enemy* e) {
 
 s16 enemyPlayerDamage(Enemy* e, const Player* p, bool* knock) {
     *knock = FALSE;
-    if (isPlayerKillAttack(p) || isPlayerSpinAttack(p)) return ENEMY_HP;
-    if (!isPlayerJumpKicking(p)) return 1;
+    // (15/11) El giro con patada de Raph (A) es especial pero NO mata de una: pega como una patada
+    // voladora (1/3 de la vida y derribo; la 3ra lo mata). Pedido de un jugador.
+    bool raphSpin = isPlayerRaphSpin(p);
+    if ((!raphSpin && isPlayerKillAttack(p)) || isPlayerSpinAttack(p)) return ENEMY_HP;
+    if (!isPlayerJumpKicking(p) && !raphSpin) return 1;
     if (e->kickHits < 255) e->kickHits++;
     if (e->kickHits >= ENEMY_KICK_HITS) return (e->hp > 0) ? e->hp : ENEMY_HP;   // la 3ra: muere
     *knock = enemyCanKnock(e);

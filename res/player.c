@@ -2068,6 +2068,10 @@ bool isPlayerSpecialAttack(const Player* p) {
     return (p->state == STATE_ATTACKING && p->attackIsSpecial);
 }
 
+bool isPlayerRaphSpin(const Player* p) {
+    return (p->state == STATE_ATTACKING && p->attackIsSpecial && p->specialSpin);
+}
+
 // TRUE si la tortuga está en el aire ejecutando la patada con salto (suave o
 // fuerte). Sirve para dispararle un SFX de impacto sólo cuando el golpe que
 // conecta es la patada aérea, no el combo de tierra ni el especial.

@@ -18,7 +18,7 @@
 //     revolotean adelante de la tortuga con su sombra en la ruta y disparan.
 //     Los rosas tiran balas que bajan en diagonal y dejan una llamita en el
 //     piso; los violetas (la misma hoja con la paleta cambiada) sueltan
-//     bombas que explotan. Solo se les pega SALTANDO. (23/10) Los violetas
+//     bombas que explotan. Solo se les pega SALTANDO (15/11: o con el ESPECIAL). (23/10) Los violetas
 //     cruzan de derecha a izquierda bombardeando y se van por la izquierda.
 //   - Oleadas por tiempo (avance del fondo): (09/11) las de la ROM (ver waves61).
 //   - (09/11) Al final la camioneta recoge a las tortugas (bossUpdate61).
@@ -602,9 +602,12 @@ static void copUpdate(Player** pls, u8 nPl) {
         if (cop[i].cd) cop[i].cd--;
         else for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
-            if (getPlayerJumpZ(p) < COP_HIT_JZ) continue;
+            // (15/11) El ESPECIAL tambien les pega (pedido de un jugador): sin exigir el salto ni la caja
+            // del ataque (el giro / la estirada del arma salen del cuerpo), solo la lane y el alcance en X.
+            bool spec = isPlayerSpecialAttack(p);
+            if (!spec && getPlayerJumpZ(p) < COP_HIT_JZ) continue;
             if (a16((s16)(getPlayerY(p) - cop[i].lane)) > COP_HIT_DY) continue;
-            if (!isPlayerJumpKicking(p) && !playerAttackHitsBox(p, cop[i].x, cop[i].lane, COP_HIT_DX, 0))
+            if (!spec && !isPlayerJumpKicking(p) && !playerAttackHitsBox(p, cop[i].x, cop[i].lane, COP_HIT_DX, 0))
                 continue;
             if (a16((s16)(getPlayerHurtCX(p) - cop[i].x)) > COP_HIT_DX + 20) continue;
             // (23/10) El mismo sonido que los robots del latigo al pegarles.

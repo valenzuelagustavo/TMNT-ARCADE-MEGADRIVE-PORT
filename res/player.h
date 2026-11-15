@@ -887,6 +887,9 @@ s16 getPlayerHurtX(const Player* p);
 // TRUE si el ataque en curso es el ESPECIAL (mata foot soldiers de un
 // golpe). Consultar junto con playerAttackHits para decidir el daño.
 bool isPlayerSpecialAttack(const Player* p);
+// (15/11) TRUE en el giro con patada de Raph (boton A, specialSpin): es un especial, pero contra los
+// foot soldiers NO mata de una: cuenta como una patada voladora (enemyPlayerDamage).
+bool isPlayerRaphSpin(const Player* p);
 // (26/10) Golpe que MATA de un toque a los foot soldiers: el especial (como
 // siempre) y, en SLASH, cualquier ataque o el salto. Los sitios que hacen
 // 'isPlayerSpecialAttack(p) ? ENEMY_HP : 1' contra soldiers usan esta.
