@@ -1712,7 +1712,7 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     e->hopT       = 0;
     e->hopZ       = 0;
     e->paApp = 0; e->paMove = 0; e->paT = 0; e->paSub = 0; e->paSide = 0; e->paCw = 1;
-    e->paVx = e->paVy = 0; e->paAccX = e->paAccY = 0;
+    e->paVx = e->paVy = 0; e->paAccX = e->paAccY = 0; e->paStuck = 0;
     e->attackCooldown = (u8)(random() & 31);
     e->lastMoveDir = 0;
     e->turnTimer   = 0;
@@ -3131,6 +3131,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     }
 
     // --- mover (Q8) dentro de los limites ---
+    const s16 stuckX0 = e->x, stuckY0 = e->y;      // (15/11) para el watchdog de abajo
     e->paAccX = (s16)(e->paAccX + e->paVx);
     e->paAccY = (s16)(e->paAccY + e->paVy);
     s16 mx = (s16)(e->paAccX / 256), my = (s16)(e->paAccY / 256);
@@ -3147,6 +3148,28 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         s16 ny = clampS16((s16)(e->y + my), e->laneTop, e->laneBottom);
         if (ny == e->y && e->paMove == PA_MV_CIRCLE) e->paCw = (s8)-e->paCw;
         e->y = ny;
+    }
+
+    // (15/11) WATCHDOG: reporte de un tester (0.5.5, Dojo): un lancero "atascado en el ciclo de
+    // caminata", inmatable, y la camara no se mueve. La IA pide moverse (paVx/paVy != 0) pero la
+    // posicion no cambia (tope de camara, lane, otro soldier empujando...) y, como el movimiento
+    // elegido dura hasta 255 cuadros y se renueva solo si algo lo cambia, queda caminando en el
+    // lugar. Tras 60 cuadros seguidos asi se renueva el acercamiento: camina hacia la tortuga
+    // (PA_MV_WALK) y, si ni asi avanza, pasa de largo hacia el centro de la camara.
+    if (!crouch && (e->paVx != 0 || e->paVy != 0) && e->x == stuckX0 && e->y == stuckY0) {
+        if (e->paStuck < 255) e->paStuck++;
+        if (e->paStuck == 60 || e->paStuck == 120) {
+            e->paApp = 0; e->paSub = 0; e->paMove = PA_MV_WALK; e->paT = 30;
+            if (e->paStuck == 120) {
+                s16 mid = (s16)(e->cameraOffsetX + ENEMY_SCREEN_W / 2);
+                paAim(e, (s16)(mid - ecx), (s16)((e->laneTop + e->laneBottom) / 2 - e->y), 256);
+                e->paStuck = 61;                       // si sigue trabado, a los 60 cuadros vuelve a probar hacia el centro
+            } else {
+                paAim(e, dxs, dys, 256);
+            }
+        }
+    } else {
+        e->paStuck = 0;
     }
 
     // --- mira a la tortuga y anima ---

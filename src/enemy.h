@@ -1084,6 +1084,7 @@ typedef struct {
     u8          paMove;       // movimiento elegido (PA_MV_*)
     u8          paT;          // frames que le quedan al movimiento (0 = elegir otro)
     u8          paSub;        // fase / pasos del movimiento
+    u8          paStuck;      // (15/11) cuadros seguidos caminando sin avanzar (watchdog de la persecucion)
     s8          paSide;       // costado tomado: -1 izquierdo, +1 derecho, 0 ninguno
     s8          paCw;         // corre alrededor: +1 / -1
     s16         paVx, paVy;   // velocidad Q8

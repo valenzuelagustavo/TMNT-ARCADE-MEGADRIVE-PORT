@@ -6266,3 +6266,8 @@ Base: arcade_reverse_eng/BOSSES_ARCADE_DATA.md (ROM + decompilacion de tmnt-port
 
 ## 15/11 (1) Version 0.5.6
 - GAME_VERSION 0.5.5 -> 0.5.6 (scenes.c). Incluye la rama bosses-arcade-exact (Granitor/Traag/Krang con numeros del arcade).
+
+## 15/11 (2) Watchdog de caminata en el lugar (reporte de un tester, 0.5.5, Dojo)
+- Reporte: "un foot soldier con lanza queda trabado en el ciclo de caminata, no puedo matarlo y la pantalla no se mueve" (Dojo). Mismo sintoma que el de ZeroVolt (0.5.3), que ya se corrigio el 14/11 con enemyChaseMaxX (c56b6aa, incluido en 0.5.5); o sea que o ese arreglo no cubrio todos los casos o hay otra causa. NO reproducido; leyendo el codigo no encontre una unica causa (el Dojo no usa walkTop ni escalones; enemyCanBeHit solo bloquea SPAWNING/HURT/invincible).
+- Cambio (red de seguridad, src/enemy.c purpleArcadeChase + paStuck en enemy.h): si la IA pide moverse (paVx/paVy != 0) pero e->x/e->y no cambian durante 60 cuadros seguidos, se renueva el acercamiento: PA_MV_WALK hacia la tortuga (30 cuadros); a los 120 cuadros, hacia el centro de la camara. Cualquier avance pone el contador en 0.
+- NO compilado completo (solo gcc -fsyntax-only de enemy.c, level_dojo.c, stage_level.c, level2_1.c, level5_1.c). Falta pedirle al tester la version del titulo, si era 1P/2P y en que parte del Dojo (canas / puertas / huecos / tigre).
