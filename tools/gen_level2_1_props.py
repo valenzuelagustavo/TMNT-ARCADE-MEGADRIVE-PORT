@@ -127,8 +127,10 @@ def cut(idx, x0, y0, w, h):
     return out
 
 
-STAGE = np.asarray(Image.open(os.path.join(IMG, "Stage 2-_16_colors_v2.png"))
-                   .convert("RGB")).astype(int)
+# (14/11) El fondo es el PNG nuevo ("fix MD COLOR"). Se compara en espacio de Mega Drive (cada canal >> 5,
+# como lo trunca rescomp): dos colores que la consola ve igual (los grises 4 y 5) cuentan como el mismo.
+STAGE = np.asarray(Image.open(os.path.join(IMG, "Stage 2-_16_colors_v2 fix MD COLOR.png"))
+                   .convert("RGB")).astype(int) >> 5
 
 
 def window(idx, rgb, opaque, positions, cw, ch):
@@ -138,14 +140,15 @@ def window(idx, rgb, opaque, positions, cw, ch):
     h, w = idx.shape
     same = np.ones((h, w), bool)
     for (x, y) in positions:
-        same &= np.all(STAGE[y:y + h, x:x + w] == rgb.astype(int), axis=2)
+        same &= np.all(STAGE[y:y + h, x:x + w] == (rgb.astype(int) >> 5), axis=2)
     keep = opaque & ~same
     out = np.zeros((ch, cw), np.uint8)
     out[:h, :w] = np.where(keep, idx, 0)
     return out
 
 
-WATER = (4, 5, 10, 13)      # indices de lvl21_pal que usa el agua
+# (14/11) paleta nueva: azul oscuro 1, azul 10, lila 12, gris claro 13 y blanco 14 (antes 4, 5, 10, 13)
+WATER = (1, 10, 12, 13, 14)  # indices de lvl21_pal que usa el agua
 
 
 def clean(cell, speck_far=10):
@@ -211,7 +214,7 @@ def main():
     # --- Hidrante -----------------------------------------------------------
     a, rgb, op = load_asset("hydration.png")
     hi = to_lvl21(rgb, op)
-    body = np.isin(hi, [3, 12, 1])      # naranja, magenta, rojo oscuro
+    body = np.isin(hi, [6, 15, 3])      # (14/11) paleta nueva: naranja, naranja claro, rojo oscuro (antes 3, 12, 1)
     # quieto: el borde izquierdo del naranja va a x=5 de la celda
     ys, xs = np.nonzero(body[0:50, 0:52])
     L0, T0 = xs.min(), ys.min()

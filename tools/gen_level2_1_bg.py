@@ -51,7 +51,13 @@ import numpy as np
 
 HERE   = os.path.dirname(os.path.abspath(__file__))
 ROOT   = os.path.dirname(HERE)
-SRCPNG = os.path.join(ROOT, "res", "images", "lvl_2_scene", "Stage 2-_16_colors_v2.png")
+# (14/11) El arte es el PNG nuevo "fix MD COLOR" (paleta nueva; el arcade completo, con lo que antes
+# estaba vacio ya dibujado y el resto pintado con el gris del piso). El PNG v2 viejo se sigue usando para
+# dos cosas: (a) el CORREDOR de camara (sale de donde hay arte en el v2, asi los topes de camara no
+# cambian) y (b) saber que celdas eran vacias: una celda toda del gris de relleno que en el v2 era
+# transparente vuelve a ser transparente (tile 0, sin VRAM), no un tile de piso mas.
+SRCPNG = os.path.join(ROOT, "res", "images", "lvl_2_scene", "Stage 2-_16_colors_v2 fix MD COLOR.png")
+OLDPNG = os.path.join(ROOT, "res", "images", "lvl_2_scene", "Stage 2-_16_colors_v2.png")
 OUTDIR = os.path.join(ROOT, "res", "images", "lvl_2_scene", "genesis")
 SRCDIR = os.path.join(ROOT, "src")
 
@@ -287,16 +293,46 @@ def main():
     if img.mode != "P":
         sys.exit("El PNG tiene que ser indexado de 16 colores")
     pix = np.array(img).copy()
+    # (14/11) Colores que la Mega Drive ve IGUAL (rescomp trunca cada canal a 3 bits: v >> 5): el PNG nuevo
+    # tiene dos grises (indices 4 y 5) que en la consola son el mismo. Se unifican en el indice mas chico
+    # para que los tiles que solo se diferenciaban por eso cuenten como uno (sin esto, +119 tiles unicos y
+    # el ring de 768 no alcanza; con esto quedan +16).
+    _pal = img.getpalette()[:48]
+    _md = {}
+    for _i in range(16):
+        _k = tuple(_pal[_i * 3 + _c] >> 5 for _c in range(3))
+        if _i > 0 and _k in _md:
+            print("indice %d = indice %d en la Mega Drive: se unifican" % (_i, _md[_k]))
+            pix[pix == _i] = _md[_k]
+        else:
+            _md.setdefault(_k, _i)
+    old = np.array(Image.open(OLDPNG)).copy()
+    if old.shape != pix.shape:
+        sys.exit("el PNG nuevo y el v2 tienen que medir lo mismo (%s vs %s)" % (pix.shape, old.shape))
     # (16/09) El PNG v2 mide 2560x722: el arte sigue estando
     # en las filas 0..639 y las 82 de abajo son transparentes (sobra del
     # export). Como 722 no es multiplo de 8, se recorta a filas completas de
     # tiles y se descartan las filas vacias del final.
-    rows_used = int(np.nonzero((pix != 0).any(axis=1))[0].max()) + 1
-    pix = pix[: ((rows_used + 7) // 8) * 8]
+    rows_used = int(np.nonzero((old != 0).any(axis=1))[0].max()) + 1
+    nrows = ((rows_used + 7) // 8) * 8
+    pix = pix[:nrows]
+    old = old[:nrows]
+    # (14/11) El PNG nuevo trae dibujado TODO el nivel (lo que el v2 dejaba vacio, ahora con arte o con el
+    # gris del piso). Las celdas que caen en una zona realmente VACIA del v2 (ni contornos ni juntas: lo
+    # que close_holes no cubre) vuelven a ser transparentes: el arte de esas zonas pide mucha mas VRAM
+    # (el pico del ring pasaba de 768 a 861 tiles) y la camara casi no la muestra.
+    hh, ww = pix.shape
+    empty = ~close_holes(old)
+    ce = empty.reshape(hh // 8, 8, ww // 8, 8).all(axis=(1, 3))
+    print("zona vacia del v2 -> transparente: %d celdas" % int(ce.sum()))
+    cp = pix.reshape(hh // 8, 8, ww // 8, 8)
+    cp[ce[:, None, :, None].repeat(8, 1).repeat(8, 3)] = 0
+    pix = cp.reshape(hh, ww)
     pix = fill_street_gap(pix)
+    old = fill_street_gap(old)
     # El corredor de camara se calcula con el arte tal cual, ANTES del relleno
     # de PAD_*: asi las tablas de camara no cambian.
-    lo_tab, hi_tab = build_corridor(close_holes(pix))
+    lo_tab, hi_tab = build_corridor(close_holes(old))     # (14/11) del arte v2: los topes no cambian
     pix = pad_street_bottom(pix)
     H, W = pix.shape
     COLS, ROWS = W // 8, H // 8
@@ -486,8 +522,11 @@ def main():
     # Limpiar PNG de corridas anteriores: si una corrida previa genero mas
     # secciones, los sobrantes quedarian sueltos y confundirian (el .res los
     # ignora, pero se suben al repo por error).
+    # (14/11) Solo los que NO se van a reescribir (los otros se pisan al guardar): asi no hace falta
+    # poder borrar archivos (en algunos entornos solo se puede escribir).
+    keep = set("lvl21_sec%02d.png" % i for i in range(n_sec))
     for old in os.listdir(OUTDIR):
-        if old.startswith("lvl21_sec") and old.endswith(".png"):
+        if old.startswith("lvl21_sec") and old.endswith(".png") and old not in keep:
             os.remove(os.path.join(OUTDIR, old))
     for s, (tl, _) in enumerate(sections):
         n = len(tl)
