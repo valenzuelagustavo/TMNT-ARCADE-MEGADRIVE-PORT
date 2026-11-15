@@ -6263,3 +6263,6 @@ Base: arcade_reverse_eng/BOSSES_ARCADE_DATA.md (ROM + decompilacion de tmnt-port
 - Granitor: indice de la chance de culatazo corregido (+1 cuando MIRA a la tortuga, como la ROM; estaba invertido) y sin espera de 60 cuadros entre culatazos de cercania (GRAN_CLOSE_CD 0).
 - Krang: golpeable tambien en patada, pose/burla, apuntando rayos (hasta que dispara y desde 9 cuadros despues) y armando el puño; intocable mientras el puño vuela. Antes solo quieto o caminando.
 - Pendiente (no tocado): velocidades de caminata, salto de Granitor y puño de Krang respecto del arcade (dependen de la escala del MD).
+
+## 15/11 (1) Version 0.5.6
+- GAME_VERSION 0.5.5 -> 0.5.6 (scenes.c). Incluye la rama bosses-arcade-exact (Granitor/Traag/Krang con numeros del arcade).
