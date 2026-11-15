@@ -70,33 +70,13 @@ def main():
     pp = pim.getpalette()
     dst_rgb = [tuple(pp[i * 3:i * 3 + 3]) for i in range(16)]
 
-    # (14/11) El parquimetro es arte de la paleta VIEJA del fondo (v2). Con la paleta nueva ("fix MD COLOR")
-    # se pasa cada color viejo al indice nuevo que ocupa en el fondo: se saca de comparar los dos PNG del
-    # fondo pixel a pixel (el indice nuevo mas frecuente de cada indice viejo).
-    old_bg = Image.open(os.path.join(ROOT, "res", "images", "lvl_2_scene", "Stage 2-_16_colors_v2.png"))
-    new_bg = Image.open(os.path.join(ROOT, "res", "images", "lvl_2_scene", "Stage 2-_16_colors_v2 fix MD COLOR.png"))
-    oa, na = np.asarray(old_bg), np.asarray(new_bg)
-    opal = old_bg.getpalette()
-    old_rgb = [tuple(opal[i * 3:i * 3 + 3]) for i in range(16)]
-    o2n = {}
-    for oi in range(1, 16):
-        sel = na[oa == oi]
-        if len(sel):
-            o2n[oi] = int(np.bincount(sel, minlength=16).argmax())
-    npal = new_bg.getpalette()
-    new_rgb = [tuple(npal[i * 3:i * 3 + 3]) for i in range(16)]
-
     lut = np.zeros(256, np.uint8)
     for i in sorted(set(a.flatten().tolist())):
         if i == tr:
             lut[i] = 0
             continue
         c = src_rgb[i]
-        cand = [o2n[k] for k in range(1, 16) if k in o2n and old_rgb[k] == c]
-        if cand:
-            print("  color %s -> indice %d (%s)" % (c, cand[-1], new_rgb[cand[-1]]))
-        if not cand:
-            cand = [k for k in range(1, 16) if dst_rgb[k] == c]
+        cand = [k for k in range(1, 16) if dst_rgb[k] == c]
         if not cand:
             # Por las dudas: cercania (no deberia pasar, son colores del fondo)
             d = [sum((x - y) ** 2 for x, y in zip(c, dst_rgb[k])) for k in range(1, 16)]
