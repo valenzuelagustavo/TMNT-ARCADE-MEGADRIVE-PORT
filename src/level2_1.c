@@ -1667,11 +1667,13 @@ SceneId showScene21() {
     // (0 = en el piso o ya arriba; >0 = subiendo; <0 = bajando).
     static bool eOnPlat[MAX_ENEMIES];
     static s8   eClimb[MAX_ENEMIES];
+    static u8   eStuck[MAX_ENEMIES];     // (14/11) frames seguidos pegado a una pared (ver ANTI-TRABA)
     for (u16 i = 0; i < MAX_ENEMIES; i++) {
         enemies[i].state  = ENEMY_STATE_INACTIVE;
         enemies[i].sprite = NULL;
         eOnPlat[i] = FALSE;
         eClimb[i]  = 0;
+        eStuck[i]  = 0;
     }
     u16 maxAlive = dosJugadores ? LVL21_MAX_ALIVE_2P : LVL21_MAX_ALIVE_1P;
     spawnCd = 0; spawnDmaWait = 0;                    // (11/11)
@@ -2042,7 +2044,7 @@ SceneId showScene21() {
         separateEnemies(enemies, MAX_ENEMIES);
         for (u16 i = 0; i < MAX_ENEMIES; i++) {
             Enemy* e = &enemies[i];
-            if (e->state == ENEMY_STATE_INACTIVE) continue;
+            if (e->state == ENEMY_STATE_INACTIVE) { eStuck[i] = 0; continue; }
             s16 prevEX = e->x, prevEY = e->y;
             setEnemyCamera(e, cameraX);
             updateEnemyN(e, pls, nPl);
@@ -2067,6 +2069,19 @@ SceneId showScene21() {
                     eClimb[i] = 1;                    // arranca a subir
                 } else if (eOnPlat[i] && (!tgtArriba || !inPlatX(ecx))) {
                     eClimb[i] = -1;                   // se baja
+                } else if (!eOnPlat[i] && e->jumpZ == 0 && e->thrown == 0 &&
+                           (e->state == ENEMY_STATE_CHASE || e->state == ENEMY_STATE_PATROL ||
+                            e->state == ENEMY_STATE_TURN) &&
+                           walkTopAt(ecx) <= walkBotAt(ecx) && e->y < walkTopAt(ecx) &&
+                           !(inPlatX(ecx) && inPlatY(e->y))) {
+                    // (14/11) ANTI-TRABA, parte 1: parado ADENTRO de la pared (ni calle ni cornisa).
+                    // Pasa cuando algo le cambia la Y sin pasar por clampToWalk (separateEnemies, un
+                    // golpe, un spawn en una lane que en esa columna es pared): clampToWalk revierte
+                    // todo paso que no cae en terreno valido y, si la posicion de partida ya era
+                    // invalida, se queda para siempre caminando en el lugar. Se lo saca con la misma
+                    // trepada/bajada de siempre: arriba si su tortuga esta en la cornisa y el esta
+                    // debajo de ella, y si no, a la calle.
+                    eClimb[i] = (tgtArriba && inPlatX(ecx)) ? 1 : -1;
                 }
             }
 
@@ -2088,9 +2103,35 @@ SceneId showScene21() {
             } else {
                 // Recorte normal contra la tabla. Estando en la cornisa se le
                 // permite la franja de la plataforma; en el piso, la calle.
+                s16 wantX = e->x, wantY = e->y;           // lo que pidio la IA (antes del recorte)
                 clampToWalk(&e->x, &e->y, prevEX, prevEY,
                             (s16)(ecx - e->x), FALSE);
                 if (eOnPlat[i] && !inPlatY(e->y)) eOnPlat[i] = FALSE;
+                // (14/11) ANTI-TRABA, parte 2: quiere avanzar en X y el recorte lo frena en los DOS
+                // ejes (un escalon de la fachada mas bajo que su lane, o un borde de la calle que
+                // sube): como la IA no sabe de paredes, se queda caminando en el lugar mientras su
+                // tortuga no se mueva ("se destraba si el player baja y se acerca"). Tras 10 cuadros
+                // asi, se desliza de a 3 px hacia la lane mas cercana (hasta 40 px) donde ese paso SI
+                // es valido; una vez que avanza, el contador vuelve a 0.
+                bool walk = (e->state == ENEMY_STATE_CHASE || e->state == ENEMY_STATE_PATROL) &&
+                            e->jumpZ == 0 && e->thrown == 0;
+                if (walk && wantX != prevEX && e->x == prevEX && e->y == prevEY) {
+                    if (eStuck[i] < 255) eStuck[i]++;
+                    if (eStuck[i] >= 10) {
+                        s16 fdx = (s16)(ecx - wantX);
+                        for (s16 k = 2; k <= 40; k += 2) {
+                            if (canStep((s16)(wantX + fdx), (s16)(prevEY + k), FALSE, TRUE)) {
+                                e->y = (s16)(prevEY + ((k > 3) ? 3 : k)); break;
+                            }
+                            if (canStep((s16)(wantX + fdx), (s16)(prevEY - k), FALSE, TRUE)) {
+                                e->y = (s16)(prevEY - ((k > 3) ? 3 : k)); break;
+                            }
+                        }
+                    }
+                } else {
+                    eStuck[i] = 0;
+                }
+                (void)wantY;
             }
 
             // La Y de pantalla va corregida por el scroll vertical
