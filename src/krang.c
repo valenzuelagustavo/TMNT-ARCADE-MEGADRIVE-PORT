@@ -440,7 +440,7 @@ void krangInit(Krang* k) {
     memset(k, 0, sizeof(Krang));
     k->state = KRANG_INACTIVE;
     k->dir = -1;
-    k->hp = diffBossHp(KRANG_HP); diffBossTrack(&k->hp);
+    k->hp = k->hpMax = diffBossHitsArcade(KRANG_HP, KRANG_HITS_PER_PLAYER);
     shotsInit();
 }
 
@@ -468,7 +468,7 @@ void krangSpawn(Krang* k, s16 x, s16 arenaL, s16 arenaR, s16 laneT, s16 laneB) {
     k->z = KRANG_DROP_Z;
     k->vz = 0;
     k->dir = -1;
-    k->hp = diffBossHp(KRANG_HP); diffBossTrack(&k->hp);
+    k->hp = k->hpMax = diffBossHitsArcade(KRANG_HP, KRANG_HITS_PER_PLAYER);
     k->armReady = 1;
     k->flash = k->invuln = 0;
     enter(k, KRANG_DROP);
@@ -484,8 +484,26 @@ bool krangIsDying(const Krang* k) {
 }
 bool krangIsGone(const Krang* k) { return k->state == KRANG_GONE; }
 
+static bool fistFlying(void) {
+    for (u16 i = 0; i < MAX_KRANG_FISTS; i++) if (fists[i].active) return TRUE;
+    return FALSE;
+}
+
+// (14/11) Arcade: el bit "golpeable" solo se baja al recibir un golpe, al disparar los rayos (hasta que sale el
+// ultimo, ~9 cuadros) y mientras vuela el puño. Antes solo se lo golpeaba quieto o caminando; ahora tambien en
+// la patada, la burla/pose, apuntando los rayos y armando el puño.
 static bool canBeHit(const Krang* k) {
-    return k->sprite && !k->invuln && (k->state == KRANG_IDLE || k->state == KRANG_WALK);
+    if (!k->sprite || k->invuln || fistFlying()) return FALSE;
+    switch (k->state) {
+    case KRANG_IDLE: case KRANG_WALK: case KRANG_KICK: case KRANG_TAUNT:
+        return TRUE;
+    case KRANG_LASER:      // intocable desde que dispara hasta que sale el ultimo rayo (delays 8,6,4,2,0)
+        return k->timer < KRANG_BOLT_AT || k->timer >= KRANG_BOLT_AT + 9;
+    case KRANG_ARM:        // armando el brazo, hasta que sale el puño
+        return k->timer < KRANG_FIST_AT;
+    default:
+        return FALSE;
+    }
 }
 
 // (21/10) Una patada voladora pega UNA vez por salto: el golpeado dura 30
@@ -515,7 +533,7 @@ static void laserCounter(Krang* k, Player** pls, u8 nPl) {
     }
 }
 
-static void toWalk(Krang* k);   // (07/11) la usa el anti-trabado, mas abajo
+static void toWalk(Krang* k);   // (14/11) sin uso fuera de toWalk (queda por si se vuelve a necesitar)
 
 bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
     kickTrack(pls, nPl);
@@ -529,12 +547,11 @@ bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
         if (!playerAttackHitsBoss(pls[i], x, y, KRANG_BODY_HALF_W, KRANG_BODY_H,
                                   KRANG_HIT_DY, KRANG_HIT_DY)) continue;
         if (jk && i < MAX_PLAYERS) kickLanded[i] = TRUE;
-        s16 dmg = isPlayerSpecialAttack(pls[i]) ? KRANG_SPECIAL_DMG
-                : (isPlayerJumpKicking(pls[i]) ? KRANG_JUMPKICK_DMG : 1);
+        s16 dmg = 1;      // (14/11) arcade: cada golpe resta 1, sea cual sea
         XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
         k->hp -= dmg;
         k->flash = 8;
-        k->invuln = 12;
+        k->invuln = KRANG_HURT_TICKS + KRANG_HIT_DELAY;    // (14/11) 32 de golpe + 12 de hit_delay
         if (k->hp <= 0) {
             k->hp = 0;
             enter(k, KRANG_DEATH);
@@ -544,16 +561,7 @@ bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
             if (killer) *killer = (s8)i;
             return TRUE;
         }
-        // (07/11) Anti-trabado: pasada la racha, absorbe el golpe y contraataca
-        // (patada) o retrocede, al azar.
-        k->streakT = KRANG_STREAK_RESET;
-        if (++k->streak > KRANG_STREAK_MAX) {
-            k->streak = 0;
-            k->dir = (getPlayerHurtCX(pls[i]) >= x) ? 1 : -1;
-            if (random() & 1) enter(k, KRANG_KICK);
-            else { toWalk(k); k->backT = KRANG_BACK_T; }
-            return FALSE;
-        }
+        // (14/11) Sin anti-trabado: un golpe siempre lo aturde y corta lo que hacia.
         enter(k, KRANG_HURT);
         XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
         return FALSE;
@@ -665,7 +673,6 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     k->timer++;
     if (k->flash)  k->flash--;
     if (k->invuln) k->invuln--;
-    if (k->streakT && --k->streakT == 0) k->streak = 0;   // (07/11) anti-trabado
 
     switch (k->state) {
 
@@ -696,13 +703,6 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     case KRANG_WALK: {
         setFrame(k, KRANG_ANIM_WALK, (u8)((k->timer / KRANG_WALK_FRAME) % 7));
         faceTarget(k, x, px);
-        if (k->backT) {
-            // (07/11) Retrocede mirando a la tortuga (anti-trabado).
-            k->backT--;
-            s16 bx = kStep(&k->accX, KRANG_BACK_Q);
-            k->xq -= (s16)(k->dir * bx * 4);
-            break;
-        }
         s16 sx = kStep(&k->accX, KRANG_WALK_Q);
         s16 sy = kStep(&k->accY, KRANG_WALK_Q);
         if (dX > KRANG_MIN_DIST)       k->xq += sx * 4;
@@ -799,7 +799,7 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     }
 
     // Parpadeo de vida baja (PAL2 es solo suya mientras pelea).
-    if (k->state != KRANG_DEATH && bossFlashStep(&k->flashLow, k->hp, diffBossHp(KRANG_HP)))
+    if (k->state != KRANG_DEATH && bossFlashStep(&k->flashLow, k->hp, k->hpMax))
         PAL_setPalette(PAL2, k->flashLow.on ? krangPalBurn : krangPal, DMA_QUEUE);
 
     x = kclamp((s16)(k->xq >> 2), k->arenaL, k->arenaR);

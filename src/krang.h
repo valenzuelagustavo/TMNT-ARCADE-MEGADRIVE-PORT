@@ -55,18 +55,16 @@
 #define KRANG_BODY_HALF_W  26
 #define KRANG_BODY_H      110
 
-#define KRANG_HP           40
-#define KRANG_SPECIAL_DMG   5
-#define KRANG_JUMPKICK_DMG  2
-#define KRANG_HURT_TICKS   30
-// (07/11) ANTI-TRABADO (feedback de la comunidad): aguanta KRANG_STREAK_MAX
-// golpes seguidos (sin pasar KRANG_STREAK_RESET frames entre uno y otro); el
-// siguiente lo absorbe (le saca vida pero no lo frena) y, al azar, contraataca
-// con la patada hacia el que le pego o retrocede KRANG_BACK_T frames.
-#define KRANG_STREAK_MAX    2
-#define KRANG_STREAK_RESET 90
-#define KRANG_BACK_T       30
-#define KRANG_BACK_Q      512     // 2 px/f retrocediendo
+// (14/11, rama bosses-arcade-exact) Arcade (krang_appear_setup, ROM health_bars 0x34): 52 golpes + 2 por jugador en
+// juego, sin escalar por dificultad. CADA golpe resta 1 (krang_struck): el especial y la patada voladora ya no
+// restan 5 y 2.
+#define KRANG_HP           52
+#define KRANG_HITS_PER_PLAYER 2
+// (14/11) Golpeado (arcade): anim de golpe de 32 cuadros (krang_recoil espera a que termine) y despues 12 mas
+// de hit_delay sin poder pegarle: 44 en total. Antes eran 30.
+#define KRANG_HURT_TICKS   32
+#define KRANG_HIT_DELAY    12
+// (14/11) Sin anti-trabado (rachas, contraataque, retroceso): no existe en el arcade.
 
 // Movimiento (Q8: 256 = 1 px por frame)
 #define KRANG_WALK_Q      213     // 0,83 px/f
@@ -167,14 +165,12 @@ typedef struct {
     s16        vz;
     s16        camX, camY;
     s8         dir;
-    s16        hp;
+    s16        hp, hpMax;    // (14/11) hpMax = golpes al aparecer (52 + 2 por jugador)
     u16        timer;
     u8         flash, invuln;
     u8         accX, accY;
     u8         armReady;
     u8         hitMask;      // jugadores ya alcanzados por la patada
-    u8         streak, streakT;  // (07/11) anti-trabado
-    u8         backT;        // (07/11) retrocediendo
     BossFlash  flashLow;
     s16        arenaL, arenaR, laneT, laneB;
 } Krang;
