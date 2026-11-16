@@ -6345,3 +6345,6 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - Gustavo bajo un poco mas el detalle de Stage 2-_16_colors_v2 fix MD COLOR.png (710 px distintos, misma paleta, 19 px mas transparentes).
 - Regenerado con MERGE_TOL = 2: pico 801/832, 278 de 12126 celdas con arte cambian (2,3 %). Con MERGE_TOL = 0: ring OK, pico 823/832, 0 celdas cambian = el arte tal cual, sin fusion. Queda MERGE_TOL = 0 (el generador simula el anillo, asi que 9 tiles libres alcanzan; si se agrega arte y no entra, volver a 1 o 2).
 - RING_TILES sigue en 832 (sprites 572 con 2 jugadores). rescomp OK de level2_1.res; gcc -fsyntax-only de level2_1.c limpio. NO compilado completo ni probado en emulador.
+
+## 16/11 (3) 2-1: otro retoque del PNG
+- Stage 2-_16_colors_v2 fix MD COLOR.png: 1541 px distintos respecto del commit anterior, misma paleta y misma transparencia. Regenerado con MERGE_TOL = 0 (arte exacto): ring OK, pico 813/832 (antes 823). rescomp OK de level2_1.res; gcc -fsyntax-only de level2_1.c limpio. NO compilado completo ni probado en emulador.
