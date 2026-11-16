@@ -78,7 +78,11 @@ RAIL_SRC, RAIL_P0, RAIL_P = 'grade arbusto.png', 11, 12
 RAIL_BAR = [3, 5, 4, 4, 4, 2]   # el barrote, fila 60
 RIVER_SRC, RIVER_P = 'rio escuro.png', 128
 FENCE_SRC = 'grade frente.png'
-FLOOR_SRC, FLOOR_Y0 = 'chão.png', 124
+# (16/11) PISO NUEVO del artista: "NOVO CHÃO NEVE.png" (2048x105, solo nieve, sin los parches marrones,
+# borde de arriba irregular). Es la franja de abajo: se alinea contra el borde inferior (y 119..223).
+# El piso anterior (chão.png, y 124..223) queda en la carpeta por si se quiere volver.
+FLOOR_SRC = 'NOVO CHÃO NEVE.png'
+FLOOR_Y0 = H - 105
 ITEMS_SRC = 'itens separados.png'
 
 # Bandas de BG_B: (filas de tile, numerador, denominador de la velocidad)
@@ -165,6 +169,16 @@ def load(name):
     im = Image.open(os.path.join(D, name))
     assert im.mode == 'P' and im.size[1] == H, name
     return np.array(im), im.getpalette()[:48]
+
+
+def load_floor(name):
+    """El piso: una franja de cualquier alto, pegada al borde de abajo de un lienzo de H filas."""
+    im = Image.open(os.path.join(D, name))
+    assert im.mode == 'P' and im.size[1] <= H, name
+    a = np.array(im)
+    out = np.zeros((H, a.shape[1]), a.dtype)
+    out[H - a.shape[0]:] = a
+    return out, im.getpalette()[:48]
 
 
 def load_any(name):
@@ -361,7 +375,7 @@ def main():
     rail, _ = load(RAIL_SRC)
     river, _ = load(RIVER_SRC)
     fence, _ = load(FENCE_SRC)
-    floor, _ = load(FLOOR_SRC)
+    floor, _ = load_floor(FLOOR_SRC)
     items, _ = load(ITEMS_SRC)
     pal = list(pal)
     pal[0:3] = [0, 0, 0]

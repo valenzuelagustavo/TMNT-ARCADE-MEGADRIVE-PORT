@@ -6348,3 +6348,11 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 
 ## 16/11 (3) 2-1: otro retoque del PNG
 - Stage 2-_16_colors_v2 fix MD COLOR.png: 1541 px distintos respecto del commit anterior, misma paleta y misma transparencia. Regenerado con MERGE_TOL = 0 (arte exacto): ring OK, pico 813/832 (antes 823). rescomp OK de level2_1.res; gcc -fsyntax-only de level2_1.c limpio. NO compilado completo ni probado en emulador.
+
+## 16/11 (4) Central Park (nieve): piso nuevo "NOVO CHÃO NEVE.png"
+- Gustavo agrego res/images/lvl_central_park/NOVO CHÃO NEVE.png (2048x105, misma paleta, solo colores de nieve 0/1/5/15: sin los parches marrones del piso anterior, borde de arriba irregular).
+- tools/gen_level_snow.py: FLOOR_SRC = 'NOVO CHÃO NEVE.png' y FLOOR_Y0 = H - 105 = 119 (se pega contra el borde de abajo; antes chão.png arrancaba en y 124). Funcion nueva load_floor (acepta cualquier alto). chão.png queda en la carpeta, sin usar.
+- Regenerados: bg_snow_md.png, bg_snow_tiles.bin, bg_snow_map.bin, bg_snow_preview.png y src/level_snow_bg.h. El frente pasa de 1355 a 1250 tiles unicos y el peor caso en pantalla de 488 a 376: bgSlots del nivel 496 -> 384, o sea 112 tiles mas para sprites (con 2 jugadores ~611 -> ~723). El tope de soldiers de la nieve sigue en 3 (decision del 25/10); hay lugar para subirlo.
+- Ojo: el generador, con ARCHIVOS IGUALES, escribe en la tabla lvlSnowWalkTop 4 paredes angostas de 8 px (x 1104, 1168, 2440, 2512 = postes de los carteles de Pizza Hut) que el level_snow_bg.h commiteado (2ec5a84) no tiene. No es del piso nuevo (pasa tambien con el script anterior). Se dejo la tabla del header tal cual estaba, para no cambiar por donde se camina sin que nadie lo pida; el generador la volvera a poner si se regenera. Decidir si esos postes deben ser pared.
+- rescomp OK de level_snow.res; gcc -fsyntax-only de level_snow.c limpio. NO compilado completo ni probado en emulador.
+- Mirar: el piso en el juego (borde irregular de arriba contra el rio y el alambrado), los circulos de hielo y la nieve que cae sobre el piso blanco (se pueden ver menos), y que las sombras / sprites sigan legibles sobre fondo tan claro.
