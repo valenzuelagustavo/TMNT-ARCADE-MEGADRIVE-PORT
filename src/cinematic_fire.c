@@ -559,10 +559,12 @@ static bool roofLayersWipe(RoofLayer **ls, u16 nl) {
         prevW = w; prevH = h;
         if (roofTick()) return FALSE;
     }
-    for (u16 l = 0; l < nl; l++) {
-        roofLayerRect(ls[l], 0, 0, cols, rows);
-        roofLayerCells(ls[l], cols, rows);
-    }
+    // (16/11) Antes aca se REDIBUJABA todo el fondo (roofLayerRect de cols x rows) y se volvian a apuntar las
+    // celdas animadas. El ultimo paso del bucle (t = T_WIPE: w = cols, h = rows) ya dejo cubierta toda la
+    // pantalla, asi que no hacia falta, y hacia dano: el tilemap de la ROM trae esas celdas EN BLANCO, y
+    // entre el DMA del redibujo y las ~370 escrituras por CPU que las vuelven a apuntar pasaba un cuadro
+    // con el humo y el fuego borrados (reporte de un tester en hardware y BlastEm: el segundo cuadro
+    // parpadea en negro al empezar la escena de la azotea).
     return TRUE;
 }
 
