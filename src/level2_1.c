@@ -14,8 +14,8 @@
 //
 // 1. EL FONDO SE STREAMEA POR TILES, NO POR COLUMNAS.
 //    El 1-1 carga su tileset entero (~495 tiles) una sola vez. Aca el nivel
-//    completo son ~1983 tiles unicos y no entran: con SPR_initEx(496) quedan
-//    LVL21_RING_TILES (880) para el fondo. tools/gen_level2_1_bg.py parte el
+//    completo son ~1983 tiles unicos y no entran: LVL21_RING_TILES (832, ver
+//    el SPR_initEx mas abajo) quedan para el fondo. tools/gen_level2_1_bg.py parte el
 //    recorrido en LVL21_SECTIONS secciones y este modulo las va cargando en un
 //    buffer CIRCULAR a medida que la camara avanza, pisando las que ya
 //    quedaron atras. El generador SIMULA este mismo algoritmo y falla si
@@ -297,8 +297,11 @@ extern u8 cantidadJugadores;
 // la cuenta del SPR_initEx mas abajo). Un spawn guionado que llegue con el
 // tope lleno NO se pierde: queda PENDIENTE y entra en cuanto se libera un
 // lugar, asi no se saltea un tramo del guion por una casualidad de timing.
-#define LVL21_MAX_ALIVE_1P     3
-#define LVL21_MAX_ALIVE_2P     2
+// (15/11) 3/2 -> 4/3: medidos con rescomp, una tortuga son 64 tiles y un soldier
+// 53-62 (los 169 y 80 de antes eran de las hojas viejas). Pico estimado con 2
+// jugadores y 3 soldiers: ~490 de 572.
+#define LVL21_MAX_ALIVE_1P     4
+#define LVL21_MAX_ALIVE_2P     3
 
 // (11/11) ESPACIAR LAS ENTRADAS (ver STAGE_SPAWN_GAP en stage_level.c): un soldier por vez y con
 // la cola de DMA del cuadro baja; si nunca baja, pasados SPAWN_FORCE cuadros entra igual.
@@ -1582,12 +1585,15 @@ SceneId showScene21() {
     // numero fijo (616) se quedo viejo y el ring del fondo y el motor de
     // sprites se pisaban 12 tiles.
     //
-    //   2 jugadores: 1440 - 16 - 20 - 768 = 636
-    //   4 jugadores: 1440 - 16 - 40 - 768 = 616
+    //   2 jugadores: 1440 - 16 - 20 - 832 = 572
+    //   4 jugadores: 1440 - 16 - 40 - 832 = 552
     //
-    // Con 636 entran 2 tortugas (169 tiles cada una) + los 2 marcos del HUD
-    // (36 cada uno) = 410, los 2 retratos que aparecen al continuar (16 cada
-    // uno) y 2 foot soldiers morados (80 cada uno). En 1 jugador sobra para 4.
+    // (15/11) Medido con rescomp (maxNumTile): tortuga 64, soldier 53-62, los 2
+    // retratos del continue 16 cada uno, el televisor 42 + globo 32, ventanas 50,
+    // hidrante 22, skategirl 42, parquimetros 21. Con 572 entran 2 tortugas
+    // (128) + retratos (32) + 3 soldiers (168) + los props de una pantalla (~160).
+    // Antes estaba en 768 de ring / 636 de sprites con las cuentas viejas (169
+    // por tortuga, 80 por morado).
     const u16 hudTiles = (u16)(((numJugadores() > 2) ? MAX_PLAYERS : 2)
                                * HUD_VRAM_PER_PLAYER);
     SPR_initEx((u16)(TILE_FONT_INDEX - (TILE_USER_INDEX + hudTiles
@@ -2159,7 +2165,8 @@ SceneId showScene21() {
                 break;
             }
             if (dmg > 0) {
-                damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
+                damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
+
                 if (knock && enemies[i].state == ENEMY_STATE_HURT) enemyKnockdown(&enemies[i], att);   // (13/11)
                 if (att && enemies[i].state == ENEMY_STATE_DEAD) {
                     // (08/11) sin sfxBoom: la explosion suena al caer (enemyDeathPush)

@@ -1126,6 +1126,7 @@ static const StageLevel levelSnow = {
     .nextScene    = SCENE_CUT_CITY,
     .maxAlive1P   = LVLSNOW_MAX_ALIVE_1P,
     .maxAlive2P   = LVLSNOW_MAX_ALIVE_2P,
+    .maxAlive4P   = LVLSNOW_MAX_ALIVE_2P,   // (15/11) sigue en 3 con 3-4 jugadores
     .specialSpawn = lvlSnowSpecial,     // (22/10) el tractor
     .specialAlive = lvlSnowSpecialAlive,
     .waveBusy     = lvlSnowWaveBusy,    // (27/10) la oleada siguiente espera a Frosty

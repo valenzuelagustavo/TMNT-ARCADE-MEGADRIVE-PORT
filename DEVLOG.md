@@ -6324,3 +6324,12 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - Generador con MERGE_TOL 4: ring OK, pico 762/768; 950 de 12126 celdas con arte cambian (7,8%). Se pidio verlo andando aunque la cuenta de VRAM sea justa.
 - Regenerados: lvl21_pal, lvl21_sec00-12, level2_1_map.c y los sprites l21_* / parking_meter_* (reindexan por color exacto). rescomp OK de level2_1.res y props_2_1.res; gcc -fsyntax-only de level2_1.c limpio. NO compilado completo ni probado en emulador.
 - Mirar: que el gris se note contra el 5 en vereda/cordon/pared diagonal, bandas negras o tiles rotos al bajar la esquina, y la VRAM de sprites con 2-4 jugadores (ring en 768, pico 762).
+
+## 15/11 (11) Topes de soldiers vivos por nivel (VRAM medida) + anillo del 2-1 a 832
+- Pregunta: por que el 1-1 deja 4 soldiers a la vez y los demas solo 2 con 2 jugadores. El 1-1 usa MAX_ACTIVE_ENEMIES = 4 (enemy.h, fijo); el resto usa stage_level.c con STAGE_MAX_ALIVE_1P/2P = 3/2, un valor por defecto "como el 2-1" que casi ningun nivel cambiaba (solo la nieve).
+- Medido con rescomp (maxNumTile): tortuga 64 tiles (Leo/Mike/Raph/Don; Slash 75), foot soldiers 53-62, spear_fx 32, TV 42 + globo 32. Los 169 / 80 de los comentarios eran de las hojas viejas.
+- Presupuesto de sprites con 2 jugadores (1440 - 16 - HUD 20 - fondo): 1-1 749, 2-1 572 (ahora), 3-1 382, 4-1 729, 5-1 563, 6-1 815, 7-1 820, dojo 674, nieve 611. Descontando 2 tortugas (128) + retratos del continue (32) + 100 de reserva (suposicion) sobra para: 3-1 2, 5-1 4, nieve 6, 4-1 / 6-1 / 7-1 / dojo 7-10.
+- Topes nuevos (1P/2P): 4-1 5/4, 5-1 4/3, 6-1 5/4, 7-1 5/4, dojo 5/4, 2-1 4/3. 3-1 queda 3/2 (es el justo). Nieve queda 3/3 (la bajaron de 5 a 3 a proposito el 25/10). Con 3-4 jugadores NO cambia nada: campo nuevo maxAlive4P (0 = 2; nieve = 3) usado por aliveCap cuando stageLite.
+- 2-1 (fondo-2-1-detalle): RING_TILES 768 -> 832 (sprites 636 -> 572; con 4 jugadores 552) y MERGE_TOL 4 -> 2. Generador: ring OK, pico 803/832, 552 de 12126 celdas con arte cambian (4,6 % en vez de 7,8 %). Comentarios del SPR_initEx y del tope actualizados.
+- rescomp OK de level2_1.res; gcc -fsyntax-only limpio de level2_1/stage_level/level3_1/4_1/5_1/6_1/7_1/dojo/snow. NO compilado completo ni probado en emulador.
+- Mirar: parpadeo de sprites (limite por linea) y slowdown con 4-5 soldiers en 4-1, 6-1, 7-1 y dojo; 5-1 con auto y motos; 2-1 con 2P: que no falte ningun sprite (TV, ventanas, parquimetros) con 3 soldiers vivos. Si algo falla por VRAM en el 2-1: baja LVL21_MAX_ALIVE_2P a 2 o el RING_TILES.

@@ -1143,6 +1143,8 @@ static const StageLevel level61 = {
     .pal3         = NULL,
     .backdrop     = 9,              // PAL0[9]: el celeste del cielo (gen_level6_skate.py)
     .bgSlots      = 448,            // >= 415, el peor caso medido
+    .maxAlive1P   = 5,               // (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
+    .maxAlive2P   = 4,
     .levelW       = SCREEN_W,       // (12/10) la camara no se mueve: corre el fondo
     .walkTop      = NULL,
     .walkCols     = 0,

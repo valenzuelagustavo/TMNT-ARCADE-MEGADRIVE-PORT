@@ -147,8 +147,10 @@ static bool spawnGate(void) {
 static void spawnDone(void) { stageSpawnCd = STAGE_SPAWN_GAP; stageSpawnWait = 0; }
 
 // (21/10) Tope de vivos del nivel en curso (ver maxAlive1P/2P en stage_level.h).
+static bool stageLite;              // (15/11) declaracion adelantada (ver mas abajo)
 static u16 aliveCap(bool dos) {
-    u16 v = dos ? (cur->maxAlive2P ? cur->maxAlive2P : STAGE_MAX_ALIVE_2P)
+    u16 v = stageLite ? (cur->maxAlive4P ? cur->maxAlive4P : STAGE_MAX_ALIVE_2P)
+          : dos ? (cur->maxAlive2P ? cur->maxAlive2P : STAGE_MAX_ALIVE_2P)
                 : (cur->maxAlive1P ? cur->maxAlive1P : STAGE_MAX_ALIVE_1P);
     return (v > MAX_ENEMIES) ? MAX_ENEMIES : v;
 }

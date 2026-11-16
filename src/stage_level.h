@@ -265,6 +265,10 @@ typedef struct {
     // por linea (parpadeo) y la CPU (slowdown): afinarlo probando.
     u16           maxAlive1P;
     u16           maxAlive2P;
+    // (15/11) Idem con 3-4 jugadores (modo liviano). 0 = STAGE_MAX_ALIVE_2P (2):
+    // con 4 tortugas en pantalla el parpadeo por linea ya es el limite, asi que
+    // los topes nuevos de 1P/2P NO se aplican ahi.
+    u16           maxAlive4P;
     // (22/10) PARALLAX: con bands != NULL el fondo streameado (bgRaw/bg) va en
     // BG_A como FRENTE (lo vacio, indice 0, deja ver BG_B), BG_B lleva las
     // bandas y el HUD pasa a WINDOW. Sin primer plano ni capa lejana (fg/far

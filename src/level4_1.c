@@ -1264,6 +1264,8 @@ static const StageLevel level41 = {
     // region a la vez; antes sumaba todas y tenia ~49 de holgura sin querer):
     // 64 de margen dejan el cache del tamano de siempre (672 -> 675).
     .bgSlots      = LVL41_BG_WORST + 64,
+    .maxAlive1P   = 5,               // (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
+    .maxAlive2P   = 4,
     .levelW       = LVL41_W,
     .walkTop      = NULL,           // franja pareja: walkYMin
     .walkCols     = 0,

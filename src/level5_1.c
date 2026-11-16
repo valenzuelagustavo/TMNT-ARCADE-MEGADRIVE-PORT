@@ -1192,6 +1192,8 @@ static const StageLevel level51 = {
     .pal3         = NULL,           // la carga cada actor al aparecer
     .backdrop     = 4,              // PAL0[4]: el celeste del cielo
     .bgSlots      = 736,            // >= 715, el peor caso medido
+    .maxAlive1P   = 4,               // (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
+    .maxAlive2P   = 3,
     .levelW       = LVL51_W,
     .walkTop      = lvl51WalkTop,   // (23/10) la barricada del final es pared
     .walkCols     = LVL51_W / 8,
