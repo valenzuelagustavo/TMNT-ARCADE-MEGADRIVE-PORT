@@ -6356,3 +6356,7 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - Ojo: el generador, con ARCHIVOS IGUALES, escribe en la tabla lvlSnowWalkTop 4 paredes angostas de 8 px (x 1104, 1168, 2440, 2512 = postes de los carteles de Pizza Hut) que el level_snow_bg.h commiteado (2ec5a84) no tiene. No es del piso nuevo (pasa tambien con el script anterior). Se dejo la tabla del header tal cual estaba, para no cambiar por donde se camina sin que nadie lo pida; el generador la volvera a poner si se regenera. Decidir si esos postes deben ser pared.
 - rescomp OK de level_snow.res; gcc -fsyntax-only de level_snow.c limpio. NO compilado completo ni probado en emulador.
 - Mirar: el piso en el juego (borde irregular de arriba contra el rio y el alambrado), los circulos de hielo y la nieve que cae sobre el piso blanco (se pueden ver menos), y que las sombras / sprites sigan legibles sobre fondo tan claro.
+
+## 16/11 (5) Central Park (nieve): tope de soldiers 3/3 -> 5/4
+- Pedido de Gustavo. Con el piso nuevo (entrada 4) el fondo pide 112 tiles menos de VRAM, asi que con 2 jugadores quedan ~723 tiles de sprites. LVLSNOW_MAX_ALIVE_1P 3 -> 5, _2P 3 -> 4; con 3-4 jugadores sigue en 3 (constante nueva LVLSNOW_MAX_ALIVE_4P).
+- Mirar: parpadeo por el limite de sprites por linea (28 copos + soldiers + tortugas) y slowdown. Si molesta, 4/3. gcc -fsyntax-only de level_snow.c limpio; NO compilado completo ni probado en emulador.

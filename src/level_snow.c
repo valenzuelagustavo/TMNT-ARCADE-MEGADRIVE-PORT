@@ -72,8 +72,13 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 // bordes. Tope de vivos a la vez propio del nivel (LVLSNOW_MAX_ALIVE_*): el
 // resto espera su turno. Si no entran en la VRAM, stage_level espera a que
 // caiga alguno y a los 2,5 s sin nadie vivo lo saltea.
-#define LVLSNOW_MAX_ALIVE_1P   3   // (25/10) 5 -> 3: nunca mas de tres a la vez
-#define LVLSNOW_MAX_ALIVE_2P   3
+// (16/11) 3/3 -> 5/4: el piso nuevo (todo nieve) libero 112 tiles de VRAM de fondo (bgSlots 496 -> 384), asi
+// que con 2 jugadores quedan ~723 tiles de sprites (2 tortugas 128 + retratos 32 + 4 soldiers ~224 + los
+// 28 copos y el tractor). Con 3-4 jugadores sigue en 3 (LVLSNOW_MAX_ALIVE_4P). Ojo con el limite de
+// sprites por linea (copos + soldiers): si parpadea, bajar a 4/3.
+#define LVLSNOW_MAX_ALIVE_1P   5
+#define LVLSNOW_MAX_ALIVE_2P   4
+#define LVLSNOW_MAX_ALIVE_4P   3
 // (22/10) EL TRACTOR (SP_TRACTOR, ver mas abajo) es una oleada propia: con la
 // camara clavada cruza de derecha a izquierda y recien al salir se suelta la
 // camara. Sale solo con la pantalla SIN soldiers (y la oleada siguiente no
@@ -1126,7 +1131,7 @@ static const StageLevel levelSnow = {
     .nextScene    = SCENE_CUT_CITY,
     .maxAlive1P   = LVLSNOW_MAX_ALIVE_1P,
     .maxAlive2P   = LVLSNOW_MAX_ALIVE_2P,
-    .maxAlive4P   = LVLSNOW_MAX_ALIVE_2P,   // (15/11) sigue en 3 con 3-4 jugadores
+    .maxAlive4P   = LVLSNOW_MAX_ALIVE_4P,   // sigue en 3 con 3-4 jugadores
     .specialSpawn = lvlSnowSpecial,     // (22/10) el tractor
     .specialAlive = lvlSnowSpecialAlive,
     .waveBusy     = lvlSnowWaveBusy,    // (27/10) la oleada siguiente espera a Frosty
