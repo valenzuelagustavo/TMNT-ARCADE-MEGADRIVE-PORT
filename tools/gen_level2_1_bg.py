@@ -118,7 +118,7 @@ RING_TILES    = 832     # VRAM reservada para el fondo (en tiles)
 # entre grises o entre naranjas vecinos; los contornos y brillos (colores lejanos) nunca se tocan.
 # Medido sobre el arte "fix MD COLOR" completo: pico del ring 776 -> 736 tiles (con MERGE_TOL=0 no entra
 # en 768). MERGE_TOL = 0 apaga la fusion.
-MERGE_TOL     = 2
+MERGE_TOL     = 0
 MERGE_MAXD    = 70
 # (15/11) FALSE = el arte completo: las zonas que el v2 dejaba vacias vuelven a tener el arte nuevo (antes
 # se las pasaba a transparente para ahorrar VRAM; con la fusion ya no hace falta).
