@@ -51,7 +51,13 @@ import numpy as np
 
 HERE   = os.path.dirname(os.path.abspath(__file__))
 ROOT   = os.path.dirname(HERE)
-SRCPNG = os.path.join(ROOT, "res", "images", "lvl_2_scene", "Stage 2-_16_colors_v2.png")
+# (14/11) El arte es el PNG nuevo "fix MD COLOR" (paleta nueva; el arcade completo, con lo que antes
+# estaba vacio ya dibujado y el resto pintado con el gris del piso). El PNG v2 viejo se sigue usando para
+# dos cosas: (a) el CORREDOR de camara (sale de donde hay arte en el v2, asi los topes de camara no
+# cambian) y (b) saber que celdas eran vacias: una celda toda del gris de relleno que en el v2 era
+# transparente vuelve a ser transparente (tile 0, sin VRAM), no un tile de piso mas.
+SRCPNG = os.path.join(ROOT, "res", "images", "lvl_2_scene", "Stage 2-_16_colors_v2 fix MD COLOR.png")
+OLDPNG = os.path.join(ROOT, "res", "images", "lvl_2_scene", "Stage 2-_16_colors_v2.png")
 OUTDIR = os.path.join(ROOT, "res", "images", "lvl_2_scene", "genesis")
 SRCDIR = os.path.join(ROOT, "src")
 
@@ -104,6 +110,19 @@ STEP_SLACK = 0
 # desperdician VRAM duplicando los mismos tiles una y otra vez.
 SEC_SPAN_PX   = 208     # px de avance de camara que cubre cada seccion
 RING_TILES    = 768     # VRAM reservada para el fondo (en tiles)
+
+# (15/11) FUSION DE TILES CASI IGUALES (para que entre el arte completo del artista en el ring).
+# Dentro de cada seccion, un tile que difiere de otro YA guardado en MERGE_TOL pixeles o menos, y solo
+# entre colores PARECIDOS (distancia en la paleta ya truncada a 3 bits <= MERGE_MAXD; 32 = un escalon de
+# la Mega Drive), usa ese tile en lugar de ocupar uno propio. Casi todo es dithering / ruido de un pixel
+# entre grises o entre naranjas vecinos; los contornos y brillos (colores lejanos) nunca se tocan.
+# Medido sobre el arte "fix MD COLOR" completo: pico del ring 776 -> 736 tiles (con MERGE_TOL=0 no entra
+# en 768). MERGE_TOL = 0 apaga la fusion.
+MERGE_TOL     = 2
+MERGE_MAXD    = 70
+# (15/11) FALSE = el arte completo: las zonas que el v2 dejaba vacias vuelven a tener el arte nuevo (antes
+# se las pasaba a transparente para ahorrar VRAM; con la fusion ya no hace falta).
+MASK_EMPTY_V2 = False
 PRELOAD_PX    = 16      # cuanto se adelanta la carga de la seccion siguiente
 LOAD_TILES_FR = 128     # tiles que el runtime copia por frame (2KB de DMA)
 
@@ -149,6 +168,8 @@ def pad_street_bottom(pix):
     last = np.where((pix != 0).any(axis=0),
                     H - 1 - np.argmax((pix != 0)[::-1], axis=0), -1)
     cols = np.nonzero(last == PAD_FROM_ROW - 1)[0]
+    if len(cols) == 0:                      # (15/11) el arte completo ya llega al pie: nada que rellenar
+        return pix
     print("relleno de calle: %d columnas (x %d..%d), %d lineas"
           % (len(cols), cols.min(), cols.max(), PAD_ROWS))
     for y in range(PAD_FROM_ROW, min(H, PAD_FROM_ROW + PAD_ROWS)):
@@ -282,21 +303,73 @@ def build_corridor(covered):
     return lo_t, hi_t
 
 
+_PALD = None          # distancias entre colores de la paleta (ya truncada a 3 bits por canal)
+
+
+def merge_key(t, lookup, reps):
+    """Clave del tile 't' (64 indices) dentro de la seccion en curso: la suya si ya existe; la de un tile
+    ya guardado que difiera en <= MERGE_TOL pixeles de colores parecidos (ver MERGE_*); o la propia (nuevo)."""
+    b = t.tobytes()
+    if b in lookup or MERGE_TOL <= 0 or not reps:
+        return b
+    R = np.frombuffer(b"".join(reps), np.uint8).reshape(-1, 64)
+    diff = R != t.reshape(1, 64)
+    n = diff.sum(1)
+    far = np.where(diff, _PALD[R, t.reshape(1, 64)], 0).max(1) > MERGE_MAXD
+    n = np.where(far, 99, n)
+    j = int(n.argmin())
+    return reps[j] if n[j] <= MERGE_TOL else b
+
+
 def main():
+    global _PALD
     img = Image.open(SRCPNG)
     if img.mode != "P":
         sys.exit("El PNG tiene que ser indexado de 16 colores")
     pix = np.array(img).copy()
+    _pp = np.floor(np.array(img.getpalette()[:48], float).reshape(16, 3) / 32) * 32
+    _PALD = np.sqrt(((_pp[:, None, :] - _pp[None, :, :]) ** 2).sum(2))
+    # (14/11) Colores que la Mega Drive ve IGUAL (rescomp trunca cada canal a 3 bits: v >> 5): el PNG nuevo
+    # tiene dos grises (indices 4 y 5) que en la consola son el mismo. Se unifican en el indice mas chico
+    # para que los tiles que solo se diferenciaban por eso cuenten como uno (sin esto, +119 tiles unicos y
+    # el ring de 768 no alcanza; con esto quedan +16).
+    _pal = img.getpalette()[:48]
+    _md = {}
+    for _i in range(16):
+        _k = tuple(_pal[_i * 3 + _c] >> 5 for _c in range(3))
+        if _i > 0 and _k in _md:
+            print("indice %d = indice %d en la Mega Drive: se unifican" % (_i, _md[_k]))
+            pix[pix == _i] = _md[_k]
+        else:
+            _md.setdefault(_k, _i)
+    old = np.array(Image.open(OLDPNG)).copy()
+    if old.shape != pix.shape:
+        sys.exit("el PNG nuevo y el v2 tienen que medir lo mismo (%s vs %s)" % (pix.shape, old.shape))
     # (16/09) El PNG v2 mide 2560x722: el arte sigue estando
     # en las filas 0..639 y las 82 de abajo son transparentes (sobra del
     # export). Como 722 no es multiplo de 8, se recorta a filas completas de
     # tiles y se descartan las filas vacias del final.
-    rows_used = int(np.nonzero((pix != 0).any(axis=1))[0].max()) + 1
-    pix = pix[: ((rows_used + 7) // 8) * 8]
+    rows_used = int(np.nonzero((old != 0).any(axis=1))[0].max()) + 1
+    nrows = ((rows_used + 7) // 8) * 8
+    pix = pix[:nrows]
+    old = old[:nrows]
+    # (14/11) El PNG nuevo trae dibujado TODO el nivel (lo que el v2 dejaba vacio, ahora con arte o con el
+    # gris del piso). Las celdas que caen en una zona realmente VACIA del v2 (ni contornos ni juntas: lo
+    # que close_holes no cubre) vuelven a ser transparentes: el arte de esas zonas pide mucha mas VRAM
+    # (el pico del ring pasaba de 768 a 861 tiles) y la camara casi no la muestra.
+    hh, ww = pix.shape
+    empty = ~close_holes(old)
+    ce = empty.reshape(hh // 8, 8, ww // 8, 8).all(axis=(1, 3))
+    print("zona vacia del v2 -> transparente: %d celdas" % int(ce.sum()))
+    cp = pix.reshape(hh // 8, 8, ww // 8, 8)
+    if MASK_EMPTY_V2:
+        cp[ce[:, None, :, None].repeat(8, 1).repeat(8, 3)] = 0
+    pix = cp.reshape(hh, ww)
     pix = fill_street_gap(pix)
+    old = fill_street_gap(old)
     # El corredor de camara se calcula con el arte tal cual, ANTES del relleno
     # de PAD_*: asi las tablas de camara no cambian.
-    lo_tab, hi_tab = build_corridor(close_holes(pix))
+    lo_tab, hi_tab = build_corridor(close_holes(old))     # (14/11) del arte v2: los topes no cambian
     pix = pad_street_bottom(pix)
     H, W = pix.shape
     COLS, ROWS = W // 8, H // 8
@@ -411,7 +484,7 @@ def main():
             cur_tiles, cur_lookup = [], {}
             sec_open_prog = prog
             sec_start_px.append(prog)
-        key = tiles[r, c].tobytes()
+        key = merge_key(tiles[r, c], cur_lookup, cur_tiles)      # (15/11) fusion de casi iguales
         if key not in cur_lookup:
             cur_lookup[key] = len(cur_tiles)
             cur_tiles.append(key)
@@ -422,6 +495,22 @@ def main():
 
     n_sec = len(sections)
     print("secciones:", n_sec, "tiles:", [len(t) for t, _ in sections])
+    # (15/11) Cuanto cambio la fusion: celdas cuyo tile no es el original. Con GEN_PREVIEW=<carpeta> se
+    # guardan el arte reconstruido y un mapa de las diferencias.
+    rec = np.zeros_like(pix)
+    chg = 0
+    for (c, r), sidx in sec_of_cell.items():
+        t = np.frombuffer(sections[sidx][0][idx_of_cell[(c, r)]], np.uint8).reshape(8, 8)
+        rec[r * 8:(r + 1) * 8, c * 8:(c + 1) * 8] = t
+        if not np.array_equal(t, tiles[r, c].reshape(8, 8)):
+            chg += 1
+    print("fusion: %d de %d celdas con arte cambian (%.1f%%)" % (chg, len(sec_of_cell), 100.0 * chg / max(1, len(sec_of_cell))))
+    _pv = os.environ.get("GEN_PREVIEW")
+    if _pv:
+        os.makedirs(_pv, exist_ok=True)
+        im0 = Image.fromarray(pix.astype(np.uint8), "P"); im0.putpalette(img.getpalette()); im0.save(os.path.join(_pv, "orig.png"))
+        im1 = Image.fromarray(rec, "P"); im1.putpalette(img.getpalette()); im1.save(os.path.join(_pv, "fusion.png"))
+        np.save(os.path.join(_pv, "orig.npy"), pix); np.save(os.path.join(_pv, "rec.npy"), rec)
     # (17/09) El tilemap del mundo pasa a 6 bits de seccion + 9 de indice
     # (antes 5 + 10): con el corredor clavado hacen falta mas secciones y
     # ninguna pasa de 512 tiles.
@@ -486,8 +575,11 @@ def main():
     # Limpiar PNG de corridas anteriores: si una corrida previa genero mas
     # secciones, los sobrantes quedarian sueltos y confundirian (el .res los
     # ignora, pero se suben al repo por error).
+    # (14/11) Solo los que NO se van a reescribir (los otros se pisan al guardar): asi no hace falta
+    # poder borrar archivos (en algunos entornos solo se puede escribir).
+    keep = set("lvl21_sec%02d.png" % i for i in range(n_sec))
     for old in os.listdir(OUTDIR):
-        if old.startswith("lvl21_sec") and old.endswith(".png"):
+        if old.startswith("lvl21_sec") and old.endswith(".png") and old not in keep:
             os.remove(os.path.join(OUTDIR, old))
     for s, (tl, _) in enumerate(sections):
         n = len(tl)
