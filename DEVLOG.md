@@ -6360,3 +6360,9 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 ## 16/11 (5) Central Park (nieve): tope de soldiers 3/3 -> 5/4
 - Pedido de Gustavo. Con el piso nuevo (entrada 4) el fondo pide 112 tiles menos de VRAM, asi que con 2 jugadores quedan ~723 tiles de sprites. LVLSNOW_MAX_ALIVE_1P 3 -> 5, _2P 3 -> 4; con 3-4 jugadores sigue en 3 (constante nueva LVLSNOW_MAX_ALIVE_4P).
 - Mirar: parpadeo por el limite de sprites por linea (28 copos + soldiers + tortugas) y slowdown. Si molesta, 4/3. gcc -fsyntax-only de level_snow.c limpio; NO compilado completo ni probado en emulador.
+
+## 16/11 (6) - Technodrome (8-1): audio distorsionado cuando Traag tira la puerta (reporte de tester, 0.5.3 emu / 0.5.5 hard)
+- Reporte: raro, sin patron, hardware (Evergenesis, MD2 PAL) y emulador; "desde la 0.5.3"; al pasar del tema del Technodrome (BGM16) al del jefe (BGM06) las pistas quedan "mezcladas" hasta el final.
+- Causa probable (NO reproducida, no tengo emulador): al arrancar el jefe se hacia TODO en un frame: XGM2_play(music_boss) + XGM2_playPCMEx(capsule_door_sfx, CH3) + spawn de Traag/puerta (DMA de sprites, que frena al Z80). Los comandos al driver XGM2 los procesa el Z80 en su ciclo; un PCM en el mismo frame que un cambio de tema puede pisarlo (ya documentado en boss_vo.c) y la DMA del mismo frame demora al Z80.
+- Cambio (src/level8_1.c): XGM2_stop() al iniciar el jefe; el tema del jefe entra 2 frames despues (bossMusicDelay) y el portazo a los 8 (bossDoorSfxDelay), igual que boss_vo con las voces. Solo chequeo de sintaxis (gcc -fsyntax-only); NO probado en emulador.
+- Si sigue pasando: probar aparte (a) no tocar sprites en ese frame, (b) quitar el PCM del portazo, para aislar.

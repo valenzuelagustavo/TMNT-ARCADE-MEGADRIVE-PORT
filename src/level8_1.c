@@ -646,6 +646,8 @@ SceneId showScene81() {
     static Traag traag;
     traagInit(&traag);
     bool bossStarted = FALSE;
+    u8   bossMusicDelay = 0;     // (16/11) frames hasta arrancar el tema del jefe (tras el XGM2_stop)
+    u8   bossDoorSfxDelay = 0;   // (16/11) frames hasta el portazo (capsule_door_sfx)
     u16  crushCd = 0;                  // (14/11) cuenta atras del "crush the turtles"
     pizzaInit8();                      // (14/11) la pizza de la pelea con Traag
     Sprite* doorSpr = NULL;            // (29/10) la puerta cerrada del fondo
@@ -1049,7 +1051,8 @@ SceneId showScene81() {
                 break;
             }
             if (dmg > 0) {
-                damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
+                damageEnemy(&enemies[i], dmg);          // (16/10) suena hit_foot adentro
+
                 if (knock && enemies[i].state == ENEMY_STATE_HURT) enemyKnockdown(&enemies[i], att);   // (13/11)
                 if (att && enemies[i].state == ENEMY_STATE_DEAD) {
                     // (08/11) sin sfxBoom: la explosion suena al caer (enemyDeathPush)
@@ -1138,8 +1141,16 @@ SceneId showScene81() {
             bossStarted = TRUE;
             pz8On = TRUE;                  // (14/11) aparece la pizza
             crushCd = L8_CRUSH_FIRST;
-            XGM2_setLoopNumber(-1);
-            playMusicVol(music_boss, VOL_MUSIC);
+            // (16/11) Reporte (0.5.3+, hard y emu): al tirar la puerta Traag el audio se
+            // "desarma" (ruido). Antes aca se hacia en UN frame: XGM2_play(tema del jefe) +
+            // PCM del portazo + spawn de sprites (DMA). El XGM2_play lo procesa el Z80 en su
+            // ciclo y un PCM disparado en el mismo frame lo puede pisar (mismo riesgo que ya
+            // documenta boss_vo.c); con la DMA frenando al Z80 en ese frame, peor. Ahora se
+            // corta el tema del nivel y el tema del jefe entra 2 frames despues y el portazo
+            // a los 8 (como la voz de los jefes con boss_vo).
+            XGM2_stop();
+            bossMusicDelay   = 2;
+            bossDoorSfxDelay = 8;
             // (29/10) Traag revienta la puerta y sale por el hueco. Primero se
             // suelta la puerta cerrada (su VRAM), despues entra Traag y al final,
             // si queda lugar, la puerta volando.
@@ -1147,14 +1158,19 @@ SceneId showScene81() {
             traagSpawnDoor(&traag, (s16)(cameraX + 24), (s16)(cameraX + SCREEN_W - 24),
                            L8_BOT_LANE_T, L8_BOT_LANE_B, NULL,
                            L8_BOSS_DOOR_X, L8_BOSS_DOOR_Y, L8_BOSS_DOOR_HOLD);
-            XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx),
-                           SOUND_PCM_CH3, 15, TRUE, FALSE);
             doorFly = SPR_addSpriteSafe(&techno_door_fly, 0, -256,
                                         TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
             if (doorFly) SPR_setDepth(doorFly, SPR_MAX_DEPTH);
             doorFlyX = L8_DOORFLY_X;
             laserDelay = L8_LASER_DELAY;
         }
+        if (bossMusicDelay && --bossMusicDelay == 0) {
+            XGM2_setLoopNumber(-1);        // SIEMPRE antes del play (el driver lo latchea)
+            playMusicVol(music_boss, VOL_MUSIC);
+        }
+        if (bossDoorSfxDelay && --bossDoorSfxDelay == 0)
+            XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx),
+                           SOUND_PCM_CH3, 15, TRUE, FALSE);
         // (30/10) Las tres barras laser del hueco (electrocutan, ver techno_lasers.h).
         if (laserDelay) { if (--laserDelay == 0) tlStart(); }
         tlUpdate(pls, nPl, cameraX, cameraY);
