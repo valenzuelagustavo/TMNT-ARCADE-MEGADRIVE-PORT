@@ -6366,3 +6366,8 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - Causa probable (NO reproducida, no tengo emulador): al arrancar el jefe se hacia TODO en un frame: XGM2_play(music_boss) + XGM2_playPCMEx(capsule_door_sfx, CH3) + spawn de Traag/puerta (DMA de sprites, que frena al Z80). Los comandos al driver XGM2 los procesa el Z80 en su ciclo; un PCM en el mismo frame que un cambio de tema puede pisarlo (ya documentado en boss_vo.c) y la DMA del mismo frame demora al Z80.
 - Cambio (src/level8_1.c): XGM2_stop() al iniciar el jefe; el tema del jefe entra 2 frames despues (bossMusicDelay) y el portazo a los 8 (bossDoorSfxDelay), igual que boss_vo con las voces. Solo chequeo de sintaxis (gcc -fsyntax-only); NO probado en emulador.
 - Si sigue pasando: probar aparte (a) no tocar sprites en ese frame, (b) quitar el PCM del portazo, para aislar.
+
+## 16/11 (7) - Nieve: la oleada de Frosty suma dos mas por la izquierda
+- Pedido: donde entran los dos Frosty por la derecha, que entren otros dos por la izquierda.
+- src/frosty.c: FR_MAX 3 -> 5, pendSide { +1,+1,-1 } -> { +1,+1,-1,-1,-1 }, frostyStart: pendN 2/3 -> 4/5. 1 jugador: 2 por la derecha + 2 por la izquierda; 2+ jugadores: 2 der + 3 izq (los 3 de antes + 2 izq). Entran de a uno cada 45 cuadros; cada uno espera a tener VRAM (sprVramFits 40+6 tiles) y, si hay poca, entra a medida que caen los anteriores (el skip de 240 cuadros solo vale sin ninguno vivo). Peor caso ~5 x (frosty_break 64 + sombra 6) = 350 tiles sobre ~723 libres con 2 jugadores; con 3-4 (stageLite) pueden entrar mas despacio. La camara sigue clavada hasta que mueren todos.
+- Solo chequeo de sintaxis; NO probado en emulador. Ojo con el limite de sprites por linea con 4-5 Frosty juntos.

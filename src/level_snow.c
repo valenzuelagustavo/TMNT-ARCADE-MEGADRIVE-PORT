@@ -91,7 +91,7 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 // camara queda clavada en lockX mientras caen y se suelta al terminar.
 #define SP_RAIN     (STAGE_SPECIAL | 2)
 // (27/10) FROSTY (frosty.c): el muneco de nieve robot. Oleada propia: la camara
-// queda clavada hasta que mueren todos (2 con una tortuga, 3 con mas).
+// queda clavada hasta que mueren todos (4 con una tortuga: 2 por cada lado; 5 con mas: 2 der + 3 izq, 16/11).
 #define SP_FROSTY   (STAGE_SPECIAL | 3)
 #define P  ENEMY_TYPE_FOOT_SOLDIER
 #define TR SP_TRACTOR

@@ -13,7 +13,7 @@
 
 #define SCREEN_W        320
 
-#define FR_MAX            3
+#define FR_MAX            5          // (16/11) 3 -> 5: 1 jugador 4 (2 por cada lado), 2+ jugadores 5
 #define FR_HP_SNOW        2          // golpes del muneco
 #define FR_HP_BOT         2          // golpes del robot
 #define FR_HIT_CD        14          // un golpe por swing
@@ -145,12 +145,15 @@ static Boom    booms[FR_BOOM_MAX];
 static s16  frCamX;
 static s16  frLaneMax;
 static u8   pendN;                 // por entrar
-static u8   pendIdx;               // cual sigue (0..2)
+static u8   pendIdx;               // cual sigue (0..FR_MAX-1)
 static u16  pendWait;
 static u16  starveT;
 static bool waveOn;
 
-static const s8 pendSide[3] = { +1, +1, -1 };
+// (16/11) Antes { +1, +1, -1 }: dos por la derecha y (con 2+ jugadores) uno por la izquierda. Ahora entran
+// otros dos por la izquierda: 1 jugador = 2 der + 2 izq; 2+ = 2 der + 3 izq. Entran de a uno (FR_ENTER_GAP) y
+// cada uno espera a que haya VRAM (sprVramFits en spawnOne), asi que con poca VRAM entran a medida que caen.
+static const s8 pendSide[FR_MAX] = { +1, +1, -1, -1, -1 };
 
 // ---------------------------------------------------------------------------
 static s16 iabs(s16 v) { return (s16)(v < 0 ? -v : v); }
@@ -691,7 +694,7 @@ bool frostyStart(s16 camX, u8 nPlayers, s16 laneMax) {
     PAL_setPalette(PAL3, frosty_snow.palette->data, DMA);
     frCamX = camX;
     frLaneMax = laneMax;
-    pendN = (u8)(nPlayers > 1 ? 3 : 2);
+    pendN = (u8)(nPlayers > 1 ? 5 : 4);
     pendIdx = 0;
     pendWait = 20;
     starveT = 0;
