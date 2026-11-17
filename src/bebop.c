@@ -3,6 +3,7 @@
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "level2_1_limits.h"   // lvl21WalkTop/Bot: la calle real del tramo final
 #include "audio.h"             // boss_scream_bebop_vo
+#include "sfx_mix.h"           // (16/11) sfxBebopGun
 
 // ===========================================================================
 // BEBOP — jefe del 2-1. Ver bebop.h para la conducta y las medidas.
@@ -739,6 +740,7 @@ void bebopUpdate(Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) {
         u16 a = (u16)(b->timer - 1);
         u8 f = (a < 7) ? 0 : (a < 14) ? 1 : (a < 29) ? 4 : 2;
         if (f != b->frame) bebopManual(b, BEBOP_ANIM_SHOOT, f);
+        if (a == BEBOP_SHOT_RING1) sfxBebopGun(14);   // (16/11) una vez por ronda de 3 aros (0,57 s)
         if (a >= BEBOP_SHOT_RING1 &&
             ((a - BEBOP_SHOT_RING1) % BEBOP_SHOT_RING_GAP) == 0 &&
             a < BEBOP_SHOT_RING1 + BEBOP_SHOT_RINGS * BEBOP_SHOT_RING_GAP)

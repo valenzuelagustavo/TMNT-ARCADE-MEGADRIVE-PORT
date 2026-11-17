@@ -321,6 +321,8 @@ WAV shock_pain_vo      "audio/6650/gen/shock_pain.wav" XGM2 6650
 // (14/11) Ametralladora (machinegun.wav de Gustavo, 0,56 s, 8 kHz): una vez por RAFAGA, la de Rocksteady,
 // la de los foot soldiers de la pistola y la de los helicopteros del skate (src/sfx_mix.h, sfxMachinegun).
 WAV machinegun_sfx "audio/6650/machinegun.wav" XGM2 6650
+// (16/11) Disparo de Bebop (bebop_gun.wav de Gustavo: llego ESTEREO 8 bit 48 kHz, 0,572 s): una vez por ronda de 3 aros (bebop.c, sfxBebopGun).
+WAV bebop_gun_sfx "audio/6650/bebop_gun.wav" XGM2 6650
 // (14/11) "Crush the turtles!" de Traag, cada tanto durante su pelea (src/level8_1.c). El WAV de Gustavo
 // (res/audio/crush_the_turtles.wav) dura 117 s: la frase es el primer segundo, despues hay ~115 s de
 // silencio y un resto muy bajo al final. Se recorto la frase (0,96 s, con fade) y se paso a 6650 Hz

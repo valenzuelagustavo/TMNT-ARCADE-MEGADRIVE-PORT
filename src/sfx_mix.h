@@ -55,4 +55,14 @@ static inline void sfxMachinegun(u8 fallbackPrio)
                        SOUND_PCM_CH3, fallbackPrio, TRUE, FALSE);
 }
 
+// (16/11) Disparo de Bebop (bebop_gun.wav, 0,57 s): una vez por ronda de 3 aros, al primero. Mismo canal y
+// prioridad que los demas disparos (CH2, 11) y, si CH2 esta ocupado, CH3 con la prioridad que se pase.
+static inline void sfxBebopGun(u8 fallbackPrio)
+{
+    if (!XGM2_playPCMEx(bebop_gun_sfx, sizeof(bebop_gun_sfx),
+                        SOUND_PCM_CH2, SFX_SHOT_CH2_PRIO, TRUE, FALSE))
+        XGM2_playPCMEx(bebop_gun_sfx, sizeof(bebop_gun_sfx),
+                       SOUND_PCM_CH3, fallbackPrio, TRUE, FALSE);
+}
+
 #endif
