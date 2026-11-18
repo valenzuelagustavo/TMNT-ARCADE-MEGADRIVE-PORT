@@ -1553,6 +1553,8 @@ void lidReleaseAll(void);
                                // pero los bordes son la elipse en perspectiva)
 #define LID_HIT_RADIUS_Y  20   // tolerancia de lane para conectar
 #define LID_MARGIN        24   // px fuera de pantalla antes de liberarla
-#define LID_ENEMY_DMG      2   // vida que le saca a un soldier la tapa devuelta
+// (17/11) 2 -> 99: la tapa devuelta MATA de un golpe al soldier que alcanza, sea del color que sea
+// (damageEnemy resta esta vida; ningun soldier llega a tanto).
+#define LID_ENEMY_DMG     99   // vida que le saca a un soldier la tapa devuelta
 
 #endif
