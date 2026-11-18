@@ -153,6 +153,7 @@ static s16 walkTopLow71(s16 fx) {
 #define HL71_FIRST     16
 #define HL71_GAP       60
 #define HL71_ALIVE      3      // a lo sumo estos vivos a la vez (VRAM)
+#define HL71_FOOTS_MAX  2      // (18/11) los Mousers no salen hasta que queden a lo sumo 2 soldiers en pantalla
 #define HL71_COUNT      4
 #define HL71_OPEN_SX  240
 static const s16 hl71X[HL71_N] = { 213, 333 };
@@ -205,6 +206,7 @@ static void hole71Update(s16 camX) {
         if (!hl71Left[h]) continue;
         if (++hl71T[h] < HL71_GAP) continue;
         if (baxterRatAliveCount() >= HL71_ALIVE) continue;
+        if (stageAliveEnemies() > HL71_FOOTS_MAX) continue;   // (18/11) primero los soldiers; el hueco espera
         s16 top = walkTopLow71(hl71X[h]);
         s16 land = (s16)(top + 4 + (s16)(random() % 24));
         if (land > 200) land = 200;
@@ -981,7 +983,7 @@ static const StageLevel level71 = {
     .ovH          = SPL_TH,
     .extraTiles   = TH_VRAM_TILES,     // (18/10) columnas con laser (techno_hazards)
     .bgSlots      = 384,            // >= 358, el peor caso medido
-    .maxAlive1P   = 5,               // (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
+    .maxAlive1P   = 4,               // (18/11) 5 -> 4 (se llenaba de enemigos); (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
     .maxAlive2P   = 4,
     .levelW       = LVL71_W,
     .flipSpans    = lvl71FlipSpans,    // (14/11) voltereta: la diagonal del final de la fabrica
