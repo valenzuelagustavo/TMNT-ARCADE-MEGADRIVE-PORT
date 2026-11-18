@@ -643,6 +643,19 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
             SPR_setDepth(k->head, (s16)(-y - 1));
         }
         sayStep((s16)(x - camX), (s16)(y - hz - 32 - camY));   // (23/10)
+        // (18/11) Arcade: al escapar por arriba le sale un fueguito por abajo.
+        // Aparece cuando deja de flotar y titila entre sus 2 frames.
+        if (k->timer > KRANG_HEAD_FLOAT) {
+            if (!k->headFlame) {
+                k->headFlame = SPR_addSprite(&krang_flame, -40, -40, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+                if (k->headFlame) SPR_setAutoAnimation(k->headFlame, FALSE);
+            }
+            if (k->headFlame) {
+                SPR_setFrame(k->headFlame, (u8)((k->timer >> 2) & 1));
+                SPR_setPosition(k->headFlame, x - 16 - camX, y - hz - 32 + KRANG_FLAME_DY - camY);
+                SPR_setDepth(k->headFlame, (s16)(-y));     // detras de la cabeza (-y-1)
+            }
+        }
         if (k->headShadow) {
             SPR_setPosition(k->headShadow, x - 16 - camX, y - 16 - camY);
             SPR_setDepth(k->headShadow, (s16)(-y + 1));
@@ -651,6 +664,7 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
         if (y - hz - 32 - camY < -40) {
             if (k->head)       { SPR_releaseSprite(k->head);       k->head = NULL; }
             if (k->headShadow) { SPR_releaseSprite(k->headShadow); k->headShadow = NULL; }
+            if (k->headFlame)  { SPR_releaseSprite(k->headFlame);  k->headFlame = NULL; }
             k->state = KRANG_GONE;
             sayRelease();
         }
@@ -816,6 +830,7 @@ void krangRelease(Krang* k) {
     if (k->sprite)     { SPR_releaseSprite(k->sprite);     k->sprite = NULL; }
     if (k->head)       { SPR_releaseSprite(k->head);       k->head = NULL; }
     if (k->headShadow) { SPR_releaseSprite(k->headShadow); k->headShadow = NULL; }
+    if (k->headFlame)  { SPR_releaseSprite(k->headFlame);  k->headFlame = NULL; }
     k->state = KRANG_INACTIVE;
     krangShotsReleaseAll();
     boomsReleaseAll();

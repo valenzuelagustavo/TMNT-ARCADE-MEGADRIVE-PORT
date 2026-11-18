@@ -29,6 +29,9 @@ SPRITE krang_head      "sprites/krang_head_gen.png"       4  4 FAST 0
 SPRITE krang_eyebeam   "sprites/krang_eyebeam_gen.png"    5  4 FAST 0
 SPRITE krang_boom      "sprites/krang_boom_gen.png"       8  8 FAST 0
 SPRITE krang_zap       "sprites/krang_zap_gen.png"        4  2 FAST 0
+// (18/11) krang_flame 32x32: el fueguito bajo la cabeza que escapa (2 frames,
+//   tools/gen_krang_flame.py a partir de krang_flame_src.png).
+SPRITE krang_flame     "sprites/krang_flame_gen.png"      4  4 FAST 0
 SPRITE shredder_boss   "sprites/shredder_boss_gen.png"   20 12 FAST 0
 SPRITE shredder_beam_a "sprites/shredder_beam_a_gen.png" 17 19 FAST 0
 SPRITE shredder_beam_b "sprites/shredder_beam_b_gen.png" 17 19 FAST 0

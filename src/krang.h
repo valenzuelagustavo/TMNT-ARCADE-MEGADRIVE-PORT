@@ -2,7 +2,7 @@
 #define _KRANG_H_
 
 #include <genesis.h>
-#include "final_bosses.h"   // krang_boss, krang_fist, krang_head, krang_eyebeam, krang_zap, krang_boom, krang_inv_bubble
+#include "final_bosses.h"   // krang_boss, krang_fist, krang_head, krang_flame, krang_eyebeam, krang_zap, krang_boom, krang_inv_bubble
 #include "player.h"
 #include "boss_flash.h"
 
@@ -137,6 +137,7 @@
 #define KRANG_DEATH_T     240
 #define KRANG_HEAD_DZ      70     // la cabeza sale a esta altura
 #define KRANG_HEAD_FLOAT  240     // flota hablando
+#define KRANG_FLAME_DY     26     // (18/11) el fueguito nace a esta altura dentro de la celda de la cabeza
 #define KRANG_HEAD_UP_Q   512     // 2 px/f al escaparse
 
 // Explosion del cuerpo (13/10): la de Baxter (krang_boom, en PAL2), cuatro
@@ -159,6 +160,7 @@ typedef struct {
     Sprite*    sprite;
     Sprite*    head;
     Sprite*    headShadow;
+    Sprite*    headFlame;    // (18/11) el fueguito bajo la cabeza que escapa
     KrangState state;
     s16        xq, yq;       // centro / pies, en 1/4 px (mundo)
     s16        z;            // altura (la caida de la entrada, la cabeza)
