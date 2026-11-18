@@ -3200,6 +3200,10 @@ SceneId showCredits() {
 
 static bool title11MusicOff;
 static void title11StopMusic(void) {
+#if INTRO_TITLE_PCM
+    // (18/11) El tema es PCM: XGM2_isPlaying() (musica) da FALSE de entrada; se espera a que termine el PCM.
+    if (XGM2_isPlayingPCM(SOUND_PCM_CH3_MSK)) return;
+#endif
     if (!title11MusicOff && !XGM2_isPlaying()) { XGM2_stop(); title11MusicOff = TRUE; }
 }
 
@@ -3264,6 +3268,9 @@ SceneId showScene11Title() {
     // llama a playMusicVol(music_level1) SIN tocar el loop, así que si no se
     // restaura acá el tema del nivel sonaría una vez y se cortaría.
     XGM2_setLoopNumber(-1);
+#if INTRO_TITLE_PCM
+    XGM2_stopPCM(INTRO_TITLE_PCM_CINE_CH);   // (18/11) si el titulo termina antes que el PCM, que no pise music_level1
+#endif
 
     clearScene();
     return SCENE_1_1;

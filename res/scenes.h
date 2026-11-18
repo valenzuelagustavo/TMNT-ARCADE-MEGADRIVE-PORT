@@ -75,6 +75,14 @@ extern u8 gameMode;
 // Aplica el modo al recorrido: devuelve a donde hay que ir en lugar de 's' (o 's' mismo).
 SceneId gameModeSkip(SceneId s);
 
+// (18/11) PRUEBA: la intro CANTADA del arcade (res/music/title.wav -> intro_title_pcm, PCM
+// 8 bit 13,3 kHz, ~12,6 s; tools/gen_title_pcm.py) suena en lugar del vgm "Opening Demo"
+// en sus DOS lugares: la intro (intro_arcade.c, CH2) y la cinematica "Fire!!" + titulo de
+// la Scene 1 (cinematic_fire.c / showScene11Title, CH3 porque CH2 lleva las voces).
+// 0 = el vgm de siempre.
+#define INTRO_TITLE_PCM 1
+#define INTRO_TITLE_PCM_CINE_CH  SOUND_PCM_CH3
+
 // Prototipos de las funciones de cada escena
 SceneId showSegaIntro();
 SceneId showKonamiIntro();

@@ -63,7 +63,7 @@
 // canal PCM 2 y sin musica FM/PSG. 0 = el vgm de siempre. Para regenerar el PCM:
 // python3 tools/gen_title_pcm.py. OJO: dura ~12,6 s (el vgm 10,5 s), asi que el golpe
 // final cae ~1-2 s despues que el del vgm; si sirve se retoca la linea de tiempo.
-#define INTRO_TITLE_PCM 1
+// (el interruptor INTRO_TITLE_PCM esta en res/scenes.h, compartido con la cinematica)
 
 // ---------------------------------------------------------------------------
 // Geometria de pantalla y planos

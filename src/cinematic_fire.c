@@ -789,7 +789,12 @@ static bool roofSceneABody(void) {
             // peor. El apagado de verdad lo hace showScene11Title cuando
             // XGM2_isPlaying() da FALSE (ver ahi).
             XGM2_setLoopNumber(0);
+#if INTRO_TITLE_PCM
+            // (18/11) PRUEBA: la intro cantada como PCM (CH3: la voz "Hang on, April" va por CH2).
+            XGM2_playPCMEx(intro_title_pcm, sizeof(intro_title_pcm), INTRO_TITLE_PCM_CINE_CH, 15, FALSE, FALSE);
+#else
             playMusicVol(music_intro_arcade, CINEMATIC_MUSIC_VOL);
+#endif
         } else if (f == T_BAL_HANG_OUT) {
             SPR_setVisibility(baloonSpr, HIDDEN);
         }
