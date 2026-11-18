@@ -33,7 +33,7 @@ static void robotRender(Robot* r) {
     bool flip = (r->dir < 0);
     s16 fl = r->x - (flip ? (ROBOT_FRAME_W - ROBOT_BODY_CX) : ROBOT_BODY_CX);
     SPR_setHFlip(r->sprite, flip);
-    SPR_setPosition(r->sprite, fl - r->cameraOffsetX, r->y - ROBOT_FOOT_OFFSET - r->z);
+    SPR_setPosition(r->sprite, fl - r->cameraOffsetX, r->y - ROBOT_FOOT_OFFSET - r->z - stageCamY);   // (18/11) - camara vertical
     // (18/11) Ya no titila al ser golpeado (la invulnerabilidad sigue, pero se queda visible).
     SPR_setVisibility(r->sprite, AUTO_FAST);
     SPR_setDepth(r->sprite, -(r->y));
@@ -88,7 +88,7 @@ static void robotFireBolt(Robot* r) {
     r->laserX[i] = (r->dir > 0) ? (s16)(r->x + ROBOT_BOLT_MUZZLE)
                                 : (s16)(r->x - ROBOT_BOLT_MUZZLE - ROBOT_BOLT_W);
     r->laserY[i] = r->y;
-    s16 drawY = (r->y - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY;   // a la altura de la punta del arma
+    s16 drawY = (r->y - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY - stageCamY;   // a la altura de la punta del arma (18/11: - camara vertical)
     // (16/10) PAL3: el arte nuevo (gen_robot_enemies.py) va en la paleta del
     // foot blanco, que el 1-1 ya tiene cargada en PAL3.
     r->laserSpr[i] = SPR_addSprite(&whip_waves, boltCellX(r, i) - r->cameraOffsetX, drawY,
@@ -141,7 +141,7 @@ static void robotUpdateLaser(Robot* r, Player** ps, u8 n) {
         }
         if (!hit && r->laserSpr[b])
             SPR_setPosition(r->laserSpr[b], boltCellX(r, b) - r->cameraOffsetX,
-                            (r->laserY[b] - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY);
+                            (r->laserY[b] - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY - stageCamY);
     }
 }
 
@@ -196,7 +196,7 @@ static void robotBubbleUpdate(Robot* r) {
         return;
     }
     s16 bx = r->x - ROBOT_BUBBLE_TAIL_X - r->cameraOffsetX;
-    s16 by = r->y - ROBOT_BUBBLE_DY;
+    s16 by = r->y - ROBOT_BUBBLE_DY - stageCamY;
     if (bx < 0) bx = 0;
     if (bx > ROBOT_SCREEN_W - ROBOT_BUBBLE_W) bx = ROBOT_SCREEN_W - ROBOT_BUBBLE_W;
     if (by < ROBOT_BUBBLE_MIN_Y) by = ROBOT_BUBBLE_MIN_Y;

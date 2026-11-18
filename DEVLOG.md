@@ -6496,3 +6496,10 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - res/player.c/.h: playerJumpIn() (mismo arranque que el salto del arcade, sin patada, mirando a la derecha).
 - level4_1.c: enterJump=TRUE, pies en (31,186) mundo (rombo oscuro abajo a la izquierda del fondo). Ajustables.
 - Solo chequeo de sintaxis, no probado en emulador.
+
+## 18/11 (18) - Technodrome: 3 robots del latigo antes de Traag + culatazo de Traag alcanza al que salta
+- level8_1.c: al limpiar la ultima oleada de abajo y llegar la camara al fondo (4352) salen 3 Roadkill Rodney (de a uno, L8_ROB_GAP=30 cuadros) y la camara queda trabada; Traag no entra hasta que los 3 estan destruidos (robSt). rob8Spawn/rob8Update/rob8Release. Tunables: L8_ROB_* (x de salida, tope derecho 4540 por la pared en diagonal, lanes 2716/2756/2796).
+- robot.c: el robot ahora resta stageCamY al dibujar (sprite, rayos, globo): la sala de Traag tiene camara vertical y antes se dibujaba corrido (los otros niveles tienen stageCamY=0 o ya lo usaban igual que el player).
+- player.c/.h: playerHitBarsKnockdownAir(): derriba tambien a la tortuga saltando (la baja al piso). Causa del bug: traagBlowHits usaba playerHitBarsKnockdown, que descarta STATE_JUMPING (playerCanBeHit) aunque el culatazo ya habia marcado hitMask y sonado.
+- traag.c: el culatazo usa la version Air. Las cajas de altura (BLOW_BOX/zOverlap) no se tocaron: ya cubren altura baja y media; solo no alcanza un salto muy alto (>~83 px, no se da).
+- Solo chequeo de sintaxis, no probado en emulador.

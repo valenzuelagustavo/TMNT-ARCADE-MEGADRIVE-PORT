@@ -2842,6 +2842,23 @@ void playerReleaseGrab(Player* p) {
     SPR_setAnim(p->sprite, ANIM_IDLE);
 }
 
+// (18/11) Derribo que tambien alcanza a la tortuga EN EL AIRE: la baja al piso (jumpZ a 0, como
+// hace playerTakeHitEx) y la deja en IDLE para que playerHitBarsKnockdown la acepte. Antes el
+// culatazo de Traag marcaba el golpe (sonido y hitMask) pero playerHitBarsKnockdown lo descartaba
+// por estar en STATE_JUMPING: saltando pegado a el no pasaba nada.
+void playerHitBarsKnockdownAir(Player* p, s16 attackerX, u8 bars) {
+    if (!playerCanBeHitAir(p)) return;
+    if (p->state == STATE_JUMPING) {
+        p->jumpZ         = 0;
+        p->jumpZq        = 0;
+        p->jumpVq        = 0;
+        p->isJumpKicking = JUMPKICK_NONE;
+        p->kickCarry     = 0;
+        p->state         = STATE_IDLE;
+    }
+    playerHitBarsKnockdown(p, attackerX, bars);
+}
+
 // (13/11) Derribo con VUELO (attack 7 del arcade). Ver PLAYER_KD_VX_FLY.
 void playerHitBarsFly(Player* p, s16 attackerX, u8 bars) {
     pendingFly = TRUE;

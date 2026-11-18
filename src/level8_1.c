@@ -58,6 +58,7 @@
 #include "stage_bg.h"
 #include "stage_level.h"   // (14/11) stageShakeStep/Clear
 #include "traag.h"
+#include "robot.h"            // (18/11) los 3 robots del latigo antes de Traag
 #include "techno_hazards.h"   // (18/10) columnas con laser y bolas del ascensor
 #include "techno_tubes.h"     // (25/10) tubos de spray congelante (zona de los triangulos)
 #include "techno_bolt.h"      // (10/11) rayo del pod de la pared (zona de los triangulos)
@@ -321,6 +322,59 @@ static const TechnoWave botWaves[] = {
 #undef K
 #undef G
 #undef D
+
+// ---------------------------------------------------------------------------
+// (18/11) TRES ROBOTS DEL LATIGO justo antes de Traag (robot.c, el de 1-1 / 5-1 / 7-1). Salen cuando se
+// limpio la ultima oleada y la camara llego al fondo de la sala; la camara queda trabada y Traag no
+// entra hasta que los 3 estan destruidos. PAL3 es la del foot blanco (la misma que usa el robot).
+// ---------------------------------------------------------------------------
+#define L8_ROB_N          3
+#define L8_ROB_GAP       30          // cuadros entre uno y el siguiente
+#define L8_ROB_GIVEUP   180          // sin VRAM para el siguiente tanto tiempo -> se saltea
+#define L8_ROB_MIN_DX    40          // tope izquierdo de su recorrido: borde de pantalla + esto
+#define L8_ROB_MAX_X   4540          // tope derecho (la pared en diagonal del fondo, ver L8_BOT_WALL)
+#define L8_ROB_SPAWN_DX 210          // 1er robot: borde izquierdo de pantalla + esto (los otros, 40 menos cada uno)
+static Robot rob8[L8_ROB_N];
+
+static bool rob8Spawn(u8 i, s16 camX) {
+    if (!sprVramFits(robot_whip.maxNumTile)) return FALSE;
+    static const s16 laneY[L8_ROB_N] = { 2716, 2756, 2796 };
+    robotInit(&rob8[i]);
+    robotSetBounds(&rob8[i], (s16)(camX + L8_ROB_MIN_DX), L8_ROB_MAX_X, L8_BOT_LANE_T, L8_BOT_LANE_B);
+    robotSpawn(&rob8[i], (s16)(camX + L8_ROB_SPAWN_DX - i * 40), laneY[i]);
+    return TRUE;
+}
+
+static bool rob8AnyActive(void) {
+    for (u8 i = 0; i < L8_ROB_N; i++) if (robotIsActive(&rob8[i])) return TRUE;
+    return FALSE;
+}
+
+static void rob8Update(Player** pls, u8 nPl, s16 camX, u16 fps) {
+    for (u8 i = 0; i < L8_ROB_N; i++) {
+        if (!robotIsActive(&rob8[i])) continue;
+        robotUpdateN(&rob8[i], camX, pls, nPl, fps);
+        if (!robotCanBeHit(&rob8[i])) continue;
+        s16 rx = robotGetCenterX(&rob8[i]), ry = robotGetCenterY(&rob8[i]);
+        for (u8 k = 0; k < nPl; k++) {
+            if (!playerAttackHits(pls[k], rx, ry)) continue;
+            robotDamage(&rob8[i], isPlayerSpecialAttack(pls[k]) ? ROBOT_SPECIAL_DMG : 1,
+                        (s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2));
+            if (rob8[i].state == ROBOT_DEAD) addPlayerScore(pls[k], 5);
+            break;
+        }
+    }
+}
+
+static void rob8Release(void) {
+    for (u8 i = 0; i < L8_ROB_N; i++) {
+        if (rob8[i].sprite) { SPR_releaseSprite(rob8[i].sprite); rob8[i].sprite = NULL; }
+        for (u8 b = 0; b < ROBOT_BOLTS; b++)
+            if (rob8[i].laserSpr[b]) { SPR_releaseSprite(rob8[i].laserSpr[b]); rob8[i].laserSpr[b] = NULL; }
+        if (rob8[i].bubble) { SPR_releaseSprite(rob8[i].bubble); rob8[i].bubble = NULL; }
+        rob8[i].state = ROBOT_INACTIVE;
+    }
+}
 
 static const SbgBlk2D technoMap = {
     (const u32*) techno_tiles,
@@ -645,6 +699,10 @@ SceneId showScene81() {
 
     static Traag traag;
     traagInit(&traag);
+    for (u8 i = 0; i < L8_ROB_N; i++) robotInit(&rob8[i]);   // (18/11)
+    u8   robSt = 0;                    // (18/11) robots del latigo: 0 sin salir, 1 en pelea, 2 destruidos
+    u8   robSpawned = 0;
+    u16  robCd = 0, robWait = 0;
     bool bossStarted = FALSE;
     u8   bossMusicDelay = 0;     // (16/11) frames hasta arrancar el tema del jefe (tras el XGM2_stop)
     u8   bossDoorSfxDelay = 0;   // (16/11) frames hasta el portazo (capsule_door_sfx)
@@ -1005,12 +1063,35 @@ SceneId showScene81() {
                 waveSpawned++;
                 alive++;
             }
-            if (waveSpawned >= waveTot && alive == 0 && !pilHold) camLockX = -1;
+            if (waveSpawned >= waveTot && alive == 0 && !pilHold && robSt != 1) camLockX = -1;
         }
 
         // (18/10) La Y de camara para lo que dibuja enemy.c (soldiers y sus
         // proyectiles) y player.c.
         stageCamY = cameraY;
+
+        // --- (18/11) Los 3 robots del latigo antes de Traag --------------------------------
+        // Salen al limpiar la ultima oleada con la camara ya al fondo; camara trabada hasta que caen
+        // los 3 (el boss no arranca antes: ver robSt en la condicion de Traag).
+        if (phase == PH_BOTTOM && robSt == 0 && botIdx == BOT_WAVES - 1 && botFired &&
+            waveSpawned >= waveTot && alive == 0 && cameraX >= L8_BOT_CAM_MAX_X) {
+            robSt = 1;
+            camLockX = cameraX;
+            robCd = 0; robWait = 0;
+        }
+        if (robSt == 1) {
+            camLockX = cameraX;
+            if (robCd) robCd--;
+            if (robSpawned < L8_ROB_N && !robCd) {
+                if (rob8Spawn(robSpawned, cameraX)) {
+                    robSpawned++; robWait = 0; robCd = L8_ROB_GAP;
+                } else if (++robWait >= L8_ROB_GIVEUP) {
+                    robSpawned++; robWait = 0;       // sin VRAM: se saltea ese (como las oleadas)
+                }
+            }
+            rob8Update(pls, nPl, cameraX, fps);
+            if (robSpawned >= L8_ROB_N && !rob8AnyActive()) robSt = 2;
+        }
 
         // --- Foot soldiers -----------------------------------------------------
         enemySetScreenWalls((camLockX >= 0 && cameraX >= camLockX) || cameraX >= L8_BOT_CAM_MAX_X);   // (12/11)
@@ -1136,7 +1217,7 @@ SceneId showScene81() {
 
         // --- Jefe: Traag -------------------------------------------------------
         if (!bossStarted && phase == PH_BOTTOM && botFired && botIdx == BOT_WAVES - 1 &&
-            waveSpawned >= waveTot &&
+            waveSpawned >= waveTot && robSt == 2 &&
             alive == 0 && cameraX >= L8_BOT_CAM_MAX_X && leadFeetX >= L8_BOSS_FEET_X) {
             bossStarted = TRUE;
             pz8On = TRUE;                  // (14/11) aparece la pizza
@@ -1259,6 +1340,7 @@ SceneId showScene81() {
     if (footDoor) { SPR_releaseSprite(footDoor); footDoor = NULL; }   // (14/11)
     tlEnd();                                                       // (30/10)
     traagRelease(&traag);
+    rob8Release();                                                 // (18/11)
     pizzaRelease8();                                               // (14/11)
     DMA_setMaxQueueSizeToDefault();
     VDP_setTextPriority(0);

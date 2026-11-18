@@ -576,7 +576,7 @@ static void traagBlowHits(Traag* g, Player** pls, u8 nPl) {
         if (!zOverlap(getPlayerJumpZ(pls[k]), b[1], b[3])) continue;
         g->hitMask |= bit;
         XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        playerHitBarsKnockdown(pls[k], x, TRAAG_BLOW_DMG);
+        playerHitBarsKnockdownAir(pls[k], x, TRAAG_BLOW_DMG);   // (18/11) tambien si salta (antes lo descartaba playerCanBeHit)
     }
 }
 
