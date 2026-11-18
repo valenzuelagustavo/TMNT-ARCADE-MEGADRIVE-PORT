@@ -1478,7 +1478,7 @@ static void dlgUpdate(const Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) 
 // ---------------------------------------------------------------------------
 // Salida por la alcantarilla (11/10): ver LVL21_OUT_*
 // ---------------------------------------------------------------------------
-typedef enum { OUT_WAIT = 0, OUT_WALK, OUT_READY, OUT_JUMP, OUT_SINK, OUT_GONE } OutState;
+typedef enum { OUT_WAIT = 0, OUT_CHEER, OUT_WALK, OUT_READY, OUT_JUMP, OUT_SINK, OUT_GONE } OutState;
 static u8 outSt[MAX_PLAYERS];
 
 static void lvl21OutroStart(u8 nPl) {
@@ -1508,12 +1508,17 @@ static bool lvl21OutroStep(Player** pls, u8 nPl, bool* onPlat, bool* wasAir) {
             // trampa del pozo, levantarse de un derribo...).
             if (playerInManhole(p)) { playerManholeStep(p); break; }
             if ((p->state == STATE_IDLE || p->state == STATE_WALKING) && !onPlat[k]) {
-                outSt[k] = OUT_WALK;
+                playerCheerStart(p);               // (17/11) gano: salto de alegria + Cowabunga antes de tirarse
+                outSt[k] = OUT_CHEER;
             } else {
                 s16 px = p->x, py = p->y;
                 updatePlayer(p);
                 playerStepStreet(p, k, px, py, &onPlat[k], &wasAir[k]);
             }
+            break;
+
+        case OUT_CHEER:
+            if (playerCheerStep(p)) outSt[k] = OUT_WALK;
             break;
 
         case OUT_WALK: {

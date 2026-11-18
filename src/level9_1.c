@@ -216,6 +216,11 @@ SceneId showScene91() {
     clone2.second = 1;
     u8 phase = 0;                       // 0 espera, 1 Krang, 2 Shredder, 3 explota
     u16 tdT = 0, tdNext = 0;            // (13/10) explosion del tecnodromo
+    // (17/11) Al vencer a Shredder: las tortugas festejan (salto + Cowabunga) y despues caminan hacia la izquierda
+    // hasta salir del nivel MIENTRAS explota el tecnodromo. 0 no empezo, 1 esperando que se asienten (terminan lo
+    // que hacian), 2 festejo, 3 caminan, 4 ya salieron todas. El temblor (TD_SHAKE_T) se alarga hasta que salen.
+    u8  vcSt = 0, vcDone = 0;
+    u16 vcT = 0, tdShakeEnd = TD_SHAKE_T;
     u8  tdFlash = 0;
     for (u16 i = 0; i < TD_BOOMS; i++) tdBoom[i].s = NULL;
     s16 laneTop = L9_LANE_T;
@@ -268,7 +273,10 @@ SceneId showScene91() {
         if (jump != PAUSE_NO_JUMP) break;
         bossVoUpdate();
 
-        for (u8 k = 0; k < nPl; k++) updatePlayer(pls[k]);
+        for (u8 k = 0; k < nPl; k++) {
+            if (phase == 3 && vcSt >= 2) continue;      // (17/11) guionadas: no leen el joystick
+            updatePlayer(pls[k]);
+        }
 
         if (nPl == 1) {
             u8 ch2 = p2JoinPoll(hudPlayerCol(1));
@@ -360,15 +368,57 @@ SceneId showScene91() {
                 phase = 3;
                 tdT = 0;
                 tdNext = 0;
+                vcSt = 1; vcT = 0; vcDone = 0; tdShakeEnd = TD_SHAKE_T;
                 for (u16 i = 0; i < 16; i++) target[32 + i] = explosion_sprite.palette->data[i];
                 PAL_setColors(32, &target[32], 16, DMA_QUEUE);
+            }
+        }
+
+        if (phase == 3 && vcSt >= 1 && vcSt < 4) {
+            vcT++;
+            if (vcSt == 1) {
+                bool settled = TRUE;
+                for (u8 k = 0; k < nPl; k++) {
+                    Player* p = pls[k];
+                    if (isPlayerGameOver(p) || !p->sprite) continue;
+                    if (!((p->state == STATE_IDLE || p->state == STATE_WALKING) && !isPlayerJumping(p))) settled = FALSE;
+                }
+                if (settled || vcT >= 90) {
+                    for (u8 k = 0; k < nPl; k++) {
+                        Player* p = pls[k];
+                        if (isPlayerGameOver(p) || !p->sprite) { vcDone |= (u8)(1 << k); continue; }
+                        p->state = STATE_IDLE;
+                        p->jumpZ = 0; p->jumpZq = 0;
+                        playerCheerStart(p);
+                    }
+                    vcSt = 2;
+                }
+            } else if (vcSt == 2) {
+                bool all = TRUE;
+                for (u8 k = 0; k < nPl; k++) {
+                    if (vcDone & (1 << k)) continue;
+                    if (playerCheerStep(pls[k])) vcDone |= (u8)(1 << k);
+                    else all = FALSE;
+                }
+                if (all) { vcSt = 3; vcDone = 0; }
+            } else {
+                bool all = TRUE;
+                for (u8 k = 0; k < nPl; k++) {
+                    Player* p = pls[k];
+                    if (isPlayerGameOver(p) || !p->sprite) continue;
+                    // fuera de pantalla por la izquierda (el marco entero, no solo el cuerpo)
+                    if (!playerCutsceneWalkTo(p, (s16)(L9_CAM_X - PLAYER_SPRITE_W - 8), p->y)) all = FALSE;
+                }
+                if (all) vcSt = 4;
             }
         }
 
         s16 camX = L9_CAM_X, camY = L9_CAM_Y;
         if (phase == 3) {
             tdT++;
-            if (tdT <= TD_SHAKE_T) {
+            // (17/11) el temblor sigue hasta que salen las tortugas (tope: 200 cuadros de mas)
+            if (vcSt < 4 && tdT >= tdShakeEnd && tdT < TD_SHAKE_T + 200) tdShakeEnd = (u16)(tdT + 1);
+            if (tdT <= tdShakeEnd) {
                 // Tiembla (planos y sprites juntos) y explota por todos lados.
                 s16 sx = (s16)((random() % (TD_SHAKE_AMP * 2 + 1)) - TD_SHAKE_AMP);
                 s16 sy = (s16)((random() % (TD_SHAKE_AMP * 2 + 1)) - TD_SHAKE_AMP);
@@ -387,7 +437,7 @@ SceneId showScene91() {
                 if (tdT == 1 || tdT == 60 || tdT == 110 || tdT == 150 ||
                     tdT == 185 || tdT == 210 || tdT == 228)
                     tdFlash = (tdT == 1) ? 6 : 3;
-            } else if (tdT == TD_SHAKE_T + 1) {
+            } else if (tdT == tdShakeEnd + 1) {
                 VDP_setHorizontalScroll(BG_A, 0);
                 VDP_setHorizontalScroll(BG_B, 0);
                 VDP_setVerticalScroll(BG_A, 0);
@@ -403,7 +453,7 @@ SceneId showScene91() {
             tdBoomUpdate(camX, camY);
         }
 
-        if (phase == 3 && tdT > TD_SHAKE_T) {
+        if (phase == 3 && tdT > tdShakeEnd) {
             // fundiendo a blanco: no tocar las paletas
         } else if (tdFlash) {
             static const u16 white48[48] = {
@@ -421,7 +471,7 @@ SceneId showScene91() {
             else { drawPlayers(pls, nPl, camX, camY); SPR_update(); SYS_doVBlankProcess(); continue; }
         }
 
-        if (!(phase == 3 && tdT > TD_SHAKE_T))
+        if (!(phase == 3 && tdT > tdShakeEnd))
             portalCycle(final_portal.palette->data, tick++);
         if (phase == 1 && krangWhiteFlash()) {
             PAL_setColors(0,  white16, 16, DMA_QUEUE);

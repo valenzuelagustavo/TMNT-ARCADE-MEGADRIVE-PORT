@@ -976,7 +976,7 @@ static void yipUpdate(s16 camX) {
     SPR_setPosition(yipSay, bx, by);
 }
 
-enum { XT_OFF, XT_SETTLE, XT_WALK, XT_JUMP, XT_HOLD };
+enum { XT_OFF, XT_SETTLE, XT_WALK, XT_CHEER, XT_JUMP, XT_HOLD };   // (17/11) XT_CHEER: salto de alegria antes de salir
 #define FOOT_DX  (PLAYER_SPRITE_W / 2)   // de x (borde del frame) al eje de los pies
 #define XT_STAND_X      24     // el centro de la tortuga, desde el borde izquierdo (3 tiles)
 #define XT_OUT_X       112     // y el salto la deja a esta distancia fuera del borde
@@ -988,10 +988,11 @@ enum { XT_OFF, XT_SETTLE, XT_WALK, XT_JUMP, XT_HOLD };
 static u8  xtSt;
 static u16 xtT;
 static u8  xtDone;             // bit k: la tortuga k ya salio
+static u8  xtCheerDone;        // (17/11) bit k: la tortuga k ya termino su salto de alegria
 
 static void bossInit31(void) {
     yipSay = NULL;
-    xtSt = XT_OFF; xtT = 0; xtDone = 0;
+    xtSt = XT_OFF; xtT = 0; xtDone = 0; xtCheerDone = 0;
     baxterInit(&baxter);
     baxterRatInitAll();
 }
@@ -1046,9 +1047,28 @@ static bool bossExit31(Player** pls, u8 nPl, s16 camX) {
             if (!playerCutsceneWalkTo(p, (s16)(camX + XT_STAND_X - FOOT_DX), p->y)) all = FALSE;
         }
         if (all || xtT >= XT_WALK_MAX) {
+            // (17/11) Gano: primero el salto de alegria con el Cowabunga y despues salen saltando.
+            xtCheerDone = 0;
             for (u8 k = 0; k < nPl; k++) {
                 Player* p = pls[k];
-                if (isPlayerGameOver(p) || !p->sprite) { xtDone |= (u8)(1 << k); continue; }
+                if (isPlayerGameOver(p) || !p->sprite) { xtDone |= (u8)(1 << k); xtCheerDone |= (u8)(1 << k); continue; }
+                playerCheerStart(p);
+            }
+            xtSt = XT_CHEER; xtT = 0;
+        }
+        break;
+    }
+    case XT_CHEER: {
+        bool all = TRUE;
+        for (u8 k = 0; k < nPl; k++) {
+            if (xtCheerDone & (1 << k)) continue;
+            if (playerCheerStep(pls[k])) xtCheerDone |= (u8)(1 << k);
+            else all = FALSE;
+        }
+        if (all) {
+            for (u8 k = 0; k < nPl; k++) {
+                Player* p = pls[k];
+                if (xtDone & (1 << k)) continue;
                 playerExitJumpStart(p, (s16)(camX - XT_OUT_X), (s16)(stageCamY - XT_OUT_UP),
                                     XT_JUMP_F, PLAYER_EXIT_JUMP_PEAK);
             }

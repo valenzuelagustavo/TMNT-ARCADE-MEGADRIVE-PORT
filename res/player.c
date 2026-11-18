@@ -230,6 +230,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->palIdx        = palette;
     p->hitBtnSpr     = NULL;     // (18/10) el motor de sprites ya se reinicio
     p->hitBtnT       = 0;
+    playerCheerReset();          // (17/11) idem: sin globo del salto de alegria
     p->jumpShSpr     = NULL;     // (13/11) idem: el motor de sprites ya se reinicio
     p->throwCd       = 0;
     p->bossKickSpent = 0;
@@ -1607,6 +1608,18 @@ void updatePlayer(Player* p) {
             // (30/10) Electrocutada (playerElectroHit): los 2 cuadros van a mano
             // (alternan cada PLAYER_ELECTRO_TICK frames, mas rapido que los 10
             // ticks de la hoja) y el estado dura lo que el hurtTimer.
+            // (17/11) Idem la quemada (playerBurnHit): alterna los cuadros 0 y 1 de ANIM_BURN cada 10 frames (lo
+            // que hacia la auto-animacion de la hoja) y dura lo que el hurtTimer.
+            if (p->sprite->animInd == ANIM_BURN && !SPR_getAutoAnimation(p->sprite)) {
+                SPR_setFrame(p->sprite, (s16)(((PLAYER_BURN_FRAMES - p->hurtTimer) / 10) & 1));
+                if (p->hurtTimer == 0) {
+                    p->state = STATE_IDLE;
+                    SPR_setAutoAnimation(p->sprite, TRUE);
+                    SPR_setAnimationLoop(p->sprite, TRUE);
+                    SPR_setAnim(p->sprite, ANIM_IDLE);
+                }
+                break;
+            }
             if (p->sprite->animInd == ANIM_ELECTRO && !SPR_getAutoAnimation(p->sprite)) {
                 SPR_setFrame(p->sprite, (s16)((p->hurtTimer / PLAYER_ELECTRO_TICK) & 1));
                 if (p->hurtTimer == 0) {
@@ -2640,7 +2653,6 @@ void playerHitProjectile(Player* p, s16 attackerX, u8 bars) {
 // del HIT la tortuga queda QUIETA con la cabeza carbonizada (ANIM_BURN, 2
 // frames en loop) PLAYER_BURN_FRAMES, sin empuje. Sale por STATE_HURT como
 // cualquier golpe (hurtTimer en 0 + fin de la vuelta de la anim).
-#define PLAYER_BURN_FRAMES  45
 void playerBurnHit(Player* p, s16 attackerX, u8 bars) {
     if (!playerCanBeHitAir(p)) return;
     playerTakeHit(p, attackerX, bars, FALSE);
@@ -2649,8 +2661,9 @@ void playerBurnHit(Player* p, s16 attackerX, u8 bars) {
     p->hurtTimer  = PLAYER_BURN_FRAMES;
     if (p->invincible < PLAYER_BURN_FRAMES + PLAYER_HURT_INVINCIBLE)
         p->invincible = PLAYER_BURN_FRAMES + PLAYER_HURT_INVINCIBLE;
-    SPR_setAutoAnimation(p->sprite, TRUE);
-    SPR_setAnimationLoop(p->sprite, TRUE);
+    // (17/11) Los cuadros 2-3 de esta fila son del salto de alegria: la quemada alterna a mano el 0 y el 1.
+    SPR_setAutoAnimation(p->sprite, FALSE);
+    SPR_setAnimationLoop(p->sprite, FALSE);
     SPR_setAnimAndFrame(p->sprite, ANIM_BURN, 0);
 }
 
@@ -3326,6 +3339,116 @@ bool playerExitJumpStep(Player* p) {
     if (p->exT >= p->exN) {
         p->jumpZ = 0; p->jumpZq = 0;
         p->state = STATE_IDLE;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+// ---------------------------------------------------------------------------
+// (17/11) SALTO DE ALEGRIA -- ver player.h
+// ---------------------------------------------------------------------------
+#define CHEER_CROUCH_T   12      // frames agachada antes de despegar
+#define CHEER_JUMP_T     28      // frames en el aire
+#define CHEER_LAND_T      8      // agachada de nuevo al caer
+#define CHEER_VO_RATE  6650      // rate del WAV (audio.res)
+#define CHEER_BUB_TAILX  42      // x de la cola dentro del globo (104x48)
+#define CHEER_BUB_W     104
+#define CHEER_BUB_H      42      // alto del arte (el sprite mide 48)
+#define CHEER_BUB_HEAD   88      // de los pies al borde de abajo del globo (la tortuga mide ~80 de alto)
+
+static Sprite*       cheerBub   = NULL;
+static const Player* cheerOwner = NULL;
+
+static void cheerBubOff(void) {
+    if (cheerBub) { SPR_releaseSprite(cheerBub); cheerBub = NULL; }
+    cheerOwner = NULL;
+}
+
+void playerCheerReset(void) { cheerBub = NULL; cheerOwner = NULL; }   // el motor de sprites ya se reinicio
+
+static bool cheerHasFrames(const Player* p) {
+    return p->sprite && p->numAnims > ANIM_BURN && p->sprite->definition &&
+           p->sprite->definition->animations[ANIM_BURN]->numFrame >= 4;
+}
+
+static void cheerBubPlace(const Player* p) {
+    if (!cheerBub || cheerOwner != p) return;
+    s16 cx = (s16)(p->x + PLAYER_SPRITE_W / 2 - p->cameraOffsetX);
+    s16 bx = (s16)(cx - CHEER_BUB_TAILX);
+    s16 by = (s16)(p->y - p->jumpZ - stageCamY - CHEER_BUB_HEAD - CHEER_BUB_H);
+    if (bx < 0) bx = 0;
+    if (bx > 320 - CHEER_BUB_W) bx = (s16)(320 - CHEER_BUB_W);
+    if (by < 0) by = 0;
+    SPR_setPosition(cheerBub, bx, by);
+}
+
+static void cheerFrame(Player* p, bool air) {
+    if (!p->sprite) return;
+    if (cheerHasFrames(p)) {
+        SPR_setAnimAndFrame(p->sprite, ANIM_BURN, air ? 3 : 2);
+    } else {                                           // sin los cuadros: las poses del salto
+        SPR_setAnimAndFrame(p->sprite, ANIM_JUMP, air ? 1 : 0);
+    }
+}
+
+void playerCheerStart(Player* p) {
+    const u32 fps = IS_PAL_SYSTEM ? 50 : 60;
+    p->comboStep = 0;
+    arcCut(p);
+    p->isJumpKicking = JUMPKICK_NONE;
+    p->state = STATE_JUMPING;
+    p->jumpZ = 0; p->jumpZq = 0;
+    p->exT = 0;
+    // dura lo que la voz (la tortuga espera a que termine el "Cowabunga!"), como minimo el salto entero
+    u16 voice = (u16)(((u32)sizeof(cowabunga_vo) * fps) / CHEER_VO_RATE + 6);
+    u16 minT  = (u16)(CHEER_CROUCH_T + CHEER_JUMP_T + CHEER_LAND_T);
+    p->exN = (voice > minT) ? voice : minT;
+    if (p->sprite) {
+        SPR_setAutoAnimation(p->sprite, FALSE);
+        SPR_setAnimationLoop(p->sprite, FALSE);
+        SPR_setHFlip(p->sprite, p->dir < 0);
+        cheerFrame(p, FALSE);
+    }
+}
+
+bool playerCheerStep(Player* p) {
+    if (p->exT < p->exN) p->exT++;
+    u16 t = p->exT;
+    s16 z = 0;
+    if (t == CHEER_CROUCH_T) {                         // despega: voz + globo (una sola vez por tanda)
+        if (!cheerBub) {
+            XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+            cheerBub = SPR_addSprite(&cowabunga_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+            if (cheerBub) SPR_setDepth(cheerBub, SPR_MIN_DEPTH);
+            cheerOwner = p;
+        }
+    }
+    if (t < CHEER_CROUCH_T) {
+        cheerFrame(p, FALSE);
+    } else if (t < CHEER_CROUCH_T + CHEER_JUMP_T) {
+        s32 u = (s32)(t - CHEER_CROUCH_T);
+        z = (s16)((4 * (s32)PLAYER_CHEER_PEAK * u * (CHEER_JUMP_T - u)) / ((s32)CHEER_JUMP_T * CHEER_JUMP_T));
+        cheerFrame(p, TRUE);
+    } else if (t < CHEER_CROUCH_T + CHEER_JUMP_T + CHEER_LAND_T) {
+        cheerFrame(p, FALSE);
+    } else if (p->sprite && p->sprite->animInd != ANIM_IDLE) {
+        SPR_setAutoAnimation(p->sprite, TRUE);
+        SPR_setAnimationLoop(p->sprite, TRUE);
+        SPR_setAnim(p->sprite, ANIM_IDLE);
+    }
+    p->jumpZ  = z;
+    p->jumpZq = (s32)z << PLAYER_JUMP_Q;
+    playerRenderAt(p);
+    cheerBubPlace(p);
+    if (p->exT >= p->exN) {
+        p->jumpZ = 0; p->jumpZq = 0;
+        p->state = STATE_IDLE;
+        if (cheerOwner == p) cheerBubOff();
+        if (p->sprite) {
+            SPR_setAutoAnimation(p->sprite, TRUE);
+            SPR_setAnimationLoop(p->sprite, TRUE);
+            SPR_setAnim(p->sprite, ANIM_IDLE);
+        }
         return TRUE;
     }
     return FALSE;

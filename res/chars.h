@@ -11,5 +11,6 @@ extern const SpriteDefinition slash_player;
 extern const SpriteDefinition don_player;
 extern const SpriteDefinition hit_buttons;
 extern const SpriteDefinition jump_shadow;
+extern const SpriteDefinition cowabunga_bubble;
 
 #endif // _RES_CHARS_H_

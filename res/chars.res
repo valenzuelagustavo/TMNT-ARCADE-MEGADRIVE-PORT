@@ -65,3 +65,8 @@ SPRITE hit_buttons "/sprites/hit_buttons.png" 10 4 FAST 0
 // (ovalo alargado, el gris de la sombra horneada = indice 4 de PAL1), el frame se elige por altura.
 // Usa la paleta de las tortugas (PAL1): no lleva PALETTE.
 SPRITE jump_shadow "/sprites/jump_shadow.png" 4 1 FAST 0
+
+// (17/11) Globo "COWABUNGA!" del salto de alegria (player.c, playerCheerStart/Step). 104x48 = 13x6 tiles; el arte
+// de Gustavo (cowabunga_baloon.png, 104x42) pasado por tools/gen_cowabunga_baloon.py a los INDICES de la paleta de las
+// tortugas (PAL1), que es con la que se dibuja: no lleva PALETTE. La cola del globo queda a ~42 px del borde izquierdo.
+SPRITE cowabunga_bubble "/sprites/cowabunga_baloon_pal1.png" 13 6 FAST 0

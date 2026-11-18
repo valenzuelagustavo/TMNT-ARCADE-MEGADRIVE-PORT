@@ -1223,6 +1223,21 @@ bool playerExitJumpStep(Player* p);
 void playerManholeEnter(Player* p);
 bool playerManholeGone(const Player* p);
 
+// ---------------------------------------------------------------------------
+// (17/11) SALTO DE ALEGRIA al ganarle a un jefe (Bebop, Baxter, Tora, Shogun, Shredder)
+// ---------------------------------------------------------------------------
+// Dos cuadros nuevos al final de la fila ANIM_BURN de las 4 hojas (cuadro 2 = agachada, 3 = saltando de
+// alegria; la quemada usa los cuadros 0-1 a mano, ver STATE_HURT). La tortuga se agacha, salta (en el lugar,
+// PLAYER_CHEER_PEAK px) con el "COWABUNGA!" y su globo, y cae; despues espera a que termine la voz.
+// Como playerExitJumpStart/Step: el nivel llama Step EN LUGAR de updatePlayer hasta que devuelve TRUE
+// (ahi la tortuga queda en STATE_IDLE). Con varias tortugas a la vez suena UNA sola voz y UN globo (el de
+// la primera que despega). Hojas sin los cuadros (Slash): salta con las poses de ANIM_JUMP.
+#define PLAYER_CHEER_PEAK   24
+#define PLAYER_BURN_FRAMES  45     // duracion del golpe de la llamarada (antes local de player.c)
+void playerCheerStart(Player* p);
+bool playerCheerStep(Player* p);
+void playerCheerReset(void);      // al iniciar un nivel: suelta el globo si quedo uno
+
 // (23/10) PATADA VOLADORA GUIONADA (final de Central Park: la tortuga patea
 // el disco). Como playerExitJumpStart / Step (arco de 'frames' con 'peak' px
 // de alto hasta (tx = X del frame, ty = lane)), pero (24/10) desde el 45%

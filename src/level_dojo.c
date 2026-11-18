@@ -59,10 +59,15 @@ static Shogun shogun;
 static void bossInitDojo(void) { shogunInit(&shogun); }
 
 static u16 bossEndWait;             // (10/11) frames esperando a que terminen de explotar los soldiers
+// (17/11) Al vencer a Shogun las tortugas festejan (salto + Cowabunga) antes de cerrar el nivel.
+// 0 esperando que se asienten, 1 festejo, 2 listo.
+static u8  dojoCheerSt, dojoCheerDone;
+static u16 dojoCheerT;
 
 static void bossStartDojo(s16 camX, s16 levelW) {
     (void)levelW;
     bossEndWait = 0;
+    dojoCheerSt = 0; dojoCheerDone = 0; dojoCheerT = 0;
     dojoPropsBoss(TRUE);            // (10/11) se abre UNA vez la puerta de la pantalla final y salen 3 soldiers
     shogunSpawn(&shogun, (s16)(camX + 24), (s16)(camX + SCREEN_W - 24),
                 LVLDOJO_WALK_Y_MIN, LVLDOJO_WALK_Y_MAX);
@@ -96,6 +101,39 @@ static bool bossUpdateDojo(Player** pls, u8 nPl, s16 camX) {
     if (!shogunIsFinished(&shogun)) return FALSE;
     // El nivel termina cuando el jefe ya se fue Y no queda ningun soldier (tope de 10 s por si alguno se traba).
     if (alive && ++bossEndWait < (u16)(10 * (IS_PAL_SYSTEM ? 50 : 60))) return FALSE;
+    // (17/11) Festejo: esperan a asentarse (terminan lo que hacian, tope 90 cuadros), saltan con el Cowabunga y recien
+    // ahi termina el nivel.
+    dojoCheerT++;
+    if (dojoCheerSt == 0) {
+        bool settled = TRUE;
+        for (u8 k = 0; k < nPl; k++) {
+            Player* p = pls[k];
+            if (isPlayerGameOver(p) || !p->sprite) continue;
+            if (!((p->state == STATE_IDLE || p->state == STATE_WALKING) && !isPlayerJumping(p))) settled = FALSE;
+        }
+        if (settled || dojoCheerT >= 90) {
+            stageScriptMask = 0x0F;
+            for (u8 k = 0; k < nPl; k++) {
+                Player* p = pls[k];
+                if (isPlayerGameOver(p) || !p->sprite) { dojoCheerDone |= (u8)(1 << k); continue; }
+                p->state = STATE_IDLE;
+                p->jumpZ = 0; p->jumpZq = 0;
+                playerCheerStart(p);
+            }
+            dojoCheerSt = 1;
+        }
+        return FALSE;
+    }
+    if (dojoCheerSt == 1) {
+        bool all = TRUE;
+        for (u8 k = 0; k < nPl; k++) {
+            if (dojoCheerDone & (1 << k)) continue;
+            if (playerCheerStep(pls[k])) dojoCheerDone |= (u8)(1 << k);
+            else all = FALSE;
+        }
+        if (all) dojoCheerSt = 2;
+        return FALSE;
+    }
     return TRUE;
 }
 

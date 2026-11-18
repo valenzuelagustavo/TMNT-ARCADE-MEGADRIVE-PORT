@@ -776,8 +776,9 @@ static void bossStartSnow(s16 camX, s16 levelW) {
 #define END_BIG_TK        5
 #define END_DISCO_CY     (DISCO_TOP + 34)  // centro del disco (pantalla)
 
-enum { END_OFF, END_SETTLE, END_WALK, END_KICK, END_BOOMS, END_HOLD, END_DONE };
+enum { END_OFF, END_SETTLE, END_CHEER, END_WALK, END_KICK, END_BOOMS, END_HOLD, END_DONE };   // (17/11) END_CHEER
 static u8  endSt;
+static u8  endCheerDone;     // (17/11) bit k: la tortuga k ya termino su salto de alegria
 static u16 endT;
 static s8  endWho, endSide;
 
@@ -964,7 +965,23 @@ static bool endUpdate(Player** pls, u8 nPl, s16 camX) {
         endSide = (getPlayerHurtCX(pls[(u8)endWho]) <= DISCO_X) ? -1 : 1;   // de que lado queda
         if (!disco.s) endSide = -1;
         PAL_setPalette(PAL3, baxter_boom.palette->data, DMA);
-        endSt = END_WALK; endT = 0;
+        // (17/11) Le gano a Tora: salto de alegria con el Cowabunga de todas, y despues la patada al disco.
+        endCheerDone = 0;
+        for (u8 k = 0; k < nPl; k++) {
+            if (isPlayerGameOver(pls[k]) || !pls[k]->sprite) { endCheerDone |= (u8)(1 << k); continue; }
+            playerCheerStart(pls[k]);
+        }
+        endSt = END_CHEER; endT = 0;
+        return FALSE;
+    }
+    case END_CHEER: {
+        bool all = TRUE;
+        for (u8 k = 0; k < nPl; k++) {
+            if (endCheerDone & (1 << k)) continue;
+            if (playerCheerStep(pls[k])) endCheerDone |= (u8)(1 << k);
+            else all = FALSE;
+        }
+        if (all) { endSt = END_WALK; endT = 0; }
         return FALSE;
     }
     default: break;
