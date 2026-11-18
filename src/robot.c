@@ -34,8 +34,8 @@ static void robotRender(Robot* r) {
     s16 fl = r->x - (flip ? (ROBOT_FRAME_W - ROBOT_BODY_CX) : ROBOT_BODY_CX);
     SPR_setHFlip(r->sprite, flip);
     SPR_setPosition(r->sprite, fl - r->cameraOffsetX, r->y - ROBOT_FOOT_OFFSET - r->z);
-    // (21/10) Titila mientras es invulnerable.
-    SPR_setVisibility(r->sprite, (r->invuln & 4) ? HIDDEN : AUTO_FAST);
+    // (18/11) Ya no titila al ser golpeado (la invulnerabilidad sigue, pero se queda visible).
+    SPR_setVisibility(r->sprite, AUTO_FAST);
     SPR_setDepth(r->sprite, -(r->y));
 }
 
@@ -294,8 +294,9 @@ s16 robotGetCenterY(const Robot* r) { return r->y; }
 void robotDamage(Robot* r, s16 dmg, s16 attackerX) {
     if (!robotCanBeHit(r)) return;
     r->hp -= (dmg > 1) ? ROBOT_SPECIAL_DMG : ROBOT_NORMAL_DMG;   // (08/11) 12 de salud como la ROM
-    // (16/10) "mouser (rodney or manhole) hit" del arcade, en cualquier golpe.
-    XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    // (18/11) El mismo sonido que al golpear a Baxter (baxter_hit_sfx), en cualquier golpe.
+    // (antes: "mouser (rodney or manhole) hit" del arcade)
+    XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
 
     // (11/10) Sale DESPEDIDO alejandose del que le pego, mirandolo. El golpe
     // final hace el mismo arco y explota al tocar el piso.

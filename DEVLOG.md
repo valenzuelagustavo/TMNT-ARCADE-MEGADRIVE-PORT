@@ -6475,3 +6475,7 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - Causa: la rafaga son 3 rayos cada ROBOT_BOLT_GAP=4 frames a 8 px/f (32 px entre uno y otro) pero cada rayo usaba la anim LASER de whip_waves, que crece 32 -> 64 -> 96 px: se solapaban y formaban una linea de ~160 px. Ademas nacian en el CENTRO del cuerpo (r->x), unos 33 px antes del aro de la punta del arma (medido en robot_whip.png anim 9: aro en x~51 de la celda, linea pintada desde x~61; centro del cuerpo = 28).
 - Cambios (robot.c/.h): cada rayo es el cuadro 0 fijo (32 px, sin auto-animacion); nacen a ROBOT_BOLT_MUZZLE=33 px del centro (espejado segun dir); la caja de golpe, el corte fuera de camara y el origen del empuje usan ROBOT_BOLT_W=32 en vez de WHIP_SPRITE_W=96; boltCellX corre la celda 96x16 con HFlip (la linea queda en los 32 px de la derecha).
 - Solo chequeo de sintaxis; NO probado en emulador. A ajustar de vista: ROBOT_BOLT_MUZZLE (+-2 px), ROBOT_BOLT_GAP (si queres huecos entre rayos: 6 -> dashes de 32 con 16 de aire). Ojo: los cuadros 3-7 del propio robot traen pintada una linea de ~28 px (carga del arma); si se ve doble con los rayos, es eso y no un spawn extra.
+
+## 18/11 (14) - Robot del latigo: sin parpadeo al ser golpeado y con el sonido de Baxter
+- robot.c: robotRender ya no oculta el sprite mientras dura la invulnerabilidad (ROBOT_INVULN_T sigue igual: solo se saca el titilar). robotDamage suena baxter_hit_sfx (el de golpear a Baxter) en vez de mouser_hit_sfx.
+- Solo chequeo de sintaxis; NO probado en emulador.
