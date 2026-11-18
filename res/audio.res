@@ -58,7 +58,10 @@ XGM2 music_intro_arcade "music/01 - Opening Demo.vgm"
 // (18/11) PRUEBA: la intro CANTADA del arcade (res/music/title.wav) como PCM, a 13,3 kHz
 // (el rate por defecto de XGM2). Lo arma tools/gen_title_pcm.py (recorta, filtra, normaliza y
 // cuantiza a 8 bit). La usa src/intro_arcade.c con INTRO_TITLE_PCM 1; con 0 vuelve al vgm.
-WAV intro_title_pcm "audio/intro_title_pcm.wav" XGM2
+// (18/11) 2da prueba: en lugar de este PCM largo (163 KB, desactivado), el vgm con FM6 libre + las 3 voces
+// sueltas de abajo (INTRO_VOICE 1 en intro_arcade.c; ~50 KB).
+// WAV intro_title_pcm "audio/intro_title_pcm.wav" XGM2
+XGM2 music_intro_arcade_vo "music/01 - Opening Demo (FM6 libre).vgm"
 // XGM2 music_intro_arcade "music/01 - Opening Demo (FM6 libre).vgm"
 XGM2 music_level3    "music/10 - The Sewers.vgm"
 // (01/10) Temas del garage (Scene 4) y de la autopista (Scene 5).
@@ -140,10 +143,10 @@ WAV attack_vo "audio/6650/attack.wav" XGM2 6650
 // comprimidas en el tiempo al tempo del vgm sin cambiar el tono. Si se
 // cambian las originales, volver a correr el script.
 // (13/10) DESACTIVADAS (no ocupan ROM): descomentar junto con INTRO_VOICE 1.
-// WAV intro_vo_tmnt   "music/intro_voice/gen/01_teenage_mutant.wav" XGM2
-// WAV intro_vo_tmnt2  "music/intro_voice/gen/02_teenage_mutant.wav" XGM2
-// WAV intro_vo_heroes "music/intro_voice/gen/03_heroes_in_a_half_shell.wav" XGM2
-// WAV intro_vo_power  "music/intro_voice/gen/04_turtle_power.wav" XGM2
+// (18/11) ACTIVAS: samples nuevos de Gustavo (res/music/*.wav) -> tools/gen_intro_voice.py -> res/audio/intro_voice/
+WAV intro_vo_tmnt   "audio/intro_voice/tmnt.wav"   XGM2
+WAV intro_vo_heroes "audio/intro_voice/heroes.wav" XGM2
+WAV intro_vo_power  "audio/intro_voice/power.wav"  XGM2
 WAV scream_april "audio/6650/scream_april.wav" XGM2 6650
 // (31/10) iron_ball.wav NUEVO (1,04 s, un golpe de metal con cola; el viejo era de 0,2 s): suena en
 // cada pique de las bolas de la escalera del 1-1 y de las del ascensor del Technodrome (scenes.c,

@@ -1,37 +1,44 @@
 #!/usr/bin/env python3
 # ============================================================================
-# gen_intro_voice.py -- Prepara la voz cantada de la intro (12/10)
+# gen_intro_voice.py -- Prepara la voz cantada de la intro (12/10; 18/11: samples nuevos)
 # ============================================================================
-# ENTRADA  res/music/intro_voice/0X_*.wav   (las originales, no se tocan)
-# SALIDA   res/music/intro_voice/gen/0X_*.wav  (las que declara audio.res)
+# ENTRADA  res/music/teenage_mutant_ninja_turtles.wav, heroes_in_a_half_shell.wav,
+#          turtle_power.wav   (los samples de Gustavo, 11025 Hz 8 bit; no se tocan)
+# SALIDA   res/audio/intro_voice/{tmnt,heroes,power}.wav   (los que declara audio.res)
+#          8 bit sin signo, mono, a RATE Hz (13300 = el rate por defecto de XGM2, asi
+#          rescomp no re-muestrea).
 #
 # Dos arreglos:
-#   1. VOLUMEN: los WAV vienen muy bajos (picos de 15-19 sobre 128 en 8 bits):
-#      encima de la musica no se escuchaban. Se normalizan a PEAK.
-#   2. TEMPO: el tema del arcade va mas lento que nuestro vgm. Medido en el
-#      video de la intro del arcade (gameplayARCADE/videoplayback.mp4): compas
-#      de 2,595 s contra 2,133 s del vgm. Las voces se COMPRIMEN en el tiempo
-#      a 2,133/2,595 SIN cambiar el tono (WSOLA: se pegan pedacitos de 30 ms
-#      solapados, buscando el empalme que mejor calza), asi las silabas caen
-#      sobre las notas del vgm. Cambiar la velocidad resampleando subiria el
-#      tono ~3,4 semitonos y desafinaria con el tema.
+#   1. VOLUMEN: los WAV vienen bajos (picos de 59-83 sobre 128 en 8 bits): encima de la
+#      musica no se escuchan bien. Se normalizan a PEAK.
+#   2. TEMPO: el tema del arcade va mas lento que nuestro vgm. Medido en el video de la
+#      intro del arcade (gameplayARCADE/videoplayback.mp4): compas de 2,595 s contra
+#      2,133 s del vgm. Las voces se COMPRIMEN en el tiempo a 2,133/2,595 SIN cambiar el
+#      tono (WSOLA: se pegan pedacitos de 30 ms solapados, buscando el empalme que mejor
+#      calza), asi las silabas caen sobre las notas del vgm. Cambiar la velocidad
+#      resampleando subiria el tono ~3,4 semitonos y desafinaria con el tema.
+#      Con STRETCH = 1 (argumento "notempo") no se toca el tempo.
 #
-# Correr desde la raiz:  python3 tools/gen_intro_voice.py
+# Correr desde la raiz:  python3 tools/gen_intro_voice.py [6650|13300] [notempo]
+# (6650 = la mitad de ROM, pero hay que reproducirlas con halfRate = TRUE)
 # ============================================================================
-import os, glob, wave
+import os, sys, wave
+from fractions import Fraction
 import numpy as np
+from scipy.signal import resample_poly
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SRC  = os.path.join(ROOT, "res", "music", "intro_voice")
-DST  = os.path.join(SRC, "gen")
+SRC  = os.path.join(ROOT, "res", "music")
+DST  = os.path.join(ROOT, "res", "audio", "intro_voice")
 
-RATE    = 16000                 # salida (rescomp la pasa a 13,3 kHz)
+FILES = (("teenage_mutant_ninja_turtles.wav", "tmnt.wav"),
+         ("heroes_in_a_half_shell.wav",       "heroes.wav"),
+         ("turtle_power.wav",                 "power.wav"))
+
+RATE    = 13300
 STRETCH = 2.133 / 2.595         # duracion nueva / vieja
 PEAK    = 118                   # pico de salida (8 bits sin signo, +-127)
-WIN     = 480                   # 30 ms
-HOP_OUT = WIN // 2
-TOL     = 160                   # +-10 ms de busqueda del empalme
 
 
 def read(path):
@@ -42,13 +49,17 @@ def read(path):
         else np.frombuffer(raw, np.int16).astype(np.float64) / 256.0
     if ch > 1:
         a = a.reshape(-1, ch).mean(1)
-    if sr != RATE:                                   # resampleo lineal
-        t = np.arange(int(len(a) * RATE / sr)) * (sr / RATE)
-        a = np.interp(t, np.arange(len(a)), a)
-    return a - a.mean()
+    a = a - a.mean()
+    if sr != RATE:                                   # resample con filtro (kaiser)
+        fr = Fraction(RATE, sr)
+        a = resample_poly(a, fr.numerator, fr.denominator, window=('kaiser', 8.6))
+    return a
 
 
 def wsola(x, alpha):
+    WIN = int(0.030 * RATE)         # 30 ms
+    HOP_OUT = WIN // 2
+    TOL = int(0.010 * RATE)         # +-10 ms de busqueda del empalme
     hop_in = HOP_OUT / alpha
     win = np.hanning(WIN)
     n_out = int(len(x) * alpha) + WIN
@@ -82,17 +93,27 @@ def wsola(x, alpha):
 
 
 def main():
+    global RATE
+    stretch = STRETCH
+    for a in sys.argv[1:]:
+        if a == "notempo": stretch = 1.0
+        elif a.isdigit():  RATE = int(a)
     os.makedirs(DST, exist_ok=True)
-    for path in sorted(glob.glob(os.path.join(SRC, "*.wav"))):
-        x = read(path)
-        y = wsola(x, STRETCH)
+    total = 0
+    for src, dst in FILES:
+        x = read(os.path.join(SRC, src))
+        y = wsola(x, stretch) if stretch != 1.0 else x
         y = y * (PEAK / max(1e-6, np.abs(y).max()))
+        # largo multiple de 256 (como lo deja rescomp), con silencio al final
+        pad = (-len(y)) % 256
+        y = np.concatenate([y, np.zeros(pad)])
         out = np.clip(np.round(y) + 128, 0, 255).astype(np.uint8)
-        dst = os.path.join(DST, os.path.basename(path))
-        w = wave.open(dst, "wb")
+        w = wave.open(os.path.join(DST, dst), "wb")
         w.setnchannels(1); w.setsampwidth(1); w.setframerate(RATE)
         w.writeframes(out.tobytes()); w.close()
-        print("%-32s %.2f s -> %.2f s" % (os.path.basename(path), len(x) / RATE, len(y) / RATE))
+        total += len(out)
+        print("%-34s -> %-10s %.2f s, %d bytes" % (src, dst, len(out) / RATE, len(out)))
+    print("rate %d Hz, total %d bytes en ROM" % (RATE, total))
 
 
 if __name__ == "__main__":

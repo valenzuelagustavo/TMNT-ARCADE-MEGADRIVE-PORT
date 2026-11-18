@@ -145,13 +145,13 @@
 // (13/10) DESACTIVADA por ahora (samples de poca calidad; se buscan mejores o
 // que el musico las integre al vgm). Para reactivar: INTRO_VOICE 1, descomentar
 // los WAV intro_vo_* en audio.res y usar el vgm "(FM6 libre)".
-#define INTRO_VOICE 0
+#define INTRO_VOICE 1   // (18/11) activada con los samples nuevos (res/audio/intro_voice) y el vgm FM6 libre
 #if INTRO_VOICE
 typedef struct { const u8* pcm; u32 len; u16 ms; u8 ch; } IntroVo;
 static const IntroVo introVo[] = {
     { intro_vo_tmnt,   sizeof(intro_vo_tmnt),   2110, SOUND_PCM_CH2 },
-    { intro_vo_tmnt2,  sizeof(intro_vo_tmnt2),  4150, SOUND_PCM_CH3 },
-    { intro_vo_tmnt2,  sizeof(intro_vo_tmnt2),  6283, SOUND_PCM_CH2 },
+    { intro_vo_tmnt,   sizeof(intro_vo_tmnt),   4150, SOUND_PCM_CH3 },
+    { intro_vo_tmnt,   sizeof(intro_vo_tmnt),   6283, SOUND_PCM_CH2 },
     { intro_vo_heroes, sizeof(intro_vo_heroes), 8520, SOUND_PCM_CH3 },
     { intro_vo_power,  sizeof(intro_vo_power),  9800, SOUND_PCM_CH2 },
 };
@@ -601,6 +601,8 @@ static bool introBlockDolly(void) {
     introVoNext = 0;             // (12/10) la voz arranca con la musica
 #if INTRO_TITLE_PCM
     XGM2_playPCMEx(intro_title_pcm, sizeof(intro_title_pcm), SOUND_PCM_CH2, 15, FALSE, FALSE);
+#elif INTRO_VOICE
+    playMusicVol(music_intro_arcade_vo, INTRO_MUSIC_VOL);   // (18/11) el vgm con FM6 libre: el DAC queda para la voz
 #else
     playMusicVol(music_intro_arcade, INTRO_MUSIC_VOL);
 #endif
