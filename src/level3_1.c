@@ -29,7 +29,8 @@
 
 #include <genesis.h>
 #include "scenes.h"
-#include "level3_1.h"          // pal_sewer, bg_sewer_tiles/map, bg_sewer_fg (rescomp)
+#include "level3_1.h"          // pal_sewer, bg_sewer_map, bg_sewer_fg (rescomp)
+#include "level3_1_far.h"      // (18/11) bg_sewer_tiles (FAR)
 #include "level3_1_limits.h"   // lvl31WalkTop (generado)
 #include "level3_1_fgtop.h"    // lvl31FgTopX (generado, tools/gen_level3_1_bg.py)
 #include "stage_level.h"

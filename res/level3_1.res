@@ -26,7 +26,7 @@
 NEAR
 
 PALETTE pal_sewer      "images/lvl_3_sewer/bg_sewer_md.png"
-BIN     bg_sewer_tiles "images/lvl_3_sewer/bg_sewer_tiles.bin" 2 2 0 NONE
+// (18/11) bg_sewer_tiles se mudo a su _far.res (zona FAR): stage_bg lo lee con FAR_SAFE.
 BIN     bg_sewer_map   "images/lvl_3_sewer/bg_sewer_map.bin"   2 2 0 NONE
 IMAGE   bg_sewer_fg    "images/lvl_3_sewer/bg_sewer_fg_md.png" NONE ALL
 SPRITE  sewer_fg_top   "images/lvl_3_sewer/sewer_fg_top.png"   1 8 FAST 0

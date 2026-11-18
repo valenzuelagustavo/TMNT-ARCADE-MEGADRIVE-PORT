@@ -37,7 +37,7 @@
 NEAR
 
 PALETTE pal_garage      "images/lvl_4_garage/bg_garage_md.png"
-BIN     bg_garage_tiles "images/lvl_4_garage/bg_garage_tiles.bin" 2 2 0 NONE
+// (18/11) bg_garage_tiles se mudo a su _far.res (zona FAR): stage_bg lo lee con FAR_SAFE.
 BIN     bg_garage_map   "images/lvl_4_garage/bg_garage_map.bin"   2 2 0 NONE
 BIN     bg_garage_var   "images/lvl_4_garage/bg_garage_var.bin"   2 2 0 NONE
 

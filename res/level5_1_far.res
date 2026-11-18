@@ -15,3 +15,13 @@ SPRITE  fw_tire    "images/lvl_5_freeway/fw_tire.png"     8 7   FAST 0
 SPRITE  fw_bomb_boom "images/lvl_5_freeway/fw_bomb_boom.png" 8 8 FAST 0
 SPRITE  fw_moto_alone "images/lvl_5_freeway/fw_moto_alone-sheet.png" 15 8 FAST 0
 SPRITE  fw_tire_pile  "images/lvl_5_freeway/pile_tire.png"           7 10 FAST 0
+
+// =============================================================================
+// level5_1_far.res - los tiles del fondo streameado, en la zona FAR de la ROM (18/11)
+// =============================================================================
+// La zona NEAR (primeros 3 MB) se paso por el PCM de la intro cantada (check_mapper). Este BIN solo
+// lo lee stage_bg.c, una vez al armar el fondo (DMA inmediato) y despues tile por tile por CPU
+// (tileCpu): las dos lecturas pasan por FAR_SAFE, asi que puede vivir pasado el 0x300000.
+// El mapa (bg_*_map) sigue NEAR en su .res de siempre.
+// =============================================================================
+BIN     bg_freeway_tiles  "images/lvl_5_freeway/bg_freeway_tiles.bin" 2 2 0 NONE

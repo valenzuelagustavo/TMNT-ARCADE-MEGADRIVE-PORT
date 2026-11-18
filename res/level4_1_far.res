@@ -19,3 +19,13 @@ SPRITE  cork_bubble    "sprites/cork_screw_baloon.png"          16 4  FAST 0
 //                 64x32, de la hoja del arcade: tools/gen_globos.py), PAL1. Lo usa
 //                 src/garage_van.c con el VO lets_move_vo.
 SPRITE  lets_move_bubble "sprites/lets_move_baloon.png"      8 4   FAST 0
+
+// =============================================================================
+// level4_1_far.res - los tiles del fondo streameado, en la zona FAR de la ROM (18/11)
+// =============================================================================
+// La zona NEAR (primeros 3 MB) se paso por el PCM de la intro cantada (check_mapper). Este BIN solo
+// lo lee stage_bg.c, una vez al armar el fondo (DMA inmediato) y despues tile por tile por CPU
+// (tileCpu): las dos lecturas pasan por FAR_SAFE, asi que puede vivir pasado el 0x300000.
+// El mapa (bg_*_map) sigue NEAR en su .res de siempre.
+// =============================================================================
+BIN     bg_garage_tiles "images/lvl_4_garage/bg_garage_tiles.bin" 2 2 0 NONE

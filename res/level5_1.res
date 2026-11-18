@@ -22,7 +22,7 @@
 NEAR
 
 PALETTE pal_freeway       "images/lvl_5_freeway/bg_freeway.png"
-BIN     bg_freeway_tiles  "images/lvl_5_freeway/bg_freeway_tiles.bin" 2 2 0 NONE
+// (18/11) bg_freeway_tiles se mudo a su _far.res (zona FAR): stage_bg lo lee con FAR_SAFE.
 BIN     bg_freeway_map    "images/lvl_5_freeway/bg_freeway_map.bin"   2 2 0 NONE
 IMAGE   bg_freeway_far    "images/lvl_5_freeway/bg_freeway_far_p0.png" NONE ALL
 

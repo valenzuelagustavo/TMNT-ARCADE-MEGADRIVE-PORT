@@ -84,7 +84,9 @@ static u16 cellEntry(u16 col, u16 row) {
 // frenando las escrituras en pleno cuadro, y la cola queda para los sprites.
 // El slot nuevo todavia no esta en ninguna celda: escribirlo ahora no se ve.
 static void tileCpu(u16 tile, u16 slot) {
-    const u32* src = sbgTiles + ((u32)tile << 3);
+    // (18/11) los tiles de algunos fondos viven en la zona FAR (pasado 0x300000): FAR_SAFE mapea el
+    // banco (no-op si el dato esta en NEAR o sin mapper) y la copia sigue enseguida, sin otro FAR en el medio.
+    const u32* src = (const u32*) FAR_SAFE(sbgTiles + ((u32)tile << 3), 32);
     vu32* const dp = (vu32*)VDP_DATA_PORT;
     VDP_setAutoInc(2);                  // la cola puede haberlo dejado en 128
     *(vu32*)VDP_CTRL_PORT = VDP_WRITE_VRAM_ADDR((u32)(sbgVram + slot) << 5);
@@ -118,8 +120,11 @@ static u16 slotAcquire(u16 tile) {
         (DMA_getQueueSize() + SBG_QUEUE_SPARE >= DMA_getMaxQueueSize() ||
          DMA_getQueueTransferSize() + SBG_BYTES_SPARE >= DMA_getMaxTransferSize()))
         tm = CPU;
+    // (18/11) con tiles FAR la cola de DMA no sirve (corre en el VBlank, con la ventana de banco quiza
+    // en otro lado): por CPU. Con tiles NEAR no cambia nada.
+    if (tm == DMA_QUEUE && (u32)sbgTiles >= 0x300000UL) tm = CPU;
     if (tm == CPU) tileCpu(tile, s);
-    else           VDP_loadTileData(sbgTiles + (u32)tile * 8, sbgVram + s, 1, tm);
+    else           VDP_loadTileData((const u32*) FAR_SAFE(sbgTiles + (u32)tile * 8, 32), sbgVram + s, 1, tm);
     return s;
 }
 
