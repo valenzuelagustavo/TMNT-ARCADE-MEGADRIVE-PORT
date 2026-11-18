@@ -157,11 +157,13 @@
 // la SOMBRA entre BAXTER_SH_Y_MIN y BAXTER_SH_Y_MAX (y de pantalla) y la nave va BAXTER_HOVER_Z mas
 // arriba. Los dos topes salen de las dos reglas: la sombra no baja de la lane mas baja de las
 // tortugas (216) y el sprite (con el balanceo de +-BAXTER_BOB_AMP) no sube del borde de la camara.
-#define BAXTER_HOVER_Z     123
+// (17/11, 2da version) 123 -> 80 por pedido de Gustavo: con 123 la sombra solo recorria 29 px y la nave quedaba
+// pegada al borde de arriba. SH_Y_MIN se recalcula solo (ahora 144: banda de la sombra de 72 px).
+#define BAXTER_HOVER_Z      80
 #define BAXTER_BOB_AMP      12     // el balanceo mueve la nave +-12 px
 #define BAXTER_SH_Y_MAX    216     // sombra: lane mas baja (borde de abajo de la pantalla)
 // Para pegarle, la tortuga tiene que estar en la lane de su sombra (|dy| <= BAXTER_HIT_LANE; el golpe
-// al que vuela no mira la lane, pero con la nave a 123 px del piso desde una lane de arriba le pegaria
+// al que vuela no mira la lane, pero con la nave a BAXTER_HOVER_Z px del piso desde una lane de arriba le pegaria
 // sin saltar). PLAYER_ATK_TOL_Y (res/player.h) vale 20.
 #define BAXTER_HIT_LANE     28
 #define BAXTER_SH_Y_MIN    (BAXTER_FEET_Y + BAXTER_HOVER_Z + BAXTER_BOB_AMP)   // 187: el sprite roza y 0
