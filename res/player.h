@@ -1193,6 +1193,9 @@ bool playerInManhole(const Player* p);
 // nuevo: es un salto que arranca por la mitad, asi que aterriza, se puede
 // patear en el aire y los enemigos la ignoran igual que a cualquier salto.
 void playerDropIn(Player* p, s16 height);
+// (18/11) Entrada SALTANDO desde un punto del piso (garage): arranca un salto normal
+// (como apretar C) mirando a la derecha. La deriva horizontal la pone el nivel.
+void playerJumpIn(Player* p);
 
 // TRUE solo durante la fase 2 (el frame vacío): es la ventana del globo y del
 // voice over. El flanco de subida lo detecta la escena comparándolo con el

@@ -1270,6 +1270,11 @@ static const StageLevel level41 = {
     .maxAlive1P   = 5,               // (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
     .maxAlive2P   = 4,
     .levelW       = LVL41_W,
+    // (18/11) Al empezar, las tortugas saltan desde la marca del piso (rombo oscuro abajo a la
+    // izquierda del fondo). Pies en coordenadas de mundo; ajustar si no cae justo sobre la marca.
+    .enterJump    = TRUE,
+    .enterFeetX   = 31,
+    .enterFeetY   = 186,
     .walkTop      = NULL,           // franja pareja: walkYMin
     .walkCols     = 0,
     .walkYMin     = LVL41_WALK_Y_MIN,

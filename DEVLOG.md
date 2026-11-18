@@ -6490,3 +6490,9 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - VRAM (la cloaca tiene ~210 tiles libres con una tortuga, ~70 con dos): las extra usan HALF (2T) o QUARTER (T, un cuarto + 3 espejos); si ni el QUARTER entra no se ven pero suenan. sprDefragLock sigue en 1 mientras haya alguna.
 - BAXTER_DEAD ahora dura hasta que termina la central Y las extra (~+0,6 s); recien ahi pasa a GONE (el fin de la pelea espera GONE). baxterRelease libera las extra.
 - Solo chequeo de sintaxis; NO probado en emulador. Mirar: que no falte VRAM con 2 jugadores, y que el final del nivel no se sienta demorado. Ajustes: BAXTER_XBOOMS/_GAP/_TICKS y xbOff.
+
+## 18/11 (17) - Garage 4-1: las tortugas entran saltando desde la marca del piso
+- stage_level.h/.c: campos opt-in enterJump/enterFeetX/enterFeetY. Con enterJump los jugadores arrancan escondidos y tras el fundido aparecen sobre la marca (offsets por jugador) y saltan a la derecha (deriva STAGE_ENTER_VX=1 px/f en el aire). Limite izquierdo relajado STAGE_ENTER_LEFT=48 hasta que aterrizan.
+- res/player.c/.h: playerJumpIn() (mismo arranque que el salto del arcade, sin patada, mirando a la derecha).
+- level4_1.c: enterJump=TRUE, pies en (31,186) mundo (rombo oscuro abajo a la izquierda del fondo). Ajustables.
+- Solo chequeo de sintaxis, no probado en emulador.

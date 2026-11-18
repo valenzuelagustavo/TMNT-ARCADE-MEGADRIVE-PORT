@@ -3225,6 +3225,35 @@ void playerDropIn(Player* p, s16 height) {
         SPR_setAnimAndFrame(p->sprite, ANIM_JUMP, 1);
     }
 }
+// (18/11) Entrada saltando desde una marca del piso (garage 4-1): mismo arranque que el
+// salto del arcade, sin patada, mirando a la derecha. 'x/y' ya los puso el nivel.
+void playerJumpIn(Player* p) {
+    if (p->gameOver) return;
+    p->state     = STATE_JUMPING;
+    p->jumpVq    = -PLAYER_JUMP_V0_Q;
+    p->jumpZq    = 0;
+    p->jumpZ     = 0;
+    p->jumpT     = 0;
+    p->jumpCut   = 0;
+    if (PLAYER_ARCADE_CONTROL) {
+        p->jumpVq = -PLAYER_AJ_V_Q;
+        p->jumpZq = (s32)PLAYER_AJ_POP << PLAYER_JUMP_Q;
+        p->jumpZ  = PLAYER_AJ_POP;
+    }
+    p->airFrame  = 1;
+    p->airTimer  = 0;
+    p->idleTimer = 0;
+    p->idleTwice = 0;
+    p->isJumpKicking = JUMPKICK_NONE;
+    p->comboStep = 0;
+    p->hurtTimer = 0;
+    p->dir       = 1;
+    if (p->sprite) {
+        SPR_setHFlip(p->sprite, FALSE);
+        SPR_setAutoAnimation(p->sprite, FALSE);
+        SPR_setAnimAndFrame(p->sprite, ANIM_JUMP, 0);
+    }
+}
 bool playerManholeSpeaking(const Player* p) { return (bool)(p->mhPhase == 2); }
 
 bool playerManholeStep(Player* p) {

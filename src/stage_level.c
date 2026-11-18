@@ -63,6 +63,9 @@ __attribute__((noinline)) static u8 waveEntry(const StageWave* w, u8 idx) {
 #define STAGE_DROP_STAGGER   36
 #define STAGE_DROP_BACK      40     // arrancan esto mas a la izquierda...
 #define STAGE_DROP_TICKS     40     // ...y derivan 1 px/f a la derecha
+// (18/11) Entrada saltando desde una marca del piso (L->enterJump, el garage).
+#define STAGE_ENTER_VX        1     // deriva a la derecha mientras estan en el aire (px/f)
+#define STAGE_ENTER_LEFT     48     // la marca queda a la izquierda del limite normal: se relaja mientras entran
 #define STAGE_CLEAR_SECS      5
 #define VOL_MUSIC_CLEAR      80
 
@@ -1176,7 +1179,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         fgTopUpdate(cameraX);
     }
     // (18/10) Intro: las tortugas no estan hasta que termina.
-    if (L->introStep) {
+    if (L->introStep || L->enterJump) {
         for (u8 k = 0; k < nPl; k++)
             if (pls[k]->sprite) SPR_setVisibility(pls[k]->sprite, HIDDEN);
         if (L->introBegin) L->introBegin(target);
@@ -1205,6 +1208,27 @@ SceneId stageLevelRun(const StageLevel* L) {
             updatePlayer(pls[k]);
         }
         dropTicks = L->dropStraight ? 0 : STAGE_DROP_TICKS;
+    }
+
+    // (18/11) Entrada saltando desde la marca del piso: aparecen sobre la marca (cada uno un
+    // poco corrido para no pisarse) y saltan hacia la derecha. El limite izquierdo se relaja
+    // hasta que aterrizan (la marca esta a la izquierda del borde normal de la pantalla).
+    bool enterActive = FALSE;
+    if (L->enterJump && !L->introStep) {
+        static const s8 offX[MAX_PLAYERS] = { 0, 12, 24, 36 };
+        static const s8 offY[MAX_PLAYERS] = { 0, -12, 12, -24 };
+        for (u8 k = 0; k < nPl; k++) {
+            s16 fy = (s16)(L->enterFeetY + offY[k]);
+            if (fy < L->walkYMin) fy = L->walkYMin;
+            if (fy > L->walkYMax) fy = L->walkYMax;
+            pls[k]->x = (s16)(L->enterFeetX + offX[k] - FOOT_DX);
+            pls[k]->y = fy;
+            setPlayerLeftBound(pls[k], (s16)(cameraX - STAGE_ENTER_LEFT));
+            if (pls[k]->sprite) SPR_setVisibility(pls[k]->sprite, VISIBLE);
+            playerJumpIn(pls[k]);
+            updatePlayer(pls[k]);
+        }
+        enterActive = TRUE;
     }
 
     bool running = TRUE;
@@ -1237,6 +1261,17 @@ SceneId stageLevelRun(const StageLevel* L) {
             for (u8 k = 0; k < nPl; k++)
                 if (isPlayerJumping(pls[k])) pls[k]->x = (s16)(pls[k]->x + 1);
         }
+        // (18/11) Deriva de la entrada saltando; al aterrizar todos se restaura el limite normal.
+        if (enterActive) {
+            bool air = FALSE;
+            for (u8 k = 0; k < nPl; k++)
+                if (isPlayerJumping(pls[k])) { pls[k]->x = (s16)(pls[k]->x + STAGE_ENTER_VX); air = TRUE; }
+            if (!air) {
+                enterActive = FALSE;
+                for (u8 k = 0; k < nPl; k++)
+                    if (pls[k]->x < cameraX) pls[k]->x = cameraX;
+            }
+        }
         // (14/10) Modo ARCADE: quieto 7 s con la camara parada -> misil. En la
         // patineta no (la camara no se mueve nunca: corre el fondo).
         if (!L->autoScrollQ && !stageScriptMask) idleMissileUpdate(pls, nPl, cameraX, stageCamY);
@@ -1268,7 +1303,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         }
         for (u8 k = 0; k < nPl; k++) {
             setPlayerCamera(pls[k], cameraX);
-            setPlayerLeftBound(pls[k], cameraX);
+            setPlayerLeftBound(pls[k], enterActive ? (s16)(cameraX - STAGE_ENTER_LEFT) : cameraX);
             setPlayerRightBound(pls[k], cameraX + SCREEN_W - PLAYER_SPRITE_W);
             // updatePlayer ya lo dibujo, pero antes del recorte de la pared y
             // del movimiento de camara de este frame: se lo reubica.

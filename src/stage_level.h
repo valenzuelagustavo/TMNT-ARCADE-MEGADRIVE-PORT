@@ -210,6 +210,13 @@ typedef struct {
     // (10/11) TRUE: la entrada cayendo es DERECHO desde arriba (el Dojo: como saliendo del hueco
     // del ascensor), sin arrancar a la izquierda ni derivar a la derecha.
     bool dropStraight;
+    // (18/11) ENTRADA SALTANDO desde una marca del piso (el garage: la tortuga sale de la marca
+    // dibujada abajo a la izquierda). Si enterJump: los jugadores arrancan escondidos y, tras el
+    // fundido, aparecen en (enterFeetX, enterFeetY) (coordenadas de MUNDO de los pies; cada uno
+    // un poco corrido) y saltan hacia la derecha. Sin introStep.
+    bool enterJump;
+    s16  enterFeetX;
+    s16  enterFeetY;
     void (*levelUpdate)(Player** pls, u8 nPl, s16 camX);
     void (*levelRelease)(void);
     // (12/10) FONDO QUE CORRE SOLO (Scene 6, patinetas): autoScrollQ != 0 =
