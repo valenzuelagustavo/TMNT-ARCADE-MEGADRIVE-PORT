@@ -2602,6 +2602,14 @@ SceneId showOptions() {
                     // setLoopNumber(-1) SIEMPRE antes del play: el driver
                     // latchea el loop en el instante del play.
                     if (sndPlaying) {
+                        // (18/11) Reporte de un tester (0.5.6, Evergenesis): cambiando seguido entre
+                        // BGM16 (Technodrome, el unico con muestras PCM de bateria) y BGM15/17, el tema
+                        // nuevo queda corrupto. Antes se mandaba el play ENCIMA del tema anterior (con
+                        // su PCM sonando y su tabla de muestras en el Z80); ahora se frena, se dejan
+                        // pasar 2 cuadros (como boss_vo) y recien despues arranca el otro.
+                        XGM2_stop();
+                        SYS_doVBlankProcess();
+                        SYS_doVBlankProcess();
                         XGM2_setLoopNumber(-1);
                         playMusicVol(soundTracks[trackIdx], 100);
                     }
