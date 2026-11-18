@@ -6387,3 +6387,6 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - 2-1 (src/level2_1.c): LVL21_MAX_ALIVE_2P 3 -> 2 (1P queda en 4). Central Park (src/level_snow.c): LVLSNOW_MAX_ALIVE_2P 4 -> 3 (1P 5, 3-4 jugadores 3). Frosty (src/frosty.c): con 2+ jugadores 5 -> 4 (2 por cada lado, igual que con 1).
 - Palancas que NO toque (por si sigue): copos de la nieve (28 sprites con 1-2 jugadores; SNOW_N_FEW 12 con 3-4), STAGE_SPAWN_GAP (20 cuadros) y el tope de 1P (2-1: 4, nieve: 5).
 - Solo chequeo de sintaxis; NO probado en consola.
+
+## 17/11 (3) - Nieve: 18 copos con 2 jugadores
+- Pedido (Gustavo), siguiendo lo de las ralentizaciones: SNOW_N_TWO 18 (src/level_snow.c); 1 jugador sigue en 28 (SNOW_N_MANY) y 3-4 en 12 (SNOW_N_FEW). Menos sprites de VDP para actualizar por cuadro. Solo chequeo de sintaxis; NO probado en consola.

@@ -137,7 +137,8 @@ static const StageBands snowBands = {
 // ---------------------------------------------------------------------------
 // Nieve (sprites)
 // ---------------------------------------------------------------------------
-#define SNOW_N_MANY        28      // copos con 1-2 jugadores
+#define SNOW_N_MANY        28      // copos con 1 jugador
+#define SNOW_N_TWO         18      // (17/11) con 2 jugadores (antes 28): ralentizaciones, menos sprites que actualizar
 #define SNOW_N_FEW         12      // con 3-4 (menos sprites de VDP libres)
 #define SNOW_N             SNOW_N_MANY
 #define SNOW_NEAR_DIV       3      // 1 de cada 3 es de los cercanos
@@ -1046,7 +1047,7 @@ static void lvlSnowInit(void) {
     VDP_loadTileData((const u32*) snow_flakes, stageExtraVram(), LVLSNOW_FLAKES, DMA);
     snowCamX = 0;
     snowT    = 0;
-    snowN    = (numJugadores() > 2) ? SNOW_N_FEW : SNOW_N_MANY;
+    snowN    = (numJugadores() > 2) ? SNOW_N_FEW : (numJugadores() == 2) ? SNOW_N_TWO : SNOW_N_MANY;
     for (u16 i = 0; i < SNOW_N; i++) flakes[i].spr = NULL;
     snowCreate();
     mhInit();                       // (23/10) alcantarillas
