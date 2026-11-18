@@ -6464,3 +6464,8 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - tools/gen_footsoldier_sheets.py: detecta componentes que tocan la fila 0 y empalman con las columnas de la ultima fila de un cuerpo cortado, las baja +H y extiende el lienzo; detecta el ancho de celda; clasifica por paleta (morado, blanco_azulado, naranja, rosa, fucsia_azul, amarillo, granate) y escribe por color: animaciones/*.png, spritesheet_<color>.png, _vista_previa.png + manifest.json.
 - Salida fuera del repo: Downloads/footsoldiers_armados. Solo se reubican piezas con empalme exacto (11 animaciones); las armas sueltas quedan como en el rip.
 - Solo verificado visualmente con hojas antes/despues; no afecta al juego.
+
+## 18/11 (12) - Parquimetro (2-1) y cartel 20 MPH (4-1) lanzados: matan de un golpe a TODO soldier que tocan
+- Causa probable: el bucle de golpes usaba enemyCanBeHit(), que descarta a los soldiers en HURT o con invincible; un soldier recien golpeado por la tortuga (o en su ventana de invencibilidad) era atravesado por el parquimetro sin morir.
+- Cambios: enemy.c/h enemyCanBeKilledByProp() (solo excluye DEAD/INACTIVE/SPAWNING); level2_1.c y level4_1.c usan esa funcion, ponen invincible=0 antes de damageEnemy y, si muere, lo lanzan con enemyDeathPush en el sentido del objeto (sin sfxBoom: suena al caer, como los golpes normales). metersHitEnemy suma el parametro dir.
+- Solo chequeo de sintaxis; NO probado en emulador. Prueba: golpear un soldier y tirarle el parquimetro encima; pasar el parquimetro por 3-4 soldiers seguidos.

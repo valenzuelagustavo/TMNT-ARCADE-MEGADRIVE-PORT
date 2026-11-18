@@ -108,7 +108,7 @@ bool metersPlayerHits(Player** pls, u8 nPl) {
     return any;
 }
 
-bool metersHitEnemy(u16 enemyIdx, s16 ex, s16 ey, s16 halfW, s8* owner) {
+bool metersHitEnemy(u16 enemyIdx, s16 ex, s16 ey, s16 halfW, s8* owner, s8* dir) {
     u8 bit = (u8)(1 << (enemyIdx & 7));
     for (u16 i = 0; i < METERS_COUNT; i++) {
         if (meters[i].state != METER_FLYING) continue;
@@ -117,6 +117,7 @@ bool metersHitEnemy(u16 enemyIdx, s16 ex, s16 ey, s16 halfW, s8* owner) {
         if (abs(ey - meterY[i]) > METER_FLY_TOL_Y) continue;
         meters[i].hitMask |= bit;
         if (owner) *owner = meters[i].owner;
+        if (dir)   *dir   = meters[i].dir;
         return TRUE;
     }
     return FALSE;

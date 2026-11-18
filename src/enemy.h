@@ -1299,6 +1299,9 @@ void enemyKnockdown(Enemy* e, const Player* p);
 // (08/11) La muerte vuela en arco (ver ENEMY_KILL_*) y la EXPLOSION (y su sonido)
 // llega al caer: los que llaman a enemyDeathPush ya no tocan sfxBoom.
 bool enemyCanBeHit(const Enemy* e);
+// (18/11) Objetos lanzados por el jugador (parquimetro del 2-1, cartel del 4-1): matan al soldier
+// que tocan AUNQUE este en HURT / con invencibilidad (sin esto lo atravesaban si lo acababan de golpear).
+bool enemyCanBeKilledByProp(const Enemy* e);
 
 // (28/10) SALTO DEL ESCALON. Cada hoja de soldier tiene como ULTIMA fila (4 cuadros) el salto con el
 // que sube/baja el escalon (tools/gen_foot_ledge_jump.py): 0 parado, 1 inicio del salto, 2 en el

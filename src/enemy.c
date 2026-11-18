@@ -2218,6 +2218,11 @@ bool enemyCanBeHit(const Enemy* e) {
     return TRUE;
 }
 
+bool enemyCanBeKilledByProp(const Enemy* e) {
+    return !(e->state == ENEMY_STATE_DEAD || e->state == ENEMY_STATE_INACTIVE ||
+             e->state == ENEMY_STATE_SPAWNING);
+}
+
 s16 getEnemyCenterX(const Enemy* e) {
     return e->x + e->w / 2;
 }

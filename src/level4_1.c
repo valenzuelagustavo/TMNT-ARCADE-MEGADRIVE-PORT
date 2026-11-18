@@ -409,13 +409,16 @@ static bool signFly(Prop* p, Player** pls, u8 nPl, s16 camX, s16 base) {
     Enemy* en = stageEnemies();
     for (u16 e = 0; en && e < MAX_ENEMIES && e < 8; e++) {
         if (p->hitMask & (1 << e)) continue;
-        if (!enemyCanBeHit(&en[e])) continue;
+        if (!enemyCanBeKilledByProp(&en[e])) continue;   // (18/11) tambien mata en HURT / invencible
         if (a16((s16)(getEnemyCenterX(&en[e]) - poleX)) > SIGN_FLY_HALF_W + enemyBodyHalfW(&en[e])) continue;
         if (a16((s16)(getEnemyCenterY(&en[e]) - base)) > SIGN_FLY_TOL_Y) continue;
         p->hitMask |= (u8)(1 << e);
+        en[e].invincible = 0;
         damageEnemy(&en[e], (s16)(en[e].hp > 0 ? en[e].hp : ENEMY_HP));
-        sfxBoom(15);
-        if (p->owner >= 0 && p->owner < (s8)nPl) addPlayerScore(pls[(u8)p->owner], 1);
+        if (en[e].state == ENEMY_STATE_DEAD) {
+            if (p->owner >= 0 && p->owner < (s8)nPl) addPlayerScore(pls[(u8)p->owner], 1);
+            enemyDeathPush(&en[e], (s16)(getEnemyCenterX(&en[e]) - p->dir), p->dir, FALSE);
+        }
     }
     signPlace(p, camX, base);
     return TRUE;

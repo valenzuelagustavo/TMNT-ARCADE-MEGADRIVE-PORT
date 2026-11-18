@@ -2305,14 +2305,20 @@ SceneId showScene21() {
             }
         }
         for (u16 i = 0; i < MAX_ENEMIES; i++) {
-            if (!enemyCanBeHit(&enemies[i])) continue;
-            s8 owner = -1;
+            // (18/11) El parquimetro lanzado mata de un golpe a todo soldier que toca, tambien si
+            // esta en HURT / invencible (antes enemyCanBeHit lo dejaba pasar de largo).
+            if (!enemyCanBeKilledByProp(&enemies[i])) continue;
+            s8 owner = -1, mdir = 1;
             if (!metersHitEnemy(i, getEnemyCenterX(&enemies[i]),
                                 getEnemyCenterY(&enemies[i]),
-                                enemyBodyHalfW(&enemies[i]), &owner)) continue;
+                                enemyBodyHalfW(&enemies[i]), &owner, &mdir)) continue;
+            enemies[i].invincible = 0;
             damageEnemy(&enemies[i], (s16)(enemies[i].hp > 0 ? enemies[i].hp : ENEMY_HP));
-            sfxBoom(15);
-            if (owner >= 0 && owner < (s8)nPl) addPlayerScore(pls[owner], 1);
+            if (enemies[i].state == ENEMY_STATE_DEAD) {
+                if (owner >= 0 && owner < (s8)nPl) addPlayerScore(pls[owner], 1);
+                // sale volando en el sentido del parquimetro (sin sfxBoom: suena al caer)
+                enemyDeathPush(&enemies[i], (s16)(getEnemyCenterX(&enemies[i]) - mdir), mdir, FALSE);
+            }
         }
 
         lvl21BgUpdate(cameraX, cameraY);
