@@ -99,6 +99,10 @@ def main():
                 return f, near
         return None, None
 
+    # (18/11) Los BIN de un .res FAR (p.ej. bg_sewer_tiles en level3_1_far.res) tampoco terminan en
+    # _data pero tambien son FAR: se reconocen por su nombre.
+    far_bins = set(n for f, (near, lst) in files.items() if not near for t, n in lst if t == 'BIN')
+
     far_kb = collections.Counter()
     near_end = 0
     far_start = None
@@ -108,6 +112,8 @@ def main():
         # Los blobs FAR: datos (no las estructuras ni las paletas) de un .res sin NEAR
         is_far = (f is not None and not near and n.endswith('_data')
                   and not n.endswith('palette_data'))
+        if f is not None and not near and n in far_bins:
+            is_far = True
         if is_far:
             far_kb[f] += nxt - a
             far_start = a if far_start is None else min(far_start, a)
