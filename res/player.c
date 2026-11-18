@@ -3391,7 +3391,12 @@ static void cheerFrame(Player* p, bool air) {
     }
 }
 
+// (17/11) Solo en MEGA MODE: en Arcade Mode no hay festejo (Start no hace nada y Step devuelve TRUE de una,
+// asi que los finales siguen de largo sin la pausa, el salto, la voz ni el globo).
+static bool cheerEnabled(void) { return dificultad != DIFICULTAD_ARCADE; }
+
 void playerCheerStart(Player* p) {
+    if (!cheerEnabled()) return;
     const u32 fps = IS_PAL_SYSTEM ? 50 : 60;
     p->comboStep = 0;
     arcCut(p);
@@ -3412,6 +3417,7 @@ void playerCheerStart(Player* p) {
 }
 
 bool playerCheerStep(Player* p) {
+    if (!cheerEnabled()) return TRUE;
     if (p->exT < p->exN) p->exT++;
     u16 t = p->exT;
     s16 z = 0;

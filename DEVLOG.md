@@ -6414,3 +6414,6 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 
 ## 17/11 (7) - La tapa de alcantarilla devuelta mata de un golpe al soldier que alcanza
 - Pedido (Gustavo). src/enemy.h: LID_ENEMY_DMG 2 -> 99 (lo usan el 2-1 y la nieve: damageEnemy(..., LID_ENEMY_DMG) al alcanzar una tapa devuelta). La tapa sigue sin consumirse (barre a mas de uno, una vez por soldier) y suma 1 punto al dueno si lo mata. Solo gcc -fsyntax-only; NO probado en consola.
+
+## 18/11 (1) - El salto de alegria con Cowabunga, solo en Mega Mode
+- Pedido (Gustavo). res/player.c: cheerEnabled() = dificultad != DIFICULTAD_ARCADE; playerCheerStart no hace nada y playerCheerStep devuelve TRUE de una en Arcade Mode, asi que los finales (Bebop, Baxter, Tora, Shogun, Shredder) siguen sin la pausa, el salto, la voz ni el globo. En el 9-1 las tortugas igual caminan a la izquierda y salen en los dos modos. Solo gcc -fsyntax-only; NO probado en consola.

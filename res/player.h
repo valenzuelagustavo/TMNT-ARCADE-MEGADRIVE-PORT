@@ -1232,6 +1232,7 @@ bool playerManholeGone(const Player* p);
 // Como playerExitJumpStart/Step: el nivel llama Step EN LUGAR de updatePlayer hasta que devuelve TRUE
 // (ahi la tortuga queda en STATE_IDLE). Con varias tortugas a la vez suena UNA sola voz y UN globo (el de
 // la primera que despega). Hojas sin los cuadros (Slash): salta con las poses de ANIM_JUMP.
+// (17/11) SOLO MEGA MODE: con DIFICULTAD_ARCADE, Start no hace nada y Step devuelve TRUE de una.
 #define PLAYER_CHEER_PEAK   24
 #define PLAYER_BURN_FRAMES  45     // duracion del golpe de la llamarada (antes local de player.c)
 void playerCheerStart(Player* p);
