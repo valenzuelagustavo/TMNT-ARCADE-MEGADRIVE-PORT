@@ -6484,3 +6484,9 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - robot.h: ROBOT_THROW_TICKS 3 -> 2 (lanzamiento y recogida del latigo 1,5x mas rapidos). ROBOT_FLEE_BEHIND 80 -> 56 (rueda menos despues de pasar a la tortuga). Nuevos ROBOT_EDGE_MARGIN=64 y ROBOT_SCREEN_PAD=24.
 - robot.c: el rush frena a ROBOT_EDGE_MARGIN px del borde de pantalla (antes frenaba AL salir de camara y el derrape de ~36 px lo sacaba); al final del update, en HURT/BRAKE/FLEE el centro del cuerpo se clampa a la pantalla +-ROBOT_SCREEN_PAD (el empuje del golpe de 75 px tampoco lo saca).
 - Solo chequeo de sintaxis; NO probado en emulador. Ajustes de vista: ROBOT_THROW_TICKS (1 = el doble), ROBOT_FLEE_BEHIND, ROBOT_EDGE_MARGIN.
+
+## 18/11 (16) - Baxter: explosiones multiples al morir (como Granitor)
+- baxter.c: ademas de la explosion central (sin cambios: FULL/HALF/QUARTER) explotan BAXTER_XBOOMS=4 mas alrededor de la nave (offsets -26,-20 / 24,14 / 6,-32 / -16,24), una cada BAXTER_XBOOM_GAP=14 cuadros, a BAXTER_XBOOM_TICKS=5 ticks por frame, cada una con sfxBoom(15). Mismo patron que gBooms de granitor.c.
+- VRAM (la cloaca tiene ~210 tiles libres con una tortuga, ~70 con dos): las extra usan HALF (2T) o QUARTER (T, un cuarto + 3 espejos); si ni el QUARTER entra no se ven pero suenan. sprDefragLock sigue en 1 mientras haya alguna.
+- BAXTER_DEAD ahora dura hasta que termina la central Y las extra (~+0,6 s); recien ahi pasa a GONE (el fin de la pelea espera GONE). baxterRelease libera las extra.
+- Solo chequeo de sintaxis; NO probado en emulador. Mirar: que no falte VRAM con 2 jugadores, y que el final del nivel no se sienta demorado. Ajustes: BAXTER_XBOOMS/_GAP/_TICKS y xbOff.

@@ -830,6 +830,91 @@ static void baxterBoomCreate(Baxter* b) {
     for (u16 q = 0; q < BAXTER_BOOM_PARTS; q++) b->boomAnim[q] = 0;
 }
 
+// ---------------------------------------------------------------------------
+// (18/11) EXPLOSIONES EXTRA de la muerte (como las de Granitor, granitor.c): ademas de la grande del
+// centro explotan BAXTER_XBOOMS mas alrededor de la nave, una cada BAXTER_XBOOM_GAP cuadros, cada una
+// con su sonido. La VRAM de la cloaca no da para 4 explosiones llenas: las extra usan HALF (128 tiles)
+// o QUARTER (64: un cuarto y sus 3 espejos); si ni el QUARTER entra, esa no se ve (suena igual).
+// state: 0 libre, 1 esperando su turno, 2 explotando.
+// ---------------------------------------------------------------------------
+#define BAXTER_XBOOMS         4
+#define BAXTER_XBOOM_GAP     14
+#define BAXTER_XBOOM_TICKS    5     // ticks por frame de las extra (la central usa BAXTER_BOOM_TICKS)
+static struct {
+    u8      state;
+    u8      wait;
+    u8      frame, tick;
+    Sprite* s[BAXTER_BOOM_PARTS];
+    u8      anim[BAXTER_BOOM_PARTS];
+} xb[BAXTER_XBOOMS];
+static const s8 xbOff[BAXTER_XBOOMS][2] = { { -26, -20 }, { 24, 14 }, { 6, -32 }, { -16, 24 } };
+
+static void xbRelease(u16 i) {
+    for (u16 q = 0; q < BAXTER_BOOM_PARTS; q++)
+        if (xb[i].s[q]) { SPR_releaseSprite(xb[i].s[q]); xb[i].s[q] = NULL; }
+}
+
+static void xbReleaseAll(void) {
+    for (u16 i = 0; i < BAXTER_XBOOMS; i++) { xbRelease(i); xb[i].state = 0; }
+}
+
+static void xbStart(u16 i) {
+    Sprite** sp = xb[i].s;
+    const u16 T = baxter_boom.maxNumTile;
+    xb[i].state = 2;
+    xb[i].frame = 0;
+    xb[i].tick  = 0;
+    sfxBoom(15);
+    if (SPR_getFreeVRAM() >= 2 * T) {                       // HALF
+        sp[0] = boomMaster(0);
+        sp[2] = boomMaster(2);
+        if (sp[0] && sp[2]) {
+            sp[1] = boomMirror(sp[0], 0, TRUE, FALSE);
+            sp[3] = boomMirror(sp[2], 2, TRUE, FALSE);
+            xb[i].anim[0] = xb[i].anim[1] = 0;
+            xb[i].anim[2] = xb[i].anim[3] = 2;
+            return;
+        }
+        xbRelease(i);
+    }
+    if (SPR_getFreeVRAM() < T) return;                      // ni el QUARTER entra: no se ve
+    sp[0] = boomMaster(0);                                  // QUARTER
+    if (!sp[0]) return;
+    sp[1] = boomMirror(sp[0], 0, TRUE,  FALSE);
+    sp[2] = boomMirror(sp[0], 0, FALSE, TRUE);
+    sp[3] = boomMirror(sp[0], 0, TRUE,  TRUE);
+    for (u16 q = 0; q < BAXTER_BOOM_PARTS; q++) xb[i].anim[q] = 0;
+}
+
+// Avanza las extra. TRUE si queda alguna esperando o explotando.
+static bool xbUpdate(Baxter* b, s16 camX) {
+    bool live = FALSE;
+    for (u16 i = 0; i < BAXTER_XBOOMS; i++) {
+        if (!xb[i].state) continue;
+        if (xb[i].state == 1) {
+            if (xb[i].wait) { xb[i].wait--; live = TRUE; continue; }
+            xbStart(i);
+        } else if (++xb[i].tick >= BAXTER_XBOOM_TICKS) {
+            xb[i].tick = 0;
+            if (++xb[i].frame >= BAXTER_BOOM_FRAMES) {
+                xbRelease(i);
+                xb[i].state = 0;
+                continue;
+            }
+            for (u16 q = 0; q < BAXTER_BOOM_PARTS; q++)
+                if (xb[i].s[q]) SPR_setAnimAndFrame(xb[i].s[q], xb[i].anim[q], xb[i].frame);
+        }
+        live = TRUE;
+        s16 cx = (s16)(b->x + xbOff[i][0] - camX - BAXTER_BOOM_HALF);
+        s16 cy = (s16)(b->y + BAXTER_FRAME_H / 2 + xbOff[i][1] - stageCamY - BAXTER_BOOM_HALF);
+        for (u16 q = 0; q < BAXTER_BOOM_PARTS; q++)
+            if (xb[i].s[q])
+                SPR_setPosition(xb[i].s[q], (s16)(cx + (q & 1) * BAXTER_BOOM_HALF),
+                                            (s16)(cy + (q >> 1) * BAXTER_BOOM_HALF));
+    }
+    return live;
+}
+
 static void baxterKill(Baxter* b) {
     bossMusicDeath();                  // (13/11) se corta el tema del jefe
     b->hp    = 0;
@@ -841,6 +926,11 @@ static void baxterKill(Baxter* b) {
     baxterBoomCreate(b);
     baxterBoomPlace(b, b->camX);
     sfxBoom(15);
+    for (u16 i = 0; i < BAXTER_XBOOMS; i++) {                // (18/11) explosiones extra escalonadas
+        for (u16 q = 0; q < BAXTER_BOOM_PARTS; q++) xb[i].s[q] = NULL;
+        xb[i].state = 1;
+        xb[i].wait  = (u8)((i + 1) * BAXTER_XBOOM_GAP);
+    }
     // Con la nave explotan todas las ratas (tambien la que muerde).
     for (u16 i = 0; i < MAX_BAXTER_RATS; i++)
         if (rats[i].state != RAT_INACTIVE && rats[i].state != RAT_BOOM &&
@@ -1042,21 +1132,29 @@ void baxterUpdate(Baxter* b, Player** pls, u8 nPl, s16 camX) {
         break;
     }
 
-    case BAXTER_DEAD:
-        if (++b->boomTick >= BAXTER_BOOM_TICKS) {
-            b->boomTick = 0;
-            if (++b->boomFrame >= BAXTER_BOOM_FRAMES) {
-                baxterBoomRelease(b);
-                sprDefragLock = 0;
-                b->state = BAXTER_GONE;
-                return;
+    case BAXTER_DEAD: {
+        // (18/11) La explosion central termina como siempre; el estado sigue hasta que acaben tambien
+        // las extra (xb), y recien ahi pasa a GONE (el fin de la pelea espera a GONE).
+        if (b->boomFrame < BAXTER_BOOM_FRAMES) {
+            if (++b->boomTick >= BAXTER_BOOM_TICKS) {
+                b->boomTick = 0;
+                if (++b->boomFrame >= BAXTER_BOOM_FRAMES) {
+                    baxterBoomRelease(b);
+                } else {
+                    for (u16 q = 0; q < BAXTER_BOOM_PARTS; q++)
+                        if (b->boomSprite[q])
+                            SPR_setAnimAndFrame(b->boomSprite[q], b->boomAnim[q], b->boomFrame);
+                }
             }
-            for (u16 q = 0; q < BAXTER_BOOM_PARTS; q++)
-                if (b->boomSprite[q])
-                    SPR_setAnimAndFrame(b->boomSprite[q], b->boomAnim[q], b->boomFrame);
+            if (b->boomFrame < BAXTER_BOOM_FRAMES) baxterBoomPlace(b, camX);
         }
-        baxterBoomPlace(b, camX);
+        bool xbLive = xbUpdate(b, camX);
+        if (b->boomFrame >= BAXTER_BOOM_FRAMES && !xbLive) {
+            sprDefragLock = 0;
+            b->state = BAXTER_GONE;
+        }
         return;
+    }
 
     default:
         break;
@@ -1090,6 +1188,7 @@ void baxterRelease(Baxter* b) {
     if (b->sprite)     { SPR_releaseSprite(b->sprite);     b->sprite = NULL; }
     bxShadowRelease(b);
     baxterBoomRelease(b);
+    xbReleaseAll();                       // (18/11)
     sprDefragLock = 0;
     b->state = BAXTER_INACTIVE;
     baxterRatReleaseAll();
