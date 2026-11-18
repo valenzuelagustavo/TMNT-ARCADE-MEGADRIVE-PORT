@@ -6503,3 +6503,7 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - player.c/.h: playerHitBarsKnockdownAir(): derriba tambien a la tortuga saltando (la baja al piso). Causa del bug: traagBlowHits usaba playerHitBarsKnockdown, que descarta STATE_JUMPING (playerCanBeHit) aunque el culatazo ya habia marcado hitMask y sonado.
 - traag.c: el culatazo usa la version Air. Las cajas de altura (BLOW_BOX/zOverlap) no se tocaron: ya cubren altura baja y media; solo no alcanza un salto muy alto (>~83 px, no se da).
 - Solo chequeo de sintaxis, no probado en emulador.
+
+## 18/11 (19) - Creditos: "THANK YOU TO THE COMMUNITY!" -> SPECIAL THANKS con los 33 nombres
+- ending.c: CreditEntry.more[3]; 7 pantallas "SPECIAL THANKS" con 5 nombres (rol en fila 1, nombres en 3,5,7,9,11; las dos ultimas con 4). MAMDOUH_MADUAR va como "MAMDOUH MADUAR" (la fuente arcade no tiene guion bajo). El tiempo por pantalla se reparte solo segun el vgm (como antes).
+- Solo chequeo de sintaxis, no probado en emulador.

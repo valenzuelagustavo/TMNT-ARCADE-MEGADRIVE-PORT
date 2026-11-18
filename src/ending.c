@@ -179,6 +179,9 @@ typedef struct {
     const char* name1;
     const char* name2;
     bool        logo;
+    // (18/11) Pantallas con 3 a 5 nombres (SPECIAL THANKS de la comunidad): si 'more[0]' no es NULL, el
+    // rol va en la fila 1 y los nombres (name1, name2, more[0..2]) en las filas 3,5,7,9,11.
+    const char* more[3];
 } CreditEntry;
 
 static const CreditEntry crEntries[] = {
@@ -203,7 +206,14 @@ static const CreditEntry crEntries[] = {
     { "2D ASSETS AND",    "GRAPHIC ADAPTATION", "ROBSON RICARDO", NULL, FALSE },
     { "2D ASSETS AND",    "DEVELOPMENT",        "RAY CASTELLO",   NULL, FALSE },
     { "TESTER",           NULL, "ROBOT-RANDOM",       "ZEROVOLT",   FALSE },   // (01/11) (03/11) + ZeroVolt
-    { "THANK YOU",        NULL, "TO THE COMMUNITY!",  NULL,         FALSE },
+    // (18/11) Special Thanks (la comunidad), 5 nombres por pantalla. Sin guion bajo: la fuente no lo tiene.
+    { "SPECIAL THANKS",   NULL, "BNTRUONG0325",       "KC170050-6312", FALSE, { "ATH2991", "HOYEBOYE", "PEGAFUN" } },
+    { "SPECIAL THANKS",   NULL, "KOJI9PR",            "THEBOSSOFTHENORTH", FALSE, { "LILTONY01", "AWMO", "MAMDOUH MADUAR" } },
+    { "SPECIAL THANKS",   NULL, "SHEATHX013",         "SEGAJOHN99", FALSE, { "JEREMYALESSI", "WELLWANGER", "COBRANIGHTVIPER" } },
+    { "SPECIAL THANKS",   NULL, "EMANUELE.LEONCILLI", "BLUEZ33",    FALSE, { "SUICIDALPARROT", "BAGOFWETMICE", "JLC12430" } },
+    { "SPECIAL THANKS",   NULL, "RICHARDHALSTED1984", "ROCCO.ARTWORK", FALSE, { "INFINICALENDAR", "KAKARICHOU1970", "AIBAER" } },
+    { "SPECIAL THANKS",   NULL, "DENZILLA",           "JOSUENOGALESPASCUAL", FALSE, { "MNEKO13", "SICNINJA911", NULL } },
+    { "SPECIAL THANKS",   NULL, "DAVID.MCGURK77",     "JCANCEKO",   FALSE, { "BARROWS", "URABAHN511", NULL } },
 };
 #define CR_ENTRIES  ((u16)(sizeof(crEntries) / sizeof(crEntries[0])))
 
@@ -214,6 +224,7 @@ static u16 crTypeFrames(const CreditEntry* ce) {
     if (ce->role2) n += (u16)strlen(ce->role2);
     if (ce->name1) n += (u16)strlen(ce->name1);
     if (ce->name2) n += (u16)strlen(ce->name2);
+    for (u8 m = 0; m < 3; m++) if (ce->more[m]) n += (u16)strlen(ce->more[m]);
     return (u16)(n * CR_CHAR_DELAY);
 }
 
@@ -329,14 +340,17 @@ SceneId showStaffCredits() {
     for (u16 e = 0; e < CR_ENTRIES && !skipped; e++) {
         const CreditEntry* ce = &crEntries[e];
         VDP_clearTileMapRect(BG_A, 0, 0, 64, CR_TEXT_ROWS);
-        skipped = crTypewriter(ce->role, CR_ROW_ROLE, PAL2);
+        const bool many = (ce->more[0] != NULL);   // (18/11) 5 nombres: filas 1 / 3,5,7,9,11
+        skipped = crTypewriter(ce->role, many ? 1 : CR_ROW_ROLE, PAL2);
         if (!skipped) skipped = crTypewriter(ce->role2, CR_ROW_ROLE2, PAL2);
         if (ce->logo)
             VDP_drawImageEx(BG_A, &credits_konami,
                             TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE, crKonamiTile),
                             CR_LOGO_COL, CR_LOGO_ROW, FALSE, DMA);
-        if (!skipped) skipped = crTypewriter(ce->name1, CR_ROW_NAME1, PAL3);
-        if (!skipped) skipped = crTypewriter(ce->name2, CR_ROW_NAME2, PAL3);
+        if (!skipped) skipped = crTypewriter(ce->name1, many ? 3 : CR_ROW_NAME1, PAL3);
+        if (!skipped) skipped = crTypewriter(ce->name2, many ? 5 : CR_ROW_NAME2, PAL3);
+        for (u8 m = 0; m < 3 && !skipped && many; m++)
+            skipped = crTypewriter(ce->more[m], (u16)(7 + m * 2), PAL3);
         if (skipped) break;
         // (30/10) Cuanto se queda esta pantalla: lo que falta de vgm (menos el
         // fundido final, lo que tardan en escribirse las que siguen y los
