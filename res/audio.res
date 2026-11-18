@@ -55,6 +55,10 @@ XGM2 music_ending    "music/07 - April is Kidnapped.vgm"
 // (13/10) Voz DESACTIVADA por ahora (ver INTRO_VOICE en intro_arcade.c): se
 // vuelve al vgm original. Para reactivarla, usar la linea comentada.
 XGM2 music_intro_arcade "music/01 - Opening Demo.vgm"
+// (18/11) PRUEBA: la intro CANTADA del arcade (res/music/title.wav) como PCM, a 13,3 kHz
+// (el rate por defecto de XGM2). Lo arma tools/gen_title_pcm.py (recorta, filtra, normaliza y
+// cuantiza a 8 bit). La usa src/intro_arcade.c con INTRO_TITLE_PCM 1; con 0 vuelve al vgm.
+WAV intro_title_pcm "audio/intro_title_pcm.wav" XGM2
 // XGM2 music_intro_arcade "music/01 - Opening Demo (FM6 libre).vgm"
 XGM2 music_level3    "music/10 - The Sewers.vgm"
 // (01/10) Temas del garage (Scene 4) y de la autopista (Scene 5).

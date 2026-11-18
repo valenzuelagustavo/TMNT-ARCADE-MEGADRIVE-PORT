@@ -56,7 +56,14 @@
 #include "intro_tmnt.h"   // intro_dolly, intro_luz, intro_tapa, intro_turtles,
                           // intro_quad, title_banner, title_logo, title_rest,
                           // intro_nube_chica (dos instancias: izquierda y derecha)
-#include "audio.h"        // music_intro_arcade ("01 - Opening Demo.vgm")
+#include "audio.h"        // music_intro_arcade ("01 - Opening Demo.vgm"), intro_title_pcm
+
+// (18/11) PRUEBA: 1 = la intro cantada del arcade (res/music/title.wav, ya como PCM
+// 8 bit 13,3 kHz en intro_title_pcm) suena en lugar del vgm "Opening Demo", por el
+// canal PCM 2 y sin musica FM/PSG. 0 = el vgm de siempre. Para regenerar el PCM:
+// python3 tools/gen_title_pcm.py. OJO: dura ~12,6 s (el vgm 10,5 s), asi que el golpe
+// final cae ~1-2 s despues que el del vgm; si sirve se retoca la linea de tiempo.
+#define INTRO_TITLE_PCM 1
 
 // ---------------------------------------------------------------------------
 // Geometria de pantalla y planos
@@ -592,7 +599,11 @@ static bool introBlockDolly(void) {
     XGM2_setLoopNumber(0);   // no repetir en loop si el tema termina antes que la escena
     introMusicStopped = FALSE;   // reset del corte manual de respaldo (ver introTick)
     introVoNext = 0;             // (12/10) la voz arranca con la musica
+#if INTRO_TITLE_PCM
+    XGM2_playPCMEx(intro_title_pcm, sizeof(intro_title_pcm), SOUND_PCM_CH2, 15, FALSE, FALSE);
+#else
     playMusicVol(music_intro_arcade, INTRO_MUSIC_VOL);
+#endif
 
     if (introWaitClouds(INTRO_T_SKYLINE)) return FALSE;
 
@@ -909,6 +920,9 @@ SceneId showArcadeIntro(void) {
     VDP_setScreenWidth320();
     VDP_setPlaneSize(32, 32, TRUE);
     SPR_initEx(752);
+#if INTRO_TITLE_PCM
+    XGM2_stopPCM(SOUND_PCM_CH2);     // (18/11) si START corta la intro, que no siga la voz
+#endif
     clearScene();
     return SCENE_VRAM_CLEAR;
 }
