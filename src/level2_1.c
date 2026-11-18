@@ -301,7 +301,8 @@ extern u8 cantidadJugadores;
 // 53-62 (los 169 y 80 de antes eran de las hojas viejas). Pico estimado con 2
 // jugadores y 3 soldiers: ~490 de 572.
 #define LVL21_MAX_ALIVE_1P     4
-#define LVL21_MAX_ALIVE_2P     3
+// (17/11) 2P 3 -> 2: con 2 jugadores se sentian ralentizaciones (CPU/DMA, no VRAM: la VRAM alcanzaria).
+#define LVL21_MAX_ALIVE_2P     2
 
 // (11/11) ESPACIAR LAS ENTRADAS (ver STAGE_SPAWN_GAP en stage_level.c): un soldier por vez y con
 // la cola de DMA del cuadro baja; si nunca baja, pasados SPAWN_FORCE cuadros entra igual.

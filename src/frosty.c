@@ -151,7 +151,7 @@ static u16  starveT;
 static bool waveOn;
 
 // (16/11) Antes { +1, +1, -1 }: dos por la derecha y (con 2+ jugadores) uno por la izquierda. Ahora entran
-// otros dos por la izquierda: 1 jugador = 2 der + 2 izq; 2+ = 2 der + 3 izq. Entran de a uno (FR_ENTER_GAP) y
+// otros dos por la izquierda: 2 der + 2 izq (17/11: con 2+ jugadores eran 5; se bajo a 4 por ralentizacion). Entran de a uno (FR_ENTER_GAP) y
 // cada uno espera a que haya VRAM (sprVramFits en spawnOne), asi que con poca VRAM entran a medida que caen.
 static const s8 pendSide[FR_MAX] = { +1, +1, -1, -1, -1 };
 
@@ -689,12 +689,13 @@ void frostyInit(void) {
 }
 
 bool frostyStart(s16 camX, u8 nPlayers, s16 laneMax) {
+    (void)nPlayers;
     if (waveOn) return TRUE;
     if (stageAliveEnemies() > 0) return FALSE;       // pantalla limpia (la paleta PAL3 es nuestra)
     PAL_setPalette(PAL3, frosty_snow.palette->data, DMA);
     frCamX = camX;
     frLaneMax = laneMax;
-    pendN = (u8)(nPlayers > 1 ? 5 : 4);
+    pendN = 4;     // (17/11) antes 5 con 2+ jugadores: ralentizaba; 2 por cada lado para todos
     pendIdx = 0;
     pendWait = 20;
     starveT = 0;

@@ -6381,3 +6381,9 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - Gustavo simplifico algunos tiles de "Stage 2-_16_colors_v2 fix MD COLOR.png". tools/gen_level2_1_bg.py regenerado (MERGE_TOL 0 = arte exacto, sin fusion: 0 de 12126 celdas cambian): 13 secciones [308,173,187,210,131,220,248,134,190,166,290,270,134] y pico de tiles vivos del ring 809 / 832 (antes 813). src/level2_1_map.c y res/images/lvl_2_scene/genesis/lvl21_sec*.png regenerados. Solo el fondo (props sin tocar).
 - Aviso: en el PNG los indices 2 y 4 siguen siendo el mismo gris (74,74,74): en la Mega Drive son el mismo color (el generador los unifica), asi que no se notan dos grises distintos ahi.
 - NO compilado ni probado en emulador (gcc -fsyntax-only de level2_1_map.c).
+
+## 17/11 (2) - Menos simultaneos con 2 jugadores en el 2-1 y en la nieve (ralentizaciones)
+- Reporte (Gustavo): ralentizaciones jugando de a 2, mas notorias en el 2-1 y en Central Park. Los topes que subi el 15-16/11 salieron de la cuenta de VRAM de sprites (que alcanza), no de CPU/DMA: en consola real con 2 tortugas + soldiers + copos/props pesa el update de sprites y la cola de DMA, que no se ve en emulador.
+- 2-1 (src/level2_1.c): LVL21_MAX_ALIVE_2P 3 -> 2 (1P queda en 4). Central Park (src/level_snow.c): LVLSNOW_MAX_ALIVE_2P 4 -> 3 (1P 5, 3-4 jugadores 3). Frosty (src/frosty.c): con 2+ jugadores 5 -> 4 (2 por cada lado, igual que con 1).
+- Palancas que NO toque (por si sigue): copos de la nieve (28 sprites con 1-2 jugadores; SNOW_N_FEW 12 con 3-4), STAGE_SPAWN_GAP (20 cuadros) y el tope de 1P (2-1: 4, nieve: 5).
+- Solo chequeo de sintaxis; NO probado en consola.

@@ -77,7 +77,8 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 // 28 copos y el tractor). Con 3-4 jugadores sigue en 3 (LVLSNOW_MAX_ALIVE_4P). Ojo con el limite de
 // sprites por linea (copos + soldiers): si parpadea, bajar a 4/3.
 #define LVLSNOW_MAX_ALIVE_1P   5
-#define LVLSNOW_MAX_ALIVE_2P   4
+// (17/11) 2P 4 -> 3: con 2 jugadores se sentian ralentizaciones (CPU/DMA, no VRAM). 1P queda en 5.
+#define LVLSNOW_MAX_ALIVE_2P   3
 #define LVLSNOW_MAX_ALIVE_4P   3
 // (22/10) EL TRACTOR (SP_TRACTOR, ver mas abajo) es una oleada propia: con la
 // camara clavada cruza de derecha a izquierda y recien al salir se suelta la
@@ -91,7 +92,7 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 // camara queda clavada en lockX mientras caen y se suelta al terminar.
 #define SP_RAIN     (STAGE_SPECIAL | 2)
 // (27/10) FROSTY (frosty.c): el muneco de nieve robot. Oleada propia: la camara
-// queda clavada hasta que mueren todos (4 con una tortuga: 2 por cada lado; 5 con mas: 2 der + 3 izq, 16/11).
+// queda clavada hasta que mueren todos (4 en total: 2 por cada lado, 16/11; con 2+ jugadores tambien 4 desde el 17/11).
 #define SP_FROSTY   (STAGE_SPECIAL | 3)
 #define P  ENEMY_TYPE_FOOT_SOLDIER
 #define TR SP_TRACTOR
