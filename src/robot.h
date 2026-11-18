@@ -109,7 +109,12 @@
 #define ROBOT_FLEE_Q         768   // ... a 3 px/f (ROM)
 #define ROBOT_FLEE_LANE_Q     32   // corrige la lane a 0,125 px/f ...
 #define ROBOT_FLEE_LANE_DY    10   // ... quedando estos px por ENCIMA de la tortuga
-#define ROBOT_FLEE_BEHIND     80   // frena al pasarse esto de la tortuga (ROM 0x50)
+#define ROBOT_FLEE_BEHIND     56   // frena al pasarse esto de la tortuga (ROM 0x50 = 80; 18/11: 56, rodaba de mas y se iba de pantalla)
+// (18/11) Frena cuando el centro del cuerpo llega a esta distancia del borde de pantalla: el derrape lo
+// lleva ~36 px mas (3 px/f bajando a 0 en 24 frames) y queda adentro, en vez de salir de camara.
+#define ROBOT_EDGE_MARGIN     64
+// Tope de pantalla (centro del cuerpo) para el empuje del golpe y el derrape.
+#define ROBOT_SCREEN_PAD      24
 #define ROBOT_BRAKE_T         48   // frena mirando a la tortuga ...
 #define ROBOT_SKID_T          24   // (08/11) frena a 0,125 px/f2 desde 3 px/f = 24 f;   // (11/10) los primeros frames del freno: derrapa con chispas
 #define ROBOT_BRAKE_Q        256   // ... alineandose a 1 px/f
@@ -163,7 +168,7 @@
 #define ROBOT_WHIP_GRAB_INSET  8
 // Frames que se muestra la pose CAUGHT congelada antes de la electrocución.
 #define ROBOT_CAUGHT_FRAMES   12
-#define ROBOT_THROW_TICKS      3   // ticks por frame del lanzamiento/recogida
+#define ROBOT_THROW_TICKS      2   // ticks por frame del lanzamiento/recogida (18/11: 3 -> 2, latigo mas rapido)
 
 // Láser (sub-sprite, horizontal a la altura del robot)
 #define ROBOT_LASER_T         66   // dura la pose del disparo

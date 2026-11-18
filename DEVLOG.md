@@ -6479,3 +6479,8 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 ## 18/11 (14) - Robot del latigo: sin parpadeo al ser golpeado y con el sonido de Baxter
 - robot.c: robotRender ya no oculta el sprite mientras dura la invulnerabilidad (ROBOT_INVULN_T sigue igual: solo se saca el titilar). robotDamage suena baxter_hit_sfx (el de golpear a Baxter) en vez de mouser_hit_sfx.
 - Solo chequeo de sintaxis; NO probado en emulador.
+
+## 18/11 (15) - Robot del latigo: latigo mas rapido y menos desplazamiento (no se va de pantalla)
+- robot.h: ROBOT_THROW_TICKS 3 -> 2 (lanzamiento y recogida del latigo 1,5x mas rapidos). ROBOT_FLEE_BEHIND 80 -> 56 (rueda menos despues de pasar a la tortuga). Nuevos ROBOT_EDGE_MARGIN=64 y ROBOT_SCREEN_PAD=24.
+- robot.c: el rush frena a ROBOT_EDGE_MARGIN px del borde de pantalla (antes frenaba AL salir de camara y el derrape de ~36 px lo sacaba); al final del update, en HURT/BRAKE/FLEE el centro del cuerpo se clampa a la pantalla +-ROBOT_SCREEN_PAD (el empuje del golpe de 75 px tampoco lo saca).
+- Solo chequeo de sintaxis; NO probado en emulador. Ajustes de vista: ROBOT_THROW_TICKS (1 = el doble), ROBOT_FLEE_BEHIND, ROBOT_EDGE_MARGIN.

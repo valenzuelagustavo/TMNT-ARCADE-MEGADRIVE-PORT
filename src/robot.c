@@ -367,7 +367,9 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
             // (08/11) ROM: corre hasta pasarse ROBOT_FLEE_BEHIND px de la tortuga
             // (o 180 frames) y ahi frena (el derrape) y se da vuelta. Al salir
             // de camara tambien da la vuelta.
-            if ((r->dir < 0 && r->x < cameraX) || (r->dir > 0 && r->x > cameraX + ROBOT_SCREEN_W)) {
+            // (18/11) Frena ROBOT_EDGE_MARGIN antes del borde: el derrape lo lleva un poco mas y no sale.
+            if ((r->dir < 0 && r->x < cameraX + ROBOT_EDGE_MARGIN) ||
+                (r->dir > 0 && r->x > cameraX + ROBOT_SCREEN_W - ROBOT_EDGE_MARGIN)) {
                 robotToBrake(r);
                 break;
             }
@@ -583,6 +585,9 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
     }
 
     r->x = rclamp(r->x, r->minX, r->maxX);
+    // (18/11) El empuje del golpe y el derrape no lo sacan de pantalla.
+    if (r->state == ROBOT_HURT || r->state == ROBOT_BRAKE || r->state == ROBOT_FLEE)
+        r->x = rclamp(r->x, cameraX + ROBOT_SCREEN_PAD, cameraX + ROBOT_SCREEN_W - ROBOT_SCREEN_PAD);
     r->y = rclamp(r->y, r->laneTop, r->laneBottom);
     robotUpdateLaser(r, pls, nPl);
     robotBubbleUpdate(r);
