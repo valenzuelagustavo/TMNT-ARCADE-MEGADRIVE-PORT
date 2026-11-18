@@ -289,7 +289,7 @@ static void ratToWalk(BaxterRat* r) {
 }
 
 // Sale de la panza de la nave y baja derecho.
-static void ratSpawnFromShip(s16 x, s16 shipTop) {
+static void ratSpawnFromShip(s16 x, s16 shipTop, s16 groundY) {
     // Tambien la VRAM de sprites: sin lugar para la rata (y despues su
     // explosion), no sale.
     if (!sprVramFits(baxter_rat.maxNumTile)) return;
@@ -308,7 +308,11 @@ static void ratSpawnFromShip(s16 x, s16 shipTop) {
         // franja y, con la nave baja, la rata aparecia de golpe mas arriba
         // ("salen de arriba del nivel").
         s16 belly = (s16)(shipTop + BAXTER_FRAME_H - 12);
-        s16 lo = (belly + 4 > ratLaneTop) ? (s16)(belly + 4) : ratLaneTop;
+        // (17/11) La nave vuela alto: la rata cae derecho hasta el piso, a una lane cerca de la SOMBRA
+        // (groundY), no en cualquier lane por debajo de la panza.
+        s16 lo = (s16)(groundY - 24);
+        if (lo < belly + 4) lo = (s16)(belly + 4);
+        if (lo < ratLaneTop) lo = ratLaneTop;
         if (lo > ratLaneBot) lo = ratLaneBot;
         s16 span = (s16)(ratLaneBot - lo);
         if (span > 40) span = 40;
@@ -681,6 +685,8 @@ void baxterInit(Baxter* b) {
 }
 
 static void bxPlace(Baxter* b);
+static void bxShadowRelease(Baxter* b);
+static void bxShadowPlace(Baxter* b, s16 camX);
 void baxterSpawn(Baxter* b, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot) {
     if (!b->sprite)
         b->sprite = SPR_addSprite(&baxter_boss, -80, -80,
@@ -831,6 +837,7 @@ static void baxterKill(Baxter* b) {
     b->boomFrame = 0;
     b->boomTick  = 0;
     if (b->sprite) { SPR_releaseSprite(b->sprite); b->sprite = NULL; }
+    bxShadowRelease(b);
     baxterBoomCreate(b);
     baxterBoomPlace(b, b->camX);
     sfxBoom(15);
@@ -844,6 +851,8 @@ static void baxterKill(Baxter* b) {
 bool baxterPlayerHits(Baxter* b, Player** pls, u8 nPl, s8* killer) {
     if (!baxterCanBeHit(b) || b->invuln) return FALSE;
     for (u8 k = 0; k < nPl; k++) {
+        s16 dl = (s16)(getPlayerY(pls[k]) - b->gy);            // (17/11) lane de la sombra
+        if (dl > BAXTER_HIT_LANE || dl < -BAXTER_HIT_LANE) continue;
         if (!playerAttackHitsFlying(pls[k], b->x, b->y, (s16)(b->y + BAXTER_BODY_H),
                                     BAXTER_HALF_W))
             continue;
@@ -892,24 +901,48 @@ static void bxPickTarget(Baxter* b, Player** pls, u8 nPl) {
     b->target = (n == 0) ? (s8)-1 : (s8)ok[random() % n];
 }
 
-// Mapea (X arcade, profundidad) a mundo: b->x centro, b->y borde de arriba.
+// (17/11) Sombra de la nave: dos ovalos de jump_shadow (frame 0) en PAL1 (el gris de la sombra de las
+// tortugas), centrados en la lane del piso b->gy, que no se mueven con el balanceo. Sin VRAM: sin sombra.
+static void bxShadowRelease(Baxter* b) {
+    for (u8 q = 0; q < 2; q++)
+        if (b->shSpr[q]) { SPR_releaseSprite(b->shSpr[q]); b->shSpr[q] = NULL; }
+}
+static void bxShadowPlace(Baxter* b, s16 camX) {
+    for (u8 q = 0; q < 2; q++) {
+        if (!b->shSpr[q]) {
+            b->shSpr[q] = SPR_addSprite(&jump_shadow, -64, -64, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+            if (!b->shSpr[q]) continue;
+            SPR_setAutoAnimation(b->shSpr[q], FALSE);
+            SPR_setFrame(b->shSpr[q], 0);
+        }
+        s16 cx = (s16)(b->x - camX + (q ? 8 : -8));
+        SPR_setPosition(b->shSpr[q], (s16)(cx - 16), (s16)(b->gy - stageCamY - 4));
+        SPR_setDepth(b->shSpr[q], (s16)(-(b->gy) + 1));
+    }
+}
+
+// Mapea (X arcade, profundidad) a mundo: b->x centro, b->y borde de arriba, b->gy lane de la sombra.
 static void bxPlace(Baxter* b) {
     s16 ax = (s16)(b->axq >> 8);
     b->x = (s16)(b->cx + (ax - BAXTER_AX_CENTER));
     s16 d = (s16)(b->adq >> 8);
+    if (d < BAXTER_D_MIN) d = BAXTER_D_MIN;
+    if (d > BAXTER_D_MAX) d = BAXTER_D_MAX;
     s16 off;
     if (b->phase == BAXTER_PH_HURT) off = (s16)-bxShake[(b->timer & 6) >> 1] + 6;
     else                            off = (s16)(12 - ((bxSin((u8)(b->bob << 2)) + 256) * 24) / 512);
     // (08/11) en el arcade y GRANDE = al fondo (arriba en pantalla): el agua es y 16..48, la vereda 96..124
-    s16 top = (s16)(BAXTER_SCREEN_TOP + ((BAXTER_D_MAX - d) * 5) / 4 + off);
-    if (b->state == BAXTER_ENTER) {                    // sube mientras entra
-        s16 low = (s16)((ax - BAXTER_AX_MAX) / BAXTER_ENTER_SPEED);
-        if (low > 44) low = 44;
-        if (low > 0) top = (s16)(top + low);
-    }
-    if (b->phase == BAXTER_PH_LEAVE) top = (s16)(top - b->leaveRise);
-    else if (top < 22) top = 22;
-    b->y = (s16)(stageCamY + top);
+    // (17/11) La profundidad mueve la SOMBRA (lane del piso, y de pantalla) entre SH_Y_MAX (adelante, d = 24)
+    // y SH_Y_MIN (al fondo, d = 120); la nave va siempre BAXTER_HOVER_Z mas arriba (el origen del sprite
+    // es BAXTER_FEET_Y debajo del borde de arriba) y solo el balanceo la mueve. Con SH_Y_MIN el borde de
+    // arriba del sprite (con el balanceo) queda en y >= 0: no sale por arriba de la camara.
+    s16 gs  = (s16)(BAXTER_SH_Y_MAX - (s16)(((s32)(d - BAXTER_D_MIN) * (BAXTER_SH_Y_MAX - BAXTER_SH_Y_MIN)) /
+                                            (BAXTER_D_MAX - BAXTER_D_MIN)));
+    s16 top = (s16)(gs - BAXTER_HOVER_Z - BAXTER_FEET_Y + off);
+    if (b->phase == BAXTER_PH_LEAVE) top = (s16)(top - b->leaveRise);   // se va para arriba
+    else if (top < 0) top = 0;
+    b->y  = (s16)(stageCamY + top);
+    b->gy = (s16)(stageCamY + gs);
 }
 
 static void bxSteer(Baxter* b, Player** pls, u8 nPl) {
@@ -932,7 +965,8 @@ static void bxSteer(Baxter* b, Player** pls, u8 nPl) {
     b->heading = h;
     // 1 px/f de profundidad hacia la altura de la tortuga (sus pies vs el origen de la nave)
     // arcade: si la tortuga esta delante (y menor) o igual, baja y; si esta mas al fondo, sube
-    if (getPlayerY(t) >= (s16)(b->y + BAXTER_FEET_Y)) b->adq -= 256; else b->adq += 256;
+    // (17/11) ahora contra su SOMBRA (la lane del piso), no contra el sprite que vuela
+    if (getPlayerY(t) >= b->gy) b->adq -= 256; else b->adq += 256;
     b->axq += bxDirX[dir];
     b->adq += bxDirY[dir];
     if (b->axq < ((s32)BAXTER_AX_MIN << 8)) b->axq = ((s32)BAXTER_AX_MIN << 8);
@@ -983,7 +1017,7 @@ void baxterUpdate(Baxter* b, Player** pls, u8 nPl, s16 camX) {
                 s16 d = (s16)(b->adq >> 8);
                 bool midBand = (d >= BAXTER_D_MID_LO && d < BAXTER_D_MID_HI);
                 if (!midBand && (baxterRatAliveCount() + 1) <= bxFlyMoves[idx]) {
-                    ratSpawnFromShip(b->x, (s16)(b->y - 8));
+                    ratSpawnFromShip(b->x, (s16)(b->y - 8), b->gy);
                     b->phase = BAXTER_PH_CLAW;
                     b->phaseT = 0;
                 }
@@ -1001,6 +1035,7 @@ void baxterUpdate(Baxter* b, Player** pls, u8 nPl, s16 camX) {
         bxPlace(b);
         if (b->phase == BAXTER_PH_LEAVE && b->y < (s16)(stageCamY - BAXTER_FRAME_H)) {
             if (b->sprite) { SPR_releaseSprite(b->sprite); b->sprite = NULL; }
+            bxShadowRelease(b);
             b->state = BAXTER_GONE;
             return;
         }
@@ -1048,10 +1083,12 @@ void baxterUpdate(Baxter* b, Player** pls, u8 nPl, s16 camX) {
     }
     SPR_setPosition(b->sprite, b->x - camX - BAXTER_FRAME_W / 2, b->y - stageCamY);
     SPR_setDepth(b->sprite, SPR_MIN_DEPTH);      // por encima de ratas y tortugas
+    bxShadowPlace(b, camX);
 }
 
 void baxterRelease(Baxter* b) {
     if (b->sprite)     { SPR_releaseSprite(b->sprite);     b->sprite = NULL; }
+    bxShadowRelease(b);
     baxterBoomRelease(b);
     sprDefragLock = 0;
     b->state = BAXTER_INACTIVE;

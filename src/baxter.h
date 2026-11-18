@@ -151,8 +151,20 @@
 #define BAXTER_RECOVER      30
 #define BAXTER_CLAW_TIME    25     // garras: 3,4,4,4,4,3,3 ticks
 #define BAXTER_ENTER_SPEED   3     // px/f hacia la izquierda al entrar
-#define BAXTER_SCREEN_TOP   26     // borde de arriba (pantalla) con profundidad 24 ...
-#define BAXTER_SCREEN_SPAN 120     // ... y 120 px mas abajo con profundidad 120
+// (17/11) ALTURA DE VUELO Y SOMBRA. La nave vuela: va siempre a BAXTER_HOVER_Z px sobre el piso (la
+// altura maxima del salto de las tortugas, PLAYER_JUMP_V0_Q = apice de 123 px en res/player.h) y su
+// sombra marca el punto del piso que tiene debajo. La PROFUNDIDAD del arcade (24..120) ahora mueve
+// la SOMBRA entre BAXTER_SH_Y_MIN y BAXTER_SH_Y_MAX (y de pantalla) y la nave va BAXTER_HOVER_Z mas
+// arriba. Los dos topes salen de las dos reglas: la sombra no baja de la lane mas baja de las
+// tortugas (216) y el sprite (con el balanceo de +-BAXTER_BOB_AMP) no sube del borde de la camara.
+#define BAXTER_HOVER_Z     123
+#define BAXTER_BOB_AMP      12     // el balanceo mueve la nave +-12 px
+#define BAXTER_SH_Y_MAX    216     // sombra: lane mas baja (borde de abajo de la pantalla)
+// Para pegarle, la tortuga tiene que estar en la lane de su sombra (|dy| <= BAXTER_HIT_LANE; el golpe
+// al que vuela no mira la lane, pero con la nave a 123 px del piso desde una lane de arriba le pegaria
+// sin saltar). PLAYER_ATK_TOL_Y (res/player.h) vale 20.
+#define BAXTER_HIT_LANE     28
+#define BAXTER_SH_Y_MIN    (BAXTER_FEET_Y + BAXTER_HOVER_Z + BAXTER_BOB_AMP)   // 187: el sprite roza y 0
 
 typedef enum {
     BAXTER_INACTIVE,
@@ -202,6 +214,9 @@ typedef struct {
     u8          phaseT;
     u8          animT;
     u16         leaveRise;    // px que subio yendose
+    // (17/11) sombra en el piso (2 ovalos de jump_shadow) y su lane en mundo
+    Sprite*     shSpr[2];
+    s16         gy;
 } Baxter;
 #define BAXTER_PH_FLY   0
 #define BAXTER_PH_CLAW  1
