@@ -69,6 +69,11 @@ static bool robotLaserBusy(Robot* r) {
     return r->boltsLeft != 0;
 }
 
+// X de la celda 96x16 del rayo i: con HFlip la linea de 32 px queda en los 32 px de la DERECHA.
+static s16 boltCellX(const Robot* r, u8 i) {
+    return (r->laserDir[i] < 0) ? (s16)(r->laserX[i] - (WHIP_SPRITE_W - ROBOT_BOLT_W)) : r->laserX[i];
+}
+
 static void robotFireBolt(Robot* r) {
     u8 i = 0;
     while (i < ROBOT_BOLTS && r->laserActive[i]) i++;
@@ -78,18 +83,20 @@ static void robotFireBolt(Robot* r) {
     sfxShot(14);
     r->laserDir[i] = r->dir;
     r->laserAcc[i] = 0;
-    // Sale de la posición del arma (centro del cuerpo) hacia 'dir'.
-    r->laserX[i] = (r->dir > 0) ? r->x : (r->x - WHIP_SPRITE_W);
+    // (18/11) Nace en la PUNTA del arma (ROBOT_BOLT_MUZZLE del centro del cuerpo), no en el centro.
+    // laserX = borde izquierdo del rayo (ROBOT_BOLT_W de largo); la celda se corre al dibujar.
+    r->laserX[i] = (r->dir > 0) ? (s16)(r->x + ROBOT_BOLT_MUZZLE)
+                                : (s16)(r->x - ROBOT_BOLT_MUZZLE - ROBOT_BOLT_W);
     r->laserY[i] = r->y;
     s16 drawY = (r->y - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY;   // a la altura de la punta del arma
     // (16/10) PAL3: el arte nuevo (gen_robot_enemies.py) va en la paleta del
     // foot blanco, que el 1-1 ya tiene cargada en PAL3.
-    r->laserSpr[i] = SPR_addSprite(&whip_waves, r->laserX[i] - r->cameraOffsetX, drawY,
+    r->laserSpr[i] = SPR_addSprite(&whip_waves, boltCellX(r, i) - r->cameraOffsetX, drawY,
                                    TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
     if (r->laserSpr[i]) {
         SPR_setHFlip(r->laserSpr[i], (r->laserDir[i] < 0));
-        SPR_setAnimationLoop(r->laserSpr[i], FALSE);
-        SPR_setAnim(r->laserSpr[i], WHIP_ANIM_LASER);
+        SPR_setAutoAnimation(r->laserSpr[i], FALSE);   // (18/11) siempre el cuadro 0 (32 px)
+        SPR_setAnimAndFrame(r->laserSpr[i], WHIP_ANIM_LASER, 0);
         SPR_setDepth(r->laserSpr[i], -(r->y) - 1);
     }
 }
@@ -115,7 +122,7 @@ static void robotUpdateLaser(Robot* r, Player** ps, u8 n) {
         // Se corta al salir de CAMARA: la X de sprite del VDP envuelve fuera de
         // pantalla y el rayo reaparecia por el otro borde.
         s16 sx = r->laserX[b] - r->cameraOffsetX;
-        if (sx + WHIP_SPRITE_W < -16 || sx > ROBOT_SCREEN_W + 16) {
+        if (sx + ROBOT_BOLT_W < -16 || sx > ROBOT_SCREEN_W + 16) {
             robotKillBolt(r, b);
             continue;
         }
@@ -125,15 +132,15 @@ static void robotUpdateLaser(Robot* r, Player** ps, u8 n) {
             if (!p) continue;
             s16 pcx = getPlayerHurtCX(p);
             s16 py  = getPlayerY(p);
-            if (pcx >= r->laserX[b] && pcx <= r->laserX[b] + WHIP_SPRITE_W &&
+            if (pcx >= r->laserX[b] && pcx <= r->laserX[b] + ROBOT_BOLT_W &&
                 rabs(py - r->laserY[b]) <= ROBOT_LASER_TOL_Y && playerCanBeHit(p)) {
-                playerHitBars(p, r->laserX[b] + WHIP_SPRITE_W / 2, ROBOT_LASER_DMG);
+                playerHitBars(p, r->laserX[b] + ROBOT_BOLT_W / 2, ROBOT_LASER_DMG);
                 robotKillBolt(r, b);
                 hit = TRUE;
             }
         }
         if (!hit && r->laserSpr[b])
-            SPR_setPosition(r->laserSpr[b], r->laserX[b] - r->cameraOffsetX,
+            SPR_setPosition(r->laserSpr[b], boltCellX(r, b) - r->cameraOffsetX,
                             (r->laserY[b] - ROBOT_FOOT_OFFSET) + ROBOT_LASER_DY);
     }
 }

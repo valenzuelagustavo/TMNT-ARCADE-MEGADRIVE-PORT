@@ -77,7 +77,12 @@
 #define ROBOT_FRAME_H          80
 #define ROBOT_BODY_CX          28   // X (frame-local) del centro del cuerpo (sin espejar)
 #define ROBOT_FOOT_OFFSET      72   // Pies ~72px por debajo del tope del frame
-#define WHIP_SPRITE_W          96   // Ancho del sub-sprite del láser (whip_waves, 96x16)
+#define WHIP_SPRITE_W          96   // Ancho de la CELDA del sub-sprite del láser (whip_waves, 96x16)
+// (18/11) Cada rayo es el cuadro 0 de la anim LASER: 32 px de linea (los cuadros 1 y 2 miden 64 y 96 y
+// son del laser unico viejo: con la rafaga de 3 rayos cada 4 frames (32 px) se solapaban y formaban
+// una linea de ~160 px). En la celda de 96 la linea ocupa los 32 px de la IZQUIERDA (HFlip: los de la derecha).
+#define ROBOT_BOLT_W           32   // largo de cada rayo (px)
+#define ROBOT_BOLT_MUZZLE      33   // del centro del cuerpo a donde nace el rayo (el aro de la punta del arma, medido en robot_whip anim 9)
 // Ancho de pantalla, para cortar el laser cuando SALE DE CAMARA (ver abajo).
 #define ROBOT_SCREEN_W        320
 
