@@ -29,3 +29,11 @@ SPRITE  lets_move_bubble "sprites/lets_move_baloon.png"      8 4   FAST 0
 // El mapa (bg_*_map) sigue NEAR en su .res de siempre.
 // =============================================================================
 BIN     bg_garage_tiles "images/lvl_4_garage/bg_garage_tiles.bin" 2 2 0 NONE
+
+// =============================================================================
+// (18/11) garage_boom_big: la explosion GRANDE de Baxter para el barril (tools/gen_garage_boom_big.py)
+// =============================================================================
+// 8 cuadros x 4 cuartos de 64x64 (fila = cuarto: arriba-izq, arriba-der, abajo-izq, abajo-der), en la
+// paleta del fondo (PAL0). La arma level4_1.c con la VRAM libre (FULL / HALF / QUARTER, como Baxter).
+// Solo la carga el motor de sprites: comprimida (FAST), puede ir en FAR.
+SPRITE  garage_boom_big "images/lvl_4_garage/garage_boom_big.png" 8 8 FAST 0

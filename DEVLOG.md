@@ -6544,3 +6544,9 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - stage_level: StageLevel.fillTotal/fillFrom. La ULTIMA oleada completa su cantidad hasta que el total de soldiers soltados desde la oleada fillFrom llegue a fillTotal (repite sus entradas en orden, hay que matarlos todos: el jefe espera alive == 0). Salen a medida que mueren por el tope de vivos.
 - level4_1: .fillFrom = 7 (oleada de la pistola, x 790) y .fillTotal = 30; la ultima oleada (x 1009) pasa a 8 entradas mezcladas { G, P, W, O, Y, P, W, O } con lados alternados. Previos: 4 + 1 + 2 = 7, la ultima aporta 23.
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 18/11 (26) - Garage: los barriles tardan mas en explotar y explotan con la explosion GRANDE de Baxter
+- Mecha: BARREL_FUSE_LOOPS 2 -> 3 (de ~40 a ~60 ticks).
+- Explosion: garage_boom_big (res/level4_1_far.res, FAR, FAST; 8 cuadros x 4 cuartos de 64x64 = la explosion de Baxter 128x128) generada por tools/gen_garage_boom_big.py con la paleta del fondo (PAL0): blanco -> amarillo claro 11, amarillo -> naranja 14, naranja -> 13, rojo -> 12 (con el gris 5 el destello quedaba un disco gris apagado). level4_1.c la arma como baxter.c: FULL 256 tiles / HALF 128 / QUARTER 64 segun la VRAM libre (espejos; sprDefragLock como contador mientras dura). BOOM_FRAMES 8 x BOOM_TICKS 5. Se saco garage_boom (TNT) de level4_1.res.
+- El area de dano de la explosion NO cambia (BOOM_RADIUS_X 40 / Y 22): solo el dibujo es mas grande.
+- rescomp acepta el sprite (14 KB empaquetados). Solo chequeo de sintaxis, NO probado en emulador; hace falta clean build (res nuevo).

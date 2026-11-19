@@ -50,7 +50,7 @@ SPRITE  garage_cone     "images/lvl_4_garage/garage_cone.png"    3 4  FAST 0
 SPRITE  garage_barrel   "images/lvl_4_garage/garage_barrel.png"  4 8  FAST 0
 SPRITE  garage_car_l    "images/lvl_4_garage/garage_car_l.png"   11 13 FAST 0
 SPRITE  garage_car_r    "images/lvl_4_garage/garage_car_r.png"   11 13 FAST 0
-SPRITE  garage_boom     "images/lvl_4_garage/garage_boom.png"    8 8  FAST 0
+// (18/11) garage_boom (la del TNT) ya no se usa: el barril explota con garage_boom_big (level4_1_far.res).
 // (12/11) garage_pizza ya no existe: la caja de pizza es una sola, pizza_box (pizza_far.res, PAL1 = la de las tortugas).
 SPRITE  april_garage    "sprites/april_gen.png"                  4 10 FAST 12
 

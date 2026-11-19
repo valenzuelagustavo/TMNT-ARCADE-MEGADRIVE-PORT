@@ -182,9 +182,9 @@ typedef enum { PS_IDLE, PS_ANIM, PS_FLY, PS_FUSE, PS_BOOM, PS_DONE, PS_GONE,
 #define CONE_SPEED           6   // px/frame del cono golpeado
 #define CONE_ENEMY_DMG       2
 #define BARREL_FUSE_TICKS    5   // ticks por frame de la mecha
-#define BARREL_FUSE_LOOPS    2
-#define BOOM_TICKS           6   // ticks por frame de la explosion (7 frames, como el TNT)
-#define BOOM_FRAMES          7
+#define BARREL_FUSE_LOOPS    3   // (18/11b) antes 2: la mecha tarda un poco mas en explotar
+#define BOOM_TICKS           5   // (18/11b) ticks por frame de la explosion grande (8 frames)
+#define BOOM_FRAMES          8
 #define BOOM_RADIUS_X       40   // alcance de la explosion (centro a centro)
 #define BOOM_RADIUS_Y       22   // en profundidad
 #define BOOM_PLAYER_BARS     2
@@ -202,7 +202,9 @@ typedef enum { PS_IDLE, PS_ANIM, PS_FLY, PS_FUSE, PS_BOOM, PS_DONE, PS_GONE,
 
 typedef struct {
     Sprite* spr;
-    Sprite* boom;       // la explosion del barril
+    Sprite* bq[4];      // (18/11b) la explosion del barril: 4 cuartos de 64x64 (ver propBoomCreate)
+    u8      bqAnim[4];
+    u8      bqLock;     // sumo 1 a sprDefragLock
     s16     x;          // X actual (el cono se mueve)
     u8      state;
     u8      cool;
@@ -264,9 +266,66 @@ static void carVictimsRelease(void);
 // ---------------------------------------------------------------------------
 static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 
+static void propBoomRelease(Prop* p);
+
 static void propRelease(Prop* p) {
     if (p->spr)  { SPR_releaseSprite(p->spr);  p->spr  = NULL; }
-    if (p->boom) { SPR_releaseSprite(p->boom); p->boom = NULL; }
+    propBoomRelease(p);
+}
+
+// (18/11b) La explosion del barril es la GRANDE de Baxter (garage_boom_big, tools/gen_garage_boom_big.py): 8
+// cuadros de 128x128 partidos en 4 cuartos de 64x64 (un Sprite por cuarto; la anim es el cuarto y el frame
+// el de la explosion). Como en baxter.c se arma con la VRAM que haya, compartiendo tiles entre cuartos:
+//   FULL 256 tiles (los 4 con arte propio) / HALF 128 (los de la derecha, espejo de los de la izquierda)
+//   / QUARTER 64 (uno y sus 3 espejos). Los espejos apuntan a la VRAM de su dueno: mientras dura, nadie
+//   puede desfragmentar (sprDefragLock, contador).
+static Sprite* boomMaster41(u16 anim) {
+    Sprite* s = SPR_addSpriteEx(&garage_boom_big, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE),
+                                SPR_FLAG_AUTO_VISIBILITY | SPR_FLAG_AUTO_VRAM_ALLOC |
+                                SPR_FLAG_AUTO_TILE_UPLOAD | SPR_FLAG_DISABLE_DELAYED_FRAME_UPDATE);
+    if (s) { SPR_setAutoAnimation(s, FALSE); SPR_setAnimAndFrame(s, (s16)anim, 0); }
+    return s;
+}
+static Sprite* boomMirror41(const Sprite* m, u16 anim, bool hf, bool vf) {
+    if (!m) return NULL;
+    Sprite* s = SPR_addSpriteEx(&garage_boom_big, -128, -128,
+                                TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, m->attribut & TILE_INDEX_MASK),
+                                SPR_FLAG_AUTO_VISIBILITY);
+    if (s) { SPR_setAutoAnimation(s, FALSE); SPR_setAnimAndFrame(s, (s16)anim, 0); SPR_setHFlip(s, hf); SPR_setVFlip(s, vf); }
+    return s;
+}
+static void propBoomRelease(Prop* p) {
+    for (u16 q = 0; q < 4; q++)
+        if (p->bq[q]) { SPR_releaseSprite(p->bq[q]); p->bq[q] = NULL; }
+    if (p->bqLock) { if (sprDefragLock) sprDefragLock--; p->bqLock = 0; }
+}
+static void propBoomCreate(Prop* p) {
+    Sprite** sp = p->bq;
+    const u16 T = garage_boom_big.maxNumTile;
+    p->bqLock = 1; sprDefragLock++;
+    if (SPR_getFreeVRAM() >= 4 * T) {                              // FULL
+        for (u16 q = 0; q < 4; q++) { p->bqAnim[q] = (u8)q; sp[q] = boomMaster41(q); }
+        if (sp[0] && sp[1] && sp[2] && sp[3]) return;
+        for (u16 q = 0; q < 4; q++) if (sp[q]) { SPR_releaseSprite(sp[q]); sp[q] = NULL; }
+    }
+    if (SPR_getFreeVRAM() >= 2 * T) {                              // HALF
+        sp[0] = boomMaster41(0);
+        sp[2] = boomMaster41(2);
+        if (sp[0] && sp[2]) {
+            sp[1] = boomMirror41(sp[0], 0, TRUE, FALSE);
+            sp[3] = boomMirror41(sp[2], 2, TRUE, FALSE);
+            p->bqAnim[0] = p->bqAnim[1] = 0;
+            p->bqAnim[2] = p->bqAnim[3] = 2;
+            return;
+        }
+        for (u16 q = 0; q < 4; q++) if (sp[q]) { SPR_releaseSprite(sp[q]); sp[q] = NULL; }
+    }
+    sp[0] = boomMaster41(0);                                       // QUARTER
+    if (!sp[0]) return;                                            // sin VRAM: sin dibujo (el dano y el sonido siguen)
+    sp[1] = boomMirror41(sp[0], 0, TRUE,  FALSE);
+    sp[2] = boomMirror41(sp[0], 0, FALSE, TRUE);
+    sp[3] = boomMirror41(sp[0], 0, TRUE,  TRUE);
+    for (u16 q = 0; q < 4; q++) p->bqAnim[q] = 0;
 }
 
 static void pizzaInit41(void);
@@ -298,7 +357,9 @@ static bool trkWatch;             // (18/11) salieron los 3: la oleada siguiente
 
 static void lvl41Init(void) {
     for (u16 i = 0; i < N_PROPS; i++) {
-        props[i].spr = props[i].boom = NULL;
+        props[i].spr = NULL;
+        for (u16 q = 0; q < 4; q++) props[i].bq[q] = NULL;
+        props[i].bqLock = 0;
         props[i].x = propDefs[i].x;
         props[i].state = PS_IDLE;
         props[i].cool = 0;
@@ -540,15 +601,10 @@ static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
                 p->state = PS_BOOM;
                 p->timer = 0;
                 p->plMask = p->hitMask = 0;
-                // (01/10) La explosion del TNT (64x64) en vez de la del misil
-                // del Sewer: va mejor con el tamano del barril. En PAL0.
-                p->boom = SPR_addSprite(&garage_boom, 0, -64,
-                                        TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
-                if (p->boom) {
-                    SPR_setAutoAnimation(p->boom, FALSE);
-                    SPR_setFrame(p->boom, 0);
-                    SPR_setDepth(p->boom, (s16)(-base - 1));
-                }
+                // (18/11b) La explosion grande de Baxter (antes la del TNT, 64x64), en PAL0.
+                propBoomCreate(p);
+                for (u16 q = 0; q < 4; q++)
+                    if (p->bq[q]) SPR_setDepth(p->bq[q], (s16)(-base - 1));
                 sfxBoom(15);
             }
             break;
@@ -556,11 +612,12 @@ static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
             barrelBlast(p, cx, base, pls, nPl);
             s16 f = (s16)(p->timer / BOOM_TICKS);
             if (f >= BOOM_FRAMES) { propRelease(p); p->state = PS_GONE; continue; }
-            if (p->boom) {
-                SPR_setFrame(p->boom, f);
-                // 64x64 centrada en el cuerpo del barril
-                SPR_setPosition(p->boom, (s16)(cx - 32 - camX),
-                                (s16)(base - 28 - 32 - stageCamY));
+            // lienzo de 128x128 centrado en x del barril y a media altura del cuerpo
+            for (u16 q = 0; q < 4; q++) {
+                if (!p->bq[q]) continue;
+                SPR_setAnimAndFrame(p->bq[q], p->bqAnim[q], f);
+                SPR_setPosition(p->bq[q], (s16)(cx - 64 - camX + (q & 1) * 64),
+                                (s16)(base - 36 - 64 - stageCamY + (q >> 1) * 64));
             }
             p->timer++;
             continue;
