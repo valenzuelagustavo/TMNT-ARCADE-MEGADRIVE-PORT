@@ -6550,3 +6550,6 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - Explosion: garage_boom_big (res/level4_1_far.res, FAR, FAST; 8 cuadros x 4 cuartos de 64x64 = la explosion de Baxter 128x128) generada por tools/gen_garage_boom_big.py con la paleta del fondo (PAL0): blanco -> amarillo claro 11, amarillo -> naranja 14, naranja -> 13, rojo -> 12 (con el gris 5 el destello quedaba un disco gris apagado). level4_1.c la arma como baxter.c: FULL 256 tiles / HALF 128 / QUARTER 64 segun la VRAM libre (espejos; sprDefragLock como contador mientras dura). BOOM_FRAMES 8 x BOOM_TICKS 5. Se saco garage_boom (TNT) de level4_1.res.
 - El area de dano de la explosion NO cambia (BOOM_RADIUS_X 40 / Y 22): solo el dibujo es mas grande.
 - rescomp acepta el sprite (14 KB empaquetados). Solo chequeo de sintaxis, NO probado en emulador; hace falta clean build (res nuevo).
+
+## 19/11 (27) - Version 0.5.8
+- GAME_VERSION 0.5.7 -> 0.5.8 (src/scenes.c; sale en el menu de titulo y en el nombre de la ROM de check_edition.py).
