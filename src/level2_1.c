@@ -698,6 +698,7 @@ static void clampToWalk(s16* px, s16* py, s16 prevX, s16 prevY,
 // lo volvia a mandar a la calle con otro saltito (PLAYER_DROP_HOP_Q) y asi, en bucle, "pequenos
 // rebotes" hasta soltar ARRIBA. Reporte de Gustavo (salto medio a la cornisa quedandose corto).
 static bool plFall[MAX_PLAYERS];
+static bool plMount[MAX_PLAYERS];   // (19/11) subiendo a la cornisa (ver playerStepStreet)
 #define LVL21_MOUNT_Z  8   // (19/11) altura minima para subir a la cornisa en el aire
 
 
@@ -714,6 +715,7 @@ static void playerStepStreet(Player* p, u8 k, s16 prevX, s16 prevY,
         if (p->y < LVL21_PLAT_Y0) p->y = LVL21_PLAT_Y0;   // no deberia pasar
         playerFallTo(p, walkTopAt(fx));
         plFall[k] = TRUE;
+        plMount[k] = FALSE;
         *onPlat = FALSE;
         *wasAir = TRUE;
         return;
@@ -730,27 +732,35 @@ static void playerStepStreet(Player* p, u8 k, s16 prevX, s16 prevY,
     fx = p->x + FOOT_DX;
 
     // (19/11) REGLA DEL ARCADE (turtle_raise_floor): en el aire, el que entra a la pared desde la
-    // calle con altura >= LVL21_MOUNT_Z (~8 px) SUBE a la cornisa y apoya (si la altura no alcanza
-    // al piso de arriba lo "clava" ahi; si sobra, sigue en el aire y cae encima); con menos altura
-    // la pared lo frena como en el suelo. Antes el salto "a medias" caia DENTRO de la pared y rebotaba
-    // a la calle (y solo se subia con el tiron de LEDGE_ASSIST pegado a la cornisa).
-    if (air && !plFall[k] && !*onPlat && inPlatX(fx) && p->y > LVL21_PLAT_Y1 &&
+    // calle con altura >= LVL21_MOUNT_Z (~8 px) SUBE a la cornisa; con menos altura la pared lo
+    // frena como en el suelo. El salto SIGUE su arco (se ve la animacion entera) y apoya arriba
+    // cuando la altura alcanza al piso de la cornisa o cuando empieza a caer. Antes el salto "a
+    // medias" caia DENTRO de la pared y rebotaba a la calle.
+    if (air && !plFall[k] && !*onPlat && !plMount[k] && inPlatX(fx) && p->y > LVL21_PLAT_Y1 &&
         walkTopAt(fx) <= walkBotAt(fx) && p->y < walkTopAt(fx) &&
         onStreet(prevX + FOOT_DX, prevY)) {
-        if (p->jumpZ >= LVL21_MOUNT_Z) {
-            s16 nz = (s16)(p->jumpZ - (s16)(p->y - LVL21_PLAT_Y1));
-            p->y = LVL21_PLAT_Y1;
-            *onPlat = TRUE;
-            if (nz <= 0) {
-                p->jumpZ  = 0;
-                p->jumpZq = 0;
-                if (p->jumpVq < PLAYER_APEX_BAND_Q) p->jumpVq = PLAYER_APEX_BAND_Q;   // aterriza arriba
-            } else {
-                p->jumpZ  = nz;
-                p->jumpZq = (s32)nz << PLAYER_JUMP_Q;
-            }
+        if (p->jumpZ >= LVL21_MOUNT_Z) plMount[k] = TRUE;
+        else p->y = prevY;                      // muy bajo: la pared lo frena
+    }
+    if (plMount[k]) {
+        if (!air || plFall[k] || !inPlatX(fx) || p->y >= walkTopAt(fx)) {
+            plMount[k] = FALSE;                 // aterrizo, se bajo o salio: reglas comunes
         } else {
-            p->y = prevY;                       // muy bajo: la pared lo frena
+            s16 dy = (p->y > LVL21_PLAT_Y1) ? (s16)(p->y - LVL21_PLAT_Y1) : 0;
+            s16 nz = (s16)(p->jumpZ - dy);      // altura sobre la cornisa
+            if (nz > 0 || p->jumpVq > 0) {      // ya llego (o empieza a caer): apoya arriba
+                if (p->y > LVL21_PLAT_Y1) p->y = LVL21_PLAT_Y1;
+                *onPlat = TRUE;
+                if (nz > 0) {
+                    p->jumpZ  = nz;
+                    p->jumpZq = (s32)nz << PLAYER_JUMP_Q;
+                } else {
+                    p->jumpZ  = 0;
+                    p->jumpZq = 0;
+                    if (p->jumpVq < PLAYER_APEX_BAND_Q) p->jumpVq = PLAYER_APEX_BAND_Q;   // aterriza
+                }
+                plMount[k] = FALSE;
+            }
         }
     }
 
@@ -1671,7 +1681,7 @@ SceneId showScene21() {
     // aire (para detectar el frame del aterrizaje).
     bool plOnPlat[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
     bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
-    for (u8 k = 0; k < MAX_PLAYERS; k++) plFall[k] = FALSE;   // (12/11)
+    for (u8 k = 0; k < MAX_PLAYERS; k++) { plFall[k] = FALSE; plMount[k] = FALSE; }   // (12/11)
     for (u8 k = 0; k < nPl; k++) {
         // La calle no es un pasillo recto: al motor se le da la franja de
         // profundidad COMPLETA (la cornisa incluida) y el recorte fino lo hace

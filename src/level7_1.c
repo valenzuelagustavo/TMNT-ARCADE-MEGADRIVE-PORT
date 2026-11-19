@@ -132,7 +132,7 @@ static const ThPillarDef pillars71[2] = {
 #define PLAT_X1      856
 #define PLAT_INSET    24            // borde de adelante: x 512..832
 #define PLAT_TOP     94            // < 96: el piso de abajo de los costados llega a 96
-#define PLAT_BOT    128
+#define PLAT_BOT    137            // (19/11) 128 -> 137: el arte tiene la cara hasta la fila 136 y el piso desde la 137 (se pisaba la pared)
 
 // Los Mousers (y Granitor) no usan el escalon: para ellos la plataforma es
 // pared, se quedan en el piso de abajo.
