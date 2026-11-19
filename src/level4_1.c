@@ -121,7 +121,10 @@ static const StageWave waves41[] = {
     {  790, 584, 4, { G, G, G, W },       { BD, BD, BD, +1 },    { 735, 780, 825, 0 } },
     {  823, 643, 1, { O },                { +1 },                { 0 } },
     {  899, 719, 2, { G, W },             { +1, +1 },            { 0 } },
-    { 1009, 829, 4, { G, Y, W, G },       { +1, +1, -1, +1 },    { 0 } },
+    // (18/11b) PELEA LARGA antes de Bebop y Rocksteady: .fillFrom = 7 (la de la pistola, x 790) y .fillTotal = 30:
+    // de ahi en adelante se sueltan 30 soldiers en total, a medida que mueren (tope de 4 vivos). Esta ultima
+    // repite sus 8 entradas en este orden hasta completarlos: tipos y lados alternados.
+    { 1009, 829, 8, { G, P, W, O, Y, P, W, O }, { +1, -1, +1, -1, -1, +1, -1, +1 }, { 0 } },
 };
 #undef P
 #undef O
@@ -237,6 +240,25 @@ static struct {
     bool    tailPrio;   // (18/11) la cola del camion (variante 1 del hueco) esta por encima del auto
 } car;
 
+// (18/11b) soldiers decorativos que arrolla el auto (ver mas abajo, "VISUAL")
+#define CARV_N        3
+#define CARV_FALL_T  48      // los 6 cuadros x 8 de la muerte del morado
+#define CARV_PUSH_T  18      // cuadros que vuela hacia adelante
+#define CARV_PUSH_PX  3      // px/f
+#define CARV_VZ0      7      // impulso hacia arriba (cae 1 px/f por cuadro)
+#define CARV_OFFSCR  32      // arrancan esto pasada la pantalla (centro del cuerpo)
+
+static struct {
+    Sprite* s;
+    u8      st;              // 0 libre, 1 camina, 2 volando
+    s32     xq, vxq;         // centro del cuerpo (mundo), Q8
+    s16     y;               // pies
+    s16     z, vz;
+    u16     t;
+} carv[CARV_N];
+
+static void carVictimsRelease(void);
+
 // ---------------------------------------------------------------------------
 // Utilidades
 // ---------------------------------------------------------------------------
@@ -288,6 +310,7 @@ static void lvl41Init(void) {
     car.tailPrio = FALSE;
     car.spr[0] = car.spr[1] = NULL;
     car.hitMask = 0;
+    for (u16 i = 0; i < CARV_N; i++) { carv[i].s = NULL; carv[i].st = 0; }
     pizzaInit41();
     trkState = TRK_IDLE;
     trkOut = 0;
@@ -298,6 +321,7 @@ static void lvl41Release(void) {
     for (u16 i = 0; i < N_PROPS; i++) propRelease(&props[i]);
     for (u16 k = 0; k < 2; k++)
         if (car.spr[k]) { SPR_releaseSprite(car.spr[k]); car.spr[k] = NULL; }
+    carVictimsRelease();
     pizzaRelease41();
 }
 
@@ -558,6 +582,93 @@ static void carPlace(s16 camX) {
         if (car.spr[k]) SPR_setPosition(car.spr[k], (s16)(sx + k * 88), sy);
 }
 
+// ---------------------------------------------------------------------------
+// (18/11b) VISUAL: soldiers que el auto arrolla al salir
+// ---------------------------------------------------------------------------
+// Mientras el auto sale entran caminando por la DERECHA tres morados que el auto choca y manda a volar
+// (la muerte del morado, anim EXPLODE). Son solo decoracion: no son Enemy (no cuentan para las oleadas,
+// no se les puede pegar ni lastiman) y si no hay VRAM para el sprite simplemente no salen.
+// Se calcula de antemano por donde va a pasar el auto (la misma cuenta de CAR_DRIVE) para que cada uno
+// llegue a su lane justo cuando la franja de atropello lo alcanza; la velocidad sale de la distancia
+// desde afuera de la pantalla.
+static void carVictimsRelease(void) {
+    for (u16 i = 0; i < CARV_N; i++) {
+        if (carv[i].s) { SPR_releaseSprite(carv[i].s); carv[i].s = NULL; }
+        carv[i].st = 0;
+    }
+}
+
+static void carVictimsStart(s16 camX) {
+    static const u8  T[CARV_N]  = { 24, 30, 35 };      // cuadro en que el auto pasa por su lane
+    static const s16 DX[CARV_N] = { 110, 70, 95 };     // donde lo agarra, desde el borde izquierdo del auto
+    s32 x = (s32)LVL41_CAR_X << 8, y = (s32)LVL41_CAR_Y << 8, v = 0;
+    u8 f = 0;
+    for (u8 i = 0; i < CARV_N; i++) {
+        while (f < T[i]) {
+            f++;
+            if (v < CAR_VMAX_Q) v += CAR_ACCEL_Q;
+            y += v;
+            x += (v * CAR_DX_NUM) >> 5;
+        }
+        if (!sprVramFits(foot_soldier.maxNumTile)) continue;
+        Sprite* s = SPR_addSprite(&foot_soldier, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+        if (!s) continue;
+        s16 lane = (s16)((y >> 8) + (CAR_HIT_TOP + CAR_HIT_BOT) / 2);
+        if (lane > LVL41_WALK_Y_MAX) lane = LVL41_WALK_Y_MAX;
+        s16 tx = (s16)((x >> 8) + DX[i]);                       // donde lo alcanza el auto
+        s16 x0 = (s16)(tx + T[i]);                              // como minimo 1 px/f
+        if (x0 < camX + SCREEN_W + CARV_OFFSCR) x0 = (s16)(camX + SCREEN_W + CARV_OFFSCR);
+        carv[i].s   = s;
+        carv[i].st  = 1;
+        carv[i].xq  = (s32)x0 << 8;
+        carv[i].vxq = -(((s32)(x0 - tx) << 8) / T[i]);
+        carv[i].y   = lane;
+        carv[i].z = carv[i].vz = 0;
+        carv[i].t   = 0;
+        SPR_setAnim(s, ENEMY_ANIM_WALK);
+        SPR_setAnimationLoop(s, TRUE);
+        SPR_setHFlip(s, TRUE);                                  // mira hacia la izquierda (hacia las tortugas)
+        SPR_setDepth(s, (s16)(-lane));
+    }
+}
+
+static void carVictimsUpdate(s16 camX) {
+    for (u16 i = 0; i < CARV_N; i++) {
+        if (!carv[i].st) continue;
+        if (carv[i].st == 1) {
+            if (car.state != CAR_DRIVE) {                       // el auto ya se fue: sin chocar, no queda nada
+                SPR_releaseSprite(carv[i].s); carv[i].s = NULL; carv[i].st = 0;
+                continue;
+            }
+            carv[i].xq += carv[i].vxq;
+            s16 cx = (s16)(car.xq >> 8), cy = (s16)(car.yq >> 8);
+            s16 px = (s16)(carv[i].xq >> 8);
+            if (px >= cx + CAR_HIT_X0 && px <= cx + CAR_HIT_X1 &&
+                carv[i].y >= cy + CAR_HIT_TOP && carv[i].y <= cy + CAR_HIT_BOT) {
+                carv[i].st = 2;
+                carv[i].t  = 0;
+                carv[i].vz = CARV_VZ0;
+                SPR_setAnim(carv[i].s, ENEMY_ANIM_EXPLODE);
+                SPR_setAnimationLoop(carv[i].s, FALSE);
+                sfxHit();
+            }
+        } else {
+            if (++carv[i].t >= CARV_FALL_T) {
+                SPR_releaseSprite(carv[i].s); carv[i].s = NULL; carv[i].st = 0;
+                continue;
+            }
+            if (carv[i].t <= CARV_PUSH_T) carv[i].xq += (s32)CARV_PUSH_PX << 8;   // el auto lo manda hacia la derecha
+            if (carv[i].z > 0 || carv[i].vz > 0) {
+                carv[i].z  = (s16)(carv[i].z + carv[i].vz);
+                carv[i].vz--;
+                if (carv[i].z < 0) { carv[i].z = 0; carv[i].vz = 0; }
+            }
+        }
+        SPR_setPosition(carv[i].s, (s16)((carv[i].xq >> 8) - ENEMY_SPRITE_W_PURPLE / 2 - camX),
+                        (s16)(carv[i].y - ENEMY_FOOT_OFFSET_PURPLE - carv[i].z - stageCamY));
+    }
+}
+
 static void carUpdate(Player** pls, u8 nPl, s16 camX) {
     switch (car.state) {
     case CAR_PARKED: {
@@ -597,6 +708,7 @@ static void carUpdate(Player** pls, u8 nPl, s16 camX) {
         sbgSetVariant(LVL41_REG_CAR, 1);
         car.tailPrio = TRUE;
         car.state = CAR_DRIVE;
+        carVictimsStart(camX);               // (18/11b) los que entran por la derecha y arrolla
         // (16/10) El auto arrancando ("car.wav" del arcade), una sola vez.
         XGM2_playPCMEx(car_sfx, sizeof(car_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
         break;
@@ -834,6 +946,7 @@ static void truckUpdate41(void) {
 
 static void lvl41Update(Player** pls, u8 nPl, s16 camX) {
     carUpdate(pls, nPl, camX);
+    carVictimsUpdate(camX);
     propsUpdate(pls, nPl, camX);
     pizzaUpdate41(pls, nPl, camX);
     truckUpdate41();
@@ -1331,6 +1444,8 @@ static const StageLevel level41 = {
     .waves        = waves41,
     .nWaves       = sizeof(waves41) / sizeof(waves41[0]),
     .bossFeetX    = 1060,
+    .fillTotal    = 30,              // (18/11b) ver waves41: pelea larga, hay que matar 30 antes de Bebop
+    .fillFrom     = 7,
     .music        = music_garage,
     .musicVol     = 80,
     .bossMusic    = music_boss,

@@ -6538,3 +6538,9 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - stage_level: STAGE_FROM_BACK_DOWN nace en el fondo del piso (como STAGE_FROM_BACK) pero ya no camina de costado: enemy.c initEnemyWalkDownSpawn (somersault 4, campo downY) baja 1 px/frame por Y hasta STAGE_BACKDOWN_LANE_PCT (62% del piso) y ahi pasa a CHASE. Salen de a uno (spawnGate, 20 cuadros), asi forman una pared delante del jugador.
 - Limite: el sprite se dibuja SOBRE el fondo, no tapado por la camioneta (sin prioridad de tiles como en el auto): aparecen en la base de la camioneta, no "detras" de verdad.
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 18/11 (25) - Garage: el auto arrolla foots decorativos + pelea larga de 30 foots antes de Bebop
+- level4_1.c (VISUAL): al arrancar el auto (CAR_WAIT -> CAR_DRIVE) entran por la derecha 3 morados DECORATIVOS (sprites sueltos, no Enemy: no cuentan para oleadas, no se golpean ni lastiman, solo si entra su hoja en VRAM). Se calcula de antemano por donde pasa el auto (misma cuenta de CAR_DRIVE) para que lleguen a su lane justo cuando la franja de atropello (CAR_HIT_*) los alcanza; cada uno sale volando con la anim EXPLODE (48 cuadros), sfxHit y un arco. Simulado en Python con camX 480-680: los 3 chocan (cuadros 19/26/32), velocidad de entrada ~1-4 px/f con la camara real (520-600).
+- stage_level: StageLevel.fillTotal/fillFrom. La ULTIMA oleada completa su cantidad hasta que el total de soldiers soltados desde la oleada fillFrom llegue a fillTotal (repite sus entradas en orden, hay que matarlos todos: el jefe espera alive == 0). Salen a medida que mueren por el tope de vivos.
+- level4_1: .fillFrom = 7 (oleada de la pistola, x 790) y .fillTotal = 30; la ultima oleada (x 1009) pasa a 8 entradas mezcladas { G, P, W, O, Y, P, W, O } con lados alternados. Previos: 4 + 1 + 2 = 7, la ultima aporta 23.
+- Solo chequeo de sintaxis, NO probado en emulador.

@@ -188,6 +188,13 @@ typedef struct {
     const StageWave* waves;
     u16           nWaves;
     s16           bossFeetX;    // pies del lider para que entre el jefe
+    // (18/11b) PELEA LARGA antes del jefe: fillTotal != 0 = entre la oleada fillFrom y la ultima se
+    // sueltan en total fillTotal soldiers. Las oleadas intermedias salen como siempre; al disparar la
+    // ULTIMA su cantidad se sube hasta completar fillTotal (repite las entradas de la oleada en orden,
+    // asi que ahi conviene poner tipos mezclados). Salen a medida que mueren (tope de vivos) y el jefe
+    // no entra hasta que no queda ninguno vivo: hay que matar fillTotal. 0 = sin esto.
+    u8            fillTotal;
+    u8            fillFrom;
     // --- Audio ---
     const u8*     music;
     u16           musicVol;

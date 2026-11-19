@@ -1181,6 +1181,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     s16 waveIdx     = -1;       // ultima oleada disparada
     bool forceEnd   = FALSE;    // (09/11) ver StageLevel.forceEndX
     u8  waveSpawned = 0;
+    u8  fillSpawned = 0;        // (18/11b) soldiers soltados desde L->fillFrom (ver StageLevel.fillTotal)
     u8  waveTot     = 0;        // (20/10) entradas + extra de la dificultad
     u16 vramWait    = 0;        // frames sin VRAM para el siguiente de la oleada
     s16 camLockX    = -1;       // -1 = camara libre
@@ -1404,6 +1405,10 @@ SceneId stageLevelRun(const StageLevel* L) {
             waveIdx++;
             waveSpawned = 0;
             waveTot = (u8)(L->waves[waveIdx].n + diffWaveExtra(waveSoldiers(&L->waves[waveIdx])));
+            // (18/11b) ultima oleada: se completa el total de la pelea larga
+            if (L->fillTotal && waveIdx == (s16)L->nWaves - 1 && fillSpawned < L->fillTotal &&
+                (u16)fillSpawned + waveTot < L->fillTotal)
+                waveTot = (u8)(L->fillTotal - fillSpawned);
             camLockX = L->waves[waveIdx].lockX;
             if (camLockX < cameraX) camLockX = cameraX;
         }
@@ -1470,6 +1475,7 @@ SceneId stageLevelRun(const StageLevel* L) {
                 }
                 waveSpawned++;
                 alive++;
+                if (L->fillTotal && waveIdx >= (s16)L->fillFrom && fillSpawned < 255) fillSpawned++;   // (18/11b)
                 spawnDone();                                        // (11/11)
             }
             // (22/10) 'alive' se conto al principio del cuadro: un actor que
