@@ -6565,3 +6565,10 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 - src/baxter_fly.c/.h: maquina de estados segun el video: entra por la derecha, vuela ALTO cruzando la pantalla; RAFAGA diagonal a ~110 px; PICADA a la lane de la tortuga con balas rasantes; MANO AEREA diagonal (el rayo baja hasta el piso); ATERRIZA y CAMINA con la pistola, con rafagas rasantes o la mano HORIZONTAL (a pie). Derribo cada tercio de vida (BXF_HP 60 escalado por diffBossHp), muerte con garage_boom_big. Golpes via playerAttackHitsFlying; balas/manos via playerHitProjectile.
 - level4_1.c: flyMode = dificultad != DIFICULTAD_ARCADE elige Baxter-mosca (yippee_vo, bossMusicSetBosses(1)) en vez de Bebop+Rocksteady; bossDying/bothGone/release adaptados.
 - Solo chequeo de sintaxis + rescomp, NO probado en emulador. A afinar jugando: alineacion de la mano diagonal con la pistola, hitboxes de las manos, tiempos/probabilidades de ataque, VRAM con 2 jugadores (cuerpo 14x13 tiles), colores de April.
+
+## 19/11 (31) - Baxter-mosca: vuelo con los frames de alas, 1 golpe por patada voladora, sonidos de jefe humanoide, muerte sin explosion
+- Vuelo/entrada/acercamiento usan ahora los cuadros 11-14 del sheet (alas atras/arriba, los de la captura de Gustavo) en vez de los de caminar en el piso; la ranfaga en el aire alterna los cuadros con fogonazo (4,5,6) y sin (7,8,9) y el fogonazo solo aparece al disparar (FIRE pasa a 6 cuadros; la hoja generada queda de 672x1040).
+- Patada voladora: un solo golpe por patada (kickLock por jugador, se libera cuando termina la patada). Los demas golpes siguen con la invulnerabilidad corta de siempre.
+- Sonidos: al golpearlo suena boss_hit (el de Bebop/Rocksteady); sus disparos usan la ametralladora (sfxMachinegun) y la mano aerea el arma de Bebop (sfxBebopGun).
+- Muerte: sin explosion. Con el golpe fatal suena el grito de Rocksteady (boss_scream_rocksteady_vo), cae, queda tirado (cuadro DOWN) y parpadea cada vez mas rapido hasta desaparecer (BXF_DEAD_T 120 f). Se saco el codigo de garage_boom_big de baxter_fly.c.
+- Solo chequeo de sintaxis + rescomp, NO probado en emulador.

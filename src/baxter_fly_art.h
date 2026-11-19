@@ -8,7 +8,7 @@
 #define BXF_ANIM_FLY 0
 #define BXF_N_FLY 4
 #define BXF_ANIM_FIRE 1
-#define BXF_N_FIRE 5
+#define BXF_N_FIRE 6
 #define BXF_ANIM_WALK 2
 #define BXF_N_WALK 3
 #define BXF_ANIM_SHOOTG 3

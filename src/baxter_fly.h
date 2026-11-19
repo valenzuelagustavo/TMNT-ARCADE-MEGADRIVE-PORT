@@ -19,7 +19,7 @@
 //   - ATERRIZA y CAMINA hacia la tortuga con la pistola; de cerca dispara rafagas rasantes o la
 //     mano amarilla HORIZONTAL (la misma que en el aire pero a la altura del pecho).
 //   - Cada tercio de vida cae derribado (invulnerable), se queda tirado y vuelve a volar. Al morir
-//     cae, parpadea y explota (garage_boom_big).
+//     cae, grita (el de Rocksteady) y queda tirado parpadeando hasta desaparecer (sin explosion).
 // Todo lo que daña (balas, manos) y todo lo que recibe golpes pasa por bxfUpdate: el nivel solo lo
 // crea, lo actualiza, y pregunta si ya se fue. La paleta (PAL2) la carga bxfSpawn.
 // ===========================================================================
@@ -68,9 +68,8 @@ typedef struct {
     s16      camX;
     s16      laneMin, laneMax;
     s16      arenaL, arenaR;
-    Sprite*  boom[4];
-    u8       boomAnim[4];
-    u8       boomT, boomLock;
+    u8       flashT;     // cuadros que quedan con el fogonazo de la pistola (vuelo)
+    u8       kickLock;   // jugadores cuya patada voladora ya me pego (1 golpe por patada)
     BxfBullet bul[BXF_BULLETS];
 } BaxterFly;
 

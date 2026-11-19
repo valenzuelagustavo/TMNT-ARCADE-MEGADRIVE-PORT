@@ -71,8 +71,9 @@ def hair(i):
 # (nombre, [ids], modo)  modo (uno por cuadro o uno solo): 'h' = ancla por el pelo, 'x' = X por el pelo y
 # pegado abajo, 'b' = caja centrada y pegada abajo
 ANIMS = [
-    ('FLY',    [0, 1, 2, 3],        'h'),
-    ('FIRE',   [4, 5, 6, 7, 8],     'h'),
+    ('FLY',    [11, 12, 13, 14],    'h'),   # vuelo: alas atras / arriba (sin fogonazo)
+    # rafaga en el aire: fogonazo (4,5,6) y el mismo cuadro sin fogonazo (7,8,9), alternados
+    ('FIRE',   [4, 7, 5, 8, 6, 9],  'h'),
     ('WALK',   [26, 27, 30],        'h'),
     ('SHOOTG', [28, 29],            'h'),
     ('BEAMG',  [99, 100, 101],      'h'),

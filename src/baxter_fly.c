@@ -6,7 +6,7 @@
 #include "sfx_mix.h"
 #include "boss_vo.h"
 #include "chars.h"        // jump_shadow
-#include "level4_1_far.h" // baxter_fly*, garage_boom_big (rescomp)
+#include "level4_1_far.h" // baxter_fly* (rescomp)
 
 // ===========================================================================
 // BAXTER-MOSCA -- ver baxter_fly.h
@@ -32,6 +32,7 @@
 #define BXF_AIM_DX      110     // rafaga: distancia horizontal a la tortuga
 #define BXF_BEAMD_Z      (BXF_BEAMD_DY + BXF_BEAMD_TIP_Y - BXF_FEET_OFF)   // altura a la que la mano llega al piso
 #define BXF_BEAMD_REACH  (BXF_BEAMD_DX + BXF_BEAMD_TIP_X)                  // X del extremo, desde el pelo
+#define BXF_DEAD_T      120    // tirado (24 quieto + parpadeo) antes de desaparecer
 #define BXF_BULLET_DMG    1
 #define BXF_BEAM_DMG      2
 #define BXF_WALK_SPEED_Q 300    // 1,17 px/f (Q8)
@@ -189,58 +190,8 @@ static void fireBullet(BaxterFly* b, bool air) {
     s16 bz = (s16)(b->gy - wy);                  // ... como altura sobre la lane
     if (bz < 4) bz = 4;
     bulletSpawn(b, wx, bz, (s8)(b->dir * 4), (s8)(air ? -3 : 0));
-    XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH2, 3, TRUE, FALSE);
-}
-
-// ---------------------------------------------------------------------------
-// Explosion (la grande, garage_boom_big: 4 cuartos de 64x64 x 8 cuadros)
-// ---------------------------------------------------------------------------
-#define BXF_BOOM_TICKS   5
-#define BXF_BOOM_FRAMES  8
-static Sprite* boomMaster(u16 anim) {
-    Sprite* s = SPR_addSpriteEx(&garage_boom_big, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE),
-                                SPR_FLAG_AUTO_VISIBILITY | SPR_FLAG_AUTO_VRAM_ALLOC |
-                                SPR_FLAG_AUTO_TILE_UPLOAD | SPR_FLAG_DISABLE_DELAYED_FRAME_UPDATE);
-    if (s) { SPR_setAutoAnimation(s, FALSE); SPR_setAnimAndFrame(s, (s16)anim, 0); }
-    return s;
-}
-static Sprite* boomMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
-    if (!m) return NULL;
-    Sprite* s = SPR_addSpriteEx(&garage_boom_big, -128, -128,
-                                TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, m->attribut & TILE_INDEX_MASK),
-                                SPR_FLAG_AUTO_VISIBILITY);
-    if (s) { SPR_setAutoAnimation(s, FALSE); SPR_setAnimAndFrame(s, (s16)anim, 0); SPR_setHFlip(s, hf); SPR_setVFlip(s, vf); }
-    return s;
-}
-static void boomRelease(BaxterFly* b) {
-    for (u8 q = 0; q < 4; q++) if (b->boom[q]) { SPR_releaseSprite(b->boom[q]); b->boom[q] = NULL; }
-    if (b->boomLock) { if (sprDefragLock) sprDefragLock--; b->boomLock = 0; }
-}
-static void boomCreate(BaxterFly* b) {
-    Sprite** sp = b->boom;
-    const u16 T = garage_boom_big.maxNumTile;
-    b->boomLock = 1; sprDefragLock++;
-    if (SPR_getFreeVRAM() >= 4 * T) {
-        for (u8 q = 0; q < 4; q++) { b->boomAnim[q] = q; sp[q] = boomMaster(q); }
-        if (sp[0] && sp[1] && sp[2] && sp[3]) return;
-        for (u8 q = 0; q < 4; q++) if (sp[q]) { SPR_releaseSprite(sp[q]); sp[q] = NULL; }
-    }
-    if (SPR_getFreeVRAM() >= 2 * T) {
-        sp[0] = boomMaster(0); sp[2] = boomMaster(2);
-        if (sp[0] && sp[2]) {
-            sp[1] = boomMirror(sp[0], 0, TRUE, FALSE);
-            sp[3] = boomMirror(sp[2], 2, TRUE, FALSE);
-            b->boomAnim[0] = b->boomAnim[1] = 0; b->boomAnim[2] = b->boomAnim[3] = 2;
-            return;
-        }
-        for (u8 q = 0; q < 4; q++) if (sp[q]) { SPR_releaseSprite(sp[q]); sp[q] = NULL; }
-    }
-    sp[0] = boomMaster(0);
-    if (!sp[0]) return;
-    sp[1] = boomMirror(sp[0], 0, TRUE,  FALSE);
-    sp[2] = boomMirror(sp[0], 0, FALSE, TRUE);
-    sp[3] = boomMirror(sp[0], 0, TRUE,  TRUE);
-    for (u8 q = 0; q < 4; q++) b->boomAnim[q] = 0;
+    sfxMachinegun(14);
+    if (air) b->flashT = 4;
 }
 
 // ---------------------------------------------------------------------------
@@ -395,7 +346,6 @@ bool bxfIsGone(const BaxterFly* b)  { return b->state == BXF_GONE; }
 void bxfRelease(BaxterFly* b) {
     bulletsFreeAll(b);
     beamRelease(b);
-    boomRelease(b);
     for (u8 q = 0; q < 2; q++) if (b->shSpr[q]) { SPR_releaseSprite(b->shSpr[q]); b->shSpr[q] = NULL; }
     if (b->spr) { SPR_releaseSprite(b->spr); b->spr = NULL; }
     b->state = BXF_INACTIVE;
@@ -412,22 +362,29 @@ static bool canBeHit(const BaxterFly* b) {
 
 // Golpes de las tortugas. TRUE si lo mato.
 static bool takeHits(BaxterFly* b, Player** pls, u8 nPl) {
+    for (u8 k = 0; k < nPl; k++)
+        if (!isPlayerJumpKicking(pls[k])) b->kickLock &= (u8)~(1 << k);
     if (!canBeHit(b)) return FALSE;
     s16 hy = hairY(b);
     for (u8 k = 0; k < nPl; k++) {
         Player* p = pls[k];
+        bool kick = isPlayerJumpKicking(p);
+        if (kick && (b->kickLock & (1 << k))) continue;
         s16 dl = (s16)(getPlayerY(p) - b->gy);
         if (dl > BXF_HIT_LANE || dl < -BXF_HIT_LANE) continue;
         if (!playerAttackHitsFlying(p, b->x, (s16)(hy - BXF_HIT_TOP), (s16)(hy + BXF_HIT_BOT), BXF_HALF_W)) continue;
-        XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);   // el de Bebop/Rocksteady
         s16 dmg = isPlayerSpecialAttack(p) ? 4 : (isPlayerJumpKicking(p) ? 2 : 1);
         b->hp = (s16)(b->hp - dmg);
+        if (kick) b->kickLock |= (u8)(1 << k);
         b->invuln = BXF_INVULN;
         beamRelease(b);
         if (b->hp <= 0) {
             b->hp = 0;
             addPlayerScore(p, 5);
             bossMusicDeath();
+            XGM2_playPCMEx(boss_scream_rocksteady_vo, sizeof(boss_scream_rocksteady_vo),
+                           SOUND_PCM_CH2, 15, TRUE, FALSE);
             b->vz = 0;
             setState(b, BXF_FALL);
             return TRUE;
@@ -483,8 +440,8 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
             b->tx  = xclamp((s16)(getPlayerHurtCX(t) - b->dir * (b->phase == 2 ? 70 : 100)), b->arenaL, b->arenaR);
             b->tgy = xclamp(getPlayerY(t), b->laneMin, b->laneMax);
         }
-        setAnim(b, (b->phase == 1) ? BXF_ANIM_BEAMA : ((b->phase >= 2) ? BXF_ANIM_DIVE : BXF_ANIM_FIRE),
-                (b->phase == 0) ? 0 : (u8)((b->timer >> 3) & 1));
+        if (b->phase == 1) setAnim(b, BXF_ANIM_BEAMA, (u8)((b->timer >> 3) & 1));
+        else               setAnim(b, BXF_ANIM_FLY, (u8)((b->timer >> 2) % BXF_N_FLY));   // en el aire: alas, no la caminata
         bool arrived = moveToward(b, 3, 3, 2);
         if (arrived || b->timer > 150) {
             u8 ph = b->phase;
@@ -497,7 +454,8 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
     }
     case BXF_BURST: {
         faceTarget(b, t);
-        setAnim(b, BXF_ANIM_FIRE, (u8)(1 + ((b->timer >> 2) % (BXF_N_FIRE - 1))));
+        if (b->flashT) b->flashT--;
+        setAnim(b, BXF_ANIM_FIRE, (u8)(2 * ((b->timer >> 2) % 3) + (b->flashT ? 0 : 1)));
         if ((b->timer % 7) == 3 && b->step) { fireBullet(b, TRUE); b->step--; }
         if (b->step == 0 && b->timer > 90) { goFly(b, camX); b->atkT = (u16)(80 + random() % 60); }
         break;
@@ -517,7 +475,7 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
             b->tx = (s16)(b->x); b->tgy = b->gy;
             setAnim(b, BXF_ANIM_BEAMA, (u8)((b->timer >> 3) & 1));
         } else {
-            if (b->timer == 24) { XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH2, 3, TRUE, FALSE); }
+            if (b->timer == 24) sfxBebopGun(14);
             u16 bt = (u16)(b->timer - 24);
             u8 f = (bt < 21) ? (u8)(bt / 3) : ((bt < 21 + 30) ? 6 : (u8)(6 - ((bt - 51) >> 1)));
             if (bt >= 51 + 14) { beamRelease(b); goFly(b, camX); b->atkT = (u16)(90 + random() % 60); break; }
@@ -617,26 +575,14 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
         break;
     }
     case BXF_DEAD: {
-        // tirado parpadeando y despues la explosion
-        if (b->timer < 50) {
-            b->blink = (u8)((b->timer & 4) ? 2 : 0);
-        } else if (b->timer == 50) {
-            if (b->spr) SPR_setVisibility(b->spr, HIDDEN);
-            boomCreate(b);
-            b->boomT = 0;
-            sfxBoom(15);
-            for (u8 q = 0; q < 2; q++) if (b->shSpr[q]) SPR_setVisibility(b->shSpr[q], HIDDEN);
-        } else {
-            u16 f = (u16)(b->boomT / BXF_BOOM_TICKS);
-            if (f >= BXF_BOOM_FRAMES) { boomRelease(b); setState(b, BXF_GONE); break; }
-            for (u8 q = 0; q < 4; q++) {
-                if (!b->boom[q]) continue;
-                SPR_setAnimAndFrame(b->boom[q], b->boomAnim[q], (s16)f);
-                SPR_setPosition(b->boom[q], (s16)(b->x - 64 - camX + (q & 1) * 64),
-                                (s16)(b->gy - 36 - 64 - stageCamY + (q >> 1) * 64));
-                SPR_setDepth(b->boom[q], (s16)(-(b->gy) - 4));
-            }
-            b->boomT++;
+        // tirado: queda quieto un momento y despues parpadea (cada vez mas rapido) hasta desaparecer
+        setAnim(b, BXF_ANIM_DOWN, 0);
+        if (b->timer < 24)       b->blink = 0;
+        else                     b->blink = (u8)((b->timer & ((b->timer > 90) ? 2 : 4)) ? 2 : 0);
+        if (b->timer >= BXF_DEAD_T) {
+            if (b->spr) { SPR_releaseSprite(b->spr); b->spr = NULL; }
+            for (u8 q = 0; q < 2; q++) if (b->shSpr[q]) { SPR_releaseSprite(b->shSpr[q]); b->shSpr[q] = NULL; }
+            setState(b, BXF_GONE);
         }
         break;
     }
@@ -645,7 +591,7 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
 
     bulletsUpdate(b, pls, nPl, camX);
     if (b->state != BXF_GONE && b->state != BXF_INACTIVE) {
-        if (!(b->state == BXF_DEAD && b->timer >= 50)) place(b, camX);
+        place(b, camX);
         if (b->beamKind) beamShow(b, b->beamKind, b->beamF, camX);   // sigue al cuerpo
     }
 }
