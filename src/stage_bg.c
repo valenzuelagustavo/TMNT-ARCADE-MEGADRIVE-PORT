@@ -303,17 +303,30 @@ void sbgSetVariant(u16 reg, u16 v) {
     s16 cA = (s16)g->c0, cB = (s16)(g->c0 + g->w - 1);
     if (cA < colLeft)  cA = colLeft;
     if (cB > colRight) cB = colRight;
-    // Primero se suelta la vieja (asi el pico del cache no suma las dos)...
+    const u16 old = sbgRegVar[reg];
+    // (18/11) Solo se tocan las celdas que CAMBIAN de una variante a la otra. Antes se soltaban y se
+    // volvian a pedir TODAS (176 en las puertas de la camioneta TCRI): los tiles iguales (el interior
+    // liso, el marco) se subian de nuevo a VRAM por CPU en cada cuadro de la apertura y el juego se
+    // trababa en cada paso (la puerta "se veia muy lenta" y rara).
+    // Primero se sueltan las viejas (asi el pico del cache no suma las dos)...
     for (s16 c = cA; c <= cB; c++)
         for (u16 r = g->r0; r < g->r0 + g->h; r++) {
-            u16 tile = cellTile(cellEntry((u16)c, r));
+            sbgRegVar[reg] = old;
+            u16 eo = cellEntry((u16)c, r);
+            sbgRegVar[reg] = v;
+            if (eo == cellEntry((u16)c, r)) continue;
+            u16 tile = cellTile(eo);
             if (tile < SBG_MAX_TILES) slotRelease(tile);
         }
     sbgRegVar[reg] = v;
     // ...y despues se pide y se dibuja la nueva.
     for (s16 c = cA; c <= cB; c++)
         for (u16 r = g->r0; r < g->r0 + g->h; r++) {
+            sbgRegVar[reg] = old;
+            u16 eo = cellEntry((u16)c, r);
+            sbgRegVar[reg] = v;
             u16 e    = cellEntry((u16)c, r);
+            if (eo == e) continue;
             u16 tile = cellTile(e);
             u16 s    = (tile < SBG_MAX_TILES) ? slotAcquire(tile) : SBG_NONE;
             u16 val  = 0;

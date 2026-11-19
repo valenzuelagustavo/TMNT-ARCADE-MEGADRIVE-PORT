@@ -258,7 +258,7 @@ static void pizzaRelease41(void);
 // cuadro del salto con un arco alto, separandose, y caen al piso: enemy.c, initEnemyVanJumpSpawn). Se cargan
 // escondidos mientras se abren las puertas y aparecen juntos con la caja abierta. La oleada de los blancos
 // espera a que los 3 mueran (lvl41WaveBusy).
-#define TRUCK_STEP_TICKS    2     // frames por cuadro de la apertura (18/11: 5 -> 2, se veia muy lenta)
+#define TRUCK_STEP_TICKS    3     // frames por cuadro de la apertura (18/11: 5 -> 3; ademas sbgSetVariant ya no re-sube los tiles iguales)
 #define TRUCK_WAIT_OPEN     6     // abierta del todo, antes de que aparezcan agachados
 #define TRUCK_LANE_Y      132     // piso donde llegan (el de siempre de los BK)
 #define TRUCK_N_OUT         3
@@ -1301,7 +1301,7 @@ static const StageLevel level41 = {
     // region a la vez; antes sumaba todas y tenia ~49 de holgura sin querer):
     // 64 de margen dejan el cache del tamano de siempre (672 -> 675).
     .bgSlots      = LVL41_BG_WORST + 64,
-    .maxAlive1P   = 5,               // (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
+    .maxAlive1P   = 4,               // (18/11) tope pedido: nunca mas de 4 foots a la vez (antes 5: VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles)
     .maxAlive2P   = 4,
     .levelW       = LVL41_W,
     // (18/11) Al empezar, las tortugas saltan desde la marca del piso (rombo oscuro abajo a la

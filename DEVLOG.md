@@ -6513,3 +6513,9 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - enemy.c/.h: initEnemyVanJumpSpawn + enemyVanGo + vanStep (lidThrow 6 agachado/escondido, 7 salto, 8 aterrizaje; fila de salto del morado, cuadros 1/2/3). Arco: impulso ENEMY_VAN_V0_Q 1250 (~48 px sobre la caja, ~44 cuadros), gravedad la de la ventana; cada uno con su vx (-288/0/+288 Q8 = izquierda, recto, derecha) para separarse. ENEMY_VAN_HOLD 16 cuadros agachados tras la orden.
 - stage_level.c/.h: STAGE_FROM_TRUCK_JUMP + stageSpawnTruckJumper(type,x,y,vxQ).
 - Solo chequeo de sintaxis, no probado en emulador.
+
+## 18/11 (21) - Garage: puerta de la camioneta sin tirones + maximo 4 foots a la vez
+- stage_bg.c sbgSetVariant: solo suelta/sube las celdas que CAMBIAN entre una variante y la otra (antes soltaba y re-subia por CPU las 176 celdas de las puertas en cada cuadro de la apertura aunque el tile fuera el mismo: tirones en cada paso, la puerta se veia lenta y rara). Vale para todas las regiones variables (auto, puerta del ascensor, camioneta, Dojo).
+- level4_1.c: TRUCK_STEP_TICKS 2 -> 3; maxAlive1P 5 -> 4 (2P ya era 4).
+- Los cuadros intermedios del arte (gen_level4_1_bg.py, TRUCK_FRAMES) no se tocaron: se ven bien en los renders; si siguen raros hay que ver la captura.
+- Solo chequeo de sintaxis, no probado en emulador.
