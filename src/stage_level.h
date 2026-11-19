@@ -60,6 +60,11 @@
 // (18/11) STAGE_FROM_TRUCK_JUMP: como el anterior pero SALTA de la caja (initEnemyVanJumpSpawn): nace escondido
 // y agachado hasta que el nivel llama a enemyVanGo(); stageSpawnTruckJumper() le pasa su velocidad en X.
 #define STAGE_FROM_TRUCK_JUMP 7
+// (18/11b) STAGE_FROM_BACK_DOWN: como STAGE_FROM_BACK (X de mundo x[], fondo del piso) pero SIN caminar de costado:
+// baja derecho por Y, de a uno (spawnGate), hasta STAGE_BACKDOWN_LANE_PCT % del piso y ahi pelea. Varios con
+// x[] separadas forman una "pared" delante del jugador.
+#define STAGE_FROM_BACK_DOWN 8
+#define STAGE_BACKDOWN_LANE_PCT 62
 #define STAGE_TRUCK_DROP_Z  28
 // (12/10) type >= STAGE_SPECIAL en una oleada no es un soldier: es un ACTOR del
 // nivel (auto, motos, el del misil...). Lo arranca L->specialSpawn (FALSE =

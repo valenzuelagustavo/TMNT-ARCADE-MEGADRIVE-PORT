@@ -6532,3 +6532,9 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - stage_bg.c sbgSetVariant: ahora PIDE y dibuja las celdas nuevas y recien despues suelta las viejas. Antes soltaba primero: la subida por CPU de un tile nuevo podia pisar el slot de uno viejo que otra celda todavia mostraba (tarda mas de un cuadro) y se veian tiles cambiados de lugar (puntos amarillos, barras, triangulo) mientras abria. Pico simulado con el mapa real: 634 slots de 675 (LVL41_BG_WORST+64).
 - enemy.c updateEnemyN: el AUTO_FAST de cada cuadro del morado ya no pisa el HIDDEN del que espera en la camioneta (lidThrow 6 sin vanHold): se veia agachado dentro con las puertas cerradas, de a uno.
 - Solo chequeo de sintaxis, NO probado en emulador. Si el glitch sigue: hacer clean build (rescomp puede no regenerar los .bin) y mandar captura.
+
+## 18/11 (24) - Garage: los foot de la pistola bajan en fila desde atras de la camioneta verde (3 en vez de 4)
+- Oleada x 790 de level4_1.c: { G, G, G, W } (antes G x4 + W); los G con side nuevo STAGE_FROM_BACK_DOWN (x 735/780/825, ~45 px de separacion).
+- stage_level: STAGE_FROM_BACK_DOWN nace en el fondo del piso (como STAGE_FROM_BACK) pero ya no camina de costado: enemy.c initEnemyWalkDownSpawn (somersault 4, campo downY) baja 1 px/frame por Y hasta STAGE_BACKDOWN_LANE_PCT (62% del piso) y ahi pasa a CHASE. Salen de a uno (spawnGate, 20 cuadros), asi forman una pared delante del jugador.
+- Limite: el sprite se dibuja SOBRE el fondo, no tapado por la camioneta (sin prioridad de tiles como en el auto): aparecen en la base de la camioneta, no "detras" de verdad.
+- Solo chequeo de sintaxis, NO probado en emulador.

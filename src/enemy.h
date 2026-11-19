@@ -1116,6 +1116,7 @@ typedef struct {
     s16         vanVxQ;       // (18/11) salto desde la camioneta (lidThrow 6..8): velocidad en X, Q8 (con signo)
     s16         vanAccQ;      //   resto Q8 del avance en X
     u8          vanHold;      //   frames agachado que faltan (0 = esperando la orden: enemyVanGo)
+    s16         downY;        // (18/11b) somersault 4: lane (Y de mundo) a la que baja caminando
     u8          lidThrow;     // 1 = spawn guionado de ALCANTARILLA: reproduce la
                               // anim 17 y suelta la tapa en el frame 4. Se apaga
                               // al soltarla: no vuelve a tirar nunca.
@@ -1253,6 +1254,9 @@ void initEnemyWhiteJumpSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette);
 // el blanco. Camina a velocidad normal hasta dejar el centro del cuerpo
 // ENEMY_WALKIN_MARGIN px adentro del borde y ahi pasa a CHASE.
 void initEnemyWalkInSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
+// (18/11b) Como el anterior pero BAJA por Y (sin moverse en X) de 'y' hasta 'laneY' y ahi pasa a CHASE:
+// los foot de la pistola que salen de atras de la camioneta verde del garage (STAGE_FROM_BACK_DOWN).
+void initEnemyWalkDownSpawn(Enemy* e, s16 spawnX, s16 y, s16 laneY, s8 dir, u8 palette, u8 type);
 // (31/10) Baja de la CAJA DE UNA CAMIONETA (garage): su lane es 'laneY' (el
 // piso) pero lo dibuja 'dropZ' px mas arriba (parado en la caja) y camina en el
 // lugar bajando 1 px por frame (como los que bajan de la escalera del 1-1:

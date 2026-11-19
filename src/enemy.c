@@ -1954,6 +1954,18 @@ void initEnemyWalkInSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 ty
     SPR_setAnimationLoop(e->sprite, TRUE);
 }
 
+// Baja por Y (18/11b): ver enemy.h. somersault = 4; el SPAWNING no se corta por timer (400) sino al llegar a laneY.
+void initEnemyWalkDownSpawn(Enemy* e, s16 spawnX, s16 y, s16 laneY, s8 dir, u8 palette, u8 type) {
+    initEnemySpawn(e, spawnX, y, 0, palette, type);
+    e->state      = ENEMY_STATE_SPAWNING;
+    e->dir        = dir;
+    e->somersault = 4;
+    e->downY      = laneY;
+    e->timer      = 400;
+    enemySetAnim(e, enemyAnimWalk(e), TRUE);
+    SPR_setAnimationLoop(e->sprite, TRUE);
+}
+
 // Baja de la caja de una camioneta (31/10): ver enemy.h. El timer dura lo mismo
 // que la bajada (dropZ frames, 1 px por frame): al terminar jumpZ llega justo
 // a 0 y el bloque de SPAWNING lo pasa a CHASE.
@@ -3548,6 +3560,9 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
             e->x = clampS16(e->x, enemyMinX(e), enemyMaxX(e));
         } else if (e->somersault == 3) {          // (31/10) baja de la caja de la camioneta
             if (e->jumpZ > 0) e->jumpZ--;
+        } else if (e->somersault == 4) {          // (18/11b) baja por Y hasta su lane
+            e->y += ENEMY_WALKIN_SPEED;
+            if (e->y >= e->downY) { e->y = e->downY; e->timer = 0; }   // llego: el bloque de abajo lo pasa a CHASE
         } else if (e->somersault) {
             e->x += e->dir * ENEMY_SOMERSAULT_SPEED;
             e->x = clampS16(e->x, enemyMinX(e), enemyMaxX(e));

@@ -867,6 +867,17 @@ static void spawnWaveEnemy(Enemy* e, u8 type, s8 side, s16 camX, s16 atX) {
         setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
         return;
     }
+    if (side == STAGE_FROM_BACK_DOWN) {
+        // (18/11b) Sale de atras (fondo del piso) y baja derecho hasta una lane comun (ver stage_level.h).
+        s16 y    = ledgeSnap((s16)(stageWalkTopAt(atX) + 4));
+        s16 lane = ledgeSnap((s16)(cur->walkYMin + (s16)(((s32)(cur->walkYMax - cur->walkYMin) * STAGE_BACKDOWN_LANE_PCT) / 100)));
+        if (lane < y) lane = y;
+        s8  d  = (atX < camX + SCREEN_W / 2) ? 1 : -1;
+        u8  pl = (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE || type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? PAL3 : PAL2;
+        initEnemyWalkDownSpawn(e, (s16)(atX - w / 2), y, lane, d, pl, type);
+        setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+        return;
+    }
     if (side == STAGE_FROM_BACK) {
         // (12/10) Desde el FONDO del piso (garage): el morado baja de un salto
         // (como del agua, sin salpicon); los demas salen caminando hacia el
@@ -931,7 +942,7 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
         stageEnemyList[i].state = ENEMY_STATE_INACTIVE;
         return FALSE;
     }
-    if (side == STAGE_FROM_TRUCK || side == STAGE_FROM_BACK || side == STAGE_FROM_TRUCK_JUMP) {
+    if (side == STAGE_FROM_TRUCK || side == STAGE_FROM_BACK || side == STAGE_FROM_TRUCK_JUMP || side == STAGE_FROM_BACK_DOWN) {
         // (31/10) levelUpdate corre DESPUES del bucle de soldiers: sin esto el
         // sprite nuevo se veria un cuadro en su posicion cruda (de mundo, en el
         // piso) antes de que su primer update lo suba a la caja.

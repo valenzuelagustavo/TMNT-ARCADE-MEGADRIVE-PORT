@@ -105,6 +105,7 @@ static const SbgRegion garageRegs[3] = {
 #define W ENEMY_TYPE_FOOT_SOLDIER_WHITE
 #define Y ENEMY_TYPE_FOOT_SOLDIER_YELLOW
 #define BK STAGE_FROM_BACK
+#define BD STAGE_FROM_BACK_DOWN
 static const StageWave waves41[] = {
     {    0,   0, 3, { W, W, W },          { BK, +1, +1 },        { 286, 0, 0 } },
     {  250,  70, 3, { S, S, S },          { +1, +1, +1 },        { 0 } },
@@ -115,7 +116,9 @@ static const StageWave waves41[] = {
     {  415, 235, 2, { W, W },             { +1, +1 },            { 0 } },
     {  520, 340, 3, { P, P, P },          { +1, +1, -1 },        { 0 } },
     {  700, 520, 2, { W, W },             { +1, +1 },            { 0 } },
-    {  790, 584, 5, { G, G, G, G, W },    { BK, BK, BK, BK, +1 }, { 730, 760, 745, 775, 0 } },
+    // (18/11b) 3 de la pistola (antes 4) que salen de atras de la camioneta verde y BAJAN en fila hasta formar una
+    // "pared" delante del jugador (x separadas ~45 px, de a uno); el blanco entra por la derecha.
+    {  790, 584, 4, { G, G, G, W },       { BD, BD, BD, +1 },    { 735, 780, 825, 0 } },
     {  823, 643, 1, { O },                { +1 },                { 0 } },
     {  899, 719, 2, { G, W },             { +1, +1 },            { 0 } },
     { 1009, 829, 4, { G, Y, W, G },       { +1, +1, -1, +1 },    { 0 } },
@@ -127,6 +130,7 @@ static const StageWave waves41[] = {
 #undef W
 #undef Y
 #undef BK
+#undef BD
 
 // ===========================================================================
 // PROPS
