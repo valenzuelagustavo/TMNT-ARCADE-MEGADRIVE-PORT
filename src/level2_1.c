@@ -698,6 +698,8 @@ static void clampToWalk(s16* px, s16* py, s16 prevX, s16 prevY,
 // lo volvia a mandar a la calle con otro saltito (PLAYER_DROP_HOP_Q) y asi, en bucle, "pequenos
 // rebotes" hasta soltar ARRIBA. Reporte de Gustavo (salto medio a la cornisa quedandose corto).
 static bool plFall[MAX_PLAYERS];
+#define LVL21_MOUNT_Z  8   // (19/11) altura minima para subir a la cornisa en el aire
+
 
 // Un paso de jugador: recorte + entrada/salida de la cornisa.
 // 'onPlat' entra con el estado del frame anterior y sale con el nuevo. k = indice del jugador.
@@ -726,6 +728,39 @@ static void playerStepStreet(Player* p, u8 k, s16 prevX, s16 prevY,
 
     clampToWalk(&p->x, &p->y, prevX, prevY, FOOT_DX, air);
     fx = p->x + FOOT_DX;
+
+    // (19/11) REGLA DEL ARCADE (turtle_raise_floor): en el aire, el que entra a la pared desde la
+    // calle con altura >= LVL21_MOUNT_Z (~8 px) SUBE a la cornisa y apoya (si la altura no alcanza
+    // al piso de arriba lo "clava" ahi; si sobra, sigue en el aire y cae encima); con menos altura
+    // la pared lo frena como en el suelo. Antes el salto "a medias" caia DENTRO de la pared y rebotaba
+    // a la calle (y solo se subia con el tiron de LEDGE_ASSIST pegado a la cornisa).
+    if (air && !plFall[k] && !*onPlat && inPlatX(fx) && p->y > LVL21_PLAT_Y1 &&
+        walkTopAt(fx) <= walkBotAt(fx) && p->y < walkTopAt(fx) &&
+        onStreet(prevX + FOOT_DX, prevY)) {
+        if (p->jumpZ >= LVL21_MOUNT_Z) {
+            s16 nz = (s16)(p->jumpZ - (s16)(p->y - LVL21_PLAT_Y1));
+            p->y = LVL21_PLAT_Y1;
+            *onPlat = TRUE;
+            if (nz <= 0) {
+                p->jumpZ  = 0;
+                p->jumpZq = 0;
+                if (p->jumpVq < PLAYER_APEX_BAND_Q) p->jumpVq = PLAYER_APEX_BAND_Q;   // aterriza arriba
+            } else {
+                p->jumpZ  = nz;
+                p->jumpZq = (s32)nz << PLAYER_JUMP_Q;
+            }
+        } else {
+            p->y = prevY;                       // muy bajo: la pared lo frena
+        }
+    }
+
+    // (19/11) Saltando DESDE la cornisa: al pasar el borde de adelante en el aire cae a la calle
+    // (no queda "dentro" de la pared para rebotar al aterrizar).
+    if (air && *onPlat && p->y > LVL21_PLAT_Y1 && walkTopAt(fx) <= walkBotAt(fx)) {
+        playerFallTo(p, walkTopAt(fx));
+        plFall[k] = TRUE;
+        *onPlat = FALSE;
+    }
 
     // (12/11) Cayendo a la calle: el carril no vuelve a subir a la pared. Si el movimiento del
     // frame lo subio por encima del borde de la calle de esta columna, se lo devuelve ahi

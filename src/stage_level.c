@@ -213,6 +213,12 @@ static void clampWalk(s16* x, s16* y, s16 px, s16 py, s16 footDx) {
 // 0 de a pocos px por frame: se los ve bajar o trepar el escalon.
 // ---------------------------------------------------------------------------
 #define LEDGE_SNAP        6
+// (19/11) REGLA DEL ARCADE para el salto a la plataforma/escalon (turtle_raise_floor): en el aire,
+// el que entra a la cara del escalon con altura >= LEDGE_MOUNT_Z (~8 px) SUBE y apoya arriba (si
+// la altura no alcanza al piso de arriba, lo "clava" ahi; si sobra, sigue en el aire y cae encima).
+// Con menos altura la cara lo frena como en el suelo. Antes, un salto "a medias" aterrizaba DENTRO
+// de la banda y caia de vuelta al piso de abajo (el rebote que reportan los jugadores).
+#define LEDGE_MOUNT_Z     8
 #define LEDGE_Z_DOWN      3     // px por frame que baja un soldier
 #define LEDGE_Z_UP        2     // px por frame que trepa
 
@@ -283,6 +289,32 @@ static void ledgePlayer(Player* p, s16 prevX, s16 prevY, bool* wasAir, bool* fal
         if (out) p->x = (s16)(p->x - out);
     } else if (*fall && at && p->y < lb) {
         playerFallTo(p, lb);                        // (12/11) cayendo: el carril no vuelve a subir
+    } else if (at && inLedge(p->y)) {
+        // (19/11) En el aire, dentro de la cara del escalon. De donde viene: abajo (prevY >= lb),
+        // arriba (prevY <= lt) o de costado (Factory): en ese caso, del borde mas cercano.
+        bool below;
+        if (prevY >= lb)      below = TRUE;
+        else if (prevY <= lt) below = FALSE;
+        else                  below = ((s16)(p->y - lt) > (s16)(lb - p->y));
+        if (!below) {
+            playerFallTo(p, lb);                    // se paso del borde de arriba: cae abajo
+            *fall = TRUE;
+        } else if (p->jumpZ >= LEDGE_MOUNT_Z) {
+            // SUBE: el carril pasa al borde de arriba y la altura se descuenta (misma posicion en
+            // pantalla). Si ya no queda altura, aterriza arriba en el cuadro que viene.
+            s16 nz = (s16)(p->jumpZ - (s16)(p->y - lt));
+            p->y = lt;
+            if (nz <= 0) {
+                p->jumpZ  = 0;
+                p->jumpZq = 0;
+                if (p->jumpVq < PLAYER_APEX_BAND_Q) p->jumpVq = PLAYER_APEX_BAND_Q;   // baja: aterriza
+            } else {
+                p->jumpZ  = nz;
+                p->jumpZq = (s32)nz << PLAYER_JUMP_Q;
+            }
+        } else {
+            p->y = lb;                              // muy bajo: la cara lo frena
+        }
     }
     *wasAir = isPlayerJumping(p);
 }
@@ -322,7 +354,8 @@ static void ledgeJumpStart(Enemy* e, u16 i, s16 step) {
     ljAnim[i] = a;
 }
 
-static void ledgeEnemy(Enemy* e, u16 i, s16 prevY) {
+// (19/11) tgtY = 'y' del objetivo del soldier (el mismo que persigue la IA).
+static void ledgeEnemy(Enemy* e, u16 i, s16 prevY, s16 tgtY) {
     if (!ledgeOn()) return;
     s16 fx = getEnemyCenterX(e);
     if (ledgeAtX(fx) && inLedge(e->y)) {
@@ -331,13 +364,30 @@ static void ledgeEnemy(Enemy* e, u16 i, s16 prevY) {
         if (prevY <= cur->ledgeTop)      to = cur->ledgeBot;   // baja
         else if (prevY >= cur->ledgeBot) to = cur->ledgeTop;   // sube
         else { to = ledgeSnap(e->y); cross = FALSE; }
-        s16 step = (s16)(to - e->y);
-        // Mismo lugar en pantalla: y - z se conserva.
-        eStepZ[i] = (s16)(eStepZ[i] + step);
-        e->y = to;
-        if (cross) {
-            if (ljT[i]) ljT[i] = 0;                // cruzo de nuevo en pleno salto: decae a la antigua
-            else ledgeJumpStart(e, i, (s16)(to - prevY));
+        // (19/11) ANTI-TRABA en el borde. Caminando, el soldier solo cambia de piso si su objetivo
+        // esta en el OTRO piso (como en el arcade, donde solo hace el salto del escalon cuando el
+        // piso del objetivo difiere del suyo). Antes cruzaba la banda por cualquier paso de 'y':
+        // con el objetivo en una lane de la banda fuera del tramo (Factory) subia y bajaba cada
+        // cuadro y el empuje de los costados lo clavaba en el borde. Si no corresponde cruzar, se
+        // queda en su borde y sigue en X.
+        bool hold = FALSE;
+        if (cross && e->jumpZ == 0 && e->thrown == 0 &&
+            (e->state == ENEMY_STATE_PATROL || e->state == ENEMY_STATE_CHASE)) {
+            bool tgtTop = (tgtY <= cur->ledgeTop);
+            if ((to == cur->ledgeBot && tgtTop) || (to == cur->ledgeTop && !tgtTop)) {
+                e->y = (to == cur->ledgeBot) ? cur->ledgeTop : cur->ledgeBot;   // se queda en su borde
+                hold = TRUE;
+            }
+        }
+        if (!hold) {
+            s16 step = (s16)(to - e->y);
+            // Mismo lugar en pantalla: y - z se conserva.
+            eStepZ[i] = (s16)(eStepZ[i] + step);
+            e->y = to;
+            if (cross) {
+                if (ljT[i]) ljT[i] = 0;            // cruzo de nuevo en pleno salto: decae a la antigua
+                else ledgeJumpStart(e, i, (s16)(to - prevY));
+            }
         }
     }
     s16 out = ledgeTopOut(fx, e->y);                // (18/10) costados de arriba
@@ -1500,7 +1550,7 @@ SceneId stageLevelRun(const StageLevel* L) {
             updateEnemyN(e, pls, nPl);
             if (e->state == ENEMY_STATE_INACTIVE) continue;
             clampWalk(&e->x, &e->y, prevEX, prevEY, (s16)(getEnemyCenterX(e) - e->x));
-            ledgeEnemy(e, i, prevEY);
+            ledgeEnemy(e, i, prevEY, (e->target < nPl) ? getPlayerY(pls[e->target]) : prevEY);
             ledgeJumpStep(e, i);
             if (e->sprite)
                 SPR_setPosition(e->sprite, e->x - cameraX + enemyShakeX(e),

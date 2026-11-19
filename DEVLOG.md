@@ -6553,3 +6553,6 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 
 ## 19/11 (27) - Version 0.5.8
 - GAME_VERSION 0.5.7 -> 0.5.8 (src/scenes.c; sale en el menu de titulo y en el nombre de la ROM de check_edition.py).
+
+## 19/11 (28) - Plataformas/escalones como el arcade: saltos intermedios y enemigos en bordes
+Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledgePlayer (cloaca 3-1 y Factory 7-1): en el aire, entrar a la cara del escalon desde abajo con altura >= 8 px SUBE y apoya arriba (descuenta la altura; si no queda, aterriza arriba al cuadro siguiente); con menos altura lo frena en el borde de abajo; pasar el borde de arriba en el aire cae abajo (fall). level2_1.c playerStepStreet: misma regla para la cornisa (entrar a la pared desde la calle en el aire con z>=8 -> cornisa; saltando desde la cornisa y pasando el borde -> cae a la calle). ledgeEnemy: el soldier caminando solo cambia de piso si el objetivo esta en el OTRO piso (si no, se queda en su borde y sigue en X): corrige la oscilacion arriba/abajo en el borde de la Factory. Solo chequeo de sintaxis, NO probado en emulador.
