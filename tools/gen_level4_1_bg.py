@@ -258,11 +258,31 @@ def main():
     door = gen['elevator_door']
     dw, dh = door.size
     regions = []
+    prio_cells = {}      # (region, indice de variante) -> celdas (tx, ty) con prioridad alta (bit 15)
     # CAR: el rectangulo de celdas que toca el auto
     c0, r0 = CAR_POS[0] // 8, CAR_POS[1] // 8
     c1 = (CAR_POS[0] + gen['car'].size[0] - 1) // 8
     r1 = (CAR_POS[1] + gen['car'].size[1] - 1) // 8
-    regions.append(('CAR', c0, r0, c1 - c0 + 1, r1 - r0 + 1, [empty]))
+    # (18/11) El hueco del auto conserva la COLA del camion verde (sprite_cover_car), que tapa al auto
+    # estacionado. Antes la variante 1 era el fondo pelado: al arrancar el auto la parte de la cola que cae
+    # dentro de la region desaparecia, y el auto (sprite, por delante de todo) pasaba por encima de la cola.
+    #   var 1 = hueco + cola, con las celdas ENTERAS de la cola en PRIORIDAD ALTA (bit 15 de la entrada): el
+    #           plano las dibuja por encima de los sprites, asi el auto sale de ATRAS de la cola.
+    #   var 2 = igual sin prioridad (el nivel la pone cuando el auto ya paso: las tortugas no quedan tapadas).
+    hole = empty.copy()
+    paste(hole, gen['sprite_cover_car'], COVER_POS)
+    cv = gen['sprite_cover_car']
+    cvp = cv.load()
+    cover_prio = set()
+    for ty in range(r0, r1 + 1):
+        for tx in range(c0, c1 + 1):
+            lx, ly = tx * 8 - COVER_POS[0], ty * 8 - COVER_POS[1]
+            if lx < 0 or ly < 0 or lx + 8 > cv.size[0] or ly + 8 > cv.size[1]:
+                continue
+            if all(cvp[lx + x, ly + y] for y in range(8) for x in range(8)):
+                cover_prio.add((tx, ty))
+    prio_cells[('CAR', 0)] = cover_prio
+    regions.append(('CAR', c0, r0, c1 - c0 + 1, r1 - r0 + 1, [hole, hole.copy()]))
     # DOOR (12/10): como en el arcade, la puerta se abre POR LA MITAD: la hoja
     # de arriba (filas 0..DOOR_SPLIT-1) sube y se mete en el marco, la de abajo
     # (la barra amarilla y la reja de abajo) baja y se mete en el piso, de a
@@ -318,11 +338,12 @@ def main():
     off = 0
     for name, c0, r0, w, h, vs in regions:
         reg_info.append((name, c0, r0, w, h, len(vs), off))
-        for v in vs:
+        for vi, v in enumerate(vs):
             vp = v.load()
+            pc = prio_cells.get((name, vi), ())
             for ty in range(r0, r0 + h):
                 for tx in range(c0, c0 + w):
-                    var_cells.append(cell(vp, tx, ty))
+                    var_cells.append(cell(vp, tx, ty) | (0x8000 if (tx, ty) in pc else 0))
             off += w * h
     assert len(tiles) <= 3072, len(tiles)
 

@@ -6519,3 +6519,11 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - level4_1.c: TRUCK_STEP_TICKS 2 -> 3; maxAlive1P 5 -> 4 (2P ya era 4).
 - Los cuadros intermedios del arte (gen_level4_1_bg.py, TRUCK_FRAMES) no se tocaron: se ven bien en los renders; si siguen raros hay que ver la captura.
 - Solo chequeo de sintaxis, no probado en emulador.
+
+## 18/11 (22) - Garage: la cola del camion verde sigue tapando al auto cuando arranca
+- Causa: la variante 1 de la region CAR (el hueco) era el fondo pelado: al arrancar el auto desaparecia la parte de la cola del camion que cae dentro de la region (x 688-723) y el auto (sprite, por delante de todo) pasaba por encima de la cola de golpe.
+- tools/gen_level4_1_bg.py: variante 1 = hueco + cola, con las 48 celdas enteras de la cola (cols 86-89, filas 3-14) en PRIORIDAD ALTA (bit 15 de la entrada); variante 2 = igual sin prioridad. Regenerados bg_garage_tiles.bin / bg_garage_var.bin / level4_1_bg.h.
+- stage_bg.c: cellPrio() (bit 15, solo formato ancho) en sbgSetVariant y en colLoad (ruta de regiones).
+- level4_1.c: al arrancar el auto variante 1; cuando su borde izquierdo pasa x 720 (LVL41_CAR_TAIL_END_X) pasa a la variante 2 (las tortugas que caminen ahi no quedan tapadas por la cola). Render de control del cuadro inicial (sprite + celdas con prioridad por encima) = identico al auto estacionado.
+- Pendiente de ver en emulador: que el VDP ponga las celdas de BG_B con prioridad alta por encima de los sprites normales (asi es el orden de capas del VDP), y que el HUD/fgTop no cambie.
+- Solo chequeo de sintaxis, no probado en emulador.

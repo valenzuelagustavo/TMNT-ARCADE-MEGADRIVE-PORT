@@ -222,6 +222,7 @@ typedef enum { CAR_PARKED, CAR_WAIT, CAR_DRIVE, CAR_GONE } CarState;
 #define CAR_HIT_X1         168
 #define CAR_BARS             3
 #define CAR_DX_NUM          27   // avance en X por cada 32 en Y
+#define LVL41_CAR_TAIL_END_X 720 // borde derecho de las celdas de la cola del camion con prioridad (642 + 81 = 723, menos la celda parcial)
 
 static struct {
     u8      state;
@@ -229,6 +230,7 @@ static struct {
     s32     xq, yq;     // Q8, esquina sup. izq.
     s32     vq;
     u8      hitMask;
+    bool    tailPrio;   // (18/11) la cola del camion (variante 1 del hueco) esta por encima del auto
 } car;
 
 // ---------------------------------------------------------------------------
@@ -279,6 +281,7 @@ static void lvl41Init(void) {
         props[i].owner = -1;
     }
     car.state = CAR_PARKED;
+    car.tailPrio = FALSE;
     car.spr[0] = car.spr[1] = NULL;
     car.hitMask = 0;
     pizzaInit41();
@@ -584,7 +587,11 @@ static void carUpdate(Player** pls, u8 nPl, s16 camX) {
         car.vq = 0;
         car.hitMask = 0;
         carPlace(camX);
-        sbgSetVariant(LVL41_REG_CAR, 1);       // el lugar queda vacio
+        // (18/11) El lugar queda vacio pero la COLA del camion verde sigue tapando al auto (variante 1,
+        // prioridad alta: se dibuja por encima de los sprites); cuando el auto la pasa (variante 2, ver
+        // CAR_DRIVE) deja de tapar, para no esconder a una tortuga que camine por ahi.
+        sbgSetVariant(LVL41_REG_CAR, 1);
+        car.tailPrio = TRUE;
         car.state = CAR_DRIVE;
         // (16/10) El auto arrancando ("car.wav" del arcade), una sola vez.
         XGM2_playPCMEx(car_sfx, sizeof(car_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
@@ -599,6 +606,10 @@ static void carUpdate(Player** pls, u8 nPl, s16 camX) {
         car.yq += car.vq;
         car.xq += (car.vq * CAR_DX_NUM) >> 5;
         s16 cx = (s16)(car.xq >> 8), cy = (s16)(car.yq >> 8);
+        if (car.tailPrio && cx >= LVL41_CAR_TAIL_END_X) {
+            sbgSetVariant(LVL41_REG_CAR, 2);
+            car.tailPrio = FALSE;
+        }
         // Atropella: pies dentro de la franja de abajo del auto.
         for (u8 k = 0; k < nPl; k++) {
             if (car.hitMask & (1 << k)) continue;

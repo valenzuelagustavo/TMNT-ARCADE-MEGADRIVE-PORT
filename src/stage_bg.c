@@ -141,6 +141,9 @@ static void slotRelease(u16 tile) {
 // Indice y flips de una celda del mapa, en los dos formatos.
 static inline u16 cellTile(u16 e) { return sbgWide ? (u16)(e & SBG_RAW_INDEX_MASK)
                                                    : (u16)(e & TILE_INDEX_MASK); }
+// (18/11) Prioridad ALTA de una celda (bit 15 de la entrada; solo en el formato ancho: lo usan las variantes
+// de las regiones, p.ej. la cola del camion que tapa al auto en el garage). El mapa comun no lo trae.
+static inline u16 cellPrio(u16 e) { return sbgWide ? (u16)(e & TILE_ATTR_PRIORITY_MASK) : 0; }
 static inline u16 cellFlip(u16 e) {
     return sbgWide ? (u16)((e >> SBG_RAW_FLIP_SHIFT) & (TILE_ATTR_VFLIP_MASK | TILE_ATTR_HFLIP_MASK))
                    : (u16)(e & (TILE_ATTR_VFLIP_MASK | TILE_ATTR_HFLIP_MASK));
@@ -257,7 +260,7 @@ static void colLoad(s16 col) {
             u16 tile = cellTile(e);
             u16 s    = (tile < SBG_MAX_TILES) ? slotAcquire(tile) : SBG_NONE;
             buf[r] = (s != SBG_NONE)
-                   ? (u16)(cellFlip(e) | TILE_ATTR(sbgPal, FALSE, FALSE, FALSE) | (sbgVram + s))
+                   ? (u16)(cellFlip(e) | cellPrio(e) | TILE_ATTR(sbgPal, FALSE, FALSE, FALSE) | (sbgVram + s))
                    : 0;
         }
     }
@@ -331,7 +334,7 @@ void sbgSetVariant(u16 reg, u16 v) {
             u16 s    = (tile < SBG_MAX_TILES) ? slotAcquire(tile) : SBG_NONE;
             u16 val  = 0;
             if (s != SBG_NONE)
-                val = (u16)(cellFlip(e) | TILE_ATTR(sbgPal, FALSE, FALSE, FALSE) | (sbgVram + s));
+                val = (u16)(cellFlip(e) | cellPrio(e) | TILE_ATTR(sbgPal, FALSE, FALSE, FALSE) | (sbgVram + s));
             VDP_setTileMapXY(sbgPlane, val, (u16)(c & 63), r);
         }
 }
