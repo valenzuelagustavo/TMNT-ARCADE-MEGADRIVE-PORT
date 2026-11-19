@@ -3398,7 +3398,10 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     if (!e->sprite) return;
     // (08/11) Fuera del agarre el morado vuelve a verse (lo oculta el final de esta funcion; ver ahi).
     // Aca arriba para cubrir tambien los caminos que retornan antes (golpeado, muerte).
-    if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state != ENEMY_STATE_GRAB)
+    // (18/11b) Salvo el que espera oculto en la camioneta (lidThrow 6 sin vanHold): esto lo volvia visible
+    // en cada cuadro y se veian agachados dentro de la caja con las puertas todavia cerradas.
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state != ENEMY_STATE_GRAB &&
+        !(e->state == ENEMY_STATE_SPAWNING && e->lidThrow == 6 && !e->vanHold))
         SPR_setVisibility(e->sprite, AUTO_FAST);
 
     if (e->invincible > 0) e->invincible--;

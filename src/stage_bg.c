@@ -311,18 +311,12 @@ void sbgSetVariant(u16 reg, u16 v) {
     // volvian a pedir TODAS (176 en las puertas de la camioneta TCRI): los tiles iguales (el interior
     // liso, el marco) se subian de nuevo a VRAM por CPU en cada cuadro de la apertura y el juego se
     // trababa en cada paso (la puerta "se veia muy lenta" y rara).
-    // Primero se sueltan las viejas (asi el pico del cache no suma las dos)...
-    for (s16 c = cA; c <= cB; c++)
-        for (u16 r = g->r0; r < g->r0 + g->h; r++) {
-            sbgRegVar[reg] = old;
-            u16 eo = cellEntry((u16)c, r);
-            sbgRegVar[reg] = v;
-            if (eo == cellEntry((u16)c, r)) continue;
-            u16 tile = cellTile(eo);
-            if (tile < SBG_MAX_TILES) slotRelease(tile);
-        }
+    // (18/11b) Orden: primero se PIDEN y dibujan las nuevas, y recien al final se sueltan las viejas.
+    // Al reves (soltar y pedir) un tile nuevo podia caer en el slot de uno viejo que otra celda todavia
+    // mostraba (la subida por CPU tarda mas de un cuadro): se veian tiles cambiados de lugar mientras
+    // abrian las puertas. Asi el slot que se pisa siempre esta libre; el pico del cache es viejas+nuevas
+    // (634 de 675 en el peor caso de la camioneta, medido con el generador).
     sbgRegVar[reg] = v;
-    // ...y despues se pide y se dibuja la nueva.
     for (s16 c = cA; c <= cB; c++)
         for (u16 r = g->r0; r < g->r0 + g->h; r++) {
             sbgRegVar[reg] = old;
@@ -336,6 +330,16 @@ void sbgSetVariant(u16 reg, u16 v) {
             if (s != SBG_NONE)
                 val = (u16)(cellFlip(e) | cellPrio(e) | TILE_ATTR(sbgPal, FALSE, FALSE, FALSE) | (sbgVram + s));
             VDP_setTileMapXY(sbgPlane, val, (u16)(c & 63), r);
+        }
+    // Las viejas ya no se ven en ninguna celda cambiada: se sueltan.
+    for (s16 c = cA; c <= cB; c++)
+        for (u16 r = g->r0; r < g->r0 + g->h; r++) {
+            sbgRegVar[reg] = old;
+            u16 eo = cellEntry((u16)c, r);
+            sbgRegVar[reg] = v;
+            if (eo == cellEntry((u16)c, r)) continue;
+            u16 tile = cellTile(eo);
+            if (tile < SBG_MAX_TILES) slotRelease(tile);
         }
 }
 

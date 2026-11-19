@@ -6527,3 +6527,8 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 - level4_1.c: al arrancar el auto variante 1; cuando su borde izquierdo pasa x 720 (LVL41_CAR_TAIL_END_X) pasa a la variante 2 (las tortugas que caminen ahi no quedan tapadas por la cola). Render de control del cuadro inicial (sprite + celdas con prioridad por encima) = identico al auto estacionado.
 - Pendiente de ver en emulador: que el VDP ponga las celdas de BG_B con prioridad alta por encima de los sprites normales (asi es el orden de capas del VDP), y que el HUD/fgTop no cambie.
 - Solo chequeo de sintaxis, no probado en emulador.
+
+## 18/11 (23) - Puertas de la camioneta: graficos rotos al abrir (cache de tiles) + morado visible antes de tiempo
+- stage_bg.c sbgSetVariant: ahora PIDE y dibuja las celdas nuevas y recien despues suelta las viejas. Antes soltaba primero: la subida por CPU de un tile nuevo podia pisar el slot de uno viejo que otra celda todavia mostraba (tarda mas de un cuadro) y se veian tiles cambiados de lugar (puntos amarillos, barras, triangulo) mientras abria. Pico simulado con el mapa real: 634 slots de 675 (LVL41_BG_WORST+64).
+- enemy.c updateEnemyN: el AUTO_FAST de cada cuadro del morado ya no pisa el HIDDEN del que espera en la camioneta (lidThrow 6 sin vanHold): se veia agachado dentro con las puertas cerradas, de a uno.
+- Solo chequeo de sintaxis, NO probado en emulador. Si el glitch sigue: hacer clean build (rescomp puede no regenerar los .bin) y mandar captura.
