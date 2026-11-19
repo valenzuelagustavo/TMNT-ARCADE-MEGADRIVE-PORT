@@ -37,3 +37,14 @@ BIN     bg_garage_tiles "images/lvl_4_garage/bg_garage_tiles.bin" 2 2 0 NONE
 // paleta del fondo (PAL0). La arma level4_1.c con la VRAM libre (FULL / HALF / QUARTER, como Baxter).
 // Solo la carga el motor de sprites: comprimida (FAST), puede ir en FAR.
 SPRITE  garage_boom_big "images/lvl_4_garage/garage_boom_big.png" 8 8 FAST 0
+
+// =============================================================================
+// (19/11) Baxter-MOSCA: jefe del Garage en Mega Mode (tools/gen_baxter_fly.py, src/baxter_fly.c)
+// =============================================================================
+// Cuerpo: celdas de 112x104 (14x13 tiles), 5 col x 10 filas = una anim por fila (ver baxter_fly_art.h).
+// Las manos amarillas van en sprites aparte (horizontal 120x32 y diagonal 104x104) y la bala 16x16.
+// Todo comparte UNA paleta (PAL2). Solo las carga el motor de sprites: FAST, pueden ir en FAR.
+SPRITE  baxter_fly        "sprites/baxter_fly_gen.png"        14 13 FAST 0
+SPRITE  baxter_fly_beam_h "sprites/baxter_fly_beam_h_gen.png" 15 4  FAST 0
+SPRITE  baxter_fly_beam_d "sprites/baxter_fly_beam_d_gen.png" 13 13 FAST 0
+SPRITE  baxter_fly_bullet "sprites/baxter_fly_bullet_gen.png" 2  2  FAST 0

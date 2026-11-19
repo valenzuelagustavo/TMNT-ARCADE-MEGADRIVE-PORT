@@ -55,6 +55,7 @@
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits
 #include "bebop.h"
 #include "rocksteady.h"
+#include "baxter_fly.h"      // (19/11) jefe del garage en Mega Mode (reemplaza a Bebop+Rocksteady)
 #include "audio.h"
 #include "boss_vo.h"           // (01/10)
 #include "garage_van.h"        // (30/10) la camioneta de las tortugas
@@ -1044,6 +1045,9 @@ static const RocksteadyArena rockArena41 = {
 typedef enum { DOOR_CLOSED, DOOR_OPENING, DOOR_OPEN } DoorState;
 static Bebop      bebop;
 static Rocksteady rock;
+static BaxterFly  bxfly;          // (19/11) Mega Mode
+static bool       flyMode;        // (19/11) dificultad != ARCADE: pelea Baxter-mosca
+static bool       bxfOut;
 static u8   doorState;
 static u16  doorTimer;
 static u16  doorStep;
@@ -1276,6 +1280,9 @@ static void bossInit41(void) {
     bebopInit(&bebop);
     rocksteadyInit(&rock);
     rocksteadyBulletInit();
+    flyMode = (bool)(dificultad != DIFICULTAD_ARCADE);   // (19/11)
+    bxfOut  = FALSE;
+    bxfInit(&bxfly);
     doorState = DOOR_CLOSED;
     doorTimer = doorStep = 0;
     bebopOut = rockOut = FALSE;
@@ -1393,7 +1400,14 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
     aprilUpdate41(camX);
 
     // --- Bebop, apenas termina de abrir ---
-    if (doorState == DOOR_OPEN && !bebopOut) {
+    if (doorState == DOOR_OPEN && flyMode && !bxfOut) {
+        // (19/11) MEGA MODE: Baxter-mosca en vez de Bebop y Rocksteady (src/baxter_fly.c).
+        bxfOut = TRUE;
+        bossVoStart(yippee_vo, sizeof(yippee_vo), music_boss, 80);
+        bossMusicSetBosses(1);          // el tema se corta con su muerte
+        bxfSpawn(&bxfly, camX, (s16)(LVL41_WALK_Y_MIN + 4), LVL41_WALK_Y_MAX);
+    }
+    if (doorState == DOOR_OPEN && !flyMode && !bebopOut) {
         bebopOut = TRUE;
         // (01/10) Grito completo y con prioridad; el tema del jefe entra
         // cuando termina (boss_vo.h). Hasta ahi sigue el del garage.
@@ -1407,7 +1421,7 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
     }
 
     // --- Rocksteady: cuando Bebop ya salto del ascensor Y hay VRAM ---
-    if (bebopOut && !rockOut) {
+    if (!flyMode && bebopOut && !rockOut) {
         if (rockWait < ROCK_AFTER_BEBOP) rockWait++;
         else if (sprVramFits((u16)(rocksteady_boss.maxNumTile + ROCK_VRAM_RESERVE)) &&
                  SPR_getFreeVRAM() >= rocksteady_boss.maxNumTile + ROCK_VRAM_RESERVE) {
@@ -1417,6 +1431,7 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
         }
     }
 
+    if (bxfOut) bxfUpdate(&bxfly, pls, nPl, camX);
     if (bebopOut) {
         bebopUpdate(&bebop, pls, nPl, camX, stageCamY);
         bebopHits(pls, nPl);
@@ -1431,8 +1446,9 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
 
     // (12/10) Cayeron los dos: April se suelta, se para y saluda. El nivel
     // termina cuando se fueron los dos y ella ya saludo un rato.
-    bool bothGone = (bool)(bebopOut && bebopIsGone(&bebop) &&
-                           rockOut && rock.state == ROCKSTEADY_GONE);
+    bool bothGone = flyMode ? (bool)(bxfOut && bxfIsGone(&bxfly))
+                            : (bool)(bebopOut && bebopIsGone(&bebop) &&
+                                     rockOut && rock.state == ROCKSTEADY_GONE);
     if (aprState == APR_TIED && bossDying41()) { aprState = APR_STRUGGLE; aprT = 0; }
     if (!bothGone) return FALSE;
     // (25/10) Ya no se cierra con April saludando: sale la capsula del taladro.
@@ -1460,12 +1476,14 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
 }
 
 static bool bossDying41(void) {
+    if (flyMode) return (bool)(bxfOut && bxfIsDying(&bxfly));
     bool bDown = bebopOut && (bebop.state == BEBOP_DEAD || bebop.state == BEBOP_GONE);
     bool rDown = rockOut && (rock.state == ROCKSTEADY_DEAD || rock.state == ROCKSTEADY_GONE);
     return bDown && rDown;
 }
 
 static void bossRelease41(void) {
+    bxfRelease(&bxfly);
     bebopRelease(&bebop);
     rocksteadyBulletReleaseAll();
     if (rock.sprite) { SPR_releaseSprite(rock.sprite); rock.sprite = NULL; }
