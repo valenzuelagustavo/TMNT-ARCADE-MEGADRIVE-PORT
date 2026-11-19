@@ -109,7 +109,10 @@ static const StageWave waves41[] = {
     {    0,   0, 3, { W, W, W },          { BK, +1, +1 },        { 286, 0, 0 } },
     {  250,  70, 3, { S, S, S },          { +1, +1, +1 },        { 0 } },
     {  296, 116, 3, { O, O, O },          { +1, +1, -1 },        { 0 } },
-    {  415, 235, 3, { SP_TRUCK, W, W },   { 0, +1, +1 },         { 0, 0, 0 } },
+    // (18/11) La camioneta suelta primero a 3 morados que saltan de la caja (ver LA CAMIONETA TCRI); los
+    // blancos entran por la derecha recien cuando los 3 cayeron (lvl41WaveBusy retiene la oleada siguiente).
+    {  415, 235, 1, { SP_TRUCK },         { 0 },                 { 0 } },
+    {  415, 235, 2, { W, W },             { +1, +1 },            { 0 } },
     {  520, 340, 3, { P, P, P },          { +1, +1, -1 },        { 0 } },
     {  700, 520, 2, { W, W },             { +1, +1 },            { 0 } },
     {  790, 584, 5, { G, G, G, G, W },    { BK, BK, BK, BK, +1 }, { 730, 760, 745, 775, 0 } },
@@ -251,14 +254,19 @@ static void pizzaRelease41(void);
 // a la vista, suelta los dos soldiers con STAGE_FROM_TRUCK (parados en la
 // caja, bajan caminando al piso). Mientras dura cuenta como "vivo": la camara
 // no se suelta antes de que salgan los dos.
-#define TRUCK_STEP_TICKS    5     // frames por cuadro de la apertura
-#define TRUCK_WAIT_OPEN    14     // abierta del todo, antes de que salga el primero
-#define TRUCK_GAP          30     // del primero al segundo
+// (18/11) Ahora salen TRES morados que SALTAN de la caja (frame agachado, los tres juntos; despues el
+// cuadro del salto con un arco alto, separandose, y caen al piso: enemy.c, initEnemyVanJumpSpawn). Se cargan
+// escondidos mientras se abren las puertas y aparecen juntos con la caja abierta. La oleada de los blancos
+// espera a que los 3 mueran (lvl41WaveBusy).
+#define TRUCK_STEP_TICKS    2     // frames por cuadro de la apertura (18/11: 5 -> 2, se veia muy lenta)
+#define TRUCK_WAIT_OPEN     6     // abierta del todo, antes de que aparezcan agachados
 #define TRUCK_LANE_Y      132     // piso donde llegan (el de siempre de los BK)
-#define TRUCK_N_OUT         2
-static const s16 truckOutX[TRUCK_N_OUT] = { 362, 392 };   // centro del cuerpo (mundo)
+#define TRUCK_N_OUT         3
+static const s16 truckOutX[TRUCK_N_OUT] = { 365, 377, 389 };   // centro del cuerpo (mundo), juntos en la caja
+static const s16 truckOutVx[TRUCK_N_OUT] = { -288, 0, 288 };   // px/f en Q8 durante el salto: izquierda, recto, derecha
 enum { TRK_IDLE = 0, TRK_OPENING, TRK_OUT, TRK_DONE };
 static u8 trkState, trkFrame, trkT, trkOut;
+static bool trkWatch;             // (18/11) salieron los 3: la oleada siguiente espera a que no quede ninguno vivo
 
 static void lvl41Init(void) {
     for (u16 i = 0; i < N_PROPS; i++) {
@@ -275,6 +283,8 @@ static void lvl41Init(void) {
     car.hitMask = 0;
     pizzaInit41();
     trkState = TRK_IDLE;
+    trkOut = 0;
+    trkWatch = FALSE;
 }
 
 static void lvl41Release(void) {
@@ -743,6 +753,7 @@ static bool lvl41Special(u8 type, s8 side, s16 x, s16 camX) {
         // 0x3F del arcade: el golpe pesado, el mismo de los aterrizajes de
         // los jefes; aca krang_drop_sfx).
         trkState = TRK_OPENING;
+        trkOut = 0;
         trkFrame = 1;
         sbgSetVariant(LVL41_REG_TRUCK, trkFrame);
         XGM2_playPCMEx(krang_drop_sfx, sizeof(krang_drop_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
@@ -759,26 +770,49 @@ static u16 lvl41SpecialAlive(void) {
     return (u16)((trkState == TRK_OPENING || trkState == TRK_OUT) ? 1 : 0);
 }
 
+// (18/11) La oleada de los blancos no se dispara mientras la camioneta abre / suelta a los 3 morados ni
+// mientras quede alguno vivo (despues de eso, como siempre).
+static bool lvl41WaveBusy(void) {
+    if (trkState == TRK_OPENING || trkState == TRK_OUT) return TRUE;
+    if (trkWatch) {
+        if (stageAliveEnemies() == 0) trkWatch = FALSE;
+        else return TRUE;
+    }
+    return FALSE;
+}
+
+// Carga (escondido) al siguiente morado. Sin lugar / sin VRAM devuelve FALSE y se reintenta el cuadro siguiente.
+static void truckSpawnNext(void) {
+    if (trkOut >= TRUCK_N_OUT) return;
+    if (stageSpawnTruckJumper(ENEMY_TYPE_FOOT_SOLDIER, truckOutX[trkOut], TRUCK_LANE_Y, truckOutVx[trkOut]))
+        trkOut++;
+}
+
+// Los 3 cargados: aparecen juntos, agachados, y saltan.
+static void truckGo(void) {
+    Enemy* en = stageEnemies();
+    for (u16 i = 0; en && i < MAX_ENEMIES; i++) enemyVanGo(&en[i]);
+    trkWatch = TRUE;
+}
+
 static void truckUpdate41(void) {
     if (trkState == TRK_OPENING) {
+        truckSpawnNext();                      // se van cargando (escondidos) mientras abre
         if (trkT) { trkT--; return; }
         trkFrame++;
         sbgSetVariant(LVL41_REG_TRUCK, trkFrame);
         if (trkFrame >= LVL41_REG_TRUCK_NVAR) {
             trkState = TRK_OUT;
-            trkOut = 0;
             trkT = TRUCK_WAIT_OPEN;
         } else {
             trkT = TRUCK_STEP_TICKS;
         }
     } else if (trkState == TRK_OUT) {
+        truckSpawnNext();
         if (trkT) { trkT--; return; }
-        // Sin lugar (tope de vivos) o sin VRAM: devuelve FALSE y se reintenta
-        // el cuadro siguiente.
-        if (stageSpawnEnemyAt(ENEMY_TYPE_FOOT_SOLDIER, STAGE_FROM_TRUCK,
-                              truckOutX[trkOut], TRUCK_LANE_Y)) {
-            if (++trkOut >= TRUCK_N_OUT) trkState = TRK_DONE;
-            else                         trkT = TRUCK_GAP;
+        if (trkOut >= TRUCK_N_OUT) {           // los 3 cargados y la caja abierta: salen
+            truckGo();
+            trkState = TRK_DONE;
         }
     }
 }
@@ -1297,6 +1331,7 @@ static const StageLevel level41 = {
     .levelRelease = lvl41Release,
     .specialSpawn = lvl41Special,        // (31/10) la camioneta TCRI
     .specialAlive = lvl41SpecialAlive,
+    .waveBusy     = lvl41WaveBusy,        // (18/11) los blancos esperan a los 3 morados de la camioneta
     .nextScene    = SCENE_CUT_KISS,   // (30/10) garage (3-2) -> April besa a la tortuga -> titulo de la SCENE 4
 };
 

@@ -6507,3 +6507,9 @@ Pedido de Gustavo: que el 2-1 muestre mas detalle del arte del artista; "se pued
 ## 18/11 (19) - Creditos: "THANK YOU TO THE COMMUNITY!" -> SPECIAL THANKS con los 33 nombres
 - ending.c: CreditEntry.more[3]; 7 pantallas "SPECIAL THANKS" con 5 nombres (rol en fila 1, nombres en 3,5,7,9,11; las dos ultimas con 4). MAMDOUH_MADUAR va como "MAMDOUH MADUAR" (la fuente arcade no tiene guion bajo). El tiempo por pantalla se reparte solo segun el vgm (como antes).
 - Solo chequeo de sintaxis, no probado en emulador.
+
+## 18/11 (20) - Garage: la camioneta TCRI abre mas rapido y suelta 3 morados que SALTAN de la caja; los blancos despues
+- level4_1.c: apertura de puertas TRUCK_STEP_TICKS 5 -> 2 (TRUCK_WAIT_OPEN 6). Oleada x 415 partida en dos: {SP_TRUCK} y despues {W,W} por la derecha; lvl41WaveBusy (waveBusy) retiene la segunda hasta que los 3 morados esten muertos. Los 3 se cargan escondidos mientras abren (truckSpawnNext) y al estar la caja abierta aparecen juntos (truckGo).
+- enemy.c/.h: initEnemyVanJumpSpawn + enemyVanGo + vanStep (lidThrow 6 agachado/escondido, 7 salto, 8 aterrizaje; fila de salto del morado, cuadros 1/2/3). Arco: impulso ENEMY_VAN_V0_Q 1250 (~48 px sobre la caja, ~44 cuadros), gravedad la de la ventana; cada uno con su vx (-288/0/+288 Q8 = izquierda, recto, derecha) para separarse. ENEMY_VAN_HOLD 16 cuadros agachados tras la orden.
+- stage_level.c/.h: STAGE_FROM_TRUCK_JUMP + stageSpawnTruckJumper(type,x,y,vxQ).
+- Solo chequeo de sintaxis, no probado en emulador.

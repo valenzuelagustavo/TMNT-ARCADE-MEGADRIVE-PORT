@@ -159,6 +159,7 @@ static u16 aliveCap(bool dos) {
 }
 static s16 stageCamXv;              // (12/10) la camara en curso (para los actores)
 static s16 stageSpawnY;             // (12/10) y de STAGE_JUMP_IN / STAGE_IN_PLACE
+static s16 stageTruckVxQ;            // (18/11) velocidad en X (Q8) del que salta de la camioneta (STAGE_FROM_TRUCK_JUMP)
 static s16 stageProg;               // (12/10) avance del fondo (autoScrollQ), tope 32000
 static u16 stageScroll;             // (12/10) el scroll que se ve (u16: da la vuelta)
 static u8  stageProgAcc;
@@ -857,6 +858,15 @@ static void spawnWaveEnemy(Enemy* e, u8 type, s8 side, s16 camX, s16 atX) {
         setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
         return;
     }
+    if (side == STAGE_FROM_TRUCK_JUMP) {
+        // (18/11) De la caja de la camioneta TCRI, saltando: ver stage_level.h.
+        s16 y  = ledgeSnap(stageSpawnY);
+        s8  d  = (atX < camX + SCREEN_W / 2) ? 1 : -1;
+        u8  pl = (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE || type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? PAL3 : PAL2;
+        initEnemyVanJumpSpawn(e, (s16)(atX - w / 2), y, STAGE_TRUCK_DROP_Z, d, pl, type, stageTruckVxQ);
+        setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+        return;
+    }
     if (side == STAGE_FROM_BACK) {
         // (12/10) Desde el FONDO del piso (garage): el morado baja de un salto
         // (como del agua, sin salpicon); los demas salen caminando hacia el
@@ -921,7 +931,7 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
         stageEnemyList[i].state = ENEMY_STATE_INACTIVE;
         return FALSE;
     }
-    if (side == STAGE_FROM_TRUCK || side == STAGE_FROM_BACK) {
+    if (side == STAGE_FROM_TRUCK || side == STAGE_FROM_BACK || side == STAGE_FROM_TRUCK_JUMP) {
         // (31/10) levelUpdate corre DESPUES del bucle de soldiers: sin esto el
         // sprite nuevo se veria un cuadro en su posicion cruda (de mundo, en el
         // piso) antes de que su primer update lo suba a la caja.
@@ -935,6 +945,12 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
     }
     if (side != STAGE_IN_PLACE) spawnDone();
     return TRUE;
+}
+
+// (18/11) El que salta de la caja de la camioneta: vxQ = velocidad en X (Q8, con signo).
+bool stageSpawnTruckJumper(u8 type, s16 x, s16 y, s16 vxQ) {
+    stageTruckVxQ = vxQ;
+    return stageSpawnEnemyAt(type, STAGE_FROM_TRUCK_JUMP, x, y);
 }
 
 // (23/10) Un morado que sale por una ALCANTARILLA con la tapa (la anim 17,

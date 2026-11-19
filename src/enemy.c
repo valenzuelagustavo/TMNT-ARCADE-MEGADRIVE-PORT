@@ -1968,6 +1968,71 @@ void initEnemyTruckSpawn(Enemy* e, s16 spawnX, s16 laneY, s16 dropZ, s8 dir, u8 
     SPR_setAnimationLoop(e->sprite, TRUE);
 }
 
+// (18/11) Salta de la caja de la camioneta TCRI (garage): ver enemy.h. lidThrow 6 espera agachado
+// (escondido hasta enemyVanGo), 7 en el aire, 8 aterrizando (los pasa vanStep).
+void initEnemyVanJumpSpawn(Enemy* e, s16 spawnX, s16 laneY, s16 dropZ, s8 dir, u8 palette, u8 type, s16 vxQ) {
+    s16 a;
+    initEnemySpawn(e, spawnX, laneY, 0, palette, type);
+    e->state = ENEMY_STATE_SPAWNING;
+    e->dir   = dir;
+    a = enemyLedgeJumpAnim(e);
+    if (a < 0) {                                  // sin fila de salto: baja caminando como los de siempre
+        e->somersault = 3;
+        e->jumpZ      = dropZ;
+        e->timer      = (u16)dropZ;
+        enemySetAnim(e, enemyAnimWalk(e), TRUE);
+        SPR_setAnimationLoop(e->sprite, TRUE);
+        return;
+    }
+    e->timer    = 400;
+    e->lidThrow = 6;
+    e->vanVxQ   = vxQ;
+    e->vanAccQ  = 0;
+    e->vanHold  = 0;
+    e->jumpZ    = dropZ;
+    e->jumpZq   = (s32)dropZ << 8;
+    e->jumpVel  = 0;
+    e->anim     = (u8)a;
+    SPR_setAnimAndFrame(e->sprite, a, 1);
+    SPR_setAnimationLoop(e->sprite, FALSE);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+    SPR_setVisibility(e->sprite, HIDDEN);
+}
+
+void enemyVanGo(Enemy* e) {
+    if (e->state != ENEMY_STATE_SPAWNING || e->lidThrow != 6 || e->vanHold) return;
+    e->vanHold = ENEMY_VAN_HOLD;
+    if (e->sprite) SPR_setVisibility(e->sprite, VISIBLE);
+}
+
+static void vanStep(Enemy* e) {
+    s16 f = 1;
+    if (e->lidThrow == 6) {                                   // agachado en la caja
+        e->timer = 400;                                       // el SPAWNING no se corta mientras espera
+        if (e->vanHold && --e->vanHold == 0) {
+            e->lidThrow = 7;
+            e->jumpVel  = -ENEMY_VAN_V0_Q;                    // hacia arriba
+        }
+    }
+    if (e->lidThrow == 7) {                                   // en el aire: arco y se separa
+        e->jumpVel += ENEMY_WINDOW_FALL_GRAV_Q;
+        e->jumpZq  -= e->jumpVel;
+        e->vanAccQ += e->vanVxQ;
+        s16 sx = (s16)(e->vanAccQ >> 8);                      // piso (con signo)
+        e->vanAccQ = (s16)(e->vanAccQ - (s16)(sx << 8));
+        e->x = clampS16((s16)(e->x + sx), enemyMinX(e), enemyMaxX(e));
+        if (e->jumpZq <= 0) {
+            e->jumpZq = 0; e->jumpVel = 0;
+            e->lidThrow = 8;
+            e->timer = ENEMY_SCAF_LAND;                       // aterrizaje, y despues CHASE
+        }
+        e->jumpZ = (s16)(e->jumpZq >> 8);
+        f = 2;
+    }
+    if (e->lidThrow == 8) { e->jumpZ = 0; f = 3; }
+    if (e->sprite) SPR_setFrame(e->sprite, f);
+}
+
 // Spawn con VOLTERETA (anim 15): el morado entra desde fuera de pantalla
 // haciendo la voltereta (7 frames) mientras avanza ENEMY_SOMERSAULT_SPEED
 // px/frame (más rápido que el walk), y al terminar pasa a CHASE. Usada para
@@ -3471,7 +3536,8 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
             }
         }
         if (e->lidThrow == 2) holeStep(e);   // (05/11) salida de un hueco (Dojo)
-        if (e->lidThrow >= 3) scaffStep(e);  // (13/11) caida del andamio del cartel (2-1)
+        if (e->lidThrow >= 3 && e->lidThrow <= 5) scaffStep(e);  // (13/11) caida del andamio del cartel (2-1)
+        else if (e->lidThrow >= 6) vanStep(e);                   // (18/11) salto desde la camioneta (garage)
         // Voltereta de entrada: avanza en X durante TODO el SPAWNING (más rápido
         // que el walk; el sprite hace la voltereta sola con la anim 15).
         if (e->somersault == 2) {                 // (29/09) entrada caminando

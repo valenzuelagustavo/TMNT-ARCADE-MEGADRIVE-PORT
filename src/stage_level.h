@@ -57,6 +57,9 @@
 // cuerpo y lane del piso donde llega; aparece STAGE_TRUCK_DROP_Z px mas arriba
 // (parado en la caja) y baja caminando 1 px por frame hasta el piso.
 #define STAGE_FROM_TRUCK    6
+// (18/11) STAGE_FROM_TRUCK_JUMP: como el anterior pero SALTA de la caja (initEnemyVanJumpSpawn): nace escondido
+// y agachado hasta que el nivel llama a enemyVanGo(); stageSpawnTruckJumper() le pasa su velocidad en X.
+#define STAGE_FROM_TRUCK_JUMP 7
 #define STAGE_TRUCK_DROP_Z  28
 // (12/10) type >= STAGE_SPECIAL en una oleada no es un soldier: es un ACTOR del
 // nivel (auto, motos, el del misil...). Lo arranca L->specialSpawn (FALSE =
@@ -303,6 +306,7 @@ Enemy* stageEnemies(void);
 // la camara (-1 / +1). FALSE si no se puede ahora (ya hay STAGE_MAX_ALIVE_*
 // vivos -- salvo STAGE_IN_PLACE, que reemplaza a un actor --, no hay lugar o
 // no entra su hoja en la VRAM): se reintenta despues.
+bool stageSpawnTruckJumper(u8 type, s16 x, s16 y, s16 vxQ);   // (18/11) ver STAGE_FROM_TRUCK_JUMP
 bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y);
 // (23/10) Un morado que sale por una alcantarilla (agujero de centro x, y de
 // mundo) con la tapa y la tira hacia 'dir' (como en el 2-1). FALSE = ahora no.

@@ -704,6 +704,10 @@
 #define ENEMY_SCAF_HOLD      16   // frames agachado (lo que tarda el cartel en caer: 80 px a 5 px/f)
 #define ENEMY_SCAF_FALL_MAX  60   // tope de seguridad de la caida (de 51 px sobran ~20 frames)
 #define ENEMY_SCAF_LAND       8   // frames de aterrizaje
+// (18/11) SALTO DESDE LA CAMIONETA (garage, initEnemyVanJumpSpawn): agachado (cuadro 1) hasta la orden
+// (enemyVanGo), ENEMY_VAN_HOLD frames mas, y salta (cuadro 2) con un arco alto y separandose, y aterriza (cuadro 3).
+#define ENEMY_VAN_HOLD       16   // frames agachado desde la orden hasta el salto
+#define ENEMY_VAN_V0_Q     1250   // impulso inicial hacia arriba, Q8 (4,9 px/f): con la gravedad de la ventana (0,25) sube ~48 px y tarda ~44 cuadros en caer
 
 // Muerte con explosión (anim 5 = 4 frames x 8) y rotura de puerta al spawnear
 // (anim 7: se reproduce desde el 2do frame → quedan 4 frames x 8).
@@ -1109,6 +1113,9 @@ typedef struct {
                               // Se apaga al soltarlo: no se repite nunca.
     s16         tntLandX;     // punto FIJO de caida del cartucho (mundo)
     s16         tntLandY;
+    s16         vanVxQ;       // (18/11) salto desde la camioneta (lidThrow 6..8): velocidad en X, Q8 (con signo)
+    s16         vanAccQ;      //   resto Q8 del avance en X
+    u8          vanHold;      //   frames agachado que faltan (0 = esperando la orden: enemyVanGo)
     u8          lidThrow;     // 1 = spawn guionado de ALCANTARILLA: reproduce la
                               // anim 17 y suelta la tapa en el frame 4. Se apaga
                               // al soltarla: no vuelve a tirar nunca.
@@ -1251,6 +1258,11 @@ void initEnemyWalkInSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 ty
 // lugar bajando 1 px por frame (como los que bajan de la escalera del 1-1:
 // jumpZ). Sin X propia y sin golpes hasta llegar al piso; ahi pasa a CHASE.
 void initEnemyTruckSpawn(Enemy* e, s16 spawnX, s16 laneY, s16 dropZ, s8 dir, u8 palette, u8 type);
+// (18/11) Igual que el anterior pero SALTA de la caja: nace ESCONDIDO y agachado (cuadro 1 de la fila del
+// salto) en la caja; con enemyVanGo() aparece, espera ENEMY_VAN_HOLD cuadros, salta con vxQ px/f (Q8, con
+// signo: cada uno una distinta para que se separen) y cae al piso (cuadro 3), donde pasa a CHASE.
+void initEnemyVanJumpSpawn(Enemy* e, s16 spawnX, s16 laneY, s16 dropZ, s8 dir, u8 palette, u8 type, s16 vxQ);
+void enemyVanGo(Enemy* e);   // da la orden (no hace nada si no esta esperando)
 
 // Los Player* se usan para el AGARRE por la espalda: el morado pone al jugador
 // en STATE_GRABBED (playerFootGrab) y lo suelta al zafarse (mash), ser golpeado
