@@ -3,6 +3,7 @@
 #include "hud.h"     // (31/10) hudHealSoon
 #include "audio.h"   // foot_soldier_explode (la llave), hit_foot_sfx, shuriken_throw_sfx
 #include "sfx_mix.h"
+#include "baxter_boom.h"   // (20/11) la dinamita explota con la explosion de Baxter
 #include "stage_level.h"   // (14/11) stageShakeAmp: vibracion al golpe contra la pantalla
 
 // Ancho visible de la MegaDrive en píxeles. Se redefine localmente (igual
@@ -1342,12 +1343,15 @@ static struct {
     s16      xl;             // (14/11) donde toca el piso el vuelo (x1 menos lo que recorren los rebotes)
     s8       sgn;            // (14/11) hacia donde iba (-1/0/+1)
     u8       bounce;         // (14/11) rebote en curso (0 = el 1ro, 1 = el 2do)
+    bool     big;            // (20/11) la explosion es la de Baxter (baxter_boom.c) y no la chica (sin VRAM)
 } tnt;
 
 void tntInit(void) {
     tnt.state  = TNT_OFF;
     tnt.sprite = NULL;
     tnt.t      = 0;
+    tnt.big    = FALSE;
+    baxBoomForget();
 }
 
 void tntLaunch(s16 x, s16 y, s8 dir, s16 landX, s16 landY, u8 palette) {
@@ -1448,9 +1452,14 @@ bool tntUpdateEx(s16 camX, s16 camY) {
             // reusa el MISMO slot de sprite: se libera el del tnt (9 tiles) y
             // se pide el de la explosion (64), asi nunca conviven los dos.
             if (tnt.sprite) SPR_releaseSprite(tnt.sprite);
-            tnt.sprite = SPR_addSprite(&explosion_sprite, 0, 0,
-                                       TILE_ATTR(tnt.palette, TRUE, FALSE, FALSE));
-            if (tnt.sprite) SPR_setAnimationLoop(tnt.sprite, FALSE);
+            tnt.sprite = NULL;
+            // (20/11) La explosion de Baxter (128x128), centrada donde la chica; si no entra en la VRAM, la chica de antes.
+            tnt.big = baxBoomStart(tnt.x1, (s16)(tnt.y1 - TNT_EXPLOSION_W / 2), tnt.palette, camX, camY);
+            if (!tnt.big) {
+                tnt.sprite = SPR_addSprite(&explosion_sprite, 0, 0,
+                                           TILE_ATTR(tnt.palette, TRUE, FALSE, FALSE));
+                if (tnt.sprite) SPR_setAnimationLoop(tnt.sprite, FALSE);
+            }
             tnt.state = TNT_BLAST;
             tnt.t     = 0;
             tntDraw(camX, camY);
@@ -1462,12 +1471,15 @@ bool tntUpdateEx(s16 camX, s16 camY) {
 
     // --- Explosion ---
     tnt.t++;
-    if (tnt.t >= TNT_EXPLOSION_FRAMES) {
+    if (tnt.t >= (tnt.big ? BAXBOOM_TOTAL : TNT_EXPLOSION_FRAMES)) {
         if (tnt.sprite) SPR_releaseSprite(tnt.sprite);
         tnt.sprite = NULL;
+        baxBoomRelease();
+        tnt.big    = FALSE;
         tnt.state  = TNT_OFF;
         return FALSE;
     }
+    if (tnt.big) baxBoomUpdate(camX, camY);
     tntDraw(camX, camY);
     return FALSE;
 }
@@ -1488,6 +1500,8 @@ bool tntBlastHits(s16 px, s16 py, s16 halfW) {
 void tntReleaseAll(void) {
     if (tnt.sprite) SPR_releaseSprite(tnt.sprite);
     tnt.sprite = NULL;
+    baxBoomRelease();
+    tnt.big    = FALSE;
     tnt.state  = TNT_OFF;
     tnt.t      = 0;
 }

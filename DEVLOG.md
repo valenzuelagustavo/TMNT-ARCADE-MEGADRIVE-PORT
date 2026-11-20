@@ -6601,3 +6601,10 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 ## 20/11 (6) - 2-1: los foots caminan unos px mas arriba en la cornisa
 - Con los pies en LVL21_PLAT_Y1 (103, el borde de la plataforma) se los veia caminar SOBRE el borde. Ahora el sprite del soldier que esta en la cornisa (o trepando/bajando por ahi) se dibuja LVL21_PLAT_FOE_UP = 4 px mas arriba; el desplazamiento entra/sale de a poco al trepar o bajar (no hay salto visual). Solo cambia el dibujo: la Y logica (golpes, topes, anti-traba) no se toca. Los jugadores no cambian.
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 20/11 (7) - La dinamita explota con la explosion de Baxter (1-1, 2-1, 7-1) y su radio de dano sube
+- Modulo nuevo src/baxter_boom.c/.h: fw_bomb_boom (4 cuartos de 64x64 = 128x128, 8 cuadros x 4 ticks = 32 cuadros), de a una, con la misma logica de VRAM que idle_missile.c (2+2 espejos, o 1+3 espejos con poco lugar, sin VRAM devuelve FALSE).
+- enemy.c: al terminar los rebotes el cartucho ya no pide explosion_sprite (64x64) sino baxBoomStart centrada donde estaba la chica (y1-32). Si no entra en la VRAM cae a la chica de antes (tnt.big). El estado de explosion dura 32 cuadros con la grande (42 con la chica). tntInit/tntReleaseAll tambien manejan la nueva. Lo usan todos los niveles con dinamita porque es el mismo tnt de enemy.c (scenes.c 1-1, level2_1, level7_1).
+- Dano: TNT_BLAST_RADIUS_X 40 -> 72 y _Y 26 -> 36 (la explosion es el doble de ancha); la ventana de dano sigue en 24 cuadros.
+- Ojo VRAM: la grande ocupa 64-128 tiles de sprites mientras dura; en 2-1 (anillo ajustado) puede caer a la chica.
+- Solo chequeo de sintaxis, NO probado en emulador.

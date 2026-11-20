@@ -1509,8 +1509,9 @@ void tntReleaseAll(void);
 // Ventana de daño: las primeras 3 poses (destello, bola y anillo) + la bola
 // blanca. Después el hongo ya es humo y no lastima.
 #define TNT_BLAST_DMG_FRAMES  24
-#define TNT_BLAST_RADIUS_X    40   // media anchura del radio de daño
-#define TNT_BLAST_RADIUS_Y    26   // media profundidad (lanes)
+// (20/11) Con la explosion de Baxter (128x128, el doble que la chica) el radio sube: X 40 -> 72, Y 26 -> 36.
+#define TNT_BLAST_RADIUS_X    72   // media anchura del radio de daño
+#define TNT_BLAST_RADIUS_Y    36   // media profundidad (lanes)
 #define TNT_BLAST_DMG          2   // barras de vida que saca
 
 // ---------------------------------------------------------------------------
