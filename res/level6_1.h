@@ -18,5 +18,6 @@ extern const SpriteDefinition sk_board_foot;
 extern const SpriteDefinition sk_shadow;
 extern const SpriteDefinition sk_van_body;
 extern const SpriteDefinition sk_van_door;
+extern const SpriteDefinition hang_on_guys_bubble;
 
 #endif // _RES_LEVEL6_1_H_

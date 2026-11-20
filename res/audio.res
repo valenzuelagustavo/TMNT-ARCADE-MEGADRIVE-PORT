@@ -386,6 +386,12 @@ WAV shell_brain_vo "audio/6650/shell_brain.wav" XGM2 6650
 // ganancia a rms 22% como al resto de los VO (pico 79%), 6650 Hz.
 //   lets_move_vo           0,760s  pico 79%  rms 22,0%  5.120 B
 WAV lets_move_vo      "audio/6650/lets_move.wav" XGM2 6650
+// (20/11) Skate: "Hang on, guys!" cuando las tortugas suben a la camioneta del final (level6_1.c, con el globo
+// hang_on_guys_bubble). Llego MONO 16-bit 20000 Hz de 1,06 s (pico 65%, rms 17%): puntas recortadas (10 ms antes /
+// 20 ms despues de la voz), ganancia hasta rms ~22% con la rodilla suave tanh desde el 80% y 6650 Hz. El original
+// queda en res/audio/hang_on_guys.wav.
+//   hang_on_guys_vo        0,931s  pico 78%  rms 20,5%
+WAV hang_on_guys_vo   "audio/6650/hang_on_guys.wav" XGM2 6650
 // (31/10) "I owe you one": April besa a la tortuga (cut_scenes.c, showCutKiss). Original 8 kHz,
 // ganancia x0,794 hasta rms 22% (el nivel de los otros VO).
 //   i_owe_you_vo           0,880s  pico 79%  rms 22,0%  5.852 B

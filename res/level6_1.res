@@ -52,3 +52,5 @@ SPRITE  sk_shadow        "images/lvl_6_skate/sk_shadow.png"       6 3  FAST 0
 // Paleta propia (PAL3: al final ya no hay helicopteros).
 SPRITE  sk_van_body      "images/lvl_6_skate/sk_van_body.png"    10 18 FAST 0
 SPRITE  sk_van_door      "images/lvl_6_skate/sk_van_door.png"     9 8  FAST 0
+// (20/11) Globo "Hang on, guys!" sobre la camioneta (tools/gen_globos.py), con la paleta de las tortugas (PAL1).
+SPRITE  hang_on_guys_bubble "sprites/hang_on_guys_baloon.png" 8 4 FAST 0

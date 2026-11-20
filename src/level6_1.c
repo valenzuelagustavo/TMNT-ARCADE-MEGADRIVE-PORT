@@ -763,7 +763,7 @@ static void copUpdate(Player** pls, u8 nPl) {
 #define VAN_BOARD_MAX    420
 #define VAN_INSIDE_T      12
 #define VAN_CLOSED_T      24
-#define VAN_HOLD_T         4       // (09/11) el choque: casi directo a la cutscene
+#define VAN_HOLD_T        40       // (20/11) el choque: se queda un momento (suena el ascensor) y sigue la cutscene; (09/11) antes 4
 #define VAN_FRONT_X      240       // el frente de la camioneta, desde su x (3 tiras de 80)
 #define VAN_CURVE_HIT_X  315       // donde la baranda de la curva empieza a doblar, desde su primera columna
 #define VAN_LEAVE_MAX    420       // tope de tiempo si la curva no llega
@@ -778,9 +778,49 @@ static u16     vanT, vanJumpT;
 static s16     vanX;
 static Sprite* vanSpr[4];          // 3 tiras + la puerta
 static u8      vanPs[MAX_PLAYERS];
+// (20/11) Voz + globo "Hang on, guys!" cuando suben las tortugas; y la musica: al aparecer la camioneta el tema del nivel
+// se apaga con un fade corto y arranca el de stage clear (como en el arcade).
+#define VAN_BUB_DX        157      // del borde izquierdo de la camioneta al del globo (la punta cae sobre el parabrisas)
+#define VAN_BUB_WY        VAN_TOP  // y de mundo del globo
+#define VAN_BUB_TAIL        6      // cuadros que sigue el globo despues de la voz
+#define VAN_MUS_FADE_F     30      // fade del tema del nivel
+#define VAN_VOL_CLEAR      80      // volumen del tema de stage clear (el de stage_level.c)
+static Sprite* vanBub;
+static u16     vanBubT;
+static bool    vanHang;            // la voz ya sono
+static u8      vanMus;             // 0 nada, 1 apagando el tema del nivel, 2 sonando el de stage clear
+static u16     vanMusT;
 
 static void vanRelease(void) {
     for (u16 k = 0; k < 4; k++) if (vanSpr[k]) { SPR_releaseSprite(vanSpr[k]); vanSpr[k] = NULL; }
+    if (vanBub) { SPR_releaseSprite(vanBub); vanBub = NULL; }
+}
+
+// "Hang on, guys!": la voz (canal de las voces) y el globo, cuando salta la primera tortuga.
+static void vanHangStart(void) {
+    if (vanHang) return;
+    vanHang = TRUE;
+    vanBubT = 0;
+    XGM2_playPCMEx(hang_on_guys_vo, sizeof(hang_on_guys_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+    if (!vanBub && SPR_getLargestFreeVRAMBlock() >= hang_on_guys_bubble.maxNumTile) {
+        vanBub = SPR_addSprite(&hang_on_guys_bubble, (s16)(vanX + VAN_BUB_DX), 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (vanBub) SPR_setDepth(vanBub, SPR_MIN_DEPTH);
+    }
+}
+
+// Globo (dura lo que la voz) y cambio de tema (fade del nivel -> stage clear).
+static void vanExtrasUpdate(void) {
+    if (vanBub) {
+        const u16 voF = (u16)(((u32) sizeof(hang_on_guys_vo) * (IS_PAL_SYSTEM ? 50 : 60)) / 6650);
+        if (++vanBubT >= (u16)(voF + VAN_BUB_TAIL)) { SPR_releaseSprite(vanBub); vanBub = NULL; }
+        else SPR_setPosition(vanBub, (s16)(vanX + VAN_BUB_DX), (s16)(VAN_BUB_WY - stageCamY));
+    }
+    if (vanMus == 1 && ++vanMusT >= VAN_MUS_FADE_F) {
+        XGM2_stop();
+        XGM2_setLoopNumber(0);                 // el jingle no tiene punto de loop (ver stage_level.c)
+        playMusicVol(music_scene_clear, VAN_VOL_CLEAR);
+        vanMus = 2;
+    }
 }
 
 // Se muestra lo que entra en el SAT (los demas Sprites por su maximo, como copBudget).
@@ -850,6 +890,7 @@ static bool vanBoardStep(Player** pls, u8 nPl, bool jumps) {
         else if (vanPs[k] == PS_READY && !busy && vanJumpT >= VAN_JUMP_GAP) {
             s16 tx = (s16)(doorX + (k * 2 - (nPl - 1)) * 6 - PLAYER_SPRITE_W / 2);
             playerExitJumpStart(pls[k], tx, VAN_DOOR_FEET, VAN_JUMP_F, VAN_JUMP_PEAK);
+            vanHangStart();                      // (20/11) "Hang on, guys!"
             vanPs[k] = PS_JUMP; vanNext++; vanJumpT = 0;
         }
     }
@@ -859,6 +900,7 @@ static bool vanBoardStep(Player** pls, u8 nPl, bool jumps) {
 static void bossInit61(void) {
     vanSt = VS_OFF; vanT = 0; vanDoor = 0; vanX = vanEnterX[0];
     for (u16 k = 0; k < 4; k++) vanSpr[k] = NULL;
+    vanBub = NULL; vanBubT = 0; vanHang = FALSE; vanMus = 0; vanMusT = 0;     // (20/11)
     for (u8 k = 0; k < MAX_PLAYERS; k++) { vanIn[k] = FALSE; vanPs[k] = PS_GONE; }
 }
 
@@ -905,7 +947,10 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
         if (!all && ++vanT < VAN_SETTLE_MAX) break;
         for (u8 k = 0; k < nPl; k++) { pls[k]->state = STATE_IDLE; pls[k]->jumpZ = 0; pls[k]->jumpZq = 0; }
         stageScriptMask = 0x0F;
-        XGM2_playPCMEx(car_sfx, sizeof(car_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+        // (20/11) al entrar suena el mismo auto que pasa por la autopista (car_highway_sfx) y el tema del nivel se apaga
+        XGM2_playPCMEx(car_highway_sfx, sizeof(car_highway_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+        XGM2_fadeOutAndStop(VAN_MUS_FADE_F);
+        vanMus = 1; vanMusT = 0;
         vanSt = VS_ENTER; vanT = 0;
         break;
     }
@@ -971,15 +1016,20 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
         vanT++;
         s16 cx;
         if ((sbgCurveScreenX(&cx) && (s16)(cx + VAN_CURVE_HIT_X) <= (s16)(vanX + VAN_FRONT_X)) || vanT >= VAN_LEAVE_MAX)
-            { vanSt = VS_HOLD; vanT = 0; }
+            {
+                vanSt = VS_HOLD; vanT = 0;
+                // (20/11) el impacto con el final de la carretera: un momento del sfx del ascensor
+                XGM2_playPCMEx(elevator_tecnodrome_sfx, sizeof(elevator_tecnodrome_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            }
         break;
     }
     case VS_HOLD:
-        if (++vanT >= VAN_HOLD_T) vanSt = VS_DONE;
+        if (++vanT >= VAN_HOLD_T) { vanSt = VS_DONE; XGM2_stopPCM(SOUND_PCM_CH3); }   // (20/11) se corta el ascensor
         break;
     default:
         break;
     }
+    vanExtrasUpdate();                                    // (20/11) globo + tema de stage clear
     if (vanSt >= VS_ENTER && vanSt <= VS_LEAVE) vanPlace();
     else if (vanSt == VS_SETTLE) vanStand(pls, nPl);
     return (bool)(vanSt == VS_DONE);
