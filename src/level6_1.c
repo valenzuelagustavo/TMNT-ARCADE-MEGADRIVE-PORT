@@ -808,21 +808,26 @@ static void vanHangStart(void) {
     }
 }
 
-// Globo (dura lo que la voz) y cambio de tema (fade del nivel -> stage clear).
+// (20/11) El stage clear suena UNA sola vez, desde el choque con el final de la carretera, y sigue (si dura
+// mas) por la cutscene (cutImage con keepMusic). Sin loop: despues puede quedar un tramo sin musica.
+static void vanClearJingle(void) {
+    XGM2_stop();                               // por si el fade no llego a cortar el tema del nivel
+    XGM2_setLoopNumber(0);                     // el driver latchea el loop al hacer play (ver stage_level.c)
+    playMusicVol(music_scene_clear, VAN_VOL_CLEAR);
+}
+
+// Globo (dura lo que la voz) y fade del tema del nivel al entrar la camioneta.
 static void vanExtrasUpdate(void) {
     if (vanBub) {
         const u16 voF = (u16)(((u32) sizeof(hang_on_guys_vo) * (IS_PAL_SYSTEM ? 50 : 60)) / 6650);
         if (++vanBubT >= (u16)(voF + VAN_BUB_TAIL)) { SPR_releaseSprite(vanBub); vanBub = NULL; }
         else SPR_setPosition(vanBub, (s16)(vanX + VAN_BUB_DX), (s16)(VAN_BUB_WY - stageCamY));
     }
-    // (20/11) El fade de SGDK termina con su propio XGM2_stop() dentro del VBlank: si el jingle arranca el mismo
-    // cuadro (o antes) ese stop lo mata y no suena. Se espera a que el fade termine (con tope por las dudas).
+    // (20/11) El fade de SGDK termina con su propio XGM2_stop() dentro del VBlank. Se espera a que termine
+    // (con tope por las dudas) y se deja el XGM2_stop() propio: de ahi hasta el choque no suena musica.
+    // El stage clear arranca en el choque (vanClearJingle).
     if (vanMus == 1 && ++vanMusT >= VAN_MUS_FADE_F + 2 && (!XGM2_isProcessingFade() || vanMusT >= VAN_MUS_FADE_F + 90)) {
         XGM2_stop();
-        // (20/11) en LOOP: tiene que seguir sonando hasta que termine la cutscene del choque (el jingle solo dura
-        // unos segundos). Lo apaga cutImage (cut_scenes.c) con el fundido final y vuelve el loop a -1.
-        XGM2_setLoopNumber(-1);
-        playMusicVol(music_scene_clear, VAN_VOL_CLEAR);
         vanMus = 2;
     }
 }
@@ -1024,6 +1029,7 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
                 vanSt = VS_HOLD; vanT = 0;
                 // (20/11) el impacto con el final de la carretera: un momento del sfx del ascensor
                 XGM2_playPCMEx(elevator_tecnodrome_sfx, sizeof(elevator_tecnodrome_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                vanClearJingle();
             }
         break;
     }

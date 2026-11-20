@@ -38,8 +38,8 @@
 
 // (27/10) ovl: sprite opcional sobre la imagen (la tortuga del choque), con su
 // paleta en PAL1; se funde junto con el fondo.
-// (20/11) keepMusic: el tema que viene del nivel (stage clear del skate) sigue sonando por toda la cutscene y
-// termina con ella (se apaga junto con el fundido final).
+// (20/11) keepMusic: el tema que viene del nivel (stage clear del skate, tocado UNA vez desde el choque) no se
+// corta al entrar a la cutscene: termina solo, o se apaga con el fundido final si todavia suena.
 static SceneId cutImage(const Image* img, const SpriteDefinition* ovl, s16 ovlX, s16 ovlY,
                         SceneId next, bool keepMusic) {
     clearSceneEx(keepMusic);          // paletas en negro, planos y sprites limpios
@@ -84,7 +84,7 @@ static SceneId cutImage(const Image* img, const SpriteDefinition* ovl, s16 ovlX,
 
     if (keepMusic) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // la musica se va con el fundido a negro
     clearScene();                     // fundido a negro
-    if (keepMusic) XGM2_setLoopNumber(-1);                // el stage clear sonaba en loop (ver level6_1.c)
+    if (keepMusic) XGM2_setLoopNumber(-1);                // el stage clear va con loop 0 (ver level6_1.c)
     if (ovl) {
         SPR_end();
         SPR_initEx(752);              // lo que esperan las demas escenas

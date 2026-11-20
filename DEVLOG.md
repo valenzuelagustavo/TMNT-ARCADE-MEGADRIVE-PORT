@@ -6593,3 +6593,7 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 - Antes el jingle (corto, sin loop) se acababa en plena escena de la camioneta y, ademas, stage_level lo cortaba (XGM2_stop) al ganar y clearScene lo volvia a cortar. Ahora: level6_1 lo arranca en LOOP (setLoopNumber(-1)); stage_level no toca la musica con noClearMusic y limpia con clearSceneEx(TRUE); cutImage (cut_scenes.c, SCENE_CUT_VAN) recibe keepMusic y lo apaga con un XGM2_fadeOutAndStop junto con el fundido final (despues vuelve setLoopNumber(-1)).
 - Ojo: si el jingle dura 2-4 s se va a repetir varias veces hasta el final de la cutscene. Alternativa: tocarlo una sola vez, arrancandolo a destiempo para que termine con la cutscene.
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 20/11 (5) - Skate: el stage clear suena una sola vez, desde el choque de la camioneta
+- Se saca el loop. Al entrar la camioneta solo hace fade el tema del nivel (y queda en silencio); el stage clear arranca UNA vez en el choque (vanClearJingle, setLoopNumber(0), junto al sfx del ascensor) y no se corta al pasar a la cutscene (keepMusic en cutImage); si todavia suena al final se apaga con el fundido. Puede quedar un tramo de la cutscene sin musica (pedido).
+- Solo chequeo de sintaxis, NO probado en emulador.
