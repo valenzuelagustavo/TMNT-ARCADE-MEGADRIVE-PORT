@@ -819,7 +819,9 @@ static void vanExtrasUpdate(void) {
     // cuadro (o antes) ese stop lo mata y no suena. Se espera a que el fade termine (con tope por las dudas).
     if (vanMus == 1 && ++vanMusT >= VAN_MUS_FADE_F + 2 && (!XGM2_isProcessingFade() || vanMusT >= VAN_MUS_FADE_F + 90)) {
         XGM2_stop();
-        XGM2_setLoopNumber(0);                 // el jingle no tiene punto de loop (ver stage_level.c)
+        // (20/11) en LOOP: tiene que seguir sonando hasta que termine la cutscene del choque (el jingle solo dura
+        // unos segundos). Lo apaga cutImage (cut_scenes.c) con el fundido final y vuelve el loop a -1.
+        XGM2_setLoopNumber(-1);
         playMusicVol(music_scene_clear, VAN_VOL_CLEAR);
         vanMus = 2;
     }

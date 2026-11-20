@@ -6588,3 +6588,8 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 - forceEndX (stage_level.c): antes los soldiers vivos se liberaban sin mas. Ahora, si estan a la vista, explotan donde estan por el hook nuevo StageLevel.levelEnemyBoom (level6_1: boomAt, la explosion chica; BOOM_MAX 3 -> 5). lvl61Dismiss hace lo mismo con los helicopteros.
 - Stage clear mudo: XGM2_fadeOutAndStop termina con un XGM2_stop() propio dentro del VBlank, y el jingle arrancaba justo ese cuadro (contador propio de 30 cuadros = el del fade) y quedaba pisado. Ahora vanExtrasUpdate espera a !XGM2_isProcessingFade() (minimo FADE_F+2 cuadros, tope FADE_F+90) y recien ahi hace stop/setLoopNumber(0)/playMusicVol.
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 20/11 (4) - Skate: el stage clear sigue sonando por la cutscene del choque y termina con ella
+- Antes el jingle (corto, sin loop) se acababa en plena escena de la camioneta y, ademas, stage_level lo cortaba (XGM2_stop) al ganar y clearScene lo volvia a cortar. Ahora: level6_1 lo arranca en LOOP (setLoopNumber(-1)); stage_level no toca la musica con noClearMusic y limpia con clearSceneEx(TRUE); cutImage (cut_scenes.c, SCENE_CUT_VAN) recibe keepMusic y lo apaga con un XGM2_fadeOutAndStop junto con el fundido final (despues vuelve setLoopNumber(-1)).
+- Ojo: si el jingle dura 2-4 s se va a repetir varias veces hasta el final de la cutscene. Alternativa: tocarlo una sola vez, arrancandolo a destiempo para que termine con la cutscene.
+- Solo chequeo de sintaxis, NO probado en emulador.
