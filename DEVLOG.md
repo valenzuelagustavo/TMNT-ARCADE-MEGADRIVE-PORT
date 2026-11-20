@@ -6608,3 +6608,6 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 - Dano: TNT_BLAST_RADIUS_X 40 -> 72 y _Y 26 -> 36 (la explosion es el doble de ancha); la ventana de dano sigue en 24 cuadros.
 - Ojo VRAM: la grande ocupa 64-128 tiles de sprites mientras dura; en 2-1 (anillo ajustado) puede caer a la chica.
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 20/11 (8) - Version 0.5.9
+- GAME_VERSION 0.5.8 -> 0.5.9 (scenes.c).
