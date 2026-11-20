@@ -6597,3 +6597,7 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 ## 20/11 (5) - Skate: el stage clear suena una sola vez, desde el choque de la camioneta
 - Se saca el loop. Al entrar la camioneta solo hace fade el tema del nivel (y queda en silencio); el stage clear arranca UNA vez en el choque (vanClearJingle, setLoopNumber(0), junto al sfx del ascensor) y no se corta al pasar a la cutscene (keepMusic en cutImage); si todavia suena al final se apaga con el fundido. Puede quedar un tramo de la cutscene sin musica (pedido).
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 20/11 (6) - 2-1: los foots caminan unos px mas arriba en la cornisa
+- Con los pies en LVL21_PLAT_Y1 (103, el borde de la plataforma) se los veia caminar SOBRE el borde. Ahora el sprite del soldier que esta en la cornisa (o trepando/bajando por ahi) se dibuja LVL21_PLAT_FOE_UP = 4 px mas arriba; el desplazamiento entra/sale de a poco al trepar o bajar (no hay salto visual). Solo cambia el dibujo: la Y logica (golpes, topes, anti-traba) no se toca. Los jugadores no cambian.
+- Solo chequeo de sintaxis, NO probado en emulador.

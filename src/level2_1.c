@@ -328,6 +328,10 @@ static void spawnDone(void) { spawnCd = SPAWN_GAP; spawnDmaWait = 0; }
 // Trepada de los foot soldiers a la cornisa: px de profundidad por frame.
 // A ~78px de pared son unos 13 frames, que es lo que dura un salto.
 #define LVL21_CLIMB_SPEED      6
+// (20/11) Los soldiers que caminan por la cornisa se DIBUJAN unos px mas arriba: con los pies en el borde
+// de la plataforma (LVL21_PLAT_Y1) parecian caminar SOBRE el borde. Solo cambia el sprite; la logica (y de
+// los golpes, los topes) sigue en la misma Y. Al trepar/bajar el desplazamiento entra/sale de a poco.
+#define LVL21_PLAT_FOE_UP      4
 
 // --- Ayuda para subirse a la cornisa ---------------------------------------
 // La cuenta pelada no daba: un salto dura 14 frames de subida + 4 de flote +
@@ -2198,10 +2202,17 @@ SceneId showScene21() {
 
             // La Y de pantalla va corregida por el scroll vertical
             // (updateEnemy solo sabe de camX) y por jumpZ (el blanco salta).
-            if (e->sprite && e->state != ENEMY_STATE_INACTIVE)
+            if (e->sprite && e->state != ENEMY_STATE_INACTIVE) {
+                s16 up = 0;                                 // (20/11) ver LVL21_PLAT_FOE_UP
+                if ((eOnPlat[i] || eClimb[i] != 0) && inPlatX(ecx)) {
+                    if (e->y <= LVL21_PLAT_Y1) up = LVL21_PLAT_FOE_UP;
+                    else if (e->y < LVL21_PLAT_Y1 + LVL21_PLAT_FOE_UP)
+                        up = (s16)(LVL21_PLAT_FOE_UP - (e->y - LVL21_PLAT_Y1));
+                }
                 SPR_setPosition(e->sprite,
                                 e->x - cameraX + enemyShakeX(e),
-                                e->y - e->footOffset - e->jumpZ - cameraY);
+                                e->y - e->footOffset - e->jumpZ - up - cameraY);
+            }
         }
 
         // Golpe del jugador al soldier.
