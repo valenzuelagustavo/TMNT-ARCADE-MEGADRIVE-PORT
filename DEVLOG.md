@@ -6572,3 +6572,8 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 - Sonidos: al golpearlo suena boss_hit (el de Bebop/Rocksteady); sus disparos usan la ametralladora (sfxMachinegun) y la mano aerea el arma de Bebop (sfxBebopGun).
 - Muerte: sin explosion. Con el golpe fatal suena el grito de Rocksteady (boss_scream_rocksteady_vo), cae, queda tirado (cuadro DOWN) y parpadea cada vez mas rapido hasta desaparecer (BXF_DEAD_T 120 f). Se saco el codigo de garage_boom_big de baxter_fly.c.
 - Solo chequeo de sintaxis + rescomp, NO probado en emulador.
+
+## 20/11 (1) - Skate (carretera): camioneta sin doble puerta y menos foots
+- Camioneta del final (level6_1.c, sprites): el cuerpo sk_van_body era el dibujo ABIERTO, que ya trae el panel (4 cajas) pintado a la izquierda, y encima se dibujaba el sprite del panel cerrado: salia con DOBLE puerta (8 cajas, sin ver el interior). tools/gen_skate_van.py ahora arma el cuerpo con el dibujo CERRADO + el interior del abierto en el hueco (igual que los estados de gen_garage_van.py), SIN panel; el panel es solo sk_van_door y ahora se ve siempre (antes se escondia en el estado 3 porque el cuerpo lo traia). Verificado componiendo cuerpo + panel en los estados 0 y 3 (un solo panel; abierto deja ver el interior). rescomp OK (sk_van_body 172/160/145 tiles por tira).
+- Oleadas de soldiers de waves61 recortadas ~1/3 (de a 3+3 a 2+2, cuchillos 6 -> 4 / 4 -> 3, etc.; los helicopteros no se tocaron) y maxAlive 5/4 -> 4/3 (1P/2P).
+- Solo chequeo de sintaxis + rescomp, NO probado en emulador. A mirar: que la camioneta se vea con un solo panel al entrar, al abrir (el panel se corre hasta x=1 y deja ver el interior) y al cerrar; que el panel no desaparezca por el presupuesto del SAT (vanBudget lo pone ultimo).

@@ -798,7 +798,7 @@ static void vanBudget(void) {
         if (!s) continue;
         s16 sx = (k < 3) ? (s16)(vanX + k * VAN_STRIP_W) : (s16)(vanX + VAN_DOOR_OX - 22 * vanDoor);
         s16 w  = (k < 3) ? VAN_STRIP_W : 72;
-        bool want = (bool)(sx < SCREEN_W && sx + w > 0 && (k < 3 || vanDoor < 3));
+        bool want = (bool)(sx < SCREEN_W && sx + w > 0);   // (20/11) el panel se ve siempre: el cuerpo ya no lo trae pintado
         s16 need = (s16)s->definition->maxNumSprite;
         bool show = want && need <= left;
         if (show) left = (s16)(left - need);
@@ -1077,7 +1077,8 @@ static void lvl61Update(Player** pls, u8 nPl, s16 camX) {
 // RENDIMIENTO (pedido de Gustavo): los helicopteros van SOLOS (SP_WAIT antes y despues de cada
 // tramo de soldiers, que ademas comparten PAL3 con los cuchillos) y las cantidades van recortadas
 // (en el arcade los helicopteros se suceden sin parar: aca de a 2, y cada rosa se va a los 900
-// frames como en el arcade). Antes (12/10): las paradas del video, con blancos de espada y martillos.
+// frames como en el arcade). (20/11) Pedido de Gustavo: ~1/3 menos de soldiers por tramo (el arcade trae de a 3+3).
+// Antes (12/10): las paradas del video, con blancos de espada y martillos.
 // ===========================================================================
 #define K   ENEMY_TYPE_FOOT_SOLDIER_KNIFE
 #define G   ENEMY_TYPE_FOOT_SOLDIER_GUN
@@ -1091,27 +1092,27 @@ static const StageWave waves61[] = {
     {  1700, 0, 2, { CP, CP },                     { 0 }, { 0 } },
     {  3300, 0, 2, { CP, CP },                     { 0 }, { 0 } },
     // x6144..7938: cuchillos (de a 3: izq, der, izq...)
-    {  4827, 0, 7, { WT, K, K, K, K, K, K },       { 0, +1, -1, +1, +1, -1, +1 }, { 0 } },
-    {  5800, 0, 3, { K, K, K },                    { +1, -1, +1 }, { 0 } },
+    {  4827, 0, 5, { WT, K, K, K, K },             { 0, +1, -1, +1, -1 }, { 0 } },
+    {  5800, 0, 2, { K, K },                       { +1, -1 }, { 0 } },
     // x8192..12032: helicopteros rosas
     {  6533, 0, 3, { WT, CP, CP },                 { 0 }, { 0 } },
     {  8100, 0, 2, { CP, CP },                     { 0 }, { 0 } },
     {  9200, 0, 1, { CP },                         { 0 }, { 0 } },
     // x12288..16256: abanicos (por la derecha) y fusiles (por la izquierda), de a 3
-    {  9947, 0, 7, { WT, F, F, F, G, G, G },       { 0, +1, +1, +1, -1, -1, -1 }, { 0 } },
-    { 11200, 0, 6, { F, F, F, G, G, G },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
-    { 12400, 0, 6, { F, F, F, G, G, G },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
+    {  9947, 0, 5, { WT, F, F, G, G },             { 0, +1, +1, -1, -1 }, { 0 } },
+    { 11200, 0, 4, { F, F, G, G },                 { +1, +1, -1, -1 }, { 0 } },
+    { 12400, 0, 4, { F, F, G, G },                 { +1, +1, -1, -1 }, { 0 } },
     // x16384..20224: helicopteros violetas (los de los misiles)
     { 13360, 0, 3, { WT, CV, CV },                 { 0 }, { 0 } },
     { 14600, 0, 2, { CV, CV },                     { 0 }, { 0 } },
     { 15800, 0, 1, { CV },                         { 0 }, { 0 } },
     // x20480..24320: cuchillos de a uno, de los dos lados
-    { 16773, 0, 5, { WT, K, K, K, K },             { 0, +1, -1, +1, -1 }, { 0 } },
-    { 18300, 0, 4, { K, K, K, K },                 { +1, -1, +1, -1 }, { 0 } },
+    { 16773, 0, 4, { WT, K, K, K },                { 0, +1, -1, +1 }, { 0 } },
+    { 18300, 0, 3, { K, K, K },                    { +1, -1, +1 }, { 0 } },
     // x24576..28418: fusiles (por la derecha) y abanicos (por la izquierda), de a 3
-    { 20187, 0, 7, { WT, G, G, G, F, F, F },       { 0, +1, +1, +1, -1, -1, -1 }, { 0 } },
-    { 21400, 0, 6, { G, G, G, F, F, F },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
-    { 22600, 0, 6, { F, F, F, G, G, G },           { +1, +1, +1, -1, -1, -1 }, { 0 } },
+    { 20187, 0, 5, { WT, G, G, F, F },             { 0, +1, +1, -1, -1 }, { 0 } },
+    { 21400, 0, 4, { G, G, F, F },                 { +1, +1, -1, -1 }, { 0 } },
+    { 22600, 0, 4, { F, F, G, G },                 { +1, +1, -1, -1 }, { 0 } },
     // x28672..32513: violeta + rosa (de a un color por vez: comparten PAL3)
     { 23600, 0, 3, { WT, CV, CP },                 { 0 }, { 0 } },
     { 25200, 0, 2, { CV, CP },                     { 0 }, { 0 } },
@@ -1143,8 +1144,8 @@ static const StageLevel level61 = {
     .pal3         = NULL,
     .backdrop     = 9,              // PAL0[9]: el celeste del cielo (gen_level6_skate.py)
     .bgSlots      = 448,            // >= 415, el peor caso medido
-    .maxAlive1P   = 5,               // (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
-    .maxAlive2P   = 4,
+    .maxAlive1P   = 4,               // (20/11) 5 -> 4 (menos foots a la vez); (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
+    .maxAlive2P   = 3,               // (20/11) 4 -> 3
     .levelW       = SCREEN_W,       // (12/10) la camara no se mueve: corre el fondo
     .walkTop      = NULL,
     .walkCols     = 0,

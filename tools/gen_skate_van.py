@@ -3,7 +3,7 @@
 gen_skate_van.py (09/11) -- la camioneta de las tortugas para el FINAL DEL SKATE (nivel 6) como SPRITES.
 En el garage (garage_van.c) va dibujada en BG_A, pero en el skate BG_A es la ruta: aca son dos sprites,
 como los objetos 40 y 41 del arcade (la camioneta y su puerta):
-    sk_van_body  240x144  el dibujo ABIERTO de TURTLE_VAN.png (x 244.., filas 20..163), en 3 cuadros de
+    sk_van_body  240x144  el dibujo CERRADO sin el panel y con el interior del abierto (20/11), en 3 cuadros de
                           80x144 (SGDK: a lo sumo 16 sprites de hardware por Sprite): van 3 Sprites lado a lado
     sk_van_door   72x64   el panel de la puerta del dibujo CERRADO (x 67..132, filas 85..142 del dibujo),
                           que se corre 22 / 44 px hacia atras al abrirse (los estados de gen_garage_van.py)
@@ -22,7 +22,16 @@ PX0, PX1, PY0, PY1 = 67, 133, 85, 143
 im = Image.open(SRC)
 pal = im.getpalette()[:48]
 a = np.array(im)
-body = a[CROP_Y0:CROP_Y0 + H, OPEN_X:OPEN_X + IMG_W].copy()
+# (20/11) El cuerpo NO es el dibujo abierto tal cual: ese trae el panel (las 4 cajas) pintado a la izquierda y,
+# con el sprite del panel encima, la camioneta salia con DOBLE puerta. Ahora el cuerpo es el dibujo CERRADO
+# con el interior del abierto en el hueco (como los estados de gen_garage_van.py) y SIN panel; el panel
+# es solo el sprite sk_van_door, que se corre hasta x = 1 (donde el dibujo abierto lo tiene).
+C = a[CROP_Y0:CROP_Y0 + H, CLOSED_X:CLOSED_X + IMG_W].copy()
+O = a[CROP_Y0:CROP_Y0 + H, OPEN_X:OPEN_X + IMG_W].copy()
+y0, y1 = PY0 - CROP_Y0, PY1 - CROP_Y0
+body = C
+body[y0:y1 + 1, PX0:PX1 + 1] = O[y0:y1 + 1, PX0:PX1 + 1]          # el interior
+body[y0:y1 + 1, PX0] = O[y0:y1 + 1, PX0 + 1]
 door = np.zeros((64, 72), np.uint8)
 p = a[PY0:PY1 + 1, CLOSED_X + PX0:CLOSED_X + PX1]
 door[:p.shape[0], :p.shape[1]] = p
