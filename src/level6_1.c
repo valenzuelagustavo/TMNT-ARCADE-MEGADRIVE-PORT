@@ -69,7 +69,7 @@ static void sfxHit(void) {
 // ===========================================================================
 // EXPLOSIONES (la del TNT, PAL2)
 // ===========================================================================
-#define BOOM_MAX     3
+#define BOOM_MAX     5      // (20/11) 3 -> 5: al retirarse la oleada final explotan varios a la vez
 #define BOOM_T      42
 static struct { Sprite* s; s16 x, y; u16 t; } boom[BOOM_MAX];
 
@@ -815,7 +815,9 @@ static void vanExtrasUpdate(void) {
         if (++vanBubT >= (u16)(voF + VAN_BUB_TAIL)) { SPR_releaseSprite(vanBub); vanBub = NULL; }
         else SPR_setPosition(vanBub, (s16)(vanX + VAN_BUB_DX), (s16)(VAN_BUB_WY - stageCamY));
     }
-    if (vanMus == 1 && ++vanMusT >= VAN_MUS_FADE_F) {
+    // (20/11) El fade de SGDK termina con su propio XGM2_stop() dentro del VBlank: si el jingle arranca el mismo
+    // cuadro (o antes) ese stop lo mata y no suena. Se espera a que el fade termine (con tope por las dudas).
+    if (vanMus == 1 && ++vanMusT >= VAN_MUS_FADE_F + 2 && (!XGM2_isProcessingFade() || vanMusT >= VAN_MUS_FADE_F + 90)) {
         XGM2_stop();
         XGM2_setLoopNumber(0);                 // el jingle no tiene punto de loop (ver stage_level.c)
         playMusicVol(music_scene_clear, VAN_VOL_CLEAR);
@@ -1064,8 +1066,17 @@ static bool lvl61Special(u8 type, s8 side, s16 x, s16 camX) {
 static u16 lvl61SpecialAlive(void) { return copActive(); }
 
 // (09/11) Tope de avance (StageLevel.forceEndX): se retira lo que quede del nivel.
+// (20/11) Cada soldier que se retira a la vista explota (chica: son varios a la vez).
+static void lvl61EnemyBoom(s16 cx, s16 feetY) { boomAt(cx, feetY); }
+
 static void lvl61Dismiss(void) {
-    for (u16 i = 0; i < COP_MAX; i++) if (cop[i].st != COP_OFF || cop[i].s[0]) copRelease(i);
+    for (u16 i = 0; i < COP_MAX; i++) if (cop[i].st != COP_OFF || cop[i].s[0]) {
+        // (20/11) los helicopteros tambien explotan al retirarse (si estan a la vista)
+        if (cop[i].st != COP_OFF && cop[i].st != COP_DEAD && cop[i].s[0] && cop[i].x > -24 && cop[i].x < 344) {
+            copRelease(i);
+            boomAt(cop[i].x, (s16)(cop[i].lane - cop[i].alt - COP_BODY_CY + 24));
+        } else copRelease(i);
+    }
     copBaseRelease();
     for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].s) { SPR_releaseSprite(shot[i].s); shot[i].s = NULL; shot[i].on = 0; }
     for (u16 i = 0; i < FLAME_MAX; i++) if (flame[i].s) { SPR_releaseSprite(flame[i].s); flame[i].s = NULL; flame[i].on = 0; }
@@ -1207,6 +1218,7 @@ static const StageLevel level61 = {
     .forceEndX    = 28000,          // (09/11) a este avance se corta todo (ver StageLevel.forceEndX)
     .noClearMusic = TRUE,           // (09/11) sin el tema de nivel completo: directo a la cutscene
     .levelDismiss = lvl61Dismiss,
+    .levelEnemyBoom = lvl61EnemyBoom,
     .music        = music_skate,
     .musicVol     = 80,
     .autoScrollQ  = LVL61_SCROLL_Q,

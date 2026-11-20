@@ -252,6 +252,9 @@ typedef struct {
     s16           forceEndX;
     bool          noClearMusic;   // (09/11) al ganar no suena el tema de nivel completo ni se espera
     void          (*levelDismiss)(void);
+    // (20/11) Con forceEndX cada soldier vivo y a la vista se retira EXPLOTANDO: el nivel pone la explosion
+    // en (cx = X en pantalla del centro, feetY = Y de mundo de los pies, ya con skateLift). Puede ser NULL.
+    void          (*levelEnemyBoom)(s16 cx, s16 feetY);
     s16           skateLift;
     s16           skatePlayerDrop;   // (10/11) px que BAJAN las tortugas respecto de skateLift (los soldiers no)
     // (12/10) Actores de oleada (ver STAGE_SPECIAL). Pueden ser NULL.

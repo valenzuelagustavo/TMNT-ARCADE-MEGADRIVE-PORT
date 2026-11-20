@@ -1484,8 +1484,13 @@ SceneId stageLevelRun(const StageLevel* L) {
             forceEnd = TRUE;
             for (u16 i = 0; i < MAX_ENEMIES; i++) {
                 if (enemies[i].state == ENEMY_STATE_INACTIVE) continue;
+                // (20/11) a la vista: explota donde esta (antes solo desaparecia)
+                s16 bcx = (s16)(getEnemyCenterX(&enemies[i]) - cameraX);
+                bool boomIt = (bool)(L->levelEnemyBoom && enemies[i].sprite && bcx > -24 && bcx < 344);
+                s16 bfy = (s16)(enemies[i].y - enemies[i].jumpZ - eStepZ[i] - L->skateLift);
                 if (enemies[i].sprite) { SPR_releaseSprite(enemies[i].sprite); enemies[i].sprite = NULL; }
                 enemies[i].state = ENEMY_STATE_INACTIVE;
+                if (boomIt) L->levelEnemyBoom(bcx, bfy);
             }
             alive = 0;
             if (L->levelDismiss) L->levelDismiss();
