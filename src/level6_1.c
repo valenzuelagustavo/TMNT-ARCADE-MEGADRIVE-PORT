@@ -362,9 +362,9 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 #define COP_MIS_RANGE      90     // solo suelta si la tortuga esta a esta distancia en X
 #define COP_PURPLE_SIDE    44     // a que distancia de la tortuga se queda (el rosa: 100)
 #define COP_PURPLE_DIVE    12     // ... y en el pasaje rasante (el rosa: 28)
-#define MIS_MAX             3     // misiles en el aire a la vez (cada uno son 20 tiles de VRAM)
-#define MIS_W              16     // sk_missile: el misil de Traag de punta (16x80)
-#define MIS_H              80
+#define MIS_MAX             3     // misiles en el aire a la vez (cada uno son ~20 tiles de VRAM)
+#define MIS_W              80     // sk_missile: el misil de Traag (80x16), espejado: la punta mira a la IZQUIERDA
+#define MIS_H              16
 #define HALFBOOM_DY         4     // la media explosion apoya su borde plano un poco debajo del piso
 #define COP_BODY_CY        53     // (09/11) el centro del cuerpo, sobre la punta del arma: 161 - 48 - 60
 #define COP_LIFE          480     // (09/11) arcade: el rosa se queda 900 frames adelante y despues se va
@@ -493,7 +493,7 @@ static void flameAt(s16 x, s16 lane) {
     }
 }
 
-// (20/11) bomb = TRUE: MISIL del violeta (sk_missile = el misil de Traag de punta, 16x80, PAL2). Devuelve
+// (20/11) bomb = TRUE: MISIL del violeta (sk_missile = el misil de Traag, 80x16, punta a la izquierda, PAL2). Devuelve
 // FALSE si no pudo (VRAM, tope de misiles o lugar): el que llama reintenta mas tarde.
 static bool shotFire(s16 x, s16 lane, s16 z, s8 dir, bool bomb) {
     if (bomb) {
@@ -508,6 +508,7 @@ static bool shotFire(s16 x, s16 lane, s16 z, s8 dir, bool bomb) {
             shot[i].s = SPR_addSprite(&sk_missile, -64, -64, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
             if (!shot[i].s) return FALSE;
             SPR_setAutoAnimation(shot[i].s, FALSE);
+            SPR_setHFlip(shot[i].s, TRUE);          // el arte mira a la derecha: la punta a la izquierda
         } else {
             if (!sprVramFits(sk_bullet.maxNumTile)) return FALSE;
             shot[i].s = SPR_addSprite(&sk_bullet, -32, 0, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
@@ -561,7 +562,7 @@ static void shotsUpdate(Player** pls, u8 nPl) {
             continue;
         }
         if (shot[i].bomb) {
-            // el misil: la punta (fila de abajo) en el piso + z; parpadea el fuego cada 4 cuadros
+            // el misil cae HORIZONTAL (punta a la izquierda): su borde de abajo en el piso + z; parpadea el fuego cada 4 cuadros
             shot[i].acc++;
             if (!(shot[i].acc & 3)) SPR_setFrame(shot[i].s, (shot[i].acc >> 2) & 1);
             SPR_setPosition(shot[i].s, (s16)(shot[i].x - MIS_W / 2),

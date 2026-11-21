@@ -6649,3 +6649,7 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 - Se mantiene: violetas que se quedan delante de la tortuga y sueltan 3 misiles (COP_MIS_*, GAP 100+40 para que entren en COP_LIFE 480) y la MEDIA explosion de Baxter al tocar el piso (cuarto superior izquierdo fw_bomb_boom anim 0 + espejo H).
 - Misil: sk_missile = misil de Traag (traag_missil_new.png) girado con la punta abajo y remapeado a la paleta de los foots (PAL2) con tools/gen_skate_missile.py -> res/sprites/skate_missile.png (2 frames de 16x80); rescomp OK (2 sprites VDP, 12-14 tiles por cuadro). Reemplaza al idle_missile (que era el arte de la hoja Robot Enemies).
 - Solo chequeo de sintaxis + rescomp, NO probado en emulador.
+
+## 20/11 (16) - Skate: el misil de los violetas cae horizontal con la punta a la izquierda
+- Pedido: la punta apunta a la IZQUIERDA, no hacia abajo. sk_missile ya no se gira: es traag_missil_new remapeado a PAL2 (2 frames de 80x16, mira a la derecha) y se espeja en el juego (SPR_setHFlip). MIS_W 80 / MIS_H 16; el borde de abajo apoya en el piso + z. rescomp OK (2 sprites VDP, 10-14 tiles).
+- Solo chequeo de sintaxis + rescomp, NO probado en emulador.
