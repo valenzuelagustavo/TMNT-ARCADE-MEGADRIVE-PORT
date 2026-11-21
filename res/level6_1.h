@@ -13,6 +13,7 @@ extern const SpriteDefinition sk_cop_rotor;
 extern const Palette sk_copter_purple;
 extern const SpriteDefinition sk_bullet;
 extern const SpriteDefinition sk_flame;
+extern const SpriteDefinition sk_missile;
 extern const SpriteDefinition sk_board_turtle;
 extern const SpriteDefinition sk_board_foot;
 extern const SpriteDefinition sk_shadow;

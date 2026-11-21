@@ -43,6 +43,9 @@ SPRITE  sk_cop_rotor     "images/lvl_6_skate/sk_cop_rotor.png"    21 10 NONE 0 N
 PALETTE sk_copter_purple "images/lvl_6_skate/sk_copter_purple.png"
 SPRITE  sk_bullet        "images/lvl_6_skate/sk_bullet.png"       2 2  FAST 0
 SPRITE  sk_flame         "images/lvl_6_skate/sk_flame.png"        2 3  FAST 0
+// (20/11) sk_missile: el misil de TRAAG (traag_missil_new) girado de punta y en la paleta PAL2 (tools/gen_skate_missile.py):
+// 2 frames de 16x80 (el fuego arriba, la punta abajo). Lo sueltan los helicopteros violetas.
+SPRITE  sk_missile       "sprites/skate_missile.png"              2 10 FAST 4
 SPRITE  sk_board_turtle  "images/lvl_6_skate/sk_board_turtle.png" 8 3  FAST 0
 SPRITE  sk_board_foot    "images/lvl_6_skate/sk_board_foot.png"   8 3  FAST 0
 SPRITE  sk_shadow        "images/lvl_6_skate/sk_shadow.png"       6 3  FAST 0

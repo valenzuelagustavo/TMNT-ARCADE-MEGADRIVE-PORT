@@ -290,10 +290,6 @@ typedef struct {
     // por linea (parpadeo) y la CPU (slowdown): afinarlo probando.
     u16           maxAlive1P;
     u16           maxAlive2P;
-    // (20/11) Idem pero SOLO en Arcade Mode (dificultad == DIFICULTAD_ARCADE); 0 = se usan maxAlive1P/2P
-    // (el arcade limita distinto: skate Mega 2 / Arcade 3). No aplica al modo liviano (3-4 jugadores).
-    u16           maxAliveArc1P;
-    u16           maxAliveArc2P;
     // (15/11) Idem con 3-4 jugadores (modo liviano). 0 = STAGE_MAX_ALIVE_2P (2):
     // con 4 tortugas en pantalla el parpadeo por linea ya es el limite, asi que
     // los topes nuevos de 1P/2P NO se aplican ahi.

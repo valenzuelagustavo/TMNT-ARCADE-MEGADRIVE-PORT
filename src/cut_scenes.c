@@ -3,7 +3,7 @@
 // ===========================================================================
 // SCENE_CUT_VAN (despues del nivel de las patinetas): la imagen del choque de
 // la camioneta (cut_accident, cutscenes.res). Fundido desde negro, se queda
-// CUT_HOLD_FRAMES (160 = 2,7 s) (START de cualquier joystick la adelanta), fundido a
+// CUT_HOLD_SECS segundos (START de cualquier joystick la adelanta), fundido a
 // negro y sigue el titulo de la SCENE 5. (27/10) Si juega Leo, se le suma su
 // sprite (cut_leo) sobre la imagen.
 //
@@ -33,9 +33,7 @@
 #include "cut_kiss.h"        // (30/10) medidas de la cutscene del beso (generado)
 #include "hud.h"         // numJugadores, playerChar
 
-// (20/11) El cuadro del choque de la camioneta dura lo que el arcade: 160 cuadros (0xA0) = 2,7 s a 60 Hz
-#define CUT_HOLD_FRAMES_NTSC  160
-#define CUT_HOLD_FRAMES_PAL   133    // 2,66 s a 50 Hz
+#define CUT_HOLD_SECS   4
 #define CUT_FADE_TICKS 20
 
 // (27/10) ovl: sprite opcional sobre la imagen (la tortuga del choque), con su
@@ -73,7 +71,7 @@ static SceneId cutImage(const Image* img, const SpriteDefinition* ovl, s16 ovlX,
     PAL_fadeIn(0, lastCol, pal, CUT_FADE_TICKS, FALSE);
     while (PAL_isDoingFade()) SYS_doVBlankProcess();
 
-    u16 timer = (u16)(IS_PAL_SYSTEM ? CUT_HOLD_FRAMES_PAL : CUT_HOLD_FRAMES_NTSC);
+    u16 timer = (u16)((IS_PAL_SYSTEM ? 50 : 60) * CUT_HOLD_SECS);
     u16 prev = 0xFFFF;
     while (timer > 0) {
         timer--;
