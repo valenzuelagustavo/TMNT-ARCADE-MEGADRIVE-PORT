@@ -1,6 +1,7 @@
 #include "baxter_fly.h"
 #include "baxter_fly_art.h"
 #include "difficulty.h"
+#include "boss_flash.h"   // (20/11) parpadeo rojo con poca vida
 #include "audio.h"        // baxter_hit_sfx, boss_hit
 #include "enemy.h"        // sprDefragLock
 #include "sfx_mix.h"
@@ -45,6 +46,11 @@
 // (20/11) el cuadro 14 de la hoja (alas arriba) no trae el arma: el vuelo alterna 0,1,2,1 (alas atras/arriba/atras/arriba)
 static const u8 bxfFlyPat[4] = { 0, 1, 2, 1 };
 #define FLYF(b) bxfFlyPat[((b)->timer >> 2) & 3]
+
+// (20/11) Parpadeo con poca vida (ultimo cuarto, 4 cuadros quemado / 4 normal, como los otros jefes): PAL2 es
+// solo de Baxter-mosca (cuerpo, balas y manos), asi que se cambian los colores de la linea.
+static BossFlash bxfFlash;
+static u16 bxfPalBurn[16];
 
 static s16 xabs(s16 v) { return (v < 0) ? (s16)-v : v; }
 static s16 xclamp(s16 v, s16 a, s16 c) { return (v < a) ? a : ((v > c) ? c : v); }
@@ -337,6 +343,8 @@ void bxfInit(BaxterFly* b) {
 void bxfSpawn(BaxterFly* b, s16 camX, s16 laneMin, s16 laneMax) {
     // paleta propia en PAL2 (Mega Mode: ya no hay soldiers; PAL3 sigue con April)
     PAL_setPalette(PAL2, baxter_fly.palette->data, DMA);
+    bossFlashBurn(baxter_fly.palette->data, bxfPalBurn);
+    bossFlashReset(&bxfFlash);
     b->spr = SPR_addSprite(&baxter_fly, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (b->spr) SPR_setAutoAnimation(b->spr, FALSE);
     b->laneMin = laneMin; b->laneMax = laneMax;
@@ -597,6 +605,10 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
     }
     default: break;
     }
+
+    // parpadeo de vida baja (al morir, hp 0: vuelve a la paleta normal)
+    if (bossFlashStep(&bxfFlash, b->hp, b->maxHp))
+        PAL_setPalette(PAL2, bxfFlash.on ? bxfPalBurn : baxter_fly.palette->data, DMA_QUEUE);
 
     bulletsUpdate(b, pls, nPl, camX);
     if (b->state != BXF_GONE && b->state != BXF_INACTIVE) {

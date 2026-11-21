@@ -6673,3 +6673,6 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 - BEAM_GND: suena sfxBebopGun(14) al disparar la mano (timer 24), igual que la mano en el aire.
 - Anti-spam: con los pies en el piso (z <= BXF_GROUND_Z 8) un golpe lo deja invulnerable BXF_INVULN_GND 40 cuadros (antes 10) y, pasado el golpe (HURT), despega rapido por GETUP (BXF_TAKEOFF_FAST 5 px/f en vez de 2) en vez de volver a caminar; durante el despegue GETUP no se lo puede golpear. Antes se lo podia encadenar pegado a el en tierra con el boton de ataque.
 - Solo chequeo de sintaxis, NO probado en emulador. Ajustes: BXF_INVULN_GND, BXF_TAKEOFF_FAST.
+
+## 20/11 (21) - Baxter-mosca: parpadeo rojo con poca vida
+- baxter_fly.c usa boss_flash (como Granitor/Krang): con hp <= maxHp/4 (ultimo cuarto) alterna cada 4 cuadros la paleta PAL2 (la suya: cuerpo, balas y manos) con su version quemada (bossFlashBurn); al morir (hp 0) vuelve a la normal. Solo chequeo de sintaxis, NO probado en emulador.
