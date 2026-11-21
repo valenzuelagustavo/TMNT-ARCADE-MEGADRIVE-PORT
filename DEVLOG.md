@@ -6636,3 +6636,10 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 
 ## 20/11 (13) - Alcantarilla: la tortuga se centra PLAYER_MH_CEN_DY = 5 px mas abajo
 - Pedido: centrada pero mas abajo, para que las manos de la salida queden en consonancia con el borde de abajo del hueco. playerManholeFallAt suma PLAYER_MH_CEN_DY (5 px, player.h) a la lane de destino. Solo chequeo de sintaxis, NO probado en emulador; ajustar el valor a ojo.
+
+## 20/11 (14) - Skate: alineado con el arcade (limite de enemigos, helicopteros 900 cuadros, fin por limpieza, misiles violetas)
+- Tope de vivos por modo (StageLevel.maxAliveArc1P/2P, solo Arcade Mode): skate Mega Mode 2 / Arcade Mode 3 (1P y 2P), los helicopteros cuentan.
+- COP_LIFE 480 -> 900 cuadros (arcade 0x384). Sin forceEndX (28000): el nivel termina al limpiar la pantalla (bossFeetX 28500); al arrancar la camioneta se retiran misiles/balas/llamas en el aire.
+- Cuadro del choque (cutImage): 160 cuadros NTSC / 133 PAL (antes 4 s).
+- Violetas: ya no cruzan bombardeando; se quedan delante de la tortuga (COP_PURPLE_SIDE 44, DIVE 12) y sueltan 3 misiles (COP_MIS_*, idle_missile en PAL2, max 3 en el aire) que caen en el carril de la tortuga; al tocar el piso: MEDIA explosion de Baxter (cuarto superior izquierdo fw_bomb_boom anim 0 + su espejo H, halfBoomAt), mismo dano (radio 30x12, derribo 2 barras). Si hay otra explosion grande o no entra en VRAM, la chica.
+- Solo chequeo de sintaxis, NO probado en emulador.

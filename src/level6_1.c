@@ -43,6 +43,7 @@
 #include "sfx_mix.h"
 #include "level5_1.h"          // (09/11) fw_bomb_boom: la explosion grande (la de Baxter, PAL2)
 #include "level5_1_far.h"       // (14/11) fw_bomb_boom (FAR)
+#include "idle_missile_res.h"     // (20/11) idle_missile: el misil de los helicopteros violetas (PAL2)
 
 #define SCREEN_W            320
 #define LVL61_WALK_Y_MIN    134
@@ -148,6 +149,26 @@ static void bigBoomAt(s16 cx, s16 cy) {
         SPR_setDepth(sp[q], SPR_MIN_DEPTH + 1);
     }
     bigBoom.cx = cx; bigBoom.cy = cy;
+    bigBoom.frame = 0; bigBoom.tick = 0;
+}
+
+// (20/11) MEDIA explosion de Baxter para el misil que cae al piso: solo la mitad de ARRIBA (el cuarto
+// superior izquierdo, anim 0 de fw_bomb_boom, y su espejo horizontal): 2 sprites de 64x64, sin la mitad de
+// abajo. (cx, lane) = el punto del piso; el borde plano de abajo queda ahi. Comparte la estructura de la
+// grande (una a la vez): si hay otra en curso o no entra en la VRAM, la chica.
+static void halfBoomAt(s16 cx, s16 lane) {
+    if (bigBoom.s[0] || !sprVramFits(fw_bomb_boom.maxNumTile)) { boomAt(cx, lane); return; }
+    Sprite** sp = bigBoom.s;
+    sp[0] = bigBoomMaster(0);
+    if (!sp[0]) { boomAt(cx, lane); return; }
+    sfxBoom(15);
+    sp[1] = bigBoomMirror(sp[0], 0, TRUE, FALSE);
+    bigBoom.owner[0] = bigBoom.owner[1] = bigBoom.owner[2] = bigBoom.owner[3] = 0;
+    for (u16 q = 0; q < 2; q++) if (sp[q]) {
+        SPR_setAutoAnimation(sp[q], FALSE);
+        SPR_setDepth(sp[q], SPR_MIN_DEPTH + 1);
+    }
+    bigBoom.cx = cx; bigBoom.cy = lane;        // y0 = cy - 64: el borde de abajo del cuarto cae en el piso
     bigBoom.frame = 0; bigBoom.tick = 0;
 }
 
@@ -331,13 +352,23 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 // velocidad (1,25 px/f, ~7 s la pantalla), una bomba cada COP_BOMB_MIN..+RND
 // cuadros (antes 120..180), y se sueltan al pasar COP_BOMBER_OUT_X (el cuadro
 // espejado termina en x + 64: ya no se ve).
-#define COP_BOMBER_Q      320
-#define COP_BOMB_MIN       40
+#define COP_BOMBER_OUT_X  (-72)   // (20/11) x donde el helicoptero (cualquier color) ya salio por la izquierda
 #define COP_BOMB_RND       30
-#define COP_BOMBER_OUT_X  (-72)
-#define COP_BOMB_FIRST     30     // la primera, apenas entra en pantalla
+#define COP_BOMB_FIRST     30     // el primer misil: apenas esta en posicion
+// (20/11) ARCADE: el VIOLETA ya no cruza bombardeando: se queda delante de la tortuga como el rosa y suelta
+// 3 misiles (helicopter_drop_missiles) que caen al piso. Ajustes:
+#define COP_MIS_N           3     // misiles por helicoptero
+#define COP_MIS_GAP       150     // cuadros entre uno y el siguiente (+ random COP_MIS_RND)
+#define COP_MIS_RND        60
+#define COP_MIS_RANGE      90     // solo suelta si la tortuga esta a esta distancia en X
+#define COP_PURPLE_SIDE    44     // a que distancia de la tortuga se queda (el rosa: 100)
+#define COP_PURPLE_DIVE    12     // ... y en el pasaje rasante (el rosa: 28)
+#define MIS_MAX             3     // misiles en el aire a la vez (cada uno son 32 tiles de VRAM)
+#define MIS_W              32
+#define MIS_H              64
+#define HALFBOOM_DY         4     // la media explosion apoya su borde plano un poco debajo del piso
 #define COP_BODY_CY        53     // (09/11) el centro del cuerpo, sobre la punta del arma: 161 - 48 - 60
-#define COP_LIFE          480     // (09/11) arcade: el rosa se queda 900 frames adelante y despues se va
+#define COP_LIFE          900     // (20/11) arcade: 0x384 = 900 frames adelante de la tortuga y despues se va (antes 480)
 enum { COP_OFF = 0, COP_FLY, COP_DEAD };
 enum { CS_BODY = 0, CS_ROTOR, CS_N };
 static struct {
@@ -463,17 +494,32 @@ static void flameAt(s16 x, s16 lane) {
     }
 }
 
-static void shotFire(s16 x, s16 lane, s16 z, s8 dir, bool bomb) {
+// (20/11) bomb = TRUE: MISIL del violeta (idle_missile, 32x64 de punta, PAL2 = la de las explosiones). Devuelve
+// FALSE si no pudo (VRAM, tope de misiles o lugar): el que llama reintenta mas tarde.
+static bool shotFire(s16 x, s16 lane, s16 z, s8 dir, bool bomb) {
+    if (bomb) {
+        u16 nm = 0;
+        for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].on && shot[i].bomb) nm++;
+        if (nm >= MIS_MAX) return FALSE;
+    }
     for (u16 i = 0; i < SHOT_MAX; i++) {
         if (shot[i].on) continue;
-        if (!sprVramFits(sk_bullet.maxNumTile)) return;
-        shot[i].s = SPR_addSprite(&sk_bullet, -32, 0, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
-        if (!shot[i].s) return;
-        SPR_setHFlip(shot[i].s, dir > 0);
+        if (bomb) {
+            if (!sprVramFits(idle_missile.maxNumTile)) return FALSE;
+            shot[i].s = SPR_addSprite(&idle_missile, -64, -64, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+            if (!shot[i].s) return FALSE;
+            SPR_setAutoAnimation(shot[i].s, FALSE);
+        } else {
+            if (!sprVramFits(sk_bullet.maxNumTile)) return FALSE;
+            shot[i].s = SPR_addSprite(&sk_bullet, -32, 0, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+            if (!shot[i].s) return FALSE;
+            SPR_setHFlip(shot[i].s, dir > 0);
+        }
         shot[i].on = 1; shot[i].bomb = bomb ? 1 : 0; shot[i].x = x; shot[i].lane = lane;
         shot[i].z = z; shot[i].dir = dir; shot[i].acc = 0;
-        return;
+        return TRUE;
     }
+    return FALSE;
 }
 
 static void shotsUpdate(Player** pls, u8 nPl) {
@@ -483,7 +529,7 @@ static void shotsUpdate(Player** pls, u8 nPl) {
         if (shot[i].bomb) {
             shot[i].z = (s16)(shot[i].z - BOMB_VZ);
             if (shot[i].z <= 0) {
-                bigBoomAt(shot[i].x, (s16)(shot[i].lane - 40));   // (09/11) la grande si entra
+                halfBoomAt(shot[i].x, (s16)(shot[i].lane + HALFBOOM_DY));   // (20/11) media explosion de Baxter
                 for (u8 k = 0; k < nPl; k++) {
                     if (!playerCanBeHit(pls[k])) continue;
                     if (a16((s16)(getPlayerHurtCX(pls[k]) - shot[i].x)) > BOMB_R_X) continue;
@@ -515,7 +561,14 @@ static void shotsUpdate(Player** pls, u8 nPl) {
             SPR_releaseSprite(shot[i].s); shot[i].s = NULL; shot[i].on = 0;
             continue;
         }
-        SPR_setPosition(shot[i].s, (s16)(shot[i].x - 8), (s16)(shot[i].lane - shot[i].z - 8 - stageCamY));
+        if (shot[i].bomb) {
+            // el misil: la punta (fila de abajo) en el piso + z; parpadea el fuego cada 4 cuadros
+            shot[i].acc++;
+            if (!(shot[i].acc & 3)) SPR_setFrame(shot[i].s, (shot[i].acc >> 2) & 1);
+            SPR_setPosition(shot[i].s, (s16)(shot[i].x - MIS_W / 2),
+                            (s16)(shot[i].lane - shot[i].z - MIS_H - stageCamY));
+        } else
+            SPR_setPosition(shot[i].s, (s16)(shot[i].x - 8), (s16)(shot[i].lane - shot[i].z - 8 - stageCamY));
         SPR_setDepth(shot[i].s, (s16)(-shot[i].lane - 1));
     }
 }
@@ -623,34 +676,9 @@ static void copUpdate(Player** pls, u8 nPl) {
             break;
         }
         if (cop[i].st == COP_DEAD) continue;
-        // (23/10) Los VIOLETAS (bombarderos) no revolotean: cruzan la pantalla
-        // de derecha a izquierda soltando bombas. En Y siguen a la tortuga,
-        // en X nunca vuelven a la derecha. Al salir por la izquierda se van
-        // (no hace falta matarlos: estan para molestar).
-        if (copPurple) {
-            u16 t = (u16)(cop[i].accX + COP_BOMBER_Q);
-            cop[i].accX = (u8)(t & 0xFF);
-            cop[i].x = (s16)(cop[i].x - (s16)(t >> 8));
-            cop[i].dir = -1;
-            if (cop[i].x < COP_BOMBER_OUT_X) { copRelease(i); continue; }
-            if (tg) {
-                s16 ty = (s16)(getPlayerY(tg) + cop[i].slot * 10);
-                if (ty < LVL61_WALK_Y_MIN) ty = LVL61_WALK_Y_MIN;
-                if (ty > LVL61_WALK_Y_MAX) ty = LVL61_WALK_Y_MAX;
-                t = (u16)(cop[i].accY + COP_LANE_Q);
-                cop[i].accY = (u8)(t & 0xFF);
-                s16 v = (s16)(t >> 8);
-                if (cop[i].lane < ty) cop[i].lane = (s16)(cop[i].lane + v);
-                else if (cop[i].lane > ty) cop[i].lane = (s16)(cop[i].lane - v);
-            }
-            if (cop[i].fire) cop[i].fire--;
-            else if (cop[i].x > 8 && cop[i].x < SCREEN_W - 8) {
-                shotFire(cop[i].x, cop[i].lane, (s16)(cop[i].alt + 20), cop[i].dir, TRUE);
-                cop[i].fire = (u16)(COP_BOMB_MIN + (random() % COP_BOMB_RND));
-            }
-        }
+        // (20/11) los VIOLETAS ya no cruzan bombardeando: hacen lo mismo que los rosas (abajo) pero sueltan misiles.
         // (09/11) Arcade: pasados los 900 frames se queda atras (1 px/f) y se va por la izquierda.
-        else if (cop[i].t > COP_LIFE) {
+        if (cop[i].t > COP_LIFE) {
             cop[i].x = (s16)(cop[i].x - 1);
             cop[i].dir = -1;
             if (cop[i].x < COP_BOMBER_OUT_X) { copRelease(i); continue; }
@@ -663,7 +691,7 @@ static void copUpdate(Player** pls, u8 nPl) {
             s16 side = (px < SCREEN_W / 2) ? 1 : -1;
             if (cop[i].slot & 1) side = (s16)-side;
             bool dive = (bool)(((cop[i].t + cop[i].slot * 120) % COP_CYCLE) >= COP_CYCLE - COP_DIVE);
-            s16 tx = (s16)(px + side * (dive ? 28 : 100));
+            s16 tx = (s16)(px + side * (copPurple ? (dive ? COP_PURPLE_DIVE : COP_PURPLE_SIDE) : (dive ? 28 : 100)));
             if (tx < 40) tx = 40;
             if (tx > SCREEN_W - 30) tx = SCREEN_W - 30;
             s16 ty = (s16)(py + 4 + cop[i].slot * 10);
@@ -684,8 +712,13 @@ static void copUpdate(Player** pls, u8 nPl) {
             if (cop[i].fire) cop[i].fire--;
             else if (a16((s16)(px - cop[i].x)) < 220 && cop[i].x < SCREEN_W - 8) {
                 if (copPurple) {
-                    shotFire(cop[i].x, cop[i].lane, (s16)(cop[i].alt + 20), cop[i].dir, TRUE);
-                    cop[i].fire = (u16)(COP_FIRE_MIN + 30 + (random() % COP_FIRE_RND));
+                    // (20/11) misil: cae en el carril de la tortuga, en la X del helicoptero (3 por heli)
+                    if (cop[i].shots < COP_MIS_N && a16((s16)(px - cop[i].x)) < COP_MIS_RANGE) {
+                        if (shotFire(cop[i].x, py, (s16)(cop[i].alt + 20), cop[i].dir, TRUE)) {
+                            cop[i].shots++;
+                            cop[i].fire = (u16)(COP_MIS_GAP + (random() % COP_MIS_RND));
+                        } else cop[i].fire = 10;
+                    }
                 } else {
                     if (cop[i].shots == 0) sfxMachinegun(12);   // (14/11) una vez por rafaga de 3 balas
                     shotFire((s16)(cop[i].x + cop[i].dir * COP_MUZZLE_X), cop[i].lane,
@@ -915,6 +948,10 @@ static void bossInit61(void) {
 
 static void bossStart61(s16 camX, s16 levelW) {
     (void)camX; (void)levelW;
+    // (20/11) el nivel ya no corta por avance: termina al limpiar. Lo que quede en el aire (misil, bala,
+    // llama) se retira antes de la camioneta.
+    for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].s) { SPR_releaseSprite(shot[i].s); shot[i].s = NULL; shot[i].on = 0; }
+    for (u16 i = 0; i < FLAME_MAX; i++) if (flame[i].s) { SPR_releaseSprite(flame[i].s); flame[i].s = NULL; flame[i].on = 0; }
     vanSt = VS_MAKE; vanT = 0;
 }
 
@@ -1213,8 +1250,12 @@ static const StageLevel level61 = {
     .pal3         = NULL,
     .backdrop     = 9,              // PAL0[9]: el celeste del cielo (gen_level6_skate.py)
     .bgSlots      = 448,            // >= 415, el peor caso medido
-    .maxAlive1P   = 4,               // (20/11) 5 -> 4 (menos foots a la vez); (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
-    .maxAlive2P   = 3,               // (20/11) 4 -> 3
+    // (20/11) Tope de enemigos a la vez como el arcade (los helicopteros cuentan): Mega Mode 2, Arcade Mode 3
+    // (1P y 2P iguales). (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
+    .maxAlive1P   = 2,
+    .maxAlive2P   = 2,
+    .maxAliveArc1P = 3,
+    .maxAliveArc2P = 3,
     .levelW       = SCREEN_W,       // (12/10) la camara no se mueve: corre el fondo
     .walkTop      = NULL,
     .walkCols     = 0,
@@ -1223,7 +1264,7 @@ static const StageLevel level61 = {
     .waves        = waves61,
     .nWaves       = sizeof(waves61) / sizeof(waves61[0]),
     .bossFeetX    = 28500,          // (09/11) avance al que arranca el final
-    .forceEndX    = 28000,          // (09/11) a este avance se corta todo (ver StageLevel.forceEndX)
+    // (20/11) sin forceEndX (era 28000): como el arcade, el nivel termina cuando se limpia la pantalla
     .noClearMusic = TRUE,           // (09/11) sin el tema de nivel completo: directo a la cutscene
     .levelDismiss = lvl61Dismiss,
     .levelEnemyBoom = lvl61EnemyBoom,
