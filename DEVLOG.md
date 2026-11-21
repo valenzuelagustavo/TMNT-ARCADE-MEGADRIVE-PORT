@@ -6656,3 +6656,8 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 
 ## 20/11 (17) - Technodrome: la 3ra columna con laser tambien mira y dispara a la izquierda
 - techno_hazards.c thTechnoPillars: la columna de x 668 pasa de dir +1 a -1 (las 3 a la IZQUIERDA; el arte ya mira a la izquierda, no se espeja ni el laser). Solo chequeo de sintaxis, NO probado en emulador.
+
+## 20/11 (18) - Technodrome (ascensor): esferas mas seguido, en orden de lineas, de a dos
+- techno_hazards.c: BALL_MAX 3 -> 2 (dos a la vez como mucho); separacion entre una y la siguiente BALL_EVERY 70+0..47 -> 48+0..15 cuadros (la segunda sale como minimo 48 cuadros despues: pega primero una y despues la otra); si ya hay dos, la siguiente sale apenas se libera una (reintenta cada cuadro). BALL_FIRST 50 -> 30.
+- Orden: 5 lineas de profundidad (ly 10/32/54/76/98, +-3 px) de ARRIBA a ABAJO (BALL_LINES) y despues 3 (BALL_RAND) en orden al azar; despues vuelve a empezar (ballSeq, se reinicia en thInit).
+- Solo chequeo de sintaxis, NO probado en emulador. Ajustes: BALL_EVERY, BALL_LINES/ballLines, BALL_RAND.

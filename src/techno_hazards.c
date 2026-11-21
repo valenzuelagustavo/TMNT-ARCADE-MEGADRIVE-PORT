@@ -112,11 +112,17 @@ static Laser lasers[LAS_MAX];
 // y siguen a la DERECHA con otro arco de ~40 px, que las saca de la pantalla
 // o las hace caer al pozo si pican fuera de la base. La profundidad (ly) no
 // cambia en todo el camino. z y vz en Q6.
-#define BALL_MAX         3
+// (20/11, Gustavo) Mas seguido y con orden: como mucho DOS en pantalla a la vez, una detras de la otra
+// (separadas BALL_EVERY cuadros como minimo: pegan primero una y despues la otra). Salen por las LINEAS
+// (profundidades) del piso del ascensor, de la de ARRIBA a la de ABAJO (BALL_LINES), y despues BALL_RAND
+// en orden al azar; y vuelve a empezar. Si ya hay dos, la siguiente sale apenas se libera una.
+#define BALL_MAX         2
+#define BALL_LINES       5
+#define BALL_RAND        3
 #define BALL_VX          3          // px/f hacia la derecha, sobre el ascensor
 #define BALL_DMG         2
-#define BALL_FIRST      50
-#define BALL_EVERY      70          // + random 0..47
+#define BALL_FIRST      30
+#define BALL_EVERY      48          // (antes 70 + random 0..47) + random 0..15
 #define BALL_HALF_W     18
 #define BALL_DY         10
 #define BALL_G           4          // gravedad, Q6 (0,0625 px/f^2)
@@ -143,6 +149,8 @@ typedef struct {
 
 static Ball balls[BALL_MAX];
 static u16  ballWait;
+static u16  ballSeq;                // cuantas salieron (para el orden de las lineas)
+static const s16 ballLines[BALL_LINES] = { 10, 32, 54, 76, 98 };   // ly de arriba a abajo
 
 static u16 thVram;
 static u8  elecFrame, elecTick;
@@ -200,6 +208,7 @@ void thInit(u16 vram, const ThPillarDef* defs, u8 n, s16 zTopK) {
     for (u16 i = 0; i < LAS_MAX; i++) { lasers[i].on = FALSE; lasers[i].s = lasers[i].sh = NULL; }
     for (u16 i = 0; i < BALL_MAX; i++) { balls[i].on = FALSE; balls[i].s = balls[i].sh = NULL; }
     ballWait = BALL_FIRST;
+    ballSeq = 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -434,6 +443,7 @@ void thBallsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY,
     if (spawn) {
         if (ballWait) ballWait--;
         if (!ballWait) {
+            bool spawned = FALSE;
             for (u16 i = 0; i < BALL_MAX; i++) {
                 Ball* b = &balls[i];
                 if (b->on) continue;
@@ -446,7 +456,9 @@ void thBallsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY,
                 // izquierda de la pantalla, a una altura que la deja en
                 // pantalla (y ~45..90), con la vz que la hace caer justo ahi
                 // en T frames: z0 + vz*T - g*T^2/2 = 0.
-                s16 ly = (s16)(10 + (random() % 90));
+                u16 sq = (u16)(ballSeq % (BALL_LINES + BALL_RAND));
+                s16 ly = (sq < BALL_LINES) ? ballLines[sq] : ballLines[random() % BALL_LINES];
+                ly = (s16)(ly + (s16)(random() % 7) - 3);
                 s16 lx = (s16)(BALL_LAND_K - ly - 12 + (random() % 25));
                 s16 T  = (s16)((lx - BALL_START_LX) / BALL_VX);
                 s16 z0 = (s16)(96 + ly - (40 + (ly >> 1)));    // pies en pantalla - y de arranque
@@ -458,9 +470,12 @@ void thBallsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY,
                 b->vzq = (s16)((((s32)BALL_G * T * T) / 2 - ((s32)z0 << 6)) / T);
                 b->anim = 0;
                 b->hitMask = 0;
+                ballSeq++;
+                spawned = TRUE;
                 break;
             }
-            ballWait = (u16)(BALL_EVERY + (random() & 47));
+            // sin lugar (ya hay dos) o sin VRAM: reintenta el cuadro siguiente
+            if (spawned) ballWait = (u16)(BALL_EVERY + (random() & 15));
         }
     }
 
