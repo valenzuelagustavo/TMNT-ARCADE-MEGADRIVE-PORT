@@ -62,3 +62,7 @@ SPRITE  april_garage    "sprites/april_gen.png"                  4 10 FAST 12
 BIN     van_tiles "images/lvl_4_garage/van_tiles.bin" 2 2 0 NONE
 BIN     van_map   "images/lvl_4_garage/van_map.bin"   2 2 0 NONE
 PALETTE pal_van   "images/lvl_4_garage/van_pal_gen.png"
+
+// (21/11) PANTALLA DE CONTROL de Baxter (Mega Mode, src/level4_1.c): la imagen de 320x240 (207 tiles unicos, su
+// propia paleta de 16 colores en PAL3), tal cual. Se dibuja en BG_A con prioridad (NEAR: la carga el VDP).
+IMAGE   bxc_overlay "images/lvl_4_garage/baxter_fly_control.png" NONE ALL

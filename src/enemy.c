@@ -2409,6 +2409,9 @@ static const SpriteDefinition* scaleThrowDef(const Enemy* e) {
 // (13/11) Cualquier soldier de la paleta del morado (el morado, la lanza y el martillo) y el naranja, no solo el ultimo:
 // el cooldown de la llave (PLAYER_THROW_CD_F) ya la espacia. Es AL AZAR (SCALE_THROW_PCT %): si no sale,
 // vuela hacia atras como siempre. Se tira el dado una vez, al soltarlo.
+bool scaleThrowForce = FALSE;   // (21/11) ver enemy.h
+u8   scaleThrowHits  = 0;
+
 static bool scaleThrowOk(const Enemy* e) {
     if (dificultad == DIFICULTAD_ARCADE) return FALSE;     // (13/11) solo en MEGA MODE
     if (e->type != ENEMY_TYPE_FOOT_SOLDIER && e->type != ENEMY_TYPE_FOOT_SOLDIER_SPEAR &&
@@ -2419,6 +2422,7 @@ static bool scaleThrowOk(const Enemy* e) {
     // Con otros enemigos en pantalla la VRAM puede no alcanzar para los 224 tiles del cuadro grande: se
     // comprueba ANTES de sacar el sprite del soldier (si no entra, vuela hacia atras como siempre).
     if (!e->sprite || !e->sprite->definition) return FALSE;
+    if (scaleThrowForce) return TRUE;                    // (21/11) siempre; sin VRAM se cuenta igual (scaleThrowStart)
     if ((u16)SPR_getFreeVRAM() + e->sprite->definition->maxNumTile < scaleThrowDef(e)->maxNumTile) return FALSE;
     return (u8)(random() % 100) < SCALE_THROW_PCT;
 }
@@ -2429,6 +2433,7 @@ static void scaleThrowFinish(Enemy* e) {
     releaseTarget(e->target);
     e->thrown = 0;
     e->state  = ENEMY_STATE_INACTIVE;
+    scaleThrowHits++;                             // (21/11) llego a la pantalla
     sfxBoom(15);                                  // el golpe contra la pantalla
     stageShakeAmp(SCALE_THROW_SHAKE_FRAMES, SCALE_THROW_SHAKE_AMP);   // (14/11) vibracion de camara
 }

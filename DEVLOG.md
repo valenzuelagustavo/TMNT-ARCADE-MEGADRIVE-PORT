@@ -6676,3 +6676,6 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 
 ## 20/11 (21) - Baxter-mosca: parpadeo rojo con poca vida
 - baxter_fly.c usa boss_flash (como Granitor/Krang): con hp <= maxHp/4 (ultimo cuarto) alterna cada 4 cuadros la paleta PAL2 (la suya: cuerpo, balas y manos) con su version quemada (bossFlashBurn); al morir (hp 0) vuelve a la normal. Solo chequeo de sintaxis, NO probado en emulador.
+
+## 21/11 (22) - Pantalla de control de Baxter (Mega Mode, solo chequeo de sintaxis / NO probado en emulador)
+Antes de la pelea con Baxter-mosca: flash blanco, aparece baxter_fly_control.png (BG_A prioridad alta, pal en PAL3, ascensor cerrado), pistolas bxc_gun a los costados, mira bxc_mira que persigue y dispara a la tortuga, soldiers morados (max 3, segun VRAM) lanzados SIEMPRE hacia la pantalla (scaleThrowForce); 6 impactos -> explosiones/flashes -> flash general y desaparece la imagen -> se abre el ascensor y sigue la pelea. Voz y musica al empezar la fase. Si no hay VRAM se saltea la fase. Constantes bxc* en src/level4_1.c. Nuevo: stageDismissEnemies, scaleThrowForce/Hits en enemy.c, tools/gen_baxter_control.py.

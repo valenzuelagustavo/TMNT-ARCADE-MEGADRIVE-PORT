@@ -357,6 +357,8 @@ s16  stageShakeStep(void);
 void stageShakeClear(void);
 // Soldiers vivos (estado != INACTIVE).
 u16 stageAliveEnemies(void);
+// (21/11) Saca (sin explosion) a todos los soldiers vivos: libera sus sprites. Para los cortes de escena del nivel.
+void stageDismissEnemies(void);
 u16 stageMaxAlive(void);       // (11/11) tope de vivos en curso (3 en 1P, 2 en 2P)
 // (23/10) Jugadores guionados: con el bit k prendido stage_level NO llama a
 // updatePlayer para ese jugador (lo mueve el nivel con playerCutscene*) y no

@@ -783,6 +783,11 @@
 // soltarlo (en vez del vuelo hacia atras) se saca su sprite y se muestra foot_scale_throw (3 cuadros de
 // 112x128, el soldier tirado hacia la camara) al frente, centrado en su cuerpo; al terminar se saca y el
 // soldier queda muerto (e->thrown = 7).
+// (21/11) scaleThrowForce = TRUE: TODA llave a un soldier sale hacia la pantalla (sin dado ni chequeo de VRAM: si no
+// entra el cuadro grande se cuenta igual, sin animacion). scaleThrowHits cuenta los que llegaron a la pantalla (el nivel
+// los lee: pantalla de control de Baxter, level4_1.c). Solo Mega Mode.
+extern bool scaleThrowForce;
+extern u8   scaleThrowHits;
 #define SCALE_THROW_PCT         50   // % de las llaves a un soldier del morado que salen hacia la pantalla (el resto vuela hacia atras)
 #define SCALE_THROW_W          112
 #define SCALE_THROW_H          128

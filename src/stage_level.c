@@ -1014,6 +1014,17 @@ u16 stageAliveEnemies(void) {
     return n;
 }
 
+// (21/11) Saca a todos los soldiers vivos sin explosion (como el corte de forceEndX).
+void stageDismissEnemies(void) {
+    if (!stageEnemyList) return;
+    for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        if (stageEnemyList[i].state == ENEMY_STATE_INACTIVE) continue;
+        if (stageEnemyList[i].sprite) { SPR_releaseSprite(stageEnemyList[i].sprite); stageEnemyList[i].sprite = NULL; }
+        stageEnemyList[i].thrown = 0;
+        stageEnemyList[i].state = ENEMY_STATE_INACTIVE;
+    }
+}
+
 bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
     if (!cur || !stageEnemyList) return FALSE;
     // STAGE_IN_PLACE reemplaza a un actor que ya estaba peleando (el del

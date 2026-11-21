@@ -1276,11 +1276,289 @@ static bool capsuleUpdate41(Player** pls, u8 nPl, s16 camX) {
     return (bool)(++capT >= CAP_HOLD_T);
 }
 
+// ===========================================================================
+// (21/11) PANTALLA DE CONTROL DE BAXTER (solo Mega Mode), antes de la pelea con Baxter-mosca
+// ===========================================================================
+// Idea de Gustavo. Al llegar al final (cuando antes se abria el ascensor) -> flash BLANCO de todo el nivel; al
+// volver la imagen se ve baxter_fly_control.png (BG_A con PRIORIDAD ALTA: tapa a los sprites; fija en pantalla
+// con stageAOffX/Y; su paleta de 16 colores va en PAL3: el ascensor sigue CERRADO, asi April no carga la suya),
+// con una pistola (bxc_gun, 2 cuadros: normal / disparo) en cada costado (la derecha espejada) y la mira
+// (bxc_mira, 2 cuadros: apuntando / disparo) que sigue a una tortuga y, cuando se posa encima, dispara (la
+// tortuga que esta en la mira se lleva el dano). Entran soldiers MORADOS (hasta BXC_FOOTS_MAX): la llave de la
+// tortuga va SIEMPRE hacia la pantalla (scaleThrowForce) y cada impacto (scaleThrowHits) le saca vida a Baxter.
+// Con BXC_HITS impactos: explosiones y flashes, un flash general en el que desaparece la imagen, y recien ahi se
+// abre el ascensor y sigue la pelea de siempre. El grito y el tema del jefe suenan al empezar la fase.
+//
+// VRAM: la imagen son 207 tiles: se los reserva con un sprite OCULTO (como la base de los helicopteros del 6-1);
+// sprDefragLock = 1 mientras dura. Los soldiers solo entran si despues queda lugar para el cuadro grande de la
+// llave (BXC_FOOT_RESERVE): con 2 tortugas pueden ser 1-2 a la vez, no 3.
+// ===========================================================================
+enum { BXC_OFF = 0, BXC_FLASH_IN, BXC_RUN, BXC_DYING, BXC_FLASH_OUT, BXC_DONE };
+#define BXC_HITS           6      // impactos de soldiers contra la pantalla
+#define BXC_FOOTS_MAX      3      // morados a la vez (si la VRAM da)
+#define BXC_FOOT_GAP      70      // cuadros entre una entrada y la siguiente
+#define BXC_FOOT_RESERVE 162      // VRAM libre que tiene que quedar: cuadro grande de la llave (224) - el soldier (62)
+#define BXC_UP_T           6      // flash: cuadros hasta el blanco
+#define BXC_HOLD_T         3      // ... cuadros en blanco (ahi se arma/desarma todo)
+#define BXC_DOWN_T        14      // ... cuadros de vuelta
+#define BXC_OUT_UP_T       8      // flash final: cuadros hasta el blanco
+#define BXC_OUT_DOWN_T    16
+#define BXC_DIE_T        120      // cuadros de explosiones y flashes antes del flash final
+#define BXC_BOOM_MAX       5
+#define BXC_BOOM_T        42
+#define BXC_MIRA_QX      480      // velocidad de la mira (Q8): 1,9 px/f en X ...
+#define BXC_MIRA_QY      352      // ... y 1,4 px/f en Y
+#define BXC_LOCK_T        20      // cuadros encima de la tortuga antes de disparar
+#define BXC_FIRE_T        10      // cuadros con el cuadro de disparo
+#define BXC_COOL_T        55      // pausa despues del disparo
+#define BXC_LOCK_DX        5
+#define BXC_LOCK_DY        4
+#define BXC_HIT_DX        18      // la tortuga esta "en el target" al disparar
+#define BXC_HIT_DY        12
+#define BXC_HIT_Z         24      // saltando mas alto que esto, se salva
+#define BXC_MIRA_DMG       2
+#define BXC_GUN_Y        200      // pantalla (la imagen sube 16 px: 240 -> 224)
+#define BXC_GUN_LX        40
+#define BXC_GUN_RX       (320 - 40 - 24)
+#define BXC_ALIGN_UP      16      // la imagen es de 240 lineas y la pantalla de 224: se muestra pegada ABAJO
+
+static u8      bxcSt;
+static u16     bxcT;
+static Sprite* bxcCarrier;
+static u16     bxcTile;
+static Sprite* bxcGun[2];
+static Sprite* bxcMira;
+static u16     bxcSave[64], bxcTgt[64], bxcWhite[64], bxcCur[64];
+static u8      bxcHits, bxcSeen, bxcBlink, bxcSide;
+static u16     bxcFootT;
+static s16     bxcMx, bxcMy;                  // la mira: X de mundo y lane (piso)
+static u8      bxcAccX, bxcAccY, bxcLock, bxcFire, bxcCool;
+static struct { Sprite* s; s16 x, y; u16 t; } bxcBoom[BXC_BOOM_MAX];
+
+static s16 bxcAbs(s16 v) { return (s16)(v < 0 ? -v : v); }
+
+static void bxcReset(void) {
+    bxcSt = BXC_OFF; bxcT = 0;
+    bxcCarrier = NULL; bxcMira = NULL; bxcGun[0] = bxcGun[1] = NULL;
+    for (u16 i = 0; i < BXC_BOOM_MAX; i++) bxcBoom[i].s = NULL;
+    for (u16 i = 0; i < 64; i++) bxcWhite[i] = 0x0EEE;
+    bxcHits = bxcSeen = bxcBlink = bxcSide = 0;
+    scaleThrowForce = FALSE;
+}
+
+// Mezcla de dos juegos de 64 colores (por canal, valores 0..14): t / n de a hacia b.
+static void bxcMix(const u16* a, const u16* b, u16 t, u16 n) {
+    for (u16 i = 0; i < 64; i++) {
+        u16 out = 0;
+        for (u16 sh = 0; sh < 12; sh += 4) {
+            s16 va = (s16)((a[i] >> sh) & 0xE), vb = (s16)((b[i] >> sh) & 0xE);
+            s16 v = (s16)(va + (s16)(((vb - va) * (s16)t) / (s16)n));
+            out = (u16)(out | (u16)((v & 0xE) << sh));
+        }
+        bxcCur[i] = out;
+    }
+    PAL_setColors(0, bxcCur, 64, CPU);
+}
+
+static void bxcFlashOn(u8 frames) {
+    PAL_setColors(0, bxcWhite, 64, CPU);
+    bxcBlink = frames;
+}
+
+static void bxcBoomAt(s16 cx, s16 cy) {
+    sfxBoom(15);
+    for (u16 i = 0; i < BXC_BOOM_MAX; i++) {
+        if (bxcBoom[i].s) continue;
+        if (!sprVramFits(explosion_sprite.maxNumTile)) return;
+        bxcBoom[i].s = SPR_addSprite(&explosion_sprite, -64, -64, TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
+        if (!bxcBoom[i].s) return;
+        bxcBoom[i].x = (s16)(cx - 32); bxcBoom[i].y = (s16)(cy - 32); bxcBoom[i].t = 0;
+        SPR_setDepth(bxcBoom[i].s, SPR_MIN_DEPTH);
+        SPR_setPosition(bxcBoom[i].s, bxcBoom[i].x, bxcBoom[i].y);
+        return;
+    }
+}
+
+static void bxcBoomsUpdate(void) {
+    for (u16 i = 0; i < BXC_BOOM_MAX; i++) {
+        if (!bxcBoom[i].s) continue;
+        if (++bxcBoom[i].t >= BXC_BOOM_T) { SPR_releaseSprite(bxcBoom[i].s); bxcBoom[i].s = NULL; }
+    }
+}
+
+static void bxcTeardown(void) {
+    for (u16 i = 0; i < BXC_BOOM_MAX; i++)
+        if (bxcBoom[i].s) { SPR_releaseSprite(bxcBoom[i].s); bxcBoom[i].s = NULL; }
+    if (bxcMira) { SPR_releaseSprite(bxcMira); bxcMira = NULL; }
+    for (u16 k = 0; k < 2; k++) if (bxcGun[k]) { SPR_releaseSprite(bxcGun[k]); bxcGun[k] = NULL; }
+    if (bxcCarrier) {
+        VDP_clearPlane(BG_A, TRUE);
+        SPR_releaseSprite(bxcCarrier); bxcCarrier = NULL;
+        sprDefragLock = 0;
+    }
+    stageAOffX = 0; stageAOffY = 0;
+    scaleThrowForce = FALSE;
+}
+
+// Arma todo en el pico del flash. FALSE = no hay VRAM: se omite la fase.
+static bool bxcSetup(s16 camX) {
+    if (bxc_overlay.tileset->numTile > foot_scale_throw.maxNumTile) return FALSE;
+    if (!sprVramFits((u16)(foot_scale_throw.maxNumTile + bxc_gun.maxNumTile * 2 + bxc_mira.maxNumTile))) return FALSE;
+    bxcCarrier = SPR_addSpriteEx(&foot_scale_throw, -300, 0, TILE_ATTR(PAL3, FALSE, FALSE, FALSE),
+                                 SPR_FLAG_AUTO_VRAM_ALLOC);
+    if (!bxcCarrier) return FALSE;
+    SPR_setVisibility(bxcCarrier, HIDDEN);
+    bxcTile = (u16)(bxcCarrier->attribut & TILE_INDEX_MASK);
+    sprDefragLock = 1;
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_drawImageEx(BG_A, &bxc_overlay, TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, bxcTile), 0, 0, FALSE, TRUE);
+    memcpy(bxcTgt, bxcSave, sizeof(bxcSave));
+    memcpy(&bxcTgt[48], bxc_overlay.palette->data, 16 * sizeof(u16));
+    stageAOffX = camX; stageAOffY = (s16)(stageCamY - BXC_ALIGN_UP);
+    for (u16 k = 0; k < 2; k++) {
+        bxcGun[k] = SPR_addSprite(&bxc_gun, (k ? BXC_GUN_RX : BXC_GUN_LX), BXC_GUN_Y,
+                                  TILE_ATTR(PAL2, TRUE, FALSE, (bool)k));
+        if (bxcGun[k]) { SPR_setAutoAnimation(bxcGun[k], FALSE); SPR_setDepth(bxcGun[k], SPR_MIN_DEPTH); }
+    }
+    bxcMira = SPR_addSprite(&bxc_mira, -64, -64, TILE_ATTR(PAL3, TRUE, FALSE, FALSE));
+    if (bxcMira) { SPR_setAutoAnimation(bxcMira, FALSE); SPR_setDepth(bxcMira, SPR_MIN_DEPTH); }
+    bxcMx = (s16)(camX + SCREEN_W / 2); bxcMy = 184;
+    bxcAccX = bxcAccY = 0; bxcLock = bxcFire = 0; bxcCool = 40;
+    bxcFootT = BXC_FOOT_GAP / 2;
+    bxcHits = 0; scaleThrowHits = 0; bxcSeen = 0;
+    scaleThrowForce = TRUE;
+    return TRUE;
+}
+
+static void bxcMira_update(Player** pls, u8 nPl, s16 camX) {
+    // la tortuga a seguir: la mas cercana a la mira
+    Player* tg = NULL; s16 best = 0x7FFF;
+    for (u8 k = 0; k < nPl; k++) {
+        if (isPlayerGameOver(pls[k])) continue;
+        s16 d = (s16)(bxcAbs((s16)(getPlayerHurtCX(pls[k]) - bxcMx)) + bxcAbs((s16)(getPlayerY(pls[k]) - bxcMy)));
+        if (d < best) { best = d; tg = pls[k]; }
+    }
+    if (bxcFire) bxcFire--;
+    if (bxcCool) bxcCool--;
+    if (tg && !bxcFire && !bxcCool) {
+        s16 tx = getPlayerHurtCX(tg), ty = getPlayerY(tg);
+        u16 t = (u16)(bxcAccX + BXC_MIRA_QX); bxcAccX = (u8)(t & 0xFF); s16 vx = (s16)(t >> 8);
+        t = (u16)(bxcAccY + BXC_MIRA_QY);     bxcAccY = (u8)(t & 0xFF); s16 vy = (s16)(t >> 8);
+        if (bxcMx < tx) bxcMx = (s16)((tx - bxcMx < vx) ? tx : bxcMx + vx);
+        else if (bxcMx > tx) bxcMx = (s16)((bxcMx - tx < vx) ? tx : bxcMx - vx);
+        if (bxcMy < ty) bxcMy = (s16)((ty - bxcMy < vy) ? ty : bxcMy + vy);
+        else if (bxcMy > ty) bxcMy = (s16)((bxcMy - ty < vy) ? ty : bxcMy - vy);
+        if (bxcAbs((s16)(tx - bxcMx)) <= BXC_LOCK_DX && bxcAbs((s16)(ty - bxcMy)) <= BXC_LOCK_DY) {
+            if (++bxcLock >= BXC_LOCK_T) {          // se posa encima: dispara
+                bxcLock = 0; bxcFire = BXC_FIRE_T; bxcCool = BXC_COOL_T;
+                sfxBebopGun(14);
+                for (u8 k = 0; k < nPl; k++) {
+                    Player* p = pls[k];
+                    if (isPlayerGameOver(p) || !playerCanBeHit(p)) continue;
+                    if (bxcAbs((s16)(getPlayerHurtCX(p) - bxcMx)) > BXC_HIT_DX) continue;
+                    if (bxcAbs((s16)(getPlayerY(p) - bxcMy)) > BXC_HIT_DY) continue;
+                    if (getPlayerJumpZ(p) > BXC_HIT_Z) continue;
+                    sfxHit();
+                    playerHitProjectile(p, bxcMx, BXC_MIRA_DMG);
+                }
+            }
+        } else if (bxcLock) bxcLock--;
+    }
+    if (bxcMx < camX + 16) bxcMx = (s16)(camX + 16);
+    if (bxcMx > camX + SCREEN_W - 16) bxcMx = (s16)(camX + SCREEN_W - 16);
+    if (bxcMy < LVL41_WALK_Y_MIN) bxcMy = LVL41_WALK_Y_MIN;
+    if (bxcMy > LVL41_WALK_Y_MAX) bxcMy = LVL41_WALK_Y_MAX;
+    if (bxcMira) {
+        SPR_setFrame(bxcMira, bxcFire ? 1 : 0);
+        SPR_setPosition(bxcMira, (s16)(bxcMx - camX - 16), (s16)(bxcMy - stageCamY - 12 - 16));
+    }
+    for (u16 k = 0; k < 2; k++) if (bxcGun[k]) SPR_setFrame(bxcGun[k], bxcFire ? 1 : 0);
+}
+
+static void bxcFoots(void) {
+    if (bxcFootT < BXC_FOOT_GAP) { bxcFootT++; return; }
+    if (stageAliveEnemies() >= BXC_FOOTS_MAX) return;
+    if (!sprVramFits((u16)(foot_soldier.maxNumTile + BXC_FOOT_RESERVE))) return;
+    if (stageSpawnEnemyAt(ENEMY_TYPE_FOOT_SOLDIER, (s8)((bxcSide++ & 1) ? 1 : -1), 0, 0)) bxcFootT = 0;
+}
+
+static void bxcStartDoor(void) {
+    bxcSt = BXC_DONE;
+    doorState = DOOR_OPENING;              // ahora si: se abre el ascensor (y sale April)
+    doorTimer = 0;
+    doorStep  = 0;
+}
+
+static void bxcUpdate(Player** pls, u8 nPl, s16 camX) {
+    if (bxcCarrier) { stageAOffX = camX; stageAOffY = (s16)(stageCamY - BXC_ALIGN_UP); }
+    bxcBoomsUpdate();
+    switch (bxcSt) {
+    case BXC_FLASH_IN: {
+        if (bxcT == 0) PAL_getColors(0, bxcSave, 64);
+        if (bxcT < BXC_UP_T) bxcMix(bxcSave, bxcWhite, (u16)(bxcT + 1), BXC_UP_T);
+        else if (bxcT == BXC_UP_T + 1) {
+            if (!bxcSetup(camX)) {               // sin VRAM: se saltea la fase
+                PAL_setColors(0, bxcSave, 64, CPU);
+                bxcStartDoor();
+                break;
+            }
+        } else if (bxcT >= BXC_UP_T + BXC_HOLD_T) {
+            u16 u = (u16)(bxcT - (BXC_UP_T + BXC_HOLD_T) + 1);
+            bxcMix(bxcWhite, bxcTgt, u, BXC_DOWN_T);
+            if (u >= BXC_DOWN_T) { bxcSt = BXC_RUN; bxcT = 0; break; }
+        }
+        bxcT++;
+        break;
+    }
+    case BXC_RUN: {
+        bxcFoots();
+        bxcMira_update(pls, nPl, camX);
+        if (bxcBlink && --bxcBlink == 0) PAL_setColors(0, bxcTgt, 64, CPU);
+        if (scaleThrowHits != bxcSeen) {              // llego un soldier a la pantalla
+            bxcHits = (u8)(bxcHits + (u8)(scaleThrowHits - bxcSeen));
+            bxcSeen = scaleThrowHits;
+            XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            bxcFlashOn(2);
+            if (bxcHits >= BXC_HITS) {
+                bxcSt = BXC_DYING; bxcT = 0;
+                if (bxcMira) SPR_setVisibility(bxcMira, HIDDEN);
+                for (u16 k = 0; k < 2; k++) if (bxcGun[k]) SPR_setFrame(bxcGun[k], 0);
+            }
+        }
+        break;
+    }
+    case BXC_DYING: {
+        if (bxcBlink && --bxcBlink == 0) PAL_setColors(0, bxcTgt, 64, CPU);
+        if ((bxcT & 7) == 0) bxcBoomAt((s16)(70 + random() % 180), (s16)(70 + random() % 120));
+        bool late = (bool)(bxcT > BXC_DIE_T - 36);
+        if (!bxcBlink && (bxcT & (late ? 3 : 15)) == 2) bxcFlashOn(2);
+        if (++bxcT >= BXC_DIE_T) { bxcSt = BXC_FLASH_OUT; bxcT = 0; }
+        break;
+    }
+    case BXC_FLASH_OUT: {
+        if (bxcT < BXC_OUT_UP_T) bxcMix(bxcTgt, bxcWhite, (u16)(bxcT + 1), BXC_OUT_UP_T);
+        else if (bxcT == BXC_OUT_UP_T + 1) {
+            bxcTeardown();                         // la imagen desaparece en el blanco
+            stageDismissEnemies();
+            PAL_setColors(0, bxcWhite, 64, CPU);
+        } else if (bxcT >= BXC_OUT_UP_T + BXC_HOLD_T) {
+            u16 u = (u16)(bxcT - (BXC_OUT_UP_T + BXC_HOLD_T) + 1);
+            bxcMix(bxcWhite, bxcSave, u, BXC_OUT_DOWN_T);
+            if (u >= BXC_OUT_DOWN_T) { bxcStartDoor(); break; }
+        }
+        bxcT++;
+        break;
+    }
+    default: break;
+    }
+}
+
 static void bossInit41(void) {
     bebopInit(&bebop);
     rocksteadyInit(&rock);
     rocksteadyBulletInit();
     flyMode = (bool)(dificultad != DIFICULTAD_ARCADE);   // (19/11)
+    bxcReset();                                           // (21/11)
     bxfOut  = FALSE;
     bxfInit(&bxfly);
     doorState = DOOR_CLOSED;
@@ -1340,6 +1618,14 @@ static void aprilUpdate41(s16 camX) {
 
 static void bossStart41(s16 camX, s16 levelW) {
     (void)camX; (void)levelW;
+    if (flyMode) {
+        // (21/11) Mega Mode: primero la PANTALLA DE CONTROL (ascensor cerrado); el grito y el tema del jefe
+        // suenan ya (antes, al abrirse la puerta).
+        bossVoStart(yippee_vo, sizeof(yippee_vo), music_boss, 80);
+        bossMusicSetBosses(1);          // el tema se corta con su muerte
+        bxcSt = BXC_FLASH_IN; bxcT = 0;
+        return;
+    }
     doorState = DOOR_OPENING;              // primero se abre la persiana
     doorTimer = 0;
     doorStep  = 0;
@@ -1388,6 +1674,8 @@ static void rockHits(Player** pls, u8 nPl) {
 }
 
 static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
+    // (21/11) pantalla de control: el ascensor sigue cerrado hasta que termina
+    if (flyMode && bxcSt != BXC_OFF && bxcSt != BXC_DONE) { bxcUpdate(pls, nPl, camX); return FALSE; }
     // --- La persiana: sube de a 8 px (variantes 1..N de la region) ---
     if (doorState == DOOR_OPENING) {
         if (++doorTimer >= DOOR_STEP_TICKS) {
@@ -1403,8 +1691,6 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
     if (doorState == DOOR_OPEN && flyMode && !bxfOut) {
         // (19/11) MEGA MODE: Baxter-mosca en vez de Bebop y Rocksteady (src/baxter_fly.c).
         bxfOut = TRUE;
-        bossVoStart(yippee_vo, sizeof(yippee_vo), music_boss, 80);
-        bossMusicSetBosses(1);          // el tema se corta con su muerte
         bxfSpawn(&bxfly, camX, (s16)(LVL41_WALK_Y_MIN + 4), LVL41_WALK_Y_MAX);
     }
     if (doorState == DOOR_OPEN && !flyMode && !bebopOut) {
@@ -1483,6 +1769,7 @@ static bool bossDying41(void) {
 }
 
 static void bossRelease41(void) {
+    bxcTeardown();                   // (21/11)
     bxfRelease(&bxfly);
     bebopRelease(&bebop);
     rocksteadyBulletReleaseAll();
