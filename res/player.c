@@ -2043,9 +2043,6 @@ bool playerAttackHitsBand(const Player* p, s16 targetCX, s16 targetFeetY,
     // "arriba" de la tortuga y nunca adelante, donde frenan los enemigos.)
     s16 pcx = p->x + PLAYER_SPRITE_W / 2;
     s16 dx  = (p->dir >= 0) ? (targetCX - pcx) : (pcx - targetCX);
-    // (20/11) Feedback de un video: el ESPECIAL cubre 360 grados, como el arcade (la tortuga gira y le pega a todos
-    // los que la rodean): el que esta atras se mide como si estuviera adelante, con el mismo alcance del frame.
-    if (dx < 0 && p->state == STATE_ATTACKING && p->attackIsSpecial) dx = (s16)-dx;
     // Solape horizontal entre la caja del ataque [-ATK_BACK, +reach] y la
     // hurtbox del objetivo [dx-halfW, dx+halfW]: el golpe conecta si toca el
     // CUERPO, no sólo si el centro entra en alcance (objetivo puntual con

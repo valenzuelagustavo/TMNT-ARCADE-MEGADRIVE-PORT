@@ -6623,3 +6623,8 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 - Especial (player.c): playerAttackHitsBand mide al objetivo que esta ATRAS como si estuviera adelante (mismo alcance del frame) mientras dura un especial: cubre 360 grados (soldiers, jefes, robots, proyectiles). Solo cambia el lado: los frames que pegan siguen siendo los de las tablas.
 - playerCanBeHit/playerCanBeHitAir: TODOS los especiales (B+C, A, giro de Raph) son intocables mientras dura el ataque (antes solo el giro con patada de Raph, desde el 03/11).
 - Solo chequeo de sintaxis, NO probado en emulador. Mirar: especial con un soldier atras y otro adelante (pegan los dos); un golpe enemigo durante el especial no hace dano ni corta el giro; robot con 2 patadas voladoras muere (la 1ra lo despide, la 2da lo mata); con un especial 2 especiales. Ojo balance: con intocable + 360 el especial es mas fuerte para todas las tortugas; si es mucho, sacar el espejo de dx o la intocabilidad de B+C.
+
+## 20/11 (11) - Se saca el golpe en 360 grados del especial
+- Revision pedida: no hay dato del arcade que lo confirme (la carpeta arcade_reverse_eng no tiene la hitbox del especial; Wikipedia y Turtlepedia solo dicen que es un giro/barrido con el arma en un saltito, y que Raph rueda y termina con una patada/sai). Se revierte el espejo de dx de (10): el especial vuelve a pegar solo adelante (+ PLAYER_ATK_BACK 12 atras), con los frames que pegan de las tablas.
+- Se mantiene lo demas de (10) (intocable durante el especial, robots con 2 patadas voladoras); tampoco hay dato del arcade sobre la intocabilidad: queda por el feedback del video.
+- Solo chequeo de sintaxis, NO probado en emulador.
