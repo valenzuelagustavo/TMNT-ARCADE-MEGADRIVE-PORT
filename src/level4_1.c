@@ -1400,16 +1400,31 @@ static void bxcTeardown(void) {
     scaleThrowForce = FALSE;
 }
 
-// Arma todo en el pico del flash. FALSE = no hay VRAM: se omite la fase.
-static bool bxcSetup(s16 camX) {
-    if (bxc_overlay.tileset->numTile > foot_scale_throw.maxNumTile) return FALSE;
-    if (!sprVramFits((u16)(foot_scale_throw.maxNumTile + bxc_gun.maxNumTile * 2 + bxc_mira.maxNumTile))) return FALSE;
-    bxcCarrier = SPR_addSpriteEx(&foot_scale_throw, -300, 0, TILE_ATTR(PAL3, FALSE, FALSE, FALSE),
+// (21/11) Reserva el bloque de VRAM de la imagen ANTES del flash (si no hay lugar, la fase se saltea sin
+// flash). El sprite oculto es una copia en RAM de una definicion cualquiera con maxNumTile = tiles de la
+// imagen: reserva EXACTAMENTE eso (antes pedia 224 + pistolas + mira juntos, en un solo bloque: no entraba).
+static SpriteDefinition bxcCarDef;
+static bool bxcReserve(void) {
+    u16 need = bxc_overlay.tileset->numTile;
+    if (!sprVramFits(need) && SPR_getFreeVRAM() >= need && !sprDefragLock) {
+        SPR_defragVRAM();                     // sprVramFits no defragmenta si lo hizo hace < 30 cuadros
+        hudHealSoon();
+    }
+    if (SPR_getLargestFreeVRAMBlock() < need) return FALSE;
+    memcpy(&bxcCarDef, &foot_scale_throw, sizeof(SpriteDefinition));
+    bxcCarDef.maxNumTile = need;
+    bxcCarrier = SPR_addSpriteEx(&bxcCarDef, -300, 0, TILE_ATTR(PAL3, FALSE, FALSE, FALSE),
                                  SPR_FLAG_AUTO_VRAM_ALLOC);
     if (!bxcCarrier) return FALSE;
     SPR_setVisibility(bxcCarrier, HIDDEN);
     bxcTile = (u16)(bxcCarrier->attribut & TILE_INDEX_MASK);
     sprDefragLock = 1;
+    return TRUE;
+}
+
+// Arma todo en el pico del flash (el bloque de la imagen ya esta reservado).
+static bool bxcSetup(s16 camX) {
+    if (!bxcCarrier) return FALSE;
     VDP_clearPlane(BG_A, TRUE);
     VDP_drawImageEx(BG_A, &bxc_overlay, TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, bxcTile), 0, 0, FALSE, TRUE);
     memcpy(bxcTgt, bxcSave, sizeof(bxcSave));
@@ -1494,10 +1509,14 @@ static void bxcUpdate(Player** pls, u8 nPl, s16 camX) {
     bxcBoomsUpdate();
     switch (bxcSt) {
     case BXC_FLASH_IN: {
-        if (bxcT == 0) PAL_getColors(0, bxcSave, 64);
+        if (bxcT == 0) {
+            if (!bxcReserve()) { bxcStartDoor(); break; }    // sin VRAM: sin fase (y sin flash)
+            PAL_getColors(0, bxcSave, 64);
+        }
         if (bxcT < BXC_UP_T) bxcMix(bxcSave, bxcWhite, (u16)(bxcT + 1), BXC_UP_T);
         else if (bxcT == BXC_UP_T + 1) {
-            if (!bxcSetup(camX)) {               // sin VRAM: se saltea la fase
+            if (!bxcSetup(camX)) {               // (no deberia pasar)
+                bxcTeardown();
                 PAL_setColors(0, bxcSave, 64, CPU);
                 bxcStartDoor();
                 break;
