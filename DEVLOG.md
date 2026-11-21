@@ -6668,3 +6668,8 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 - Al terminar el cruce (llega al punto) ahora SIEMPRE ataca (antes elegia otro punto y atacaba por un temporizador, a mitad de camino o tarde): chooseAttack pesos 36/26/18/20 -> 42/40/10/8 (rafaga en el aire / mano de energia al piso / picada / aterriza). Se saca el temporizador atkT del vuelo.
 - Ametralladora de pie: la bala usaba la diagonal de la rafaga aerea (por eso se veia torcida). Nuevo cuadro 2 de baxter_fly_bullet = bala horizontal de la hoja (id 24, 7x4); baxter_fly.c lo usa cuando vz == 0. Mas balas: picada 3 -> 9 (cada 6 cuadros), rafaga caminando 4 -> 8 (cada 5), sonido cada 2; BXF_BULLETS 6 -> 12.
 - rescomp OK (bala 3 cuadros). Solo chequeo de sintaxis, NO probado en emulador. Ajustes: BXF_SPEED_X, pesos de chooseAttack, intervalos de las rafagas.
+
+## 20/11 (20) - Baxter-mosca: sonido de la mano de energia en tierra y anti-spam de golpes en el piso
+- BEAM_GND: suena sfxBebopGun(14) al disparar la mano (timer 24), igual que la mano en el aire.
+- Anti-spam: con los pies en el piso (z <= BXF_GROUND_Z 8) un golpe lo deja invulnerable BXF_INVULN_GND 40 cuadros (antes 10) y, pasado el golpe (HURT), despega rapido por GETUP (BXF_TAKEOFF_FAST 5 px/f en vez de 2) en vez de volver a caminar; durante el despegue GETUP no se lo puede golpear. Antes se lo podia encadenar pegado a el en tierra con el boton de ataque.
+- Solo chequeo de sintaxis, NO probado en emulador. Ajustes: BXF_INVULN_GND, BXF_TAKEOFF_FAST.

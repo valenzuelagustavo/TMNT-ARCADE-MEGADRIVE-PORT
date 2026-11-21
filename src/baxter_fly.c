@@ -23,6 +23,11 @@
 #define BXF_HIT_BOT      56     // ... y para abajo (los pies)
 #define BXF_HIT_LANE     26     // lane: |y tortuga - gy|
 #define BXF_INVULN       10
+// (20/11) anti-spam en tierra: si lo golpean con los pies en el piso (z <= BXF_GROUND_Z) queda invulnerable este
+// tiempo y, pasado el golpe, despega rapido (BXF_TAKEOFF_FAST px/f en vez de 2) en vez de seguir caminando.
+#define BXF_INVULN_GND   40
+#define BXF_GROUND_Z      8
+#define BXF_TAKEOFF_FAST  5
 #define BXF_SPEED_X       3     // (20/11) vuelo de lado a lado un poco mas rapido (era 2)
 #define BXF_SPEED_Z       2
 #define BXF_SPEED_G       1
@@ -383,7 +388,7 @@ static bool takeHits(BaxterFly* b, Player** pls, u8 nPl) {
         s16 dmg = isPlayerSpecialAttack(p) ? 4 : (isPlayerJumpKicking(p) ? 2 : 1);
         b->hp = (s16)(b->hp - dmg);
         if (kick) b->kickLock |= (u8)(1 << k);
-        b->invuln = BXF_INVULN;
+        b->invuln = (b->z <= BXF_GROUND_Z) ? BXF_INVULN_GND : BXF_INVULN;
         beamRelease(b);
         if (b->hp <= 0) {
             b->hp = 0;
@@ -525,6 +530,7 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
         if (b->timer < 24) {
             setAnim(b, BXF_ANIM_BEAMG, (u8)(b->timer / 8));
         } else {
+            if (b->timer == 24) sfxBebopGun(14);        // (20/11) el mismo sonido que la mano en el aire
             u16 bt = (u16)(b->timer - 24);
             u8 f = (bt < 21) ? (u8)(bt / 3) : ((bt < 21 + 30) ? 6 : (u8)(6 - ((bt - 51) >> 1)));
             if (bt >= 51 + 14) { beamRelease(b); setState(b, BXF_WALK); b->atkT = (u16)(100 + random() % 60); break; }
@@ -540,7 +546,8 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
         setAnim(b, BXF_ANIM_HURT, (u8)((b->timer >> 3) % BXF_N_HURT));
         b->x = xclamp((s16)(b->x - b->dir * 2), b->arenaL, b->arenaR);
         if (b->timer >= 18) {
-            if (b->z > 8) goFly(b, camX); else { setState(b, BXF_WALK); b->atkT = 120; }
+            if (b->z > BXF_GROUND_Z) goFly(b, camX);
+            else { setState(b, BXF_GETUP); b->phase = 2; }      // (20/11) en tierra: despega rapido (antes seguia caminando)
         }
         break;
     }
@@ -572,7 +579,7 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
         setAnim(b, BXF_ANIM_DIVE, (u8)((b->timer >> 3) & 1));
         b->tz = (s16)(BXF_FLY_Z_LO);
         if (b->tz > zCeil(b, b->gy)) b->tz = zCeil(b, b->gy);
-        b->z = stepTo(b->z, b->tz, 2);
+        b->z = stepTo(b->z, b->tz, (b->phase == 2) ? BXF_TAKEOFF_FAST : 2);
         if (b->z == b->tz) { goFly(b, camX); b->atkT = (u16)(60 + random() % 40); }
         break;
     }
