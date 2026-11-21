@@ -246,6 +246,9 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->mhTimer       = 0;
     p->mhOutX        = 0;
     p->mhOutY        = 0;
+    p->mhCenX        = 0;
+    p->mhCenY        = 0;
+    p->mhCenOn       = 0;
     p->walkAccX      = 0;
     p->walkAccY      = 0;
     p->walkTick      = 0;
@@ -3222,6 +3225,7 @@ bool playerManholeFall(Player* p, s16 outX, s16 outY) {
     p->state           = STATE_IDLE;
 
     p->mhPhase = 1;
+    p->mhCenOn = 0;                  // (20/11) playerManholeFallAt lo prende despues
     p->mhTimer = PLAYER_MH_FALL_TICKS * mhLayout(p).fall;
     p->mhOutX  = outX;
     p->mhOutY  = outY;
@@ -3231,6 +3235,12 @@ bool playerManholeFall(Player* p, s16 outX, s16 outY) {
         SPR_setAnimationLoop(p->sprite, FALSE);
         SPR_setAnimAndFrame(p->sprite, ANIM_MANHOLE, 0);
     }
+    return TRUE;
+}
+
+bool playerManholeFallAt(Player* p, s16 cenX, s16 cenY, s16 outX, s16 outY) {
+    if (!playerManholeFall(p, outX, outY)) return FALSE;
+    p->mhCenX = cenX; p->mhCenY = cenY; p->mhCenOn = 1;
     return TRUE;
 }
 
@@ -3301,6 +3311,13 @@ bool playerManholeStep(Player* p) {
             s16 done = (s16)(PLAYER_MH_FALL_TICKS * L.fall) - (s16)p->mhTimer;
             frame = done / PLAYER_MH_FALL_TICKS;
             if (frame > L.fall - 1) frame = L.fall - 1;
+            // (20/11) Se va centrando en el agujero mientras se hunde (1 px por tick; llega de sobra: el hundimiento
+            // dura 3 frames x 7 ticks y la trampa se dispara a lo sumo a 12 px en X / 10 en Y del centro).
+            if (p->mhCenOn) {
+                if (p->x < p->mhCenX) p->x++; else if (p->x > p->mhCenX) p->x--;
+                if (p->y < p->mhCenY) p->y++; else if (p->y > p->mhCenY) p->y--;
+                if (p->mhTimer == 0) { p->x = p->mhCenX; p->y = p->mhCenY; }
+            }
             if (p->mhTimer == 0) { p->mhPhase = 2; p->mhTimer = PLAYER_MH_HOLD_TICKS; }
             break;
         }

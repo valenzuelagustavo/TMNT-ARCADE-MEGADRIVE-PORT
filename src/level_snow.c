@@ -522,8 +522,9 @@ static void mhUpdate(Player** pls, u8 nPl, s16 camX) {
             if (mhSt[i] != MH_DONE) continue;
             if (a16((s16)(fx - holes[i].x)) > MH_HALF_W) continue;
             if (a16((s16)(fy - holes[i].y)) > MH_HALF_H) continue;
-            playerManholeFall(pls[k], (s16)(holes[i].x - MH_FOOT_DX),
-                              (s16)(holes[i].y + MH_OUT_DY));
+            playerManholeFallAt(pls[k], (s16)(holes[i].x - MH_FOOT_DX), holes[i].y,   // (20/11) se centra en el agujero
+                                (s16)(holes[i].x - MH_FOOT_DX),
+                                (s16)(holes[i].y + MH_OUT_DY));
             break;
         }
     }

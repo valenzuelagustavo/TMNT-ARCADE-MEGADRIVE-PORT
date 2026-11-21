@@ -1853,9 +1853,10 @@ SceneId showScene21() {
                 if (mhState[m] != MH_DONE) continue;            // todavia tapada
                 if (absS16((s16)(fx - manholes[m].holeX)) > LVL21_HOLE_HALF_W) continue;
                 if (absS16((s16)(fy - manholes[m].holeY)) > LVL21_HOLE_HALF_H) continue;
-                playerManholeFall(pls[k],
-                                  (s16)(manholes[m].holeX - FOOT_DX),
-                                  (s16)(manholes[m].holeY + LVL21_HOLE_OUT_DY));
+                playerManholeFallAt(pls[k],                                   // (20/11) se centra en el agujero
+                                    (s16)(manholes[m].holeX - FOOT_DX), manholes[m].holeY,
+                                    (s16)(manholes[m].holeX - FOOT_DX),
+                                    (s16)(manholes[m].holeY + LVL21_HOLE_OUT_DY));
                 break;
             }
         }

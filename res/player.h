@@ -725,6 +725,9 @@ typedef struct {
     u16         mhTimer;     // Ticks restantes de la fase actual
     s16         mhOutX;      // Donde reaparece al terminar (mundo, borde del frame)
     s16         mhOutY;      // ...y su lane
+    s16         mhCenX;      // (20/11) centro del agujero (X del frame y lane): se hunde yendo hacia ahi
+    s16         mhCenY;
+    u8          mhCenOn;     // 1 = hay que centrarla (playerManholeFallAt)
                              // (11/10) 4 = SALIDA del 2-1: se hunde y no vuelve
     // --- Salto guionado de la salida del 2-1 (11/10) ---
     s16         exX0, exY0;  // de donde salta (borde del frame, lane)
@@ -1189,6 +1192,10 @@ void playerCutsceneWatch(Player* p);
 // Devuelve FALSE también si la tortuga no está en condiciones (ya en el pozo,
 // KO, agarrada, en el aire…).
 bool playerManholeFall(Player* p, s16 outX, s16 outY);
+// (20/11) Igual, pero ademas la tortuga se CENTRA en el agujero mientras se hunde: la trampa se dispara con
+// los pies a unos px del centro (12 en X, 10 en Y en el 2-1) y la caida se dibujaba donde pisaba, corrida.
+// (cenX, cenY) = donde tiene que quedar (X del frame y lane); se llega a 1 px por tick, sin salto brusco.
+bool playerManholeFallAt(Player* p, s16 cenX, s16 cenY, s16 outX, s16 outY);
 
 // TRUE mientras dura cualquier fase de la secuencia. La escena la usa para
 // saltearse updatePlayer y para no dejar que la cámara la siga.

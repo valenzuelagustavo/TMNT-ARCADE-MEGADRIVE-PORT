@@ -149,7 +149,8 @@ static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
             if (a16((s16)(fy - holes[i].y)) > HOLE_HALF_H) continue;
             s16 outY = (s16)(holes[i].y + HOLE_OUT_DY);
             if (outY > LVLDOJO_WALK_Y_MAX) outY = LVLDOJO_WALK_Y_MAX;     // (10/11) huecos de abajo del piso
-            playerManholeFall(pls[k], (s16)(holes[i].x - DP_FOOT_DX), outY);
+            playerManholeFallAt(pls[k], (s16)(holes[i].x - DP_FOOT_DX), holes[i].y,    // (20/11) se centra en el agujero
+                                (s16)(holes[i].x - DP_FOOT_DX), outY);
             break;
         }
     }
