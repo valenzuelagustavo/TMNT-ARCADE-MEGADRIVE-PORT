@@ -6611,3 +6611,9 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 
 ## 20/11 (8) - Version 0.5.9
 - GAME_VERSION 0.5.8 -> 0.5.9 (scenes.c).
+
+## 20/11 (9) - Feedback de un video: el especial cuesta 1 barra y solo si conecta; Raph mata de una; la alcantarilla no resta vida en Mega Mode
+- Especial (player.c/.h): PLAYER_SPECIAL_COST 2 -> 1. startSpecial ya no cobra al arrancar: lo hace playerAttackLanded (todos los golpes que conectan pasan por ahi: soldiers, jefes, proyectiles) en el PRIMER impacto, una sola vez por especial (Player.specialPaid). Si no toca a nadie, no cuesta. Sigue sin dejarlo en 0 y sin cobrar en Arcade Mode.
+- Raph (enemy.c, enemyPlayerDamage): el giro con patada (boton A) deja de pegar como patada voladora (3 golpes + derribo, pedido del 15/11): ahora, como el resto de los especiales, mata de una a los soldiers (isPlayerKillAttack).
+- Alcantarilla abierta (playerManholeFall): en Mega Mode NO resta barras (la caida y la animacion siguen igual); en Arcade Mode cuesta PLAYER_MANHOLE_DMG como antes.
+- Solo chequeo de sintaxis (player.c, enemy.c), NO probado en emulador. Mirar: el especial en el aire sin enemigos no baja la barra; al pegar baja 1 y una sola vez aunque conecte a varios; con 1 barra no cuesta; jefes tambien cobran; caer por una alcantarilla en Mega Mode no baja la barra pero si en Arcade.

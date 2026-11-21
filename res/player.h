@@ -551,7 +551,9 @@ typedef enum {
 #define PLAYER_MAX_HEALTH   10  // Barras de vida al maximo (frame 0 del sprite)
 // (13/11) El ESPECIAL (B+C, A, y el giro de Raph) cuesta vida en Mega Mode (feedback de un jugador).
 // Nunca lo deja en 0: con poca vida baja solo hasta 1 barra. En Arcade Mode no cuesta (como el arcade).
-#define PLAYER_SPECIAL_COST  2
+// (20/11) Feedback de un video: 2 barras era demasiado y se cobraba aunque no pegara a nadie. Ahora 1 barra, y
+// SOLO si el especial conecta (se cobra una vez, en el primer impacto: ver playerAttackLanded).
+#define PLAYER_SPECIAL_COST  1
 // (13/11) Tras hacer la LLAVE (final del combo) no se puede repetir por este tiempo: el golpe final
 // del combo sale normal. 270 frames = 4,5 s a 60 Hz (el feedback pide 4-5 s).
 #define PLAYER_THROW_CD_F   270
@@ -648,6 +650,7 @@ typedef struct {
     u8          attackIsSpecial;
     u8          specialTick;    // ticks desde que arranco el especial
     u8          specialSpin;    // (20/10) 1 = el giro con patada de Raph (boton A)
+    u8          specialPaid;    // (20/11) 1 = este especial ya cobro su barra (se cobra al primer impacto)
     u8          bcWindow;       // frames que quedan para completar B+C
     u8          charIndex;      // 0=Leo 1=Mike 2=Don 3=Raph (indexa playerAtkReach)
 

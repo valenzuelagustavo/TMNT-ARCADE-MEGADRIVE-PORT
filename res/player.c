@@ -177,6 +177,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->attackIsSpecial = 0;
     p->specialTick   = 0;
     p->specialSpin   = 0;
+    p->specialPaid   = 0;
     p->bcWindow      = 0;
     p->jumpVq        = 0;
     p->jumpZq        = 0;
@@ -473,10 +474,8 @@ s16 playerDrawZ(const Player* p) {
 
 static void startSpecial(Player* p) {
     // (13/11) Cuesta vida en Mega Mode (PLAYER_SPECIAL_COST), pero nunca lo mata: deja 1 barra como minimo.
-    if (dificultad != DIFICULTAD_ARCADE && p->health > 1) {
-        s16 cost = (p->health > PLAYER_SPECIAL_COST + 1) ? PLAYER_SPECIAL_COST : (s16)(p->health - 1);
-        p->health = (s16)(p->health - cost);
-    }
+    // (20/11) Ya no se cobra al arrancar: se cobra al primer impacto (playerAttackLanded).
+    p->specialPaid     = 0;
     p->state           = STATE_ATTACKING;
     p->comboStep       = 0;
     p->comboBuffered   = 0;
@@ -693,6 +692,15 @@ static void arcComboStep(Player* p, u16 joy) {
 }
 
 void playerAttackLanded(Player* p, void* target) {
+    // (20/11) El especial cuesta vida (Mega Mode) solo cuando CONECTA: se cobra en el primer impacto, una vez.
+    // Todos los golpes (soldiers, jefes, proyectiles) pasan por aca. Nunca lo deja en 0.
+    if (p->state == STATE_ATTACKING && p->attackIsSpecial && !p->specialPaid) {
+        p->specialPaid = 1;
+        if (dificultad != DIFICULTAD_ARCADE && p->health > 1) {
+            s16 cost = (p->health > PLAYER_SPECIAL_COST + 1) ? PLAYER_SPECIAL_COST : (s16)(p->health - 1);
+            p->health = (s16)(p->health - cost);
+        }
+    }
     if (p->state != STATE_ATTACKING || !p->arcAtk) return;
     p->arcHit = 1;
     if (target) p->arcTarget = target;
@@ -3188,7 +3196,9 @@ bool playerManholeFall(Player* p, s16 outX, s16 outY) {
     // El pozo cuesta PLAYER_MANHOLE_DMG barras. Si lo deja en 0 no hay caida:
     // manda el knockout normal (perder una vida y revivir es mas fuerte que
     // quedar atrapado en una animacion de 2 segundos).
-    u8 mhDmg = playerDiffBars(p, PLAYER_MANHOLE_DMG);   // (10/10) NORMAL: menos dano
+    // (20/11) Feedback de un video: en Mega Mode (NORMAL) caer en la alcantarilla abierta NO resta vida (la caida y
+    // la animacion siguen igual). En Arcade Mode cuesta PLAYER_MANHOLE_DMG como siempre.
+    u8 mhDmg = (dificultad == DIFICULTAD_ARCADE) ? playerDiffBars(p, PLAYER_MANHOLE_DMG) : 0;
     if (p->health > (s16)mhDmg) p->health -= (s16)mhDmg;
     else                        p->health = 0;
     if (p->health == 0) {
