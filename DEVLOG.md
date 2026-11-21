@@ -6661,3 +6661,10 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 - techno_hazards.c: BALL_MAX 3 -> 2 (dos a la vez como mucho); separacion entre una y la siguiente BALL_EVERY 70+0..47 -> 48+0..15 cuadros (la segunda sale como minimo 48 cuadros despues: pega primero una y despues la otra); si ya hay dos, la siguiente sale apenas se libera una (reintenta cada cuadro). BALL_FIRST 50 -> 30.
 - Orden: 5 lineas de profundidad (ly 10/32/54/76/98, +-3 px) de ARRIBA a ABAJO (BALL_LINES) y despues 3 (BALL_RAND) en orden al azar; despues vuelve a empezar (ballSeq, se reinicia en thInit).
 - Solo chequeo de sintaxis, NO probado en emulador. Ajustes: BALL_EVERY, BALL_LINES/ballLines, BALL_RAND.
+
+## 20/11 (19) - Baxter-mosca: sin cuadro sin arma, vuelo mas rapido, siempre ataca al terminar el cruce, balas de pie horizontales y mas
+- Arma que desaparece: era el cuadro 14 de la hoja (FLY, alas arriba) que no trae el arma en las manos. tools/gen_baxter_fly.py: FLY = ids 11,12,13 (BXF_N_FLY 3) y el juego alterna 0,1,2,1 (flyFrame, baxter_fly.c).
+- BXF_SPEED_X 2 -> 3 (vuelo de lado a lado un poco mas rapido).
+- Al terminar el cruce (llega al punto) ahora SIEMPRE ataca (antes elegia otro punto y atacaba por un temporizador, a mitad de camino o tarde): chooseAttack pesos 36/26/18/20 -> 42/40/10/8 (rafaga en el aire / mano de energia al piso / picada / aterriza). Se saca el temporizador atkT del vuelo.
+- Ametralladora de pie: la bala usaba la diagonal de la rafaga aerea (por eso se veia torcida). Nuevo cuadro 2 de baxter_fly_bullet = bala horizontal de la hoja (id 24, 7x4); baxter_fly.c lo usa cuando vz == 0. Mas balas: picada 3 -> 9 (cada 6 cuadros), rafaga caminando 4 -> 8 (cada 5), sonido cada 2; BXF_BULLETS 6 -> 12.
+- rescomp OK (bala 3 cuadros). Solo chequeo de sintaxis, NO probado en emulador. Ajustes: BXF_SPEED_X, pesos de chooseAttack, intervalos de las rafagas.

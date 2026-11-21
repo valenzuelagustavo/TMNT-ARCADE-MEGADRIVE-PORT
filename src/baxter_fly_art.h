@@ -6,7 +6,7 @@
 #define BXF_HX 64   // el pelo, en la celda (cuerpo mirando a la derecha)
 #define BXF_HY 44
 #define BXF_ANIM_FLY 0
-#define BXF_N_FLY 4
+#define BXF_N_FLY 3
 #define BXF_ANIM_FIRE 1
 #define BXF_N_FIRE 6
 #define BXF_ANIM_WALK 2

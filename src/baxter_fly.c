@@ -23,7 +23,7 @@
 #define BXF_HIT_BOT      56     // ... y para abajo (los pies)
 #define BXF_HIT_LANE     26     // lane: |y tortuga - gy|
 #define BXF_INVULN       10
-#define BXF_SPEED_X       2
+#define BXF_SPEED_X       3     // (20/11) vuelo de lado a lado un poco mas rapido (era 2)
 #define BXF_SPEED_Z       2
 #define BXF_SPEED_G       1
 #define BXF_FLY_Z_LO     64
@@ -36,6 +36,10 @@
 #define BXF_BULLET_DMG    1
 #define BXF_BEAM_DMG      2
 #define BXF_WALK_SPEED_Q 300    // 1,17 px/f (Q8)
+
+// (20/11) el cuadro 14 de la hoja (alas arriba) no trae el arma: el vuelo alterna 0,1,2,1 (alas atras/arriba/atras/arriba)
+static const u8 bxfFlyPat[4] = { 0, 1, 2, 1 };
+#define FLYF(b) bxfFlyPat[((b)->timer >> 2) & 3]
 
 static s16 xabs(s16 v) { return (v < 0) ? (s16)-v : v; }
 static s16 xclamp(s16 v, s16 a, s16 c) { return (v < a) ? a : ((v > c) ? c : v); }
@@ -137,6 +141,7 @@ static void bulletSpawn(BaxterFly* b, s16 x, s16 z, s8 vx, s8 vz) {
         }
         SPR_setFrame(t->spr, 0);
         SPR_setHFlip(t->spr, vx < 0);
+        if (vz == 0) SPR_setFrame(t->spr, 2);       // (20/11) la de la ametralladora de pie: horizontal
         t->active = 1; t->hit = 0;
         t->x = x; t->y = b->gy; t->z = z; t->vx = vx; t->vz = vz;
         return;
@@ -182,7 +187,7 @@ static void bulletsFreeAll(BaxterFly* b) {
 }
 
 // Dispara desde la boca de la pistola: air = pose de vuelo (hacia abajo) o de pie (rasante)
-static void fireBullet(BaxterFly* b, bool air) {
+static void fireBullet(BaxterFly* b, bool air, bool snd) {
     s16 mx = (air) ? BXF_MUZZLE_DX : BXF_MUZZLE_GDX;
     s16 my = (air) ? BXF_MUZZLE_DY : BXF_MUZZLE_GDY;
     s16 wx = (s16)(b->x + b->dir * mx);
@@ -190,7 +195,7 @@ static void fireBullet(BaxterFly* b, bool air) {
     s16 bz = (s16)(b->gy - wy);                  // ... como altura sobre la lane
     if (bz < 4) bz = 4;
     bulletSpawn(b, wx, bz, (s8)(b->dir * 4), (s8)(air ? -3 : 0));
-    sfxMachinegun(14);
+    if (snd) sfxMachinegun(14);
     if (air) b->flashT = 4;
 }
 
@@ -255,16 +260,17 @@ static void beamAirAim(BaxterFly* b, Player* t) {
 static void chooseAttack(BaxterFly* b, Player* t, s16 camX) {
     u8 r = (u8)(random() % 100);
     faceTarget(b, t);
-    if (r < 36) {                       // rafaga: a BXF_AIM_DX de la tortuga
+    // (20/11) pesos 36/26/18/20 -> 42/40/10/8: cada cruce de lado a lado termina disparando o con la mano al piso
+    if (r < 42) {                       // rafaga: a BXF_AIM_DX de la tortuga
         b->tx  = xclamp((s16)(getPlayerHurtCX(t) - b->dir * BXF_AIM_DX), b->arenaL, b->arenaR);
         b->tgy = xclamp(getPlayerY(t), b->laneMin, b->laneMax);
         b->tz  = (s16)(zCeil(b, b->tgy) < 84 ? zCeil(b, b->tgy) : 84);
         if (b->tz < 30) b->tz = 30;
         setState(b, BXF_APPROACH); b->phase = 0;           // phase 0 -> rafaga
-    } else if (r < 62) {                // mano en el aire
+    } else if (r < 82) {                // mano en el aire
         beamAirAim(b, t);
         setState(b, BXF_APPROACH); b->phase = 1;           // phase 1 -> mano aerea
-    } else if (r < 80) {                // picada
+    } else if (r < 92) {                // picada
         b->tx  = xclamp((s16)(getPlayerHurtCX(t) - b->dir * 70), b->arenaL, b->arenaR);
         b->tgy = xclamp(getPlayerY(t), b->laneMin, b->laneMax);
         b->tz  = 4;
@@ -410,23 +416,17 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
 
     switch (b->state) {
     case BXF_ENTER: {
-        setAnim(b, BXF_ANIM_FLY, (u8)((b->timer >> 2) % BXF_N_FLY));
+        setAnim(b, BXF_ANIM_FLY, FLYF(b));
         if (moveToward(b, 3, 1, 1)) goFly(b, camX);
         break;
     }
     case BXF_FLY: {
-        setAnim(b, BXF_ANIM_FLY, (u8)((b->timer >> 2) % BXF_N_FLY));
+        setAnim(b, BXF_ANIM_FLY, FLYF(b));
         if (b->tx != b->x) b->dir = (b->tx > b->x) ? 1 : -1;
         bool arrived = moveToward(b, BXF_SPEED_X, 1, BXF_SPEED_G);
-        if (b->atkT) b->atkT--;
-        // el vuelo de lado a lado no se queda quieto: al llegar se elige otro punto
-        if (arrived) {
-            b->tx  = (s16)(b->arenaL + (s16)(random() % (b->arenaR - b->arenaL)));
-            b->tz  = (s16)(BXF_FLY_Z_LO + (s16)(random() % (BXF_FLY_Z_HI - BXF_FLY_Z_LO)));
-            if (b->tz > zCeil(b, b->tgy)) b->tz = zCeil(b, b->tgy);
-            if (b->tz < 20) b->tz = 20;
-        }
-        if (b->atkT == 0) chooseAttack(b, t, camX);
+        // (20/11) al terminar el cruce de lado a lado SIEMPRE ataca (rafaga, mano al piso, picada o aterriza);
+        // antes elegia otro punto y el ataque salia por un temporizador, a mitad de camino o nunca.
+        if (arrived) chooseAttack(b, t, camX);
         break;
     }
     case BXF_APPROACH: {
@@ -441,7 +441,7 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
             b->tgy = xclamp(getPlayerY(t), b->laneMin, b->laneMax);
         }
         if (b->phase == 1) setAnim(b, BXF_ANIM_BEAMA, (u8)((b->timer >> 3) & 1));
-        else               setAnim(b, BXF_ANIM_FLY, (u8)((b->timer >> 2) % BXF_N_FLY));   // en el aire: alas, no la caminata
+        else               setAnim(b, BXF_ANIM_FLY, FLYF(b));   // en el aire: alas, no la caminata
         bool arrived = moveToward(b, 3, 3, 2);
         if (arrived || b->timer > 150) {
             u8 ph = b->phase;
@@ -456,7 +456,7 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
         faceTarget(b, t);
         if (b->flashT) b->flashT--;
         setAnim(b, BXF_ANIM_FIRE, (u8)(2 * ((b->timer >> 2) % 3) + (b->flashT ? 0 : 1)));
-        if ((b->timer % 7) == 3 && b->step) { fireBullet(b, TRUE); b->step--; }
+        if ((b->timer % 7) == 3 && b->step) { fireBullet(b, TRUE, TRUE); b->step--; }
         if (b->step == 0 && b->timer > 90) { goFly(b, camX); b->atkT = (u16)(80 + random() % 60); }
         break;
     }
@@ -465,8 +465,10 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
         setAnim(b, BXF_ANIM_SHOOTG, (u8)((b->timer >> 3) & 1));
         b->tgy = xclamp(getPlayerY(t), b->laneMin, b->laneMax);
         b->gy  = stepTo(b->gy, b->tgy, 1);
-        if (b->timer == 20 || b->timer == 40 || b->timer == 60) fireBullet(b, FALSE);
-        if (b->timer > 80) goFly(b, camX);
+        // (20/11) rafaga continua: 9 balas horizontales, una cada 6 cuadros (antes 3, una cada 20); sonido cada 2
+        if (b->timer >= 18 && b->timer <= 66 && ((b->timer - 18) % 6) == 0)
+            fireBullet(b, FALSE, (bool)((((b->timer - 18) / 6) & 1) == 0));
+        if (b->timer > 86) goFly(b, camX);
         break;
     }
     case BXF_BEAM_AIR: {             // carga, mano diagonal, se retira
@@ -506,14 +508,14 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
         b->gy = xclamp(b->gy, b->laneMin, b->laneMax);
         if (b->step) {                              // rafaga rasante en curso
             setAnim(b, BXF_ANIM_SHOOTG, (u8)((b->timer >> 2) & 1));
-            if ((b->timer % 8) == 0) { fireBullet(b, FALSE); b->step--; }
+            if ((b->timer % 5) == 0) { fireBullet(b, FALSE, (bool)(((b->timer / 5) & 1) == 0)); b->step--; }
         } else {
             setAnim(b, BXF_ANIM_WALK, (u8)((b->timer >> 3) % BXF_N_WALK));
         }
         if (b->atkT) b->atkT--;
         if (!b->step && b->timer > 40 && xabs(dyl) < 12 && xabs(dx) < 150 && (b->timer % 50) == 0) {
             if ((random() & 3) < 2) { setState(b, BXF_BEAM_GND); break; }
-            b->step = 4;
+            b->step = 8;           // (20/11) rafaga de 8 (antes 4, una cada 8 cuadros: ahora cada 5)
         }
         if (b->atkT == 0) { b->tz = 70; b->tx = b->x; b->tgy = b->gy; setState(b, BXF_GETUP); b->phase = 1; }   // despega
         break;

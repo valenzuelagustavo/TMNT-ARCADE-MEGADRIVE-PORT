@@ -14,7 +14,7 @@ Salidas (en res/sprites/, paleta = la de la hoja):
   baxter_fly_beam_h_gen.png  la mano amarilla HORIZONTAL (parte derecha de los cuadros de la fila de
                            pie, sin el cuerpo), celdas BH_W x BH_H.
   baxter_fly_beam_d_gen.png  la mano DIAGONAL (la pistola con el rayo que baja), celdas BD_W x BD_H.
-  baxter_fly_bullet_gen.png  bala (cuadro 0) y chispa (cuadro 1), celdas de 16x16.
+  baxter_fly_bullet_gen.png  bala diagonal (cuadro 0), chispa (cuadro 1) y bala horizontal (cuadro 2), celdas de 16x16.
   src/baxter_fly_art.h     constantes (anclas, desplazamientos del rayo respecto del pelo).
 """
 import json, sys
@@ -71,7 +71,9 @@ def hair(i):
 # (nombre, [ids], modo)  modo (uno por cuadro o uno solo): 'h' = ancla por el pelo, 'x' = X por el pelo y
 # pegado abajo, 'b' = caja centrada y pegada abajo
 ANIMS = [
-    ('FLY',    [11, 12, 13, 14],    'h'),   # vuelo: alas atras / arriba (sin fogonazo)
+    # (20/11) vuelo: alas atras / arriba. El cuadro 14 (alas arriba) NO TIENE EL ARMA en las manos: se saco
+    # (el juego alterna 11,12,13,12: baxter_fly.c flyFrame)
+    ('FLY',    [11, 12, 13],        'h'),
     # rafaga en el aire: fogonazo (4,5,6) y el mismo cuadro sin fogonazo (7,8,9), alternados
     ('FIRE',   [4, 7, 5, 8, 6, 9],  'h'),
     ('WALK',   [26, 27, 30],        'h'),
@@ -157,8 +159,9 @@ MZ_AIR = muzzle(4)        # pose de vuelo (FIRE), apunta hacia abajo
 MZ_GND = muzzle(29)       # de pie (SHOOTG)
 
 # --- bala ---------------------------------------------------------------------------------------
-bl = np.zeros((16, 32), np.uint8)
-for k, i in enumerate([10, 19]):
+# (20/11) cuadro 2: la bala HORIZONTAL (id 24, 7x4) de la ametralladora de pie
+bl = np.zeros((16, 48), np.uint8)
+for k, i in enumerate([10, 19, 24]):
     f = crop(i); h, w = f.shape
     oy = (16 - h) // 2; ox = k * 16 + (16 - w) // 2
     bl[oy:oy + h, ox:ox + w] = f

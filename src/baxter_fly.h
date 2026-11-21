@@ -25,7 +25,7 @@
 // ===========================================================================
 
 #define BXF_HP            60
-#define BXF_BULLETS        6
+#define BXF_BULLETS       12     // (20/11) 6 -> 12: las rafagas de pie son mas largas
 
 typedef enum {
     BXF_INACTIVE, BXF_ENTER, BXF_FLY, BXF_APPROACH, BXF_BURST, BXF_DIVE, BXF_BEAM_AIR, BXF_LAND,
