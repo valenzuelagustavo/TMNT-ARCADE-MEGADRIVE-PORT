@@ -1196,6 +1196,9 @@ bool playerManholeFall(Player* p, s16 outX, s16 outY);
 // los pies a unos px del centro (12 en X, 10 en Y en el 2-1) y la caida se dibujaba donde pisaba, corrida.
 // (cenX, cenY) = donde tiene que quedar (X del frame y lane); se llega a 1 px por tick, sin salto brusco.
 bool playerManholeFallAt(Player* p, s16 cenX, s16 cenY, s16 outX, s16 outY);
+// (20/11) px que se la BAJA respecto del centro del agujero: asi las manos de la salida (anim 21) quedan a la altura
+// del borde de abajo del hueco. Se ajusta a ojo.
+#define PLAYER_MH_CEN_DY   5
 
 // TRUE mientras dura cualquier fase de la secuencia. La escena la usa para
 // saltearse updatePlayer y para no dejar que la cámara la siga.

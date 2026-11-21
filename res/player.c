@@ -3240,7 +3240,7 @@ bool playerManholeFall(Player* p, s16 outX, s16 outY) {
 
 bool playerManholeFallAt(Player* p, s16 cenX, s16 cenY, s16 outX, s16 outY) {
     if (!playerManholeFall(p, outX, outY)) return FALSE;
-    p->mhCenX = cenX; p->mhCenY = cenY; p->mhCenOn = 1;
+    p->mhCenX = cenX; p->mhCenY = (s16)(cenY + PLAYER_MH_CEN_DY); p->mhCenOn = 1;
     return TRUE;
 }
 
