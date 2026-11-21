@@ -12,8 +12,8 @@
 //   - la cabeza (con el canon) sube y baja sin parar en su lane (la fabrica);
 //   - (23/10, Technodrome, como el arcade) la columna entera se DESPLAZA EN
 //     PROFUNDIDAD, de arriba hacia abajo de la franja y vuelta, con la cabeza
-//     a una altura fija. 3 columnas, cada una a su velocidad: dos apuntan y
-//     disparan a la IZQUIERDA y una a la DERECHA.
+//     a una altura fija. 3 columnas, cada una a su velocidad: las tres apuntan y
+//     disparan a la IZQUIERDA (20/11; antes la tercera a la DERECHA).
 // Disparan rafagas de laser hacia donde miran (no se dan vuelta). Disparando son plateadas lisas; cada golpe de una tortuga le
 // saca rayitos y la hace parpadear naranja; al 4to golpe queda quieta donde
 // estaba, naranja y sin disparar.

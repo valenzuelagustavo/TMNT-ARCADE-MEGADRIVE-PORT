@@ -6653,3 +6653,6 @@ Revisado el port del arcade (turtle_raise_floor / enemy hop). stage_level.c ledg
 ## 20/11 (16) - Skate: el misil de los violetas cae horizontal con la punta a la izquierda
 - Pedido: la punta apunta a la IZQUIERDA, no hacia abajo. sk_missile ya no se gira: es traag_missil_new remapeado a PAL2 (2 frames de 80x16, mira a la derecha) y se espeja en el juego (SPR_setHFlip). MIS_W 80 / MIS_H 16; el borde de abajo apoya en el piso + z. rescomp OK (2 sprites VDP, 10-14 tiles).
 - Solo chequeo de sintaxis + rescomp, NO probado en emulador.
+
+## 20/11 (17) - Technodrome: la 3ra columna con laser tambien mira y dispara a la izquierda
+- techno_hazards.c thTechnoPillars: la columna de x 668 pasa de dir +1 a -1 (las 3 a la IZQUIERDA; el arte ya mira a la izquierda, no se espeja ni el laser). Solo chequeo de sintaxis, NO probado en emulador.
