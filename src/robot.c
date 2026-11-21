@@ -291,9 +291,16 @@ bool robotCanBeHit(const Robot* r) {
 s16 robotGetCenterX(const Robot* r) { return r->x; }
 s16 robotGetCenterY(const Robot* r) { return r->y; }
 
+s16 robotDamageFor(const Player* p) {
+    if (isPlayerSpecialAttack(p)) return ROBOT_SPECIAL_DMG;
+    if (isPlayerJumpKicking(p) || isPlayerSpinAttack(p)) return ROBOT_KICK_DMG;
+    return 1;
+}
+
 void robotDamage(Robot* r, s16 dmg, s16 attackerX) {
     if (!robotCanBeHit(r)) return;
-    r->hp -= (dmg > 1) ? ROBOT_SPECIAL_DMG : ROBOT_NORMAL_DMG;   // (08/11) 12 de salud como la ROM
+    // (08/11) 12 de salud como la ROM; (20/11) la patada voladora saca 6 (dos patadas lo matan, como en el arcade)
+    r->hp -= (dmg >= ROBOT_SPECIAL_DMG) ? ROBOT_SPECIAL_DMG : (dmg >= ROBOT_KICK_DMG) ? ROBOT_KICK_DMG : ROBOT_NORMAL_DMG;
     // (18/11) El mismo sonido que al golpear a Baxter (baxter_hit_sfx), en cualquier golpe.
     // (antes: "mouser (rodney or manhole) hit" del arcade)
     XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);

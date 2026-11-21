@@ -4452,7 +4452,7 @@ SceneId showScene11() {
             Player* ratt = NULL;
             for (u8 k = 0; k < nPl; k++) {
                 if (!playerAttackHits(pls[k], rx, ry)) continue;
-                rdmg = isPlayerSpecialAttack(pls[k]) ? ROBOT_SPECIAL_DMG : 1;
+                rdmg = robotDamageFor(pls[k]);
                 ratt = pls[k];
                 break;
             }

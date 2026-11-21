@@ -346,7 +346,7 @@ static void rod71Update(Player** pls, u8 nPl, s16 camX) {
         s16 rx = robotGetCenterX(&rod71[i]), ry = robotGetCenterY(&rod71[i]);
         for (u8 k = 0; k < nPl; k++) {
             if (!playerAttackHits(pls[k], rx, ry)) continue;
-            robotDamage(&rod71[i], isPlayerSpecialAttack(pls[k]) ? ROBOT_SPECIAL_DMG : 1,
+            robotDamage(&rod71[i], robotDamageFor(pls[k]),
                         (s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2));
             if (rod71[i].state == ROBOT_DEAD) addPlayerScore(pls[k], 5);
             break;

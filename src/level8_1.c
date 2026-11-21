@@ -358,7 +358,7 @@ static void rob8Update(Player** pls, u8 nPl, s16 camX, u16 fps) {
         s16 rx = robotGetCenterX(&rob8[i]), ry = robotGetCenterY(&rob8[i]);
         for (u8 k = 0; k < nPl; k++) {
             if (!playerAttackHits(pls[k], rx, ry)) continue;
-            robotDamage(&rob8[i], isPlayerSpecialAttack(pls[k]) ? ROBOT_SPECIAL_DMG : 1,
+            robotDamage(&rob8[i], robotDamageFor(pls[k]),
                         (s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2));
             if (rob8[i].state == ROBOT_DEAD) addPlayerScore(pls[k], 5);
             break;

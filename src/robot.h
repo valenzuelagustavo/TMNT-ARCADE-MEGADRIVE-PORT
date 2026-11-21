@@ -94,6 +94,9 @@
 #define ROBOT_HP              12   // (08/11) ROM: salud 0x0C
 #define ROBOT_SPECIAL_DMG      7   // (08/11) golpe normal 2, especial ~7 (ROM)
 #define ROBOT_NORMAL_DMG       2
+// (20/11) Feedback de un video: en el arcade estos robots mueren con DOS patadas voladoras (12 de salud: 6 cada una).
+// Antes la patada voladora pegaba como un golpe comun (2): 6 patadas.
+#define ROBOT_KICK_DMG         6
 #define ROBOT_BOLTS            3   // (08/11) rayos por disparo (ROM)
 #define ROBOT_BOLT_GAP         4   // frames entre rayos
 
@@ -269,5 +272,8 @@ bool robotCanBeHit(const Robot* r);
 s16  robotGetCenterX(const Robot* r);
 s16  robotGetCenterY(const Robot* r);
 void robotDamage(Robot* r, s16 dmg, s16 attackerX);
+// (20/11) Dano que le hace el ataque ACTIVO de 'p': especial ROBOT_SPECIAL_DMG, patada voladora ROBOT_KICK_DMG, resto 1
+// (se pasa tal cual a robotDamage, que lo traduce a ROBOT_NORMAL_DMG).
+s16 robotDamageFor(const Player* p);
 
 #endif

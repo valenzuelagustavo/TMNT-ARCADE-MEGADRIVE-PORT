@@ -2043,6 +2043,9 @@ bool playerAttackHitsBand(const Player* p, s16 targetCX, s16 targetFeetY,
     // "arriba" de la tortuga y nunca adelante, donde frenan los enemigos.)
     s16 pcx = p->x + PLAYER_SPRITE_W / 2;
     s16 dx  = (p->dir >= 0) ? (targetCX - pcx) : (pcx - targetCX);
+    // (20/11) Feedback de un video: el ESPECIAL cubre 360 grados, como el arcade (la tortuga gira y le pega a todos
+    // los que la rodean): el que esta atras se mide como si estuviera adelante, con el mismo alcance del frame.
+    if (dx < 0 && p->state == STATE_ATTACKING && p->attackIsSpecial) dx = (s16)-dx;
     // Solape horizontal entre la caja del ataque [-ATK_BACK, +reach] y la
     // hurtbox del objetivo [dx-halfW, dx+halfW]: el golpe conecta si toca el
     // CUERPO, no sólo si el centro entra en alcance (objetivo puntual con
@@ -2384,7 +2387,9 @@ bool playerCanBeHit(const Player* p) {
     if (p->mhPhase != 0) return FALSE;
     if (p->isSlash && p->slashGuard) return FALSE;   // (26/10) Slash cubriendose
     // (03/11) El giro con patada de Raph (boton A) lo hace intocable; el sai (B+C) no.
-    if (p->specialSpin && p->state == STATE_ATTACKING && p->attackIsSpecial) return FALSE;
+    // (20/11) Feedback de un video: el especial deja expuesto (y encima cuesta vida): ahora TODOS los especiales
+    // (B+C, A, giro de Raph) son intocables mientras dura el ataque.
+    if (p->state == STATE_ATTACKING && p->attackIsSpecial) return FALSE;
     // Saltando no se recibe daño (esquive aéreo estilo arcade). KO = ya está
     // en el piso. AGARRADO SÍ se puede: los otros foot soldiers le pegan a la
     // tortuga inmovilizada (damagePlayer lo resuelve mostrando el frame 3 del
@@ -2406,7 +2411,7 @@ bool playerCanBeHitAir(const Player* p) {
     if (p->invincible > 0) return FALSE;
     if (p->mhPhase != 0) return FALSE;
     if (p->isSlash && p->slashGuard) return FALSE;
-    if (p->specialSpin && p->state == STATE_ATTACKING && p->attackIsSpecial) return FALSE;   // (03/11)
+    if (p->state == STATE_ATTACKING && p->attackIsSpecial) return FALSE;   // (03/11, 20/11: todos los especiales)
     if (p->state == STATE_HURT || p->state == STATE_KO ||
         p->state == STATE_KNOCKED_DOWN || p->state == STATE_DEMUTANT || p->state == STATE_FROZEN)
         return FALSE;
