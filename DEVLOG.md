@@ -6709,3 +6709,6 @@ Aclaracion de Gustavo: el pedido de la comunidad era la cutscene del choque (SCE
 
 ## 22/11 (32) - Cutscene del choque: cada tortuga sale de la Van y queda en SU lugar del arcade (solo chequeo de sintaxis / NO probado en emulador)
 Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de 320 lleva 32 px de margen; medido por correlacion contra cuscene_accident.png) se fijaron los lugares por PERSONAJE (centros de celda en 320x224): Leo (114,130) abajo-izq, Mike (227,160) abajo-der, Don (135,49) arriba-izq, Raph (246,66) arriba-der. Reemplaza a la caida hacia abajo del (31): ahora salen de la Van (196,72) con roof_tiny (14 cuadros) y pasan a roof_far (el tamano mas parecido al de la captura, un 20% mas grande) frenando al llegar (36 cuadros), escalonadas 12 cuadros por puesto, y quedan ahi hasta el final. SPR_initEx(440).
+
+## 22/11 (33) - Footsoldiers del abanico: disparo de Bebop
+- enemy.c: el ataque de FOOT_SOLDIER_FAN ahora suena con sfxBebopGun(12) (una vez por ataque, en la 1ra onda, FAN_WAVE_T1) en vez del shuriken_throw_sfx por onda. Solo chequeo de sintaxis, NO probado en emulador.

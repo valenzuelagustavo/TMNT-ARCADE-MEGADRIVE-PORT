@@ -843,7 +843,8 @@ static void enemyFanWaveSpawn(s16 cx, s16 lane, s8 dir) {
     shurikens[i].cameraOffsetX = 0;
     shurikens[i].active = 1;
     shurikens[i].kind = SHOT_FAN;
-    XGM2_playPCMEx(shuriken_throw_sfx, sizeof(shuriken_throw_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
+    // (22/11) El sonido ya no es el del shuriken: es el disparo de Bebop (sfxBebopGun), UNA vez por ataque (en la 1ra
+    // onda, ver el llamador): la muestra dura 0,57 s y las ondas salen cada 16 cuadros (0,27 s).
     shurikens[i].spark = 0;
     shurikens[i].acc = 0;
     shurikens[i].zq = (s16)(FAN_WAVE_Z << 8);
@@ -4220,6 +4221,9 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                         enemyBulletSpawn((s16)(getEnemyCenterX(e) + e->dir * GUN_MUZZLE_DX),
                                          e->y, e->dir);
                     // (09/11) Las 3 ondas del abanico, una cada 16 frames.
+                    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN && e->attackType == ENEMY_ATTACK_GUN &&
+                        e->timer == FAN_WAVE_T1)
+                        sfxBebopGun(12);     // (22/11) el disparo de Bebop, una vez por ataque (1ra onda)
                     if (e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN && e->attackType == ENEMY_ATTACK_GUN &&
                         (e->timer == FAN_WAVE_T1 || e->timer == FAN_WAVE_T2 || e->timer == FAN_WAVE_T3))
                         enemyFanWaveSpawn((s16)(getEnemyCenterX(e) + e->dir * FAN_WAVE_DX), e->y, e->dir);
