@@ -463,12 +463,20 @@ SceneId showCutTechnodrome(void) {
 // Dos planos de 40x28 tiles (la tortuga en BG_B con PAL0, April en BG_A con PAL1) y el globo como
 // sprite (PAL2). Los 893 tiles unicos de los 24 cuadros se cargan una vez; de un cuadro al
 // siguiente solo se reescriben los tiles del mapa que cambian (kiss_delta: ~3,6 KB en total).
-// VRAM: 893 tiles de planos + 32 del globo (plano de 64x32 y SPR_initEx(64), como el Technodrome).
+// (22/11) TORTUGAS DE ATRAS: con 2 a 4 jugadores, las demas tortugas se asoman detras de la que recibe el beso
+// (arcade). Son 3 sprites de prioridad BAJA (kiss_back2/3/4 = poses de Mike, Don y Raph; la 1ra de atras es la del
+// 2do puntaje, la 2da la del 3ro y la 3ra la del 4to) y los dos planos van con prioridad ALTA (bit 15 del mapa) y el
+// fondo salmon de la capa de Leo es el indice 0 = transparente: el backdrop (PAL0[0]) es el salmon y las tortugas
+// se ven por ahi, tapadas por Leo y April. PAL3 = Mike + Don, PAL2 = Raph + el globo (que pasa a prioridad alta).
+// Las bandanas / munequeras / rodilleras de cada una son una rampa de 3 tonos que se repinta con la tortuga que
+// eligio ese jugador (KISS_BAND, el tono medio es el promedio). Ver tools/gen_cut_kiss.py.
+// VRAM: 893 tiles de planos + 185 de sprites (68 + 48 + 37 + 32 del globo; SPR_initEx(KISS_SPR_TILES)).
 #define KISS_STEP_TICKS   10     // ticks por cuadro del arcade (24 cuadros = 4 s a 60 Hz)
 #define KISS_POST_SECS     2     // se queda con el ultimo cuadro
 #define KISS_LOAD_CHUNK   64     // tiles por cuadro de video al cargar (2 KB de DMA)
 #define KISS_BAND_LIGHT   10     // indices de la bandana en PAL0 (el claro y el oscuro de Leo)
 #define KISS_BAND_DARK    11
+#define KISS_SPR_TILES   208     // (22/11) 185 de sprites + margen
 
 // Colores de la bandana por tortuga (orden de playerChar: Leo, Mike, Don, Raph; 4 = Slash)
 static const u16 KISS_BAND[5][2] = {
@@ -479,27 +487,44 @@ static const u16 KISS_BAND[5][2] = {
     { RGB24_TO_VDPCOLOR(0xA83080), RGB24_TO_VDPCOLOR(0x702858) },   // Slash
 };
 
-// Tortuga que recibe el beso: la del jugador con mas puntos (en empate, el de menor numero de
-// jugador; los que se quedaron sin vidas solo cuentan si no queda otro).
-static u8 kissTurtle(void) {
+// Orden de los jugadores por puntaje: order[0] es el que recibe el beso (el de mas puntos; en empate, el de menor
+// numero de jugador; los que se quedaron sin vidas solo van antes si no queda otro) y order[1..] las tortugas de
+// atras, de mayor a menor puntaje. Devuelve cuantos jugadores hay (hasta 4).
+static u16  kissSc[4];
+static bool kissOut[4];
+static bool kissBefore(u8 a, u8 b) {
+    return (bool)((!kissOut[a] && kissOut[b]) || (kissOut[a] == kissOut[b] && kissSc[a] > kissSc[b]));
+}
+static u8 kissRank(u8* order) {
     u8 n = numJugadores();
-    u8 best = 0;
-    u16 bestScore = 0;
-    bool bestOut = TRUE;
+    if (n > 4) n = 4;
     for (u8 k = 0; k < n; k++) {
         u8 lives;
-        u16 score;
         s16 hp;
-        bool out;
-        playerPersistPeek(k, &lives, &score, &hp, &out);
-        if (k == 0 || (bestOut && !out) || (out == bestOut && score > bestScore)) {
-            best = k;
-            bestScore = score;
-            bestOut = out;
-        }
+        playerPersistPeek(k, &lives, &kissSc[k], &hp, &kissOut[k]);
+        order[k] = k;
     }
-    u8 ch = playerChar(best);
+    for (u8 i = 1; i < n; i++) {             // insercion (estable: en empate gana el de menor numero)
+        u8 v = order[i];
+        s8 j = (s8)(i - 1);
+        while (j >= 0 && kissBefore(v, order[j])) { order[j + 1] = order[j]; j--; }
+        order[j + 1] = v;
+    }
+    return n;
+}
+
+// Tortuga (0..4) que juega el jugador k, para el color de la bandana.
+static u8 kissChar(u8 k) {
+    u8 ch = playerChar(k);
     return (ch > 4) ? 0 : ch;
+}
+
+// Promedio de dos colores del VDP (0BBB0GGG0RRR): el tono medio de la rampa.
+static u16 kissMix(u16 a, u16 b) {
+    u16 r = (u16)((((a >> 1) & 7) + ((b >> 1) & 7)) >> 1);
+    u16 g = (u16)((((a >> 5) & 7) + ((b >> 5) & 7)) >> 1);
+    u16 bl = (u16)((((a >> 9) & 7) + ((b >> 9) & 7)) >> 1);
+    return (u16)((r << 1) | (g << 5) | (bl << 9));
 }
 
 // Voz "I owe you one" (i_owe_you_vo, 0,88 s) cuando sale el globo (que dura 6 x KISS_STEP_TICKS =
@@ -529,7 +554,7 @@ SceneId showCutKiss(void) {
     SPR_end();
     VDP_setPlaneSize(64, 32, TRUE);
     VDP_setBackgroundColor(0);
-    SPR_initEx(64);                   // el globo (32 tiles)
+    SPR_initEx(KISS_SPR_TILES);       // el globo (32 tiles) y las tortugas de atras (153)
 
     // Tiles: por la cola de DMA, de a KISS_LOAD_CHUNK por cuadro (la pantalla esta en negro)
     const u16 ti = TILE_USER_INDEX;
@@ -547,23 +572,49 @@ SceneId showCutKiss(void) {
                              KISS_COLS, CPU);
     const u16* delta = (const u16*)kiss_delta;
 
+    // (22/11) el globo con prioridad ALTA (los planos tambien la tienen: si no, quedaria detras de Leo y April)
     Sprite* bubble = SPR_addSprite(&kiss_bubble, KISS_BUB_X, KISS_BUB_Y,
-                                   TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+                                   TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
     if (bubble) { SPR_setAutoAnimation(bubble, FALSE); SPR_setVisibility(bubble, HIDDEN); }
-    SPR_update();
 
-    // Paletas: PAL0 la tortuga (con la bandana del jugador), PAL1 April, PAL2 el globo (la de la
-    // tortuga SIN repintar). El indice 0 de cada una es transparente / backdrop: negro.
-    u16 pal[48];
+    // Tortugas de atras: la del 2do puntaje es la pose de Mike (kiss_back2), la del 3ro la de Don, la del 4to la de Raph
+    u8 order[4];
+    const u8 np = kissRank(order);
+    static const SpriteDefinition* const backDef[3] = { &kiss_back2, &kiss_back3, &kiss_back4 };
+    static const s16 backX[3]    = { KISS_BACK2_X, KISS_BACK3_X, KISS_BACK4_X };
+    static const s16 backY[3]    = { KISS_BACK2_Y, KISS_BACK3_Y, KISS_BACK4_Y };
+    static const u8  backSlot[3] = { KISS_BACK2_SLOT, KISS_BACK3_SLOT, KISS_BACK4_SLOT };
+    static const u8  backPal[3]  = { KISS_BACK2_PAL, KISS_BACK3_PAL, KISS_BACK4_PAL };
+    for (u8 r = 1; r < np && r < 4; r++) {
+        Sprite* bs = SPR_addSprite(backDef[r - 1], backX[r - 1], backY[r - 1],
+                                   TILE_ATTR(backPal[r - 1] == 3 ? PAL3 : PAL2, FALSE, FALSE, FALSE));
+        if (bs) SPR_setAutoAnimation(bs, FALSE);
+    }
+    // La subida de los tiles de los sprites va por la cola de DMA: unos cuadros con la pantalla todavia en negro
+    for (u8 t = 0; t < 4; t++) { SPR_update(); SYS_doVBlankProcess(); }
+
+    // Paletas: PAL0 la tortuga de adelante (con la bandana del que recibe el beso), PAL1 April, PAL2 Raph + el globo
+    // (los indices 10 y 11, azul y violeta, NO se repintan: son del globo) y PAL3 Mike + Don. El indice 0 de PAL0 es
+    // el backdrop: el salmon del fondo (kiss_pal_t[1]); en las demas es transparente (negro).
+    u16 pal[64];
     memcpy(pal, kiss_pal_t.data, 16 * sizeof(u16));
     memcpy(pal + 16, kiss_pal_a.data, 16 * sizeof(u16));
-    memcpy(pal + 32, kiss_pal_t.data, 16 * sizeof(u16));
-    pal[0] = pal[16] = pal[32] = 0;
-    u8 ch = kissTurtle();
+    memcpy(pal + 32, kiss_pal_b2.data, 16 * sizeof(u16));
+    memcpy(pal + 48, kiss_pal_b3.data, 16 * sizeof(u16));
+    pal[0] = pal[1];
+    pal[16] = pal[32] = pal[48] = 0;
+    u8 ch = kissChar(order[0]);
     pal[KISS_BAND_LIGHT] = KISS_BAND[ch][0];
     pal[KISS_BAND_DARK] = KISS_BAND[ch][1];
+    for (u8 r = 1; r < np && r < 4; r++) {               // rampa (claro, medio, oscuro) de cada tortuga de atras
+        u16* ramp = pal + backPal[r - 1] * 16 + backSlot[r - 1];
+        u8 c = kissChar(order[r]);
+        ramp[0] = KISS_BAND[c][0];
+        ramp[2] = KISS_BAND[c][1];
+        ramp[1] = kissMix(ramp[0], ramp[2]);
+    }
     SYS_doVBlankProcess();
-    PAL_fadeIn(0, 47, pal, CUT_FADE_TICKS, FALSE);
+    PAL_fadeIn(0, 63, pal, CUT_FADE_TICKS, FALSE);
     while (PAL_isDoingFade()) SYS_doVBlankProcess();
 
     const u16 fps = IS_PAL_SYSTEM ? 50 : 60;

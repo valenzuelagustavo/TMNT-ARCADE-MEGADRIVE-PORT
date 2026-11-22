@@ -63,3 +63,12 @@ SPRITE cut_sewer_bubble "images/lvl_3_sewer/cut_rock_bubble.png" 12 4 FAST 0
 PALETTE kiss_pal_t "images/lvl_4_garage/kiss/kiss_pal_t.png"
 PALETTE kiss_pal_a "images/lvl_4_garage/kiss/kiss_pal_a.png"
 SPRITE  kiss_bubble "images/lvl_4_garage/kiss/kiss_bubble.png" 8 4 FAST 0
+// (22/11) Tortugas de atras (2 y 4 jugadores): sprites de prioridad baja detras de los planos (tools/gen_cut_kiss.py).
+// kiss_back2 (Mike, 64x96) y kiss_back3 (Don, 56x64) van en PAL3 (kiss_pal_b3), kiss_back4 (Raph, 56x64) en PAL2
+// (kiss_pal_b2, que tambien es la del globo). La bandana / munequeras / rodilleras son una rampa de 3 tonos que
+// el codigo repinta con la tortuga del jugador que corresponde.
+PALETTE kiss_pal_b2 "images/lvl_4_garage/kiss/kiss_pal_b2.png"
+PALETTE kiss_pal_b3 "images/lvl_4_garage/kiss/kiss_pal_b3.png"
+SPRITE  kiss_back2 "images/lvl_4_garage/kiss/kiss_back2.png" 8 12 FAST 0
+SPRITE  kiss_back3 "images/lvl_4_garage/kiss/kiss_back3.png" 7 8 FAST 0
+SPRITE  kiss_back4 "images/lvl_4_garage/kiss/kiss_back4.png" 7 8 FAST 0

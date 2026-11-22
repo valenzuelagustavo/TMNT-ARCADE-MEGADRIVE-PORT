@@ -6718,3 +6718,11 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - level6_1.res: las patinetas pasan a esas hojas, sin compresion y opt NONE (2 sprites VDP y 24 tiles por cuadro, igual que antes; mas ROM: ~3 KB).
 - level6_1.c: los 2 cuadros solo difieren en los tiles 0 y 1; cada 4 cuadros se suben SOLO esos 2 tiles (64 bytes) a la base de cada tipo (boardFlameUpdate): todas las tablas titilan juntas, sin sprites extra ni VRAM extra. La recarga tras SPR_defragVRAM usa el cuadro de llama actual.
 - Solo chequeo de sintaxis + rescomp, NO probado en emulador.
+
+## 22/11 (35) - Escena del beso: las tortugas de atras (2 y 4 jugadores)
+- Las 3 imagenes nuevas (player_2/3/4.png = Mike, Don, Raph) calzan al pixel en la captura del arcade de 4 jugadores; las posiciones salen de ahi (la captura esta 6 px a la derecha de los cuadros 1500_1523). Ya vienen recortadas por lo que les tapan Leo y April en el cuadro 1; en los 24 cuadros Leo/April solo tapan MAS (se midio: 0 huecos).
+- Van como 3 sprites de prioridad baja (kiss_back2/3/4) DETRAS de los planos: los planos pasan a prioridad alta (bit 15 del mapa) y el fondo salmon de la capa de Leo es el indice 0 (backdrop PAL0[0] = salmon). El globo pasa a prioridad alta.
+- Paletas: pasadas a los colores del juego (verdes, amarillo y ocre de Leo, negro, verde oliva, blanco, gris; el cinturon marron queda gris por falta de lugar). Bandana/munequeras/rodilleras = rampa de 3 tonos (claro, medio, oscuro) que se repinta en runtime con KISS_BAND de la tortuga del jugador: Mike + Don en PAL3 (kiss_pal_b3), Raph + globo en PAL2 (kiss_pal_b2; 10/11 del globo intactos). PAL_fadeIn ahora cubre 0..63.
+- Orden: por puntaje (kissRank, mismo criterio de antes: sin vidas al final, empate = menor numero). 1ro = Leo con su bandana; 2do = pose de Mike, 3ro = pose de Don, 4to = pose de Raph, cada una con la bandana de la tortuga que eligio ese jugador. 2 jugadores = 1 de atras, 3 = 2, 4 = 3.
+- tools/gen_cut_kiss.py regenera todo (bins, header, sprites, paletas, _preview.png). VRAM: 893 + 185 tiles de sprites (SPR_initEx 208).
+- Solo chequeo de sintaxis + rescomp, NO probado en emulador.
