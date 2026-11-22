@@ -6712,3 +6712,9 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 
 ## 22/11 (33) - Footsoldiers del abanico: disparo de Bebop
 - enemy.c: el ataque de FOOT_SOLDIER_FAN ahora suena con sfxBebopGun(12) (una vez por ataque, en la 1ra onda, FAN_WAVE_T1) en vez del shuriken_throw_sfx por onda. Solo chequeo de sintaxis, NO probado en emulador.
+
+## 22/11 (34) - Patinetas del 6-1: llamita trasera que titila + la de los foots mira a la derecha
+- tools/gen_board_flame.py: desde sk_board_turtle/foot.png genera sk_board_*_f.png (2 cuadros de 64x24); la de los foots va ESPEJADA (antes miraba a la izquierda); la llama sale de la imagen de referencia del arcade (amarillo/blanco, paleta PAL1: indices 6/7/13).
+- level6_1.res: las patinetas pasan a esas hojas, sin compresion y opt NONE (2 sprites VDP y 24 tiles por cuadro, igual que antes; mas ROM: ~3 KB).
+- level6_1.c: los 2 cuadros solo difieren en los tiles 0 y 1; cada 4 cuadros se suben SOLO esos 2 tiles (64 bytes) a la base de cada tipo (boardFlameUpdate): todas las tablas titilan juntas, sin sprites extra ni VRAM extra. La recarga tras SPR_defragVRAM usa el cuadro de llama actual.
+- Solo chequeo de sintaxis + rescomp, NO probado en emulador.

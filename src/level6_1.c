@@ -214,7 +214,15 @@ static bool    vanIn[MAX_PLAYERS];   // (09/11) adentro de la camioneta del fina
 // habia quedado en esa VRAM (los restos naranjas de la explosion).
 static u16 boardTileT, boardTileF;   // donde estan los tiles de cada base
 
-static const TileSet* sprTs0(const SpriteDefinition* d) { return d->animations[0]->frames[0]->tileset; }
+// (22/11) LLAMITA de atras: la hoja de cada patineta tiene 2 cuadros que solo difieren en los tiles 0 y 1 (la
+// llama; sin compresion, ver level6_1.res). Se titila subiendo SOLO esos 2 tiles (64 bytes) a la base de cada tipo:
+// todas las tablas la comparten, asi que no hay sprites extra, ni VRAM extra, ni nada por tabla.
+#define BOARD_FLAME_T       4      // cuadros por cambio de llama
+#define BOARD_FLAME_TILES   2      // los tiles que cambian (0 y 1: la columna izquierda, filas 0 y 1)
+static u8 boardFlameF;             // cuadro de llama que esta en la VRAM (0 / 1)
+static u8 boardFlameT;
+
+static const TileSet* sprTsF(const SpriteDefinition* d, u8 f) { return d->animations[0]->frames[f]->tileset; }
 
 static Sprite* boardBase(const SpriteDefinition* d, u16* tile) {
     if (!sprVramFits(d->maxNumTile)) return NULL;
@@ -224,7 +232,7 @@ static Sprite* boardBase(const SpriteDefinition* d, u16* tile) {
     SPR_setAutoAnimation(s, FALSE);
     SPR_setVisibility(s, HIDDEN);           // no gasta SAT
     *tile = s->attribut & TILE_INDEX_MASK;
-    VDP_loadTileSet(sprTs0(d), *tile, DMA_QUEUE);
+    VDP_loadTileSet(sprTsF(d, boardFlameF), *tile, DMA_QUEUE);
     return s;
 }
 
@@ -234,7 +242,7 @@ static void boardBaseFollow(Sprite* base, const SpriteDefinition* d, u16* tile, 
     u16 idx = base->attribut & TILE_INDEX_MASK;
     if (idx == *tile && !force) return;
     *tile = idx;
-    VDP_loadTileSet(sprTs0(d), idx, DMA_QUEUE);
+    VDP_loadTileSet(sprTsF(d, boardFlameF), idx, DMA_QUEUE);
 }
 
 static Sprite* boardCopy(Sprite* base, const SpriteDefinition* d) {
@@ -242,7 +250,7 @@ static Sprite* boardCopy(Sprite* base, const SpriteDefinition* d) {
     Sprite* s = SPR_addSpriteEx(d, -96, 0,
                                 TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE,
                                                base->attribut & TILE_INDEX_MASK), 0);
-    if (s) SPR_setVisibility(s, HIDDEN);
+    if (s) { SPR_setAutoAnimation(s, FALSE); SPR_setVisibility(s, HIDDEN); }   // (22/11) el cuadro 1 es solo la llama alternativa
     return s;
 }
 
@@ -288,8 +296,21 @@ static void staticHeal(void) {
     }
 }
 
+// La llama titila: cada BOARD_FLAME_T cuadros se suben los 2 tiles del otro cuadro a las dos bases. Si la cola
+// de DMA esta llena se espera al proximo cuadro (el contador no avanza).
+static void boardFlameUpdate(void) {
+    if (!boardBaseT && !boardBaseF) return;
+    if (++boardFlameT < BOARD_FLAME_T) return;
+    if (DMA_getQueueSize() + 4 >= DMA_getMaxQueueSize()) { boardFlameT = BOARD_FLAME_T - 1; return; }
+    boardFlameT = 0;
+    boardFlameF ^= 1;
+    if (boardBaseT) VDP_loadTileData(sprTsF(&sk_board_turtle, boardFlameF)->tiles, boardTileT, BOARD_FLAME_TILES, DMA_QUEUE);
+    if (boardBaseF) VDP_loadTileData(sprTsF(&sk_board_foot,   boardFlameF)->tiles, boardTileF, BOARD_FLAME_TILES, DMA_QUEUE);
+}
+
 static void boardsUpdate(Player** pls, u8 nPl) {
     staticHeal();
+    boardFlameUpdate();
     for (u8 k = 0; k < nPl && k < MAX_PLAYERS; k++) {
         if (!boardPl[k]) boardPl[k] = boardCopy(boardBaseT, &sk_board_turtle);
         boardFollow(boardPl[k], boardBaseT);
@@ -1140,6 +1161,7 @@ static void lvl61Init(void) {
     sbgSetWrapCols(LVL61_ROAD_COLS);     // (09/11) la curva no entra en la vuelta
     // Las bases de las tablas: viven todo el nivel.
     healSeen = sprDefragCount; healT = 0;               // (09/11)
+    boardFlameF = 0; boardFlameT = 0;
     boardBaseT = boardBase(&sk_board_turtle, &boardTileT);
     boardBaseF = boardBase(&sk_board_foot,   &boardTileF);
 }
