@@ -39,27 +39,30 @@
 #define CUT_FADE_TICKS 20
 
 // ---------------------------------------------------------------------------
-// (22/11) LA CAIDA DE LAS TORTUGAS en la cutscene del choque (SCENE_CUT_VAN)
+// (22/11) LAS TORTUGAS SALEN DISPARADAS de la Van en la cutscene del choque (SCENE_CUT_VAN)
 // ---------------------------------------------------------------------------
-// Pedido de la comunidad/Gustavo: en vez del sprite fijo de Leo, cada tortuga que juega cae desde la Van con la pose de
-// "caida" de la cinematica de la azotea (roof_tiny / roof_far / roof_near: la MISMA pose en tres tamanos, una fila de
-// animacion por tortuga: 0 Leo, 1 Mike, 2 Don, 3 Raph). El "zoom" es el del arcade: por SUSTITUCION de sprite, un
-// solo tamano visible por vez (tiny -> far -> near), acelerando hacia abajo-izquierda hasta salir de cuadro.
-// Cada tortuga sale CUT_FALL_STAGGER cuadros despues de la anterior. Un solo sprite por tortuga (se cambia de
-// definicion al cambiar de tamano): con 4 jugadores y el escalonado nunca hay mas de ~2 grandes a la vez.
-#define CUT_FALL_T          90    // cuadros que dura la caida de cada una
-#define CUT_FALL_STAGGER    30
+// Pedido de la comunidad/Gustavo: en vez del sprite fijo de Leo, cada tortuga que juega sale de la Van con la pose de
+// "caida" de la cinematica de la azotea (roof_tiny / roof_far: la MISMA pose en dos tamanos, una fila de animacion por
+// tortuga: 0 Leo, 1 Mike, 2 Don, 3 Raph) y queda flotando en SU lugar del arcade. El "zoom" es el del arcade: por
+// SUSTITUCION de sprite (chico -> mediano), un tamano por vez, frenando al llegar.
+// Posiciones: medidas sobre una captura del arcade con 4 jugadores (22/11). Cada personaje tiene su lugar fijo
+// (no depende del puesto de jugador): Don arriba a la izquierda, Raph arriba a la derecha, Leo abajo a la izquierda y
+// Mike abajo a la derecha. Son centros de celda en coordenadas de la imagen de 320x224 (el arcade es de 256: la imagen
+// lleva 32 px de margen a cada lado). El tamano final es roof_far (el mas parecido al de la captura).
+#define CUT_FALL_FLY_T      36    // cuadros que tarda en llegar a su lugar
+#define CUT_FALL_STAGGER    12    // entre una tortuga y la siguiente (por puesto de jugador)
 #define CUT_FALL_DELAY      10    // un respiro despues del fundido
-#define CUT_FALL_TINY_T     26    // hasta aca el tamano chico ...
-#define CUT_FALL_FAR_T      48    // ... hasta aca el mediano; despues el grande
-#define CUT_FALL_X0        200    // centro de salida (la Van)
-#define CUT_FALL_Y0         64
-#define CUT_FALL_Y1        300    // centro final: el grande (120 de alto) ya fuera de cuadro
-#define CUT_FALL_SPR_TILES 480    // pool de sprites de la cutscene (grande 210 + mediano 99 + chico 42 + los de las otras)
-static const s16 cutFallX1[4] = { 40, 130, 230, 85 };   // adonde llega cada una (x del centro)
+#define CUT_FALL_TINY_T     14    // hasta aca el tamano chico; despues el mediano
+#define CUT_FALL_X0        196    // centro de salida (la Van)
+#define CUT_FALL_Y0         72
+#define CUT_FALL_SPR_TILES 440    // pool de sprites de la cutscene (4 medianos de 99 + el chico en transito)
+static const s16 cutFallEnd[4][2] = { { 114, 130 },   // Leo   (abajo-izquierda)
+                                      { 227, 160 },   // Mike  (abajo-derecha)
+                                      { 135,  49 },   // Don   (arriba-izquierda)
+                                      { 246,  66 } }; // Raph  (arriba-derecha)
 
 static Sprite*                cutFallSpr[4];
-static u8                     cutFallSize[4];      // 0 chico, 1 mediano, 2 grande, 0xFF nada
+static u8                     cutFallSize[4];      // 0 chico, 1 mediano, 0xFF nada
 static u8                     cutFallChar[4];
 static u8                     cutFallN;
 
@@ -70,27 +73,30 @@ static void cutFallBegin(void) {
 }
 
 static void cutFallStep(u16 t) {
-    static const SpriteDefinition* const defs[3] = { &roof_tiny, &roof_far, &roof_near };
-    static const s16 half[3][2] = { { 24, 32 }, { 36, 44 }, { 56, 60 } };   // (ancho, alto) / 2 de la celda
+    static const SpriteDefinition* const defs[2] = { &roof_tiny, &roof_far };
+    static const s16 half[2][2] = { { 24, 32 }, { 36, 44 } };   // (ancho, alto) / 2 de la celda
     for (u8 k = 0; k < cutFallN; k++) {
         s16 tt = (s16)((s16)t - CUT_FALL_DELAY - (s16)(k * CUT_FALL_STAGGER));
-        u8 want = 0xFF;
-        if (tt >= 0 && tt < CUT_FALL_T) want = (tt < CUT_FALL_TINY_T) ? 0 : (tt < CUT_FALL_FAR_T) ? 1 : 2;
+        if (tt < 0) continue;                                    // todavia no sale
+        u8 want = (tt < CUT_FALL_TINY_T) ? 0 : 1;
         if (want != cutFallSize[k]) {
             if (cutFallSpr[k]) { SPR_releaseSprite(cutFallSpr[k]); cutFallSpr[k] = NULL; cutFallSize[k] = 0xFF; }
-            if (want != 0xFF && sprVramFits(defs[want]->maxNumTile)) {
+            if (sprVramFits(defs[want]->maxNumTile)) {
                 cutFallSpr[k] = SPR_addSprite(defs[want], -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
                 if (cutFallSpr[k]) {
                     SPR_setAutoAnimation(cutFallSpr[k], FALSE);
                     SPR_setAnimAndFrame(cutFallSpr[k], cutFallChar[k], 0);
-                    SPR_setDepth(cutFallSpr[k], (s16)-k);          // la primera por encima
+                    SPR_setDepth(cutFallSpr[k], (s16)-cutFallEnd[cutFallChar[k]][1]);   // el de mas abajo, por delante
                     cutFallSize[k] = want;
                 }
             }
         }
         if (cutFallSpr[k]) {
-            s32 x = CUT_FALL_X0 + ((s32)(cutFallX1[k] - CUT_FALL_X0) * tt) / CUT_FALL_T;               // pareja
-            s32 y = CUT_FALL_Y0 + ((s32)(CUT_FALL_Y1 - CUT_FALL_Y0) * tt * tt) / ((s32)CUT_FALL_T * CUT_FALL_T);   // acelera
+            s16 x1 = cutFallEnd[cutFallChar[k]][0], y1 = cutFallEnd[cutFallChar[k]][1];
+            s32 q = (tt >= CUT_FALL_FLY_T) ? 256 : ((s32)tt * 256) / CUT_FALL_FLY_T;     // 0..256
+            s32 e = 65536 - (256 - q) * (256 - q);                                         // frena al llegar (ease-out)
+            s32 x = CUT_FALL_X0 + ((s32)(x1 - CUT_FALL_X0) * e) / 65536;
+            s32 y = CUT_FALL_Y0 + ((s32)(y1 - CUT_FALL_Y0) * e) / 65536;
             SPR_setPosition(cutFallSpr[k], (s16)(x - half[cutFallSize[k]][0]), (s16)(y - half[cutFallSize[k]][1]));
         }
     }
