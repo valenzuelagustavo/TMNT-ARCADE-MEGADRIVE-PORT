@@ -6682,3 +6682,6 @@ Antes de la pelea con Baxter-mosca: flash blanco, aparece baxter_fly_control.png
 
 ## 21/11 (23) - Pantalla de control: fix (se saltaba la fase) - solo chequeo de sintaxis / NO probado en emulador
 Causa probable: bxcSetup pedia en UN solo bloque 224 (cuadro de la llave) + pistolas + mira = ~258 tiles contiguos y casi nunca habia; la fase se salteaba despues del flash. Ahora el bloque oculto es una copia en RAM de la definicion con maxNumTile = tiles de la imagen (190 con la imagen nueva), se reserva ANTES del flash (fuerza SPR_defragVRAM si hay VRAM libre pero fragmentada) y si no hay lugar se saltea sin flash. Pistolas/mira se piden aparte. Se agregan al repo los PNG de baxter_fly_control/gun_control/mira_baxter.
+
+## 21/11 (24) - Baxter control v2 (solo parte de abajo + marco generado) - NO probado en emulador
+Nueva imagen baxter_fly_control_v2.png (240x83, solo la parte de abajo). tools/gen_baxter_control_v2.py arma res/images/lvl_4_garage/baxter_fly_control.png (320x240) pegandola en (40,157) y generando el marco de lineas blancas (medidas copiadas del original: arriba y=64 con marcas cada 8 px, laterales a +-69 del centro con marcas hacia afuera). Resultado: 98 tiles unicos (antes 190). X debe ser multiplo de 8 (x=50 dio 188).
