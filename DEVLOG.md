@@ -6691,3 +6691,6 @@ Causa probable: cada spawn pide 224 tiles seguidos (soldier + cuadro grande de l
 
 ## 21/11 (26) - Pantalla de control: sin pistolas y spawns mas tolerantes (solo chequeo de sintaxis / NO probado en emulador)
 Pistolas laterales desactivadas (BXC_GUNS 0; ahorra 36 tiles de VRAM). Spawn de soldiers: el primero (sin otros vivos) pide lugar para el cuadro grande de la llave (BXC_FOOT_RESERVE); los siguientes solo BXC_FOOT_SLACK (24); si pasan BXC_STALL_T (150) cuadros sin poder salir ninguno, se pide solo el lugar del soldier. Asi la fase no se queda sin soldiers aunque no entre la animacion grande (el impacto se cuenta igual).
+
+## 21/11 (27) - Pantalla de control: mira parpadeante + esfera que hace el dano (solo chequeo de sintaxis / NO probado en emulador)
+La mira parpadea cada cuadro (impresion de transparencia). Cuadro 0 = buscando, cuadro 1 = lo tiene en la mira (bxcLock>0 o recien disparado). Al disparar sale una ESFERA (nuevo sprite bxc_orb, 5 cuadros de 30 a 6 px, PAL3, generado en tools/gen_baxter_control.py) que cae en el punto fijado y vuela 20 cuadros (BXC_ORB_FRAMES*BXC_ORB_STEP); el dano (BXC_MIRA_DMG) lo hace solo al llegar, si hay una tortuga ahi (se puede esquivar). Si no hay VRAM para la esfera el dano igual se aplica sin dibujo.

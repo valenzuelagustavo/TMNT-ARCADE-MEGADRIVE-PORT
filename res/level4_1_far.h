@@ -14,5 +14,6 @@ extern const SpriteDefinition baxter_fly_beam_d;
 extern const SpriteDefinition baxter_fly_bullet;
 extern const SpriteDefinition bxc_gun;
 extern const SpriteDefinition bxc_mira;
+extern const SpriteDefinition bxc_orb;
 
 #endif // _RES_LEVEL4_1_FAR_H_

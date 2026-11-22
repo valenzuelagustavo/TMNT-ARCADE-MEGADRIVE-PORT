@@ -1317,6 +1317,8 @@ enum { BXC_OFF = 0, BXC_FLASH_IN, BXC_RUN, BXC_DYING, BXC_FLASH_OUT, BXC_DONE };
 #define BXC_HIT_DY        12
 #define BXC_HIT_Z         24      // saltando mas alto que esto, se salva
 #define BXC_MIRA_DMG       2
+#define BXC_ORB_FRAMES     5      // cuadros de bxc_orb (de grande a chica)
+#define BXC_ORB_STEP       4      // cuadros de juego por cuadro de la esfera: vuela BXC_ORB_FRAMES*BXC_ORB_STEP = 20
 #define BXC_GUNS           0      // 1 = pistolas en los costados (bxc_gun)
 #define BXC_GUN_Y        200      // pantalla (la imagen sube 16 px: 240 -> 224)
 #define BXC_GUN_LX        40
@@ -1329,6 +1331,10 @@ static Sprite* bxcCarrier;
 static u16     bxcTile;
 static Sprite* bxcGun[2];
 static Sprite* bxcMira;
+static Sprite* bxcOrb;                       // (21/11) la esfera que dispara la mira
+static bool    bxcOrbOn;
+static u8      bxcOrbT, bxcBlinkT;
+static s16     bxcOrbX, bxcOrbY;             // adonde cae (X de mundo, lane): se fija al disparar
 static u16     bxcSave[64], bxcTgt[64], bxcWhite[64], bxcCur[64];
 static u8      bxcHits, bxcSeen, bxcBlink, bxcSide;
 static u16     bxcFootT;
@@ -1342,6 +1348,7 @@ static s16 bxcAbs(s16 v) { return (s16)(v < 0 ? -v : v); }
 static void bxcReset(void) {
     bxcSt = BXC_OFF; bxcT = 0;
     bxcCarrier = NULL; bxcMira = NULL; bxcGun[0] = bxcGun[1] = NULL;
+    bxcOrb = NULL; bxcOrbOn = FALSE; bxcOrbT = 0; bxcBlinkT = 0;
     for (u16 i = 0; i < BXC_BOOM_MAX; i++) bxcBoom[i].s = NULL;
     for (u16 i = 0; i < 64; i++) bxcWhite[i] = 0x0EEE;
     bxcHits = bxcSeen = bxcBlink = bxcSide = 0;
@@ -1392,6 +1399,8 @@ static void bxcTeardown(void) {
     for (u16 i = 0; i < BXC_BOOM_MAX; i++)
         if (bxcBoom[i].s) { SPR_releaseSprite(bxcBoom[i].s); bxcBoom[i].s = NULL; }
     if (bxcMira) { SPR_releaseSprite(bxcMira); bxcMira = NULL; }
+    if (bxcOrb) { SPR_releaseSprite(bxcOrb); bxcOrb = NULL; }
+    bxcOrbOn = FALSE;
     for (u16 k = 0; k < 2; k++) if (bxcGun[k]) { SPR_releaseSprite(bxcGun[k]); bxcGun[k] = NULL; }
     if (bxcCarrier) {
         VDP_clearPlane(BG_A, TRUE);
@@ -1457,6 +1466,9 @@ static bool bxcSetup(s16 camX) {
 #endif
     bxcMira = SPR_addSprite(&bxc_mira, -64, -64, TILE_ATTR(PAL3, TRUE, FALSE, FALSE));
     if (bxcMira) { SPR_setAutoAnimation(bxcMira, FALSE); SPR_setDepth(bxcMira, SPR_MIN_DEPTH); }
+    bxcOrb = SPR_addSprite(&bxc_orb, -64, -64, TILE_ATTR(PAL3, TRUE, FALSE, FALSE));
+    if (bxcOrb) { SPR_setAutoAnimation(bxcOrb, FALSE); SPR_setDepth(bxcOrb, SPR_MIN_DEPTH); SPR_setVisibility(bxcOrb, HIDDEN); }
+    bxcOrbOn = FALSE; bxcBlinkT = 0;
     bxcMx = (s16)(camX + SCREEN_W / 2); bxcMy = 184;
     bxcAccX = bxcAccY = 0; bxcLock = bxcFire = 0; bxcCool = 40;
     bxcFootT = BXC_FOOT_GAP / 2; bxcStall = 0;
@@ -1487,15 +1499,8 @@ static void bxcMira_update(Player** pls, u8 nPl, s16 camX) {
             if (++bxcLock >= BXC_LOCK_T) {          // se posa encima: dispara
                 bxcLock = 0; bxcFire = BXC_FIRE_T; bxcCool = BXC_COOL_T;
                 sfxBebopGun(14);
-                for (u8 k = 0; k < nPl; k++) {
-                    Player* p = pls[k];
-                    if (isPlayerGameOver(p) || !playerCanBeHit(p)) continue;
-                    if (bxcAbs((s16)(getPlayerHurtCX(p) - bxcMx)) > BXC_HIT_DX) continue;
-                    if (bxcAbs((s16)(getPlayerY(p) - bxcMy)) > BXC_HIT_DY) continue;
-                    if (getPlayerJumpZ(p) > BXC_HIT_Z) continue;
-                    sfxHit();
-                    playerHitProjectile(p, bxcMx, BXC_MIRA_DMG);
-                }
+                // (21/11) sale la ESFERA: cae donde estaba la mira y recien al llegar lastima (se puede esquivar)
+                bxcOrbOn = TRUE; bxcOrbT = 0; bxcOrbX = bxcMx; bxcOrbY = bxcMy;
             }
         } else if (bxcLock) bxcLock--;
     }
@@ -1504,8 +1509,11 @@ static void bxcMira_update(Player** pls, u8 nPl, s16 camX) {
     if (bxcMy < LVL41_WALK_Y_MIN) bxcMy = LVL41_WALK_Y_MIN;
     if (bxcMy > LVL41_WALK_Y_MAX) bxcMy = LVL41_WALK_Y_MAX;
     if (bxcMira) {
-        SPR_setFrame(bxcMira, bxcFire ? 1 : 0);
+        // cuadro 0 = buscando; cuadro 1 = ya lo tiene en la mira. Parpadea CADA cuadro: se ve "transparente".
+        SPR_setFrame(bxcMira, (bxcLock || bxcFire) ? 1 : 0);
         SPR_setPosition(bxcMira, (s16)(bxcMx - camX - 16), (s16)(bxcMy - stageCamY - 12 - 16));
+        bxcBlinkT++;
+        SPR_setVisibility(bxcMira, (bxcBlinkT & 1) ? HIDDEN : VISIBLE);
     }
     for (u16 k = 0; k < 2; k++) if (bxcGun[k]) SPR_setFrame(bxcGun[k], bxcFire ? 1 : 0);
 }
@@ -1515,6 +1523,32 @@ static void bxcMira_update(Player** pls, u8 nPl, s16 camX) {
 // salir ninguno, se pide solo el lugar del soldier: que la fase nunca se quede sin soldiers.
 #define BXC_FOOT_SLACK    24
 #define BXC_STALL_T      150
+// (21/11) La esfera: de grande a chica sobre el punto fijado al disparar. Al terminar, si hay una tortuga ahi, la lastima.
+static void bxcOrbUpdate(Player** pls, u8 nPl, s16 camX) {
+    if (!bxcOrbOn) return;
+    u8 f = (u8)(bxcOrbT / BXC_ORB_STEP);
+    if (f >= BXC_ORB_FRAMES) {                       // impacto
+        bxcOrbOn = FALSE;
+        if (bxcOrb) SPR_setVisibility(bxcOrb, HIDDEN);
+        for (u8 k = 0; k < nPl; k++) {
+            Player* p = pls[k];
+            if (isPlayerGameOver(p) || !playerCanBeHit(p)) continue;
+            if (bxcAbs((s16)(getPlayerHurtCX(p) - bxcOrbX)) > BXC_HIT_DX) continue;
+            if (bxcAbs((s16)(getPlayerY(p) - bxcOrbY)) > BXC_HIT_DY) continue;
+            if (getPlayerJumpZ(p) > BXC_HIT_Z) continue;
+            sfxHit();
+            playerHitProjectile(p, bxcOrbX, BXC_MIRA_DMG);
+        }
+        return;
+    }
+    if (bxcOrb) {
+        SPR_setFrame(bxcOrb, f);
+        SPR_setPosition(bxcOrb, (s16)(bxcOrbX - camX - 16), (s16)(bxcOrbY - stageCamY - 12 - 16));
+        SPR_setVisibility(bxcOrb, VISIBLE);
+    }
+    bxcOrbT++;
+}
+
 static void bxcFoots(void) {
     if (bxcFootT < BXC_FOOT_GAP) { bxcFootT++; return; }
     u16 alive = stageAliveEnemies();
@@ -1566,6 +1600,7 @@ static void bxcUpdate(Player** pls, u8 nPl, s16 camX) {
         bxcFoots();
         bxcCheckMoved();              // ... y si lo hizo este mismo frame (el spawn), en el mismo lote de DMA
         bxcMira_update(pls, nPl, camX);
+        bxcOrbUpdate(pls, nPl, camX);
         if (bxcBlink && --bxcBlink == 0) PAL_setColors(0, bxcTgt, 64, CPU);
         if (scaleThrowHits != bxcSeen) {              // llego un soldier a la pantalla
             bxcHits = (u8)(bxcHits + (u8)(scaleThrowHits - bxcSeen));
@@ -1575,6 +1610,8 @@ static void bxcUpdate(Player** pls, u8 nPl, s16 camX) {
             if (bxcHits >= BXC_HITS) {
                 bxcSt = BXC_DYING; bxcT = 0;
                 if (bxcMira) SPR_setVisibility(bxcMira, HIDDEN);
+                if (bxcOrb) SPR_setVisibility(bxcOrb, HIDDEN);
+                bxcOrbOn = FALSE;
                 for (u16 k = 0; k < 2; k++) if (bxcGun[k]) SPR_setFrame(bxcGun[k], 0);
             }
         }

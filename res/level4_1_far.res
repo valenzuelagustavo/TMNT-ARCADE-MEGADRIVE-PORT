@@ -54,3 +54,4 @@ SPRITE  baxter_fly_bullet "sprites/baxter_fly_bullet_gen.png" 2  2  FAST 0
 // disparo roja; paleta de la imagen, PAL3).
 SPRITE  bxc_gun     "sprites/bxc_gun.png"  3 3 FAST 0
 SPRITE  bxc_mira    "sprites/bxc_mira.png" 4 4 FAST 0
+SPRITE  bxc_orb     "sprites/bxc_orb.png"  4 4 FAST 0

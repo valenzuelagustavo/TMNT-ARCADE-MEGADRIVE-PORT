@@ -8,6 +8,8 @@
 #   baxter_fly_control.png  320x240: la imagen (se usa tal cual, IMAGE bxc_overlay)
 # Salidas (res/sprites/):
 #   bxc_gun.png    2 cuadros de 24x24 (el cuadro de 18 va pegado a la IZQUIERDA de la celda), paleta original
+#   bxc_orb.png    (21/11) la ESFERA que dispara la mira: 5 cuadros de 32x32, de grande a chica (30,24,18,12,6 px),
+#                  en la paleta de la imagen (PAL3): borde rojo (6), relleno amarillo (12), centro blanco (15).
 #   bxc_mira.png   2 cuadros de 32x32 (se agrega 1 fila vacia abajo), en la paleta de la IMAGEN
 #                  (PAL3): el rojo y el blanco se pasan al indice mas parecido de esa paleta.
 # Uso: python3 tools/gen_baxter_control.py
@@ -43,6 +45,21 @@ def main():
     mo.putpalette(ctl.getpalette())
     mo.putdata([remap.get(v, 0) for v in m.getdata()] + [0] * 64)
     mo.save(os.path.join(SPR, 'bxc_mira.png'), transparency=0)
+    # --- la esfera ---
+    from PIL import ImageDraw
+    ORB_D = (30, 24, 18, 12, 6)
+    orb = Image.new('P', (32 * len(ORB_D), 32), 0)
+    orb.putpalette(ctl.getpalette())
+    dr = ImageDraw.Draw(orb)
+    for i, d in enumerate(ORB_D):
+        cx0 = i * 32 + 16
+        def disc(r, col):
+            dr.ellipse([cx0 - r, 16 - r, cx0 + r - 1, 16 - r + 2 * r - 1], fill=col)
+        disc(d // 2, 6)
+        if d >= 10: disc(max(1, d // 2 - 2), 12)
+        if d >= 6:  disc(max(1, d // 6), 15)
+    orb.save(os.path.join(SPR, 'bxc_orb.png'), transparency=0)
+    print('bxc_orb.png', orb.size)
     print('bxc_gun.png', out.size, 'bxc_mira.png', mo.size, 'remap', remap)
 
 
