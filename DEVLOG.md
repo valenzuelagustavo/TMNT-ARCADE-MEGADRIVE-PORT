@@ -6688,3 +6688,6 @@ Nueva imagen baxter_fly_control_v2.png (240x83, solo la parte de abajo). tools/g
 
 ## 21/11 (25) - Pantalla de control: los soldiers no volvian a salir (solo chequeo de sintaxis / NO probado en emulador)
 Causa probable: cada spawn pide 224 tiles seguidos (soldier + cuadro grande de la llave) y yo tenia sprDefragLock=1: con sprites chicos (chispas/golpes) en medio del bloque libre ya nunca habia 224 seguidos. Ahora no se bloquea la desfragmentacion: SPR_defragVRAM solo cambia el indice del sprite oculto (no mueve los tiles cargados a mano), asi que bxcCheckMoved() compara el indice cada cuadro (y justo despues del spawn) y re-dibuja la imagen en el lugar nuevo.
+
+## 21/11 (26) - Pantalla de control: sin pistolas y spawns mas tolerantes (solo chequeo de sintaxis / NO probado en emulador)
+Pistolas laterales desactivadas (BXC_GUNS 0; ahorra 36 tiles de VRAM). Spawn de soldiers: el primero (sin otros vivos) pide lugar para el cuadro grande de la llave (BXC_FOOT_RESERVE); los siguientes solo BXC_FOOT_SLACK (24); si pasan BXC_STALL_T (150) cuadros sin poder salir ninguno, se pide solo el lugar del soldier. Asi la fase no se queda sin soldiers aunque no entre la animacion grande (el impacto se cuenta igual).

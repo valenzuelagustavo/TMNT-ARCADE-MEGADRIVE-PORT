@@ -1317,6 +1317,7 @@ enum { BXC_OFF = 0, BXC_FLASH_IN, BXC_RUN, BXC_DYING, BXC_FLASH_OUT, BXC_DONE };
 #define BXC_HIT_DY        12
 #define BXC_HIT_Z         24      // saltando mas alto que esto, se salva
 #define BXC_MIRA_DMG       2
+#define BXC_GUNS           0      // 1 = pistolas en los costados (bxc_gun)
 #define BXC_GUN_Y        200      // pantalla (la imagen sube 16 px: 240 -> 224)
 #define BXC_GUN_LX        40
 #define BXC_GUN_RX       (320 - 40 - 24)
@@ -1331,6 +1332,7 @@ static Sprite* bxcMira;
 static u16     bxcSave[64], bxcTgt[64], bxcWhite[64], bxcCur[64];
 static u8      bxcHits, bxcSeen, bxcBlink, bxcSide;
 static u16     bxcFootT;
+static u16     bxcStall;
 static s16     bxcMx, bxcMy;                  // la mira: X de mundo y lane (piso)
 static u8      bxcAccX, bxcAccY, bxcLock, bxcFire, bxcCool;
 static struct { Sprite* s; s16 x, y; u16 t; } bxcBoom[BXC_BOOM_MAX];
@@ -1445,16 +1447,19 @@ static bool bxcSetup(s16 camX) {
     memcpy(bxcTgt, bxcSave, sizeof(bxcSave));
     memcpy(&bxcTgt[48], bxc_overlay.palette->data, 16 * sizeof(u16));
     stageAOffX = camX; stageAOffY = (s16)(stageCamY - BXC_ALIGN_UP);
+    // (21/11) pistolas laterales DESACTIVADAS (casi no se notaban): BXC_GUNS = 1 las vuelve a poner (36 tiles)
+#if BXC_GUNS
     for (u16 k = 0; k < 2; k++) {
         bxcGun[k] = SPR_addSprite(&bxc_gun, (k ? BXC_GUN_RX : BXC_GUN_LX), BXC_GUN_Y,
                                   TILE_ATTR(PAL2, TRUE, FALSE, (bool)k));
         if (bxcGun[k]) { SPR_setAutoAnimation(bxcGun[k], FALSE); SPR_setDepth(bxcGun[k], SPR_MIN_DEPTH); }
     }
+#endif
     bxcMira = SPR_addSprite(&bxc_mira, -64, -64, TILE_ATTR(PAL3, TRUE, FALSE, FALSE));
     if (bxcMira) { SPR_setAutoAnimation(bxcMira, FALSE); SPR_setDepth(bxcMira, SPR_MIN_DEPTH); }
     bxcMx = (s16)(camX + SCREEN_W / 2); bxcMy = 184;
     bxcAccX = bxcAccY = 0; bxcLock = bxcFire = 0; bxcCool = 40;
-    bxcFootT = BXC_FOOT_GAP / 2;
+    bxcFootT = BXC_FOOT_GAP / 2; bxcStall = 0;
     bxcHits = 0; scaleThrowHits = 0; bxcSeen = 0;
     scaleThrowForce = TRUE;
     return TRUE;
@@ -1505,11 +1510,23 @@ static void bxcMira_update(Player** pls, u8 nPl, s16 camX) {
     for (u16 k = 0; k < 2; k++) if (bxcGun[k]) SPR_setFrame(bxcGun[k], bxcFire ? 1 : 0);
 }
 
+// (21/11) El primero (sin otros vivos) pide lugar para su cuadro grande de la llave; los siguientes solo un
+// margen chico (la animacion grande es "si entra", si no se cuenta igual). Si pasan BXC_STALL_T cuadros sin poder
+// salir ninguno, se pide solo el lugar del soldier: que la fase nunca se quede sin soldiers.
+#define BXC_FOOT_SLACK    24
+#define BXC_STALL_T      150
 static void bxcFoots(void) {
     if (bxcFootT < BXC_FOOT_GAP) { bxcFootT++; return; }
-    if (stageAliveEnemies() >= BXC_FOOTS_MAX) return;
-    if (!sprVramFits((u16)(foot_soldier.maxNumTile + BXC_FOOT_RESERVE))) return;
-    if (stageSpawnEnemyAt(ENEMY_TYPE_FOOT_SOLDIER, (s8)((bxcSide++ & 1) ? 1 : -1), 0, 0)) bxcFootT = 0;
+    u16 alive = stageAliveEnemies();
+    if (alive >= BXC_FOOTS_MAX) return;
+    u16 need = foot_soldier.maxNumTile;
+    if (bxcStall < BXC_STALL_T) need = (u16)(need + (alive == 0 ? BXC_FOOT_RESERVE : BXC_FOOT_SLACK));
+    if (!sprVramFits(need) ||
+        !stageSpawnEnemyAt(ENEMY_TYPE_FOOT_SOLDIER, (s8)((bxcSide++ & 1) ? 1 : -1), 0, 0)) {
+        if (bxcStall < 0xFFFF) bxcStall++;
+        return;
+    }
+    bxcFootT = 0; bxcStall = 0;
 }
 
 static void bxcStartDoor(void) {
