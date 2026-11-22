@@ -38,6 +38,7 @@
 #include "stage_level.h"
 #include "stage_bg.h"            // (09/11) sbgSetWrapCols / sbgCurveArm: la curva del final
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits, enemySkateMode
+#include "hud.h"               // (22/11) hudHealSoon (vanMakeRoom)
 #include "enemies.h"           // explosion_sprite
 #include "audio.h"
 #include "sfx_mix.h"
@@ -205,6 +206,7 @@ static Sprite* boardBaseT;     // la base de las de las tortugas
 static Sprite* boardBaseF;     // y la de los foot soldiers
 static Sprite* boardPl[MAX_PLAYERS];
 static Sprite* boardEn[MAX_ENEMIES];
+static bool    boardFootsOff;        // (22/11) en el final de la camioneta ya no hay soldiers: sin tablas de foots (ver vanMakeRoom)
 static bool    vanIn[MAX_PLAYERS];   // (09/11) adentro de la camioneta del final (ver bossUpdate61)
 
 // (09/11) Las bases van OCULTAS y sus tiles se suben a mano (como las del helicoptero). Antes eran
@@ -321,6 +323,7 @@ static void boardsUpdate(Player** pls, u8 nPl) {
         s16 bcx = (s16)(p->x + PLAYER_SPRITE_W / 2 - ((p->dir >= 0) ? BOARD_PL_BACK : -BOARD_PL_BACK));
         boardPlace(boardPl[k], bcx, getPlayerY(p), show);
     }
+    if (boardFootsOff) return;
     Enemy* en = stageEnemies();
     for (u16 i = 0; i < MAX_ENEMIES; i++) {
         if (!boardEn[i]) boardEn[i] = boardCopy(boardBaseF, &sk_board_foot);
@@ -822,7 +825,7 @@ static void copUpdate(Player** pls, u8 nPl) {
 #define VAN_CURVE_HIT_X  315       // donde la baranda de la curva empieza a doblar, desde su primera columna
 #define VAN_LEAVE_MAX    420       // tope de tiempo si la curva no llega
 #define VAN_SETTLE_MAX   120
-#define VAN_VRAM_T       120
+#define VAN_VRAM_T       240       // (22/11) 120 -> 240: da lugar a varias desfragmentaciones (cada 30 cuadros) antes de rendirse
 static const s16 vanEnterX[] = { -248, -188, -128, -86, -48, -18, 6, 24, 34, 40 };
 #define VAN_KNOTS ((u16)(sizeof(vanEnterX) / sizeof(vanEnterX[0])))
 enum { VS_OFF = 0, VS_MAKE, VS_SETTLE, VS_ENTER, VS_OPEN, VS_BOARD, VS_CLOSE, VS_LEAVE, VS_HOLD, VS_DONE };
@@ -967,11 +970,27 @@ static void bossInit61(void) {
     for (u8 k = 0; k < MAX_PLAYERS; k++) { vanIn[k] = FALSE; vanPs[k] = PS_GONE; }
 }
 
+// (22/11) La camioneta necesita ~590 tiles (3 tiras de 172 + la puerta de 72) y con 2 jugadores el margen de la VRAM
+// de sprites casi no existe (la segunda tortuga son otros 64): sin lugar, VS_MAKE la saltea y no aparece. Antes de
+// crearla se libera lo que ya no se usa (las tablas de los foots: no queda ningun soldier en el final, 24 tiles de la
+// base + las copias) y se desfragmenta UNA vez la VRAM para que haya bloques contiguos de 172 (sprVramFits solo
+// desfragmenta cada 30 cuadros y solo despues de fallar). Las bases de las tablas de las tortugas se vuelven a subir
+// solas (staticHeal ve el cambio en sprDefragCount).
+static void vanMakeRoom(void) {
+    boardFootsOff = TRUE;
+    for (u16 i = 0; i < MAX_ENEMIES; i++) if (boardEn[i]) { SPR_releaseSprite(boardEn[i]); boardEn[i] = NULL; }
+    if (boardBaseF) { SPR_releaseSprite(boardBaseF); boardBaseF = NULL; }
+    SPR_defragVRAM();
+    sprDefragCount++;
+    hudHealSoon();
+}
+
 static void bossStart61(s16 camX, s16 levelW) {
     (void)camX; (void)levelW;
     // (20/11) lo que quede en el aire (misil, bala, llama) se retira antes de la camioneta.
     for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].s) { SPR_releaseSprite(shot[i].s); shot[i].s = NULL; shot[i].on = 0; }
     for (u16 i = 0; i < FLAME_MAX; i++) if (flame[i].s) { SPR_releaseSprite(flame[i].s); flame[i].s = NULL; flame[i].on = 0; }
+    vanMakeRoom();                                  // (22/11)
     vanSt = VS_MAKE; vanT = 0;
 }
 
@@ -1158,6 +1177,7 @@ static void lvl61Init(void) {
     for (u16 q = 0; q < 4; q++) bigBoom.s[q] = NULL;     // (09/11)
     for (u16 k = 0; k < MAX_PLAYERS; k++) boardPl[k] = NULL;
     for (u16 i = 0; i < MAX_ENEMIES; i++) boardEn[i] = NULL;
+    boardFootsOff = FALSE;
     sbgSetWrapCols(LVL61_ROAD_COLS);     // (09/11) la curva no entra en la vuelta
     // Las bases de las tablas: viven todo el nivel.
     healSeen = sprDefragCount; healT = 0;               // (09/11)

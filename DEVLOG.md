@@ -6726,3 +6726,8 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Orden: por puntaje (kissRank, mismo criterio de antes: sin vidas al final, empate = menor numero). 1ro = Leo con su bandana; 2do = pose de Mike, 3ro = pose de Don, 4to = pose de Raph, cada una con la bandana de la tortuga que eligio ese jugador. 2 jugadores = 1 de atras, 3 = 2, 4 = 3.
 - tools/gen_cut_kiss.py regenera todo (bins, header, sprites, paletas, _preview.png). VRAM: 893 + 185 tiles de sprites (SPR_initEx 208).
 - Solo chequeo de sintaxis + rescomp, NO probado en emulador.
+
+## 22/11 (36) - 6-1 con 2 jugadores: la camioneta no aparecia (hipotesis: VRAM)
+- Hipotesis (sin confirmar, no se pudo medir): la camioneta pide ~590 tiles contiguos de la VRAM de sprites (3x172 + 72) y con 2 jugadores el margen es minimo; sin lugar VS_MAKE la saltea tras VAN_VRAM_T cuadros y el nivel sigue a la cutscene sin camioneta.
+- level6_1.c: vanMakeRoom() en bossStart61: se sueltan las tablas de los foots (base de 24 tiles + copias; boardFootsOff impide recrearlas) y se desfragmenta la VRAM UNA vez (SPR_defragVRAM + sprDefragCount++ + hudHealSoon, igual que sprVramFits; staticHeal re-sube las bases de las tablas de las tortugas). VAN_VRAM_T 120 -> 240.
+- Solo chequeo de sintaxis, NO probado en emulador.
