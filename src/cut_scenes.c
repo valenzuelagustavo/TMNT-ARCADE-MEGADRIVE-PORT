@@ -32,16 +32,77 @@
 #include "cut_techno_pal.h"  // (29/10) animacion por paleta del fondo del Technodrome (generado)
 #include "cut_kiss.h"        // (30/10) medidas de la cutscene del beso (generado)
 #include "hud.h"         // numJugadores, playerChar
+#include "enemy.h"        // (22/11) sprVramFits
+#include "roof_april_far.h"  // (22/11) roof_tiny / roof_far / roof_near: las tortugas cayendo (FAR)
 
 #define CUT_HOLD_SECS   4
 #define CUT_FADE_TICKS 20
+
+// ---------------------------------------------------------------------------
+// (22/11) LA CAIDA DE LAS TORTUGAS en la cutscene del choque (SCENE_CUT_VAN)
+// ---------------------------------------------------------------------------
+// Pedido de la comunidad/Gustavo: en vez del sprite fijo de Leo, cada tortuga que juega cae desde la Van con la pose de
+// "caida" de la cinematica de la azotea (roof_tiny / roof_far / roof_near: la MISMA pose en tres tamanos, una fila de
+// animacion por tortuga: 0 Leo, 1 Mike, 2 Don, 3 Raph). El "zoom" es el del arcade: por SUSTITUCION de sprite, un
+// solo tamano visible por vez (tiny -> far -> near), acelerando hacia abajo-izquierda hasta salir de cuadro.
+// Cada tortuga sale CUT_FALL_STAGGER cuadros despues de la anterior. Un solo sprite por tortuga (se cambia de
+// definicion al cambiar de tamano): con 4 jugadores y el escalonado nunca hay mas de ~2 grandes a la vez.
+#define CUT_FALL_T          90    // cuadros que dura la caida de cada una
+#define CUT_FALL_STAGGER    30
+#define CUT_FALL_DELAY      10    // un respiro despues del fundido
+#define CUT_FALL_TINY_T     26    // hasta aca el tamano chico ...
+#define CUT_FALL_FAR_T      48    // ... hasta aca el mediano; despues el grande
+#define CUT_FALL_X0        200    // centro de salida (la Van)
+#define CUT_FALL_Y0         64
+#define CUT_FALL_Y1        300    // centro final: el grande (120 de alto) ya fuera de cuadro
+#define CUT_FALL_SPR_TILES 480    // pool de sprites de la cutscene (grande 210 + mediano 99 + chico 42 + los de las otras)
+static const s16 cutFallX1[4] = { 40, 130, 230, 85 };   // adonde llega cada una (x del centro)
+
+static Sprite*                cutFallSpr[4];
+static u8                     cutFallSize[4];      // 0 chico, 1 mediano, 2 grande, 0xFF nada
+static u8                     cutFallChar[4];
+static u8                     cutFallN;
+
+static void cutFallBegin(void) {
+    cutFallN = numJugadores();
+    if (cutFallN > 4) cutFallN = 4;
+    for (u8 k = 0; k < 4; k++) { cutFallSpr[k] = NULL; cutFallSize[k] = 0xFF; cutFallChar[k] = (u8)(k < cutFallN ? (playerChar(k) & 3) : 0); }
+}
+
+static void cutFallStep(u16 t) {
+    static const SpriteDefinition* const defs[3] = { &roof_tiny, &roof_far, &roof_near };
+    static const s16 half[3][2] = { { 24, 32 }, { 36, 44 }, { 56, 60 } };   // (ancho, alto) / 2 de la celda
+    for (u8 k = 0; k < cutFallN; k++) {
+        s16 tt = (s16)((s16)t - CUT_FALL_DELAY - (s16)(k * CUT_FALL_STAGGER));
+        u8 want = 0xFF;
+        if (tt >= 0 && tt < CUT_FALL_T) want = (tt < CUT_FALL_TINY_T) ? 0 : (tt < CUT_FALL_FAR_T) ? 1 : 2;
+        if (want != cutFallSize[k]) {
+            if (cutFallSpr[k]) { SPR_releaseSprite(cutFallSpr[k]); cutFallSpr[k] = NULL; cutFallSize[k] = 0xFF; }
+            if (want != 0xFF && sprVramFits(defs[want]->maxNumTile)) {
+                cutFallSpr[k] = SPR_addSprite(defs[want], -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+                if (cutFallSpr[k]) {
+                    SPR_setAutoAnimation(cutFallSpr[k], FALSE);
+                    SPR_setAnimAndFrame(cutFallSpr[k], cutFallChar[k], 0);
+                    SPR_setDepth(cutFallSpr[k], (s16)-k);          // la primera por encima
+                    cutFallSize[k] = want;
+                }
+            }
+        }
+        if (cutFallSpr[k]) {
+            s32 x = CUT_FALL_X0 + ((s32)(cutFallX1[k] - CUT_FALL_X0) * tt) / CUT_FALL_T;               // pareja
+            s32 y = CUT_FALL_Y0 + ((s32)(CUT_FALL_Y1 - CUT_FALL_Y0) * tt * tt) / ((s32)CUT_FALL_T * CUT_FALL_T);   // acelera
+            SPR_setPosition(cutFallSpr[k], (s16)(x - half[cutFallSize[k]][0]), (s16)(y - half[cutFallSize[k]][1]));
+        }
+    }
+}
 
 // (27/10) ovl: sprite opcional sobre la imagen (la tortuga del choque), con su
 // paleta en PAL1; se funde junto con el fondo.
 // (20/11) keepMusic: el tema que viene del nivel (stage clear del skate, tocado UNA vez desde el choque) no se
 // corta al entrar a la cutscene: termina solo, o se apaga con el fundido final si todavia suena.
+// (22/11) fall: TRUE = las tortugas que juegan caen sobre la imagen (cutFallBegin/cutFallStep).
 static SceneId cutImage(const Image* img, const SpriteDefinition* ovl, s16 ovlX, s16 ovlY,
-                        SceneId next, bool keepMusic) {
+                        SceneId next, bool keepMusic, bool fall) {
     clearSceneEx(keepMusic);          // paletas en negro, planos y sprites limpios
     while ((JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)) & BUTTON_START)
         SYS_doVBlankProcess();
@@ -51,6 +112,10 @@ static SceneId cutImage(const Image* img, const SpriteDefinition* ovl, s16 ovlX,
     if (ovl) {
         SPR_end();
         SPR_initEx(96);               // un sprite de 64 tiles
+    } else if (fall) {
+        SPR_end();
+        SPR_initEx(CUT_FALL_SPR_TILES);
+        cutFallBegin();
     }
     VDP_drawImageEx(BG_B, img,
                     TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
@@ -68,13 +133,19 @@ static SceneId cutImage(const Image* img, const SpriteDefinition* ovl, s16 ovlX,
         SPR_update();
     }
     SYS_doVBlankProcess();
+    if (fall) {                       // las tortugas comparten esta paleta (PAL1)
+        memcpy(pal + 16, FAR_SAFE(roof_far.palette->data, 32), 16 * sizeof(u16));
+        lastCol = 31;
+    }
     PAL_fadeIn(0, lastCol, pal, CUT_FADE_TICKS, FALSE);
     while (PAL_isDoingFade()) SYS_doVBlankProcess();
 
     u16 timer = (u16)((IS_PAL_SYSTEM ? 50 : 60) * CUT_HOLD_SECS);
     u16 prev = 0xFFFF;
+    u16 held = 0;
     while (timer > 0) {
         timer--;
+        if (fall) cutFallStep(held++);
         u16 v = JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2);
         if ((v & ~prev & BUTTON_START) && prev != 0xFFFF) break;
         prev = v;
@@ -85,7 +156,7 @@ static SceneId cutImage(const Image* img, const SpriteDefinition* ovl, s16 ovlX,
     if (keepMusic) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // la musica se va con el fundido a negro
     clearScene();                     // fundido a negro
     if (keepMusic) XGM2_setLoopNumber(-1);                // el stage clear va con loop 0 (ver level6_1.c)
-    if (ovl) {
+    if (ovl || fall) {
         SPR_end();
         SPR_initEx(752);              // lo que esperan las demas escenas
     }
@@ -97,12 +168,9 @@ static SceneId cutImage(const Image* img, const SpriteDefinition* ovl, s16 ovlX,
 #define CUT_TURTLE_Y    96
 
 SceneId showCutVan(void) {
-    // La tortuga (sprite) se muestra si alguna de las que juegan es esa. Por
-    // ahora solo esta Leo (personaje 0); las otras, cuando lleguen sus PNG.
-    bool leo = FALSE;
-    u8 n = numJugadores();
-    for (u8 k = 0; k < n; k++) if (playerChar(k) == 0) leo = TRUE;
-    return cutImage(&cut_accident, leo ? &cut_leo : NULL, CUT_TURTLE_X, CUT_TURTLE_Y, SCENE_S5_TITLE, TRUE);
+    // (22/11) Antes: el sprite fijo de Leo (cut_leo) si jugaba Leo. Ahora cada tortuga que juega CAE desde la Van
+    // (cutFallStep, con las poses de caida de la cinematica de la azotea).
+    return cutImage(&cut_accident, NULL, CUT_TURTLE_X, CUT_TURTLE_Y, SCENE_S5_TITLE, TRUE, TRUE);
 }
 
 // ---------------------------------------------------------------------------
