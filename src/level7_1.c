@@ -1010,6 +1010,7 @@ static const StageLevel level71 = {
     .bossDying    = bossDying71,
     .bossRelease  = bossRelease71,
     .introBegin   = intro71Begin,      // (18/10) los Mousers se llevan a Splinter
+    .dropFrozen   = TRUE,              // (22/11) caen con el frame de la cinematica de la azotea
     .introStep    = intro71Step,
     .levelInit    = levelInit71,       // (18/10) Splinter, Mousers, capsula, lasers, columnas
     .levelUpdate  = levelUpdate71,

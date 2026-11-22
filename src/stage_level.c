@@ -1334,7 +1334,8 @@ SceneId stageLevelRun(const StageLevel* L) {
         for (u8 k = 0; k < nPl; k++) {
             if (!L->dropStraight) pls[k]->x = (s16)(pls[k]->x - STAGE_DROP_BACK);
             if (pls[k]->sprite) SPR_setVisibility(pls[k]->sprite, VISIBLE);
-            playerDropIn(pls[k], (s16)(STAGE_DROP_Z + k * STAGE_DROP_STAGGER));
+            if (L->dropFrozen) playerDropInHold(pls[k], (s16)(STAGE_DROP_Z + k * STAGE_DROP_STAGGER));
+            else           playerDropIn(pls[k], (s16)(STAGE_DROP_Z + k * STAGE_DROP_STAGGER));
             updatePlayer(pls[k]);
         }
         dropTicks = L->dropStraight ? 0 : STAGE_DROP_TICKS;

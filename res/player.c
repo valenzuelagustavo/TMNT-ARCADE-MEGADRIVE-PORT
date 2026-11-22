@@ -172,6 +172,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->arcTarget     = NULL;
     p->comboBuffered = 0;
     p->comboLinger   = 0;
+    p->dropHold      = 0;
     p->airFrame      = 1;
     p->airTimer      = 0;
     p->attackIsSpecial = 0;
@@ -1025,6 +1026,7 @@ static void slashStep(Player* p, u16 joy, s16 effRight) {
             p->jumpZ  = PLAYER_AJ_POP;
         }
         p->airFrame  = 1;
+        p->dropHold  = 0;
         p->airTimer  = 0;
         p->idleTimer = 0;
         p->idleTwice = 0;
@@ -1200,6 +1202,7 @@ void updatePlayer(Player* p) {
                     p->jumpZ  = PLAYER_AJ_POP;
                 }
                 p->airFrame  = 1;
+                p->dropHold  = 0;
                 p->airTimer  = 0;
                 p->idleTimer = 0;
                 p->idleTwice = 0;
@@ -1536,7 +1539,10 @@ void updatePlayer(Player* p) {
             // Subida: frame 0. Ápice y caída: loop del frame 1 al anteúltimo.
             // Justo antes de tocar el suelo (~2 frames de anticipación,
             // predicho con la velocidad actual): último frame.
-            if ((!p->isJumpKicking ||
+            if (p->dropHold && !p->isJumpKicking && p->jumpZq > 0) {
+                // (22/11) Entrada cayendo como en la cinematica de la azotea: ultimo frame de ANIM_JUMP congelado.
+                SPR_setFrame(p->sprite, (s16)(p->sprite->animation->numFrame - 1));
+            } else if ((!p->isJumpKicking ||
                  (p->isJumpKicking == JUMPKICK_SPIN && p->sprite->animInd == ANIM_JUMP)) &&
                 playerHasNewSheet(p) && PLAYER_ARCADE_CONTROL) {
                 // (09/10) Como el arcade: frame 0 los primeros
@@ -1596,6 +1602,7 @@ void updatePlayer(Player* p) {
                 p->jumpVq  = 0;
                 p->isJumpKicking = JUMPKICK_NONE;
                 p->jumpCut = 0;
+                p->dropHold = 0;                         // (22/11)
                 p->state   = STATE_IDLE;
                 SPR_setAutoAnimation(p->sprite, TRUE);   // devolver la anim al motor
                 SPR_setAnimationLoop(p->sprite, TRUE);
@@ -2177,6 +2184,7 @@ void playerFallTo(Player* p, s16 newFeetY) {
         p->state         = STATE_JUMPING;
         p->isJumpKicking = JUMPKICK_NONE;
         p->airFrame      = 1;
+        p->dropHold      = 0;
         p->airTimer      = 0;
         p->jumpT         = PLAYER_AJ_LATE_T;
         SPR_setAutoAnimation(p->sprite, FALSE);
@@ -3264,6 +3272,13 @@ void playerDropIn(Player* p, s16 height) {
         SPR_setAnimAndFrame(p->sprite, ANIM_JUMP, 1);
     }
 }
+// (22/11) Entrada cayendo con el ultimo frame del salto congelado (como la cinematica de la azotea).
+void playerDropInHold(Player* p, s16 height) {
+    playerDropIn(p, height);
+    if (p->gameOver || !p->sprite) return;
+    p->dropHold = 1;
+    SPR_setFrame(p->sprite, (s16)(p->sprite->animation->numFrame - 1));
+}
 // (18/11) Entrada saltando desde una marca del piso (garage 4-1): mismo arranque que el
 // salto del arcade, sin patada, mirando a la derecha. 'x/y' ya los puso el nivel.
 void playerJumpIn(Player* p) {
@@ -3280,6 +3295,7 @@ void playerJumpIn(Player* p) {
         p->jumpZ  = PLAYER_AJ_POP;
     }
     p->airFrame  = 1;
+    p->dropHold  = 0;
     p->airTimer  = 0;
     p->idleTimer = 0;
     p->idleTwice = 0;

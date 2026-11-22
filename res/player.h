@@ -641,6 +641,7 @@ typedef struct {
     s16         jumpZ;
     u8          isJumpKicking;  // JUMPKICK_NONE / JUMPKICK_SOFT / JUMPKICK_STRONG
     u8          airFrame;       // Frame actual del loop de ápice (1..n-2)
+    u8          dropHold;       // (22/11) 1 = entrada cayendo con el ULTIMO frame de ANIM_JUMP congelado hasta tocar el piso (ver playerDropInHold)
     u8          airTimer;       // Ticks hasta el próximo paso del loop
     u16         kickCarry;      // Fracción de px extra de la patada fuerte (Q16, 16=1px)
     u8          kickVxQ;        // (09/11) avance del golpe aéreo en Q4 (16 = 1 px/f), según la altura
@@ -1210,6 +1211,10 @@ bool playerInManhole(const Player* p);
 // nuevo: es un salto que arranca por la mitad, asi que aterriza, se puede
 // patear en el aire y los enemigos la ignoran igual que a cualquier salto.
 void playerDropIn(Player* p, s16 height);
+// (22/11) Igual, pero la caida se dibuja como en la PRIMERA cinematica (azotea de April, escena C): el ULTIMO frame de
+// ANIM_JUMP congelado durante toda la caida (en vez de recorrer las poses del salto). Se usa en la entrada del 7-1,
+// cuando las tortugas caen despues de que la Van se estrella (StageLevel.dropFrozen).
+void playerDropInHold(Player* p, s16 height);
 // (18/11) Entrada SALTANDO desde un punto del piso (garage): arranca un salto normal
 // (como apretar C) mirando a la derecha. La deriva horizontal la pone el nivel.
 void playerJumpIn(Player* p);
