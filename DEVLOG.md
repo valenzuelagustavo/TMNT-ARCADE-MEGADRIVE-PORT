@@ -6685,3 +6685,6 @@ Causa probable: bxcSetup pedia en UN solo bloque 224 (cuadro de la llave) + pist
 
 ## 21/11 (24) - Baxter control v2 (solo parte de abajo + marco generado) - NO probado en emulador
 Nueva imagen baxter_fly_control_v2.png (240x83, solo la parte de abajo). tools/gen_baxter_control_v2.py arma res/images/lvl_4_garage/baxter_fly_control.png (320x240) pegandola en (40,157) y generando el marco de lineas blancas (medidas copiadas del original: arriba y=64 con marcas cada 8 px, laterales a +-69 del centro con marcas hacia afuera). Resultado: 98 tiles unicos (antes 190). X debe ser multiplo de 8 (x=50 dio 188).
+
+## 21/11 (25) - Pantalla de control: los soldiers no volvian a salir (solo chequeo de sintaxis / NO probado en emulador)
+Causa probable: cada spawn pide 224 tiles seguidos (soldier + cuadro grande de la llave) y yo tenia sprDefragLock=1: con sprites chicos (chispas/golpes) en medio del bloque libre ya nunca habia 224 seguidos. Ahora no se bloquea la desfragmentacion: SPR_defragVRAM solo cambia el indice del sprite oculto (no mueve los tiles cargados a mano), asi que bxcCheckMoved() compara el indice cada cuadro (y justo despues del spawn) y re-dibuja la imagen en el lugar nuevo.

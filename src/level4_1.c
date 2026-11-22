@@ -1290,7 +1290,7 @@ static bool capsuleUpdate41(Player** pls, u8 nPl, s16 camX) {
 // abre el ascensor y sigue la pelea de siempre. El grito y el tema del jefe suenan al empezar la fase.
 //
 // VRAM: la imagen son 207 tiles: se los reserva con un sprite OCULTO (como la base de los helicopteros del 6-1);
-// sprDefragLock = 1 mientras dura. Los soldiers solo entran si despues queda lugar para el cuadro grande de la
+// la desfragmentacion queda habilitada (se re-dibuja la imagen si el bloque se mueve). Los soldiers solo entran si despues queda lugar para el cuadro grande de la
 // llave (BXC_FOOT_RESERVE): con 2 tortugas pueden ser 1-2 a la vez, no 3.
 // ===========================================================================
 enum { BXC_OFF = 0, BXC_FLASH_IN, BXC_RUN, BXC_DYING, BXC_FLASH_OUT, BXC_DONE };
@@ -1394,7 +1394,6 @@ static void bxcTeardown(void) {
     if (bxcCarrier) {
         VDP_clearPlane(BG_A, TRUE);
         SPR_releaseSprite(bxcCarrier); bxcCarrier = NULL;
-        sprDefragLock = 0;
     }
     stageAOffX = 0; stageAOffY = 0;
     scaleThrowForce = FALSE;
@@ -1418,15 +1417,31 @@ static bool bxcReserve(void) {
     if (!bxcCarrier) return FALSE;
     SPR_setVisibility(bxcCarrier, HIDDEN);
     bxcTile = (u16)(bxcCarrier->attribut & TILE_INDEX_MASK);
-    sprDefragLock = 1;
     return TRUE;
+}
+
+// (21/11) Dibuja la imagen (mapa + tiles) donde esta el bloque reservado.
+static void bxcDrawOverlay(void) {
+    VDP_drawImageEx(BG_A, &bxc_overlay, TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, bxcTile), 0, 0, FALSE, TRUE);
+}
+
+// (21/11) La desfragmentacion de SGDK (SPR_defragVRAM) cambia el indice del bloque del sprite oculto pero NO
+// mueve los tiles que cargue a mano: si cambio, se vuelve a dibujar la imagen en el lugar nuevo. Antes se bloqueaba
+// la desfragmentacion y, con los sprites chicos de golpes/chispas en medio, ya no habia 224 tiles seguidos para
+// otro soldier: despues de los dos primeros no salian mas.
+static void bxcCheckMoved(void) {
+    if (!bxcCarrier) return;
+    u16 now = (u16)(bxcCarrier->attribut & TILE_INDEX_MASK);
+    if (now == bxcTile) return;
+    bxcTile = now;
+    bxcDrawOverlay();
 }
 
 // Arma todo en el pico del flash (el bloque de la imagen ya esta reservado).
 static bool bxcSetup(s16 camX) {
     if (!bxcCarrier) return FALSE;
     VDP_clearPlane(BG_A, TRUE);
-    VDP_drawImageEx(BG_A, &bxc_overlay, TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, bxcTile), 0, 0, FALSE, TRUE);
+    bxcDrawOverlay();
     memcpy(bxcTgt, bxcSave, sizeof(bxcSave));
     memcpy(&bxcTgt[48], bxc_overlay.palette->data, 16 * sizeof(u16));
     stageAOffX = camX; stageAOffY = (s16)(stageCamY - BXC_ALIGN_UP);
@@ -1505,6 +1520,7 @@ static void bxcStartDoor(void) {
 }
 
 static void bxcUpdate(Player** pls, u8 nPl, s16 camX) {
+    bxcCheckMoved();                  // por si algun sprVramFits desfragmento (frame anterior)
     if (bxcCarrier) { stageAOffX = camX; stageAOffY = (s16)(stageCamY - BXC_ALIGN_UP); }
     bxcBoomsUpdate();
     switch (bxcSt) {
@@ -1531,6 +1547,7 @@ static void bxcUpdate(Player** pls, u8 nPl, s16 camX) {
     }
     case BXC_RUN: {
         bxcFoots();
+        bxcCheckMoved();              // ... y si lo hizo este mismo frame (el spawn), en el mismo lote de DMA
         bxcMira_update(pls, nPl, camX);
         if (bxcBlink && --bxcBlink == 0) PAL_setColors(0, bxcTgt, 64, CPU);
         if (scaleThrowHits != bxcSeen) {              // llego un soldier a la pantalla
