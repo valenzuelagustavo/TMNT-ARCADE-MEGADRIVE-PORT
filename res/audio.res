@@ -174,7 +174,14 @@ WAV boss_hit "audio/6650/boss_hit.wav" XGM2 6650
 // encima de la musica del nivel). Renderizado a WAV con libgme (1.1 s, 8-bit 13300 Hz
 // mono, normalizado) para tocarlo como PCM.
 WAV rocksteady_charge_sfx "audio/6650/rocksteady_charge.wav" XGM2 6650
-WAV foot_soldier_explode "audio/6650/foot_soldier_explode.wav" XGM2 6650
+// (22/11) foot_soldier_explode pasa a la v2 de Gustavo (foot_soldier_explode_v2.wav; la anterior queda en
+// audio/6650/foot_soldier_explode.wav). Mismo simbolo: suena en todo lo que usaba la explosion (sfxBoom y demas).
+WAV foot_soldier_explode "audio/6650/foot_soldier_explode_v2.wav" XGM2 6650
+// (22/11) Tanda de Gustavo (tools/gen_sfx_nov22.py: puntas recortadas, pico 96,9%, 6650 Hz):
+//   refill_life    barrita de vida que se rellena en los titulos de nivel (scenes.c, titleHudStep)
+//   hydrant_water  chorro de agua del hidrante roto (street_2_1.c, hydUpdate)
+WAV refill_life_sfx   "audio/6650/refill_life.wav" XGM2 6650
+WAV hydrant_water_sfx "audio/6650/hydrant_water.wav" XGM2 6650
 WAV drill_sfx "audio/6650/drill.wav" XGM2 6650
 WAV electric_shock_sfx "audio/6650/electric_shock.wav" XGM2 6650
 WAV capsule_door_sfx "audio/6650/capsule_door.wav" XGM2 6650

@@ -117,6 +117,7 @@ static void winUpdate(s16 camX, s16 camY) {
 #define HYD_SPRAY_W     80
 #define HYD_JET_W      112
 #define HYD_JET_DY      12     // top de la celda del chorro, respecto de top
+#define HYD_WATER_DELAY 12     // (22/11) cuadros entre la rotura y el chorro (sonido)
 #define HYD_SPRAY_TICKS  6     // frames por cuadro del rocio
 #define HYD_JET_SPEED    6
 #define HYD_HIT_HALF_W  10     // hurtbox del hidrante para el golpe
@@ -146,6 +147,7 @@ static struct {
     Sprite* spr;          // quieto o rocio segun el estado
     bool    sprIsSpray;
     u16     tick;
+    u8      waterDelay;   // (22/11) cuadros hasta que suena el chorro (despues del golpe que lo rompe)
     // chorro con la tapa
     bool    jetOn;
     s16     jetX;         // borde izquierdo de la celda (mundo)
@@ -223,6 +225,10 @@ static void hydUpdate(s16 camX, s16 camY) {
         }
 
         if (spray) hyd[i].tick++;
+        // (22/11) El agua en chorro (hydrant_water.wav) arranca un instante despues de romperse. CH2 con prioridad
+        // 10: no pisa el golpe de rotura (CH3) y las explosiones (12) y disparos (11) si la cortan.
+        if (hyd[i].waterDelay && --hyd[i].waterDelay == 0)
+            XGM2_playPCMEx(hydrant_water_sfx, sizeof(hydrant_water_sfx), SOUND_PCM_CH2, 10, TRUE, FALSE);
 
         // Chorro con la tapa: vuela en linea recta hasta salir de camara.
         if (hyd[i].jetOn) {
@@ -248,6 +254,7 @@ static void hydOpen(u8 i, s8 dir, s8 owner) {
     hyd[i].dir   = dir;
     hyd[i].owner = owner;
     hyd[i].tick  = 0;
+    hyd[i].waterDelay = HYD_WATER_DELAY;
     hydRelease(i);                      // el proximo update pone el rocio
     // La tapa sale desde el costado del cuerpo hacia donde va el agua.
     hyd[i].jetOn   = TRUE;
@@ -520,7 +527,7 @@ void streetInit(void) {
         hyd[i].state = HYD_IDLE;
         hyd[i].hits = 0;
         hyd[i].latch = 0;
-        hyd[i].shake = 0;
+        hyd[i].shake = 0; hyd[i].waterDelay = 0;
         hyd[i].dir = 1;
         hyd[i].owner = -1;
         hyd[i].spr = NULL;

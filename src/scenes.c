@@ -2991,12 +2991,18 @@ static void titleHudStep(bool fill) {
     if (!titleHudOn) return;
     bool tick = (++titleRefillTick >= TITLE_REFILL_TICKS);
     if (tick) titleRefillTick = 0;
+    bool refilled = FALSE;
     for (u8 k = 0; k < titleNPl; k++) {
         Player* p = &titlePl[k];
-        if (!p->gameOver && p->health < PLAYER_MAX_HEALTH && (tick || fill))
+        if (!p->gameOver && p->health < PLAYER_MAX_HEALTH && (tick || fill)) {
             p->health = fill ? PLAYER_MAX_HEALTH : (s16)(p->health + 1);
+            if (!fill) refilled = TRUE;
+        }
         hudPlayerUpdate(&titleHud[k]);
     }
+    // (22/11) Un "blip" por cada barrita que se rellena (refill_life.wav), una sola vez aunque sean 2 jugadores.
+    if (refilled)
+        XGM2_playPCMEx(refill_life_sfx, sizeof(refill_life_sfx), SOUND_PCM_CH3, 10, TRUE, FALSE);
     SPR_update();
 }
 
