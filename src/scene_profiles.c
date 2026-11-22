@@ -27,7 +27,7 @@
 // ===========================================================================
 
 #include "scenes.h"
-#include "profiles.h"   // profile_portraits (4 cuadros: Leo, Mike, Don, Raph; los del selector)
+#include "profiles.h"   // profile_portraits (4 cuadros: Leo, Mike, Don, Raph; los del selector), profile_april, profile_splinter
 #include "level1.h"     // title_font, title_font_pal (la fuente arcade)
 #include "audio.h"      // music_profiles ("02 - Character Profiles.vgm")
 #include "hiscore.h"    // (22/10) hiscoreBoardAttract: despues de los perfiles, la tabla
@@ -60,7 +60,10 @@
 #define INFO_COL               2   // La descripcion va abajo de los dos
 #define INFO_ROW              20
 #define INFO_ROW_STEP          2
-#define INFO_LINES             4
+#define INFO_LINES             5   // (22/11) Splinter tiene 5 lineas (las otras 4 o menos)
+#define PROFILE_COUNT          6   // (22/11) 0=Leo 1=Mike 2=Don 3=Raph 4=April 5=Splinter
+#define PROFILE_APRIL          4
+#define PROFILE_SPLINTER       5
 
 // Cualquier boton de cualquiera de los dos joysticks corta la escena.
 #define PROFILE_ANY_BUTTON (BUTTON_UP | BUTTON_DOWN | BUTTON_LEFT | BUTTON_RIGHT | \
@@ -71,20 +74,22 @@
 // Contenido de los 4 perfiles
 // ---------------------------------------------------------------------------
 // Transcripto de res/images/profiles/*_data.png y *_profile info.png. El orden
-// es el mismo que usa el resto del juego: 0=Leo 1=Mike 2=Don 3=Raph.
+// es el mismo que usa el resto del juego: 0=Leo 1=Mike 2=Don 3=Raph (+ 4=April 5=Splinter).
 // ---------------------------------------------------------------------------
 typedef struct {
     const char             *data[DATA_LINES];   // nombre, edad, altura, peso, arma
     const char             *info[INFO_LINES];   // descripcion
+    u8                      nInfo;              // (22/11) cuantas lineas de descripcion hay
+    u8                      infoRow;            // (22/11) fila de la primera (5 lineas: una antes, para entrar en pantalla)
 } TurtleProfile;
 
-static const TurtleProfile turtleProfiles[4] = {
+static const TurtleProfile turtleProfiles[PROFILE_COUNT] = {
     {
         { "LEONARDO", "16", "5'01''", "155 LBS", "KATANA BLADE" },
         { " LEADER OF THE BOYS.",
           " IF GETS SERIOUS, HIS SWORDS START",
           "SLICING EVERYTHING IN SIGHT .....",
-          "INCLUDING SALAMI PIZZA!" } },
+          "INCLUDING SALAMI PIZZA!" }, 4, INFO_ROW },
 
     {
         { "MICHAELANGELO", "15", "5'00''", "150 LBS", "NUNCHAKUS" },
@@ -105,7 +110,24 @@ static const TurtleProfile turtleProfiles[4] = {
         { " WILD BOY OF THE BUNCH.",
           " RAW ENERGY CAN FINISH OFF A FOOT..",
           "OR A PIZZA BEFORE YOU CAN SAY",
-          "'TURTLES'." } },
+          "'TURTLES'." }, 4, INFO_ROW },
+
+    // (22/11) APRIL y SPLINTER: transcriptos de res/images/profiles/april_data.png, april_bio.png,
+    // "splinter data.png" y splinter_bio.png. Esas imagenes de datos traen 4 lineas (sin el nombre): el
+    // nombre de la primera linea se agrego igual que en las tortugas.
+    {
+        { "APRIL O'NEIL", "27", "5'08''", "115 LBS", "NEWS REPORTER" },
+        { " TURTLES BIGGEST FAN.",
+          " USES ANY EXCUSE TO PLANT HER LIPS",
+          "ON THEIR HANDSOME GREEN TURTLE-HEADS!", "", "" }, 3, INFO_ROW },
+
+    {
+        { "SPLINTER", "30", "4'00''", "125 LBS", "NINJA MASTER" },
+        { " GETS OFF ON ZEN AND HEAVY METAL",
+          "SOUNDS, I.E.THE SOUND OF SHREDDER'S",
+          "ROBOTS GETTING PULPED.",
+          " TURTLES MENTOR BUT CAN'T PERSUADE",
+          "THEM TO EAT SUSHI!" }, 5, (INFO_ROW - INFO_ROW_STEP) },
 };
 
 // Ultima tortuga mostrada, para no repetirla dos veces seguidas.
@@ -165,8 +187,8 @@ SceneId showProfiles(void) {
     SPR_initEx(420);   // Alcanza de sobra: el retrato son 128 tiles
 
     // --- Sorteo: cualquiera de las 4, pero nunca la misma dos veces seguidas ---
-    u8 pick = (u8)(random() & 3);
-    if (pick == lastProfileShown) pick = (u8)((pick + 1 + (random() % 3)) & 3);
+    u8 pick = (u8)(random() % PROFILE_COUNT);
+    if (pick == lastProfileShown) pick = (u8)((pick + 1 + (random() % (PROFILE_COUNT - 1))) % PROFILE_COUNT);
     lastProfileShown = pick;
     const TurtleProfile *tp = &turtleProfiles[pick];
 
@@ -180,14 +202,18 @@ SceneId showProfiles(void) {
     // --- Retrato: su paleta va a PAL0 (en pantalla hay uno solo por vez) ---
     // (12/11) Los 4 retratos son los del selector: un sprite de 4 cuadros con UNA paleta (FAR: se copia
     // a RAM con FAR_SAFE por si cae pasado los 3 MB).
+    // (22/11) April y Splinter: cada uno con su propia hoja y paleta (cuadro 0; April tiene el 1 = guino).
+    const SpriteDefinition *pdef = (pick == PROFILE_APRIL)    ? &profile_april
+                                 : (pick == PROFILE_SPLINTER) ? &profile_splinter
+                                                              : &profile_portraits;
     u16 portraitPal[16];
-    memcpy(portraitPal, FAR_SAFE(profile_portraits.palette->data, 32), 32);
+    memcpy(portraitPal, FAR_SAFE(pdef->palette->data, 32), 32);
     PAL_setPalette(PAL0, portraitPal, DMA);
-    Sprite *portrait = SPR_addSprite(&profile_portraits, PROFILE_START_X, PROFILE_Y,
+    Sprite *portrait = SPR_addSprite(pdef, PROFILE_START_X, PROFILE_Y,
                                      TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
     if (portrait) {
         SPR_setAutoAnimation(portrait, FALSE);
-        SPR_setFrame(portrait, pick);
+        SPR_setFrame(portrait, pick < PROFILE_APRIL ? pick : 0);
     }
 
     playMusicVol(music_profiles, PROFILE_MUSIC_VOL);
@@ -218,11 +244,19 @@ SceneId showProfiles(void) {
     }
 
     // --- 3. La descripcion, letra a letra, abajo de los dos ---
-    for (u16 i = 0; i < INFO_LINES && !quit; i++)
-        quit = profileTypewriter(tp->info[i], INFO_COL, INFO_ROW + i * INFO_ROW_STEP);
+    for (u16 i = 0; i < tp->nInfo && !quit; i++)
+        quit = profileTypewriter(tp->info[i], INFO_COL, tp->infoRow + i * INFO_ROW_STEP);
 
-    // --- 4. Se queda un rato con todo en pantalla ---
-    if (!quit) quit = profileWait(PROFILE_HOLD_TICKS);
+    // --- 4. Se queda un rato con todo en pantalla (April guina el ojo con el corazon) ---
+    if (!quit) {
+        for (u16 t = 0; t < PROFILE_HOLD_TICKS && !quit; t++) {
+            if (pick == PROFILE_APRIL && portrait) {
+                u16 m = (u16)(t % 90);
+                SPR_setFrame(portrait, (m >= 40 && m < 64) ? 1 : 0);
+            }
+            quit = profileTick();
+        }
+    }
 
     // --- Salida ---
     // Si se corto con un boton, el retrato y los textos quedan como estaban:

@@ -22,3 +22,10 @@
 // los 4 (el codigo la carga en PAL0). Reemplaza a profile_leo/mike/don/raph (los PNG viejos, cada uno con
 // su paleta, estan en images/profiles/_descartados/).
 SPRITE profile_portraits "images/profiles/profile_portraits.png" 8 16 FAST 0
+
+// (22/11) APRIL y SPLINTER (el arcade tambien tiene sus perfiles). Cada uno con SU paleta (el codigo la
+// carga en PAL0 segun quien salga). profile_april: 2 cuadros (0 normal, 1 guino con corazon;
+// tools/gen_profile_extra.py). Los textos estan en src/scene_profiles.c (transcriptos de april_data/april_bio
+// y "splinter data"/splinter_bio).
+SPRITE profile_april    "images/profiles/profile_april.png" 8 16 FAST 0
+SPRITE profile_splinter "images/profiles/splinter.png" 8 16 FAST 0
