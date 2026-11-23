@@ -57,6 +57,12 @@ GLYPHS = {
     "c": (262, 100, 265),
     "!": (282, 100, 282),
     "y": (395, 140, 399),    # "I owe you one"
+    "h": (238, 140, 241),    # (23/11) "Shell Shock"
+    "a": (59, 174, 62),      # "Thank you,"
+    "l": (248, 140, 248),    # "Shell Shock"
+    "s": (390, 20, 393),     # "Let's move it"
+    "'": (388, 20, 389),     # idem (el apostrofe con su sombra)
+    "f": (30, 135, 33),      # "One from me, guys"
 }
 SPACE_W = 3
 # (nombre, plantilla (x, y, w, h), [(texto, x, top, alineacion)])
@@ -66,6 +72,9 @@ COMPUESTOS = [
     # Plantilla: "They aint getting any prettier!" (96x32, punta en x ~71).
     ("tora_ice", (224, 208, 96, 32),
      [("Time to put you", 5, 6, "l"), ("on ice!", 90, 16, "r")]),
+    # (23/11) Baxter-mosca al entrar al garage (Mega Mode): "That's the final insult!". Misma plantilla.
+    ("final_insult", (224, 208, 96, 32),
+     [("That's the", 5, 6, "l"), ("final insult!", 90, 16, "r")]),
 ]
 
 COLMAP = {

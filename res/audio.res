@@ -399,6 +399,12 @@ WAV lets_move_vo      "audio/6650/lets_move.wav" XGM2 6650
 // queda en res/audio/hang_on_guys.wav.
 //   hang_on_guys_vo        0,931s  pico 78%  rms 20,5%
 WAV hang_on_guys_vo   "audio/6650/hang_on_guys.wav" XGM2 6650
+// (23/11) Garage, Mega Mode: Baxter-mosca al entrar volando (src/baxter_fly.c, con el globo final_insult_bubble).
+// Llego MONO 8-bit 11025 Hz de 1,73 s, muy bajo (pico 27%, rms 4,6%): puntas recortadas (10 ms antes / 20 ms despues),
+// ganancia x3,2 con la rodilla suave tanh desde el 60% hasta pico 78% y rms 20,5% sobre la voz (14,5% contando los
+// silencios del medio) y 6650 Hz. El original queda en res/audio/thats_final_insult_baxter.wav.
+//   baxter_insult_vo       1,703s  pico 78%  rms 20,5% (voz)  11.520 B en ROM
+WAV baxter_insult_vo  "audio/6650/thats_final_insult_baxter.wav" XGM2 6650
 // (31/10) "I owe you one": April besa a la tortuga (cut_scenes.c, showCutKiss). Original 8 kHz,
 // ganancia x0,794 hasta rms 22% (el nivel de los otros VO).
 //   i_owe_you_vo           0,880s  pico 79%  rms 22,0%  5.852 B

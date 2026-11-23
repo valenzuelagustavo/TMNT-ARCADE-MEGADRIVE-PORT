@@ -340,6 +340,51 @@ static void beamHits(BaxterFly* b, Player** pls, u8 nPl) {
 // ---------------------------------------------------------------------------
 // API
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// (23/11) "That's the final insult!": la voz (baxter_insult_vo) y su globo (final_insult_bubble, 96x32, de
+// tools/gen_globos.py) salen cuando Baxter-mosca entra volando a la pantalla. Voz en CH2 con prioridad 15 (como el
+// resto de las voces de los jefes; sus golpes usan CH3). El globo sigue al pelo (la punta apunta a la cabeza), con
+// VRAM chequeada (si no hay lugar la voz suena igual) y se va cuando termina la voz.
+// ---------------------------------------------------------------------------
+#define BXF_VO_RATE     6650
+#define BXF_BUB_W       96
+#define BXF_BUB_H       32
+#define BXF_BUB_TIP_X   71      // la punta del globo, desde su borde izquierdo
+#define BXF_BUB_GAP     6       // entre la punta y el pelo
+#define BXF_BUB_TAIL_F  20      // cuadros de globo despues de que termina la voz
+#define BXF_VO_ENTER_X  30      // la voz arranca cuando el pelo ya esta a este margen del borde derecho
+
+static void bubbleRelease(BaxterFly* b) {
+    if (b->bub) { SPR_releaseSprite(b->bub); b->bub = NULL; }
+}
+
+static void insultTick(BaxterFly* b, s16 camX) {
+    if (!b->voDone) {
+        // despues del grito de entrada (bossVoStart): si no, esta voz lo pisaria y el tema arrancaria sobre ella
+        if (b->state == BXF_ENTER && !bossVoActive() && b->x <= (s16)(camX + BXF_SCR_W - BXF_VO_ENTER_X)) {
+            b->voDone = TRUE;
+            b->bubT = 0;
+            XGM2_playPCMEx(baxter_insult_vo, sizeof(baxter_insult_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+        }
+        return;
+    }
+    const u16 voF = (u16)(((u32) sizeof(baxter_insult_vo) * (IS_PAL_SYSTEM ? 50 : 60)) / BXF_VO_RATE);
+    if (b->state == BXF_GONE || b->bubT >= (u16)(voF + BXF_BUB_TAIL_F)) { bubbleRelease(b); return; }
+    b->bubT++;
+    if (!b->bub && SPR_getLargestFreeVRAMBlock() >= final_insult_bubble.maxNumTile) {
+        b->bub = SPR_addSprite(&final_insult_bubble, 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (b->bub) SPR_setDepth(b->bub, SPR_MIN_DEPTH);
+    }
+    if (b->bub) {
+        s16 sx = (s16)(b->x - camX - BXF_BUB_TIP_X);
+        s16 sy = (s16)(hairY(b) - stageCamY - BXF_BUB_GAP - BXF_BUB_H);
+        if (sx < 2) sx = 2;
+        if (sx > BXF_SCR_W - BXF_BUB_W - 2) sx = BXF_SCR_W - BXF_BUB_W - 2;
+        if (sy < 2) sy = 2;
+        SPR_setPosition(b->bub, sx, sy);
+    }
+}
+
 void bxfInit(BaxterFly* b) {
     memset(b, 0, sizeof(BaxterFly));
     b->state = BXF_INACTIVE;
@@ -374,6 +419,7 @@ bool bxfIsDying(const BaxterFly* b) { return b->state == BXF_DEAD || b->state ==
 bool bxfIsGone(const BaxterFly* b)  { return b->state == BXF_GONE; }
 
 void bxfRelease(BaxterFly* b) {
+    bubbleRelease(b);
     bulletsFreeAll(b);
     beamRelease(b);
     for (u8 q = 0; q < 2; q++) if (b->shSpr[q]) { SPR_releaseSprite(b->shSpr[q]); b->shSpr[q] = NULL; }
@@ -429,7 +475,9 @@ static bool takeHits(BaxterFly* b, Player** pls, u8 nPl) {
 }
 
 void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
-    if (b->state == BXF_INACTIVE || b->state == BXF_GONE) return;
+    if (b->state == BXF_INACTIVE) return;
+    insultTick(b, camX);
+    if (b->state == BXF_GONE) return;
     b->camX = camX;
     b->arenaL = (s16)(camX + 44); b->arenaR = (s16)(camX + BXF_SCR_W - 44);
     if (b->invuln) { b->invuln--; b->blink = (u8)((b->invuln & 2) ? 2 : 0); } else b->blink = 0;
