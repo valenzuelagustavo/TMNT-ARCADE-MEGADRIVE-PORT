@@ -3,6 +3,8 @@
 #include "player_offsets.h"  // playerFrameDXTab: desplazamiento en X de cada frame
 #include "audio.h"
 
+extern bool scaleThrowForce;   // (23/11) enemy.c: la llave siempre va hacia la pantalla (pantalla de control de Baxter)
+
 s16 stageCamY = 0;   // ver player.h
 
 // ===========================================================================
