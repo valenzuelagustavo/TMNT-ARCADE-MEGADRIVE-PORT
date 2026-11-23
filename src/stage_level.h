@@ -137,6 +137,9 @@ typedef struct {
     // limite de pixeles por linea (Splinter atado en la fabrica). ovW 0 = nada.
     s16           ovCol;
     u16           ovRow, ovW, ovH;
+    // (23/11) Linea de paleta del overlay (PAL1..PAL3); 0 = PAL1 (la de las tortugas, como siempre). La fabrica usa PAL2
+    // (Splinter con la paleta de los foot soldiers blancos, que el nivel carga al arrancar Granitor).
+    u16           ovPal;
     // (18/10) TILES EXTRA reservados para el nivel (fuera del pool de
     // sprites, despues del overlay): sprites con tiles compartidos cargados a
     // mano (las columnas con laser de la fabrica). Base: stageExtraVram().

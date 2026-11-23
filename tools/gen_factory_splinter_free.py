@@ -40,6 +40,14 @@ def main():
     tied = ts.crop((0, 0, 40, 80))
     tied.save(os.path.join(D, "splinter_tied_gen.png"), transparency=0)
 
+    # (23/11) Si existe splinter_free_pal.png (168x80, celdas finales con la paleta de Gustavo; ver
+    # tools/gen_factory_splinter_pal.py) se usa tal cual.
+    pal_src = os.path.join(D, "splinter_free_pal.png")
+    if os.path.exists(pal_src):
+        Image.open(pal_src).save(os.path.join(D, "splinter_free_gen.png"), transparency=0)
+        print("ok (paleta de Gustavo)")
+        return
+
     # --- Splinter libre ---
     src = Image.open(os.path.join(D, "splinter_free.png"))
     assert src.mode == "P" and src.size == (SRC_W * N, SRC_H), src.size

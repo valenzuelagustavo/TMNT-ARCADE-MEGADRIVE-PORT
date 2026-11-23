@@ -546,6 +546,8 @@ static u8  splPhase;
 static u8  splDy, splFail, splFStep;
 static u16 splT, splHold;
 
+static bool splShown;              // (23/11) Splinter se muestra recien al arrancar Granitor (ver splinterShow71)
+
 static void splinterSetFrame(u8 f) {
     splFrame = f;
     stageOverlayFrame(splinter_tide_ts.tiles + (u32)f * (SPL_TW * SPL_TH) * 8);
@@ -559,11 +561,21 @@ static void splinterInit71(void) {
     splWait = SPL_STILL_MIN;
     splStep = 0;
     splTick = 0;
+    // (23/11) Splinter lleva SU paleta (la de los foot soldiers blancos) en PAL2, la de los foot soldiers morados: hasta que
+    // no salgan mas (bossStart71 = oleadas terminadas y ninguno vivo) no se lo dibuja, asi no se ve con los colores de otra.
+    splShown = FALSE;
+    stageOverlayClear();
+}
+
+static void splinterShow71(void) {
+    PAL_setPalette(PAL2, splinter_tied.palette->data, DMA);
+    splShown = TRUE;
     splinterSetFrame(0);
 }
 
 static void splinterUpdate71(Player** pls, u8 nPl, s16 camX) {
     (void)pls; (void)nPl;
+    if (!splShown) return;                        // (23/11) todavia no (ver splinterInit71)
     if (splPhase >= SPLR_FREE) return;            // (12/11) ya sin soga: lo lleva splinterFree71
 
     // Quieto -> forcejeo (SPL_CYCLES vueltas de splStruggle) -> quieto
@@ -590,7 +602,7 @@ static void splinterUpdate71(Player** pls, u8 nPl, s16 camX) {
         return;
     }
     if (!splRope) {
-        splRope = SPR_addSprite(&splinter_rope, rx, 0, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+        splRope = SPR_addSprite(&splinter_rope, rx, 0, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
         if (!splRope) return;                    // sin VRAM: se reintenta
         SPR_setAutoAnimation(splRope, FALSE);
         SPR_setDepth(splRope, SPR_MAX_DEPTH);
@@ -612,7 +624,7 @@ static void splinterRelease71(void) {
 static bool splinterFree71(s16 camX) {
     const s16 bx = (s16)(SPL_BODY_X - camX);
     const s16 rx = (s16)(SPL_COL * 8 + SPL_ROPE_DX - camX);
-    const u16 at = TILE_ATTR(PAL1, FALSE, FALSE, FALSE);
+    const u16 at = TILE_ATTR(PAL2, FALSE, FALSE, FALSE);   // (23/11) PAL2: la paleta de Splinter
     switch (splPhase) {
     case SPLR_TIED:
         splinterSetFrame(0);                       // deja de forcejear
@@ -891,6 +903,7 @@ static void bossStart71(s16 camX, s16 levelW) {
     granitorSpawn(&granitor, (s16)(camX + 24), (s16)(camX + SCREEN_W - 24),
                   LVL71_TOP_MIN, 216, walkTopLow71);
     pz71On = TRUE;                               // (03/11) las dos cajas de pizza
+    splinterShow71();                            // (23/11) paleta de Splinter en PAL2 y se dibuja atado
 }
 
 // ---------------------------------------------------------------------------
@@ -981,6 +994,7 @@ static const StageLevel level71 = {
     .ovRow        = SPL_ROW,
     .ovW          = SPL_TW,
     .ovH          = SPL_TH,
+    .ovPal        = PAL2,              // (23/11) Splinter con la paleta de Gustavo en PAL2 (se carga al arrancar Granitor)
     .extraTiles   = TH_VRAM_TILES,     // (18/10) columnas con laser (techno_hazards)
     .bgSlots      = 384,            // >= 358, el peor caso medido
     .maxAlive1P   = 4,               // (18/11) 5 -> 4 (se llenaba de enemigos); (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles

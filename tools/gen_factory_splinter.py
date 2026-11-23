@@ -49,12 +49,21 @@ def lv(p):
 
 
 def main():
-    src = Image.open(os.path.join(D, "splinter_tide.png"))
-    assert src.mode == "P"
-    spal = lv(src.getpalette()[:48])
-    pp = Image.open(PLAYER).getpalette()[:48]
-    dpal = lv(pp)
-    remap = [0] + [nearest(spal[i], dpal) for i in range(1, 16)]
+    # (23/11) Si existe splinter_tide_pal.png (tools/gen_factory_splinter_pal.py: el arte repintado con la paleta de
+    # Gustavo) se usa ese y sus colores TAL CUAL (sin pasarlos a la paleta de las tortugas).
+    pal_src = os.path.join(D, "splinter_tide_pal.png")
+    if os.path.exists(pal_src):
+        src = Image.open(pal_src)
+        assert src.mode == "P"
+        pp = src.getpalette()[:48]
+        remap = list(range(16))
+    else:
+        src = Image.open(os.path.join(D, "splinter_tide.png"))
+        assert src.mode == "P"
+        spal = lv(src.getpalette()[:48])
+        pp = Image.open(PLAYER).getpalette()[:48]
+        dpal = lv(pp)
+        remap = [0] + [nearest(spal[i], dpal) for i in range(1, 16)]
 
     out = Image.new("P", (CELL_W * N, CELL_H), 0)
     out.putpalette(pp)

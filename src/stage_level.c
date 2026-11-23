@@ -557,7 +557,7 @@ static void fgDrawCol(s16 col) {
     for (u16 r = r0; r < r1; r++) {
         u16 v = 0;
         if (ov && r >= cur->ovRow && r < (u16)(cur->ovRow + cur->ovH)) {
-            v = (u16)(TILE_ATTR(PAL1, FALSE, FALSE, FALSE)
+            v = (u16)(TILE_ATTR(cur->ovPal ? cur->ovPal : PAL1, FALSE, FALSE, FALSE)   // (23/11) ovPal
                       | (ovVram + (r - cur->ovRow) * cur->ovW + (u16)(col - cur->ovCol)));
         } else if (tm && col >= 0 && col < (s16)tm->w && r < tm->h) {
             u16 e   = tm->tilemap[(u32)r * tm->w + (u16)col];
