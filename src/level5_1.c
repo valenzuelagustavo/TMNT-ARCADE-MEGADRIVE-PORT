@@ -1110,6 +1110,9 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
 #define MB51_LANE         170
 #define MB51_SECOND_WAIT  120    // cuadros desde que sale el 1ro en los que todavia puede salir el 2do (si hay VRAM)
 #define MB51_END_T         30
+// (23/11) PRUEBA: 1 = el 2do jefe sale TAMBIEN con un solo jugador, al mismo tiempo que el 1ro (para ver si el nivel
+// aguanta VRAM / sprites / Mousers de los dos). 0 = como antes: el 2do solo con 2 o mas jugadores, y si hay VRAM.
+#define MB51_TWO_BOSSES_1P  1
 #define MB51_SETTLE_MAX   90     // cuadros esperando que las tortugas terminen lo que hacian antes del festejo
 static MouserBoss mouser[2];
 static u16  mbT;
@@ -1136,6 +1139,14 @@ static void bossStart51(s16 camX, s16 levelW) {
     playMusicVol(music_boss, 80);
     bossMusicSetBosses(1);
     mbSpawn(&mouser[0], camX, LVL51_WALK_Y_MIN + 16, LVL51_WALK_Y_MAX, +1, MB51_LANE);
+#if MB51_TWO_BOSSES_1P
+    // (23/11) El 2do junto con el 1ro, por el otro lado (si no hay VRAM todavia, lo reintenta bossUpdate51).
+    if (mbVramFits()) {
+        mbSecond = TRUE;
+        bossMusicSetBosses(2);
+        mbSpawn(&mouser[1], camX, LVL51_WALK_Y_MIN + 16, LVL51_WALK_Y_MAX, -1, (s16)(MB51_LANE + 20));
+    }
+#endif
 }
 
 static bool bossDying51(void);
@@ -1143,7 +1154,7 @@ static bool bossDying51(void);
 static bool bossUpdate51(Player** pls, u8 nPl, s16 camX) {
     if (!mouserMode()) return TRUE;
     mbT++;
-    if (!mbSecond && nPl >= 2 && mbT <= MB51_SECOND_WAIT && !mbIsDying(&mouser[0]) && mbVramFits()) {
+    if (!mbSecond && (nPl >= 2 || MB51_TWO_BOSSES_1P) && mbT <= MB51_SECOND_WAIT && !mbIsDying(&mouser[0]) && mbVramFits()) {
         mbSecond = TRUE;
         bossMusicSetBosses(2);
         mbSpawn(&mouser[1], camX, LVL51_WALK_Y_MIN + 16, LVL51_WALK_Y_MAX, -1, (s16)(MB51_LANE + 20));

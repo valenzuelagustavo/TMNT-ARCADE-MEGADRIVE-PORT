@@ -6785,3 +6785,9 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - tools/gen_bebop_sheet.py y gen_rocksteady_sheet.py: boss_shadow.add(..., idx=1, dither=True): la sombra pasa del gris liso (indice 2) al negro de los contornos (indice 1) con dithering (tablero en el borde, macizo en el centro). Mismo tamano y posicion de siempre (alto 5, ancho segun los pies, pegada al borde de abajo de la celda).
 - Se regeneraron res/sprites/bebop_boss_gen.png y rocksteady_boss_gen.png: solo cambian pixeles de la sombra (3226 y 6841, antes indice 2, ahora 0/1); el resto de las hojas, el disparo de Bebop y la bala de Rocksteady quedan identicos. Paleta sin tocar.
 - Solo revisado en una vista previa de las hojas, NO probado en emulador.
+
+## 23/11 (47) - PRUEBA: dos jefes Mouser a la vez tambien con un jugador
+- level5_1.c: MB51_TWO_BOSSES_1P = 1. En bossStart51 sale el 2do jefe junto con el 1ro (por la izquierda, lane +20) con cualquier cantidad de jugadores, siempre que mbVramFits() de el visto despues de crear el 1ro; si no hay VRAM en ese momento, bossUpdate51 lo reintenta durante MB51_SECOND_WAIT (120 cuadros) como antes. Con la musica de 2 jefes (bossMusicSetBosses(2)).
+- Para volver al comportamiento anterior (2do jefe solo con 2+ jugadores): MB51_TWO_BOSSES_1P 0.
+- Que mirar al probar: si aparecen los dos (si no, es falta de VRAM: mbVramFits pide la hoja + 64 tiles libres), parpadeos de sprites con los dos jefes + Mousers + bolas de fuego, lentitud, y que el nivel termine recien cuando mueren los dos.
+- Solo chequeo de sintaxis, NO probado en emulador.
