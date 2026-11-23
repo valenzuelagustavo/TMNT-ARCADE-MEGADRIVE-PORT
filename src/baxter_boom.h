@@ -19,6 +19,8 @@
 #define BAXBOOM_SIZE     128                                // ancho/alto del conjunto
 
 bool baxBoomStart(s16 cx, s16 cy, u8 pal, s16 camX, s16 camY);
+// (22/11) con otra hoja de la misma forma que fw_bomb_boom (el jefe Mouser: su paleta)
+bool baxBoomStartDef(const SpriteDefinition* def, s16 cx, s16 cy, u8 pal, s16 camX, s16 camY);
 void baxBoomUpdate(s16 camX, s16 camY);
 void baxBoomRelease(void);
 void baxBoomForget(void);

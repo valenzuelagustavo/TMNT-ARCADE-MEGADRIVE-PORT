@@ -15,6 +15,13 @@ SPRITE  fw_tire    "images/lvl_5_freeway/fw_tire.png"     8 7   FAST 0
 SPRITE  fw_bomb_boom "images/lvl_5_freeway/fw_bomb_boom.png" 8 8 FAST 0
 SPRITE  fw_moto_alone "images/lvl_5_freeway/fw_moto_alone-sheet.png" 15 8 FAST 0
 SPRITE  fw_tire_pile  "images/lvl_5_freeway/pile_tire.png"           7 10 FAST 0
+// (22/11) JEFE MOUSER (Mega Mode, src/mouser_boss.c). Hoja generada por tools/gen_mouser_boss.py desde
+// mouser_boss.png (16 colores con la sombra negra con dithering): celdas de 104x104, 6 animaciones
+// (0 camina, 1 bola de fuego, 2 boca abierta, 3 golpeado, 4 salto, 5 tirado). Paleta PAL2 (la carga mbSpawn).
+SPRITE  mouser_boss  "images/lvl_5_freeway/mouser_boss_sheet.png" 13 13 FAST 0
+SPRITE  mouser_fire  "images/lvl_5_freeway/mouser_fire.png"       4 4   FAST 0
+// mouser_boom: la explosion de la muerte, con la paleta del jefe (PAL2)
+SPRITE  mouser_boom  "images/lvl_5_freeway/mouser_boom.png"       8 8   FAST 0
 
 // =============================================================================
 // level5_1_far.res - los tiles del fondo streameado, en la zona FAR de la ROM (18/11)

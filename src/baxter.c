@@ -90,6 +90,7 @@ typedef struct {
     u8       arcade;       // (09/11) Mouser de la cloaca / fabrica: IA del arcade (ratArcadeMove)
     u8       aiPh;         //   fase: RA_CHASE / RA_CREEP / RA_SIT / RA_BACK
     u16      aiT;
+    u16      leapQ;        // (22/11) salto del jefe Mouser: avance horizontal (Q8) mientras cae; 0 = cae derecho
 } BaxterRat;
 
 static BaxterRat rats[MAX_BAXTER_RATS];
@@ -284,6 +285,7 @@ static void ratToWalk(BaxterRat* r) {
     r->state = RAT_WALK;
     r->timer = 0;
     r->z = 0;
+    r->leapQ = 0;                                   // (22/11)
     if (!r->chaser) ratPickSpot(r);
     ratSetWalk2(r, RAT_ANIM_SIDE_A);
 }
@@ -326,6 +328,7 @@ static void ratSpawnFromShip(s16 x, s16 shipTop, s16 groundY) {
         r->anim  = 0xFF;
         r->victim = NULL;
         r->chaser = (ratChaserCount() < RAT_CHASERS) ? 1 : 0;
+        r->leapQ = 0;                          // (22/11)
         ratSetAnim(r, RAT_ANIM_JUMP, FALSE);   // baja en la pose del salto
         if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
         return;
@@ -358,11 +361,43 @@ bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomD
         // puntos al azar y se quedaba caminando perdido). Las ratas de la nave
         // de Baxter siguen con RAT_CHASERS.
         r->chaser = 1;
+        r->leapQ = 0;                      // (22/11)
         r->arcade = 1;                     // (09/11)
         r->aiPh = 0; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF;   // RA_CHASE
         // (16/10) Primero sale del hueco caminando (fila 8, 3 poses a mano) y
         // recien despues cae en la pose del salto (ver RAT_FALL).
         ratSetAnim(r, RAT_ANIM_EMERGE, FALSE);
+        if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
+        return TRUE;
+    }
+    return FALSE;
+}
+
+// (22/11) Mouser que SALTA de la boca del jefe Mouser (Mega Mode, mouser_boss.c): sale ya en la pose del
+// salto (sin la animacion del hueco) desde (x, landY) a 'z' de altura, avanzando 'dir' * vxQ (Q8) mientras
+// cae; al tocar el piso pasa a la IA de siempre (persigue a la tortuga). FALSE si no hay VRAM / lugar.
+bool baxterRatSpawnLeap(const SpriteDefinition* def, const SpriteDefinition* boomDef,
+                        s16 x, s16 landY, s16 z, s8 dir, u16 vxQ) {
+    if (!sprVramFits(def->maxNumTile)) return FALSE;
+    for (u16 i = 0; i < MAX_BAXTER_RATS; i++) {
+        BaxterRat* r = &rats[i];
+        if (r->state != RAT_INACTIVE) continue;
+        r->sprite = SPR_addSprite(def, -60, -60, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+        if (!r->sprite) return FALSE;
+        r->state   = RAT_FALL;
+        r->boomDef = boomDef;
+        r->latchSprite = NULL;
+        r->latchDef = (def == &sewer_mouser) ? &sewer_mouser_latch : NULL;
+        r->x = x; r->y = landY; r->landY = landY;
+        r->z = (z > 0) ? z : 1;
+        r->dir = dir; r->timer = 0;
+        r->accX = r->accY = r->accZ = 0;
+        r->anim = 0xFF; r->victim = NULL;
+        r->chaser = 1;
+        r->arcade = 1;
+        r->aiPh = 0; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF;
+        r->leapQ = vxQ;
+        ratSetAnim(r, RAT_ANIM_JUMP, FALSE);
         if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
         return TRUE;
     }
@@ -478,6 +513,7 @@ void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
                 ratSetAnim(r, RAT_ANIM_JUMP, FALSE);
                 if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
             }
+            if (r->leapQ) r->x = (s16)(r->x + r->dir * bxStep(&r->accX, r->leapQ));   // (22/11)
             r->z -= bxStep(&r->accZ, RAT_FALL_Q);
             if (r->z <= 0) ratToWalk(r);
             break;

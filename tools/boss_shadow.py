@@ -31,13 +31,22 @@ SHADOW_MAX = 72     # ancho maximo (px)
 FEET_ROWS = 10      # filas de abajo del dibujo que cuentan como "los pies"
 
 
-def add(grid, cw, ch, idx=SHADOW_IDX):
+def add(grid, cw, ch, idx=SHADOW_IDX, floor=None, dither=False, skip_rows=(), w_min=None, w_max=None, h=None):
     """Devuelve una copia de la grilla (indices, 0 = transparente) con la
-    sombra en cada celda que tenga dibujo."""
+    sombra en cada celda que tenga dibujo.
+    (22/11) Opciones nuevas (Mouser boss): floor = fila de la celda donde esta el piso (la sombra queda
+    centrada en esa linea; por defecto, pegada al borde de abajo); dither = tablero de ajedrez en el borde
+    y macizo en el centro; skip_rows = filas de celdas SIN sombra (las del salto: va aparte); w_min/w_max/h
+    = ancho minimo/maximo y alto propios."""
     out = grid.copy()
+    wmin = SHADOW_MIN if w_min is None else w_min
+    wmax = SHADOW_MAX if w_max is None else w_max
+    sh = SHADOW_H if h is None else h
     R, C = grid.shape[0] // ch, grid.shape[1] // cw
     for r in range(R):
         for c in range(C):
+            if r in skip_rows:
+                continue
             cell = out[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]
             art = cell != 0
             ys = np.nonzero(art.any(1))[0]
@@ -47,12 +56,17 @@ def add(grid, cw, ch, idx=SHADOW_IDX):
             feet = art[max(0, bot - FEET_ROWS + 1):bot + 1]
             xs = np.nonzero(feet.any(0))[0]
             x0, x1 = xs[0], xs[-1]
-            w = int(np.clip(x1 - x0 + 1 + 2 * SHADOW_PAD, SHADOW_MIN, SHADOW_MAX))
+            w = int(np.clip(x1 - x0 + 1 + 2 * SHADOW_PAD, wmin, wmax))
             cx = (x0 + x1) / 2.0
             rx = w / 2.0
-            ry = SHADOW_H / 2.0
-            cy = ch - ry                       # centro: media altura arriba del borde
-            for y in range(ch - SHADOW_H, ch):
+            ry = sh / 2.0
+            if floor is None:
+                cy = ch - ry                   # centro: media altura arriba del borde
+                yA = ch - sh
+            else:
+                cy = floor + 0.5               # centrada en la linea del piso
+                yA = int(floor + 0.5 - ry + 0.5)
+            for y in range(yA, min(ch, yA + sh)):
                 dy = (y + 0.5 - cy) / ry
                 if abs(dy) >= 1:
                     continue
@@ -61,5 +75,11 @@ def add(grid, cw, ch, idx=SHADOW_IDX):
                 b = int(np.ceil(cx + hw - 0.5))
                 a, b = max(0, a), min(cw - 1, b)
                 row = cell[y, a:b + 1]
-                row[row == 0] = idx
+                if dither:
+                    for xx in range(a, b + 1):
+                        core = abs(xx - cx) <= 0.45 * hw and abs(dy) <= 0.45
+                        if (core or ((xx + y) & 1) == 0) and cell[y, xx] == 0:
+                            cell[y, xx] = idx
+                else:
+                    row[row == 0] = idx
     return out

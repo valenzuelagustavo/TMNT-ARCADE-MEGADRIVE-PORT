@@ -6,6 +6,7 @@
 #define BB_HALF   (BAXBOOM_SIZE / 2)
 
 static struct { Sprite* s[4]; u8 owner[4]; s16 cx, cy; u8 frame, tick; } bb;
+static const SpriteDefinition* bbDef = &fw_bomb_boom;   // (22/11) baxBoomStartDef: otra hoja (con otra paleta)
 
 void baxBoomForget(void) {
     for (u16 q = 0; q < 4; q++) bb.s[q] = NULL;
@@ -20,7 +21,7 @@ bool baxBoomActive(void) { return (bool)(bb.s[0] != NULL); }
 
 static Sprite* bbMirror(const Sprite* m, u16 anim, bool hf, bool vf, u8 pal) {
     if (!m) return NULL;
-    Sprite* s = SPR_addSpriteEx(&fw_bomb_boom, -128, -128,
+    Sprite* s = SPR_addSpriteEx(bbDef, -128, -128,
                                 TILE_ATTR_FULL(pal, TRUE, FALSE, FALSE, m->attribut & TILE_INDEX_MASK), 0);
     if (!s) return NULL;
     SPR_setAnimAndFrame(s, (s16)anim, 0);
@@ -39,15 +40,21 @@ static void bbPlace(s16 camX, s16 camY) {
 
 // Dos cuartos de la izquierda (arriba y abajo) y sus espejos; con poco VRAM, uno solo y tres espejos.
 bool baxBoomStart(s16 cx, s16 cy, u8 pal, s16 camX, s16 camY) {
+    return baxBoomStartDef(&fw_bomb_boom, cx, cy, pal, camX, camY);
+}
+
+// (22/11) La misma explosion con otra hoja de la misma forma (8 cuadros, 2 animaciones de 64x64)
+bool baxBoomStartDef(const SpriteDefinition* def, s16 cx, s16 cy, u8 pal, s16 camX, s16 camY) {
     baxBoomRelease();
-    const u16 T = fw_bomb_boom.maxNumTile;
+    bbDef = def;
+    const u16 T = def->maxNumTile;
     if (!sprVramFits(T)) return FALSE;
     Sprite** sp = bb.s;
-    sp[0] = SPR_addSprite(&fw_bomb_boom, -128, -128, TILE_ATTR(pal, TRUE, FALSE, FALSE));
+    sp[0] = SPR_addSprite(bbDef, -128, -128, TILE_ATTR(pal, TRUE, FALSE, FALSE));
     if (!sp[0]) return FALSE;
     SPR_setAnimAndFrame(sp[0], 0, 0);
     if (SPR_getLargestFreeVRAMBlock() >= T) {
-        sp[2] = SPR_addSprite(&fw_bomb_boom, -128, -128, TILE_ATTR(pal, TRUE, FALSE, FALSE));
+        sp[2] = SPR_addSprite(bbDef, -128, -128, TILE_ATTR(pal, TRUE, FALSE, FALSE));
         if (sp[2]) SPR_setAnimAndFrame(sp[2], 1, 0);
     }
     if (sp[2]) {

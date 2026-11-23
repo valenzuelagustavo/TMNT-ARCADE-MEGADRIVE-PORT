@@ -50,6 +50,10 @@
 #include "props_2_1.h"         // pizza_time_bubble
 #include "audio.h"
 #include "sfx_mix.h"
+#include "boss_vo.h"            // (22/11) bossMusicSetBosses
+#include "baxter.h"             // (22/11) baxterRat*: los Mousers que salen de la boca del jefe
+#include "baxter_boom.h"        // (22/11) la explosion de la muerte del jefe
+#include "mouser_boss.h"        // (22/11) jefe Mouser (Mega Mode)
 
 #define SCREEN_W           320
 #define LVL51_W            2104
@@ -443,8 +447,13 @@ static void endRelease(void) {
         if (pile[j]) { SPR_releaseSprite(pile[j]); pile[j] = NULL; }
 }
 
+// (22/11) MEGA MODE: al final de la autopista sale el jefe Mouser (mouser_boss.c). Para dejar VRAM libre no se
+// muestran la barricada (vallas) ni las pilas de gomas; la pared invisible (lvl51WalkTop) sigue donde estaba.
+static bool mouserMode(void) { return (bool)(dificultad != DIFICULTAD_ARCADE); }
+
 static void endUpdate(s16 camX) {
     if (camX < END_SHOW_CAM) return;
+    if (mouserMode()) return;
     if (!valla[VALLA_OWNER] && sprVramFits(fw_valla.maxNumTile)) {
         valla[VALLA_OWNER] = SPR_addSprite(&fw_valla, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
         if (valla[VALLA_OWNER]) SPR_setAutoAnimation(valla[VALLA_OWNER], FALSE);
@@ -729,7 +738,7 @@ static bool thrStart(u8 kind, s8 side, s16 camX) {
         // (23/10) Los de la GOMA del final salen de atras de una pila de gomas
         // (y se llevan una): arrancan escondidos detras de la pila, hacia la
         // izquierda.
-        if (kind && camX >= END_SHOW_CAM) {
+        if (kind && camX >= END_SHOW_CAM && !mouserMode()) {     // (22/11) en Mega no hay pilas
             s16 j = pileTake();
             if (j >= 0) {
                 thr[i].x = (s16)(pileX[j] + PILE_W / 2);
@@ -1091,6 +1100,73 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
 }
 
 // ===========================================================================
+// JEFE MOUSER (22/11) -- solo MEGA MODE (dificultad != ARCADE). En Arcade los hooks no hacen nada: el nivel
+// termina al llegar al final, como siempre. Con 2 jugadores salen DOS jefes a la vez si hay VRAM
+// (mbVramFits), el 2do por la izquierda. El nivel termina cuando se fueron los jefes, los Mousers que
+// soltaron y la ultima explosion.
+// ===========================================================================
+#define MB51_LANE         170
+#define MB51_SECOND_WAIT  120    // cuadros desde que sale el 1ro en los que todavia puede salir el 2do (si hay VRAM)
+#define MB51_END_T         30
+static MouserBoss mouser[2];
+static u16  mbT;
+static u16  mbEnd;
+static bool mbSecond;
+
+static void bossInit51(void) {
+    mbT = 0; mbEnd = 0; mbSecond = FALSE;
+    memset(mouser, 0, sizeof(mouser));
+    if (!mouserMode()) return;
+    mbInit(&mouser[0], 0);
+    mbInit(&mouser[1], 1);
+    baxterRatInitAll();
+}
+
+static void bossStart51(s16 camX, s16 levelW) {
+    (void)levelW;
+    if (!mouserMode()) return;
+    mbPaletteLoad();
+    XGM2_setLoopNumber(-1);
+    playMusicVol(music_boss, 80);
+    bossMusicSetBosses(1);
+    mbSpawn(&mouser[0], camX, LVL51_WALK_Y_MIN + 16, LVL51_WALK_Y_MAX, +1, MB51_LANE);
+}
+
+static bool bossUpdate51(Player** pls, u8 nPl, s16 camX) {
+    if (!mouserMode()) return TRUE;
+    mbT++;
+    if (!mbSecond && nPl >= 2 && mbT <= MB51_SECOND_WAIT && !mbIsDying(&mouser[0]) && mbVramFits()) {
+        mbSecond = TRUE;
+        bossMusicSetBosses(2);
+        mbSpawn(&mouser[1], camX, LVL51_WALK_Y_MIN + 16, LVL51_WALK_Y_MAX, -1, (s16)(MB51_LANE + 20));
+    }
+    baxterRatSetArena(camX, (s16)(camX + SCREEN_W), LVL51_WALK_Y_MIN + 8, LVL51_WALK_Y_MAX);
+    mbUpdate(&mouser[0], pls, nPl, camX);
+    mbUpdate(&mouser[1], pls, nPl, camX);
+    mbFlashUpdate(mouser, 2);
+    baxterRatUpdateAll(pls, nPl, camX, stageWalkTopAt);
+    baxterRatPlayerHits(pls, nPl);
+    baxBoomUpdate(camX, stageCamY);
+    bool gone0 = mbIsGone(&mouser[0]);
+    bool gone1 = (mouser[1].state == MB_INACTIVE) || mbIsGone(&mouser[1]);
+    if (gone0 && gone1 && baxterRatBusyCount() == 0 && !baxBoomActive()) return (bool)(++mbEnd >= MB51_END_T);
+    return FALSE;
+}
+
+static bool bossDying51(void) {
+    if (!mouserMode()) return FALSE;
+    return (bool)(mbIsDying(&mouser[0]) && (mouser[1].state == MB_INACTIVE || mbIsDying(&mouser[1])));
+}
+
+static void bossRelease51(void) {
+    if (!mouserMode()) return;
+    mbRelease(&mouser[0]);
+    mbRelease(&mouser[1]);
+    baxterRatReleaseAll();
+    baxBoomRelease();
+}
+
+// ===========================================================================
 // OLEADAS (08/11: de los registros de spawn de la ROM del arcade; antes (12/10) salian
 // del video, con X x 0,867, y estaban corridas hasta ~200 px)
 // ===========================================================================
@@ -1202,6 +1278,11 @@ static const StageLevel level51 = {
     .waves        = waves51,
     .nWaves       = sizeof(waves51) / sizeof(waves51[0]),
     .bossFeetX    = END_WALL_X - 80,   // (23/10) antes de las vallas (2000 ya es pared)
+    .bossInit     = bossInit51,        // (22/11) jefe Mouser, solo Mega Mode (en Arcade no hacen nada)
+    .bossStart    = bossStart51,
+    .bossUpdate   = bossUpdate51,
+    .bossDying    = bossDying51,
+    .bossRelease  = bossRelease51,
     .music        = music_freeway,
     .musicVol     = 80,
     .levelInit    = lvl51Init,
