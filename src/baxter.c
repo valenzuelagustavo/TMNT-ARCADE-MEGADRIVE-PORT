@@ -462,9 +462,14 @@ static void ratArcadeMove(BaxterRat* r, Player* tgt) {
     s16 px = (s16)(getPlayerWorldX(tgt) + PLAYER_SPRITE_W / 2), py = getPlayerY(tgt);
     s16 dX = (s16)(px - r->x), dY = (s16)(py - r->y);
     s8  side = (r->x >= px) ? 1 : -1;            // de que lado de la tortuga esta
-    bool down = !playerCanBeHit(tgt) && !playerIsGrabbed(tgt);
+    const bool canHit = playerCanBeHit(tgt);
+    // (23/11) Los Mousers del jefe NO se retiran: "down" (la tortuga no se puede golpear: saltando, con
+    // invulnerabilidad, en un especial...) hacia que retrocedieran y se quedaran sentados mientras jugaba, que es
+    // justo cuando mas hay que perseguirla. Ahora siguen pegados a ella y solo muerden cuando se puede.
+    bool down = !canHit && !playerIsGrabbed(tgt);
+    if (r->fierce) down = FALSE;
     // Muerde: en su lane y a 0x30 o menos.
-    if (!down && r->aiPh != RA_SIT && xabs(dY) <= RAT_ATK_DY + 1 && xabs(dX) <= RA_BITE_DX &&
+    if (!down && (canHit || !r->fierce) && r->aiPh != RA_SIT && xabs(dY) <= RAT_ATK_DY + 1 && xabs(dX) <= RA_BITE_DX &&
         !playerIsGrabbed(tgt)) {
         ratStartJump(r, (dX >= 0) ? 1 : -1);
         return;

@@ -187,8 +187,7 @@ SceneId showCutVan(void) {
 // Cada una es UN sprite grande con su propia linea de paleta (4 tortugas = 39 colores, no entran en una) y 10
 // cuadros que van de chico a tamano real (tools/gen_cut_skate.py, cut_skate_far.res). Salen del mismo punto de
 // fuga (SKT_X0/Y0), cada una un rato despues de la anterior (SKT_STAGGER), creciendo y yendo a su lugar con un
-// frenado al final; asi las cuatro "encajan" como en la imagen. La capa: Raph por delante de Don y Mike (se agrega
-// primero). Con el ejemplo calzado a escala 1.0: las posiciones son la esquina de la caja de cada tortuga.
+// frenado al final; asi las cuatro "encajan" como en la imagen. La capa: Mike por delante de Raph y Raph por delante de Don (se agregan en ese orden). Con el ejemplo calzado a escala 1.0: las posiciones son la esquina de la caja de cada tortuga.
 // START la saltea. En Arcade no existe: pasa de largo al 4-2.
 #define SKT_FRAMES        10     // cuadros por hoja (gen_cut_skate.py: SCALES)
 #define SKT_STEP_TICKS     4     // cuantos cuadros de pantalla dura cada tamano
@@ -209,9 +208,9 @@ typedef struct {
 
 // En el orden de las capas: la primera queda por delante
 static const SktTurtle sktTurtle[4] = {
+    { &cut_skate_mike,  81, 108,  81, 105, PAL2 },   // (23/11) Mike por delante de Raph
     { &cut_skate_raph, 105,  61,  64,  76, PAL0 },
     { &cut_skate_don,  143,  19, 102,  98, PAL1 },
-    { &cut_skate_mike,  81, 108,  81, 105, PAL2 },
     { &cut_skate_leo,  150,  94,  95, 131, PAL3 },
 };
 
