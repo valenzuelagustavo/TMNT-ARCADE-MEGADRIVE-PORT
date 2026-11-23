@@ -167,6 +167,26 @@ for k, i in enumerate([10, 19, 24]):
     bl[oy:oy + h, ox:ox + w] = f
 save(bl, 'res/sprites/baxter_fly_bullet_gen.png')
 
+# --- sombra (23/11): negra con dithering, la misma elipse que la de Bebop / Rocksteady / jefe Mouser ----------------
+# Antes era el ovalo gris de las tortugas (jump_shadow, 2 sprites) y solo aparecia en el aire. Ahora es una sola elipse
+# negra (el indice 15 = el negro de los contornos) que se ve SIEMPRE, tambien caminando: queda pegada a los pies.
+# 5 cuadros de SH_CW x 8 (elipse en las filas 2..6, centrada en la linea del piso): 0 = tirado (ancha), 1 = de pie,
+# 2..4 = se achica con la altura (baxter_fly.c shadowPlace). Paleta = la del cuerpo (PAL2).
+import boss_shadow
+SH_BLACK = 15
+SH_CW, SH_CHH = 80, 8
+SH_WIDTHS = [72, 60, 56, 52, 48]
+shs = np.zeros((SH_CHH, SH_CW * len(SH_WIDTHS)), np.uint8)
+for k, w in enumerate(SH_WIDTHS):
+    g = np.zeros((16, SH_CW), np.uint8)
+    fw = w - 2 * boss_shadow.SHADOW_PAD
+    fx0 = (SH_CW - fw) // 2
+    g[0:10, fx0:fx0 + fw] = 1                     # "pies" falsos (se borran despues)
+    g = boss_shadow.add(g, SH_CW, 16, idx=SH_BLACK, floor=12, dither=True, w_min=w, w_max=w, h=5)
+    g[0:10, :] = 0
+    shs[:, k * SH_CW:(k + 1) * SH_CW] = g[8:8 + SH_CHH, :]
+save(shs, 'res/sprites/baxter_fly_shadow_gen.png')
+
 with open('src/baxter_fly_art.h', 'w') as fh:
     fh.write('// GENERADO por tools/gen_baxter_fly.py (19/11). No editar a mano.\n#ifndef _BAXTER_FLY_ART_H_\n#define _BAXTER_FLY_ART_H_\n')
     fh.write('#define BXF_CW %d\n#define BXF_CH %d\n#define BXF_HX %d   // el pelo, en la celda (cuerpo mirando a la derecha)\n#define BXF_HY %d\n' % (CW, CH, HX, HY))

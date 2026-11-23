@@ -6812,3 +6812,11 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Cursor: MENU_ITEM_STEP 17 -> 16, MENU_ITEM_Y0 = fila * 8, MENU_CURSOR_DY -6 (valores estimados a ojo: si la cabecita queda alta o baja, ajustar MENU_CURSOR_DY).
 - menus.res: sacados title_menu3 / title_menu4 (ya sin uso) -> menos ROM. Los PNG quedan en res/images/intro_tmnt/genesis/. menuVram desaparece.
 - Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador.
+
+## 23/11 (51) - Sombra de Baxter-mosca: negra con dithering, siempre visible
+- Antes: 2 ovalos grises de las tortugas (jump_shadow, PAL1) solo mientras z > 2, a +-8 px del pelo. En el piso no tenia sombra y al despegar/aterrizar quedaba separada de los pies.
+- Ahora: UN sprite baxter_fly_shadow (res/sprites/baxter_fly_shadow_gen.png, 5 cuadros de 80x8, PAL2 = paleta del cuerpo) con la misma elipse negra con dithering de Bebop / Rocksteady / Mouser (boss_shadow.add; negro = indice 15, el de los contornos). Generada por tools/gen_baxter_fly.py (el resto de sus salidas quedo identico).
+- baxter_fly.c (shadowPlace): siempre visible (menos GONE, y parpadea con el cuerpo al morir), centrada en la linea del piso (gy - 4, igual que la del Mouser) y en la X del pelo. Cuadro 0 = tirado (72 px), 1 = de pie (60), 2..4 = 56/52/48 segun z (<= 8, < 32, < 64, resto). En el aire sigue en el piso, debajo del cuerpo.
+- res/level4_1_far.res: SPRITE baxter_fly_shadow 10 1. Costo ~1 KB de ROM.
+- Si en el piso la sombra queda corrida del centro de los pies (el pelo no esta exactamente sobre ellos al caminar), ajustar la X en shadowPlace.
+- Solo chequeo de sintaxis (gcc -fsyntax-only) + rescomp, NO probado en emulador.

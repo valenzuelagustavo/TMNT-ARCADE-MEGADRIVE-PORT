@@ -48,6 +48,8 @@ SPRITE  baxter_fly        "sprites/baxter_fly_gen.png"        14 13 FAST 0
 SPRITE  baxter_fly_beam_h "sprites/baxter_fly_beam_h_gen.png" 15 4  FAST 0
 SPRITE  baxter_fly_beam_d "sprites/baxter_fly_beam_d_gen.png" 13 13 FAST 0
 SPRITE  baxter_fly_bullet "sprites/baxter_fly_bullet_gen.png" 2  2  FAST 0
+// (23/11) sombra negra con dithering (5 cuadros de 80x8: tirado, de pie, 3 alturas). Paleta PAL2 (la del cuerpo). tools/gen_baxter_fly.py
+SPRITE  baxter_fly_shadow "sprites/baxter_fly_shadow_gen.png" 10 1 FAST 0
 
 // (21/11) PANTALLA DE CONTROL de Baxter (tools/gen_baxter_control.py): las dos pistolas de los costados (2 cuadros de
 // 24x24: normal / disparo; PAL2, la de los foot soldiers) y la mira (2 cuadros de 32x32: apuntando blanca /

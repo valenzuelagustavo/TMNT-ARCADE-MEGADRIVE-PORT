@@ -68,20 +68,31 @@ static s16 zCeil(const BaxterFly* b, s16 gy) {
 // ---------------------------------------------------------------------------
 // Sprites
 // ---------------------------------------------------------------------------
+// (23/11) Sombra: la misma elipse negra con dithering que la de Bebop / Rocksteady / Mouser (baxter_fly_shadow, de
+// tools/gen_baxter_fly.py; PAL2 = la del cuerpo). Un solo sprite, SIEMPRE visible (antes eran 2 ovalos grises de las
+// tortugas y solo aparecian en el aire, asi que en el piso no tenia sombra o quedaba separada de los pies). Cuadros:
+// 0 = tirado (ancha), 1 = de pie, 2..4 = se achica con la altura. Centrada en la linea del piso (gy), donde pisan los pies.
+#define BXF_SH_W   80
 static void shadowPlace(BaxterFly* b, s16 camX, bool show) {
-    for (u8 q = 0; q < 2; q++) {
-        if (!show) { if (b->shSpr[q]) SPR_setVisibility(b->shSpr[q], HIDDEN); continue; }
-        if (!b->shSpr[q]) {
-            b->shSpr[q] = SPR_addSprite(&jump_shadow, -64, -64, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
-            if (!b->shSpr[q]) continue;
-            SPR_setAutoAnimation(b->shSpr[q], FALSE);
-            SPR_setFrame(b->shSpr[q], 0);
-        }
-        SPR_setVisibility(b->shSpr[q], VISIBLE);
-        s16 cx = (s16)(b->x - camX + (q ? 8 : -8));
-        SPR_setPosition(b->shSpr[q], (s16)(cx - 16), (s16)(b->gy - stageCamY - 4));
-        SPR_setDepth(b->shSpr[q], (s16)(-(b->gy) + 1));
+    Sprite** sp = &b->shSpr[0];
+    if (!show) { if (*sp) SPR_setVisibility(*sp, HIDDEN); return; }
+    if (!*sp) {
+        *sp = SPR_addSprite(&baxter_fly_shadow, -96, -96, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+        if (!*sp) return;
+        SPR_setAutoAnimation(*sp, FALSE);
+        SPR_setFrame(*sp, 1);
     }
+    bool tumbled = (b->anim == BXF_ANIM_DOWN) || (b->anim == BXF_ANIM_FALL && b->frame == 3);
+    u8 k;
+    if (tumbled && b->z <= BXF_GROUND_Z) k = 0;
+    else if (b->z <= BXF_GROUND_Z)       k = 1;
+    else if (b->z < 32)                  k = 2;
+    else if (b->z < 64)                  k = 3;
+    else                                 k = 4;
+    SPR_setVisibility(*sp, VISIBLE);
+    SPR_setFrame(*sp, k);
+    SPR_setPosition(*sp, (s16)(b->x - camX - BXF_SH_W / 2), (s16)(b->gy - stageCamY - 4));
+    SPR_setDepth(*sp, (s16)(-(b->gy) + 1));
 }
 
 static void setAnim(BaxterFly* b, u8 anim, u8 frame) {
@@ -129,7 +140,7 @@ static void place(BaxterFly* b, s16 camX) {
     SPR_setPosition(b->spr, sx, sy);
     SPR_setDepth(b->spr, (s16)(-(b->gy)));
     SPR_setVisibility(b->spr, (b->blink & 2) ? HIDDEN : VISIBLE);
-    shadowPlace(b, camX, b->z > 2 && b->state != BXF_DEAD);
+    shadowPlace(b, camX, b->state != BXF_GONE && !(b->blink & 2));   // parpadea con el cuerpo
 }
 
 // ---------------------------------------------------------------------------
