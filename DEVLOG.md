@@ -6829,3 +6829,7 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - ending.c: MACROSSORC2002 entra en la ultima pantalla (ya traia URABAHN511, que no se repite) y una pantalla nueva con PGRASS24, BRUCE LEE NUNCHAKUX2 01, DVDBIRGER y JOE NOVA 99 (guiones bajos como espacio: la fuente no los tiene). Total: 38 nombres de la comunidad.
 - Tiempos: la duracion total sigue atada al vgm (CR_MUSIC_LEN); al sumar una pantalla se repartia parejo y todas bajaban. Ahora el reparto es con pesos (CR_W_ARCADE 2 / CR_W_OTHER 3): las 13 pantallas del staff del arcade se quedan 2/3 de lo que las del port y la comunidad. Simulado (PAL / NTSC): arcade ~1,1 / 1,3 s, resto ~1,6 / 1,9 s, ultima ~3,8 / 4,1 s (despues de escribirse el texto).
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 23/11 (55) - Skate: un foot menos en las oleadas de pistola y abanico
+- Reporte de Gustavo: ralentizacion cuando salen los foots de la pistola (G) y los del abanico (F). level6_1.c waves61: las 6 oleadas mixtas pasan de 4 a 3 soldiers (la primera de cada tramo, con su espera: 4 en vez de 5): x 9947 {F,F,G}, 11200 {F,F,G}, 12400 {F,F,G}, 20187 {G,G,F}, 21400 {G,G,F}, 22600 {F,F,G}. Cuchillos y helicopteros sin cambios; maxAlive sigue en 4/3.
+- Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador. Si sigue, bajar maxAlive1P a 3 o espaciar las oleadas.

@@ -1245,10 +1245,10 @@ static const StageWave waves61[] = {
     {  6533, 0, 3, { WT, CP, CP },                 { 0 }, { 0 } },
     {  8100, 0, 2, { CP, CP },                     { 0 }, { 0 } },
     {  9200, 0, 1, { CP },                         { 0 }, { 0 } },
-    // x12288..16256: abanicos (por la derecha) y fusiles (por la izquierda), de a 3
-    {  9947, 0, 5, { WT, F, F, G, G },             { 0, +1, +1, -1, -1 }, { 0 } },
-    { 11200, 0, 4, { F, F, G, G },                 { +1, +1, -1, -1 }, { 0 } },
-    { 12400, 0, 4, { F, F, G, G },                 { +1, +1, -1, -1 }, { 0 } },
+    // x12288..16256: abanicos (por la derecha) y fusiles (por la izquierda). (23/11) uno menos por oleada (ralentizacion)
+    {  9947, 0, 4, { WT, F, F, G },                { 0, +1, +1, -1 }, { 0 } },
+    { 11200, 0, 3, { F, F, G },                    { +1, +1, -1 }, { 0 } },
+    { 12400, 0, 3, { F, F, G },                    { +1, +1, -1 }, { 0 } },
     // x16384..20224: helicopteros violetas (los de los misiles)
     { 13360, 0, 3, { WT, CV, CV },                 { 0 }, { 0 } },
     { 14600, 0, 2, { CV, CV },                     { 0 }, { 0 } },
@@ -1257,9 +1257,9 @@ static const StageWave waves61[] = {
     { 16773, 0, 4, { WT, K, K, K },                { 0, +1, -1, +1 }, { 0 } },
     { 18300, 0, 3, { K, K, K },                    { +1, -1, +1 }, { 0 } },
     // x24576..28418: fusiles (por la derecha) y abanicos (por la izquierda), de a 3
-    { 20187, 0, 5, { WT, G, G, F, F },             { 0, +1, +1, -1, -1 }, { 0 } },
-    { 21400, 0, 4, { G, G, F, F },                 { +1, +1, -1, -1 }, { 0 } },
-    { 22600, 0, 4, { F, F, G, G },                 { +1, +1, -1, -1 }, { 0 } },
+    { 20187, 0, 4, { WT, G, G, F },                { 0, +1, +1, -1 }, { 0 } },
+    { 21400, 0, 3, { G, G, F },                    { +1, +1, -1 }, { 0 } },
+    { 22600, 0, 3, { F, F, G },                    { +1, +1, -1 }, { 0 } },
     // x28672..32513: violeta + rosa (de a un color por vez: comparten PAL3)
     { 23600, 0, 3, { WT, CV, CP },                 { 0 }, { 0 } },
     { 25200, 0, 2, { CV, CP },                     { 0 }, { 0 } },
