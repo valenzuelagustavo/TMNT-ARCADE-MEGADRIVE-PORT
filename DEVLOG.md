@@ -6772,3 +6772,6 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 ## 23/11 (43) - Cutscene de patinetas: colores cruzados
 - Error mio del cambio de capas (42): las paletas se copiaban en pal + 16*i (i = orden en la tabla, que ahora es Mike, Raph, Don, Leo) pero cada sprite usa su LINEA fija (Raph PAL0, Don PAL1, Mike PAL2, Leo PAL3), asi que cada tortuga se veia con la paleta de otra. Ahora se copia en pal + 16*t->pal.
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 23/11 (44) - Version 0.6.0
+- GAME_VERSION 0.5.9 -> 0.6.0 (scenes.c).
