@@ -489,6 +489,7 @@ static u16 fgBuf[32];
 
 // (18/10) Overlay (ver ovW en stage_level.h): tiles propios en ovVram.
 static u16 ovVram;
+static u16 ovPalNow;                // (23/11) linea de paleta actual del overlay
 
 static u16 extraVram;
 u16 stageExtraVram(void) { return extraVram; }
@@ -547,6 +548,21 @@ void stageOverlayClear(void) {
     }
 }
 
+// (23/11) Cambia la linea de paleta del overlay en vivo: las columnas que ya estan dibujadas en el plano se reescriben
+// (las demas salen con la paleta nueva cuando fgDrawCol las dibuje).
+void stageOverlaySetPal(u16 pal) {
+    ovPalNow = pal;
+    if (!cur || !cur->ovW) return;
+    for (s16 c = cur->ovCol; c < (s16)(cur->ovCol + cur->ovW); c++) {
+        if (c < fgColLeft || c > fgColRight) continue;
+        for (u16 r = cur->ovRow; r < (u16)(cur->ovRow + cur->ovH); r++) {
+            u16 v = (u16)(TILE_ATTR(pal, FALSE, FALSE, FALSE)
+                          | (ovVram + (r - cur->ovRow) * cur->ovW + (u16)(c - cur->ovCol)));
+            VDP_setTileMapXY(BG_A, v, (u16)(c & 63), r);
+        }
+    }
+}
+
 static void fgDrawCol(s16 col) {
     // (18/10) Sin primer plano (o en modo liviano) solo se dibuja el overlay.
     const TileMap* tm = (cur->fg && !stageLite) ? cur->fg->tilemap : NULL;
@@ -557,7 +573,7 @@ static void fgDrawCol(s16 col) {
     for (u16 r = r0; r < r1; r++) {
         u16 v = 0;
         if (ov && r >= cur->ovRow && r < (u16)(cur->ovRow + cur->ovH)) {
-            v = (u16)(TILE_ATTR(cur->ovPal ? cur->ovPal : PAL1, FALSE, FALSE, FALSE)   // (23/11) ovPal
+            v = (u16)(TILE_ATTR(ovPalNow, FALSE, FALSE, FALSE)   // (23/11) ovPal
                       | (ovVram + (r - cur->ovRow) * cur->ovW + (u16)(col - cur->ovCol)));
         } else if (tm && col >= 0 && col < (s16)tm->w && r < tm->h) {
             u16 e   = tm->tilemap[(u32)r * tm->w + (u16)col];
@@ -1196,6 +1212,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     fgVram = (u16)(TILE_USER_INDEX + barBlocks);
     bandVram = (u16)(fgVram + fgTiles);        // (22/10)
     ovVram = (u16)(fgVram + fgTiles + bandTiles + topTiles + L->bgSlots);
+    ovPalNow = L->ovPal ? L->ovPal : PAL1;     // (23/11)
     extraVram = (u16)(ovVram + ovTiles);       // (18/10)
     if (extra) VDP_loadTileSet(extra->tileset, fgVram, DMA);
     if (L->far && !stageLite) farDraw(fgVram);

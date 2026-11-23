@@ -137,8 +137,8 @@ typedef struct {
     // limite de pixeles por linea (Splinter atado en la fabrica). ovW 0 = nada.
     s16           ovCol;
     u16           ovRow, ovW, ovH;
-    // (23/11) Linea de paleta del overlay (PAL1..PAL3); 0 = PAL1 (la de las tortugas, como siempre). La fabrica usa PAL2
-    // (Splinter con la paleta de los foot soldiers blancos, que el nivel carga al arrancar Granitor).
+    // (23/11) Linea de paleta del overlay al empezar (PAL1..PAL3); 0 = PAL1 (la de las tortugas, como siempre). Se puede
+    // cambiar en vivo con stageOverlaySetPal. La fabrica arranca en PAL3 (la del foot blanco, que es la de Splinter).
     u16           ovPal;
     // (18/10) TILES EXTRA reservados para el nivel (fuera del pool de
     // sprites, despues del overlay): sprites con tiles compartidos cargados a
@@ -351,6 +351,8 @@ s16 stageShakeNow(void);
 void stageOverlayFrame(const u32* tiles);
 // (12/11) Deja en blanco los tiles del overlay (el nivel lo pasa a sprites: Splinter liberado en 7-1).
 void stageOverlayClear(void);
+// (23/11) Pasa el overlay a otra linea de paleta (repinta las celdas que ya estan en el plano y las que se dibujen despues).
+void stageOverlaySetPal(u16 pal);
 // (18/10) Primer tile de los extraTiles del nivel en curso.
 u16 stageExtraVram(void);
 // (18/10) TEMBLOR de pantalla: 'frames' cuadros de sacudida horizontal de los
