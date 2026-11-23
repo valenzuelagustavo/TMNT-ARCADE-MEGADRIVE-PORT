@@ -699,6 +699,8 @@ static void shotUpdate(Player** pls, u8 nPl, s16 camX) {
                 continue;
             }
             shot[i].ground = 1; shot[i].t = 0;   // la goma: queda ahi
+            // (22/11c) al pegar en el piso suena la bola de hierro del ascensor del Technodrome
+            XGM2_playPCMEx(iron_ball_sfx, sizeof(iron_ball_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
             SPR_setPosition(shot[i].s, (s16)(shot[i].x - 32 - camX), (s16)(shot[i].y - 56 - stageCamY));
             continue;
         }
@@ -1115,9 +1117,10 @@ static u16  mbEnd;
 static u8   mbEndSt;      // (22/11b) 0 espera, 1 se asientan, 2 festejo (salto + Cowabunga), 3 pausa final
 static u8   mbCheerMask;
 static bool mbSecond;
+static bool mbRatsKilled;
 
 static void bossInit51(void) {
-    mbT = 0; mbEnd = 0; mbSecond = FALSE; mbEndSt = 0; mbCheerMask = 0;
+    mbT = 0; mbEnd = 0; mbSecond = FALSE; mbEndSt = 0; mbCheerMask = 0; mbRatsKilled = FALSE;
     memset(mouser, 0, sizeof(mouser));
     if (!mouserMode()) return;
     mbInit(&mouser[0], 0);
@@ -1135,6 +1138,8 @@ static void bossStart51(s16 camX, s16 levelW) {
     mbSpawn(&mouser[0], camX, LVL51_WALK_Y_MIN + 16, LVL51_WALK_Y_MAX, +1, MB51_LANE);
 }
 
+static bool bossDying51(void);
+
 static bool bossUpdate51(Player** pls, u8 nPl, s16 camX) {
     if (!mouserMode()) return TRUE;
     mbT++;
@@ -1150,6 +1155,8 @@ static bool bossUpdate51(Player** pls, u8 nPl, s16 camX) {
     baxterRatUpdateAll(pls, nPl, camX, stageWalkTopAt);
     baxterRatPlayerHits(pls, nPl);
     baxBoomUpdate(camX, stageCamY);
+    // (22/11c) Con los jefes ya vencidos, los Mousers que queden en el escenario explotan.
+    if (!mbRatsKilled && bossDying51()) { mbRatsKilled = TRUE; baxterRatKillAll(); }
     bool gone0 = mbIsGone(&mouser[0]);
     bool gone1 = (mouser[1].state == MB_INACTIVE) || mbIsGone(&mouser[1]);
     if (!(gone0 && gone1 && baxterRatBusyCount() == 0 && !baxBoomActive())) return FALSE;
@@ -1335,8 +1342,8 @@ static const StageLevel level51 = {
 
 SceneId showScene51() {
     // (23/10) Franja caminable: toda la ruta desde el guardarrail, salvo la
-    // barricada del final (pared: ningun pie llega a esa y).
+    // barricada del final (pared: ningun pie llega a esa y). (22/11c) En Mega Mode no hay barricada ni pared.
     for (u16 c = 0; c < LVL51_W / 8; c++)
-        lvl51WalkTop[c] = (u8)((c >= END_WALL_X / 8) ? 255 : LVL51_WALK_Y_MIN);
+        lvl51WalkTop[c] = (u8)((c >= END_WALL_X / 8 && !mouserMode()) ? 255 : LVL51_WALK_Y_MIN);   // (22/11c) en Mega no hay pared: sin vallas se recorre toda la pantalla
     return stageLevelRun(&level51);
 }

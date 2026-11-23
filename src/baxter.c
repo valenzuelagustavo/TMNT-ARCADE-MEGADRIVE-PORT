@@ -1234,3 +1234,10 @@ void baxterRelease(Baxter* b) {
     b->state = BAXTER_INACTIVE;
     baxterRatReleaseAll();
 }
+
+// (22/11c) Explotan todos los Mousers vivos (cuando muere el jefe Mouser, como con la nave de Baxter)
+void baxterRatKillAll(void) {
+    for (u16 i = 0; i < MAX_BAXTER_RATS; i++)
+        if (rats[i].state != RAT_INACTIVE && rats[i].state != RAT_BOOM && rats[i].state != RAT_DEAD)
+            ratKill(&rats[i]);
+}

@@ -245,6 +245,7 @@ void baxterRatPlayerHits(Player** pls, u8 nPl);
 u16  baxterRatAliveCount(void);
 u16  baxterRatBusyCount(void);    // vivas o explotando (30/09)
 void baxterRatReleaseAll(void);
+void baxterRatKillAll(void);      // (22/11c) los que haya explotan (muerte del jefe Mouser)
 // (13/10) Mousers fuera de la pelea con Baxter (los huecos de la cloaca).
 bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomDef,
                       s16 x, s16 landY, s16 fallZ);

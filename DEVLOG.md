@@ -6744,3 +6744,9 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Jefe: 1er golpe = queda golpeado; 2do dentro de MB_COMBO_T (80 cuadros) = SALTA (su salto de ataque) en vez de quedar golpeado; se acabo el trabarlo. (Se saca la "armadura" de 44 cuadros.)
 - level5_1.c: con los jefes y sus Mousers fuera y la ultima explosion terminada, las tortugas esperan a asentarse (tope 90 cuadros) y festejan con playerCheerStart/Step (salto + "Cowabunga!") antes de cerrar el nivel (stageScriptMask).
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 22/11 (39) - Autopista Mega Mode: sin pared invisible, Mousers explotan con el jefe, sonido de la goma
+- level5_1.c: showScene51 solo pone la pared (lvl51WalkTop = 255 desde END_WALL_X) en Arcade; en Mega, sin vallas, se recorre toda la pantalla (y los Mousers ya no quedan trabados fuera de pantalla: usan stageWalkTopAt).
+- Al morir los jefes explotan todos los Mousers que queden (baxterRatKillAll nuevo en baxter.c).
+- Cuando la goma que tiran los foots toca el piso suena iron_ball_sfx (la bola del ascensor del Technodrome).
+- Solo chequeo de sintaxis, NO probado en emulador.
