@@ -121,6 +121,9 @@ int main()
         case SCENE_5_1:                     // 4-1 la autopista
             currentScene = showScene51();
             break;
+        case SCENE_CUT_SKATE:               // (23/11) Mega Mode: tras el jefe Mouser
+            currentScene = showCutSkate();
+            break;
         case SCENE_6_1:                     // 4-2 el skate
             currentScene = showScene61();
             break;

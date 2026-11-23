@@ -47,6 +47,7 @@ typedef enum {
     SCENE_CUT_KISS,     // (30/10) Despues del garage: April besa a la tortuga ("I owe you one")
     SCENE_S4_TITLE,     // "SCENE 4 / LET'S GET TO THAT SECRET FACTORY!!"
     SCENE_5_1,          // Nivel 4-1: la autopista (freeway)
+    SCENE_CUT_SKATE,    // (23/11) Mega Mode: tras el jefe Mouser, las 4 tortugas en patineta (cut_scenes.c)
     SCENE_6_1,          // Nivel 4-2: el skate
     SCENE_CUT_VAN,      // Descarrila la camioneta de las tortugas
     SCENE_S5_TITLE,     // "SCENE 5 / C'MON, LET'S BUST THIS JOINT!!"
@@ -121,6 +122,7 @@ SceneId showPendingScene(SceneId id);
 SceneId showCutKiss(void);  // (30/10) April besa a la tortuga tras el garage (cut_scenes.c)
 SceneId showCutVan(void);   // (23/10) el choque de la camioneta (cut_scenes.c)
 SceneId showCutShredderApril(void);   // (28/10) Rocksteady provoca, Shredder se lleva a April (cut_scenes.c)
+SceneId showCutSkate(void);          // (23/11) las 4 tortugas en patineta tras el jefe Mouser (cut_scenes.c)
 SceneId showCutTechnodrome(void);   // (29/10) el Technodrome y Leo: "There it is" (cut_scenes.c)
 SceneId showCutSplinter(void);   // (27/10) Splinter: "Thank you, my turtles!" (cut_scenes.c)
 SceneId showEpilogue();

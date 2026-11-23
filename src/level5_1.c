@@ -1337,7 +1337,7 @@ static const StageLevel level51 = {
     .specialSpawn = lvl51Special,
     .specialAlive = lvl51SpecialAlive,
     .specialFallback = lvl51Fallback,   // (18/10) 4 jugadores: el auto no entra
-    .nextScene    = SCENE_6_1,   // (18/10) 4-1 -> 4-2, sin titulo
+    .nextScene    = SCENE_CUT_SKATE,   // (23/11) 4-1 -> cutscene de las patinetas (solo Mega; en Arcade pasa de largo) -> 4-2, sin titulo
 };
 
 SceneId showScene51() {

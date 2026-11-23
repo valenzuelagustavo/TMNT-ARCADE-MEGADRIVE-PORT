@@ -33,6 +33,7 @@
 #include "cut_kiss.h"        // (30/10) medidas de la cutscene del beso (generado)
 #include "hud.h"         // numJugadores, playerChar
 #include "enemy.h"        // (22/11) sprVramFits
+#include "cut_skate_far.h"   // (23/11) cut_skate_leo/raph/don/mike (FAR)
 #include "roof_april_far.h"  // (22/11) roof_tiny / roof_far / roof_near: las tortugas cayendo (FAR)
 
 #define CUT_HOLD_SECS   4
@@ -177,6 +178,112 @@ SceneId showCutVan(void) {
     // (22/11) Antes: el sprite fijo de Leo (cut_leo) si jugaba Leo. Ahora cada tortuga que juega CAE desde la Van
     // (cutFallStep, con las poses de caida de la cinematica de la azotea).
     return cutImage(&cut_accident, NULL, CUT_TURTLE_X, CUT_TURTLE_Y, SCENE_S5_TITLE, TRUE, TRUE);
+}
+
+// ---------------------------------------------------------------------------
+// SCENE_CUT_SKATE (23/11) -- tras el jefe Mouser de la autopista, SOLO en Mega Mode
+// ---------------------------------------------------------------------------
+// Las cuatro tortugas en patineta sobre un fondo de color plano (el rosa del ejemplo de Gustavo, (194,33,155)).
+// Cada una es UN sprite grande con su propia linea de paleta (4 tortugas = 39 colores, no entran en una) y 10
+// cuadros que van de chico a tamano real (tools/gen_cut_skate.py, cut_skate_far.res). Salen del mismo punto de
+// fuga (SKT_X0/Y0), cada una un rato despues de la anterior (SKT_STAGGER), creciendo y yendo a su lugar con un
+// frenado al final; asi las cuatro "encajan" como en la imagen. La capa: Raph por delante de Don y Mike (se agrega
+// primero). Con el ejemplo calzado a escala 1.0: las posiciones son la esquina de la caja de cada tortuga.
+// START la saltea. En Arcade no existe: pasa de largo al 4-2.
+#define SKT_FRAMES        10     // cuadros por hoja (gen_cut_skate.py: SCALES)
+#define SKT_STEP_TICKS     4     // cuantos cuadros de pantalla dura cada tamano
+#define SKT_STAGGER       13     // entre una tortuga y la siguiente (primos con el paso: nunca dos subidas a la vez)
+#define SKT_DELAY          8     // respiro despues del fundido
+#define SKT_HOLD_SECS      3     // se quedan quietas con la composicion final
+#define SKT_X0           160     // punto de fuga: centro de la pantalla...
+#define SKT_Y0           104     // ...un poco hacia arriba
+#define SKT_BG_RGB      0xC2219B // el color plano del fondo
+#define SKT_SPR_TILES    752
+
+typedef struct {
+    const SpriteDefinition* def;
+    s16 x, y;           // esquina (de la caja) en la composicion final
+    s16 w, h;           // medida de la caja de la tortuga (la celda va redondeada a 8)
+    u8  pal;
+} SktTurtle;
+
+// En el orden de las capas: la primera queda por delante
+static const SktTurtle sktTurtle[4] = {
+    { &cut_skate_raph, 105,  61,  64,  76, PAL0 },
+    { &cut_skate_don,  143,  19, 102,  98, PAL1 },
+    { &cut_skate_mike,  81, 108,  81, 105, PAL2 },
+    { &cut_skate_leo,  150,  94,  95, 131, PAL3 },
+};
+
+SceneId showCutSkate(void) {
+    if (gameMode == GAME_MODE_ARCADE) return SCENE_6_1;   // en Arcade la autopista sigue como siempre
+
+    clearSceneEx(TRUE);               // sigue el jingle del final del nivel si todavia suena
+    while ((JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)) & BUTTON_START)
+        SYS_doVBlankProcess();
+
+    VDP_setScreenWidth320();
+    SPR_end();
+    SPR_initEx(SKT_SPR_TILES);
+    VDP_setBackgroundColor(0);        // indice 0 de PAL0 = el color plano
+
+    Sprite* spr[4];
+    u16 pal[64];
+    memset(pal, 0, sizeof(pal));
+    for (u8 i = 0; i < 4; i++) {
+        const SktTurtle* t = &sktTurtle[i];
+        spr[i] = SPR_addSprite(t->def, t->x, t->y, TILE_ATTR(t->pal, FALSE, FALSE, FALSE));
+        if (spr[i]) {
+            SPR_setAutoAnimation(spr[i], FALSE);
+            SPR_setFrame(spr[i], 0);
+            SPR_setVisibility(spr[i], HIDDEN);
+        }
+        memcpy(pal + 16 * i, FAR_SAFE(t->def->palette->data, 32), 16 * sizeof(u16));
+    }
+    pal[0] = RGB24_TO_VDPCOLOR(SKT_BG_RGB);   // el 0 de PAL0 es el fondo (la de Raph lo trae transparente)
+    SPR_update();
+    SYS_doVBlankProcess();
+
+    PAL_fadeIn(0, 63, pal, CUT_FADE_TICKS, FALSE);
+    while (PAL_isDoingFade()) SYS_doVBlankProcess();
+
+    const u16 fps = IS_PAL_SYSTEM ? 50 : 60;
+    const u16 span = (u16)(SKT_FRAMES * SKT_STEP_TICKS);          // cuadros de pantalla que dura una tortuga
+    const u16 total = (u16)(SKT_DELAY + 3 * SKT_STAGGER + span + fps * SKT_HOLD_SECS);
+    u16 prev = 0xFFFF;
+    for (u16 t = 0; t < total; t++) {
+        for (u8 i = 0; i < 4; i++) {
+            if (!spr[i]) continue;
+            const s16 t0 = (s16)(SKT_DELAY + i * SKT_STAGGER);
+            if ((s16)t < t0) continue;
+            u16 e = (u16)((s16)t - t0);                          // cuadros desde que sale
+            if (e >= span) e = (u16)(span - 1);
+            const SktTurtle* st = &sktTurtle[i];
+            const u8 k = (u8)(e / SKT_STEP_TICKS);                // cuadro (tamano) actual
+            // progreso 0..256 con frenado al final: p' = 256 - (256-p)^2/256
+            const s32 p = (s32)e * 256 / (span - 1);
+            const s32 q = 256 - ((256 - p) * (256 - p)) / 256;
+            // esquina de la caja = final + (punto de fuga - centro final) * (1 - q)
+            const s32 cx = st->x + st->w / 2, cy = st->y + st->h / 2;
+            const s16 px = (s16)(st->x + ((SKT_X0 - cx) * (256 - q)) / 256);
+            const s16 py = (s16)(st->y + ((SKT_Y0 - cy) * (256 - q)) / 256);
+            SPR_setVisibility(spr[i], VISIBLE);
+            SPR_setFrame(spr[i], k);
+            SPR_setPosition(spr[i], px, py);
+        }
+        u16 v = JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2);
+        if ((v & ~prev & BUTTON_START) && prev != 0xFFFF) break;
+        prev = v;
+        SPR_update();
+        SYS_doVBlankProcess();
+    }
+
+    XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // si el jingle sigue, se va con el fundido a negro
+    clearScene();                     // fundido a negro
+    XGM2_setLoopNumber(-1);
+    SPR_end();
+    SPR_initEx(752);                  // lo que esperan las demas escenas
+    return SCENE_6_1;
 }
 
 // ---------------------------------------------------------------------------
