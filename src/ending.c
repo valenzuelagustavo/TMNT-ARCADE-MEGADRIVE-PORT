@@ -168,6 +168,9 @@ SceneId showEpilogue() {
 #define CR_FADE_OUT      30          // cuadros del fundido final
 #define CR_LAST_SECS      2          // la ultima se queda esto de mas
 #define CR_HOLD_MIN      30          // una pantalla nunca queda menos de medio segundo
+#define CR_ARCADE_SCREENS 13         // (23/11) las pantallas del staff del arcade (hasta PRODUCED BY inclusive)
+#define CR_W_ARCADE       2          // peso del tiempo de pantalla: arcade 2 ...
+#define CR_W_OTHER        3          // ... el resto (port y comunidad) 3
 #define CR_SCROLL_SPEED   1          // px por cuadro de los cuadros de las tortugas
 
 // Rol (amarillo, hasta dos lineas) y hasta dos nombres (verde). 'logo' = en
@@ -214,7 +217,9 @@ static const CreditEntry crEntries[] = {
     { "SPECIAL THANKS",   NULL, "EMANUELE.LEONCILLI", "BLUEZ33",    FALSE, { "SUICIDALPARROT", "BAGOFWETMICE", "JLC12430" } },
     { "SPECIAL THANKS",   NULL, "RICHARDHALSTED1984", "ROCCO.ARTWORK", FALSE, { "INFINICALENDAR", "KAKARICHOU1970", "AIBAER" } },
     { "SPECIAL THANKS",   NULL, "DENZILLA",           "JOSUENOGALESPASCUAL", FALSE, { "MNEKO13", "SICNINJA911", NULL } },
-    { "SPECIAL THANKS",   NULL, "DAVID.MCGURK77",     "JCANCEKO",   FALSE, { "BARROWS", "URABAHN511", NULL } },
+    { "SPECIAL THANKS",   NULL, "DAVID.MCGURK77",     "JCANCEKO",   FALSE, { "BARROWS", "URABAHN511", "MACROSSORC2002" } },
+    // (23/11) Mas nombres de la comunidad. Los guiones bajos van como espacio (la fuente no los tiene).
+    { "SPECIAL THANKS",   NULL, "PGRASS24",           "BRUCE LEE NUNCHAKUX2 01", FALSE, { "DVDBIRGER", "JOE NOVA 99", NULL } },
 };
 #define CR_ENTRIES  ((u16)(sizeof(crEntries) / sizeof(crEntries[0])))
 
@@ -357,14 +362,21 @@ SceneId showStaffCredits() {
         // fundido final, lo que tardan en escribirse las que siguen y los
         // CR_LAST_SECS de mas de la ultima) repartido entre las que quedan.
         // La ultima se queda con todo lo que sobre: la escena termina con el vgm.
+        // (23/11) Con mas nombres de la comunidad el tiempo por pantalla baja: se reparte con pesos y las
+        // pantallas del staff del arcade (las primeras CR_ARCADE_SCREENS) se quedan 2/3 de lo que las otras.
         s32 remain = (s32)CR_MUSIC_LEN - (s32)endFrames - CR_FADE_OUT;
         s32 hold;
         if (e + 1 == CR_ENTRIES) {
             hold = remain;
         } else {
             s32 ahead = (s32)fps * CR_LAST_SECS;
-            for (u16 k = (u16)(e + 1); k < CR_ENTRIES; k++) ahead += crTypeFrames(&crEntries[k]);
-            hold = (remain - ahead) / (s32)(CR_ENTRIES - e);
+            s32 wSum = 0;
+            for (u16 k = e; k < CR_ENTRIES; k++) {
+                if (k > e) ahead += crTypeFrames(&crEntries[k]);
+                wSum += (k < CR_ARCADE_SCREENS) ? CR_W_ARCADE : CR_W_OTHER;
+            }
+            s32 w = (e < CR_ARCADE_SCREENS) ? CR_W_ARCADE : CR_W_OTHER;
+            hold = (remain - ahead) * w / wSum;
         }
         if (hold < CR_HOLD_MIN) hold = CR_HOLD_MIN;
         skipped = crWait((u16)hold);

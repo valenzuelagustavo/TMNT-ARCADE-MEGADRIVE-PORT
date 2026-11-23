@@ -6824,3 +6824,8 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 ## 23/11 (52) - Nieve: maximo 4 foot soldiers a la vez
 - level_snow.c: LVLSNOW_MAX_ALIVE_1P 5 -> 4. La oleada de 5 morados (x 2700) los juntaba a los 5; ahora entran 4 y el quinto espera a que caiga uno (stage_level ya respeta el tope). 2P y 3-4P ya estaban en 3.
 - Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador.
+
+## 23/11 (54) - Creditos: 5 nombres mas de la comunidad
+- ending.c: MACROSSORC2002 entra en la ultima pantalla (ya traia URABAHN511, que no se repite) y una pantalla nueva con PGRASS24, BRUCE LEE NUNCHAKUX2 01, DVDBIRGER y JOE NOVA 99 (guiones bajos como espacio: la fuente no los tiene). Total: 38 nombres de la comunidad.
+- Tiempos: la duracion total sigue atada al vgm (CR_MUSIC_LEN); al sumar una pantalla se repartia parejo y todas bajaban. Ahora el reparto es con pesos (CR_W_ARCADE 2 / CR_W_OTHER 3): las 13 pantallas del staff del arcade se quedan 2/3 de lo que las del port y la comunidad. Simulado (PAL / NTSC): arcade ~1,1 / 1,3 s, resto ~1,6 / 1,9 s, ultima ~3,8 / 4,1 s (despues de escribirse el texto).
+- Solo chequeo de sintaxis, NO probado en emulador.
