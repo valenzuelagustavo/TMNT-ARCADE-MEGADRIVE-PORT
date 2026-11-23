@@ -1,4 +1,5 @@
 #include "scenes.h"
+#include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "build_config.h"   // (01/11) TMNT_FULL / TMNT_LITE
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
@@ -2152,7 +2153,7 @@ SceneId showPlayerSelect() {
     }
 
     if (goToProfiles) {
-        VDP_loadFont(&font_default, DMA);
+        FONT_DEFAULT_LOAD();
         SPR_end();
         SPR_initEx(752);
         return SCENE_PROFILES;
@@ -2189,7 +2190,7 @@ SceneId showPlayerSelect() {
     }
 
     // Restaurar fuente default.
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
 
     SPR_end();
     SPR_initEx(752);
@@ -2278,7 +2279,7 @@ SceneId showModeSelect() {
                     MS_ARCADE_COL, MS_PANEL_ROW, FALSE, TRUE);
 
     // Texto en PAL3 con la fuente de siempre (glifo = indice 15, blanco).
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
     VDP_setTextPalette(PAL3);
     VDP_setTextPriority(0);
     msDrawCentered("A/C/START: SELECT    B: BACK", MS_HINT_ROW);
@@ -2664,7 +2665,7 @@ SceneId showOptions() {
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
     // Restaurar la fuente default y el presupuesto de sprites del juego.
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
     SPR_end();
     SPR_initEx(752);
 
@@ -3136,7 +3137,7 @@ SceneId showSGDKIntro() {
     }
 
     // Restaurar la fuente por defecto de SGDK para el resto del juego
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
 
     clearScene();
     return SCENE_CREDITS;
@@ -3207,7 +3208,7 @@ SceneId showCredits() {
     }
 
     XGM2_setLoopNumber(-1);   // restaurar loop infinito para la siguiente música
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
     clearScene();
     return SCENE_INTRO_ARCADE;
 }
@@ -3276,7 +3277,7 @@ SceneId showScene11Title() {
     titleSilEnd();
 
     // Restaurar la fuente por defecto de SGDK para el resto del juego
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
 
     // IMPORTANTE: la cinemática dejó el driver en "una sola pasada". El nivel
     // llama a playMusicVol(music_level1) SIN tocar el loop, así que si no se
@@ -3332,7 +3333,7 @@ SceneId showScene21Title() {
     titleHudEnd();
     titleSilEnd();
 
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
 
     clearScene();
     return SCENE_2_1;
@@ -3378,7 +3379,7 @@ static SceneId showStageTitle(const char* line1, const char* line2, SceneId next
     titleHudEnd();
     titleSilEnd();
 
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
     clearScene();
     return next;
 }
@@ -3448,7 +3449,7 @@ SceneId showPendingScene(SceneId id) {
         SYS_doVBlankProcess();
     }
 
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
     clearScene();
     return ps->next;
 }

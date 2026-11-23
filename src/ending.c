@@ -32,6 +32,7 @@
 // ===========================================================================
 
 #include "scenes.h"
+#include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "level1.h"       // title_font, title_font_pal
 #include "roof_april.h"   // roof_bg_b (la ciudad de la intro, 256x224)
 #include "roof_april_far.h"   // (23/10, mapper) roof_bg_*, roof_* sprites
@@ -142,7 +143,7 @@ SceneId showEpilogue() {
         if (endWait(1)) break;
     endMusicStop();
 
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
     clearScene();
     return SCENE_STAFF_CREDITS;
 }
@@ -374,7 +375,7 @@ SceneId showStaffCredits() {
     while (PAL_isDoingFade()) { crStep(); SYS_doVBlankProcess(); }
     endMusicStop();
     VDP_setScreenWidth320();
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
     SPR_init();
     clearScene();
     return SCENE_GAME_OVER;

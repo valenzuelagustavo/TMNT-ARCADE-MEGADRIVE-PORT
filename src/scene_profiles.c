@@ -27,6 +27,7 @@
 // ===========================================================================
 
 #include "scenes.h"
+#include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "profiles.h"   // profile_portraits (4 cuadros: Leo, Mike, Don, Raph; los del selector), profile_april, profile_splinter
 #include "level1.h"     // title_font, title_font_pal (la fuente arcade)
 #include "audio.h"      // music_profiles ("02 - Character Profiles.vgm")
@@ -96,14 +97,14 @@ static const TurtleProfile turtleProfiles[PROFILE_COUNT] = {
         { " PARTY DUDE AND PIZZA CONNOISSEUR",
           "EXTRAORDINAIRE.",
           " TAKES OCCASIONAL BREAK FROM",
-          "PARTYING TO SMASH HEADS...AND FOOTS!" } },
+          "PARTYING TO SMASH HEADS...AND FOOTS!" }, 4, INFO_ROW },   // (23/11) faltaban nInfo/infoRow (quedaban en 0: sin descripcion)
 
     {
         { "DONATELLO", "15", "4'09''", "145 LBS", "BO STAFF" },
         { " HIPPEST MACHINE FREAK THIS SIDE",
           "OF SHELLVILLE.",
           " AVOIDS SUSHI LIKE A BAD CASE",
-          "OF RUST!" } },
+          "OF RUST!" }, 4, INFO_ROW },   // (23/11) idem Mike
 
     {
         { "RAPHAEL", "15", "5'01''", "147 LBS", "PAIR OF SAI" },
@@ -270,7 +271,7 @@ SceneId showProfiles(void) {
     SPR_update();
     SYS_doVBlankProcess();
 
-    VDP_loadFont(&font_default, DMA);   // Devolver la fuente por defecto
+    FONT_DEFAULT_LOAD();   // Devolver la fuente por defecto
     SPR_end();
     SPR_initEx(752);
 

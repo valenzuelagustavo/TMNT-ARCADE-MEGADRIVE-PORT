@@ -1,6 +1,7 @@
 // gameover.c (02/11) -- CONTINUE grande y cartel de GAME OVER.
 // Arte: tools/gen_gameover.py. Recursos: res/gameover_res.res.
 #include <genesis.h>
+#include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "gameover.h"
 #include "gameover_res.h"
 #include "gameover_pal.h"      // goPalFrames: las 5 paletas del cartel
@@ -128,7 +129,7 @@ static Sprite* goSignCreate(void) {
 
 // Si no hubo VRAM de sprites: el "GAME OVER" en letras de siempre.
 static void goFallbackText(void) {
-    VDP_loadFont(&font_default, DMA);
+    FONT_DEFAULT_LOAD();
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL0);
