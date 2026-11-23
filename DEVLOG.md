@@ -6768,3 +6768,7 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - cut_scenes.c: orden de capas de showCutSkate = Mike, Raph, Don, Leo (la primera queda por delante).
 - baxter.c (ratArcadeMove): causa probable de que los Mousers del jefe "queden quietos": la IA del arcade los manda a RA_BACK (se alejan 32 cuadros) y despues a RA_SIT (sentados, esperando) cada vez que playerCanBeHit() es FALSE, o sea con la tortuga saltando, con invulnerabilidad (invincible), en un especial, herida, etc. Mientras la tortuga pelea, eso es casi siempre. Para los fierce (los del jefe) "down" ahora es siempre FALSE: siguen persiguiendo y arrimandose, y solo muerden cuando playerCanBeHit(). Los Mousers de la cloaca / fabrica no cambian.
 - Solo chequeo de sintaxis, NO probado en emulador. Si siguen quietos, la causa seria otra (pasar el caso: 1 o 2 jugadores, que hacia la tortuga, si estaban sentados o parados caminando sin avanzar).
+
+## 23/11 (43) - Cutscene de patinetas: colores cruzados
+- Error mio del cambio de capas (42): las paletas se copiaban en pal + 16*i (i = orden en la tabla, que ahora es Mike, Raph, Don, Leo) pero cada sprite usa su LINEA fija (Raph PAL0, Don PAL1, Mike PAL2, Leo PAL3), asi que cada tortuga se veia con la paleta de otra. Ahora se copia en pal + 16*t->pal.
+- Solo chequeo de sintaxis, NO probado en emulador.

@@ -237,7 +237,7 @@ SceneId showCutSkate(void) {
             SPR_setFrame(spr[i], 0);
             SPR_setVisibility(spr[i], HIDDEN);
         }
-        memcpy(pal + 16 * i, FAR_SAFE(t->def->palette->data, 32), 16 * sizeof(u16));
+        memcpy(pal + 16 * t->pal, FAR_SAFE(t->def->palette->data, 32), 16 * sizeof(u16));   // (23/11) por LINEA de paleta, no por orden de capa
     }
     pal[0] = RGB24_TO_VDPCOLOR(SKT_BG_RGB);   // el 0 de PAL0 es el fondo (la de Raph lo trae transparente)
     SPR_update();
