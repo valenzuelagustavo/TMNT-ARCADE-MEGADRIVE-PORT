@@ -6805,3 +6805,10 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Mitigacion: res/font_raw_far.res + res/images/font/font_default_raw.png (mismo PNG de SGDK, 96 tiles, NONE NONE, 3 KB) y src/font_default.h con FONT_DEFAULT_LOAD() = VDP_loadFont(&font_default_raw, DMA): sube directo de la ROM, sin pedir memoria. Reemplaza las 14 llamadas a VDP_loadFont(&font_default, DMA) (scenes.c, ending.c, gameover.c, scene_profiles.c). Si el error era ese bloque, desaparece; si el heap estaba roto o agotado, puede aparecer en otro lado.
 - Para buscar la causa de fondo: probar con kprintf/KLog (Gens KMod / BlastEm) o mostrar MEM_getFree() al volver al menu de titulo despues de cada nivel; si baja de una vuelta a otra hay una fuga.
 - Solo chequeo de sintaxis + rescomp, NO probado en emulador.
+
+## 23/11 (50) - Menu de titulo: "1 TURTLE / 2 TURTLES / OPTIONS" con title_font
+- Antes el menu era una IMAGEN (title_menu3 / title_menu4, letras del arte). Ahora son textos dibujados con VDP_drawText y la misma fuente arcade (title_font, PAL2) que usa el resto del juego.
+- scenes.c (menuDraw4P): renglones cada 16 px (2 filas de tiles), columna 17 (x = 136). 3 opciones: filas 18/20/22; con el secreto de 4 jugadores: filas 16/18/20/22 ("4 TURTLES" antes de OPTIONS). Al desbloquear en vivo se borra el area antes de redibujar.
+- Cursor: MENU_ITEM_STEP 17 -> 16, MENU_ITEM_Y0 = fila * 8, MENU_CURSOR_DY -6 (valores estimados a ojo: si la cabecita queda alta o baja, ajustar MENU_CURSOR_DY).
+- menus.res: sacados title_menu3 / title_menu4 (ya sin uso) -> menos ROM. Los PNG quedan en res/images/intro_tmnt/genesis/. menuVram desaparece.
+- Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador.

@@ -18,10 +18,8 @@
 // fallaba sin avisar y el menu salia SIN EL LOGO (el mapa se dibujaba con
 // tiles vacios). Sin comprimir se copia directo de la ROM (~12 KB de ROM).
 IMAGE title_menu_bg "images/intro_tmnt/genesis/title_menu_bg.png" NONE ALL
-// El menu, tal cual el arte (letras del arcade, renglones cada 17 px): el
-// de 3 opciones y el del secreto de 4 jugadores (suma "4 TURTLES").
-IMAGE title_menu3 "images/intro_tmnt/genesis/title_menu3.png" NONE ALL
-IMAGE title_menu4 "images/intro_tmnt/genesis/title_menu4.png" NONE ALL
+// (23/11) SACADOS title_menu3/title_menu4 (las letras del menu como imagen):
+// ahora el menu es texto con title_font (ver menuDraw4P en scenes.c).
 
 // --- Sprites de interfaz ---
 // (09/10) La cabecita de cursor del arte nuevo (24x16), misma paleta que

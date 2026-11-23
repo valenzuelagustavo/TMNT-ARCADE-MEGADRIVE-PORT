@@ -1931,39 +1931,38 @@ static const u16 konamiSeq[KONAMI_LEN] = {
     BUTTON_B,    BUTTON_A
 };
 
-// (09/10) Fondo nuevo (title_menu_bg) y el menu sacado del mismo arte: las
-// letras del arcade, renglones cada 17 px (y = 147, 164, 181), en x = 132.
-// Va como imagen en BG_A (title_menu3, o title_menu4 con el secreto de 4
-// jugadores: "4 TURTLES" entra en el tercer renglon; ver MENU4_ROW).
-#define MENU_COL         16   // la imagen del menu arranca en x = 128 ...
-#define MENU_ROW         18   // ... e y = 144
-#define MENU_TILE_W      10
-#define MENU_TILE_H       8
-#define MENU_ITEM_Y0    147   // primer renglon
-// (14/10) Con "GENESIS" debajo del logo, el "(C) KONAMI 1989" y el logo de
-// Konami quedan en y = 198: el menu de 4 opciones sube un renglon (fila 16,
-// renglones en 130, 147, 164 y 181) en vez de bajar OPTIONS.
-#define MENU4_ROW        16
-#define MENU4_ITEM_Y0   130
+// (23/11) El menu de cantidad de jugadores ahora es TEXTO con title_font (la
+// misma fuente arcade que usa todo el resto del juego), en vez de la imagen
+// con las letras del arte (title_menu3/4, sacadas de ROM). Renglones cada 16 px
+// (2 filas de tiles): filas 18, 20 y 22 (y = 144, 160, 176). Con el secreto de
+// 4 jugadores "4 TURTLES" entra en el tercer renglon y todo sube una fila
+// (filas 16..22), porque el "(C) KONAMI 1989" y el logo de Konami quedan en
+// y = 198 (ver 14/10).
+#define MENU_COL         17   // texto desde x = 136 (la cabecita termina en x = 126)
+#define MENU_ROW         18   // primer renglon con 3 opciones (y = 144)
+#define MENU4_ROW        16   // primer renglon con 4 opciones (y = 128)
+#define MENU_ROWS_SPAN    8   // filas de tiles que ocupa el menu (para limpiar)
+#define MENU_TEXT_W      12   // ancho a limpiar, en tiles
+#define MENU_ITEM_Y0    (MENU_ROW * 8)
+#define MENU4_ITEM_Y0   (MENU4_ROW * 8)
 #define MENU_Y0(f4)     ((f4) ? MENU4_ITEM_Y0 : MENU_ITEM_Y0)
-#define MENU_ITEM_STEP   17
+#define MENU_ITEM_STEP   16
 #define MENU_CURSOR_X   104   // la cabecita, como en el arte
-#define MENU_CURSOR_DY   -5   // 5 px arriba del renglon
-static u16 menuVram;          // tiles de title_menu3/4 (despues del fondo)
+#define MENU_CURSOR_DY   -6   // la cabecita (16 px) centrada en el renglon de texto
 
 // Dibuja el menu de cantidad de jugadores. Con el secreto desbloqueado son 4
 // filas (y arrancan una fila mas arriba, porque la ultima ya estaba al borde).
+// La fuente es title_font con PAL2 (cargada en showPlayerSelect).
 static void menuDraw4P(bool with4P) {
-    // Limpiar las dos variantes: al desbloquear en vivo hay que borrar la
+    // Borrar las dos variantes: al desbloquear en vivo hay que sacar la
     // version de 3 filas antes de dibujar la de 4.
-    const Image* m = with4P ? &title_menu4 : &title_menu3;
-    VDP_clearTileMapRect(BG_A, MENU_COL, MENU4_ROW, MENU_TILE_W,
-                         MENU_ROW + MENU_TILE_H - MENU4_ROW);
-    VDP_loadTileSet(m->tileset, menuVram, CPU);
-    VDP_setTileMapEx(BG_A, m->tilemap,
-                     TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, menuVram),
-                     MENU_COL, with4P ? MENU4_ROW : MENU_ROW, 0, 0,
-                     m->tilemap->w, m->tilemap->h, CPU);
+    VDP_clearTileMapRect(BG_A, MENU_COL, MENU4_ROW, MENU_TEXT_W, MENU_ROWS_SPAN);
+    static const char* const labels3[3] = { "1 TURTLE", "2 TURTLES", "OPTIONS" };
+    static const char* const labels4[4] = { "1 TURTLE", "2 TURTLES", "4 TURTLES", "OPTIONS" };
+    const u8 n = with4P ? 4 : 3;
+    const u16 row0 = with4P ? MENU4_ROW : MENU_ROW;
+    for (u8 i = 0; i < n; i++)
+        VDP_drawText(with4P ? labels4[i] : labels3[i], MENU_COL, (u16)(row0 + i * 2));
 }
 
 // (26/10) Version del juego + fecha de compilacion en el menu de titulo, para
@@ -2012,7 +2011,6 @@ SceneId showPlayerSelect() {
     // Fondo: 320x224 px en BG_B. CPU para evitar condiciones de carrera.
     // El celeste es el color 0 de la paleta: el backdrop del VDP.
     titleBgLoad();
-    menuVram = (u16)(TILE_USER_INDEX + title_menu_bg.tileset->numTile);
 
     // Fuente arcade en PAL2. OJO: title_font_pal tiene 64 entradas
     // (rescomp exporta la paleta completa del PNG). Si copiamos las 64 con
