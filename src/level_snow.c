@@ -76,7 +76,8 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 // que con 2 jugadores quedan ~723 tiles de sprites (2 tortugas 128 + retratos 32 + 4 soldiers ~224 + los
 // 28 copos y el tractor). Con 3-4 jugadores sigue en 3 (LVLSNOW_MAX_ALIVE_4P). Ojo con el limite de
 // sprites por linea (copos + soldiers): si parpadea, bajar a 4/3.
-#define LVLSNOW_MAX_ALIVE_1P   5
+// (23/11) 1P 5 -> 4: la oleada de 5 (x 2700) juntaba 5 foot soldiers a la vez; ahora entran 4 y el quinto espera a que caiga uno.
+#define LVLSNOW_MAX_ALIVE_1P   4
 // (17/11) 2P 4 -> 3: con 2 jugadores se sentian ralentizaciones (CPU/DMA, no VRAM). 1P queda en 5.
 #define LVLSNOW_MAX_ALIVE_2P   3
 #define LVLSNOW_MAX_ALIVE_4P   3

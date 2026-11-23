@@ -6820,3 +6820,7 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - res/level4_1_far.res: SPRITE baxter_fly_shadow 10 1. Costo ~1 KB de ROM.
 - Si en el piso la sombra queda corrida del centro de los pies (el pelo no esta exactamente sobre ellos al caminar), ajustar la X en shadowPlace.
 - Solo chequeo de sintaxis (gcc -fsyntax-only) + rescomp, NO probado en emulador.
+
+## 23/11 (52) - Nieve: maximo 4 foot soldiers a la vez
+- level_snow.c: LVLSNOW_MAX_ALIVE_1P 5 -> 4. La oleada de 5 morados (x 2700) los juntaba a los 5; ahora entran 4 y el quinto espera a que caiga uno (stage_level ya respeta el tope). 2P y 3-4P ya estaban en 3.
+- Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador.
