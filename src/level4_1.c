@@ -350,6 +350,10 @@ static void pizzaRelease41(void);
 #define TRUCK_WAIT_OPEN     6     // abierta del todo, antes de que aparezcan agachados
 #define TRUCK_LANE_Y      132     // piso donde llegan (el de siempre de los BK)
 #define TRUCK_N_OUT         3
+// (23/11) Los 3 morados se cargan (escondidos, de a uno por cuadro) ANTES de que salten las puertas: cargar una hoja
+// de soldier (sprVramFits, a veces desfragmenta VRAM) en el mismo cuadro que un paso de la puerta (~50 tiles por CPU)
+// trababa la apertura. Tope de cuadros de espera por si no hay VRAM (despues siguen cargando como antes).
+#define TRUCK_PRELOAD_MAX  24
 static const s16 truckOutX[TRUCK_N_OUT] = { 365, 377, 389 };   // centro del cuerpo (mundo), juntos en la caja
 static const s16 truckOutVx[TRUCK_N_OUT] = { -288, 0, 288 };   // px/f en Q8 durante el salto: izquierda, recto, derecha
 enum { TRK_IDLE = 0, TRK_OPENING, TRK_OUT, TRK_DONE };
@@ -937,12 +941,12 @@ static bool lvl41Special(u8 type, s8 side, s16 x, s16 camX) {
         // golpe (el primer cuadro ya, sin esperar) y suena el portazo (efecto
         // 0x3F del arcade: el golpe pesado, el mismo de los aterrizajes de
         // los jefes; aca krang_drop_sfx).
+        // (23/11) Ahora el portazo y el primer cuadro salen en truckUpdate41 cuando ya estan cargados los 3
+        // morados (3 cuadros de espera, ~50 ms).
         trkState = TRK_OPENING;
         trkOut = 0;
-        trkFrame = 1;
-        sbgSetVariant(LVL41_REG_TRUCK, trkFrame);
-        XGM2_playPCMEx(krang_drop_sfx, sizeof(krang_drop_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
-        trkT = TRUCK_STEP_TICKS;
+        trkFrame = 0;
+        trkT = 0;
     } else if (trkState == TRK_DONE) {
         trkState = TRK_OUT;
         trkOut = 0;
@@ -982,7 +986,16 @@ static void truckGo(void) {
 
 static void truckUpdate41(void) {
     if (trkState == TRK_OPENING) {
-        truckSpawnNext();                      // se van cargando (escondidos) mientras abre
+        if (trkFrame == 0) {
+            // (23/11) carga previa: un morado por cuadro; las puertas saltan en un cuadro SIN carga
+            if (trkOut < TRUCK_N_OUT && trkT < TRUCK_PRELOAD_MAX) { truckSpawnNext(); trkT++; return; }
+            trkFrame = 1;
+            sbgSetVariant(LVL41_REG_TRUCK, trkFrame);
+            XGM2_playPCMEx(krang_drop_sfx, sizeof(krang_drop_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+            trkT = TRUCK_STEP_TICKS;
+            return;
+        }
+        truckSpawnNext();                      // (si no alcanzo la VRAM antes) se siguen cargando mientras abre
         if (trkT) { trkT--; return; }
         trkFrame++;
         sbgSetVariant(LVL41_REG_TRUCK, trkFrame);

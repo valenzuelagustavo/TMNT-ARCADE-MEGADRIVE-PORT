@@ -300,6 +300,15 @@ static void colUnload(s16 col) {
     }
 }
 
+// (23/11) Entrada del mapa de la celda (col, row) SIN mirar las otras regiones (la variante 0 es el mapa principal).
+// Las regiones no se pisan entre si (autos, puertas, camioneta estan en columnas distintas), asi que para una
+// celda de la region 'g' alcanza con su propia variante o el mapa. Antes sbgSetVariant llamaba a cellEntry 4 veces
+// por celda y cada llamada recorria todas las regiones: ~700 llamadas por paso de las puertas de la camioneta.
+static inline u16 baseEntry(u16 col, u16 row) {
+    if (sbgColOff) return sbgMap[sbgColOff[col] + row];
+    return sbgMap[(u32)row * sbgMapW + col];
+}
+
 void sbgSetVariant(u16 reg, u16 v) {
     if (reg >= sbgNRegs || sbgRegVar[reg] == v || v > sbgRegs[reg].nVar) return;
     const SbgRegion* g = &sbgRegs[reg];
@@ -316,13 +325,17 @@ void sbgSetVariant(u16 reg, u16 v) {
     // mostraba (la subida por CPU tarda mas de un cuadro): se veian tiles cambiados de lugar mientras
     // abrian las puertas. Asi el slot que se pisa siempre esta libre; el pico del cache es viejas+nuevas
     // (634 de 675 en el peor caso de la camioneta, medido con el generador).
+    // (23/11) Las entradas vieja y nueva se leen directo de sus arreglos (ver baseEntry), sin cellEntry.
     sbgRegVar[reg] = v;
+    const u16  w  = g->w;
+    const u32  vs = (u32)w * g->h;
+    const u16* pn = v   ? g->var + (u32)(v - 1)   * vs : NULL;
+    const u16* po = old ? g->var + (u32)(old - 1) * vs : NULL;
     for (s16 c = cA; c <= cB; c++)
         for (u16 r = g->r0; r < g->r0 + g->h; r++) {
-            sbgRegVar[reg] = old;
-            u16 eo = cellEntry((u16)c, r);
-            sbgRegVar[reg] = v;
-            u16 e    = cellEntry((u16)c, r);
+            const u16 i  = (u16)((r - g->r0) * w + (c - g->c0));
+            const u16 eo = po ? po[i] : baseEntry((u16)c, r);
+            const u16 e  = pn ? pn[i] : baseEntry((u16)c, r);
             if (eo == e) continue;
             u16 tile = cellTile(e);
             u16 s    = (tile < SBG_MAX_TILES) ? slotAcquire(tile) : SBG_NONE;
@@ -334,10 +347,10 @@ void sbgSetVariant(u16 reg, u16 v) {
     // Las viejas ya no se ven en ninguna celda cambiada: se sueltan.
     for (s16 c = cA; c <= cB; c++)
         for (u16 r = g->r0; r < g->r0 + g->h; r++) {
-            sbgRegVar[reg] = old;
-            u16 eo = cellEntry((u16)c, r);
-            sbgRegVar[reg] = v;
-            if (eo == cellEntry((u16)c, r)) continue;
+            const u16 i  = (u16)((r - g->r0) * w + (c - g->c0));
+            const u16 eo = po ? po[i] : baseEntry((u16)c, r);
+            const u16 e  = pn ? pn[i] : baseEntry((u16)c, r);
+            if (eo == e) continue;
             u16 tile = cellTile(eo);
             if (tile < SBG_MAX_TILES) slotRelease(tile);
         }
