@@ -1121,6 +1121,7 @@ typedef struct {
     s16         vanVxQ;       // (18/11) salto desde la camioneta (lidThrow 6..8): velocidad en X, Q8 (con signo)
     s16         vanAccQ;      //   resto Q8 del avance en X
     u8          vanHold;      //   frames agachado que faltan (0 = esperando la orden: enemyVanGo)
+    s16         vanV0Q;       // (22/11d) impulso hacia arriba del salto, Q8 (0 = ENEMY_VAN_V0_Q): el salto desde el auto de la autopista
     s16         downY;        // (18/11b) somersault 4: lane (Y de mundo) a la que baja caminando
     u8          lidThrow;     // 1 = spawn guionado de ALCANTARILLA: reproduce la
                               // anim 17 y suelta la tapa en el frame 4. Se apaga
@@ -1271,6 +1272,11 @@ void initEnemyTruckSpawn(Enemy* e, s16 spawnX, s16 laneY, s16 dropZ, s8 dir, u8 
 // salto) en la caja; con enemyVanGo() aparece, espera ENEMY_VAN_HOLD cuadros, salta con vxQ px/f (Q8, con
 // signo: cada uno una distinta para que se separen) y cae al piso (cuadro 3), donde pasa a CHASE.
 void initEnemyVanJumpSpawn(Enemy* e, s16 spawnX, s16 laneY, s16 dropZ, s8 dir, u8 palette, u8 type, s16 vxQ);
+// (22/11d) Salto desde el AUTO de la autopista (5-1): la animacion del salto del escalon (cuadro 1 agachado ENEMY_CAR_HOLD
+// cuadros, 2 en el aire con arco, 3 al aterrizar) desde 'dropZ' de altura, avanzando vxQ (Q8) y con impulso v0Q (Q8).
+// Sin fila de salto: baja caminando como los de siempre.
+#define ENEMY_CAR_HOLD  4
+void initEnemyCarJumpSpawn(Enemy* e, s16 spawnX, s16 laneY, s16 dropZ, s8 dir, u8 palette, u8 type, s16 vxQ, s16 v0Q);
 void enemyVanGo(Enemy* e);   // da la orden (no hace nada si no esta esperando)
 
 // Los Player* se usan para el AGARRE por la espalda: el morado pone al jugador

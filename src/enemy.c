@@ -2016,6 +2016,7 @@ void initEnemyVanJumpSpawn(Enemy* e, s16 spawnX, s16 laneY, s16 dropZ, s8 dir, u
     e->vanVxQ   = vxQ;
     e->vanAccQ  = 0;
     e->vanHold  = 0;
+    e->vanV0Q   = 0;
     e->jumpZ    = dropZ;
     e->jumpZq   = (s32)dropZ << 8;
     e->jumpVel  = 0;
@@ -2024,6 +2025,15 @@ void initEnemyVanJumpSpawn(Enemy* e, s16 spawnX, s16 laneY, s16 dropZ, s8 dir, u
     SPR_setAnimationLoop(e->sprite, FALSE);
     SPR_setAutoAnimation(e->sprite, FALSE);
     SPR_setVisibility(e->sprite, HIDDEN);
+}
+
+// (22/11d) ver enemy.h
+void initEnemyCarJumpSpawn(Enemy* e, s16 spawnX, s16 laneY, s16 dropZ, s8 dir, u8 palette, u8 type, s16 vxQ, s16 v0Q) {
+    initEnemyVanJumpSpawn(e, spawnX, laneY, dropZ, dir, palette, type, vxQ);
+    if (e->lidThrow != 6 || !e->sprite) return;     // sin fila de salto: ya baja caminando
+    e->vanV0Q  = v0Q;
+    e->vanHold = ENEMY_CAR_HOLD;                    // agachado unos cuadros y salta (sin esperar la orden)
+    SPR_setVisibility(e->sprite, VISIBLE);
 }
 
 void enemyVanGo(Enemy* e) {
@@ -2038,7 +2048,7 @@ static void vanStep(Enemy* e) {
         e->timer = 400;                                       // el SPAWNING no se corta mientras espera
         if (e->vanHold && --e->vanHold == 0) {
             e->lidThrow = 7;
-            e->jumpVel  = -ENEMY_VAN_V0_Q;                    // hacia arriba
+            e->jumpVel  = (e->vanV0Q > 0) ? (s32)-e->vanV0Q : (s32)-ENEMY_VAN_V0_Q;   // hacia arriba
         }
     }
     if (e->lidThrow == 7) {                                   // en el aire: arco y se separa

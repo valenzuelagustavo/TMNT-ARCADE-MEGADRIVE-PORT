@@ -6750,3 +6750,8 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Al morir los jefes explotan todos los Mousers que queden (baxterRatKillAll nuevo en baxter.c).
 - Cuando la goma que tiran los foots toca el piso suena iron_ball_sfx (la bola del ascensor del Technodrome).
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 22/11 (40) - Autopista: los foots que bajan de los autos saltan con la animacion del salto del escalon
+- STAGE_JUMP_IN (solo lo usa el auto de level5_1.c) ahora llama a initEnemyCarJumpSpawn (enemy.c, nuevo): arma el salto de la camioneta del garage (initEnemyVanJumpSpawn / vanStep) pero sin esperar la orden: agachado ENEMY_CAR_HOLD (4) cuadros (cuadro 1 de la fila del salto del escalon), en el aire con arco (cuadro 2) desde STAGE_CAR_JUMP_Z (40 px, el techo) avanzando hacia el centro de la pantalla, y aterrizaje (cuadro 3); despues CHASE. Vale para todos los tipos (antes solo el morado saltaba, con la patada; los demas bajaban caminando).
+- Enemy.vanV0Q (nuevo): impulso hacia arriba del salto (0 = el de la camioneta, ENEMY_VAN_V0_Q); STAGE_CAR_JUMP_V0_Q 640 / _VX_Q 320 en stage_level.h para ajustar el arco.
+- Solo chequeo de sintaxis, NO probado en emulador.

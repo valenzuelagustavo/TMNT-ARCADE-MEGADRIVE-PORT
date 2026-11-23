@@ -928,11 +928,11 @@ static void spawnWaveEnemy(Enemy* e, u8 type, s8 side, s16 camX, s16 atX) {
         s16 y  = ledgeSnap(stageSpawnY);
         s8  d  = (atX < camX + SCREEN_W / 2) ? 1 : -1;
         u8  pl = (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE || type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? PAL3 : PAL2;
-        if (side == STAGE_JUMP_IN && type == ENEMY_TYPE_FOOT_SOLDIER) {
-            initEnemyKickSpawn(e, (s16)(atX - w / 2), y, d, pl, type);
-            e->jumpZq  = 1 << 8;
-            e->jumpZ   = 1;
-            e->jumpVel = STAGE_WATER_V0_Q;
+        if (side == STAGE_JUMP_IN) {
+            // (22/11d) Los que bajan del auto de la autopista saltan con la animacion del salto del escalon (todos los
+            // tipos): agachado, en el aire con arco hacia el centro de la pantalla y aterrizaje.
+            initEnemyCarJumpSpawn(e, (s16)(atX - w / 2), y, STAGE_CAR_JUMP_Z, d, pl, type,
+                                  (s16)(d * STAGE_CAR_JUMP_VX_Q), STAGE_CAR_JUMP_V0_Q);
         } else {
             initEnemyWalkInSpawn(e, (s16)(atX - w / 2), y, d, pl, type);
         }

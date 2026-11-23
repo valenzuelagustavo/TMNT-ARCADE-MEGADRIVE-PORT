@@ -51,6 +51,10 @@
 // los que saltan del auto de la autopista --; STAGE_IN_PLACE aparece ahi
 // caminando (el que ya tiro el misil pasa a ser un morado comun).
 #define STAGE_JUMP_IN   4
+// (22/11d) el salto desde el auto: altura del techo, avance hacia el centro (Q8) e impulso hacia arriba (Q8)
+#define STAGE_CAR_JUMP_Z      40
+#define STAGE_CAR_JUMP_VX_Q  320
+#define STAGE_CAR_JUMP_V0_Q  640
 #define STAGE_IN_PLACE  5
 // (31/10) STAGE_FROM_TRUCK (solo por stageSpawnEnemyAt): el soldier baja de la
 // caja de una camioneta con las puertas abiertas (garage). (x, y) = centro del
