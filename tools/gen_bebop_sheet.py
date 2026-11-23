@@ -195,7 +195,7 @@ def main():
     a = np.asarray(im).astype(np.uint8)
     body, rings = split_rings(a)
     grid, cw, ch = build_grid(cut_frames(body))
-    grid = boss_shadow.add(grid, cw, ch)     # (22/10) sombra a los pies
+    grid = boss_shadow.add(grid, cw, ch, idx=1, dither=True)     # (22/10) sombra a los pies; (23/11) negra con dithering (el 1 = el negro de los contornos)
     save(grid, DST, im)
     # Los aros ya vienen con la paleta del jefe (mismo PNG): no hay remapeo.
     save(build_shot(rings), DST_SHOT, im)

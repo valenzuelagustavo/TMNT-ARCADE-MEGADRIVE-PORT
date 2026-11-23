@@ -150,7 +150,7 @@ def main():
     im, a = load_p(SRC)
     _, ref = load_p(REF)
     rip = Rip(a)
-    save(boss_shadow.add(rebuild(rip, ref, CELL, "rocksteady"), CELL, CELL), DST, im)   # (22/10) sombra
+    save(boss_shadow.add(rebuild(rip, ref, CELL, "rocksteady"), CELL, CELL, idx=1, dither=True), DST, im)   # (22/10) sombra; (23/11) negra con dithering (idx 1 = el negro de los contornos)
     # Las balas sueltas estan a la derecha de la fila del disparo; se buscan
     # solo ahi (el disparo horizontal tambien aparece pegado al arma).
     _, refb = load_p(REF_BUL)

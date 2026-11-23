@@ -6780,3 +6780,8 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Antes, al saltar se usaban DOS ovalos grises de las tortugas (jump_shadow, PAL1) y la sombra cambiaba de forma respecto de la del piso (elipse negra con dithering). Ahora hay una sola: sprite nuevo mouser_jump_shadow (res/level5_1_far.res, 88x8 x 4 cuadros, PAL2 = paleta del jefe), generado por tools/gen_mouser_boss.py con boss_shadow.add (mismo alto 5, mismo dithering y mismo ancho que la del piso de la celda 0,0: 44 px) en 4 tamanos (100 / 86 / 72 / 58 %).
 - mouser_boss.c (shadowPlace): una sombra centrada en el cuerpo, en la linea del piso; el cuadro sale de la altura (b->z * 3 / MB_LEAP_H): se achica al subir, como la de las tortugas. Ajustable en SH_SCALES (el generador).
 - Solo chequeo de sintaxis + rescomp, NO probado en emulador.
+
+## 23/11 (46) - Bebop y Rocksteady: sombra negra con dithering (la del jefe Mouser)
+- tools/gen_bebop_sheet.py y gen_rocksteady_sheet.py: boss_shadow.add(..., idx=1, dither=True): la sombra pasa del gris liso (indice 2) al negro de los contornos (indice 1) con dithering (tablero en el borde, macizo en el centro). Mismo tamano y posicion de siempre (alto 5, ancho segun los pies, pegada al borde de abajo de la celda).
+- Se regeneraron res/sprites/bebop_boss_gen.png y rocksteady_boss_gen.png: solo cambian pixeles de la sombra (3226 y 6841, antes indice 2, ahora 0/1); el resto de las hojas, el disparo de Bebop y la bala de Rocksteady quedan identicos. Paleta sin tocar.
+- Solo revisado en una vista previa de las hojas, NO probado en emulador.
