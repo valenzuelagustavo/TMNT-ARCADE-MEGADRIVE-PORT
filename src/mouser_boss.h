@@ -50,7 +50,7 @@ typedef struct {
     s16     tx, tgy, x0, gy0;
     u16     timer, atkT;
     u8      phase, step, id;
-    u8      invuln, armor, blink, kickLock, hitMask, lastAtk;
+    u8      invuln, hitT, blink, kickLock, hitMask, lastAtk;
     s8      target;
     u8      anim, frame;
     MbFire  fire[MB_FIREBALLS];

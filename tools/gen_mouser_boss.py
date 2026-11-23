@@ -35,6 +35,7 @@ OUT_FIRE = os.path.join(DIR, 'mouser_fire.png')
 CW = CH = 104
 FLOOR_Y = 100          # fila de la celda donde estan los pies (el codigo ancla el sprite a esta fila)
 JUMP_ROW = 4
+SHIFT_ROWS = (0, 1, 2, 4, 5)   # filas cuyos pies se llevan a FLOOR_Y
 MERGE = {9: 6, 3: 2, 4: 2, 10: 12}   # indices de la hoja original -> el que queda
 FIRE_NEW = [(169, 29, 35), (232, 76, 20), (251, 150, 26)]   # rojo oscuro, naranja, naranja claro (la bola)
 SRC_FIRE = os.path.join(DIR, 'fire_ball_boss.png')            # 64x32: 2 cuadros de 32x32, mira a la izquierda
@@ -65,6 +66,21 @@ def main():
     red = [i for i, o in enumerate(used) if tuple(pal[o * 3:o * 3 + 3]) == (255, 0, 0)][0]
     yel = [i for i, o in enumerate(used) if tuple(pal[o * 3:o * 3 + 3]) == (228, 255, 0)][0]
     wht = [i for i, o in enumerate(used) if tuple(pal[o * 3:o * 3 + 3]) == (232, 234, 238)][0]
+
+    # (22/11b) los pies de cada cuadro de las filas 0,1,2,4,5 en la MISMA fila (FLOOR_Y): antes el cuadro mas alto
+    # (caminando, boca abierta) quedaba hasta 7 px arriba de la sombra. La fila 3 (golpeado) ya toca el borde.
+    for r in SHIFT_ROWS:
+        for c in range(3):
+            cell = a2[r * CH:(r + 1) * CH, c * CW:(c + 1) * CW].copy()
+            ys = np.nonzero((cell != 0).any(1))[0]
+            if len(ys) == 0:
+                continue
+            d = FLOOR_Y - int(ys[-1])
+            new = np.zeros_like(cell)
+            if d >= 0: new[d:] = cell[:CH - d]
+            else:      new[:CH + d] = cell[-d:]
+            assert np.count_nonzero(new) == np.count_nonzero(cell), (r, c, d)
+            a2[r * CH:(r + 1) * CH, c * CW:(c + 1) * CW] = new
 
     sheet = boss_shadow.add(a2, CW, CH, idx=black, floor=FLOOR_Y, dither=True,
                             skip_rows=(JUMP_ROW,), w_min=44, w_max=84, h=5)

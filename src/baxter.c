@@ -90,6 +90,7 @@ typedef struct {
     u8       arcade;       // (09/11) Mouser de la cloaca / fabrica: IA del arcade (ratArcadeMove)
     u8       aiPh;         //   fase: RA_CHASE / RA_CREEP / RA_SIT / RA_BACK
     u16      aiT;
+    u8       fierce;       // (22/11b) Mouser del jefe: caza a la tortuga sin parar (mas rapido, nunca se sienta)
     u16      leapQ;        // (22/11) salto del jefe Mouser: avance horizontal (Q8) mientras cae; 0 = cae derecho
 } BaxterRat;
 
@@ -286,6 +287,7 @@ static void ratToWalk(BaxterRat* r) {
     r->timer = 0;
     r->z = 0;
     r->leapQ = 0;                                   // (22/11)
+    // (fierce se queda: lo pone baxterRatSpawnLeap y la rata no cambia de duenio hasta morir)
     if (!r->chaser) ratPickSpot(r);
     ratSetWalk2(r, RAT_ANIM_SIDE_A);
 }
@@ -328,7 +330,7 @@ static void ratSpawnFromShip(s16 x, s16 shipTop, s16 groundY) {
         r->anim  = 0xFF;
         r->victim = NULL;
         r->chaser = (ratChaserCount() < RAT_CHASERS) ? 1 : 0;
-        r->leapQ = 0;                          // (22/11)
+        r->leapQ = 0; r->fierce = 0;           // (22/11)
         ratSetAnim(r, RAT_ANIM_JUMP, FALSE);   // baja en la pose del salto
         if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
         return;
@@ -361,7 +363,7 @@ bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomD
         // puntos al azar y se quedaba caminando perdido). Las ratas de la nave
         // de Baxter siguen con RAT_CHASERS.
         r->chaser = 1;
-        r->leapQ = 0;                      // (22/11)
+        r->leapQ = 0; r->fierce = 0;       // (22/11)
         r->arcade = 1;                     // (09/11)
         r->aiPh = 0; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF;   // RA_CHASE
         // (16/10) Primero sale del hueco caminando (fila 8, 3 poses a mano) y
@@ -396,7 +398,7 @@ bool baxterRatSpawnLeap(const SpriteDefinition* def, const SpriteDefinition* boo
         r->chaser = 1;
         r->arcade = 1;
         r->aiPh = 0; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF;
-        r->leapQ = vxQ;
+        r->leapQ = vxQ; r->fierce = 1;
         ratSetAnim(r, RAT_ANIM_JUMP, FALSE);
         if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
         return TRUE;
@@ -456,6 +458,7 @@ static void ratMoveTo(BaxterRat* r, s16 gx, s16 gy, u16 q) {
 }
 
 static void ratArcadeMove(BaxterRat* r, Player* tgt) {
+    const u16 qChase = r->fierce ? 352 : RA_CHASE_Q, qCreep = r->fierce ? 256 : RA_CREEP_Q;   // (22/11b)
     s16 px = (s16)(getPlayerWorldX(tgt) + PLAYER_SPRITE_W / 2), py = getPlayerY(tgt);
     s16 dX = (s16)(px - r->x), dY = (s16)(py - r->y);
     s8  side = (r->x >= px) ? 1 : -1;            // de que lado de la tortuga esta
@@ -470,25 +473,27 @@ static void ratArcadeMove(BaxterRat* r, Player* tgt) {
     switch (r->aiPh) {
     case RA_CHASE:
         // Apunta cada 8 frames (goX/goY) y va derecho a 0,75 px/f.
-        if ((r->aiT & 7) == 0 || r->goX == 0x7FFF) { r->goX = px; r->goY = py; }
+        if (r->fierce || (r->aiT & 7) == 0 || r->goX == 0x7FFF) { r->goX = px; r->goY = py; }
         r->dir = (dX >= 0) ? 1 : -1;
-        ratMoveTo(r, r->goX, r->goY, RA_CHASE_Q);
+        ratMoveTo(r, r->goX, r->goY, qChase);
         if (xabs(dX) < RA_CLOSE_DX) { r->aiPh = RA_CREEP; break; }
+        if (r->fierce) break;                        // (22/11b) los del jefe nunca se sientan
         if (r->aiT) r->aiT--; else ratSit(r, RA_SIT_T);
         break;
     case RA_CREEP:
         r->dir = (dX >= 0) ? 1 : -1;
-        ratMoveTo(r, (s16)(px + side * RA_SIDE_DX), py, RA_CREEP_Q);
+        ratMoveTo(r, (s16)(px + side * RA_SIDE_DX), py, qCreep);
         if (xabs(dX) > RA_CLOSE_DX + 40) { r->aiPh = RA_CHASE; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF; }
         break;
     case RA_BACK:
         r->dir = (s8)side;                           // se aleja de la tortuga
-        ratMoveTo(r, (s16)(r->x + side * 8), r->y, RA_CHASE_Q);
+        ratMoveTo(r, (s16)(r->x + side * 8), r->y, qChase);
         if (r->aiT) r->aiT--; else ratSit(r, 1);
         break;
     default:                                         // RA_SIT
         r->dir = (dX >= 0) ? 1 : -1;
         if (down) break;                             // espera a que se levante
+        if (r->fierce) r->aiT = 0;
         if (r->aiT) r->aiT--;
         else { r->aiPh = RA_CHASE; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF; }
         break;

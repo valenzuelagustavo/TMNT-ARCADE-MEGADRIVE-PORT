@@ -6737,3 +6737,10 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Ataques (patron libre, a ajustar): camina hacia su tortuga | BOLA DE FUEGO rapida (6 px/f, horizontal, playerBurnHit) | BOCA: salen saltando 6 Mousers, uno cada 8 cuadros (nuevo baxterRatSpawnLeap en baxter.c: nacen en la pose del salto y avanzan mientras caen) | SALTO adelante (playerHitBarsFly si la toca). Al golpearlo: baxter_hit_sfx (el de Baxter en su nave). Al morir: tirado + 5 explosiones (baxBoomStartDef nuevo en baxter_boom.c) + grito + bossMusicDeath.
 - level5_1.c: hooks de jefe (bossInit/Start/Update/Dying/Release), todos no-op en Arcade. En Mega NO se muestran vallas ni pilas de gomas (la pared invisible sigue; los de la goma entran por el borde). Con 2 jugadores sale un 2do jefe por la izquierda si mbVramFits (hoja + 64 tiles libres) en los primeros 120 cuadros. Musica music_boss. El nivel termina con los jefes, los Mousers y la ultima explosion fuera.
 - Solo chequeo de sintaxis + rescomp, NO probado en emulador. Pendiente de ajustar: vida (MB_HP 50), tiempos de ataque, VRAM con 3-4 jugadores.
+
+## 22/11 (38) - Jefe Mouser: sombra pegada, Mousers agresivos, 2 golpes = salto, festejo Cowabunga
+- Sombra: tools/gen_mouser_boss.py lleva los pies de cada cuadro (filas 0,1,2,4,5) a la misma fila (FLOOR_Y = 100); antes el cuadro mas alto (caminando, boca abierta) quedaba hasta 7 px arriba de la sombra. Se quita el vaiven de la caminata; la fila 3 (golpeado) ya tocaba el borde.
+- Mousers del jefe (baxterRatSpawnLeap -> r->fierce): cazan sin parar (1,4 px/f al perseguir, 1 px/f al arrimarse, apuntan cada cuadro) y nunca se sientan; los de la cloaca/fabrica no cambian.
+- Jefe: 1er golpe = queda golpeado; 2do dentro de MB_COMBO_T (80 cuadros) = SALTA (su salto de ataque) en vez de quedar golpeado; se acabo el trabarlo. (Se saca la "armadura" de 44 cuadros.)
+- level5_1.c: con los jefes y sus Mousers fuera y la ultima explosion terminada, las tortugas esperan a asentarse (tope 90 cuadros) y festejan con playerCheerStart/Step (salto + "Cowabunga!") antes de cerrar el nivel (stageScriptMask).
+- Solo chequeo de sintaxis, NO probado en emulador.

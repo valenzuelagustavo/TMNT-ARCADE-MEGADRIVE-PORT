@@ -1108,13 +1108,16 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
 #define MB51_LANE         170
 #define MB51_SECOND_WAIT  120    // cuadros desde que sale el 1ro en los que todavia puede salir el 2do (si hay VRAM)
 #define MB51_END_T         30
+#define MB51_SETTLE_MAX   90     // cuadros esperando que las tortugas terminen lo que hacian antes del festejo
 static MouserBoss mouser[2];
 static u16  mbT;
 static u16  mbEnd;
+static u8   mbEndSt;      // (22/11b) 0 espera, 1 se asientan, 2 festejo (salto + Cowabunga), 3 pausa final
+static u8   mbCheerMask;
 static bool mbSecond;
 
 static void bossInit51(void) {
-    mbT = 0; mbEnd = 0; mbSecond = FALSE;
+    mbT = 0; mbEnd = 0; mbSecond = FALSE; mbEndSt = 0; mbCheerMask = 0;
     memset(mouser, 0, sizeof(mouser));
     if (!mouserMode()) return;
     mbInit(&mouser[0], 0);
@@ -1149,7 +1152,43 @@ static bool bossUpdate51(Player** pls, u8 nPl, s16 camX) {
     baxBoomUpdate(camX, stageCamY);
     bool gone0 = mbIsGone(&mouser[0]);
     bool gone1 = (mouser[1].state == MB_INACTIVE) || mbIsGone(&mouser[1]);
-    if (gone0 && gone1 && baxterRatBusyCount() == 0 && !baxBoomActive()) return (bool)(++mbEnd >= MB51_END_T);
+    if (!(gone0 && gone1 && baxterRatBusyCount() == 0 && !baxBoomActive())) return FALSE;
+    // (22/11b) Vencido y ya explotado: las tortugas festejan (salto de alegria + "Cowabunga!") y recien despues
+    // termina el nivel. Como en 3-1 / dojo: primero esperan a asentarse (tope MB51_SETTLE_MAX), despues las mueve
+    // playerCheerStep en vez de updatePlayer (stageScriptMask).
+    switch (mbEndSt) {
+    case 0: mbEndSt = 1; mbEnd = 0; break;
+    case 1: {
+        mbEnd++;
+        bool all = TRUE;
+        for (u8 k = 0; k < nPl; k++) {
+            Player* p = pls[k];
+            if (isPlayerGameOver(p) || !p->sprite) continue;
+            if (!((p->state == STATE_IDLE || p->state == STATE_WALKING) && !isPlayerJumping(p))) all = FALSE;
+        }
+        if (!all && mbEnd < MB51_SETTLE_MAX) break;
+        for (u8 k = 0; k < nPl; k++) {
+            Player* p = pls[k];
+            if (isPlayerGameOver(p) || !p->sprite) continue;
+            p->state = STATE_IDLE;
+            p->jumpZ = 0; p->jumpZq = 0;
+            stageScriptMask |= (u8)(1 << k);
+            mbCheerMask |= (u8)(1 << k);
+            playerCheerStart(p);
+        }
+        mbEndSt = 2;
+        break;
+    }
+    case 2:
+        for (u8 k = 0; k < nPl; k++) {
+            if (!(mbCheerMask & (1 << k))) continue;
+            if (playerCheerStep(pls[k])) mbCheerMask &= (u8)~(1 << k);
+        }
+        if (!mbCheerMask) { stageScriptMask = 0; mbEndSt = 3; mbEnd = 0; }
+        break;
+    default:
+        return (bool)(++mbEnd >= MB51_END_T);
+    }
     return FALSE;
 }
 

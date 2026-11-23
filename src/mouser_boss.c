@@ -35,7 +35,7 @@
 #define MB_BODY_H       86      // ... alto sobre los pies
 #define MB_HIT_TOL      16      // lane: |y tortuga - gy|
 #define MB_INVULN       14      // cuadros sin recibir golpes despues de uno
-#define MB_ARMOR_T      44      // despues de quedar golpeado, el siguiente golpe no lo interrumpe (solo daña)
+#define MB_COMBO_T      80      // (22/11b) 2 golpes seguidos dentro de esto: en vez de quedar golpeado SALTA (no se lo traba)
 #define MB_HURT_T       14
 #define MB_WALK_Q        1      // px por cuadro
 #define MB_STOP_DX      64      // camina hacia la tortuga hasta quedar a esto
@@ -249,7 +249,15 @@ static bool takeHits(MouserBoss* b, Player** pls, u8 nPl) {
             setState(b, MB_DEAD);
             return TRUE;
         }
-        if (b->armor == 0) {                       // el golpe lo interrumpe, pero no se lo encadena
+        // (22/11b) el 1er golpe lo deja golpeado; el 2do dentro de MB_COMBO_T lo hace saltar (como su ataque), asi no se
+        // lo puede trabar golpeandolo sin parar.
+        bool streak = (b->hitT > 0);
+        b->hitT = MB_COMBO_T;
+        if (streak) {
+            b->hitT = 0;
+            b->lastAtk = 2;
+            setState(b, MB_LEAP);
+        } else {
             b->dir = (getPlayerHurtCX(p) >= b->x) ? 1 : -1;
             setState(b, MB_HURT);
         }
@@ -325,7 +333,7 @@ void mbRelease(MouserBoss* b) {
 void mbUpdate(MouserBoss* b, Player** pls, u8 nPl, s16 camX) {
     if (b->state == MB_INACTIVE || b->state == MB_GONE) return;
     if (b->invuln) { b->invuln--; b->blink = (u8)((b->invuln & 2) ? 2 : 0); } else b->blink = 0;
-    if (b->armor) b->armor--;
+    if (b->hitT) b->hitT--;
     b->timer++;
     if (!b->spr && b->state != MB_DEAD && sprVramFits(mouser_boss.maxNumTile)) {    // no habia VRAM al salir: reintenta
         b->spr = SPR_addSprite(&mouser_boss, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
@@ -428,7 +436,7 @@ void mbUpdate(MouserBoss* b, Player** pls, u8 nPl, s16 camX) {
     }
     case MB_HURT: {
         setAnim(b, MB_ANIM_HURT, 0);
-        if (b->timer >= MB_HURT_T) { b->armor = MB_ARMOR_T; startWalk(b, 22); }
+        if (b->timer >= MB_HURT_T) startWalk(b, 22);
         break;
     }
     case MB_DEAD: {
