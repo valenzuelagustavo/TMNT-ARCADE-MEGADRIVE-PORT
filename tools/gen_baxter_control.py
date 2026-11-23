@@ -9,7 +9,7 @@
 # Salidas (res/sprites/):
 #   bxc_gun.png    2 cuadros de 24x24 (el cuadro de 18 va pegado a la IZQUIERDA de la celda), paleta original
 #   bxc_orb.png    (21/11) la ESFERA que dispara la mira: 5 cuadros de 32x32, de grande a chica (30,24,18,12,6 px),
-#                  en la paleta de la imagen (PAL3): borde rojo (6), relleno amarillo (12), centro blanco (15).
+#                  en la paleta de la imagen (PAL3): borde rojo (8), relleno amarillo (9), centro blanco (14).
 #   bxc_mira.png   2 cuadros de 32x32 (se agrega 1 fila vacia abajo), en la paleta de la IMAGEN
 #                  (PAL3): el rojo y el blanco se pasan al indice mas parecido de esa paleta.
 # Uso: python3 tools/gen_baxter_control.py
@@ -37,10 +37,12 @@ def main():
     cp = ctl.getpalette()[:48]
     C = [tuple(cp[i * 3:i * 3 + 3]) for i in range(16)]
     mp = m.getpalette()
-    # el rojo de la mira -> el rojo puro de la imagen (6); el blanco -> el casi blanco (15). (Por distancia de
+    # el rojo de la mira -> el rojo de la imagen (8); el blanco -> el casi blanco (14). (Por distancia de
     # color el rojo caia en un tostado: el rojo de la mira es rosado.)
-    remap = {0: 0, 1: 6, 2: 15}
-    assert C[6] == (248, 0, 0) and C[15] == (236, 255, 253)
+    # (23/11) La imagen usa la paleta de Baxter-mosca: rojo 8 (255,24,0), amarillo 9 (255,198,0), casi blanco 14.
+    RED, YEL, WHT = 8, 9, 14
+    remap = {0: 0, 1: RED, 2: WHT}
+    assert C[RED] == (255, 24, 0) and C[YEL] == (255, 198, 0) and C[WHT] == (255, 255, 222)
     mo = Image.new('P', (64, 32), 0)
     mo.putpalette(ctl.getpalette())
     mo.putdata([remap.get(v, 0) for v in m.getdata()] + [0] * 64)
@@ -55,9 +57,9 @@ def main():
         cx0 = i * 32 + 16
         def disc(r, col):
             dr.ellipse([cx0 - r, 16 - r, cx0 + r - 1, 16 - r + 2 * r - 1], fill=col)
-        disc(d // 2, 6)
-        if d >= 10: disc(max(1, d // 2 - 2), 12)
-        if d >= 6:  disc(max(1, d // 6), 15)
+        disc(d // 2, RED)
+        if d >= 10: disc(max(1, d // 2 - 2), YEL)
+        if d >= 6:  disc(max(1, d // 6), WHT)
     orb.save(os.path.join(SPR, 'bxc_orb.png'), transparency=0)
     print('bxc_orb.png', orb.size)
     print('bxc_gun.png', out.size, 'bxc_mira.png', mo.size, 'remap', remap)

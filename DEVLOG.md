@@ -6833,3 +6833,10 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 ## 23/11 (55) - Skate: un foot menos en las oleadas de pistola y abanico
 - Reporte de Gustavo: ralentizacion cuando salen los foots de la pistola (G) y los del abanico (F). level6_1.c waves61: las 6 oleadas mixtas pasan de 4 a 3 soldiers (la primera de cada tramo, con su espera: 4 en vez de 5): x 9947 {F,F,G}, 11200 {F,F,G}, 12400 {F,F,G}, 20187 {G,G,F}, 21400 {G,G,F}, 22600 {F,F,G}. Cuchillos y helicopteros sin cambios; maxAlive sigue en 4/3.
 - Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador. Si sigue, bajar maxAlive1P a 3 o espaciar las oleadas.
+
+## 23/11 (56) - Pantalla de control de Baxter con la paleta de Baxter-mosca
+- Pedido de Gustavo (baxter_fly_control_v3.png: el arte de abajo repintado, con la paleta del cuerpo de Baxter-mosca de referencia): res/images/lvl_4_garage/baxter_fly_control_v3.png = el recorte 240x83 del arte (filas 86..168 del archivo; arriba solo trae la paleta y el sprite de referencia). Es la nueva fuente de tools/gen_baxter_control_v2.py (antes _v2.png, que queda en la carpeta sin uso).
+- Paleta de la imagen (PAL3 en el juego, sale sola de baxter_fly_control.png): ahora la de Baxter-mosca (indice 14 casi blanco, 15 casi negro). El marco de lineas blancas usa el 14 (antes el 15 de la paleta vieja).
+- tools/gen_baxter_control.py: la mira (rojo -> 8, blanco -> 14) y la esfera (borde 8 rojo, relleno 9 amarillo, centro 14 blanco) se regeneran en la paleta nueva (bxc_mira.png, bxc_orb.png). Pistolas (bxc_gun) sin cambios (paleta de los soldiers, y estan apagadas: BXC_GUNS 0).
+- Tiles unicos de la imagen: 103 (eran 98). rescomp OK de level4_1.res y level4_1_far.res. Sin cambios de codigo.
+- Solo rescomp + vista previa en PC, NO probado en emulador. Mirar: que el flash blanco / la mezcla de paletas se vean bien con los colores nuevos y que la mira / esfera se lean contra el arte.

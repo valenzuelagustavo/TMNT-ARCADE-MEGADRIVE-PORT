@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# (23/11) AHORA la fuente es baxter_fly_control_v3.png (el mismo arte repintado con la PALETA DE BAXTER-MOSCA: la del cuerpo de
+# baxter_fly_gen.png, con el casi blanco en el indice 14 y el casi negro en el 15). El marco usa el indice 14.
 # (21/11) Arma res/images/lvl_4_garage/baxter_fly_control.png (320x240, 16 colores, indice 0 = transparente)
 # a partir de baxter_fly_control_v2.png (SOLO la parte de abajo, 240x83) + el marco de lineas blancas
 # (generado aca, igual que el original: linea de arriba con marcas hacia arriba, laterales con marcas hacia afuera).
@@ -6,13 +8,13 @@
 import sys
 from PIL import Image
 import numpy as np
-SRC = 'res/images/lvl_4_garage/baxter_fly_control_v2.png'
+SRC = 'res/images/lvl_4_garage/baxter_fly_control_v3.png'
 OUT = 'res/images/lvl_4_garage/baxter_fly_control.png'
 X0 = int(sys.argv[1]) if len(sys.argv) > 1 else 40      # x donde se pega el arte (centrado: (320-240)/2)
 Y0 = int(sys.argv[2]) if len(sys.argv) > 2 else 157     # y donde se pega (igual que el original)
 if len(sys.argv) > 3: OUT = sys.argv[3]
 W, H = 320, 240
-WHITE = 15
+WHITE = 14                  # (23/11) casi blanco (255,255,222) de la paleta de Baxter-mosca (antes 15 en la paleta vieja)
 src = Image.open(SRC)
 assert src.mode == 'P' and src.size[0] == 240
 a = np.zeros((H, W), np.uint8)
