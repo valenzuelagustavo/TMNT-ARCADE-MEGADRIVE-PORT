@@ -13,7 +13,7 @@
 //   - CAMINA hacia su tortuga y la mira.
 //   - BOLA DE FUEGO (fila 1): se alinea con la tortuga, abre la boca y escupe una bola RAPIDA en horizontal;
 //     si la toca queda quemada (playerBurnHit, ANIM_BURN).
-//   - MOUSERS (fila 2): abre la boca y de ella salen SALTANDO 6 Mousers, uno cada 8 cuadros
+//   - MOUSERS (fila 2): abre la boca y de ella salen SALTANDO 4 Mousers, uno cada 8 cuadros
 //     (baxterRatSpawnLeap); despues siguen la IA de siempre de los Mousers.
 //   - SALTO (fila 4): salta hacia la tortuga; si la toca en el aire la manda a volar (playerHitBarsFly).
 //   - Al golpearlo (fila 3) suena el golpe de la nave de Baxter (baxter_hit_sfx).
@@ -26,7 +26,7 @@
 
 #define MB_HP            50
 #define MB_FIREBALLS      2        // bolas de fuego a la vez por jefe
-#define MB_MOUSERS        6        // Mousers por apertura de boca
+#define MB_MOUSERS        4        // Mousers por apertura de boca (23/11: 6 -> 4)
 #define MB_VRAM_RESERVE  64        // tiles que tienen que quedar libres, ademas de la hoja del jefe
 
 typedef enum {

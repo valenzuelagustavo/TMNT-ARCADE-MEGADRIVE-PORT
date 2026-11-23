@@ -41,6 +41,8 @@ OUT_JSH = os.path.join(DIR, 'mouser_jump_shadow.png')
 SH_SCALES = [1.0, 0.86, 0.72, 0.58]   # (23/11) tamano de la sombra del salto segun la altura (cuadro 0 = en el piso)
 SH_CELL_W = 88                          # multiplo de 8 >= ancho maximo de la sombra (84)
 SH_CELL_H = 8
+SH_CX = 52                              # (23/11) centro de la sombra fija (= MB_CX del codigo: no se corre al espejar)
+SH_W = 64                               # ancho de la sombra fija de las filas 0-3 (y cuadro 0 de la del salto)
 FIRE_NEW = [(169, 29, 35), (232, 76, 20), (251, 150, 26)]   # rojo oscuro, naranja, naranja claro (la bola)
 SRC_FIRE = os.path.join(DIR, 'fire_ball_boss.png')            # 64x32: 2 cuadros de 32x32, mira a la izquierda
 
@@ -87,7 +89,8 @@ def main():
             a2[r * CH:(r + 1) * CH, c * CW:(c + 1) * CW] = new
 
     sheet = boss_shadow.add(a2, CW, CH, idx=black, floor=FLOOR_Y, dither=True,
-                            skip_rows=(JUMP_ROW,), w_min=44, w_max=84, h=5)
+                            skip_rows=(JUMP_ROW,), w_min=44, w_max=84, h=5,
+                            fixed_rows=(0, 1, 2, 3), cx_fixed=SH_CX, w_fixed=SH_W)   # (23/11) caminando no late ni se corre
     pad = newpal + [0] * (48 - len(newpal))
     out = Image.fromarray(sheet, 'P')
     out.putpalette(pad)
@@ -99,7 +102,7 @@ def main():
     ys = np.nonzero(art.any(1))[0]
     feet = art[max(0, ys[-1] - boss_shadow.FEET_ROWS + 1):ys[-1] + 1]
     xs = np.nonzero(feet.any(0))[0]
-    w0 = int(np.clip(xs[-1] - xs[0] + 1 + 2 * boss_shadow.SHADOW_PAD, 44, 84))
+    w0 = SH_W                                       # (23/11) la misma que la fija del piso
     jsh = np.zeros((SH_CELL_H, SH_CELL_W * len(SH_SCALES)), dtype=np.uint8)
     for k, sc in enumerate(SH_SCALES):
         w = int(round(w0 * sc))

@@ -6791,3 +6791,10 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Para volver al comportamiento anterior (2do jefe solo con 2+ jugadores): MB51_TWO_BOSSES_1P 0.
 - Que mirar al probar: si aparecen los dos (si no, es falta de VRAM: mbVramFits pide la hoja + 64 tiles libres), parpadeos de sprites con los dos jefes + Mousers + bolas de fuego, lentitud, y que el nivel termine recien cuando mueren los dos.
 - Solo chequeo de sintaxis, NO probado en emulador.
+
+## 23/11 (48) - Jefe Mouser: 4 Mousers, solo un jefe a la vez suelta Mousers, caminata vertical
+- MB_MOUSERS 6 -> 4 (mouser_boss.h).
+- mouser_boss.c: mousersLocked(): un jefe no elige el ataque de Mousers si queda algun Mouser en el escenario (baxterRatBusyCount() > 0: vivos o explotando; antes el tope era > 2) ni si el OTRO jefe esta soltando (spawner, en MB_SPAWN). Hasta que se mueren todos, el otro hace fuego o salto.
+- Caminata hacia arriba/abajo: causas encontradas (1) la sombra horneada seguia a los pies de cada cuadro: al caminar cambiaba de ancho (44/56/70 px) y de centro (hasta 9 px) de un cuadro al otro, y como en X el cuerpo se desplaza eso no se notaba; (2) la velocidad vertical era 1 px cada 2 cuadros (la mitad que en X) con la misma animacion, y los pies patinaban. Ahora: boss_shadow.add(fixed_rows, cx_fixed, w_fixed) y gen_mouser_boss.py dejan la sombra de las filas 0-3 con ancho fijo 64 y centro fijo en la columna 52 (MB_CX, asi tampoco se corre al espejar); el cuadro 0 de la sombra del salto usa ese mismo ancho (SH_W); y gy se mueve 1 px por cuadro. Si todavia se ve raro: probar velocidad vertical menor con otra cadencia, o una fila de caminata propia para vertical.
+- Hojas regeneradas: mouser_boss_sheet.png, mouser_jump_shadow.png.
+- Solo chequeo de sintaxis + rescomp, NO probado en emulador.

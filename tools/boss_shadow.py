@@ -31,13 +31,16 @@ SHADOW_MAX = 72     # ancho maximo (px)
 FEET_ROWS = 10      # filas de abajo del dibujo que cuentan como "los pies"
 
 
-def add(grid, cw, ch, idx=SHADOW_IDX, floor=None, dither=False, skip_rows=(), w_min=None, w_max=None, h=None):
+def add(grid, cw, ch, idx=SHADOW_IDX, floor=None, dither=False, skip_rows=(), w_min=None, w_max=None, h=None,
+        fixed_rows=(), cx_fixed=None, w_fixed=None):
     """Devuelve una copia de la grilla (indices, 0 = transparente) con la
     sombra en cada celda que tenga dibujo.
     (22/11) Opciones nuevas (Mouser boss): floor = fila de la celda donde esta el piso (la sombra queda
     centrada en esa linea; por defecto, pegada al borde de abajo); dither = tablero de ajedrez en el borde
     y macizo en el centro; skip_rows = filas de celdas SIN sombra (las del salto: va aparte); w_min/w_max/h
-    = ancho minimo/maximo y alto propios."""
+    = ancho minimo/maximo y alto propios.
+    (23/11) fixed_rows + cx_fixed + w_fixed: en esas filas la sombra tiene SIEMPRE el mismo centro (columna de la celda) y
+    el mismo ancho, en vez de seguir a los pies de cada cuadro (al caminar quedaba latiendo / corriendose de un cuadro al otro)."""
     out = grid.copy()
     wmin = SHADOW_MIN if w_min is None else w_min
     wmax = SHADOW_MAX if w_max is None else w_max
@@ -58,6 +61,9 @@ def add(grid, cw, ch, idx=SHADOW_IDX, floor=None, dither=False, skip_rows=(), w_
             x0, x1 = xs[0], xs[-1]
             w = int(np.clip(x1 - x0 + 1 + 2 * SHADOW_PAD, wmin, wmax))
             cx = (x0 + x1) / 2.0
+            if r in fixed_rows:
+                cx = float(cx_fixed)
+                w = int(w_fixed)
             rx = w / 2.0
             ry = sh / 2.0
             if floor is None:

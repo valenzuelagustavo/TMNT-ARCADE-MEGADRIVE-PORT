@@ -208,13 +208,22 @@ static void startWalk(MouserBoss* b, u16 cooldown) {
     b->atkT = diffCooldown(cooldown);
 }
 
+// (23/11) Con dos jefes, solo UNO a la vez puede soltar Mousers, y solo si no queda ninguno vivo (ni explotando): el otro
+// espera a que se hayan matado todos. spawner = el jefe que esta en MB_SPAWN (o lo acaba de elegir).
+static const MouserBoss* spawner = NULL;
+static bool mousersLocked(const MouserBoss* b) {
+    if (baxterRatBusyCount() > 0) return TRUE;
+    return (spawner && spawner != b && spawner->state == MB_SPAWN);
+}
+
 static void chooseAttack(MouserBoss* b, Player* t) {
     s16 dx = xabs((s16)(getPlayerHurtCX(t) - b->x));
     u8 r = (u8)(random() % 100), atk;      // 0 fuego, 1 mousers, 2 salto
     if (dx > 120) atk = (r < 45) ? 0 : ((r < 70) ? 1 : 2);
     else          atk = (r < 25) ? 0 : ((r < 50) ? 1 : 2);
     if (atk == b->lastAtk) atk = (u8)((atk + 1) % 3);
-    if (atk == 1 && baxterRatBusyCount() > 2) atk = (u8)((b->lastAtk == 0) ? 2 : 0);   // ya hay Mousers: otra cosa
+    if (atk == 1 && mousersLocked(b)) atk = (u8)((b->lastAtk == 0) ? 2 : 0);   // ya hay Mousers (o los esta soltando el otro): otra cosa
+    if (atk == 1) spawner = b;
     b->lastAtk = atk;
     faceTarget(b, t);
     if (atk == 0)      setState(b, MB_FIRE);
@@ -284,6 +293,7 @@ void mbInit(MouserBoss* b, u8 id) {
     b->target = -1;
     b->anim = b->frame = 0xFF;
     b->lastAtk = 3;
+    spawner = NULL;                       // (23/11)
     b->maxHp = diffBossHp(MB_HP);
     b->hp = b->maxHp;
     diffBossTrack(&b->hp);
@@ -368,8 +378,9 @@ void mbUpdate(MouserBoss* b, Player** pls, u8 nPl, s16 camX) {
         s16 dy = (s16)(getPlayerY(t) - b->gy);
         bool moved = FALSE;
         if (xabs(dx) > MB_STOP_DX) { b->x = (s16)(b->x + ((dx > 0) ? MB_WALK_Q : -MB_WALK_Q)); moved = TRUE; }
-        if (dy > 4 && (b->timer & 1))       { b->gy++; moved = TRUE; }
-        else if (dy < -4 && (b->timer & 1)) { b->gy--; moved = TRUE; }
+        // (23/11) 1 px por cuadro como en X (antes cada 2 cuadros): a la mitad de velocidad los pies patinaban en el lugar
+        if (dy > 4)       { b->gy++; moved = TRUE; }
+        else if (dy < -4) { b->gy--; moved = TRUE; }
         b->x  = xclamp(b->x, arenaL, arenaR);
         b->gy = xclamp(b->gy, laneMinV, laneMaxV);
         setAnim(b, MB_ANIM_WALK, moved ? walkPat[(b->timer >> 3) & 3] : 0);
