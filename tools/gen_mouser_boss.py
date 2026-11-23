@@ -37,6 +37,10 @@ FLOOR_Y = 100          # fila de la celda donde estan los pies (el codigo ancla 
 JUMP_ROW = 4
 SHIFT_ROWS = (0, 1, 2, 4, 5)   # filas cuyos pies se llevan a FLOOR_Y
 MERGE = {9: 6, 3: 2, 4: 2, 10: 12}   # indices de la hoja original -> el que queda
+OUT_JSH = os.path.join(DIR, 'mouser_jump_shadow.png')
+SH_SCALES = [1.0, 0.86, 0.72, 0.58]   # (23/11) tamano de la sombra del salto segun la altura (cuadro 0 = en el piso)
+SH_CELL_W = 88                          # multiplo de 8 >= ancho maximo de la sombra (84)
+SH_CELL_H = 8
 FIRE_NEW = [(169, 29, 35), (232, 76, 20), (251, 150, 26)]   # rojo oscuro, naranja, naranja claro (la bola)
 SRC_FIRE = os.path.join(DIR, 'fire_ball_boss.png')            # 64x32: 2 cuadros de 32x32, mira a la izquierda
 
@@ -89,6 +93,27 @@ def main():
     out.putpalette(pad)
     out.save(OUT)
 
+    # ---- sombra del salto: la MISMA elipse del piso (mismo alto, dithering y ancho que el de la celda 0,0 = caminando),
+    # en varios tamanos. Se calcula con boss_shadow.add sobre un bloque falso de "pies" del ancho justo.
+    art = a2[0:CH, 0:CW] != 0
+    ys = np.nonzero(art.any(1))[0]
+    feet = art[max(0, ys[-1] - boss_shadow.FEET_ROWS + 1):ys[-1] + 1]
+    xs = np.nonzero(feet.any(0))[0]
+    w0 = int(np.clip(xs[-1] - xs[0] + 1 + 2 * boss_shadow.SHADOW_PAD, 44, 84))
+    jsh = np.zeros((SH_CELL_H, SH_CELL_W * len(SH_SCALES)), dtype=np.uint8)
+    for k, sc in enumerate(SH_SCALES):
+        w = int(round(w0 * sc))
+        g = np.zeros((16, SH_CELL_W), dtype=np.uint8)
+        fw = w - 2 * boss_shadow.SHADOW_PAD
+        fx0 = (SH_CELL_W - fw) // 2
+        g[0:10, fx0:fx0 + fw] = 1                    # "pies" falsos (se borran despues)
+        g = boss_shadow.add(g, SH_CELL_W, 16, idx=black, floor=12, dither=True, w_min=w, w_max=w, h=5)
+        g[0:10, :] = 0
+        jsh[0:SH_CELL_H, k * SH_CELL_W:(k + 1) * SH_CELL_W] = g[8:8 + SH_CELL_H, :]   # la elipse (filas 10..14) en las filas 2..6
+    jo = Image.fromarray(jsh, 'P')
+    jo.putpalette(pad)
+    jo.save(OUT_JSH)
+
     # ---- bola de fuego (fire_ball_boss.png de Gustavo): sus colores -> los mas cercanos de {rojo oscuro, naranja,
     # naranja claro, blanco}; el unico pixel suelto del indice 1 (no es parte del dibujo) queda transparente ----------
     fi = Image.open(SRC_FIRE)
@@ -121,7 +146,7 @@ def main():
     bo = Image.fromarray(lut[b], 'P')
     bo.putpalette(pad)
     bo.save(os.path.join(DIR, 'mouser_boom.png'))
-    print('ok', OUT, OUT_FIRE, 'colores', len(used), 'negro', black, 'rojo', red, 'amarillo', yel, 'blanco', wht)
+    print('ok', OUT, OUT_FIRE, OUT_JSH, 'w0', w0, 'colores', len(used), 'negro', black, 'rojo', red, 'amarillo', yel, 'blanco', wht)
 
 
 if __name__ == '__main__':

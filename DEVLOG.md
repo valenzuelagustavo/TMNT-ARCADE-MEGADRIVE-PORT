@@ -6775,3 +6775,8 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 
 ## 23/11 (44) - Version 0.6.0
 - GAME_VERSION 0.5.9 -> 0.6.0 (scenes.c).
+
+## 23/11 (45) - Jefe Mouser: la sombra del salto mantiene la forma de la del piso
+- Antes, al saltar se usaban DOS ovalos grises de las tortugas (jump_shadow, PAL1) y la sombra cambiaba de forma respecto de la del piso (elipse negra con dithering). Ahora hay una sola: sprite nuevo mouser_jump_shadow (res/level5_1_far.res, 88x8 x 4 cuadros, PAL2 = paleta del jefe), generado por tools/gen_mouser_boss.py con boss_shadow.add (mismo alto 5, mismo dithering y mismo ancho que la del piso de la celda 0,0: 44 px) en 4 tamanos (100 / 86 / 72 / 58 %).
+- mouser_boss.c (shadowPlace): una sombra centrada en el cuerpo, en la linea del piso; el cuadro sale de la altura (b->z * 3 / MB_LEAP_H): se achica al subir, como la de las tortugas. Ajustable en SH_SCALES (el generador).
+- Solo chequeo de sintaxis + rescomp, NO probado en emulador.

@@ -20,6 +20,9 @@ SPRITE  fw_tire_pile  "images/lvl_5_freeway/pile_tire.png"           7 10 FAST 0
 // (0 camina, 1 bola de fuego, 2 boca abierta, 3 golpeado, 4 salto, 5 tirado). Paleta PAL2 (la carga mbSpawn).
 SPRITE  mouser_boss  "images/lvl_5_freeway/mouser_boss_sheet.png" 13 13 FAST 0
 SPRITE  mouser_fire  "images/lvl_5_freeway/mouser_fire.png"       4 4   FAST 0
+// mouser_jump_shadow (23/11): la sombra del salto, la misma elipse con dithering del piso en 4 tamanos (88x8 cada uno;
+// se achica con la altura). Generada por tools/gen_mouser_boss.py. Paleta PAL2 (la del jefe).
+SPRITE  mouser_jump_shadow "images/lvl_5_freeway/mouser_jump_shadow.png" 11 1 FAST 0
 // mouser_boom: la explosion de la muerte, con la paleta del jefe (PAL2)
 SPRITE  mouser_boom  "images/lvl_5_freeway/mouser_boom.png"       8 8   FAST 0
 

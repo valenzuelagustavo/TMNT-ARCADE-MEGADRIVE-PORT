@@ -84,20 +84,27 @@ static void setAnim(MouserBoss* b, u8 anim, u8 frame) {
     b->anim = anim; b->frame = frame;
 }
 
+// (23/11) Sombra del salto: la MISMA elipse con dithering del piso (mouser_jump_shadow, generada por gen_mouser_boss.py con
+// el mismo alto y ancho), que se achica con la altura (4 tamanos) como la de las tortugas. Antes se usaba el ovalo gris
+// de las tortugas (2 sprites), que cambiaba de forma respecto de la del piso. Una sola, centrada en el cuerpo.
+#define MB_SH_FRAMES   4
+#define MB_SH_W        88
 static void shadowPlace(MouserBoss* b, s16 camX, bool show) {
-    for (u8 q = 0; q < 2; q++) {
-        if (!show) { if (b->shSpr[q]) SPR_setVisibility(b->shSpr[q], HIDDEN); continue; }
-        if (!b->shSpr[q]) {
-            b->shSpr[q] = SPR_addSprite(&jump_shadow, -64, -64, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
-            if (!b->shSpr[q]) continue;
-            SPR_setAutoAnimation(b->shSpr[q], FALSE);
-            SPR_setFrame(b->shSpr[q], 0);
-        }
-        SPR_setVisibility(b->shSpr[q], VISIBLE);
-        s16 cx = (s16)(b->x - camX + (q ? 14 : -14));
-        SPR_setPosition(b->shSpr[q], (s16)(cx - 16), (s16)(b->gy - stageCamY - 4));
-        SPR_setDepth(b->shSpr[q], (s16)(-(b->gy) + 1));
+    Sprite** sp = &b->shSpr[0];
+    if (!show) { if (*sp) SPR_setVisibility(*sp, HIDDEN); return; }
+    if (!*sp) {
+        *sp = SPR_addSprite(&mouser_jump_shadow, -96, -96, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+        if (!*sp) return;
+        SPR_setAutoAnimation(*sp, FALSE);
+        SPR_setFrame(*sp, 0);
     }
+    SPR_setVisibility(*sp, VISIBLE);
+    s16 k = (s16)((b->z * (MB_SH_FRAMES - 1)) / MB_LEAP_H);
+    if (k < 0) k = 0;
+    if (k > MB_SH_FRAMES - 1) k = MB_SH_FRAMES - 1;
+    SPR_setFrame(*sp, k);
+    SPR_setPosition(*sp, (s16)(b->x - camX - MB_SH_W / 2), (s16)(b->gy - stageCamY - 4));
+    SPR_setDepth(*sp, (s16)(-(b->gy) + 1));
 }
 
 static void place(MouserBoss* b, s16 camX) {
