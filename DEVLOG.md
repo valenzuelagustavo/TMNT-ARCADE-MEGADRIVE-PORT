@@ -6840,3 +6840,7 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - tools/gen_baxter_control.py: la mira (rojo -> 8, blanco -> 14) y la esfera (borde 8 rojo, relleno 9 amarillo, centro 14 blanco) se regeneran en la paleta nueva (bxc_mira.png, bxc_orb.png). Pistolas (bxc_gun) sin cambios (paleta de los soldiers, y estan apagadas: BXC_GUNS 0).
 - Tiles unicos de la imagen: 103 (eran 98). rescomp OK de level4_1.res y level4_1_far.res. Sin cambios de codigo.
 - Solo rescomp + vista previa en PC, NO probado en emulador. Mirar: que el flash blanco / la mezcla de paletas se vean bien con los colores nuevos y que la mira / esfera se lean contra el arte.
+
+## 23/11 (57) - Pantalla de control de Baxter: cooldown de la llave a la mitad
+- Pedido de Gustavo. player.c (arcNext): al hacer la llave, throwCd = PLAYER_THROW_CD_F / 2 (135 cuadros = 2,25 s) cuando scaleThrowForce esta prendido (solo esa fase, ver level4_1.c); en el resto del juego sigue en 270 (4,5 s). Con 6 impactos (BXC_HITS) una tortuga sola los junta en ~11 s de llaves como minimo. Un cooldown ya empezado antes de la fase sigue con su valor.
+- Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador.

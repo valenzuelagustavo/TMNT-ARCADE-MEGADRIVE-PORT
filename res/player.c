@@ -667,7 +667,8 @@ static void arcNext(Player* p) {
     void* t = p->arcTarget;
     // (13/11) La llave tiene cooldown (PLAYER_THROW_CD_F): mientras corre, el golpe final sale normal.
     if (t && p->throwCd == 0 && enemyThrowStart(t, p)) {
-        p->throwCd = PLAYER_THROW_CD_F;
+        // (23/11) En la pantalla de control de Baxter (scaleThrowForce) el cooldown es la mitad.
+        p->throwCd = scaleThrowForce ? (u16)(PLAYER_THROW_CD_F / 2) : PLAYER_THROW_CD_F;
         arcStartMove(p, ARC_THROW);
         return;
     }
