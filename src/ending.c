@@ -209,7 +209,7 @@ static const CreditEntry crEntries[] = {
     { "MUSIC",            NULL, "SANSENPAI35",        NULL,         FALSE },
     { "2D ASSETS AND",    "GRAPHIC ADAPTATION", "ROBSON RICARDO", NULL, FALSE },
     { "2D ASSETS AND",    "DEVELOPMENT",        "RAY CASTELLO",   NULL, FALSE },
-    { "TESTER",           NULL, "ROBOT-RANDOM",       "ZEROVOLT",   FALSE },   // (01/11) (03/11) + ZeroVolt
+    { "TESTER",           NULL, "ROBOT-RANDOM",       "ZEROVOLT",   FALSE, { "SEGAJOHN99", NULL, NULL } },   // (01/11) (03/11) + ZeroVolt (24/11) + SegaJohn99
     // (18/11) Special Thanks (la comunidad), 5 nombres por pantalla. Sin guion bajo: la fuente no lo tiene.
     { "SPECIAL THANKS",   NULL, "BNTRUONG0325",       "KC170050-6312", FALSE, { "ATH2991", "HOYEBOYE", "PEGAFUN" } },
     { "SPECIAL THANKS",   NULL, "KOJI9PR",            "THEBOSSOFTHENORTH", FALSE, { "LILTONY01", "AWMO", "MAMDOUH MADUAR" } },

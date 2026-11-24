@@ -6891,3 +6891,9 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Costo: ~830 bytes mas de RAM estatica = ~830 bytes menos de heap (heap total ~21,9 KB: de 0xFFA056 a 0xFFF5FE). Si despues aparecen fallos de VRAM/heap en pantallas pesadas, es esto.
 - NO se resolvio la causa raiz exacta: el pico que pisa el heap puede estar en otro camino (otra funcion con locales grandes o interrupciones). Falta una marca de agua de la pila (llenar de 0xAA el heap libre y ver hasta donde se pisa) para medir el pico real.
 - Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador. Mirar: que los niveles arranquen igual con 1 y 2 jugadores (y con 4), que el fade de entrada y la pausa sigan bien, y que el crash no vuelva (hay que repetirlo en MiSTer: autopista Mega, ir hasta el jefe Mouser).
+
+## 24/11 (64) - Creditos: SegaJohn99 en la pantalla de TESTER
+- Pedido de Gustavo: sumar a SegaJohn99 (itch.io/profile/segajohn99) a los testers.
+- ending.c: la pantalla "TESTER" pasa a 3 nombres (ROBOT-RANDOM, ZEROVOLT, SEGAJOHN99) usando `more[]` (rol en la fila 1, nombres en 3/5/7, como las pantallas de Special Thanks). Los pesos de tiempo se reparten solos (crTypeFrames suma los nombres).
+- SEGAJOHN99 tambien sigue en la pantalla de SPECIAL THANKS donde ya estaba (18/11); no se quito.
+- Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador. Mirar: la pantalla TESTER con los 3 nombres, bien centrados, y que los creditos sigan terminando junto con el vgm.
