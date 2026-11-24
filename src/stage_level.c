@@ -539,8 +539,8 @@ void stageOverlayFrame(const u32* tiles) {
 // no hay que dejar el bloque vivo hasta el VBlank como en DMA_QUEUE).
 void stageOverlayClear(void) {
     if (!cur || !cur->ovW) return;
-    u32 z[8 * 5];
-    for (u16 i = 0; i < 8 * 5; i++) z[i] = 0;
+    // (24/11) const (ROM, sin RAM): antes 160 bytes de ceros en la pila.
+    static const u32 z[8 * 5] = { 0 };
     const u16 n = (u16)(cur->ovW * cur->ovH);
     for (u16 i = 0; i < n; i += 5) {
         u16 c = (u16)(n - i); if (c > 5) c = 5;
@@ -1240,7 +1240,13 @@ SceneId stageLevelRun(const StageLevel* L) {
     hudInit();
     fgTopInit((u16)(fgVram + fgTiles + bandTiles));
 
-    Player p1, p2, p3, p4;
+    // (24/11) STATIC: 4 Player en el stack eran ~700 bytes de los 2,5 KB (STACK_SIZE 0xA00) que tiene SGDK, y
+    // stageLevelRun es el fondo de la pila de TODOS los niveles (nivel + jefe + SPR_update + interrupciones encima).
+    // Un pico que pase de 2,5 KB pisa el fin del heap y despues un MEM_alloc (descompresion) devuelve un bloque
+    // que se superpone con la pila (crash "Line 1111" en la autopista Mega, MiSTer; mismo sindrome que el de los
+    // creditos del 23/11). Cuesta ~700 bytes menos de heap, pero stageLevelRun no es reentrante y initPlayer
+    // reinicializa a cada tortuga en uso.
+    static Player p1, p2, p3, p4;
     Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
     for (u8 k = 0; k < nPl; k++) {
         // Lanes repartidas en la franja (arriba de todo nadie queda comodo).
@@ -1307,7 +1313,7 @@ SceneId stageLevelRun(const StageLevel* L) {
 
     // Revelado: PAL0 el fondo, PAL1 las tortugas, PAL2 los foot soldiers,
     // PAL3 en negro (la carga el jefe al entrar).
-    u16 target[64];
+    static u16 target[64];            // (24/11) static: ver p1..p4
     for (u16 i = 0; i < 16; i++) {
         target[i]      = L->bgRaw ? L->bgRaw->pal->data[i] : L->bg->palette->data[i];
         target[16 + i] = playerSheetPalette()[i];
