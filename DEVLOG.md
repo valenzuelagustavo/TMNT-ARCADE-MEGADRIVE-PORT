@@ -6901,7 +6901,14 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 ## 24/11 (65) - Garage con 4 jugadores: la camioneta ya no traba el nivel (no salia ningun morado)
 - Reporte de Gustavo (probando de a 4): al abrirse las puertas de la camioneta del garage no sale ningun foot soldier y el nivel queda trabado.
 - Causa (por lectura del codigo): el garage no define maxAlive4P, asi que con 3-4 jugadores (stageLite) el tope de vivos es STAGE_MAX_ALIVE_2P = 2. La camioneta carga ESCONDIDOS los 3 morados y recien cuando estan los 3 los suelta (truckGo): el 3ro nunca entraba (stageSpawnEnemyAt devuelve FALSE por el tope), trkOut quedaba en 2, nadie salia y lvl41SpecialAlive mantenia la camara trabada. Con 1-2 jugadores el tope es 4 y no pasaba. Ya era asi antes de los cambios del 23/11.
-- level4_1.c: trkNeed = min(3, tope de vivos) (nuevo stageAliveCap() en stage_level.c/.h); con 2 salen uno a cada lado y con 1 el del medio. Ademas un tope de espera TRUCK_STALL_MAX = 300 cuadros (5 s): si faltan por tope o VRAM, salen los que ya estan cargados, y si no hay ninguno se da por terminado (el nivel nunca queda trabado). La carga previa (23/11) usa el mismo trkNeed.
+- level4_1.c: trkNeed = min(3, tope de vivos) (stageMaxAlive() de stage_level.c); con 2 salen uno a cada lado y con 1 el del medio. Ademas un tope de espera TRUCK_STALL_MAX = 300 cuadros (5 s): si faltan por tope o VRAM, salen los que ya estan cargados, y si no hay ninguno se da por terminado (el nivel nunca queda trabado). La carga previa (23/11) usa el mismo trkNeed.
 - Con 1-2 jugadores no cambia nada (trkNeed = 3).
 - Otros niveles con "esperar N a la vez" no se revisaron.
 - Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador. Mirar: con 3-4 jugadores salen 2 morados de la camioneta y siguen; con 1-2 salen 3 como siempre.
+
+## 24/11 (66) - Revision del dojo por el mismo problema de la camioneta (sin cambios de comportamiento)
+- Pedido de Gustavo: ver si en el dojo (puertas que se abren y sueltan soldiers) puede pasar algo parecido a la camioneta del garage con 4 jugadores.
+- Revisado (dojo_props.c, level_dojo.c): NO pasa. El dojo no carga soldiers escondidos esperando a tener N juntos: cada puerta saca a sus 3 de a uno (DOOR_GAP) con stageSpawnEnemyAt, que se reintenta hasta que hay lugar; los huecos igual (stageSpawnHole); cada puerta/hueco nuevo solo arranca si alive + debidos + 1 <= stageMaxAlive() (dpRoomNow). Con el tope en 2 (3-4 jugadores, el dojo no define maxAlive4P) salen mas despacio, a medida que mueren, pero salen. Ademas stopWatchdog (480 cuadros sin ningun soldier vivo) da por terminada una parada trabada (sin VRAM para el sprite de la puerta, etc.), y el jefe solo abre otra puerta cuando no queda nadie vivo.
+- Las oleadas de lanceros (2 y 3 entradas) tambien entran de a uno. Tampoco hay esperas por N en la autopista (auto y motos: cada jinete se reintenta solo), skate ni fabrica.
+- level4_1.c usa stageMaxAlive() (ya existente) en vez del stageAliveCap() que agregue en la 65 (se saca de stage_level.c/.h); mismo comportamiento.
+- Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador.

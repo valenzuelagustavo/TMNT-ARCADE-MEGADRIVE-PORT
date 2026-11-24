@@ -941,7 +941,7 @@ static void pizzaUpdate41(Player** pls, u8 nPl, s16 camX) {
 // La oleada llega al SP_TRUCK: empieza a abrir. Si ya se habia hecho (la oleada
 // se repite), las puertas siguen abiertas y salen otros dos.
 static void truckNeedInit(void) {
-    u16 cap = stageAliveCap();
+    u16 cap = stageMaxAlive();      // tope de vivos en curso (stage_level.c)
     trkNeed = (u8)((cap >= TRUCK_N_OUT) ? TRUCK_N_OUT : (cap ? cap : 1));
     trkStall = 0;
 }
