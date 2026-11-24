@@ -491,12 +491,23 @@ void clearSceneEx(bool keepAudio) {
 // (02/11) Se recuerda el ultimo tema para reanudarlo despues del tema del CONTINUE.
 static const u8* lastMusic;
 static u16 lastMusicVol;
-void playMusicVol(const u8* track, u16 vol) {
-    lastMusic = track;
-    lastMusicVol = vol;
+bool bgmEnabled = TRUE;      // (24/11) opcion MUSIC de OPTIONS (ver res/scenes.h)
+
+// Arranca la pista SIN mirar bgmEnabled (el SOUND TEST de OPTIONS).
+static void playMusicRaw(const u8* track, u16 vol) {
     XGM2_setFMVolume(vol);
     XGM2_setPSGVolume(vol);
     XGM2_play(track);
+}
+
+void playMusicVol(const u8* track, u16 vol) {
+    lastMusic = track;
+    lastMusicVol = vol;
+    if (!bgmEnabled) {
+        XGM2_stop();             // con MUSIC OFF el tema anterior (si quedaba alguno) tampoco suena
+        return;
+    }
+    playMusicRaw(track, vol);
 }
 
 // ---------------------------------------------------------------------------
@@ -1357,6 +1368,7 @@ static void contMusic(bool on) {
     if (on == contMusicOn) return;
     contMusicOn = on;
     if (on) {
+        if (!bgmEnabled) return;     // (24/11) MUSIC OFF
         XGM2_setFMVolume(CONT_MUSIC_VOL);
         XGM2_setPSGVolume(CONT_MUSIC_VOL);
         XGM2_play(music_continue);
@@ -2385,6 +2397,7 @@ SceneId gameModeSkip(SceneId s) {
 //   CONTROL PAD   TYPE A / B / C / D     -> controlTipo     (player.c)
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
 //   SOUND TEST    BGM01..BGMnn           -> A o C = play/stop
+//   MUSIC         ON / OFF               -> bgmEnabled (24/11; izquierda/derecha o A/C)
 //   EXIT          START (o B en cualquier fila) vuelve a players
 // Los textos en pantalla van en INGLES, como el resto del juego.
 //
@@ -2398,8 +2411,9 @@ SceneId gameModeSkip(SceneId s) {
 #define OPT_ROW_CONTINUE   1
 #define OPT_ROW_PAD        2
 #define OPT_ROW_SOUNDTEST  3
-#define OPT_ROW_SALIR      4
-#define OPT_ROW_COUNT      5
+#define OPT_ROW_MUSIC      4    // (24/11) MUSIC ON / OFF (bgmEnabled)
+#define OPT_ROW_SALIR      5
+#define OPT_ROW_COUNT      6
 
 #define OPT_TEXT_HSCROLL   4    // BG_A corrido 4 px (columnas en x = 8c + 4)
 #define OPT_LABEL_COL      7    // x = 60
@@ -2414,9 +2428,9 @@ SceneId gameModeSkip(SceneId s) {
 
 // Fila de texto (en tiles) de cada opcion. CONTROL PAD ocupa 4 renglones
 // (TYPE + los tres botones), por eso SOUND TEST salta a la 18.
-static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20 };
+static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20, 22 };
 static const char* const optLabels[OPT_ROW_COUNT] = {
-    "PLAYER REST", "CONTINUE", "CONTROL PAD", "SOUND TEST", "EXIT"
+    "PLAYER REST", "CONTINUE", "CONTROL PAD", "SOUND TEST", "MUSIC", "EXIT"
 };
 static const s16 optHeadX[4] = { 45, 73, 227, 255 };
 
@@ -2495,6 +2509,10 @@ static void optDrawSound(u8 trackIdx, bool playing) {
     optDrawValue(OPT_ROW_SOUNDTEST, buf);
 }
 
+static void optDrawMusic(void) {
+    optDrawValue(OPT_ROW_MUSIC, bgmEnabled ? "ON" : "OFF");
+}
+
 // Suma 'dir' a un valor en [lo, hi] dando la vuelta en los extremos.
 static u8 optWrap(u8 v, s8 dir, u8 lo, u8 hi) {
     if (dir > 0) return (v >= hi) ? lo : (u8)(v + 1);
@@ -2550,6 +2568,7 @@ SceneId showOptions() {
     optDraw2Digits(OPT_ROW_CONTINUE, continuesIniciales);
     optDrawPad();
     optDrawSound(trackIdx, FALSE);
+    optDrawMusic();
     SPR_update();
 
     u16 target[32];
@@ -2610,7 +2629,7 @@ SceneId showOptions() {
                         SYS_doVBlankProcess();
                         SYS_doVBlankProcess();
                         XGM2_setLoopNumber(-1);
-                        playMusicVol(soundTracks[trackIdx], 100);
+                        playMusicRaw(soundTracks[trackIdx], 100);   // (24/11) el SOUND TEST suena aun con MUSIC OFF
                     }
                     optDrawSound(trackIdx, sndPlaying);
                 }
@@ -2618,10 +2637,16 @@ SceneId showOptions() {
                     if (sndPlaying) { XGM2_stop(); sndPlaying = FALSE; }
                     else {
                         XGM2_setLoopNumber(-1);
-                        playMusicVol(soundTracks[trackIdx], 100);
+                        playMusicRaw(soundTracks[trackIdx], 100);
                         sndPlaying = TRUE;
                     }
                     optDrawSound(trackIdx, sndPlaying);
+                }
+                break;
+            case OPT_ROW_MUSIC:
+                if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
+                    bgmEnabled = (bool)!bgmEnabled;
+                    optDrawMusic();
                 }
                 break;
         }

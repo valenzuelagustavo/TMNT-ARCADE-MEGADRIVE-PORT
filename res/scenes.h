@@ -133,6 +133,11 @@ SceneId showGameOver();
 // Vive en scenes.c y la usan tambien los modulos de escena sueltos.
 void playMusicVol(const u8* track, u16 vol);
 
+// (24/11) Opcion MUSIC ON/OFF de OPTIONS (pedido de un tester): FALSE = no suena ninguna musica de fondo
+// (niveles, jefes, menus, game over, tema del titulo). Los efectos y las voces siguen. playMusicVol, el jingle
+// de game over, la pantalla de continue y el tema PCM del titulo la respetan; el SOUND TEST no (es explicito).
+extern bool bgmEnabled;
+
 // Función auxiliar para limpiar la pantalla entre escenas.
 // keepAudio = TRUE: no detiene la música (para transiciones con música continua).
 void clearSceneEx(bool keepAudio);

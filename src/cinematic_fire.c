@@ -791,7 +791,8 @@ static bool roofSceneABody(void) {
             XGM2_setLoopNumber(0);
 #if INTRO_TITLE_PCM
             // (18/11) PRUEBA: la intro cantada como PCM (CH3: la voz "Hang on, April" va por CH2).
-            XGM2_playPCMEx(intro_title_pcm, sizeof(intro_title_pcm), INTRO_TITLE_PCM_CINE_CH, 15, FALSE, FALSE);
+            if (bgmEnabled)      // (24/11) MUSIC OFF (OPTIONS)
+                XGM2_playPCMEx(intro_title_pcm, sizeof(intro_title_pcm), INTRO_TITLE_PCM_CINE_CH, 15, FALSE, FALSE);
 #else
             playMusicVol(music_intro_arcade, CINEMATIC_MUSIC_VOL);
 #endif

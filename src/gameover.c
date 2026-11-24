@@ -3,6 +3,7 @@
 #include <genesis.h>
 #include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "gameover.h"
+#include "scenes.h"            // (24/11) bgmEnabled
 #include "gameover_res.h"
 #include "gameover_pal.h"      // goPalFrames: las 5 paletas del cartel
 #include "audio.h"             // music_gameover
@@ -194,6 +195,7 @@ static void goRunSign(Sprite* sign, u16 fps) {
 static void goPlayJingle(void) {
     XGM2_stop();
     XGM2_setLoopNumber(0);           // una sola vez
+    if (!bgmEnabled) return;         // (24/11) MUSIC OFF (OPTIONS): sin jingle
     XGM2_setFMVolume(GO_MUSIC_VOL);
     XGM2_setPSGVolume(GO_MUSIC_VOL);
     XGM2_play(music_gameover);
