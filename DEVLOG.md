@@ -6912,3 +6912,8 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Las oleadas de lanceros (2 y 3 entradas) tambien entran de a uno. Tampoco hay esperas por N en la autopista (auto y motos: cada jinete se reintenta solo), skate ni fabrica.
 - level4_1.c usa stageMaxAlive() (ya existente) en vez del stageAliveCap() que agregue en la 65 (se saca de stage_level.c/.h); mismo comportamiento.
 - Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador.
+
+## 24/11 (67) - Version 0.6.1
+- GAME_VERSION 0.6.0 -> 0.6.1 (scenes.c; sale en el menu de titulo y en el nombre de la ROM de check_edition.py).
+- Incluye desde la 0.6.0: voz y globo "That's the final insult!" de Baxter-mosca, apertura de la camioneta del garage sin ralentizacion, opcion MUSIC ON/OFF en OPTIONS, pila de los niveles aliviada (stageLevelRun 1104 -> 384 bytes; crash Line 1111 de la autopista Mega en MiSTer), camioneta del garage con 4 jugadores sin trabarse, SegaJohn99 entre los testers de los creditos.
+- Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador.
