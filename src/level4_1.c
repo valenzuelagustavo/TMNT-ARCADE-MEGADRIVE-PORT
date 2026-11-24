@@ -358,6 +358,13 @@ static const s16 truckOutX[TRUCK_N_OUT] = { 365, 377, 389 };   // centro del cue
 static const s16 truckOutVx[TRUCK_N_OUT] = { -288, 0, 288 };   // px/f en Q8 durante el salto: izquierda, recto, derecha
 enum { TRK_IDLE = 0, TRK_OPENING, TRK_OUT, TRK_DONE };
 static u8 trkState, trkFrame, trkT, trkOut;
+// (24/11) Cuantos morados salen de la caja y cuantos cuadros se espera a cargarlos. Con 4 jugadores el tope de vivos
+// del nivel es 2 (STAGE_MAX_ALIVE_2P) y los 3 escondidos nunca entraban juntos: el 3ro no se cargaba, no salia ninguno
+// y el nivel quedaba trabado con las puertas abiertas. Ahora salen tantos como entren (1 a 3) y, si algo falta (tope,
+// VRAM), pasados TRUCK_STALL_MAX cuadros salen los que ya estan cargados (o ninguno, sin trabar el nivel).
+#define TRUCK_STALL_MAX   300
+static u8  trkNeed;
+static u16 trkStall;
 static bool trkWatch;             // (18/11) salieron los 3: la oleada siguiente espera a que no quede ninguno vivo
 
 static void lvl41Init(void) {
@@ -933,6 +940,12 @@ static void pizzaUpdate41(Player** pls, u8 nPl, s16 camX) {
 
 // La oleada llega al SP_TRUCK: empieza a abrir. Si ya se habia hecho (la oleada
 // se repite), las puertas siguen abiertas y salen otros dos.
+static void truckNeedInit(void) {
+    u16 cap = stageAliveCap();
+    trkNeed = (u8)((cap >= TRUCK_N_OUT) ? TRUCK_N_OUT : (cap ? cap : 1));
+    trkStall = 0;
+}
+
 static bool lvl41Special(u8 type, s8 side, s16 x, s16 camX) {
     (void)side; (void)x; (void)camX;
     if (type != SP_TRUCK) return TRUE;
@@ -947,10 +960,12 @@ static bool lvl41Special(u8 type, s8 side, s16 x, s16 camX) {
         trkOut = 0;
         trkFrame = 0;
         trkT = 0;
+        truckNeedInit();
     } else if (trkState == TRK_DONE) {
         trkState = TRK_OUT;
         trkOut = 0;
         trkT = 0;
+        truckNeedInit();
     }
     return TRUE;
 }
@@ -972,8 +987,10 @@ static bool lvl41WaveBusy(void) {
 
 // Carga (escondido) al siguiente morado. Sin lugar / sin VRAM devuelve FALSE y se reintenta el cuadro siguiente.
 static void truckSpawnNext(void) {
-    if (trkOut >= TRUCK_N_OUT) return;
-    if (stageSpawnTruckJumper(ENEMY_TYPE_FOOT_SOLDIER, truckOutX[trkOut], TRUCK_LANE_Y, truckOutVx[trkOut]))
+    if (trkOut >= trkNeed) return;
+    // con menos de 3: 1 = el del medio; 2 = uno a cada lado
+    const u8 k = (trkNeed >= 3) ? trkOut : (trkNeed == 2) ? (u8)(trkOut ? 2 : 0) : 1;
+    if (stageSpawnTruckJumper(ENEMY_TYPE_FOOT_SOLDIER, truckOutX[k], TRUCK_LANE_Y, truckOutVx[k]))
         trkOut++;
 }
 
@@ -988,7 +1005,7 @@ static void truckUpdate41(void) {
     if (trkState == TRK_OPENING) {
         if (trkFrame == 0) {
             // (23/11) carga previa: un morado por cuadro; las puertas saltan en un cuadro SIN carga
-            if (trkOut < TRUCK_N_OUT && trkT < TRUCK_PRELOAD_MAX) { truckSpawnNext(); trkT++; return; }
+            if (trkOut < trkNeed && trkT < TRUCK_PRELOAD_MAX) { truckSpawnNext(); trkT++; return; }
             trkFrame = 1;
             sbgSetVariant(LVL41_REG_TRUCK, trkFrame);
             XGM2_playPCMEx(krang_drop_sfx, sizeof(krang_drop_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
@@ -996,6 +1013,7 @@ static void truckUpdate41(void) {
             return;
         }
         truckSpawnNext();                      // (si no alcanzo la VRAM antes) se siguen cargando mientras abre
+        if (trkOut < trkNeed && trkStall < TRUCK_STALL_MAX) trkStall++;
         if (trkT) { trkT--; return; }
         trkFrame++;
         sbgSetVariant(LVL41_REG_TRUCK, trkFrame);
@@ -1007,9 +1025,10 @@ static void truckUpdate41(void) {
         }
     } else if (trkState == TRK_OUT) {
         truckSpawnNext();
+        if (trkOut < trkNeed && trkStall < TRUCK_STALL_MAX) trkStall++;
         if (trkT) { trkT--; return; }
-        if (trkOut >= TRUCK_N_OUT) {           // los 3 cargados y la caja abierta: salen
-            truckGo();
+        if (trkOut >= trkNeed || trkStall >= TRUCK_STALL_MAX) {   // cargados (o se acabo la espera) y la caja abierta
+            if (trkOut) truckGo();             // salen los que haya; ninguno = no se traba el nivel
             trkState = TRK_DONE;
         }
     }

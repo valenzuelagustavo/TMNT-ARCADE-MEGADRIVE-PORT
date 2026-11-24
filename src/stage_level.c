@@ -126,6 +126,7 @@ static Enemy* stageEnemyList;
 Enemy* stageEnemies(void) { return stageEnemyList; }
 u8 stageScriptMask = 0;           // (23/10) ver stage_level.h
 static u16 stageMaxAliveV = 3;      // (12/10) el tope de vivos en curso
+u16 stageAliveCap(void) { return stageMaxAliveV; }   // (24/11)
 
 // (11/11) ESPACIAR LAS ENTRADAS. Cada soldier que entra sube de golpe los tiles de su primer cuadro
 // (hasta ~2-3 KB con las hojas del arcade) y, si entran varios juntos, todos animan en fase y

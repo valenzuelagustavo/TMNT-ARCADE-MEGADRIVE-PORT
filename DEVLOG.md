@@ -6897,3 +6897,11 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - ending.c: la pantalla "TESTER" pasa a 3 nombres (ROBOT-RANDOM, ZEROVOLT, SEGAJOHN99) usando `more[]` (rol en la fila 1, nombres en 3/5/7, como las pantallas de Special Thanks). Los pesos de tiempo se reparten solos (crTypeFrames suma los nombres).
 - SEGAJOHN99 tambien sigue en la pantalla de SPECIAL THANKS donde ya estaba (18/11); no se quito.
 - Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador. Mirar: la pantalla TESTER con los 3 nombres, bien centrados, y que los creditos sigan terminando junto con el vgm.
+
+## 24/11 (65) - Garage con 4 jugadores: la camioneta ya no traba el nivel (no salia ningun morado)
+- Reporte de Gustavo (probando de a 4): al abrirse las puertas de la camioneta del garage no sale ningun foot soldier y el nivel queda trabado.
+- Causa (por lectura del codigo): el garage no define maxAlive4P, asi que con 3-4 jugadores (stageLite) el tope de vivos es STAGE_MAX_ALIVE_2P = 2. La camioneta carga ESCONDIDOS los 3 morados y recien cuando estan los 3 los suelta (truckGo): el 3ro nunca entraba (stageSpawnEnemyAt devuelve FALSE por el tope), trkOut quedaba en 2, nadie salia y lvl41SpecialAlive mantenia la camara trabada. Con 1-2 jugadores el tope es 4 y no pasaba. Ya era asi antes de los cambios del 23/11.
+- level4_1.c: trkNeed = min(3, tope de vivos) (nuevo stageAliveCap() en stage_level.c/.h); con 2 salen uno a cada lado y con 1 el del medio. Ademas un tope de espera TRUCK_STALL_MAX = 300 cuadros (5 s): si faltan por tope o VRAM, salen los que ya estan cargados, y si no hay ninguno se da por terminado (el nivel nunca queda trabado). La carga previa (23/11) usa el mismo trkNeed.
+- Con 1-2 jugadores no cambia nada (trkNeed = 3).
+- Otros niveles con "esperar N a la vez" no se revisaron.
+- Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador. Mirar: con 3-4 jugadores salen 2 morados de la camioneta y siguen; con 1-2 salen 3 como siempre.
