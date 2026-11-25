@@ -556,7 +556,12 @@ static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
             if (k >= 0) {
                 p->cool  = PROP_HIT_COOLDOWN;
                 p->owner = k;
-                sfxHit();
+                // (25/11) Los carteles (20 MPH y ONE WAY) suenan como el golpe a Baxter de la cloaca
+                // (baxter_hit_sfx); conos y barriles siguen con el golpe comun.
+                if (kind == PK_SIGN20 || kind == PK_ONEWAY)
+                    XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                else
+                    sfxHit();
                 switch (kind) {
                 case PK_SIGN20: signLaunch(p, pls[(u8)k], base, camX); break;
                 case PK_ONEWAY: p->state = PS_ANIM; p->timer = 0; break;

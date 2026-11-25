@@ -2335,8 +2335,9 @@ SceneId showScene21() {
         // Un golpe de tortuga los arranca y salen volando en la direccion del
         // golpe; volando MATAN a los foot soldiers que tocan (una vez por
         // soldier). Parados, sus bases las frena clampToWalk.
+        // (25/11) Suena el golpe a Baxter de la cloaca (baxter_hit_sfx), no el golpe comun.
         if (metersPlayerHits(pls, nPl))
-            XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
+            XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx),
                            SOUND_PCM_CH3, 15, TRUE, FALSE);
         metersUpdate(cameraX, cameraY);
 
