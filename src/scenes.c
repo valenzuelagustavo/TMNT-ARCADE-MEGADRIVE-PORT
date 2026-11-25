@@ -1878,18 +1878,90 @@ SceneId showVramClear() {
 }
 
 // ---------------------------------------------------------------------------
+// (25/11) FONDO TMNT ANIMADO (compartido por la seleccion de modo y la de jugadores)
+// ---------------------------------------------------------------------------
+// Arte: ms2_bg (res/mode_select.res, tools/gen_mode_select2.py): una celda de 136x72 (17x9 tiles, 150
+// tiles unicos) del fondo TMNT, que se repite por el plano B de 64x32 y se desplaza en DIAGONAL sin fin.
+// El dibujo se repite cada 68 px en x, 36 en y y por el vector (34,18), asi que la posicion se reduce con
+// esa red: el desfase vertical nunca pasa de 17 px y la ventana (320+67 x 224+17) entra siempre en el
+// plano sin que se vea el borde de su vuelta. Usa los indices 1 (azul) y 2 (azul oscuro) de la paleta
+// del PNG (la linea que se pase a animBgLoad tiene que tenerla cargada).
+// Uso: animBgReset() al armar la escena, animBgLoad(tile, pal, tm) para cargar los tiles y el mapa (devuelve
+// cuantos tiles uso) y animBgStep() una vez por cuadro, justo despues de SYS_doVBlankProcess (todavia en el
+// VBlank).
+// Scroll del fondo. Posicion de la VENTANA sobre el dibujo en 1/16 de pixel; la velocidad es
+// negativa en los dos ejes = el dibujo se mueve hacia abajo y a la derecha (45 grados). Para otra
+// direccion o velocidad, cambiar solo MS_BG_SPD_X / MS_BG_SPD_Y (1/16 px por cuadro).
+#define MS_BG_PER_X     (68 * 16)
+#define MS_BG_PER_Y     (36 * 16)
+#define MS_BG_SPD_X     (-8)
+#define MS_BG_SPD_Y     (-8)
+#define MS_BG_CELL_W    17      // la celda del fondo, en tiles
+#define MS_BG_CELL_H     9
+
+static s16 msBgX, msBgY;
+
+static void animBgReset(void) { msBgX = 0; msBgY = 0; }
+
+static u16 animBgLoad(u16 tile, u16 pal, TransferMethod tm) {
+    // Los tiles de la celda se cargan una sola vez y se repite su mapa por el plano (columnas 0..50,
+    // filas 0..31; lo que sobra del ultimo bloque se recorta para que no de la vuelta al plano y pise
+    // lo de arriba).
+    VDP_loadTileSet(ms2_bg.tileset, tile, tm);
+    for (u16 cy = 0; cy < 32; cy = (u16)(cy + MS_BG_CELL_H)) {
+        u16 h = (u16)((32 - cy < MS_BG_CELL_H) ? (32 - cy) : MS_BG_CELL_H);
+        for (u16 cx = 0; cx < 51; cx = (u16)(cx + MS_BG_CELL_W))
+            VDP_setTileMapEx(BG_B, ms2_bg.tilemap, TILE_ATTR_FULL(pal, FALSE, FALSE, FALSE, tile),
+                             cx, cy, 0, 0, MS_BG_CELL_W, h, CPU);
+    }
+    return ms2_bg.tileset->numTile;
+}
+
+// Avanza el fondo un cuadro y lo acomoda. Llamar justo despues de SYS_doVBlankProcess (todavia
+// en el VBlank).
+static void animBgStep(void) {
+    msBgX += MS_BG_SPD_X;
+    if (msBgX < 0) msBgX += MS_BG_PER_X; else if (msBgX >= MS_BG_PER_X) msBgX -= MS_BG_PER_X;
+    msBgY += MS_BG_SPD_Y;
+    if (msBgY < 0) msBgY += MS_BG_PER_Y; else if (msBgY >= MS_BG_PER_Y) msBgY -= MS_BG_PER_Y;
+    s16 wx = (s16)(msBgX >> 4), wy = (s16)(msBgY >> 4);
+    if (wy >= 18) {                         // (34,18) deja el dibujo igual: wy queda en 0..17
+        wy -= 18;
+        wx += 34;
+        if (wx >= 68) wx -= 68;
+    }
+    VDP_setHorizontalScroll(BG_B, (s16)-wx);   // plano a la izquierda wx = la ventana empieza en x = wx
+    VDP_setVerticalScroll(BG_B, wy);
+}
+
+// ---------------------------------------------------------------------------
 // (09/10) Fondo de la pantalla del titulo (seleccion de players y OPCIONES):
 // title_menu_bg en BG_B con su paleta en PAL0. El celeste es el color 0 de esa
 // paleta, asi que el resto de la pantalla lo pinta el backdrop del VDP. Por
 // CPU, como estaba (evita carreras con el DMA entre escenas).
 // ---------------------------------------------------------------------------
+// (25/11) PRUEBA: con PLAYER_SELECT_ANIM_BG 1 el celeste liso se reemplaza por el fondo TMNT animado de la
+// seleccion de modo (animBgLoad/animBgStep, scroll diagonal). El celeste del logo es el indice 0 (transparente),
+// asi que el logo pasa al plano A (donde ya esta el texto del menu: sus celdas no se pisan con el arte, salvo
+// el "VERSION ..." de la build TESTER, que es mas largo y llega a las 2 columnas del logo de Konami de la
+// fila 27) y el fondo va en el plano B con su paleta en PAL3 (indices 1 y 2). Con 0 queda como antes.
+#define PLAYER_SELECT_ANIM_BG  1
 static void titleBgLoad(void) {
     PAL_setPalette(PAL0, title_menu_bg.palette->data, CPU);
     VDP_setBackgroundColor(0);
     VDP_loadTileSet(title_menu_bg.tileset, TILE_USER_INDEX, CPU);
+#if PLAYER_SELECT_ANIM_BG
+    VDP_setTileMapEx(BG_A, title_menu_bg.tilemap,
+                     TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
+                     0, 0, 0, 0, title_menu_bg.tilemap->w, title_menu_bg.tilemap->h, CPU);
+    PAL_setPalette(PAL3, ms2_bg.palette->data, CPU);
+    animBgReset();
+    animBgLoad((u16)(TILE_USER_INDEX + title_menu_bg.tileset->numTile), PAL3, CPU);
+#else
     VDP_setTileMapEx(BG_B, title_menu_bg.tilemap,
                      TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
                      0, 0, 0, 0, title_menu_bg.tilemap->w, title_menu_bg.tilemap->h, CPU);
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -2065,6 +2137,9 @@ SceneId showPlayerSelect() {
         SYS_doVBlankProcess();
 
     while (1) {
+#if PLAYER_SELECT_ANIM_BG
+        animBgStep();       // (25/11) fondo animado (justo despues del VBlank)
+#endif
         // (17/09) por playerJoy(), no JOY_1 a mano: con un multitap enchufado
         // el mando del jugador 1 NO es JOY_1 (ver playerJoy).
         u16 value = JOY_readJoypad(playerJoy(0));
@@ -2200,6 +2275,9 @@ SceneId showPlayerSelect() {
         XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo),
                        SOUND_PCM_CH2, 15, TRUE, FALSE);
         for (u16 t = 0; t < COWABUNGA_HOLD_FRAMES; t++) {
+#if PLAYER_SELECT_ANIM_BG
+            animBgStep();
+#endif
             SPR_update();
             SYS_doVBlankProcess();
         }
@@ -2253,16 +2331,6 @@ SceneId showPlayerSelect() {
 #define MS_DESC_ROW     25
 #define MS_HINT_ROW     27
 
-// Scroll del fondo. Posicion de la VENTANA sobre el dibujo en 1/16 de pixel; la velocidad es
-// negativa en los dos ejes = el dibujo se mueve hacia abajo y a la derecha (45 grados). Para otra
-// direccion o velocidad, cambiar solo MS_BG_SPD_X / MS_BG_SPD_Y (1/16 px por cuadro).
-#define MS_BG_PER_X     (68 * 16)
-#define MS_BG_PER_Y     (36 * 16)
-#define MS_BG_SPD_X     (-8)
-#define MS_BG_SPD_Y     (-8)
-#define MS_BG_CELL_W    17      // la celda del fondo, en tiles
-#define MS_BG_CELL_H     9
-
 // Brillo del panel no elegido: 0 = oscuro ... MS_DIM_STEPS = color completo.
 #define MS_DIM_STEPS     4
 #define MS_DIM_BASE      9      // brillo del oscuro, sobre 20 (45%)
@@ -2274,7 +2342,6 @@ static const u8 msFlashTab[] = { 3, 5, 6, 5, 4, 3, 2, 1 };
 #define MS_BLINKS        6
 
 static u16 msPalBuf[2][16];     // static: la cola de DMA lee el buffer recien en el VBlank
-static s16 msBgX, msBgY;
 
 // Un color 0x0BGR (3 bits por canal) al brillo 'step' (0..MS_DIM_STEPS).
 static u16 msShade(u16 c, u8 step) {
@@ -2308,23 +2375,6 @@ static void msApply(u8 panel, const u16* src, u8 step, u8 k) {
     PAL_setPalette(panel ? PAL2 : PAL1, msPalBuf[panel], DMA_QUEUE);
 }
 
-// Avanza el fondo un cuadro y lo acomoda. Llamar justo despues de SYS_doVBlankProcess (todavia
-// en el VBlank).
-static void msBgStep(void) {
-    msBgX += MS_BG_SPD_X;
-    if (msBgX < 0) msBgX += MS_BG_PER_X; else if (msBgX >= MS_BG_PER_X) msBgX -= MS_BG_PER_X;
-    msBgY += MS_BG_SPD_Y;
-    if (msBgY < 0) msBgY += MS_BG_PER_Y; else if (msBgY >= MS_BG_PER_Y) msBgY -= MS_BG_PER_Y;
-    s16 wx = (s16)(msBgX >> 4), wy = (s16)(msBgY >> 4);
-    if (wy >= 18) {                         // (34,18) deja el dibujo igual: wy queda en 0..17
-        wy -= 18;
-        wx += 34;
-        if (wx >= 68) wx -= 68;
-    }
-    VDP_setHorizontalScroll(BG_B, (s16)-wx);   // plano a la izquierda wx = la ventana empieza en x = wx
-    VDP_setVerticalScroll(BG_B, wy);
-}
-
 static void msDrawCentered(const char* t, u16 row) {
     u16 n = 0;
     while (t[n]) n++;
@@ -2344,23 +2394,14 @@ SceneId showModeSelect() {
     VDP_clearPlane(BG_B, TRUE);
     VDP_setBackgroundColor(0);
     SYS_doVBlankProcess();
-    msBgX = 0;
-    msBgY = 0;
+    animBgReset();
 
     // clearScene dejo las paletas en negro: se arma todo y se revela con fade.
     // Fondo: se cargan los tiles de la celda una sola vez y se repite su mapa por el plano
     // (columnas 0..50, filas 0..31; lo que sobra del ultimo bloque se recorta para que no de la
     // vuelta al plano y pise lo de arriba).
     u16 tile = TILE_USER_INDEX;
-    u16 bgTile = tile;
-    VDP_loadTileSet(ms2_bg.tileset, bgTile, DMA);
-    for (u16 cy = 0; cy < 32; cy = (u16)(cy + MS_BG_CELL_H)) {
-        u16 h = (u16)((32 - cy < MS_BG_CELL_H) ? (32 - cy) : MS_BG_CELL_H);
-        for (u16 cx = 0; cx < 51; cx = (u16)(cx + MS_BG_CELL_W))
-            VDP_setTileMapEx(BG_B, ms2_bg.tilemap, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, bgTile),
-                             cx, cy, 0, 0, MS_BG_CELL_W, h, CPU);
-    }
-    tile = (u16)(tile + ms2_bg.tileset->numTile);
+    tile = (u16)(tile + animBgLoad(tile, PAL0, DMA));
 
     VDP_drawImageEx(BG_A, &ms2_banner, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, tile),
                     MS_BANNER_COL, MS_BANNER_ROW, FALSE, TRUE);
@@ -2401,7 +2442,7 @@ SceneId showModeSelect() {
 
     // Soltar lo que venga apretado de la pantalla de players (START / el confirmar).
     while (JOY_readJoypad(playerJoy(0)) & (BUTTON_START | BUTTON_A | BUTTON_B | BUTTON_C)) {
-        msBgStep();
+        animBgStep();
         SYS_doVBlankProcess();
     }
 
@@ -2411,7 +2452,7 @@ SceneId showModeSelect() {
     u8 ad[2] = { cur[0], cur[1] };          // brillo y flash aplicados ahora a cada panel
     u8 af[2] = { 0, 0 };
     while (1) {
-        msBgStep();
+        animBgStep();
         u16 value = JOY_readJoypad(playerJoy(0));
         u8 old = sel;
         if (justPressedJoy(value, prev, BUTTON_LEFT) && sel != 0) sel = 0;
@@ -2450,7 +2491,7 @@ SceneId showModeSelect() {
     // Parpadeo del panel elegido (blanco y normal) y a la partida.
     for (u8 i = 0; i < MS_BLINKS; i++) {
         msApply(sel, pal, MS_DIM_STEPS, (i & 1) ? 0 : MS_FLASH_MAX);
-        for (u8 t = 0; t < MS_BLINK_T; t++) { SYS_doVBlankProcess(); msBgStep(); }
+        for (u8 t = 0; t < MS_BLINK_T; t++) { SYS_doVBlankProcess(); animBgStep(); }
     }
     msApply(sel, pal, MS_DIM_STEPS, 0);
     SYS_doVBlankProcess();
