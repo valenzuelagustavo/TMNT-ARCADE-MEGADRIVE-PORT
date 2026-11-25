@@ -247,8 +247,8 @@ Puño: `x_speed = 0x680` = 6,5 px/cuadro, nace a 0x4500 = 69 px delante y 0x3200
 | Rachas anti-trabado (`GRAN_STREAK_MAX 2`, `TRAAG_STREAK_MAX 3`, `KRANG_STREAK_MAX 2`) | no existen | existen | NO son del arcade; con cada racha el jefe absorbe el golpe y contraataca |
 | Culatazo de Traag solo golpeable "en el paso 0" | siempre golpeable (bit 2 no se baja) | `traagCanBeHit`: solo paso 0 | No es del arcade |
 | Velocidad de Granitor | 1 px/cuadro (2 px cada 2 cuadros) | `GRAN_WALK_Q 149` = 0,58 | Mas lento; ver si es por la escala del MD |
-| Velocidad de Krang | 1 px (caminar), 1,5 px (correr) | `KRANG_WALK_Q 213` = 0,83 | Idem |
-| Puño de Krang | 6,5 px/cuadro | `KRANG_FIST_Q 1216` = 4,75 | Mas lento |
+| Velocidad de Krang | 1 px (caminar), 1,5 px (correr) | `KRANG_WALK_Q 256` = 1 (25/11: igualada al arcade); correr (charge) no esta implementado | Caminar OK; falta correr |
+| Puño de Krang | 6,5 px/cuadro | `KRANG_FIST_Q 1664` = 6,5 (25/11: igualado al arcade) | OK |
 | Salto de Granitor | arranque 0x400 (4 px/cuadro), gravedad 0x80 | `GRAN_JUMP_VQ 507`, `GRAN_GRAV_Q 27` (~38 cuadros en el aire) | Mucho mas largo que los ~16 cuadros del arcade |
 
 Nota sobre las escalas: el port de MD ya trae su propia conversion de velocidades (el resultado de pantalla es mas chico

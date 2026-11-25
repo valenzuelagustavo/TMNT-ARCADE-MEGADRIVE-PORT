@@ -6940,3 +6940,10 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - No lo ven los niveles que no usan esos bucles (cinematicas, titulos, menues): es a proposito.
 - Posible: si el HUD de esas escenas redibuja la fila 0 de BG_A en cada cuadro o el texto cae detras de los marcos, el medidor parpadea o se ve cortado; sin emulador no pude verlo. Si pasa, mover fila/columna en cpu_meter.c.
 - Solo chequeo de sintaxis con TMNT_TESTER=0 y =1 (gcc -fsyntax-only), NO probado en emulador.
+
+## 25/11 (71) - Krang: velocidades del arcade (caminar y puño cohete)
+- Feedback de YouTube: Krang se golpea "demasiado facil" y en el arcade castiga mucho mas (sensacion de Gustavo: sobre todo con las patadas).
+- Revision de la decompilacion tmnt-port-1.0.5 + ROM (tmnt.zip, script ad hoc sobre body_boxes 0x053756): la caja de cuerpo de Krang en el arcade es el CUERPO ENTERO (mitad de ancho 32 y alto 118 caminando/lasers; 16-21 x 112 en la patada; 48 x 104 golpeado), mas grande que la nuestra (26 x 110). No hay una caja chica de "antena", asi que NO se toco la caja de golpe. Las colisiones del arcade usan la caja del frame actual (check_attacks, sprites.c).
+- krang.h: KRANG_WALK_Q 213 -> 256 (0,83 -> 1 px/cuadro, krang_walk_speeds) y KRANG_FIST_Q 1216 -> 1664 (4,75 -> 6,5 px/cuadro, x_speed 0x680). BOSSES_ARCADE_DATA.md actualizado (seccion 6).
+- Sigue sin hacerse (a proposito, fuera del pedido): el "correr" del arcade (krang_charge_speeds, 1,5 px/cuadro, columna k=2 de las movidas) no esta implementado; la patada del port dura 34 cuadros contra 30 del arcade (anim 4) y su caja de ataque es distinta (arcade: (2,6,-12,56,9,24) y (6,14,-40,60,12,26)); KRANG_HIT_DY 5 de tolerancia de lane. Son las pistas si "el arcade castiga mas con las patadas".
+- Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador. Mirar: que Krang camine algo mas rapido, que el puno cruce la pantalla mas rapido y que siga siendo esquivable (saltando / agachado) sin que se sienta injusto.

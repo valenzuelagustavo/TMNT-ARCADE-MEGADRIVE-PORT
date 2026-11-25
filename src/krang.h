@@ -67,7 +67,7 @@
 // (14/11) Sin anti-trabado (rachas, contraataque, retroceso): no existe en el arcade.
 
 // Movimiento (Q8: 256 = 1 px por frame)
-#define KRANG_WALK_Q      213     // 0,83 px/f
+#define KRANG_WALK_Q      256     // 1 px/f (25/11: arcade, krang_walk_speeds; antes 213 = 0,83)
 #define KRANG_WALK_FRAME   12     // ticks por frame de la caminata
 #define KRANG_MIN_DIST     25
 #define KRANG_TURN_DZ      15     // zona muerta para darse vuelta
@@ -125,7 +125,7 @@
 #define KRANG_FIST_AT      36     // sale en el ultimo frame
 #define KRANG_FIST_DX      71     // la punta del puno delante del centro
 #define KRANG_FIST_DZ      62     // altura sobre los pies
-#define KRANG_FIST_Q     1216     // 4,75 px/f
+#define KRANG_FIST_Q     1664     // 6,5 px/f (25/11: arcade, x_speed 0x680; antes 1216 = 4,75)
 #define KRANG_FIST_HALF_W  14
 #define KRANG_FIST_DY       3
 #define KRANG_FIST_DMG      2
