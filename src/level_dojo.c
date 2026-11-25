@@ -6,7 +6,8 @@
 // en un tramo (con lanceros). Jefe: se abre una vez una puerta y salen 3 soldiers.
 // Sin oleadas: al llegar al final del fondo (camara clavada) entra el jefe SHOGUN
 // (07/11, shogun.c: lanza, y a los ~15 s se le separa la cabeza, que levita en
-// circulos) y al derrotarlo sigue la cutscene del Technodrome.
+// circulos) y al derrotarlo las tortugas festejan (Cowabunga) y (25/11) se abre una PUERTA SECRETA
+// en el piso por la que saltan; despues sigue la cutscene del Technodrome.
 // Motor: stage_level.c, con el esquema de BANDAS del 3-1 (level_snow.c):
 //   BG_A  el FRENTE (todo el dojo; el vidrio de las 6 ventanas (2 grupos de 3) es transparente
 //         salvo las franjas del reflejo, que se mueven con la camara).
@@ -56,7 +57,8 @@ static const StageBands dojoBands = {
 // ---------------------------------------------------------------------------
 static Shogun shogun;
 
-static void bossInitDojo(void) { shogunInit(&shogun); }
+static void dexReset(void);        // (25/11) puerta secreta del final, mas abajo
+static void bossInitDojo(void) { shogunInit(&shogun); dexReset(); }
 
 static u16 bossEndWait;             // (10/11) frames esperando a que terminen de explotar los soldiers
 // (17/11) Al vencer a Shogun las tortugas festejan (salto + Cowabunga) antes de cerrar el nivel.
@@ -64,10 +66,168 @@ static u16 bossEndWait;             // (10/11) frames esperando a que terminen d
 static u8  dojoCheerSt, dojoCheerDone;
 static u16 dojoCheerT;
 
+// ---------------------------------------------------------------------------
+// (25/11) PUERTA SECRETA del piso (final del nivel)
+// ---------------------------------------------------------------------------
+// Despues del Cowabunga aparece, en el piso de la pantalla final, el parche que se abre hasta quedar un
+// hueco negro (dojo_exit_hole, 8 cuadros de 104x41, "BURACO DOJO FINAL.png"; el cuadro 0 es el piso pintado,
+// asi que no se nota cuando aparece). Las tortugas que estan paradas encima caminan afuera de la zona ANTES de
+// que se abra; ya abierto saltan adentro de a una y se hunden (como la salida del 2-1 y del 7-1:
+// playerExitJumpStart + playerManholeEnter). Cuando no queda ninguna, un respiro y termina el nivel.
+#define DEX_X          2315     // esquina de arriba a la izquierda del sprite (mundo): el cuadro 0 calza con el piso
+#define DEX_Y           156
+#define DEX_W           104
+#define DEX_H            41
+#define DEX_CX          (DEX_X + DEX_W / 2)
+#define DEX_LAND_Y      176     // lane de caida: el centro del hueco
+#define DEX_ZONE_PAD     16     // la zona "encima" es la caja del hueco + este margen (pies)
+#define DEX_ZONE_PAD_Y    6
+#define DEX_FRAME_T       4     // ticks por cuadro de la apertura (8 cuadros)
+#define DEX_OPEN_HOLD    14     // quietas despues de abrirse, antes de saltar
+#define DEX_PRE_DX       76     // punto de salto: a este costado del centro...
+#define DEX_NEAR_DX     100     // ...y si ya estan a menos de esto, saltan sin caminar
+#define DEX_JUMP_F       44
+#define DEX_SPREAD       18     // separacion entre una tortuga y otra al caer
+#define DEX_CLEAR_MAX   240     // tope de la fase de despejar la zona (cuadros)
+#define DEX_WALK_MAX    240
+#define DEX_SPRITE_WAIT 120     // si no hay VRAM para el sprite en este tiempo, sigue sin el
+#define DEX_HOLD         60     // sala vacia antes de cerrar el nivel
+typedef enum { DXP_CLEAR = 0, DXP_OPEN, DXP_ENTER } DexPhase;
+typedef enum { DX_WALK = 0, DX_READY, DX_JUMP, DX_SINK, DX_GONE } DexTurtle;
+static Sprite* dexSpr;
+static u8  dexPhase, dexOn;
+static u8  dexSt[MAX_PLAYERS];
+static u16 dexT, dexPhaseT, dexHold;
+static s8  dexFrame;                // cuadro dibujado (-1 = ninguno)
+
+static void dexRelease(void) {
+    if (dexSpr) { SPR_releaseSprite(dexSpr); dexSpr = NULL; }
+    dexFrame = -1;
+}
+
+static void dexReset(void) { dexSpr = NULL; dexOn = 0; dexFrame = -1; }
+
+static bool dexInZone(const Player* p) {
+    s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
+    return fx >= DEX_X - DEX_ZONE_PAD && fx <= DEX_X + DEX_W + DEX_ZONE_PAD &&
+           p->y >= DEX_Y - DEX_ZONE_PAD_Y && p->y <= DEX_Y + DEX_H + DEX_ZONE_PAD_Y;
+}
+
+// Un cuadro de la secuencia. TRUE cuando termino (hay que cerrar el nivel).
+static bool dojoExitStep(Player** pls, u8 nPl, s16 camX) {
+    const s16 foot = (s16)(PLAYER_SPRITE_W / 2);
+    if (!dexOn) {
+        dexOn = TRUE; dexT = 0; dexPhaseT = 0; dexHold = 0; dexPhase = DXP_CLEAR; dexFrame = -1;
+        for (u8 k = 0; k < MAX_PLAYERS; k++) dexSt[k] = (k < nPl) ? DX_WALK : DX_GONE;
+    }
+    if (dexT < 0xFFF0) dexT++;
+    if (dexPhaseT < 0xFFF0) dexPhaseT++;
+
+    // El sprite del hueco: aparece al abrirse (cuadro 0 = el piso). Se reintenta si falta VRAM.
+    if (dexPhase >= DXP_OPEN) {
+        if (!dexSpr && dexPhaseT < DEX_SPRITE_WAIT + 2 && sprVramFits(dojo_exit_hole.maxNumTile)) {
+            dexSpr = SPR_addSprite(&dojo_exit_hole, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+            if (dexSpr) {
+                SPR_setAutoAnimation(dexSpr, FALSE);
+                SPR_setDepth(dexSpr, SPR_MAX_DEPTH);        // en el piso, detras de todo
+                dexFrame = -1;
+            }
+        }
+    }
+    if (dexSpr) {
+        s8 f = 0;
+        if (dexPhase == DXP_OPEN) {
+            u16 q = (u16)(dexPhaseT / DEX_FRAME_T);
+            f = (s8)(q > 7 ? 7 : q);
+        } else if (dexPhase == DXP_ENTER) {
+            f = 7;
+        }
+        if (f != dexFrame) { SPR_setFrame(dexSpr, f); dexFrame = f; }
+        SPR_setPosition(dexSpr, (s16)(DEX_X - camX), (s16)(DEX_Y - stageCamY));
+    }
+
+    bool busy = FALSE, allGone = TRUE;
+    for (u8 k = 0; k < nPl; k++)
+        if (dexSt[k] == DX_JUMP || dexSt[k] == DX_SINK) busy = TRUE;
+
+    for (u8 k = 0; k < nPl; k++) {
+        Player* p = pls[k];
+        if (dexSt[k] != DX_GONE && (isPlayerGameOver(p) || !p->sprite)) dexSt[k] = DX_GONE;
+        if (dexSt[k] == DX_GONE) continue;
+        allGone = FALSE;
+        p->invincible = 2;                                  // nada las toca
+        stageScriptMask |= (u8)(1 << k);
+        s16 fx = (s16)(p->x + foot);
+
+        if (dexPhase == DXP_CLEAR) {
+            // Las que estan parados encima caminan afuera de la zona (por el lado en que estan).
+            if (dexInZone(p)) {
+                s16 tx = (fx < DEX_CX) ? (s16)(DEX_X - DEX_ZONE_PAD - 10)
+                                       : (s16)(DEX_X + DEX_W + DEX_ZONE_PAD + 10);
+                playerCutsceneWalkTo(p, (s16)(tx - foot), p->y);
+            } else {
+                playerCutsceneStand(p);
+            }
+        } else if (dexPhase == DXP_OPEN) {
+            playerCutsceneStand(p);
+        } else {
+            switch (dexSt[k]) {
+            case DX_WALK: {
+                s16 dx = (s16)(fx - DEX_CX); if (dx < 0) dx = (s16)-dx;
+                if (dx <= DEX_NEAR_DX) { playerCutsceneStand(p); dexSt[k] = DX_READY; break; }
+                s16 side = (fx <= DEX_CX) ? -1 : 1;
+                if (playerCutsceneWalkTo(p, (s16)(DEX_CX + side * DEX_PRE_DX - foot), p->y) ||
+                    dexPhaseT >= DEX_WALK_MAX)
+                    dexSt[k] = DX_READY;
+                break;
+            }
+            case DX_READY:
+                if (!busy) {
+                    playerExitJumpStart(p, (s16)(DEX_CX - foot + (s16)k * DEX_SPREAD - (s16)((nPl - 1) * DEX_SPREAD) / 2),
+                                        DEX_LAND_Y, DEX_JUMP_F, PLAYER_EXIT_JUMP_PEAK);
+                    dexSt[k] = DX_JUMP;
+                    busy = TRUE;
+                } else {
+                    playerCutsceneStand(p);                  // espera su turno
+                }
+                break;
+            case DX_JUMP:
+                if (playerExitJumpStep(p)) {
+                    playerManholeEnter(p);                   // cae por el hueco (anim 21)
+                    dexSt[k] = DX_SINK;
+                }
+                break;
+            case DX_SINK:
+                // (stage_level ya corre playerManholeStep de quien esta en el pozo)
+                if (playerManholeGone(p)) {
+                    if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
+                    dexSt[k] = DX_GONE;
+                }
+                break;
+            default: break;
+            }
+        }
+    }
+
+    // Cambios de fase
+    if (dexPhase == DXP_CLEAR) {
+        bool clear = TRUE;
+        for (u8 k = 0; k < nPl; k++)
+            if (dexSt[k] != DX_GONE && dexInZone(pls[k])) clear = FALSE;
+        if (clear || dexT >= DEX_CLEAR_MAX) { dexPhase = DXP_OPEN; dexPhaseT = 0; }
+    } else if (dexPhase == DXP_OPEN) {
+        if (dexPhaseT >= 8 * DEX_FRAME_T + DEX_OPEN_HOLD) { dexPhase = DXP_ENTER; dexPhaseT = 0; }
+    }
+    if (dexPhase != DXP_ENTER) return FALSE;
+    if (!allGone) { dexHold = 0; return FALSE; }
+    return ++dexHold >= DEX_HOLD;
+}
+
 static void bossStartDojo(s16 camX, s16 levelW) {
     (void)levelW;
     bossEndWait = 0;
     dojoCheerSt = 0; dojoCheerDone = 0; dojoCheerT = 0;
+    dexOn = 0;
     dojoPropsBoss(TRUE);            // (10/11) se abre UNA vez la puerta de la pantalla final y salen 3 soldiers
     shogunSpawn(&shogun, (s16)(camX + 24), (s16)(camX + SCREEN_W - 24),
                 LVLDOJO_WALK_Y_MIN, LVLDOJO_WALK_Y_MAX);
@@ -134,12 +294,13 @@ static bool bossUpdateDojo(Player** pls, u8 nPl, s16 camX) {
         if (all) dojoCheerSt = 2;
         return FALSE;
     }
-    return TRUE;
+    // (25/11) Cowabunga hecho: se abre la puerta secreta del piso y saltan adentro; recien ahi termina el nivel.
+    return dojoExitStep(pls, nPl, camX);
 }
 
 static bool bossDyingDojo(void) { return shogunIsDying(&shogun); }
 
-static void bossReleaseDojo(void) { shogunRelease(&shogun); }
+static void bossReleaseDojo(void) { shogunRelease(&shogun); dexRelease(); dexOn = 0; }
 
 // ---------------------------------------------------------------------------
 // (07/11) OLEADAS: solo los dos PORTA TIGRE (actores del nivel, STAGE_SPECIAL).

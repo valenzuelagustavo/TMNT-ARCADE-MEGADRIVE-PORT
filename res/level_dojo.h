@@ -12,6 +12,7 @@ extern const Palette pal_dojo;
 extern const SpriteDefinition dojo_candle;
 extern const SpriteDefinition dojo_cane;
 extern const SpriteDefinition dojo_hole;
+extern const SpriteDefinition dojo_exit_hole;
 extern const SpriteDefinition door_dojo;
 
 #endif // _RES_LEVEL_DOJO_H_

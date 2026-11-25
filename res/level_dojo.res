@@ -34,6 +34,9 @@ BIN     bg_dojo_band1_map   "images/lvl_dojo/bg_dojo_band1_map.bin"   2 2 0 NONE
 SPRITE  dojo_candle  "images/lvl_dojo/dojo_candle.png" 4 8 FAST 10
 SPRITE  dojo_cane    "images/lvl_dojo/dojo_cane.png"   1 9 FAST 0
 SPRITE  dojo_hole    "images/lvl_dojo/dojo_hole.png"   5 3 FAST 0
+// (25/11) dojo_exit_hole 104x48 x8 cuadros (tools/gen_dojo_exit_hole.py, desde "BURACO DOJO FINAL.png"): la puerta secreta del piso
+// que se abre al derrotar a Shogun (0 = el piso entero, 7 = el hueco negro). Va en el mundo en (2315, 156) (level_dojo.c). PAL0.
+SPRITE  dojo_exit_hole "images/lvl_dojo/dojo_exit_hole.png" 13 6 FAST 0
 // (08/11) door_dojo 48x80 x4 cuadros (tools/gen_dojo_door.py, desde door_dojo.png): una de las puertas del fondo
 // abriendose (0 = cerrada, calza exacta con la pintada; 3 = el hueco negro). Se va a mano, y al reves para cerrar. PAL0.
 SPRITE  door_dojo    "images/lvl_dojo/door_dojo_md.png"    6 10 FAST 0
