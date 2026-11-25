@@ -2436,8 +2436,13 @@ static void playerEnterKO(Player* p) {
     // Grito de vida perdida (14/09). Canal PCM 3 y no el 2: el golpe fatal ya
     // disparo hit_turtles en el 2 y asi se escuchan los dos (impacto + grito)
     // en vez de que este pise al otro.
-    XGM2_playPCMEx(lost_life_turtles_vo, sizeof(lost_life_turtles_vo),
-                   SOUND_PCM_CH2, 12, TRUE, FALSE);
+    // (25/11) Si era la ULTIMA vida (queda en 0) suena "Shell shock!" en lugar del grito comun.
+    if (p->lives == 0)
+        XGM2_playPCMEx(shell_shock_vo, sizeof(shell_shock_vo),
+                       SOUND_PCM_CH2, 12, TRUE, FALSE);
+    else
+        XGM2_playPCMEx(lost_life_turtles_vo, sizeof(lost_life_turtles_vo),
+                       SOUND_PCM_CH2, 12, TRUE, FALSE);
     p->state      = STATE_KO;
     p->koTimer    = PLAYER_KO_FRAMES;
     p->hurtTimer  = PLAYER_HURT_KNOCK_FRAMES;   // deslizamiento inicial

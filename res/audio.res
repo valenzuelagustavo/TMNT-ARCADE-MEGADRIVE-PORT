@@ -228,6 +228,10 @@ WAV mike_don_attack_vo  "audio/6650/gen/mike_don_attack.wav" XGM2 6650
 WAV cowabunga_vo        "audio/6650/cowabunga.wav" XGM2 6650
 WAV boss_scream_rocksteady_vo "audio/6650/boss_scream_rocksteady.wav" XGM2 6650
 WAV lost_life_turtles_vo "audio/6650/lost_life_turtles.wav" XGM2 6650
+// (25/11) "Shell shock!": suena cuando una tortuga pierde su ULTIMA vida (res/player.c, playerEnterKO). Llego MONO 16-bit
+// 20000 Hz de 2,13 s (pico 64%, rms 14% sobre la voz): puntas recortadas, ganancia hasta rms ~21% con la rodilla suave
+// tanh desde el 60% hasta pico 77% y 6650 Hz (tools/gen_shell_shock.py). El original queda en res/audio/shell_shock.wav.
+WAV shell_shock_vo      "audio/6650/shell_shock.wav" XGM2 6650
 
 // (24/09) Grito de Bebop, el jefe del 2-1. Llego como los otros (ESTEREO
 // 8-bit 48000 Hz, 2,562 s) y se paso a la convencion de la casa: MONO, 8-bit,
