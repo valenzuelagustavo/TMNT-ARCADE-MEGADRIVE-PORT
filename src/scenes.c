@@ -2234,8 +2234,10 @@ SceneId showPlayerSelect() {
 //   BG_A  banner "MODE SELECT" y los dos paneles (con su marco blanco), en la misma posicion que en
 //         la maqueta del PNG, mas los textos.
 // Paletas (la misma de 16 colores del PNG): PAL0 fondo + banner, PAL1 panel MEGA, PAL2 panel ARCADE,
-// PAL3 el texto. El panel ELEGIDO hace un pequeno flash (su paleta se acerca al blanco unos cuadros
-// y vuelve, cada MS_FLASH_PERIOD cuadros y apenas se cambia de opcion); va por la cola de DMA.
+// PAL3 el texto. El panel NO elegido se oscurece al ~45% (gradual, MS_DIM_STEPS cuadros) y el elegido
+// hace un pequeno flash (su paleta se acerca al blanco unos cuadros y vuelve) SOLO al mover el cursor,
+// con el sonido de la barrita de vida que se rellena entre niveles (refill_life_sfx); todo va por la
+// cola de DMA.
 //   Izquierda/derecha: elegir.  A, C o START: confirmar (el panel parpadea).  B: volver.
 //   MEGA   = el juego tal cual esta (todos los niveles, dificultad NORMAL).
 //   ARCADE = sin Central Park, ni la cutscene de la ciudad, ni el dojo (gameModeSkip), y la
@@ -2261,8 +2263,11 @@ SceneId showPlayerSelect() {
 #define MS_BG_CELL_W    17      // la celda del fondo, en tiles
 #define MS_BG_CELL_H     9
 
-// Flash del panel elegido: cuanto se acerca al blanco (en octavos) en cada cuadro del flash.
-#define MS_FLASH_PERIOD 48
+// Brillo del panel no elegido: 0 = oscuro ... MS_DIM_STEPS = color completo.
+#define MS_DIM_STEPS     4
+#define MS_DIM_BASE      9      // brillo del oscuro, sobre 20 (45%)
+// Flash del panel elegido al mover el cursor: cuanto se acerca al blanco (en octavos) en cada
+// cuadro del flash.
 #define MS_FLASH_MAX     6
 static const u8 msFlashTab[] = { 3, 5, 6, 5, 4, 3, 2, 1 };
 #define MS_BLINK_T       4      // frames por paso del parpadeo de la confirmacion
@@ -2270,6 +2275,15 @@ static const u8 msFlashTab[] = { 3, 5, 6, 5, 4, 3, 2, 1 };
 
 static u16 msPalBuf[2][16];     // static: la cola de DMA lee el buffer recien en el VBlank
 static s16 msBgX, msBgY;
+
+// Un color 0x0BGR (3 bits por canal) al brillo 'step' (0..MS_DIM_STEPS).
+static u16 msShade(u16 c, u8 step) {
+    u16 f = (u16)(MS_DIM_BASE + (u16)((20 - MS_DIM_BASE) * step) / MS_DIM_STEPS);   // sobre 20
+    u16 r = (u16)((((c >> 1) & 7) * f + 10) / 20);
+    u16 g = (u16)((((c >> 5) & 7) * f + 10) / 20);
+    u16 b = (u16)((((c >> 9) & 7) * f + 10) / 20);
+    return (u16)((b << 9) | (g << 5) | (r << 1));
+}
 
 // Un color 0x0BGR (3 bits por canal) llevado 'k' octavos hacia el blanco.
 static u16 msFlashColor(u16 c, u8 k) {
@@ -2280,9 +2294,17 @@ static u16 msFlashColor(u16 c, u8 k) {
     return (u16)((b << 9) | (g << 5) | (r << 1));
 }
 
-// Paleta del panel 'panel' (0 MEGA = PAL1, 1 ARCADE = PAL2) con el flash 'k' (0 = normal).
-static void msApply(u8 panel, const u16* src, u8 k) {
-    for (u8 i = 0; i < 16; i++) msPalBuf[panel][i] = (k && i) ? msFlashColor(src[i], k) : src[i];
+// Paleta del panel 'panel' (0 MEGA = PAL1, 1 ARCADE = PAL2) al brillo 'step' y con el flash 'k'
+// (0 = sin flash). El indice 0 (transparente) no se toca.
+static void msApply(u8 panel, const u16* src, u8 step, u8 k) {
+    for (u8 i = 0; i < 16; i++) {
+        u16 c = src[i];
+        if (i) {
+            if (step < MS_DIM_STEPS) c = msShade(c, step);
+            if (k) c = msFlashColor(c, k);
+        }
+        msPalBuf[panel][i] = c;
+    }
     PAL_setPalette(panel ? PAL2 : PAL1, msPalBuf[panel], DMA_QUEUE);
 }
 
@@ -2363,13 +2385,14 @@ SceneId showModeSelect() {
     const u16* pal = ms2_mega.palette->data;
 
     u8 sel = (gameMode == GAME_MODE_ARCADE) ? 1 : 0;
+    u8 cur[2] = { (u8)(sel == 0 ? MS_DIM_STEPS : 0), (u8)(sel == 1 ? MS_DIM_STEPS : 0) };
     msDrawCentered(desc[sel], MS_DESC_ROW);
 
     u16 target[64];
     for (u8 i = 0; i < 16; i++) {
         target[i]      = pal[i];
-        target[16 + i] = pal[i];
-        target[32 + i] = pal[i];
+        target[16 + i] = (i ? msShade(pal[i], cur[0]) : pal[i]);
+        target[32 + i] = (i ? msShade(pal[i], cur[1]) : pal[i]);
         target[48 + i] = 0x0200;            // el texto: solo el indice 15 se ve
     }
     target[0]       = pal[1];               // backdrop = el azul del fondo (nunca deberia verse)
@@ -2384,8 +2407,9 @@ SceneId showModeSelect() {
 
     u16 prev = 0;
     bool back = FALSE;
-    u16 flashT = 0;                         // cuadros desde el ultimo inicio del flash
-    u8 flashK = 0;                          // nivel aplicado ahora al panel elegido
+    u16 flashT = (u16)sizeof(msFlashTab);   // sin flash hasta que se mueva el cursor
+    u8 ad[2] = { cur[0], cur[1] };          // brillo y flash aplicados ahora a cada panel
+    u8 af[2] = { 0, 0 };
     while (1) {
         msBgStep();
         u16 value = JOY_readJoypad(playerJoy(0));
@@ -2394,15 +2418,23 @@ SceneId showModeSelect() {
         if (justPressedJoy(value, prev, BUTTON_RIGHT) && sel != 1) sel = 1;
         if (sel != old) {
             msDrawCentered(desc[sel], MS_DESC_ROW);
-            msApply(old, pal, 0);           // el que deja de estar elegido vuelve a normal
-            flashT = 0;                     // y el nuevo arranca con un flash
-            flashK = 0xFF;                  // fuerza el primer msApply
+            flashT = 0;                     // flash del nuevo panel elegido
+            // Barrita de vida que se rellena entre niveles, como prueba de sonido del cursor.
+            XGM2_playPCMEx(refill_life_sfx, sizeof(refill_life_sfx), SOUND_PCM_CH3, 10, TRUE, FALSE);
         }
 
-        // Flash periodico del panel elegido.
-        u8 k = (flashT < sizeof(msFlashTab)) ? msFlashTab[flashT] : 0;
-        if (k != flashK) { msApply(sel, pal, k); flashK = k; }
-        if (++flashT >= MS_FLASH_PERIOD) flashT = 0;
+        // Brillo gradual hacia el objetivo de cada panel y flash del elegido.
+        for (u8 k = 0; k < 2; k++) {
+            u8 want = (k == sel) ? MS_DIM_STEPS : 0;
+            if (cur[k] != want) cur[k] = (cur[k] < want) ? (u8)(cur[k] + 1) : (u8)(cur[k] - 1);
+            u8 fk = (k == sel && flashT < sizeof(msFlashTab)) ? msFlashTab[flashT] : 0;
+            if (cur[k] != ad[k] || fk != af[k]) {
+                msApply(k, pal, cur[k], fk);
+                ad[k] = cur[k];
+                af[k] = fk;
+            }
+        }
+        if (flashT < sizeof(msFlashTab)) flashT++;
 
         if (value & (BUTTON_START | BUTTON_A | BUTTON_C)) break;
         if (value & BUTTON_B) { back = TRUE; break; }
@@ -2417,10 +2449,10 @@ SceneId showModeSelect() {
 
     // Parpadeo del panel elegido (blanco y normal) y a la partida.
     for (u8 i = 0; i < MS_BLINKS; i++) {
-        msApply(sel, pal, (i & 1) ? 0 : MS_FLASH_MAX);
+        msApply(sel, pal, MS_DIM_STEPS, (i & 1) ? 0 : MS_FLASH_MAX);
         for (u8 t = 0; t < MS_BLINK_T; t++) { SYS_doVBlankProcess(); msBgStep(); }
     }
-    msApply(sel, pal, 0);
+    msApply(sel, pal, MS_DIM_STEPS, 0);
     SYS_doVBlankProcess();
 
     // Los cierres que antes hacia showPlayerSelect: con Slash o con 4 jugadores no hay
