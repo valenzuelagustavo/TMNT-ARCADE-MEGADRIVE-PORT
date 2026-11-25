@@ -6,7 +6,7 @@
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "intro.h"   // sega_logo_spr, rocksteady_spr
 #include "menus.h"   // title_menu_bg, title_cursor, char_select_bg/badge/head
-#include "mode_select.h"   // (03/11) ms_banner, ms_mega, ms_arcade (rescomp)
+#include "mode_select.h"   // (03/11) ms2_bg, ms2_banner, ms2_mega, ms2_arcade (rescomp; arte nuevo 25/11)
 #include "level1.h"  // bg_level1 (IMAGE, 1376x224 — nivel completo), fire_tiles (TILESET, 8 frames de 64x64), hud_1p/hud_2p (SPRITE, 72x32, 4 anims), title_font, title_font_pal
 #include "level2.h"  // bg_test (IMAGE, 440x192 — sala del nivel 2), smoke_tiles (TILESET, 8 frames de 64x64)
 #include "audio.h"   // music_sega, golpe, music_level1, music_level2, music_boss, music_charselect, music_profiles, music_credits, music_ending
@@ -2221,46 +2221,86 @@ SceneId showPlayerSelect() {
 }
 
 // ---------------------------------------------------------------------------
-// 5a. SELECCION DE MODO (03/11): MEGA / ARCADE
+// 5a. SELECCION DE MODO (03/11): MEGA / ARCADE   (arte nuevo 25/11)
 // ---------------------------------------------------------------------------
 // Va entre la cantidad de jugadores y la seleccion de personaje (tambien con Slash y con
-// 4 jugadores, que se saltean esa seleccion). Dos paneles (res/mode_select.res, arte
-// convertido por tools/gen_mode_select.py): el elegido en pleno color y el otro al ~45%
-// (se baja la paleta de su linea: PAL0 el panel MEGA, PAL1 el ARCADE; PAL2 el banner, PAL3 el
-// texto). El cambio de brillo es gradual (MS_DIM_STEPS cuadros) y va por la cola de DMA.
+// 4 jugadores, que se saltean esa seleccion). Arte de res/images/mode_select/TMNT PAINEL PIXEL_MODELO_15
+// CORES.png (recortado por tools/gen_mode_select2.py, ver res/mode_select.res):
+//   BG_B  fondo TMNT: una celda de 136x72 (17x9 tiles) repetida por el plano, que se desplaza en
+//         DIAGONAL sin fin. El dibujo se repite cada 68 px en x, 36 en y y por el vector (34,18),
+//         asi que la posicion se reduce con esa red: el desfase vertical nunca pasa de 17 px y la
+//         ventana (224 + 17 de alto, 320 + 67 de ancho) entra siempre en el plano de 64x32 sin
+//         que se vea el borde (la ventana nunca llega a dar la vuelta al plano).
+//   BG_A  banner "MODE SELECT" y los dos paneles (con su marco blanco), en la misma posicion que en
+//         la maqueta del PNG, mas los textos.
+// Paletas (la misma de 16 colores del PNG): PAL0 fondo + banner, PAL1 panel MEGA, PAL2 panel ARCADE,
+// PAL3 el texto. El panel ELEGIDO hace un pequeno flash (su paleta se acerca al blanco unos cuadros
+// y vuelve, cada MS_FLASH_PERIOD cuadros y apenas se cambia de opcion); va por la cola de DMA.
 //   Izquierda/derecha: elegir.  A, C o START: confirmar (el panel parpadea).  B: volver.
 //   MEGA   = el juego tal cual esta (todos los niveles, dificultad NORMAL).
 //   ARCADE = sin Central Park, ni la cutscene de la ciudad, ni el dojo (gameModeSkip), y la
 //            dificultad ARCADE (dificultad = DIFICULTAD_ARCADE; la opcion GAME LEVEL de
 //            OPCIONES se saco, ahora la fija el modo).
-// Textos en INGLES, como el resto del juego (el arte trae "MODO MEGA / MODO ARCADE").
+// Textos en INGLES, como el resto del juego.
 // ---------------------------------------------------------------------------
-#define MS_BANNER_COL    5      // banner de 30x4 tiles, centrado
-#define MS_BANNER_ROW    1
-#define MS_PANEL_ROW     6      // paneles de 18x18 tiles
-#define MS_MEGA_COL      1
+#define MS_BANNER_COL    7      // banner de 26x4 tiles (208x32, con 6 px de margen a la izquierda)
+#define MS_BANNER_ROW    2
+#define MS_PANEL_ROW     7      // paneles de 17x18 tiles (136x144, con margen para caer en la grilla)
+#define MS_MEGA_COL      2
 #define MS_ARCADE_COL   21
 #define MS_DESC_ROW     25
 #define MS_HINT_ROW     27
-#define MS_DIM_STEPS     4      // 0 = oscuro ... MS_DIM_STEPS = color completo
-#define MS_DIM_BASE      9      // brillo del oscuro, sobre 20 (45%)
+
+// Scroll del fondo. Posicion de la VENTANA sobre el dibujo en 1/16 de pixel; la velocidad es
+// negativa en los dos ejes = el dibujo se mueve hacia abajo y a la derecha (45 grados). Para otra
+// direccion o velocidad, cambiar solo MS_BG_SPD_X / MS_BG_SPD_Y (1/16 px por cuadro).
+#define MS_BG_PER_X     (68 * 16)
+#define MS_BG_PER_Y     (36 * 16)
+#define MS_BG_SPD_X     (-8)
+#define MS_BG_SPD_Y     (-8)
+#define MS_BG_CELL_W    17      // la celda del fondo, en tiles
+#define MS_BG_CELL_H     9
+
+// Flash del panel elegido: cuanto se acerca al blanco (en octavos) en cada cuadro del flash.
+#define MS_FLASH_PERIOD 48
+#define MS_FLASH_MAX     6
+static const u8 msFlashTab[] = { 3, 5, 6, 5, 4, 3, 2, 1 };
 #define MS_BLINK_T       4      // frames por paso del parpadeo de la confirmacion
 #define MS_BLINKS        6
 
 static u16 msPalBuf[2][16];     // static: la cola de DMA lee el buffer recien en el VBlank
+static s16 msBgX, msBgY;
 
-// Un color 0x0BGR (3 bits por canal) al brillo 'step' (0..MS_DIM_STEPS).
-static u16 msShade(u16 c, u8 step) {
-    u16 f = (u16)(MS_DIM_BASE + (u16)((20 - MS_DIM_BASE) * step) / MS_DIM_STEPS);   // sobre 20
-    u16 r = (u16)((((c >> 1) & 7) * f + 10) / 20);
-    u16 g = (u16)((((c >> 5) & 7) * f + 10) / 20);
-    u16 b = (u16)((((c >> 9) & 7) * f + 10) / 20);
+// Un color 0x0BGR (3 bits por canal) llevado 'k' octavos hacia el blanco.
+static u16 msFlashColor(u16 c, u8 k) {
+    u16 r = (c >> 1) & 7, g = (c >> 5) & 7, b = (c >> 9) & 7;
+    r = (u16)(r + ((7 - r) * k + 4) / 8);
+    g = (u16)(g + ((7 - g) * k + 4) / 8);
+    b = (u16)(b + ((7 - b) * k + 4) / 8);
     return (u16)((b << 9) | (g << 5) | (r << 1));
 }
 
-static void msApply(u8 panel, const u16* src, u8 step) {
-    for (u8 i = 0; i < 16; i++) msPalBuf[panel][i] = msShade(src[i], step);
-    PAL_setPalette(panel ? PAL1 : PAL0, msPalBuf[panel], DMA_QUEUE);
+// Paleta del panel 'panel' (0 MEGA = PAL1, 1 ARCADE = PAL2) con el flash 'k' (0 = normal).
+static void msApply(u8 panel, const u16* src, u8 k) {
+    for (u8 i = 0; i < 16; i++) msPalBuf[panel][i] = (k && i) ? msFlashColor(src[i], k) : src[i];
+    PAL_setPalette(panel ? PAL2 : PAL1, msPalBuf[panel], DMA_QUEUE);
+}
+
+// Avanza el fondo un cuadro y lo acomoda. Llamar justo despues de SYS_doVBlankProcess (todavia
+// en el VBlank).
+static void msBgStep(void) {
+    msBgX += MS_BG_SPD_X;
+    if (msBgX < 0) msBgX += MS_BG_PER_X; else if (msBgX >= MS_BG_PER_X) msBgX -= MS_BG_PER_X;
+    msBgY += MS_BG_SPD_Y;
+    if (msBgY < 0) msBgY += MS_BG_PER_Y; else if (msBgY >= MS_BG_PER_Y) msBgY -= MS_BG_PER_Y;
+    s16 wx = (s16)(msBgX >> 4), wy = (s16)(msBgY >> 4);
+    if (wy >= 18) {                         // (34,18) deja el dibujo igual: wy queda en 0..17
+        wy -= 18;
+        wx += 34;
+        if (wx >= 68) wx -= 68;
+    }
+    VDP_setHorizontalScroll(BG_B, (s16)-wx);   // plano a la izquierda wx = la ventana empieza en x = wx
+    VDP_setVerticalScroll(BG_B, wy);
 }
 
 static void msDrawCentered(const char* t, u16 row) {
@@ -2282,16 +2322,31 @@ SceneId showModeSelect() {
     VDP_clearPlane(BG_B, TRUE);
     VDP_setBackgroundColor(0);
     SYS_doVBlankProcess();
+    msBgX = 0;
+    msBgY = 0;
 
     // clearScene dejo las paletas en negro: se arma todo y se revela con fade.
+    // Fondo: se cargan los tiles de la celda una sola vez y se repite su mapa por el plano
+    // (columnas 0..50, filas 0..31; lo que sobra del ultimo bloque se recorta para que no de la
+    // vuelta al plano y pise lo de arriba).
     u16 tile = TILE_USER_INDEX;
-    VDP_drawImageEx(BG_B, &ms_banner, TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, tile),
+    u16 bgTile = tile;
+    VDP_loadTileSet(ms2_bg.tileset, bgTile, DMA);
+    for (u16 cy = 0; cy < 32; cy = (u16)(cy + MS_BG_CELL_H)) {
+        u16 h = (u16)((32 - cy < MS_BG_CELL_H) ? (32 - cy) : MS_BG_CELL_H);
+        for (u16 cx = 0; cx < 51; cx = (u16)(cx + MS_BG_CELL_W))
+            VDP_setTileMapEx(BG_B, ms2_bg.tilemap, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, bgTile),
+                             cx, cy, 0, 0, MS_BG_CELL_W, h, CPU);
+    }
+    tile = (u16)(tile + ms2_bg.tileset->numTile);
+
+    VDP_drawImageEx(BG_A, &ms2_banner, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, tile),
                     MS_BANNER_COL, MS_BANNER_ROW, FALSE, TRUE);
-    tile = (u16)(tile + ms_banner.tileset->numTile);
-    VDP_drawImageEx(BG_B, &ms_mega, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, tile),
+    tile = (u16)(tile + ms2_banner.tileset->numTile);
+    VDP_drawImageEx(BG_A, &ms2_mega, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, tile),
                     MS_MEGA_COL, MS_PANEL_ROW, FALSE, TRUE);
-    tile = (u16)(tile + ms_mega.tileset->numTile);
-    VDP_drawImageEx(BG_B, &ms_arcade, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, tile),
+    tile = (u16)(tile + ms2_mega.tileset->numTile);
+    VDP_drawImageEx(BG_A, &ms2_arcade, TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, tile),
                     MS_ARCADE_COL, MS_PANEL_ROW, FALSE, TRUE);
 
     // Texto en PAL3 con la fuente de siempre (glifo = indice 15, blanco).
@@ -2304,40 +2359,50 @@ SceneId showModeSelect() {
         "FULL ROUTE WITH THE NEW LEVELS",
         "ORIGINAL ARCADE ROUTE AND DIFFICULTY",
     };
-    const u16* pal[2] = { ms_mega.palette->data, ms_arcade.palette->data };
+    // Las cuatro imagenes comparten la misma paleta (gen_mode_select2.py).
+    const u16* pal = ms2_mega.palette->data;
 
     u8 sel = (gameMode == GAME_MODE_ARCADE) ? 1 : 0;
-    u8 cur[2] = { (u8)(sel == 0 ? MS_DIM_STEPS : 0), (u8)(sel == 1 ? MS_DIM_STEPS : 0) };
     msDrawCentered(desc[sel], MS_DESC_ROW);
 
     u16 target[64];
     for (u8 i = 0; i < 16; i++) {
-        target[i]      = msShade(pal[0][i], cur[0]);
-        target[16 + i] = msShade(pal[1][i], cur[1]);
-        target[32 + i] = ms_banner.palette->data[i];
-        target[48 + i] = 0x0200;            // = indice 0 de las otras (el fondo)
+        target[i]      = pal[i];
+        target[16 + i] = pal[i];
+        target[32 + i] = pal[i];
+        target[48 + i] = 0x0200;            // el texto: solo el indice 15 se ve
     }
-    target[48 + 15] = 0x0EEE;               // el texto
+    target[0]       = pal[1];               // backdrop = el azul del fondo (nunca deberia verse)
+    target[48 + 15] = 0x0EEE;
     PAL_fadeIn(0, 63, target, 20, FALSE);
 
     // Soltar lo que venga apretado de la pantalla de players (START / el confirmar).
-    while (JOY_readJoypad(playerJoy(0)) & (BUTTON_START | BUTTON_A | BUTTON_B | BUTTON_C))
+    while (JOY_readJoypad(playerJoy(0)) & (BUTTON_START | BUTTON_A | BUTTON_B | BUTTON_C)) {
+        msBgStep();
         SYS_doVBlankProcess();
+    }
 
     u16 prev = 0;
     bool back = FALSE;
+    u16 flashT = 0;                         // cuadros desde el ultimo inicio del flash
+    u8 flashK = 0;                          // nivel aplicado ahora al panel elegido
     while (1) {
+        msBgStep();
         u16 value = JOY_readJoypad(playerJoy(0));
-        if (justPressedJoy(value, prev, BUTTON_LEFT) && sel != 0) { sel = 0; msDrawCentered(desc[0], MS_DESC_ROW); }
-        if (justPressedJoy(value, prev, BUTTON_RIGHT) && sel != 1) { sel = 1; msDrawCentered(desc[1], MS_DESC_ROW); }
-
-        // Brillo gradual hacia el objetivo de cada panel.
-        for (u8 k = 0; k < 2; k++) {
-            u8 want = (k == sel) ? MS_DIM_STEPS : 0;
-            if (cur[k] == want) continue;
-            cur[k] = (cur[k] < want) ? (u8)(cur[k] + 1) : (u8)(cur[k] - 1);
-            msApply(k, pal[k], cur[k]);
+        u8 old = sel;
+        if (justPressedJoy(value, prev, BUTTON_LEFT) && sel != 0) sel = 0;
+        if (justPressedJoy(value, prev, BUTTON_RIGHT) && sel != 1) sel = 1;
+        if (sel != old) {
+            msDrawCentered(desc[sel], MS_DESC_ROW);
+            msApply(old, pal, 0);           // el que deja de estar elegido vuelve a normal
+            flashT = 0;                     // y el nuevo arranca con un flash
+            flashK = 0xFF;                  // fuerza el primer msApply
         }
+
+        // Flash periodico del panel elegido.
+        u8 k = (flashT < sizeof(msFlashTab)) ? msFlashTab[flashT] : 0;
+        if (k != flashK) { msApply(sel, pal, k); flashK = k; }
+        if (++flashT >= MS_FLASH_PERIOD) flashT = 0;
 
         if (value & (BUTTON_START | BUTTON_A | BUTTON_C)) break;
         if (value & BUTTON_B) { back = TRUE; break; }
@@ -2350,12 +2415,12 @@ SceneId showModeSelect() {
     gameMode  = sel;
     dificultad = (sel == GAME_MODE_ARCADE) ? DIFICULTAD_ARCADE : DIFICULTAD_NORMAL;
 
-    // Parpadeo del panel elegido (apaga y prende) y a la partida.
+    // Parpadeo del panel elegido (blanco y normal) y a la partida.
     for (u8 i = 0; i < MS_BLINKS; i++) {
-        msApply(sel, pal[sel], (i & 1) ? MS_DIM_STEPS : 0);
-        for (u8 t = 0; t < MS_BLINK_T; t++) SYS_doVBlankProcess();
+        msApply(sel, pal, (i & 1) ? 0 : MS_FLASH_MAX);
+        for (u8 t = 0; t < MS_BLINK_T; t++) { SYS_doVBlankProcess(); msBgStep(); }
     }
-    msApply(sel, pal[sel], MS_DIM_STEPS);
+    msApply(sel, pal, 0);
     SYS_doVBlankProcess();
 
     // Los cierres que antes hacia showPlayerSelect: con Slash o con 4 jugadores no hay
