@@ -19,6 +19,32 @@
 #include "audio.h"
 #include "boss_vo.h"           // (01/10) voz de entrada de los jefes
 #include "heap_guard.h"        // (24/11) repara el fin del heap si la pila lo piso
+#include "build_config.h"      // (25/11) TMNT_TESTER
+
+#if TMNT_TESTER
+// (25/11) Medidor de CPU de la build de testers: fila 0 del HUD, columnas 0-8: "C123 P187".
+// C = carga promedio de los ultimos 8 cuadros segun SGDK, P = pico de esa medida en los ultimos 30
+// cuadros. Mas de 100 % = la logica no entra en un cuadro y el juego va en camara lenta. Se redibuja
+// cada 30 cuadros (VDP_drawTextBG cuesta poco, pero no hace falta mas).
+static u16 cpuPeak, cpuTick;
+static void cpuMeterReset(void) { cpuPeak = 0; cpuTick = 0; }
+static void cpuMeterTick(VDPPlane pl) {
+    const u16 l = SYS_getCPULoad();
+    if (l > cpuPeak) cpuPeak = l;
+    if (++cpuTick < 30) return;
+    char b[16], n[8];
+    u16 i = 0;
+    b[i++] = 'C';
+    uintToStr(l > 999 ? 999 : l, n, 3);
+    for (u16 k = 0; n[k]; k++) b[i++] = n[k];
+    b[i++] = ' '; b[i++] = 'P';
+    uintToStr(cpuPeak > 999 ? 999 : cpuPeak, n, 3);
+    for (u16 k = 0; n[k]; k++) b[i++] = n[k];
+    b[i] = 0;
+    VDP_drawTextBG(pl, b, 0, 0);
+    cpuPeak = 0; cpuTick = 0;
+}
+#endif
 #include "sfx_mix.h"
 
 #ifndef IS_PAL_SYSTEM
@@ -1165,6 +1191,9 @@ u16 heapGuardHits;
 SceneId stageLevelRun(const StageLevel* L) {
     cur = L;
     heapGuardFix();                     // (24/11) ver heap_guard.h
+#if TMNT_TESTER
+    cpuMeterReset();
+#endif
     clearScene();
 
     const u8  nPlSetup  = numJugadores();
@@ -1751,6 +1780,9 @@ SceneId stageLevelRun(const StageLevel* L) {
 
         playerBadgeUpdate(pls, nPl, cameraX, stageCamY);   // (12/11)
         heapGuardFix();                 // (24/11) ver heap_guard.h
+#if TMNT_TESTER
+        cpuMeterTick(hudPl);
+#endif
         SPR_update();
         SYS_doVBlankProcess();
     }

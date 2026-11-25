@@ -40,7 +40,8 @@ def game_version():
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in EXPECT:
+    # (25/11) tercer argumento opcional "tester": la copia sale con sufijo _tester (build de testers, no publicar)
+    if len(sys.argv) not in (2, 3) or sys.argv[1] not in EXPECT or (len(sys.argv) == 3 and sys.argv[2] != 'tester'):
         print(__doc__)
         return 2
     ed = sys.argv[1]
@@ -64,7 +65,8 @@ def main():
     if not ok:
         print('(si los .o de out/ son de la otra edicion: hacer "clean"; los scripts ya lo hacen)')
         return 1
-    dst = os.path.join(ROOT, 'out', 'tmnt_megadrive_port_%s_%s.bin' % (game_version(), ed))
+    suf = '_tester' if len(sys.argv) == 3 else ''
+    dst = os.path.join(ROOT, 'out', 'tmnt_megadrive_port_%s_%s%s.bin' % (game_version(), ed, suf))
     if ed == 'full':
         if len(d) > FULL_PAD_SIZE:
             print('ERROR: FULL pasa de 5 MB (%d KB): no se puede rellenar' % (len(d) // 1024))

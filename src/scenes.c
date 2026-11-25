@@ -1983,9 +1983,14 @@ static void menuDraw4P(bool with4P) {
 #define GAME_VERSION "0.6.1"
 // (01/11) La edicion LITE (sin mapper) lo dice en el titulo; la FULL queda igual.
 #if TMNT_LITE
-#define GAME_EDITION_TAG "LITE "
+#define GAME_EDITION_BASE "LITE "
 #else
-#define GAME_EDITION_TAG ""
+#define GAME_EDITION_BASE ""
+#endif
+#if TMNT_TESTER
+#define GAME_EDITION_TAG GAME_EDITION_BASE "TESTER "     // (25/11) build de testers (build_config.h)
+#else
+#define GAME_EDITION_TAG GAME_EDITION_BASE
 #endif
 static void buildVersionDraw(void) {
     char buf[40];

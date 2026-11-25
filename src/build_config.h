@@ -39,4 +39,12 @@
 #define TMNT_SH_TEST 0
 #endif
 
+// (25/11) 1 = build PARA TESTERS (tools/mapper/build_rom_tester.bat): en los niveles muestra arriba a la
+// izquierda la carga de CPU ("C123 P187" = promedio y pico de los ultimos 30 cuadros, en %; mas de
+// 100 = el cuadro no entra y se ve en camara lenta) y el menu dice "TESTER" junto a la version.
+// Dejar en 0 para publicar: la ROM publica no cambia.
+#ifndef TMNT_TESTER
+#define TMNT_TESTER 0
+#endif
+
 #endif // BUILD_CONFIG_H
