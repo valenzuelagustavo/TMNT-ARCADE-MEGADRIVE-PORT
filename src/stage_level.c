@@ -18,6 +18,7 @@
 #include "pause_menu.h"
 #include "audio.h"
 #include "boss_vo.h"           // (01/10) voz de entrada de los jefes
+#include "heap_guard.h"        // (24/11) repara el fin del heap si la pila lo piso
 #include "sfx_mix.h"
 
 #ifndef IS_PAL_SYSTEM
@@ -1159,8 +1160,11 @@ bool stageSpawnHole(s16 holeX, s16 holeY, s8 dir) {
 // ===========================================================================
 // El nivel
 // ===========================================================================
+u16 heapGuardHits;
+
 SceneId stageLevelRun(const StageLevel* L) {
     cur = L;
+    heapGuardFix();                     // (24/11) ver heap_guard.h
     clearScene();
 
     const u8  nPlSetup  = numJugadores();
@@ -1351,6 +1355,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     u16 dropTicks = 0;
     if (L->introStep) {
         while (L->introStep(cameraX)) {
+            heapGuardFix();
             SPR_update();
             SYS_doVBlankProcess();
         }
@@ -1745,6 +1750,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         }
 
         playerBadgeUpdate(pls, nPl, cameraX, stageCamY);   // (12/11)
+        heapGuardFix();                 // (24/11) ver heap_guard.h
         SPR_update();
         SYS_doVBlankProcess();
     }

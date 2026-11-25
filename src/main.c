@@ -4,6 +4,7 @@
 #include "resources.h"
 #include "build_config.h"
 #include "sh_test.h"      // (04/11) prueba de Shadow/Highlight (TMNT_SH_TEST)
+#include "heap_guard.h"    // (24/11) repara el fin del heap si la pila lo piso
 
 int main()
 {
@@ -42,6 +43,7 @@ int main()
 
     while (1)
     {
+        heapGuardFix();                 // (24/11) en cada cambio de escena, ver heap_guard.h
         switch (currentScene)
         {
         case SCENE_SEGA:
