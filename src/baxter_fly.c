@@ -361,7 +361,7 @@ static void bubbleRelease(BaxterFly* b) {
 static void insultTick(BaxterFly* b, s16 camX) {
     if (!b->voDone) {
         // despues del grito de entrada (bossVoStart): si no, esta voz lo pisaria y el tema arrancaria sobre ella
-        if (b->state == BXF_ENTER && !bossVoActive() && b->x <= (s16)(camX + BXF_SCR_W - BXF_VO_ENTER_X)) {
+        if (b->state == BXF_ENTER && !bossVoActive() && !bossVoPizzaBusy() && b->x <= (s16)(camX + BXF_SCR_W - BXF_VO_ENTER_X)) {
             b->voDone = TRUE;
             b->bubT = 0;
             XGM2_playPCMEx(baxter_insult_vo, sizeof(baxter_insult_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);

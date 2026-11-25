@@ -901,7 +901,7 @@ static void pizzaUpdate41(Player** pls, u8 nPl, s16 camX) {
             pzBub = SPR_addSprite(&pizza_time_bubble, 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (pzBub) {
                 SPR_setDepth(pzBub, SPR_MIN_DEPTH);
-                XGM2_playPCMEx(pizza_time_vo, sizeof(pizza_time_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+                bossVoPizzaTime();
                 pzBubSt = 1; pzBubT = 0;
             }
         }

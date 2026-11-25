@@ -3,6 +3,7 @@
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "enemy.h"    // sprVramFits
 #include "audio.h"    // scream_april, window_broken_sfx, hydrant_sfx
+#include "boss_vo.h"    // (25/11) bossVoPizzaTime
 
 // ===========================================================================
 // UTILERIA DE LA CALLE del 2-1 -- ver street_2_1.h
@@ -452,7 +453,7 @@ static void pizzaBubUpdate(s16 camX, s16 camY) {
         pizzaBub = SPR_addSprite(&pizza_time_bubble, 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
         if (!pizzaBub) return;
         SPR_setDepth(pizzaBub, SPR_MIN_DEPTH);
-        XGM2_playPCMEx(pizza_time_vo, sizeof(pizza_time_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+        bossVoPizzaTime();
         pizzaBubSt = 1;
         pizzaBubT  = 0;
     }

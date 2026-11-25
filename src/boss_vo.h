@@ -26,6 +26,13 @@ void bossVoUpdate(void);
 bool bossVoActive(void);    // TRUE mientras habla (el tema todavia no entro)
 void bossVoReset(void);
 
+// (25/11) "Pizza time!": TODAS las cajas de pizza pasan por aca. La frase va en el mismo canal PCM
+// (CH2, prio 15) que la voz de entrada de los jefes, asi que se cortaban entre si. Ahora, si
+// el jefe aparece mientras suena "Pizza time!", su voz (y el corte del tema) espera a que
+// termine la frase; y si la voz del jefe ya esta sonando, el "Pizza time!" no la pisa.
+void bossVoPizzaTime(void);
+bool bossVoPizzaBusy(void);   // TRUE mientras suena "Pizza time!"
+
 // (13/11) Muerte de un jefe: se corta el tema en el instante del golpe final (antes seguia
 // sonando hasta el jingle de fin de nivel y se pisaban). Llamar ANTES del grito / sonido de
 // muerte (el stop va primero, como en Krang y Shredder). Con dos jefes a la vez (4-1: Bebop +

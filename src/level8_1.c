@@ -66,6 +66,7 @@
 #include "techno_lasers.h"    // (30/10) las 3 barras laser de la puerta (electrocutan)
 #include "pause_menu.h"
 #include "audio.h"
+#include "boss_vo.h"           // (25/11) bossVoPizzaTime
 #include "pizza_far.h"        // (14/11) pizza_box: la caja de pizza de la pelea con Traag (PAL1)
 #include "sfx_mix.h"
 
@@ -214,7 +215,7 @@ static void pizzaUpdate8(Player** pls, u8 nPl, s16 camX, s16 camY) {
         SPR_setAutoAnimation(pz8Spr, FALSE);
         pz8St = PZ8_WAIT;
         // (25/11) aparece la caja: "Pizza time!"
-        XGM2_playPCMEx(pizza_time_vo, sizeof(pizza_time_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+        bossVoPizzaTime();
     }
     if (pz8St == PZ8_WAIT) {
         for (u8 k = 0; k < nPl; k++) {

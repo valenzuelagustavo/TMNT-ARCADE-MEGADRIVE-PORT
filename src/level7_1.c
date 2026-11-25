@@ -24,6 +24,7 @@
 #include "enemy.h"             // ENEMY_TYPE_*
 #include "granitor.h"
 #include "audio.h"
+#include "boss_vo.h"           // (25/11) bossVoPizzaTime
 #include "enemies.h"           // (18/10) foot_soldier_white (paleta de PAL3)
 #include "level3_1.h"          // (18/10) sewer_mouser(_boom): los Mousers
 #include "baxter.h"            // (18/10) baxterRat*: los Mousers sueltos
@@ -757,7 +758,7 @@ static void pizzaUpdate71(Player** pls, u8 nPl, s16 camX) {
             SPR_setAutoAnimation(pz71Spr[i], FALSE);
             pz71St[i] = PZ_WAIT;
             if (!pz71Voiced) {                  // (25/11) aparecen las cajas: "Pizza time!"
-                XGM2_playPCMEx(pizza_time_vo, sizeof(pizza_time_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+                bossVoPizzaTime();
                 pz71Voiced = TRUE;
             }
         }
