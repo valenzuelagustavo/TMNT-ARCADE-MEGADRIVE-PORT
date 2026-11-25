@@ -46,6 +46,7 @@
 
 #include <genesis.h>
 #include "scenes.h"
+#include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "difficulty.h"  // (20/10) foot soldiers extra por oleada
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
@@ -1314,6 +1315,7 @@ SceneId showScene81() {
         drawPlayers(pls, nPl, cameraX, cameraY);
 
         playerBadgeUpdate(pls, nPl, cameraX, cameraY);   // (12/11)
+        cpuMeterTick(BG_A);   // (25/11) medidor de CPU de la build de testers
         SPR_update();
         SYS_doVBlankProcess();
     }

@@ -29,6 +29,7 @@
 #include <genesis.h>
 #include "difficulty.h"  // (20/10) vida de Krang y Shredder segun jugadores
 #include "scenes.h"
+#include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "level9_1.h"          // final_room, final_portal (rescomp)
 #include "level1.h"            // hud_font
 #include "player.h"
@@ -483,6 +484,7 @@ SceneId showScene91() {
         }
         drawPlayers(pls, nPl, camX, camY);
         playerBadgeUpdate(pls, nPl, camX, camY);   // (12/11)
+        cpuMeterTick(BG_A);   // (25/11) medidor de CPU de la build de testers
         SPR_update();
         SYS_doVBlankProcess();
     }

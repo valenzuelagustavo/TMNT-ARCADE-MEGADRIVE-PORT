@@ -100,6 +100,7 @@
 #include <genesis.h>
 #include "difficulty.h"  // (20/10) foot soldiers extra por evento
 #include "scenes.h"
+#include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level2_1.h"        // lvl21_pal, lvl21_sec00..10 (generado por rescomp)
@@ -2489,6 +2490,7 @@ SceneId showScene21() {
         // abre la pausa, y desde ahi se salta a cualquier nivel.
 
         if (!outro) playerBadgeUpdate(pls, nPl, cameraX, cameraY);   // (12/11)
+        cpuMeterTick(BG_A);   // (25/11) medidor de CPU de la build de testers
         SPR_update();
         SYS_doVBlankProcess();
     }

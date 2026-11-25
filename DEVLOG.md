@@ -6933,3 +6933,10 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Uso previsto: pedirle al tester que mande una foto/captura donde se vea el medidor al ponerse lento (por ej. al abrirse la camioneta con 4 jugadores) y en que nivel/momento fue. Si C/P pasan de 100 es CPU; si se ve lento con C bajo, mirar VRAM/DMA.
 - Posible solape: la fila 0 queda detras/bajo el borde superior de los marcos de HUD de 4 jugadores (a partir de la columna 2); no se pudo ver en pantalla. Si molesta, mover a otra columna/fila en cpuMeterTick.
 - Solo chequeo de sintaxis con TMNT_TESTER=0 y =1 (gcc -fsyntax-only), NO probado en emulador ni compilada con el .bat. Mirar: que con el flag en 0 todo siga igual y que con 1 el texto se lea y no pise el HUD de forma fea.
+
+## 25/11 (70) - Medidor de CPU de testers: tambien en el 1-1, 1-2, 2-1, Technodrome y Krang/Shredder
+- Reporte de Gustavo: en la build de testers (captura del 1-1, el departamento en llamas) no se veia el medidor. Causa: la 69 lo puso solo en stageLevelRun (autopista, garage, skate, fabrica, nieve, dojo, cloaca), y el 1-1 y el 1-2 (scenes.c: showScene11/showScene12), el 2-1 (level2_1.c), el Technodrome (level8_1.c) y Krang/Shredder (level9_1.c) tienen su propio bucle.
+- Nuevo src/cpu_meter.h/.c (cpuMeterReset / cpuMeterTick(plano)); stage_level.c usa el modulo en vez del codigo propio. cpuMeterTick(BG_A) se llama antes de SYS_doVBlankProcess en el bucle principal de showScene11, showScene12, showScene21, showScene81 y showScene91. Con TMNT_TESTER=0 las llamadas son macros vacias (la ROM publicada no cambia).
+- No lo ven los niveles que no usan esos bucles (cinematicas, titulos, menues): es a proposito.
+- Posible: si el HUD de esas escenas redibuja la fila 0 de BG_A en cada cuadro o el texto cae detras de los marcos, el medidor parpadea o se ve cortado; sin emulador no pude verlo. Si pasa, mover fila/columna en cpu_meter.c.
+- Solo chequeo de sintaxis con TMNT_TESTER=0 y =1 (gcc -fsyntax-only), NO probado en emulador.

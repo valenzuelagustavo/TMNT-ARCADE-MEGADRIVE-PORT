@@ -1,4 +1,5 @@
 #include "scenes.h"
+#include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "build_config.h"   // (01/11) TMNT_FULL / TMNT_LITE
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
@@ -4632,6 +4633,7 @@ SceneId showScene11() {
         }
 
         playerBadgeUpdate(pls, nPl, cameraX, 0);   // (12/11)
+        cpuMeterTick(BG_A);   // (25/11) medidor de CPU de la build de testers
         SPR_update();
         SYS_doVBlankProcess();
     }
@@ -6045,6 +6047,7 @@ SceneId showScene12() {
         smokeUpdate(dispCam);
 
         if (cutScene == 0) playerBadgeUpdate(pls, nPl, cameraX, 0);   // (12/11)
+        cpuMeterTick(BG_A);   // (25/11) medidor de CPU de la build de testers
         SPR_update();
         SYS_doVBlankProcess();
     }
