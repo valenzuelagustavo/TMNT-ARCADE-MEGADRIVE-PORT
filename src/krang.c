@@ -569,7 +569,33 @@ bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
     return FALSE;
 }
 
-static void toWalk(Krang* k) { enter(k, KRANG_WALK); k->accX = k->accY = 0; }
+// (25/11) Duracion de cada tramo de la caminata (krang_move_times 0x00E700, dado 0..7) y la fila de krang_move_chances
+// que corresponde al tramo que termina: [caminar, seguir, correr, pose] sobre 16.
+static const u8 kMvTimes[8] = { 24, 32, 40, 48, 56, 64, 96, 128 };
+static const u8 kMvChance[3][4] = { { 5, 11, 0, 0 },     // despues de caminar
+                                    { 6, 4, 6, 0 },      // despues de seguir caminando
+                                    { 8, 0, 3, 5 } };    // despues de correr
+
+static void toWalk(Krang* k) {
+    enter(k, KRANG_WALK);
+    k->accX = k->accY = 0;
+    k->mv = KRANG_MV_WALK;                      // tras un ataque / golpe / pose siempre empieza caminando
+    k->mvT = kMvTimes[random() & 7];
+}
+
+// Fin de un tramo de la caminata: dado de 16 contra la fila del tramo (se recorre k = 3..0 como el arcade).
+static void nextMove(Krang* k) {
+    const u8* row = kMvChance[k->mv];
+    u8 r = (u8)(random() & 15);
+    u8 c = 0;
+    for (s16 i = 3; i >= 0; i--) {
+        if (r < row[i]) { c = (u8)i; break; }
+        r = (u8)(r - row[i]);
+    }
+    if (c == 3) { enter(k, KRANG_TAUNT); return; }    // la pose
+    k->mv  = c;                                       // 0 caminar, 1 seguir, 2 correr
+    k->mvT = kMvTimes[random() & 7];
+}
 
 // Despues de patada / rayo / golpeado: burla si la tortuga quedo en el piso.
 static void afterAction(Krang* k, bool near, bool tgtDown, u8 tauntOdds) {
@@ -717,14 +743,17 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     case KRANG_WALK: {
         setFrame(k, KRANG_ANIM_WALK, (u8)((k->timer / KRANG_WALK_FRAME) % 7));
         faceTarget(k, x, px);
-        s16 sx = kStep(&k->accX, KRANG_WALK_Q);
-        s16 sy = kStep(&k->accY, KRANG_WALK_Q);
+        const u16 wq = (k->mv == KRANG_MV_RUN) ? KRANG_RUN_Q : KRANG_WALK_Q;   // (25/11) corrida
+        s16 sx = kStep(&k->accX, wq);
+        s16 sy = kStep(&k->accY, wq);
+        if (gameOn && k->mvT) k->mvT--;
         if (dX > KRANG_MIN_DIST)       k->xq += sx * 4;
         else if (dX < -KRANG_MIN_DIST) k->xq -= sx * 4;
         k->yq = (s16)(kToward(y, py, sy) * 4);
         if (!gameOn || k->timer < KRANG_WALK_REACT) break;
         if (near) meleeOrLaser(k);
         else if (far && k->armReady) { enter(k, KRANG_ARM); k->armReady = 0; }
+        else if (k->mvT == 0) nextMove(k);       // (25/11) fin del tramo: seguir / correr / pose
         break;
     }
 

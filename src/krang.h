@@ -68,6 +68,15 @@
 
 // Movimiento (Q8: 256 = 1 px por frame)
 #define KRANG_WALK_Q      256     // 1 px/f (25/11: arcade, krang_walk_speeds; antes 213 = 0,83)
+// (25/11) CORRIDA (arcade: krang_charge, krang_charge_speeds = 768 cada 2 cuadros = 1,5 px/f). Sale como en el arcade
+// (krang_pick_move / krang_move_chances 0x00E4FE): la caminata va en TRAMOS de KRANG_MOVE_TIMES cuadros y al terminar cada
+// uno se tira un dado de 16 contra la fila del tramo que acaba de terminar (ver krang.c, kMvChance): despues de
+// caminar sigue caminando; despues de seguir caminando puede correr (6/16); despues de correr puede seguir
+// corriendo (3/16) o hacer la pose (5/16). Un ataque o un golpe reinicia a "caminar".
+#define KRANG_RUN_Q       384     // 1,5 px/f
+#define KRANG_MV_WALK       0     // tramos: caminar / seguir caminando / correr (Krang.mv)
+#define KRANG_MV_ON         1
+#define KRANG_MV_RUN        2
 #define KRANG_WALK_FRAME   12     // ticks por frame de la caminata
 #define KRANG_MIN_DIST     25
 #define KRANG_TURN_DZ      15     // zona muerta para darse vuelta
@@ -172,6 +181,7 @@ typedef struct {
     u8         flash, invuln;
     u8         accX, accY;
     u8         armReady;
+    u8         mv, mvT;      // (25/11) tramo de la caminata (KRANG_MV_*) y cuadros que le quedan
     u8         hitMask;      // jugadores ya alcanzados por la patada
     BossFlash  flashLow;
     s16        arenaL, arenaR, laneT, laneB;
