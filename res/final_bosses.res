@@ -12,7 +12,7 @@
 //   krang_eyebeam   40x32: un tramo del laser de los ojos, diagonal a 45
 //                   grados (2 frames, titila). (13/10, tools/gen_krang_fx.py;
 //                   reemplaza a krang_bolt, el rayo que caia del techo)
-//   krang_zap       32x16: el chispazo contra el piso (2 frames)
+//   krang_zap       40x32: el chispazo contra el piso (3 frames: chispa, circulo chico, circulo grande)
 //   krang_boom      64x64: la explosion de Baxter en la paleta de Krang, solo
 //                   los cuartos de la izquierda (anim 0 arriba, 1 abajo; 8
 //                   frames). (13/10, tools/gen_krang_fx.py)
@@ -28,7 +28,7 @@ SPRITE krang_fist      "sprites/krang_fist_gen.png"       8  3 FAST 0
 SPRITE krang_head      "sprites/krang_head_gen.png"       4  4 FAST 0
 SPRITE krang_eyebeam   "sprites/krang_eyebeam_gen.png"    5  4 FAST 0
 SPRITE krang_boom      "sprites/krang_boom_gen.png"       8  8 FAST 0
-SPRITE krang_zap       "sprites/krang_zap_gen.png"        4  2 FAST 0
+SPRITE krang_zap       "sprites/krang_zap_gen.png"        5  4 FAST 0
 // (18/11) krang_flame 32x32: el fueguito bajo la cabeza que escapa (2 frames,
 //   tools/gen_krang_flame.py a partir de krang_flame_src.png).
 SPRITE krang_flame     "sprites/krang_flame_gen.png"      4  4 FAST 0

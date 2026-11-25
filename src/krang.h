@@ -88,18 +88,25 @@
 #define KRANG_NEAR_DX      57
 #define KRANG_FAR_DX       87
 
-// Patada
-#define KRANG_KICK_T       34
-#define KRANG_KICK_HIT_T   20     // pega desde aca (ultimo frame)
-#define KRANG_KICK_REACH   70
-// (07/11) Pegado al cuerpo la patada no te daba (solo pegaba hacia adelante y
-// con la zona muerta para darse vuelta podia quedar mirando para el otro
-// lado) y decidia atacar solo con +-KRANG_ALIGN_DY de lane, menos que los +-
-// KRANG_HIT_DY desde donde la tortuga le pega: se lo trababa a golpes. Ahora
-// decide atacar con la lane de golpe, al patear se da vuelta hacia la tortuga
-// sin zona muerta y la patada pega tambien a la que esta encima (hasta
-// KRANG_KICK_BACK px detras del centro).
-#define KRANG_KICK_BACK    16
+// Patada (25/11): tiempos y cajas del arcade (anim 4 de krang_animations, 30 ticks):
+// frame 0 hasta t<2, frame 1 hasta t<6, frame 2 desde t>=6. El arcade pega en dos
+// ventanas con cajas distintas (medidas en el ROM, en px delante del centro):
+//   t 2..5   (pierna recogida, pega cerca y un poco detras): [-9, 33]
+//   t 6..13  (pierna extendida): [16, 64]
+// y tolera KRANG_KICK_DY de lane (profundidad del ataque 8 + la de la tortuga 4).
+// Cada tortuga se come como mucho un golpe por patada (hitMask).
+#define KRANG_KICK_T       30
+#define KRANG_KICK_F1_T     2
+#define KRANG_KICK_F2_T     6
+#define KRANG_KICK_W1_END   6     // ventana 1: t 2..5
+#define KRANG_KICK_W2_END  14     // ventana 2: t 6..13
+#define KRANG_KICK_W1_MIN  (-9)
+#define KRANG_KICK_W1_MAX   33
+#define KRANG_KICK_W2_MIN   16
+#define KRANG_KICK_W2_MAX   64
+#define KRANG_KICK_DY       12
+// (07/11) Al patear se da vuelta hacia la tortuga sin zona muerta; la patada pega
+// tambien a la que esta encima (ventana 1 llega 9 px detras del centro).
 #define KRANG_HIT_DY        5
 #define KRANG_KICK_DMG      2
 
@@ -116,6 +123,7 @@
 #define KRANG_BEAM_SEG_W   40
 #define KRANG_BEAM_GROW     2     // ticks entre tramo y tramo (va bajando)
 #define KRANG_BEAM_LIFE    20     // KRANG_LASER_T - KRANG_BOLT_AT
+#define KRANG_BEAM_ZAP_T   26     // el chispazo del piso dura 13 pasos x 2 ticks (arcade), aunque el rayo ya termino
 #define KRANG_BEAM_LAND   120     // donde toca el piso, delante del centro
 #define KRANG_BEAM_HIT_MIN 40     // de aca en adelante el rayo ya esta a la
 #define KRANG_BEAM_HIT_MAX 132    // altura de una tortuga

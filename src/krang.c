@@ -367,14 +367,17 @@ void krangShotsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
     for (u16 i = 0; i < MAX_KRANG_BEAMS; i++) {
         if (!beams[i].active) continue;
         beams[i].t++;
-        if (beams[i].t > KRANG_BEAM_LIFE) { beamHide(i); continue; }
+        // (25/11) El rayo termina a KRANG_BEAM_LIFE pero el chispazo del piso sigue su animacion.
+        u8 zapT0 = KRANG_BEAM_GROW * (KRANG_BEAM_SEGS - 1);
+        if (beams[i].t > zapT0 + KRANG_BEAM_ZAP_T) { beamHide(i); continue; }
+        bool beamOn = (beams[i].t <= KRANG_BEAM_LIFE);
         // Baja tramo a tramo desde los ojos; cuando toca el piso, pega.
         u8 shown = (u8)(1 + beams[i].t / KRANG_BEAM_GROW);
         if (shown > KRANG_BEAM_SEGS) shown = KRANG_BEAM_SEGS;
         bool grounded = beams[i].t >= KRANG_BEAM_GROW * (KRANG_BEAM_SEGS - 1);
         bool blink = (beams[i].t > KRANG_BEAM_LIFE - 6) && (beams[i].t & 1);
         s8 dir = beams[i].dir;
-        if (grounded) {
+        if (grounded && beamOn) {
             // Pega a la tortuga de su lane que este donde el rayo ya bajo a
             // la altura del cuerpo, hasta donde toca el piso.
             for (u8 k = 0; k < nPl; k++) {
@@ -403,13 +406,19 @@ void krangShotsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
             SPR_setPosition(sg, left - camX,
                             beams[i].lane - KRANG_BEAM_TOP + g * KRANG_BEAM_SEG_H - camY);
             SPR_setDepth(sg, (s16)(-(beams[i].lane) - 2));
-            SPR_setVisibility(sg, (g < shown && !blink) ? VISIBLE : HIDDEN);
+            SPR_setVisibility(sg, (beamOn && g < shown && !blink) ? VISIBLE : HIDDEN);
         }
         if (beams[i].zap) {
+            // Secuencia del arcade (krang_laser_animations anim 3), 2 ticks por paso:
+            // chispa, vacio, circulo chico, vacio, chico, vacio, grande, vacio, grande,
+            // vacio, grande, vacio, chico. 0xFF = apagado.
+            static const u8 zapSeq[13] = { 0, 255, 1, 255, 1, 255, 2, 255, 2, 255, 2, 255, 1 };
+            u8 step = grounded ? (u8)((beams[i].t - zapT0) >> 1) : 255;
+            u8 zf = (step < 13) ? zapSeq[step] : 255;
             s16 lx = (s16)(beams[i].x + dir * (KRANG_BEAM_LAND + 3));
-            SPR_setVisibility(beams[i].zap, (grounded && !blink) ? VISIBLE : HIDDEN);
-            SPR_setFrame(beams[i].zap, (beams[i].t >> 2) & 1);
-            SPR_setPosition(beams[i].zap, lx - 16 - camX, beams[i].lane - 12 - camY);
+            SPR_setVisibility(beams[i].zap, (zf != 255) ? VISIBLE : HIDDEN);
+            if (zf != 255) SPR_setFrame(beams[i].zap, zf);
+            SPR_setPosition(beams[i].zap, lx - 20 - camX, beams[i].lane - 24 - camY);
             SPR_setDepth(beams[i].zap, (s16)(-(beams[i].lane) - 3));
         }
     }
@@ -758,17 +767,20 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     }
 
     case KRANG_KICK: {
-        // (07/11) Al empezar se da vuelta hacia la tortuga (sin zona muerta).
         if (k->timer <= 1 && dX != 0) k->dir = (dX > 0) ? 1 : -1;
-        u8 f = (k->timer < 9) ? 0 : ((k->timer < KRANG_KICK_HIT_T) ? 1 : 2);
+        u8 f = (k->timer < KRANG_KICK_F1_T) ? 0 : ((k->timer < KRANG_KICK_F2_T) ? 1 : 2);
         setFrame(k, KRANG_ANIM_KICK, f);
-        if (f == 2) {
+        // (25/11) Dos ventanas de golpe como el arcade (ver krang.h).
+        if (k->timer >= KRANG_KICK_F1_T && k->timer < KRANG_KICK_W2_END) {
+            bool w2 = (k->timer >= KRANG_KICK_W1_END);
+            s16 fmin = w2 ? KRANG_KICK_W2_MIN : KRANG_KICK_W1_MIN;
+            s16 fmax = w2 ? KRANG_KICK_W2_MAX : KRANG_KICK_W1_MAX;
             for (u8 i = 0; i < nPl; i++) {
                 u8 bit = (u8)(1 << i);
                 if ((k->hitMask & bit) || !playerCanBeHit(pls[i])) continue;
                 s16 fwd = (s16)((getPlayerHurtCX(pls[i]) - x) * k->dir);
-                if (fwd < -KRANG_KICK_BACK || fwd > KRANG_KICK_REACH) continue;   // (07/11) tambien encima
-                if (kabs((s16)(getPlayerY(pls[i]) - y)) > KRANG_HIT_DY) continue;
+                if (fwd < fmin || fwd > fmax) continue;
+                if (kabs((s16)(getPlayerY(pls[i]) - y)) > KRANG_KICK_DY) continue;
                 k->hitMask |= bit;
                 XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
                 playerHitBarsKnockdown(pls[i], x, KRANG_KICK_DMG);
