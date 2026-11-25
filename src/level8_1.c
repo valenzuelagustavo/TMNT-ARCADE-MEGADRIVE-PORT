@@ -213,6 +213,8 @@ static void pizzaUpdate8(Player** pls, u8 nPl, s16 camX, s16 camY) {
         if (!pz8Spr) return;
         SPR_setAutoAnimation(pz8Spr, FALSE);
         pz8St = PZ8_WAIT;
+        // (25/11) aparece la caja: "Pizza time!"
+        XGM2_playPCMEx(pizza_time_vo, sizeof(pizza_time_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
     }
     if (pz8St == PZ8_WAIT) {
         for (u8 k = 0; k < nPl; k++) {

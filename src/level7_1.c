@@ -732,9 +732,11 @@ static u8      pz71St[PZ71_N];
 static u16     pz71T[PZ71_N];
 static Sprite* pz71Spr[PZ71_N];
 static bool    pz71On;
+static bool    pz71Voiced;     // (25/11) el "Pizza time!" suena una sola vez (son 2 cajas)
 
 static void pizzaInit71(void) {
     pz71On = FALSE;
+    pz71Voiced = FALSE;
     for (u8 i = 0; i < PZ71_N; i++) { pz71St[i] = PZ_OFF; pz71T[i] = 0; pz71Spr[i] = NULL; }
 }
 
@@ -754,6 +756,10 @@ static void pizzaUpdate71(Player** pls, u8 nPl, s16 camX) {
             if (!pz71Spr[i]) continue;
             SPR_setAutoAnimation(pz71Spr[i], FALSE);
             pz71St[i] = PZ_WAIT;
+            if (!pz71Voiced) {                  // (25/11) aparecen las cajas: "Pizza time!"
+                XGM2_playPCMEx(pizza_time_vo, sizeof(pizza_time_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+                pz71Voiced = TRUE;
+            }
         }
         if (pz71St[i] == PZ_WAIT) {
             for (u8 k = 0; k < nPl; k++) {
