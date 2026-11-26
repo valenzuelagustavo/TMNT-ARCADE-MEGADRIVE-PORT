@@ -7011,3 +7011,7 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - res/audio.res: WAV shell_shock_vo "audio/6650/shell_shock.wav" XGM2 6650 (despues de lost_life_turtles_vo). res/audio.h: extern agregado a mano (build lo regenera).
 - res/player.c, playerEnterKO: si al perder la vida quedan 0 vidas suena shell_shock_vo (CH2, prio 12, igual que el grito comun) EN LUGAR de lost_life_turtles_vo; con vidas restantes todo igual.
 - Solo chequeo de sintaxis (gcc -fsyntax-only de player.c) y rescomp del wav, NO probado en emulador. Mirar: que el "Shell shock!" entre completo (2,1 s) sobre la caida y no lo corte el jingle/musica de game over; si se prefiere que suene recien al quedar tirada (cuando aparece el game over) hay que moverlo a donde se setea p->gameOver.
+
+## 25/11 (83) - Dojo: maximo 4 footsoldiers en pantalla jugando de a 1
+- level_dojo.c: maxAlive1P 5 -> 4 (maxAlive2P ya era 4). El tope lo respetan tanto las oleadas (stage_level) como los soldiers que salen de los huecos y las paradas (dojo_props.c usa stageMaxAlive()), asi que no hace falta tocar nada mas.
+- Solo chequeo de sintaxis (gcc -fsyntax-only), NO probado en emulador.
