@@ -288,5 +288,5 @@ SceneId showKonamiIntro(void) {
     VDP_setPlaneSize(64, 32, TRUE);
     VDP_setScreenWidth320();
     clearScene();
-    return SCENE_SGDK;
+    return SCENE_POWERED;       // (26/11) "POWERED BY: SGDK", luego los creditos de texto
 }

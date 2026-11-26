@@ -13,6 +13,11 @@ SPRITE sega_logo_spr "sprites/logo_sega_14_5.png" 14 5 FAST 4
 // grandes). Lo arma tools/gen_sega_logo_wave.py desde images/title_scene/sega_logo_animated.png
 // (rellena el alto de 49 a 56). Sin animacion automatica: scenes.c elige el cuadro.
 SPRITE sega_logo_wave_spr "sprites/sega_logo_wave_gen.png" 15 7 FAST 0
+
+// (26/11) Logo de SGDK con el resplandor (15 cuadros de 96x32 = 12x4 tiles; los pone
+// a mano showPoweredByIntro, por eso FAST 0). Lo arma tools/gen_sgdk_logo_shine.py desde
+// images/title_scene/sgdk_logo.png; usa la paleta del logo de SEGA.
+SPRITE sgdk_logo_shine_spr "sprites/sgdk_logo_shine_gen.png" 12 4 FAST 0
 SPRITE rocksteady_spr "sprites/rocksteady_sprite.png" 11 11 FAST 10
 
 // --- Intro KONAMI (14/10) ---

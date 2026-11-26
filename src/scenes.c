@@ -3311,6 +3311,77 @@ static bool drawTextTypewriter(const char* text, u16 x, u16 y, u16 delay) {
 #define CREDITS_CHAR_DELAY  2   // Más rápido que el título (hay mucho texto)
 #define SGDK_HOLD_SECS   4   // Segundos con el texto completo en pantalla
 
+// ---------------------------------------------------------------------------
+// 2b. "POWERED BY:" + logo animado de SGDK (26/11)
+// ---------------------------------------------------------------------------
+// Va entre el logo de Konami y los creditos de texto. Fuente arcade del titulo
+// (blanca con sombreado azul): el texto sale letra a letra y, debajo, el logo de
+// SGDK se arma (silueta -> contorno -> relleno) y hace el resplandor de paleta
+// del logo de SEGA (tools/gen_sgdk_logo_shine.py). Cuadro 14 = el logo tal cual.
+// START corta en cualquier momento. Sin musica (el jingle de Konami ya termino).
+#define PB_TEXT_X        14     // "POWERED BY:" = 11 columnas: (40 - 11) / 2
+#define PB_TEXT_Y        11     // fila de tiles (88 px)
+#define PB_LOGO_X        112    // 96 px de logo: (320 - 96) / 2
+#define PB_LOGO_Y        120    // 4 filas de tiles, con aire bajo el texto
+#define PB_CHAR_DELAY    3      // cuadros entre letras
+#define PB_FRAME_TICKS   4      // cuadros de pantalla por cuadro del logo
+#define PB_LAST_FRAME    14
+#define PB_HOLD_SECS     3      // con el logo ya quieto
+
+static bool pbWait(u16 frames) {          // TRUE = START
+    while (frames-- > 0) {
+        if (JOY_readJoypad(JOY_1) & BUTTON_START) return TRUE;
+        SYS_doVBlankProcess();
+    }
+    return FALSE;
+}
+
+SceneId showPoweredByIntro() {
+    clearScene();
+
+    VDP_loadFont(&title_font, DMA);
+    PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
+    VDP_setTextPalette(PAL0);
+    VDP_setBackgroundColor(0);
+    PAL_setPalette(PAL1, sgdk_logo_shine_spr.palette->data, DMA);
+
+    Sprite* logo = SPR_addSprite(&sgdk_logo_shine_spr, PB_LOGO_X, PB_LOGO_Y,
+                                 TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+    if (logo) {
+        SPR_setAutoAnimation(logo, FALSE);
+        SPR_setFrame(logo, 0);                    // silueta negra: invisible sobre el fondo
+        SPR_update();
+    }
+
+    // 1. El texto, letra a letra (START saltea todo)
+    bool skip = drawTextTypewriter("POWERED BY:", PB_TEXT_X, PB_TEXT_Y, PB_CHAR_DELAY);
+    if (skip) VDP_drawText("POWERED BY:", PB_TEXT_X, PB_TEXT_Y);
+
+    // 2. El logo: del cuadro 0 al 14 (se arma y brilla)
+    if (!skip) skip = pbWait(10);
+    for (u16 f = 0; f <= PB_LAST_FRAME && !skip; f++) {
+        if (logo) { SPR_setFrame(logo, (s16)f); SPR_update(); }
+        skip = pbWait(PB_FRAME_TICKS);
+    }
+    if (logo) { SPR_setFrame(logo, PB_LAST_FRAME); SPR_update(); }
+
+    // Si salteo con START, que el mismo press no corte tambien la pausa final
+    while (JOY_readJoypad(JOY_1) & BUTTON_START) SYS_doVBlankProcess();
+
+    // 3. Quieto un rato (START corta) y fundido
+    u16 hold = (IS_PAL_SYSTEM ? 50 : 60) * PB_HOLD_SECS;
+    if (!skip) skip = pbWait(hold);
+    PAL_fadeOutAll(skip ? 10 : 30, FALSE);
+    while (JOY_readJoypad(JOY_1) & BUTTON_START) SYS_doVBlankProcess();
+
+    if (logo) SPR_releaseSprite(logo);
+    SPR_update();
+    SYS_doVBlankProcess();
+    FONT_DEFAULT_LOAD();
+    clearScene();
+    return SCENE_SGDK;
+}
+
 SceneId showSGDKIntro() {
     clearScene();
 

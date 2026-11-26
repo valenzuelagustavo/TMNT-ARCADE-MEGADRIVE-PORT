@@ -52,6 +52,9 @@ int main()
         case SCENE_KONAMI:
             currentScene = showKonamiIntro();
             break;
+        case SCENE_POWERED:
+            currentScene = showPoweredByIntro();
+            break;
         case SCENE_SGDK:
             currentScene = showSGDKIntro();
             break;

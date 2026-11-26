@@ -8,6 +8,7 @@
 typedef enum {
     SCENE_SEGA,
     SCENE_KONAMI,
+    SCENE_POWERED,      // (26/11) "POWERED BY:" + logo animado de SGDK, despues del logo de Konami
     SCENE_SGDK,
     SCENE_CREDITS,      // Creditos: reconocimiento al adaptador musical
     SCENE_INTRO_ARCADE,
@@ -87,6 +88,7 @@ SceneId gameModeSkip(SceneId s);
 // Prototipos de las funciones de cada escena
 SceneId showSegaIntro();
 SceneId showKonamiIntro();
+SceneId showPoweredByIntro();
 SceneId showSGDKIntro();
 SceneId showCredits();
 SceneId showArcadeIntro();
