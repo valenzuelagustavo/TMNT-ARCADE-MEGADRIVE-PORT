@@ -1,3 +1,4 @@
+#include "heap_guard.h"      // (26/11) repara el fin del heap si la pila lo piso
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
@@ -3854,7 +3855,10 @@ SceneId showScene11() {
 
     // Los límites izquierdo/derecho reales se recalculan CADA frame en el
     // paso 3 del bucle (dependen de la cámara); acá solo el arranque.
-    Player p1, p2, p3, p4;
+    // (26/11) STATIC: 4 Player en el stack = 672 B de los 2,5 KB (STACK_SIZE 0xA00) del stack de SGDK. Con eso la pila
+    // se pasaba ~56 B del limite, pisaba el fin del heap (0xFFF5FE) y MEM_pack (SPR_initEx / SPR_releaseSprite de la cutscene
+    // de Shredder) quedaba en bucle infinito. Los inicializa initPlayer justo abajo, como antes.
+    static Player p1, p2, p3, p4;
     Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
     initPlayer(&p1, playerChar(0), JOY_1, PAL1, 40, 182);   // 5 tiles desde el borde izq
     setPlayerRightBound(&p1, SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
@@ -4109,6 +4113,7 @@ SceneId showScene11() {
         // 0. Pausa (START del control 1). Va ANTES de los continues: el START
         //    que revive al jugador 1 no tiene que abrir la pausa.
         jump = pausePoll(pls, nPl);
+        heapGuardFix();   // (26/11) cada cuadro: si la pila piso el fin del heap, MEM_pack/SPR_release no se cuelgan (heap_guard.h)
         if (jump != PAUSE_NO_JUMP) break;
 
         // 1. Input y física de cada jugador
@@ -5299,7 +5304,10 @@ SceneId showScene12() {
     u8   nPl = numJugadores();
     bool dosJugadores = (nPl >= 2);
 
-    Player p1, p2, p3, p4;
+    // (26/11) STATIC: 4 Player en el stack = 672 B de los 2,5 KB (STACK_SIZE 0xA00) del stack de SGDK. Con eso la pila
+    // se pasaba ~56 B del limite, pisaba el fin del heap (0xFFF5FE) y MEM_pack (SPR_initEx / SPR_releaseSprite de la cutscene
+    // de Shredder) quedaba en bucle infinito. Los inicializa initPlayer justo abajo, como antes.
+    static Player p1, p2, p3, p4;
     Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
     initPlayer(&p1, playerChar(0), JOY_1, PAL1, 40, 182);
     setPlayerRightBound(&p1, SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
@@ -5473,6 +5481,7 @@ SceneId showScene12() {
     while (1) {
         // 0. Pausa (START del control 1), antes de los continues.
         jump = pausePoll(pls, nPl);
+        heapGuardFix();   // (26/11) cada cuadro: si la pila piso el fin del heap, MEM_pack/SPR_release no se cuelgan (heap_guard.h)
         if (jump != PAUSE_NO_JUMP) break;
         bossVoUpdate();   // (01/10) el tema del jefe entra cuando termina su voz
 

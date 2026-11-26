@@ -4510,7 +4510,7 @@ static bool enemyIsSeparable(const Enemy* e) {
 void separateEnemies(Enemy* list, u16 count) {
     // (26/11) Se arma una vez la lista de los que se pueden separar (antes enemyIsSeparable se llamaba
     // por cada par: 8 + 28 llamadas por cuadro aunque no hubiera nadie caminando).
-    u16 idx[16];
+    static u8 idx[16];   // (26/11) static: es stack que se suma al del nivel (pila de 2,5 KB al limite)
     u16 n = 0;
     if (count > 16) count = 16;
     for (u16 i = 0; i < count; i++)
