@@ -1090,18 +1090,24 @@ static void lvlSnowUpdate(Player** pls, u8 nPl, s16 camX) {
     s16 dcam = (s16)(camX - snowCamX);       // la camara avanza: los copos quedan atras
     snowCamX = camX;
     snowT++;
-    for (u16 i = 0; i < snowN; i++) {
-        Flake* f = &flakes[i];
+    // (26/11) Los 28 copos cuestan ~0,8 puntos del medidor cada uno (22 de los ~71 de la nieve sin enemigos, con el SPR_update). Lo que no
+    // cambia de un copo a otro se saca del bucle (corrimientos de la camara, base del vaiven) y se recorre
+    // con un puntero; mismas cuentas y mismo resultado que antes, copo por copo.
+    const s16 dNear = (s16)(dcam << 4), dFar = (s16)(dcam << 3);
+    const u16 swayT = (u16)(snowT >> SNOW_SWAY_SHIFT);
+    Flake* f = flakes;
+    for (u16 i = snowN; i; i--, f++) {
         if (!f->spr) continue;
-        f->yq = (s16)(f->yq + f->vy);
+        s16 yq = (s16)(f->yq + f->vy);
         // cerca se corre con la camara entera; lejos, a la mitad
-        f->xq = (s16)(f->xq + SNOW_WIND_Q4 - (f->near ? (dcam << 4) : (dcam << 3)));
-        if ((f->yq >> 4) >= 224) flakeRespawn(f, FALSE);
-        s16 x = (s16)(f->xq >> 4);
-        if (x < -8)        f->xq = (s16)(f->xq + (SNOW_WRAP_W << 4));
-        else if (x >= 328) f->xq = (s16)(f->xq - (SNOW_WRAP_W << 4));
-        s16 y  = (s16)(f->yq >> 4);
-        s16 sx = (s16)((f->xq >> 4) + swayTbl[((snowT >> SNOW_SWAY_SHIFT) + f->ph) & 31]);
+        s16 xq = (s16)(f->xq + SNOW_WIND_Q4 - (f->near ? dNear : dFar));
+        f->xq = xq; f->yq = yq;
+        if ((yq >> 4) >= 224) { flakeRespawn(f, FALSE); xq = f->xq; yq = f->yq; }
+        s16 x = (s16)(xq >> 4);
+        if (x < -8)        { xq = (s16)(xq + (SNOW_WRAP_W << 4)); f->xq = xq; }
+        else if (x >= 328) { xq = (s16)(xq - (SNOW_WRAP_W << 4)); f->xq = xq; }
+        s16 y  = (s16)(yq >> 4);
+        s16 sx = (s16)((xq >> 4) + swayTbl[(swayT + f->ph) & 31]);
         bool v = (y >= SNOW_TOP);
         if (v != f->vis) {
             f->vis = v;

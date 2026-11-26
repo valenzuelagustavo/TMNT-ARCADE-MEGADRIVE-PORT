@@ -2041,14 +2041,15 @@ bool playerAttackHitsBand(const Player* p, s16 targetCX, s16 targetFeetY,
     if (!isPlayerAttackActive(p))
         return FALSE;
 
-    // Alcance de ESTE frame a la ALTURA de ESTE objetivo. PHB_NONE = el arte
-    // del jugador no tiene un solo pixel en la franja del cuerpo del enemigo
-    // (patada en salto por encima de la cabeza, por ejemplo). (02/10) La
-    // franja va de pies+yTop a pies+yBot (antes siempre terminaba en los pies).
-    s16 reach = attackReachNow(p, (s16)(targetFeetY + yBot), (s16)(yBot - yTop));
-    if (reach == PHB_NONE)
+    // (26/11) Primero los rechazos que NO dependen del alcance del frame (profundidad y "atras de la
+    // tortuga"): attackReachNow recorre las franjas del arte y era lo mas caro de cada par golpe/objetivo,
+    // y con varios soldados o props en pantalla casi todos quedan fuera de la lane. Mismo resultado: antes
+    // todo esto devolvia FALSE igual, y no hay efectos hasta playerAttackLanded.
+    // Profundidad: tolerancia SIMÉTRICA alrededor del lane del jugador.
+    // 'y' es siempre la lane real (también en el aire: jumpZ es un offset
+    // solo visual y no la toca), así que no hace falta ningún caso especial.
+    if (absPS16(targetFeetY - p->y) > PLAYER_ATK_TOL_Y)
         return FALSE;
-    reach += PLAYER_ATK_SLACK;
 
     // Alcance horizontal medido desde el CENTRO del frame, hacia adelante.
     // (El código anterior medía desde el borde izquierdo: pegando a la
@@ -2060,15 +2061,18 @@ bool playerAttackHitsBand(const Player* p, s16 targetCX, s16 targetFeetY,
     // hurtbox del objetivo [dx-halfW, dx+halfW]: el golpe conecta si toca el
     // CUERPO, no sólo si el centro entra en alcance (objetivo puntual con
     // halfW = 0: shurikens, balas del jefe).
-    if (dx - targetHalfW > reach)
-        return FALSE;
     if (dx + targetHalfW < -PLAYER_ATK_BACK)
         return FALSE;
 
-    // Profundidad: tolerancia SIMÉTRICA alrededor del lane del jugador.
-    // 'y' es siempre la lane real (también en el aire: jumpZ es un offset
-    // solo visual y no la toca), así que no hace falta ningún caso especial.
-    if (absPS16(targetFeetY - p->y) > PLAYER_ATK_TOL_Y)
+    // Alcance de ESTE frame a la ALTURA de ESTE objetivo. PHB_NONE = el arte
+    // del jugador no tiene un solo pixel en la franja del cuerpo del enemigo
+    // (patada en salto por encima de la cabeza, por ejemplo). (02/10) La
+    // franja va de pies+yTop a pies+yBot (antes siempre terminaba en los pies).
+    s16 reach = attackReachNow(p, (s16)(targetFeetY + yBot), (s16)(yBot - yTop));
+    if (reach == PHB_NONE)
+        return FALSE;
+    reach += PLAYER_ATK_SLACK;
+    if (dx - targetHalfW > reach)
         return FALSE;
 
     playerAttackLanded((Player*)p, NULL);   // combo arcade: habilita el siguiente

@@ -86,7 +86,10 @@ static u16 cellEntry(u16 col, u16 row) {
 static void tileCpu(u16 tile, u16 slot) {
     // (18/11) los tiles de algunos fondos viven en la zona FAR (pasado 0x300000): FAR_SAFE mapea el
     // banco (no-op si el dato esta en NEAR o sin mapper) y la copia sigue enseguida, sin otro FAR en el medio.
-    const u32* src = (const u32*) FAR_SAFE(sbgTiles + ((u32)tile << 3), 32);
+    // (26/11) En NEAR (< 0x300000) FAR_SAFE no hace nada pero costaba una llamada (SYS_getFarDataSafe) por
+    // tile. Solo se llama si el dato esta mas arriba.
+    const u32* src = sbgTiles + ((u32)tile << 3);
+    if ((u32)src + 32 > 0x300000UL) src = (const u32*) FAR_SAFE(src, 32);
     vu32* const dp = (vu32*)VDP_DATA_PORT;
     VDP_setAutoInc(2);                  // la cola puede haberlo dejado en 128
     *(vu32*)VDP_CTRL_PORT = VDP_WRITE_VRAM_ADDR((u32)(sbgVram + slot) << 5);

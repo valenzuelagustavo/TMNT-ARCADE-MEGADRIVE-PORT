@@ -572,19 +572,39 @@ static void fgDrawCol(s16 col) {
     const u16 r0 = camYOn() ? 0 : STAGE_HUD_ROWS;
     const u16 r1 = camYOn() ? 32 : STAGE_ROWS;
     const bool ov = cur->ovW && col >= cur->ovCol && col < (s16)(cur->ovCol + cur->ovW);
+    // (26/11) Sin multiplicaciones de 32 bits por fila (en el 68000 cada (u32)r * w era una llamada a
+    // __mulsi3, ~28 por columna nueva): un puntero que baja de a una fila del mapa (paso en bytes) y el
+    // indice del overlay que suma ovW. Mismo resultado que antes, celda por celda.
+    const u16* pp = NULL;                    // celda (col, r) del primer plano; solo si hay datos en esa columna
+    s16 stepB = 0;
+    u16 rEnd = r0;                           // las filas r0 <= r < rEnd tienen primer plano
+    if (tm && col >= 0 && col < (s16)tm->w && r0 < tm->h) {
+        stepB = (s16)(tm->w << 1);
+        pp    = tm->tilemap + (u32)r0 * tm->w + (u16)col;
+        rEnd  = (tm->h < r1) ? tm->h : r1;
+    }
+    const u16 fgAttr = (u16)(TILE_ATTR(PAL0, TRUE, FALSE, FALSE) + fgVram);
+    const u16 ovAttr = (u16)TILE_ATTR(ovPalNow, FALSE, FALSE, FALSE);
+    const u16 ovR0 = cur->ovRow, ovR1 = (u16)(cur->ovRow + cur->ovH);
+    u16 ovIdx = 0;
+    if (ov) {
+        ovIdx = (u16)(ovVram + (u16)(col - cur->ovCol));
+        if (r0 > ovR0) ovIdx = (u16)(ovIdx + (u16)((r0 - ovR0) * cur->ovW));   // el overlay empieza arriba del HUD
+    }
+    u16* d = fgBuf;
     for (u16 r = r0; r < r1; r++) {
         u16 v = 0;
-        if (ov && r >= cur->ovRow && r < (u16)(cur->ovRow + cur->ovH)) {
-            v = (u16)(TILE_ATTR(ovPalNow, FALSE, FALSE, FALSE)   // (23/11) ovPal
-                      | (ovVram + (r - cur->ovRow) * cur->ovW + (u16)(col - cur->ovCol)));
-        } else if (tm && col >= 0 && col < (s16)tm->w && r < tm->h) {
-            u16 e   = tm->tilemap[(u32)r * tm->w + (u16)col];
+        if (ov && r >= ovR0 && r < ovR1) {
+            v = (u16)(ovAttr | ovIdx);       // (23/11) ovPal
+            ovIdx = (u16)(ovIdx + cur->ovW);
+        } else if (r < rEnd) {
+            u16 e   = *pp;
             u16 idx = e & TILE_INDEX_MASK;
             if (idx)   // tile 0 = vacio (rescomp lo deja primero)
-                v = (u16)((e & (TILE_ATTR_VFLIP_MASK | TILE_ATTR_HFLIP_MASK))
-                          | TILE_ATTR(PAL0, TRUE, FALSE, FALSE) | (fgVram + idx));
+                v = (u16)((e & (TILE_ATTR_VFLIP_MASK | TILE_ATTR_HFLIP_MASK)) | (u16)(fgAttr + idx));
         }
-        fgBuf[r - r0] = v;
+        if (pp) pp = (const u16*)((const u8*)pp + stepB);
+        *d++ = v;
     }
     VDP_setTileMapDataRect(BG_A, fgBuf, (u16)(col & 63), r0, 1, (u16)(r1 - r0), 1, CPU);
 }
