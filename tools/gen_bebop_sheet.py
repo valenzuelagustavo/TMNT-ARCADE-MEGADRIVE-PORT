@@ -188,6 +188,31 @@ def save(arr, path, src_im):
     print("%s  %dx%d" % (os.path.basename(path), arr.shape[1], arr.shape[0]))
 
 
+# (26/11) Cuadro TIRADO (fila de golpes, frame 2: es el de la muerte). La
+# sombra de pie va en la linea de los pies (borde de abajo de la celda), pero
+# acostado el cuerpo ocupa ~40 px de alto y solo la mano y la bota llegan a
+# esa linea: el torso queda unos 8-10 px mas arriba y se lo veia "flotando"
+# sobre su sombra. Aca la sombra se rehace centrada bajo el cuerpo acostado
+# (ancho de todo el cuerpo, un poco mas alta que la de pie).
+HURT_ROW = 6
+LYING_FRAME = 2
+LYING_FLOOR_BACK = 7    # filas por encima del borde de abajo donde va el centro
+
+
+def lying_shadow(grid, raw, cw, ch):
+    """grid ya trae la sombra de pie en el cuadro tirado: se lo rearma desde el
+    dibujo SIN sombra (raw) y se le pone la sombra centrada bajo el cuerpo."""
+    y0, x0 = HURT_ROW * ch, LYING_FRAME * cw
+    art = raw[y0:y0 + ch, x0:x0 + cw]
+    one = boss_shadow.add(art, cw, ch, idx=1, dither=True,
+                          floor=ch - LYING_FLOOR_BACK,
+                          w_min=64, w_max=88, h=9)
+    out = grid.copy()
+    out[y0:y0 + ch, x0:x0 + cw] = one
+    return out
+
+
+
 def main():
     im = Image.open(SRC)
     if im.mode != "P":
@@ -195,7 +220,9 @@ def main():
     a = np.asarray(im).astype(np.uint8)
     body, rings = split_rings(a)
     grid, cw, ch = build_grid(cut_frames(body))
+    raw = grid
     grid = boss_shadow.add(grid, cw, ch, idx=1, dither=True)     # (22/10) sombra a los pies; (23/11) negra con dithering (el 1 = el negro de los contornos)
+    grid = lying_shadow(grid, raw, cw, ch)
     save(grid, DST, im)
     # Los aros ya vienen con la paleta del jefe (mismo PNG): no hay remapeo.
     save(build_shot(rings), DST_SHOT, im)
