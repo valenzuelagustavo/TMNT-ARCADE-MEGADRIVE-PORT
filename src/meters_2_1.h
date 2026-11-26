@@ -61,6 +61,7 @@ bool metersPlayerHits(Player** pls, u8 nPl);
 // TRUE si un parquimetro VOLANDO alcanza a este enemigo. Cada parquimetro
 // golpea a cada enemigo una sola vez. En owner sale el jugador que lo golpeo y en
 // dir (+1/-1) el sentido en que vuela (para lanzar al soldier muerto).
+bool metersAnyFlying(void);   // (26/11)
 bool metersHitEnemy(u16 enemyIdx, s16 ex, s16 ey, s16 halfW, s8* owner, s8* dir);
 void metersReleaseAll(void);
 

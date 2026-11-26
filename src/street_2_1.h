@@ -54,6 +54,7 @@ bool streetPlayerHits(Player** pls, u8 nPl);
 
 // TRUE si la tapa con el chorro de un hidrante alcanza a este enemigo (lo
 // mata: *kill = TRUE). El rocio que queda despues es solo estetico.
+bool streetAnySpray(void);   // (26/11)
 bool streetHitEnemy(u16 enemyIdx, s16 ex, s16 ey, s16 halfW, s8* owner, bool* kill);
 
 // --- Ventanas ---------------------------------------------------------------

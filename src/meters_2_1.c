@@ -12,7 +12,8 @@
 // pixeles del parquimetro pegado en la captura). La vereda ahi va de y=160 a
 // 250, asi que 223 queda adentro y se lo puede rodear por los dos lados.
 static const s16 meterX[METERS_COUNT] = {  145,  396,  654,  910, 1166 };
-static const s16 meterY[METERS_COUNT] = {  223,  223,  223,  223,  223 };
+#define METER_Y_ALL  223   // (26/11) los 5 comparten la fila de pies (ver metersBlock)
+static const s16 meterY[METERS_COUNT] = { METER_Y_ALL, METER_Y_ALL, METER_Y_ALL, METER_Y_ALL, METER_Y_ALL };
 
 typedef enum {
     METER_STANDING = 0,
@@ -53,6 +54,9 @@ void metersReleaseAll(void) {
 }
 
 bool metersBlock(s16 fx, s16 fy) {
+    // (26/11) Los 5 parquimetros estan en la MISMA fila (METER_Y_ALL): fuera de su franja de profundidad
+    // no hay nada que probar (la mayoria de las llamadas, ~6 por soldier y por cuadro).
+    if (abs(fy - METER_Y_ALL) > METER_BLOCK_HALF_D) return FALSE;
     for (u16 i = 0; i < METERS_COUNT; i++) {
         if (meters[i].state != METER_STANDING) continue;
         if (abs(fx - meters[i].x) > METER_BLOCK_HALF_W) continue;
@@ -66,11 +70,24 @@ bool metersBlock(s16 fx, s16 fy) {
 // espeja cuando sale volando a la derecha (dir > 0).
 #define METER_FLIPPED(dir)  ((bool)((dir) > 0))
 
+// (26/11) Hay algun parquimetro volando? (para saltear el barrido de soldiers de cada cuadro)
+bool metersAnyFlying(void) {
+    for (u16 i = 0; i < METERS_COUNT; i++)
+        if (meters[i].state == METER_FLYING) return TRUE;
+    return FALSE;
+}
+
 bool metersPlayerHits(Player** pls, u8 nPl) {
     bool any = FALSE;
+    // (26/11) Sin un golpe en curso no hay nada que probar (playerAttackHitsBox devolvia FALSE por cada par
+    // parquimetro x jugador, cada cuadro).
+    u8 atk = 0;
+    for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) atk |= (u8)(1 << k);
+    if (!atk) return FALSE;
     for (u16 i = 0; i < METERS_COUNT; i++) {
         if (meters[i].state != METER_STANDING) continue;
         for (u8 k = 0; k < nPl; k++) {
+            if (!(atk & (1 << k))) continue;
             if (!playerAttackHitsBox(pls[k], meters[i].x, meterY[i],
                                      METER_HIT_HALF_W, METER_BODY_H))
                 continue;

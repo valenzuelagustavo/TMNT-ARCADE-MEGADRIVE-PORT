@@ -714,8 +714,15 @@ static bool canStep(s16 fx, s16 fy, bool air, bool ignoreMeters) {
 
 static void clampToWalk(s16* px, s16* py, s16 prevX, s16 prevY,
                         s16 footDx, bool air) {
+    // (26/11) Sin movimiento no hay nada que recortar (el soldier parado / atacando): el resultado seria
+    // la misma posicion en todos los casos.
+    if (*px == prevX && *py == prevY) return;
+    // (26/11) Camino rapido: el paso completo vale sin mirar de donde venia (si el paso es valido con los
+    // parquimetros/hidrantes en cuenta, tambien lo es ignorandolos). Antes se hacian SIEMPRE dos barridos
+    // de metersBlock/streetBlock por soldier y por cuadro solo para calcular 'free'.
+    if (canStep(*px + footDx, *py, air, FALSE)) return;
     bool free = air || metersBlock(prevX + footDx, prevY) || streetBlock(prevX + footDx, prevY);
-    if (canStep(*px + footDx, *py, air, free)) return;
+    if (free && canStep(*px + footDx, *py, air, TRUE)) return;
     if (canStep(*px + footDx, prevY, air, free)) { *py = prevY; return; }
     if (canStep(prevX + footDx, *py, air, free)) { *px = prevX; return; }
     *px = prevX;
@@ -1139,32 +1146,47 @@ static const u32 l21EvHold = ~(EVB(1) | EVB(5) | EVB(7));
 // columna, rotando entre pedidos para que no entren en fila.
 static const u8 l21LanePct[5] = { 50, 20, 80, 35, 65 };
 
-#define L21Q_SIZE 24
+// (26/11) 24 -> 32: potencia de 2 para indexar con "&" (el "%" 24 era una division larga por cada acceso).
+#define L21Q_SIZE 32
 static L21Req l21q[L21Q_SIZE];
 static u8  l21qHead, l21qN;
 static u32 l21Fired;                    // bit por evento disparado
 static u8  l21LaneRot;
+static u8  l21RetryCd;                  // (26/11) cuadros hasta reintentar la cola tras un fallo
+#define L21_RETRY  5
 static u8  l21SideGap[2];               // [0] izquierda, [1] derecha
 static s16 l21HoldX;                    // (03/10) tope de la camara (-1 = libre)
 static u16 l21HoldT;
 static s16 l21CamNow;                   // camara al disparar (para el freno)
 
+// (26/11) Menor X de camara entre los eventos por camara que faltan disparar: el barrido de eventos de cada
+// cuadro (21 consultas de 32 bits con desplazamiento variable) solo corre cuando la camara ya lo alcanzo.
+static s16 l21NextCamX;
+static void l21NextCamCalc(void) {
+    s16 m = 0x7FFF;
+    for (u8 ev = 0; ev < L21E_COUNT; ev++)
+        if (l21EvCamX[ev] && !(l21Fired & (1UL << ev)) && l21EvCamX[ev] < m) m = l21EvCamX[ev];
+    l21NextCamX = m;
+}
+
 static void l21ScriptReset(void) {
     l21qHead = 0; l21qN = 0; l21Fired = 0; l21LaneRot = 0;
-    l21SideGap[0] = l21SideGap[1] = 0;
+    l21SideGap[0] = l21SideGap[1] = 0; l21RetryCd = 0;
     l21HoldX = -1; l21HoldT = 0; l21CamNow = 0;
+    l21NextCamCalc();
 }
 
 static bool l21Fire(u8 ev) {
     if (l21Fired & (1UL << ev)) return FALSE;
     l21Fired |= (1UL << ev);
+    l21NextCamCalc();
     if (l21EvHold & (1UL << ev)) {          // la camara se frena aca
         l21HoldX = l21CamNow;
         l21HoldT = 0;
     }
     const L21Event* E = &l21Ev[ev];
     for (u8 k = 0; k < E->n && l21qN < L21Q_SIZE; k++) {
-        l21q[(l21qHead + l21qN) % L21Q_SIZE] = E->r[k];
+        l21q[(l21qHead + l21qN) & (L21Q_SIZE - 1)] = E->r[k];
         l21qN++;
     }
     // (20/10) Dificultad (difficulty.h): foot soldiers EXTRA, copias de los
@@ -1177,7 +1199,7 @@ static bool l21Fire(u8 ev) {
     for (u8 k = 0; extra > 0 && l21qN < L21Q_SIZE; k++) {
         const L21Req* r = &E->r[k % E->n];
         if (r->kind != L21K_WALK && r->kind != L21K_SOMERSAULT) continue;
-        l21q[(l21qHead + l21qN) % L21Q_SIZE] = *r;
+        l21q[(l21qHead + l21qN) & (L21Q_SIZE - 1)] = *r;
         l21qN++;
         extra--;
     }
@@ -2082,11 +2104,13 @@ SceneId showScene21() {
             // (03/10) Los demas: por la X de la camara (donde se frenaba la
             // del arcade). Los de las ventanas, ademas, con la camara ya
             // bajando por la esquina.
-            for (u8 ev = 0; ev < L21E_COUNT; ev++) {
-                if (!l21EvCamX[ev] || l21Done(ev)) continue;
-                if (cameraX < l21EvCamX[ev]) continue;
-                if (ev >= L21E15 && ev <= L21E18 && cameraY <= LVL21_CAM_Y_MIN) continue;
-                l21Fire(ev);
+            if (cameraX >= l21NextCamX) {
+                for (u8 ev = 0; ev < L21E_COUNT; ev++) {
+                    if (!l21EvCamX[ev] || l21Done(ev)) continue;
+                    if (cameraX < l21EvCamX[ev]) continue;
+                    if (ev >= L21E15 && ev <= L21E18 && cameraY <= LVL21_CAM_Y_MIN) continue;
+                    l21Fire(ev);
+                }
             }
 
             // Cola: se miran los primeros pedidos (no solo el primero: si el
@@ -2095,16 +2119,21 @@ SceneId showScene21() {
             if (l21SideGap[0]) l21SideGap[0]--;
             if (l21SideGap[1]) l21SideGap[1]--;
             u8 scan = 0;
+            // (26/11) Un pedido que no se pudo ubicar (VRAM, ventana todavia fuera de pantalla, columna sin
+            // calle) se reintentaba CADA cuadro: hasta 16 pasadas de l21LaneAt (con su division) por pedido, y
+            // la consulta de VRAM libre con las interrupciones apagadas. Ahora tras un fallo la cola espera
+            // L21_RETRY cuadros (una entrada que se demora 5 cuadros no se nota).
+            if (l21RetryCd) l21RetryCd--;
             // (30/09) Con la tele prendida no entra nadie (ver tvHoldsSpawns).
-            while (!tvHoldsSpawns() && scan < l21qN && scan < 4 && alive < maxAlive && spawnGate()) {
-                L21Req* r = &l21q[(l21qHead + scan) % L21Q_SIZE];
+            while (!l21RetryCd && !tvHoldsSpawns() && scan < l21qN && scan < 4 && alive < maxAlive && spawnGate()) {
+                L21Req* r = &l21q[(l21qHead + scan) & (L21Q_SIZE - 1)];
                 u8   sideIx   = (r->side > 0) ? 1 : 0;
                 bool usesSide = (r->kind == L21K_WALK || r->kind == L21K_SOMERSAULT ||
                                  r->kind == L21K_BALCONY);
                 if (usesSide && l21SideGap[sideIx]) { scan++; continue; }
                 const SpriteDefinition* def = (r->type == L21_Y) ? &foot_soldier_yellow
                                                                  : &foot_soldier;
-                if (!sprVramFits(def->maxNumTile)) break;
+                if (!sprVramFits(def->maxNumTile)) { l21RetryCd = L21_RETRY; break; }
                 u16 i;
                 for (i = 0; i < MAX_ENEMIES; i++)
                     if (enemies[i].state == ENEMY_STATE_INACTIVE) break;
@@ -2112,6 +2141,7 @@ SceneId showScene21() {
                 bool onPlat = FALSE;
                 if (!l21SpawnReq(&enemies[i], r, cameraX, cameraY, &onPlat)) {
                     scan++;                               // todavia no se puede ubicar
+                    if (scan >= l21qN || scan >= 4) l21RetryCd = L21_RETRY;
                     continue;
                 }
                 l21LaneRot++;
@@ -2125,7 +2155,7 @@ SceneId showScene21() {
                 spawnDone();                              // (11/11)
                 // Sacarlo de la cola (corriendo los que estaban detras).
                 for (u8 j = scan; j + 1 < l21qN; j++)
-                    l21q[(l21qHead + j) % L21Q_SIZE] = l21q[(l21qHead + j + 1) % L21Q_SIZE];
+                    l21q[(l21qHead + j) & (L21Q_SIZE - 1)] = l21q[(l21qHead + j + 1) & (L21Q_SIZE - 1)];
                 l21qN--;
             }
         }
@@ -2244,7 +2274,11 @@ SceneId showScene21() {
         }
 
         // Golpe del jugador al soldier.
-        for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        // (26/11) Solo si alguna tortuga esta golpeando (si no, playerAttackHitsEnemy da FALSE por soldier y
+        // por jugador, cada cuadro).
+        bool anyAtk = FALSE;
+        for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) { anyAtk = TRUE; break; }
+        for (u16 i = 0; anyAtk && i < MAX_ENEMIES; i++) {
             if (!enemyCanBeHit(&enemies[i])) continue;
             Player* att = NULL;
             bool    knock = FALSE;   // (13/11) patada voladora: derriba
@@ -2332,7 +2366,8 @@ SceneId showScene21() {
         // Tapa devuelta contra los soldiers: LID_ENEMY_DMG de vida por soldier,
         // una vez por tapa. La tapa NO se consume: sigue de largo y puede
         // barrer a mas de uno, igual que cuando venia de frente.
-        for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        const bool lidSweep = lidAnyFriendly();      // (26/11) sin tapa devuelta en vuelo no hay nada que barrer
+        for (u16 i = 0; lidSweep && i < MAX_ENEMIES; i++) {
             if (!enemyCanBeHit(&enemies[i])) continue;
             s8 owner = -1;
             if (!lidHitsEnemy(i, getEnemyCenterX(&enemies[i]),
@@ -2376,7 +2411,8 @@ SceneId showScene21() {
             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
                            SOUND_PCM_CH3, 15, TRUE, FALSE);
         streetUpdate(pls, nPl, cameraX, cameraY);
-        for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        const bool spraySweep = streetAnySpray();    // (26/11) idem: solo con un chorro de hidrante activo
+        for (u16 i = 0; spraySweep && i < MAX_ENEMIES; i++) {
             if (!enemyCanBeHit(&enemies[i])) continue;
             s8 owner = -1;
             bool kill = FALSE;
@@ -2389,7 +2425,8 @@ SceneId showScene21() {
                 if (owner >= 0 && owner < (s8)nPl) addPlayerScore(pls[owner], 1);
             }
         }
-        for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        const bool meterSweep = metersAnyFlying();   // (26/11) idem: solo con un parquimetro en vuelo
+        for (u16 i = 0; meterSweep && i < MAX_ENEMIES; i++) {
             // (18/11) El parquimetro lanzado mata de un golpe a todo soldier que toca, tambien si
             // esta en HURT / invencible (antes enemyCanBeHit lo dejaba pasar de largo).
             if (!enemyCanBeKilledByProp(&enemies[i])) continue;

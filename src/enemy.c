@@ -1649,6 +1649,13 @@ bool lidHitsEnemy(u16 enemyIdx, s16 ex, s16 ey, s16 halfW, s8* owner) {
     return FALSE;
 }
 
+// (26/11) Hay alguna tapa devuelta en vuelo? Para no recorrer los soldiers en cada cuadro por nada.
+bool lidAnyFriendly(void) {
+    for (u16 i = 0; i < LID_MAX; i++)
+        if (lids[i].active && lids[i].friendly) return TRUE;
+    return FALSE;
+}
+
 void lidReleaseAll(void) {
     for (u16 i = 0; i < LID_MAX; i++) lidRelease(i);
 }
@@ -4501,10 +4508,18 @@ static bool enemyIsSeparable(const Enemy* e) {
 }
 
 void separateEnemies(Enemy* list, u16 count) {
-    for (u16 i = 0; i < count; i++) {
-        if (!enemyIsSeparable(&list[i])) continue;
-        for (u16 j = i + 1; j < count; j++) {
-            if (!enemyIsSeparable(&list[j])) continue;
+    // (26/11) Se arma una vez la lista de los que se pueden separar (antes enemyIsSeparable se llamaba
+    // por cada par: 8 + 28 llamadas por cuadro aunque no hubiera nadie caminando).
+    u16 idx[16];
+    u16 n = 0;
+    if (count > 16) count = 16;
+    for (u16 i = 0; i < count; i++)
+        if (enemyIsSeparable(&list[i])) idx[n++] = i;
+    if (n < 2) return;
+    for (u16 a = 0; a < n; a++) {
+        const u16 i = idx[a];
+        for (u16 b = a + 1; b < n; b++) {
+            const u16 j = idx[b];
 
             s16 dx = list[j].x - list[i].x;
             s16 dy = list[j].y - list[i].y;

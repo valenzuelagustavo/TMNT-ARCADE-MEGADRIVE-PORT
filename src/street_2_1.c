@@ -570,9 +570,22 @@ void streetUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
     pizzaUpdate(pls, nPl, camX, camY);
 }
 
+// (26/11) Algun hidrante echando el chorro? (para saltear el barrido de soldiers de cada cuadro)
+bool streetAnySpray(void) {
+    for (u8 i = 0; i < HYD_COUNT; i++)
+        if (hyd[i].state == HYD_SPRAY) return TRUE;
+    return FALSE;
+}
+
 bool streetPlayerHits(Player** pls, u8 nPl) {
     bool opened = FALSE;
     for (u8 k = 0; k < nPl; k++) {
+        // (26/11) Sin un golpe en curso solo hace falta soltar el "mismo golpe" de cada hidrante.
+        if (!isPlayerAttackActive(pls[k])) {
+            const u8 nbit = (u8)~(1 << k);
+            for (u8 i = 0; i < HYD_COUNT; i++) hyd[i].latch &= nbit;
+            continue;
+        }
         // Hidrantes: HYD_HITS_TO_OPEN golpes lo abren. El agua sale
         // ALEJANDOSE de la tortuga del ultimo golpe (mismo criterio que los
         // parquimetros: el lado en que esta, no hacia donde mira).

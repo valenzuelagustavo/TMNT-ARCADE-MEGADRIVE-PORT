@@ -360,7 +360,27 @@ u8 personaje4Seleccionado = 3;  // P4: Raph (fijo, solo se usa en modo 4P)
 //
 // Vale igual para el Sega Tap / TeamPlayer (PORT_TYPE_TEAMPLAYER) y para el EA
 // 4-Way Play (PORT_TYPE_EA4WAYPLAY): los dos usan la misma tabla.
+static u16 playerJoyCompute(u8 k);
+
+// (26/11) CACHE POR CUADRO. playerJoy se llama varias veces por cuadro (continuacion, pausa, entrada del P2,
+// ...) y cada llamada arma las listas de mandos y consulta el tipo de puerto/mando (JOY_getPortType x2 +
+// JOY_getJoypadType por candidato): ~3% del CPU en el 2-1. Lo detectado solo cambia en JOY_update (una vez por
+// cuadro), asi que el resultado vale para todo el cuadro. Se recalcula una vez por cuadro y por jugador.
 u16 playerJoy(u8 k) {
+    static u32 stamp[MAX_PLAYERS];
+    static u16 val[MAX_PLAYERS];
+    static bool have[MAX_PLAYERS];
+    if (k >= MAX_PLAYERS) k = MAX_PLAYERS - 1;
+    const u32 now = vtimer;
+    if (!have[k] || stamp[k] != now) {
+        val[k] = playerJoyCompute(k);
+        stamp[k] = now;
+        have[k] = TRUE;
+    }
+    return val[k];
+}
+
+static u16 playerJoyCompute(u8 k) {
     static const u16 tap1[MAX_PLAYERS] = { JOY_1, JOY_3, JOY_4, JOY_5 };
     static const u16 tap2[MAX_PLAYERS] = { JOY_2, JOY_6, JOY_7, JOY_8 };
     static const u16 pads[MAX_PLAYERS] = { JOY_1, JOY_2, JOY_7, JOY_8 };
