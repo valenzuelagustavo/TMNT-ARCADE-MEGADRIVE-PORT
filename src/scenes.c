@@ -3394,25 +3394,22 @@ SceneId showSGDKIntro() {
     // Líneas centradas en las 40 columnas de pantalla: x = (40 - len) / 2
     static const struct { const char* text; u16 x; u16 y; } lines[] = {
         //   texto                                     x   y     len
-        // (26/09) 14 lineas en las filas impares 1..27 (antes 13 en 2..26)
-        // para que entre Ray Castello; el "(SEGA GENESIS...)" de SGDK paso a
-        // la misma linea que "CREATOR OF SGDK".
-        { "CREDITS",                                  16,  1 },  //  7
-        // --- Equipo ---
-        { "GUSTAVO VALENZUELA",                       11,  3 },  // 18
-        { "LEAD DEVELOPER - PROGRAMMER (SGDK)",        3,  5 },  // 34
-        { "AND GRAPHICS ADAPTATION",                   8,  7 },  // 23
-        { "ROBSON RICARDO",                           13,  9 },  // 14
-        { "2D ASSETS - BACKGROUND ARTIST",             5, 11 },  // 29
-        { "RAY CASTELLO",                             14, 13 },  // 12
-        { "PROGRAMMING - LEVELS AND BOSSES",           4, 15 },  // 31
-        { "STEPHANE DALLONGEVILLE",                    9, 17 },  // 22
-        { "CREATOR OF SGDK (SEGA GENESIS DEV KIT)",    1, 19 },  // 38
-        // --- Ripeadores de sprites de la comunidad ---
-        { "SPRITE RIPS BY THE COMMUNITY",              6, 21 },  // 28
-        { "ENSCRIPTURE - NAPALM - MONFRIEZ",           4, 23 },  // 31
-        { "T0MISAURUS - SOMETHINGEVIL",                7, 25 },  // 26
-        { "EASTX - DEATHBRINGER",                     10, 27 },  // 20
+        // (26/11) Credito nuevo: equipo del port + agradecimientos especiales
+        // (sin los ripeadores de sprites, por ahora). Filas impares, la 15 vacia
+        // separa el equipo de los agradecimientos. OJO: el glifo "_" de la fuente
+        // esta en blanco, por eso "SLASH BYTES" va con espacio.
+        { "MEGADRIVE PORT TEAM:",                      10,  1 },  // 20
+        { "GUSTAVO VALENZUELA (SLASH BYTES)",           4,  3 },  // 32
+        { "LEAD DEVELOPER - GRAPHICS ADAPTATION",       2,  5 },  // 36
+        { "SANSENPAI35",                               14,  7 },  // 11
+        { "MUSIC",                                     17,  9 },  // 5
+        { "ROBSON RICARDO",                            13, 11 },  // 14
+        { "COLOR MANAGEMENT - GRAPHIC ADAPTATION",      1, 13 },  // 37
+        { "SPECIAL THANKS TO:",                        11, 17 },  // 18
+        { "RAY CASTELLO",                              14, 19 },  // 12
+        { "CODE AND SCENE STRUCTURE HELP",              5, 21 },  // 29
+        { "STEPHANE DALLONGEVILLE",                     9, 23 },  // 22
+        { "CREATOR OF SGDK (SEGA GENESIS DEV KIT)",     1, 25 },  // 38
     };
     const u16 numLines = sizeof(lines) / sizeof(lines[0]);
 
