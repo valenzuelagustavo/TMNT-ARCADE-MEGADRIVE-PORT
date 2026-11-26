@@ -9,6 +9,10 @@
 
 // --- Intro SEGA ---
 SPRITE sega_logo_spr "sprites/logo_sega_14_5.png" 14 5 FAST 4
+// (26/11) Logo con el efecto ola del golpe: 5 cuadros (0 = normal, 1..4 = S, E, G, A
+// grandes). Lo arma tools/gen_sega_logo_wave.py desde images/title_scene/sega_logo_animated.png
+// (rellena el alto de 49 a 56). Sin animacion automatica: scenes.c elige el cuadro.
+SPRITE sega_logo_wave_spr "sprites/sega_logo_wave_gen.png" 15 7 FAST 0
 SPRITE rocksteady_spr "sprites/rocksteady_sprite.png" 11 11 FAST 10
 
 // --- Intro KONAMI (14/10) ---

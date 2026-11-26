@@ -1780,8 +1780,24 @@ u8 p2JoinPoll(u16 baseCol) {
 // ---------------------------------------------------------------------------
 // 1. Intro SEGA — Rocksteady choca el logo
 // ---------------------------------------------------------------------------
+// (26/11) Efecto ola del golpe: al chocar Rocksteady, el logo pasa por 4 cuadros con una
+// letra grande cada uno (S, E, G, A) y vuelve al logo normal. SEGA_WAVE_TICKS = cuadros
+// de pantalla por letra. El logo de la ola (cuadro de 120x56, dibujo en x 12..119, y 4..40
+// del cuadro) se coloca para que el cuadro normal caiga EXACTO donde estaba el logo de la
+// intro (dibujo en x 106..213, y 94..130): x = 106 - 12, y = 94 - 4.
+#define SEGA_WAVE_TICKS   5
+#define SEGA_WAVE_X       94
+#define SEGA_WAVE_Y       90
+
 SceneId showSegaIntro() {
     Sprite *segaLogo   = SPR_addSprite(&sega_logo_spr,  104, 92, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    // El logo de la ola se crea ahora (oculto) para conservar el orden de capas con Rocksteady
+    // (si se creara al golpe quedaria por delante de el).
+    Sprite *segaWave   = SPR_addSprite(&sega_logo_wave_spr, SEGA_WAVE_X, SEGA_WAVE_Y,
+                                       TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    SPR_setVisibility(segaWave, HIDDEN);
+    SPR_setAutoAnimation(segaWave, FALSE);
+    SPR_setAnimAndFrame(segaWave, 0, 0);
     Sprite *rocksteady = SPR_addSprite(&rocksteady_spr, -90, 80, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
 
     PAL_setPalette(PAL0, sega_logo_spr.palette->data, DMA);
@@ -1790,6 +1806,9 @@ SceneId showSegaIntro() {
     s16  rockX  = -90;
     u16  timerKO = 0;
     u16  estado  = 0;  // 0:corriendo 1:impacto 2:KO 3:fade
+    u16  waveT   = 0;  // cuadros desde el golpe (efecto ola)
+    bool waveOn  = FALSE;
+    bool wavePrimed = FALSE;   // el logo de la ola ya esta visible (tiles cargados) antes del golpe
 
     SPR_setAnim(segaLogo,   0);
     SPR_setAnim(rocksteady, 0);
@@ -1798,9 +1817,20 @@ SceneId showSegaIntro() {
     while (1) {
         if (estado == 0) {
             rockX += 3;
+            // Un par de cuadros antes del golpe se muestra el logo de la ola en su cuadro 0 (ENCIMA del
+            // otro, igual dibujo y misma paleta): un sprite recien visible tarda un cuadro en tener sus
+            // tiles en VRAM, y asi ya estan cuando llega el choque.
+            if (!wavePrimed && rockX >= 40 - 6) {
+                SPR_setVisibility(segaWave, VISIBLE);
+                wavePrimed = TRUE;
+            }
             if (rockX >= 40) {
                 estado = 1;
-                SPR_setAnim(segaLogo,   1);
+                // El logo de la intro se reemplaza por el de la ola: mismo dibujo y misma paleta
+                // (tools/gen_sega_logo_wave.py reindexa a la del logo), asi que no se nota el cambio.
+                SPR_releaseSprite(segaLogo);
+                segaLogo = segaWave;
+                waveOn = TRUE; waveT = 0;
                 SPR_setAnim(rocksteady, 1);
                 XGM2_stop();
                 playMusicVol(golpe, VOL_SFX);
@@ -1811,6 +1841,19 @@ SceneId showSegaIntro() {
             if (++timerKO > 60) { estado = 3; PAL_fadeOutAll(30, FALSE); }
         } else if (estado == 3) {
             if (!PAL_isDoingFade()) break;
+        }
+
+        // Ola: S, E, G, A (cuadros 1..4), SEGA_WAVE_TICKS cuadros de pantalla cada una; despues
+        // vuelve al logo normal (cuadro 0).
+        if (waveOn) {
+            u16 k = (u16)(waveT / SEGA_WAVE_TICKS);
+            if (k < 4) {
+                SPR_setFrame(segaLogo, (s16)(1 + k));
+                waveT++;
+            } else {
+                SPR_setFrame(segaLogo, 0);
+                waveOn = FALSE;
+            }
         }
 
         SPR_setPosition(rocksteady, rockX, 80);
