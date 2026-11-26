@@ -127,6 +127,7 @@ static struct {
     s16     x, baseY;
     u16     t;
     u8      frame, bees;
+    bool    opened;                // (26/11) la puerta ya se abrio
     u8      anim, fr;              // frame cargado a mano (el que se ve)
     u8      wantAnim, wantFr;      // (19/10) frame pedido
     bool    pending;               // (19/10) sus tiles no entraron en la cola
@@ -186,7 +187,7 @@ void ffxInit(void) {
         lz[i].t = lzWaits[(i * 3) & 7];
         for (u16 k = 0; k < LZ_SEGS; k++) lz[i].s[k] = NULL;
     }
-    cap.st = CAP_OFF; cap.s = NULL;
+    cap.st = CAP_OFF; cap.s = NULL; cap.opened = FALSE;
     for (u16 i = 0; i < BEE_MAX; i++) { bees[i].st = BEE_OFF; bees[i].s = bees[i].sh = NULL; }
     for (u16 i = 0; i < SHOT_MAX; i++) { shots[i].on = FALSE; shots[i].s = NULL; }
 }
@@ -230,6 +231,7 @@ bool ffxCapsuleStart(s16 x, s16 baseY, u8 n) {
     cap.x = x; cap.baseY = baseY;
     cap.t = 0; cap.frame = 0;
     cap.bees = n;
+    cap.opened = FALSE;
     // (09/11) Como en el 1-2: se corta la musica y suena el taladro (se relanza mientras
     // tiembla, ver capDrillSfx), con el temblor de las tablas del arcade.
     XGM2_stop();
@@ -454,11 +456,13 @@ static void capsuleUpdate(s16 camX) {
         }
         if (cap.t >= CAP_OPEN_T) {
             cap.st = CAP_RELEASE; cap.t = CAP_BEE_GAP;
+            cap.opened = TRUE;                 // (26/11)
             capSetFrame(1, 1);                 // abierta
             stageResumeMusic();                // (el arcade aca arranca su tema, el 66)
         }
         break;
     case CAP_RELEASE:
+        if (cap.bees == 0) { cap.st = CAP_DONE; break; }   // (26/11) sin abejas: nada que soltar
         if (cap.t >= CAP_BEE_GAP) {
             if (beeSpawn(cap.x, (s16)(cap.baseY + 2), (s16)(CAP_DOOR_DY - 10))) {
                 cap.t = 0;
@@ -478,6 +482,8 @@ void ffxUpdate(Player** pls, u8 nPl, s16 camX, s16 laneTop, s16 laneBot) {
     beesUpdate(pls, nPl, camX, laneTop, laneBot);
     shotsUpdate(pls, nPl, camX);
 }
+
+bool ffxCapsuleOpened(void) { return cap.opened; }
 
 u16 ffxAlive(void) {
     u16 n = 0;

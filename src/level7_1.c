@@ -23,6 +23,8 @@
 #include "hud.h"               // (30/10) numJugadores
 #include "enemy.h"             // ENEMY_TYPE_*
 #include "granitor.h"
+#include "bebop.h"             // (26/11) Mega Mode: sub-jefes de la capsula
+#include "rocksteady.h"
 #include "audio.h"
 #include "boss_vo.h"           // (25/11) bossVoPizzaTime
 #include "enemies.h"           // (18/10) foot_soldier_white (paleta de PAL3)
@@ -365,10 +367,268 @@ static void rod71Release(void) {
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// (26/11) MEGA MODE: SUB-JEFES BEBOP Y ROCKSTEADY en la capsula del taladro
+// ---------------------------------------------------------------------------
+// En Arcade la capsula suelta 8 abejas (factory_fx.c). En Mega Mode (dificultad != ARCADE) la
+// capsula hace todo igual (temblor, taladro, sube, puerta) pero adentro estan Bebop y Rocksteady:
+// al abrirse la puerta sale Bebop (parado en la puerta, grita y salta al piso) y ~70 cuadros
+// despues Rocksteady (sale caminando de la puerta), como en el garage 4-1, y pelean con las mismas
+// reglas, incluida la embestida doble. Hasta que caen los dos la camara queda clavada
+// (specialAlive71 / waveBusy71) y no sigue la oleada de los Rodney. Despues el nivel retoma su tema.
+// - Paletas: Bebop carga la compartida en PAL3 (la del foot blanco, que vuelve al terminar) y la
+//   "quemada" del parpadeo de vida baja en PAL2 (la de los foot soldiers, que tambien vuelve).
+// - VRAM: Bebop (210 tiles) entra apenas hay lugar (con la capsula de 180 ya en pantalla); Rocksteady
+//   (169) espera a que haya lugar, en la practica a veces hasta que cae Bebop (como el garage con 2
+//   tortugas). Si Bebop no entra en SB71_VRAM_GIVEUP cuadros se sigue sin los sub-jefes (no se
+//   traba el nivel).
+// - La arena sale de la camara en el momento de abrirse la puerta (la camara ya esta clavada).
+#define SB71_ROCK_AFTER       70     // cuadros despues de Bebop (ya salto de la capsula)
+#define SB71_VRAM_RESERVE     24     // aire para las balas y el disparo de Bebop
+#define SB71_VRAM_GIVEUP     900     // sin lugar para Bebop tanto tiempo: se sigue sin sub-jefes
+#define SB71_DOOR_Y          (CAP_BASE_Y + 2)   // pies de quien sale por la puerta (donde salian las abejas)
+#define SB71_BEBOP_LAND_DX   -50     // Bebop salta de la puerta (CAP_X) al piso, a la izquierda y abajo
+#define SB71_BEBOP_LAND_Y    150
+#define SB71_ROCK_LANE_Y     158     // lane a la que baja Rocksteady
+#define SB71_LANE_BOT        216
+// Embestida doble (la del garage: ver level4_1.c duoUpdate41). La primera antes que en el garage,
+// la pelea es mas corta.
+#define SB71_DUO_FIRST_T     900
+#define SB71_DUO_EVERY_T    2700
+#define SB71_DUO_RETRY_T     600
+#define SB71_DUO_MOVE_MAX    360
+#define SB71_DUO_LANE_MIN    110
+#define SB71_DUO_LANE_MAX    204
+#define SB71_DUO_HIT_DX       44
+#define SB71_DUO_HIT_DY       12
+
+enum { SB_OFF = 0, SB_WAIT, SB_FIGHT, SB_DONE };
+enum { SBD_IDLE = 0, SBD_MOVING, SBD_CHARGING };
+static bool        sb71Mega;           // dificultad != ARCADE (se lee en levelInit71)
+static u8          sb71St;
+static Bebop       sb71B;
+static Rocksteady  sb71R;
+static BebopArena      sb71BA;
+static RocksteadyArena sb71RA;
+static bool        sb71BOut, sb71ROut;
+static u16         sb71RWait, sb71Wait;
+static s16         sb71Cam;            // camara de la pelea (clavada)
+static u8          sb71DuoSt;
+static u16         sb71DuoT, sb71DuoNext;
+
+static s16 sb71BotAt(s16 x) { (void)x; return SB71_LANE_BOT; }
+static s16 sb71Abs(s16 v) { return (v < 0) ? (s16)-v : v; }
+
+static void sb71Init(void) {
+    sb71Mega = (bool)(dificultad != DIFICULTAD_ARCADE);
+    sb71St = SB_OFF;
+    sb71BOut = sb71ROut = FALSE;
+    sb71RWait = sb71Wait = 0;
+    sb71DuoSt = SBD_IDLE; sb71DuoT = 0; sb71DuoNext = SB71_DUO_FIRST_T;
+    bebopInit(&sb71B);
+    rocksteadyInit(&sb71R);
+    rocksteadyBulletInit();
+}
+
+static bool sb71Busy(void) { return (bool)(sb71St == SB_WAIT || sb71St == SB_FIGHT); }
+
+static void sb71Release(void) {
+    bebopRelease(&sb71B);
+    rocksteadyBulletReleaseAll();
+    if (sb71R.sprite) { SPR_releaseSprite(sb71R.sprite); sb71R.sprite = NULL; }
+    sb71R.state = ROCKSTEADY_INACTIVE;
+}
+
+static void sb71BuildArenas(s16 camX) {
+    sb71Cam = camX;
+    sb71BA.xMin = (s16)(camX + 48);
+    sb71BA.xMax = (s16)(camX + SCREEN_W - 48);
+    sb71BA.laneTop = (s16)(LVL71_TOP_MIN + 4);
+    sb71BA.laneBot = SB71_LANE_BOT;
+    sb71BA.topAt = walkTopLow71;
+    sb71BA.botAt = sb71BotAt;
+    sb71BA.carX = CAP_X;                              // parado en la puerta de la capsula
+    sb71BA.carY = SB71_DOOR_Y;
+    sb71BA.landX = (s16)(CAP_X + SB71_BEBOP_LAND_DX); // salta al piso
+    sb71BA.landY = SB71_BEBOP_LAND_Y;
+    sb71BA.startOnCar = TRUE;
+    sb71BA.carHold = 50;
+    sb71BA.flashPal = PAL2;                           // parpadeo: el sprite pasa a PAL2 (quemada)
+
+    sb71RA.laneTop = (s16)(LVL71_TOP_MIN + 4);
+    sb71RA.laneBot = (s16)(SB71_LANE_BOT - 4);
+    sb71RA.xMin = (s16)(camX - 40);                   // r->x = borde izquierdo del frame de 104
+    sb71RA.xMax = (s16)(camX + SCREEN_W - 64);
+    sb71RA.spawnX = (s16)(CAP_X - ROCKSTEADY_FRAME_W / 2);
+    sb71RA.spawnY = SB71_DOOR_Y;
+    sb71RA.emergeY = SB71_ROCK_LANE_Y;
+    sb71RA.emergeStand = 40;
+    sb71RA.pal = PAL3;                                // la paleta compartida con Bebop
+    sb71RA.hp = 0;                                    // ROCKSTEADY_HP
+    sb71RA.flashPal = PAL2;
+}
+
+static void sb71DuoCancel(void) {
+    bebopDuoCancel(&sb71B);
+    rocksteadyDuoCancel(&sb71R);
+    sb71DuoSt = SBD_IDLE; sb71DuoT = 0; sb71DuoNext = SB71_DUO_RETRY_T;
+}
+
+static void sb71DuoUpdate(void) {
+    Bebop* b = &sb71B; Rocksteady* r = &sb71R;
+    bool bAlive = (bool)(b->hp > 0 && b->state != BEBOP_DEAD && b->state != BEBOP_GONE);
+    bool rAlive = (bool)(r->hp > 0 && r->state != ROCKSTEADY_DEAD && r->state != ROCKSTEADY_GONE);
+    if (!bAlive || !rAlive) {
+        if (sb71DuoSt == SBD_MOVING) sb71DuoCancel();
+        sb71DuoSt = SBD_IDLE;
+        return;
+    }
+    const s16 leftCx  = (s16)(sb71Cam + 56);
+    const s16 rightCx = (s16)(sb71Cam + SCREEN_W - 52);
+    if (sb71DuoT < 0xFFFF) sb71DuoT++;
+    s16 bcx = bebopGetCenterX(b), rcx = rocksteadyGetCenterX(r);
+    switch (sb71DuoSt) {
+    case SBD_IDLE: {
+        if (sb71DuoT < sb71DuoNext || !bebopDuoFree(b) || !rocksteadyDuoFree(r)) break;
+        s16 lane = (s16)((b->y + r->y) / 2);
+        if (lane < SB71_DUO_LANE_MIN) lane = SB71_DUO_LANE_MIN;
+        if (lane > SB71_DUO_LANE_MAX) lane = SB71_DUO_LANE_MAX;
+        bool bLeft = (bool)(bcx <= rcx);
+        bebopDuoGo(b, bLeft ? leftCx : rightCx, lane, bLeft ? 1 : -1);
+        rocksteadyDuoGo(r, bLeft ? rightCx : leftCx, lane, bLeft ? -1 : 1);
+        sb71DuoSt = SBD_MOVING; sb71DuoT = 0;
+        break;
+    }
+    case SBD_MOVING:
+        if (!bebopDuoActive(b) || !rocksteadyDuoActive(r) || sb71DuoT > SB71_DUO_MOVE_MAX) {
+            sb71DuoCancel();
+            break;
+        }
+        if (bebopDuoWaiting(b) && rocksteadyDuoWaiting(r)) {
+            bebopDuoCharge(b);
+            rocksteadyDuoCharge(r);
+            sb71DuoSt = SBD_CHARGING; sb71DuoT = 0;
+        }
+        break;
+    case SBD_CHARGING:
+        if (!bebopDuoCharging(b) || !rocksteadyDuoCharging(r)) {
+            b->duo = 0; r->duo = 0;                    // uno se freno (borde): el otro termina solo
+            sb71DuoSt = SBD_IDLE; sb71DuoT = 0; sb71DuoNext = SB71_DUO_EVERY_T;
+            break;
+        }
+        if (b->state == BEBOP_CHARGE && r->state == ROCKSTEADY_CHARGE &&
+            sb71Abs((s16)(bcx - rcx)) <= SB71_DUO_HIT_DX && sb71Abs((s16)(b->y - r->y)) <= SB71_DUO_HIT_DY) {
+            bebopDuoBump(b, (s8)((bcx < rcx) ? -1 : 1));
+            rocksteadyDuoBump(r, (s8)((rcx < bcx) ? -1 : 1));
+            XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            sb71DuoSt = SBD_IDLE; sb71DuoT = 0; sb71DuoNext = SB71_DUO_EVERY_T;
+        }
+        break;
+    }
+}
+
+static void sb71Hits(Player** pls, u8 nPl) {
+    if (bebopCanBeHit(&sb71B)) {
+        s16 bcx = bebopGetCenterX(&sb71B);
+        s16 by  = bebopGetCenterY(&sb71B);
+        for (u8 k = 0; k < nPl; k++) {
+            if (!playerAttackHitsBoss(pls[k], bcx, by, BEBOP_BODY_HALF_W, BEBOP_BODY_H,
+                                      BEBOP_HIT_DY_UP, BEBOP_HIT_DY_DOWN))
+                continue;
+            s16 dmg = isPlayerSpecialAttack(pls[k]) ? BEBOP_SPECIAL_DMG
+                    : (isPlayerJumpKicking(pls[k]) ? BEBOP_JUMPKICK_DMG : 1);
+            XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            if (bebopDamage(&sb71B, dmg)) addPlayerScore(pls[k], 5);
+            break;
+        }
+    }
+    if (rocksteadyCanBeHit(&sb71R)) {
+        s16 bcx = rocksteadyGetCenterX(&sb71R);
+        s16 by  = rocksteadyGetCenterY(&sb71R);
+        for (u8 k = 0; k < nPl; k++) {
+            if (!playerAttackHitsBoss(pls[k], bcx, by, ROCKSTEADY_BODY_HALF_W,
+                                      ROCKSTEADY_BODY_H, RS_HIT_DY_UP, RS_HIT_DY_DOWN)) continue;
+            rocksteadyDamage(&sb71R, isPlayerSpecialAttack(pls[k]) ? ROCKSTEADY_SPECIAL_DMG
+                                   : (isPlayerJumpKicking(pls[k]) ? ROCKSTEADY_JUMPKICK_DMG : 1));
+            XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            if (sb71R.state == ROCKSTEADY_DEAD) addPlayerScore(pls[k], 5);
+            break;
+        }
+    }
+    // Las balas de Rocksteady (filtran por altura: con el antiaereo le pegan al que salta).
+    s16 hitX = 0;
+    for (u8 k = 0; k < nPl; k++) {
+        if (!playerCanBeHitAir(pls[k])) continue;
+        if (!rocksteadyBulletCheckHitPlayer(getPlayerWorldX(pls[k]), getPlayerY(pls[k]),
+                                            getPlayerJumpZ(pls[k]), &hitX)) continue;
+        XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);   // el golpe a la tortuga (como sfxHit del garage)
+        playerHitProjectile(pls[k], hitX, ROCKSTEADY_BULLET_DMG);
+    }
+}
+
+// Los sub-jefes se fueron (o no pudieron entrar): PAL3 y PAL2 vuelven a ser las del nivel y
+// suena el tema del nivel otra vez (bossMusicDeath lo habia cortado con la muerte del segundo).
+static void sb71Finish(bool resumeMusic) {
+    sb71Release();
+    PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+    PAL_setPalette(PAL2, enemySheetPalette(), DMA_QUEUE);
+    sb71St = SB_DONE;
+    if (resumeMusic) stageResumeMusic();
+}
+
+static void sb71Update(Player** pls, u8 nPl, s16 camX) {
+    if (sb71St == SB_OFF || sb71St == SB_DONE) return;
+    if (sb71St == SB_WAIT) {
+        if (!ffxCapsuleOpened()) return;
+        // La puerta ya se abrio: Bebop sale apenas haya VRAM.
+        if (!sprVramFits((u16)(bebop_boss.maxNumTile + SB71_VRAM_RESERVE)) ||
+            SPR_getFreeVRAM() < bebop_boss.maxNumTile + SB71_VRAM_RESERVE) {
+            if (++sb71Wait >= SB71_VRAM_GIVEUP) sb71Finish(TRUE);   // sin lugar: sin sub-jefes
+            return;
+        }
+        sb71BuildArenas(camX);
+        sb71BOut = TRUE;
+        sb71St = SB_FIGHT;
+        // Grito completo y despues el tema del jefe (boss_vo.h); el tema se corta con la muerte del 2do.
+        bossVoStart(boss_scream_bebop_vo, sizeof(boss_scream_bebop_vo), music_boss, 80);
+        bossMusicSetBosses(2);
+        bebopSpawnArena(&sb71B, &sb71BA);             // carga la paleta compartida en PAL3
+        bossFlashLoadLine(PAL2, bebop_boss.palette->data);   // la "quemada" (PAL2: no hay soldiers en esta pelea)
+    }
+    // --- Rocksteady: cuando Bebop ya salto de la capsula Y hay VRAM ---
+    if (sb71BOut && !sb71ROut) {
+        if (sb71RWait < SB71_ROCK_AFTER) sb71RWait++;
+        else if (sprVramFits((u16)(rocksteady_boss.maxNumTile + SB71_VRAM_RESERVE)) &&
+                 SPR_getFreeVRAM() >= rocksteady_boss.maxNumTile + SB71_VRAM_RESERVE) {
+            sb71ROut = TRUE;
+            rocksteadySpawnArena(&sb71R, &sb71RA);
+        }
+    }
+    if (sb71BOut) {
+        bebopUpdate(&sb71B, pls, nPl, camX, stageCamY);
+    }
+    if (sb71ROut) {
+        rocksteadyUpdateN(&sb71R, camX, pls, nPl);
+        rocksteadyBulletUpdate(camX);
+    }
+    sb71Hits(pls, nPl);
+    if (sb71BOut && sb71ROut) sb71DuoUpdate();
+    if (sb71BOut && bebopIsGone(&sb71B) && sb71ROut && sb71R.state == ROCKSTEADY_GONE)
+        sb71Finish(TRUE);
+}
+
 static bool special71(u8 type, s8 side, s16 x, s16 camX) {
     (void)side;
     switch (type) {
-    case SP_CAPSULE: return ffxCapsuleStart(x, CAP_BASE_Y, CAP_BEES);
+    case SP_CAPSULE:
+        // (26/11) Mega Mode: la capsula sale sin abejas y de ahi salen Bebop y Rocksteady (sb71*).
+        if (sb71Mega) {
+            if (!ffxCapsuleStart(x, CAP_BASE_Y, 0)) return FALSE;
+            sb71St = SB_WAIT; sb71Wait = 0;
+            return TRUE;
+        }
+        return ffxCapsuleStart(x, CAP_BASE_Y, CAP_BEES);
     case SP_MOUSER:  hole71Start((u8)x); return TRUE;
     case SP_WINDOW:  return window71Spawn((u8)x, camX);
     case SP_TNT:     return tnt71Spawn((u8)x);
@@ -378,7 +638,7 @@ static bool special71(u8 type, s8 side, s16 x, s16 camX) {
 }
 
 static u16 specialAlive71(void) {
-    return (u16)(baxterRatAliveCount() + ffxAlive() + hole71Pending() + rod71Active());
+    return (u16)(baxterRatAliveCount() + ffxAlive() + hole71Pending() + rod71Active() + (sb71Busy() ? 1 : 0));
 }
 
 // (10/11) La oleada siguiente NO arranca mientras siga la capsula del taladro (rumble, subida,
@@ -386,7 +646,7 @@ static u16 specialAlive71(void) {
 // latigo, y recien muertos esos sigue el resto. La camara queda clavada todo ese tiempo
 // (stage_level no suelta camLockX con specialAlive > 0).
 static bool waveBusy71(void) {
-    return (bool)(ffxAlive() > 0 || rod71Active() > 0);
+    return (bool)(ffxAlive() > 0 || rod71Active() > 0 || sb71Busy());
 }
 
 // ---------------------------------------------------------------------------
@@ -930,6 +1190,7 @@ static void levelInit71(void) {
     vanUpdate71(0);                              // ya estan durante la intro
     splinterInit71();
     ffxInit();
+    sb71Init();                                  // (26/11) sub-jefes de Mega Mode
     baxterRatInitAll();
     thInit(stageExtraVram(), pillars71, 2, 78);   // 78: sin camara vertical
     pizzaInit71();
@@ -940,6 +1201,7 @@ static void levelUpdate71(Player** pls, u8 nPl, s16 camX) {
     splinterUpdate71(pls, nPl, camX);
     ffxLasersUpdate(pls, nPl, camX);
     ffxUpdate(pls, nPl, camX, 96, 208);
+    sb71Update(pls, nPl, camX);                  // (26/11) Bebop y Rocksteady (Mega Mode)
     baxterRatSetArena(camX, (s16)(camX + SCREEN_W), LVL71_TOP_MIN, 216);
     hole71Update(camX);                          // (03/11)
     window71Update(camX);                        // (09/11)
@@ -955,6 +1217,7 @@ static void levelRelease71(void) {
     vanRelease71();                              // (30/10)
     splinterRelease71();
     ffxRelease();
+    sb71Release();                               // (26/11)
     baxterRatReleaseAll();
     for (u8 h = 0; h < HL71_N; h++)             // (03/11)
         if (hl71Spr[h]) { SPR_releaseSprite(hl71Spr[h]); hl71Spr[h] = NULL; }

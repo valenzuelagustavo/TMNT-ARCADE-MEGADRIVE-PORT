@@ -25,6 +25,10 @@ void ffxLasersUpdate(Player** pls, u8 nPl, s16 camX);
 // Arranca la capsula con su centro en x y el borde de abajo en baseY (mundo),
 // con 'bees' abejas adentro. FALSE si ya hay una o no hay VRAM (se reintenta).
 bool ffxCapsuleStart(s16 x, s16 baseY, u8 bees);
+// (26/11) Con bees = 0 (Mega Mode: en vez de abejas salen Bebop y Rocksteady, ver level7_1.c)
+// la capsula hace todo igual (temblor, taladro, sube, puerta) pero al abrirse no suelta nada.
+// ffxCapsuleOpened() pasa a TRUE cuando se abre la puerta (y queda en TRUE).
+bool ffxCapsuleOpened(void);
 // Capsula + abejas + sus tiros.
 void ffxUpdate(Player** pls, u8 nPl, s16 camX, s16 laneTop, s16 laneBot);
 // Cuantos actores cuentan como vivos (capsula todavia soltando + abejas).
