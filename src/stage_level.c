@@ -1573,7 +1573,13 @@ SceneId stageLevelRun(const StageLevel* L) {
         }
         if (waveIdx >= 0 && !forceEnd) {
             const StageWave* w = &L->waves[waveIdx];
-            while (waveSpawned < waveTot && alive < maxAlive) {
+            // (26/11) tope propio de esta oleada (solo baja el del nivel): ver StageLevel.waveAliveCap
+            u16 waveMax = maxAlive;
+            if (L->waveAliveCap) {
+                const u16 c = L->waveAliveCap(waveIdx);
+                if (c && c < waveMax) waveMax = c;
+            }
+            while (waveSpawned < waveTot && alive < waveMax) {
                 u8 we = waveEntry(w, waveSpawned);
                 u16 i;
                 for (i = 0; i < MAX_ENEMIES; i++)

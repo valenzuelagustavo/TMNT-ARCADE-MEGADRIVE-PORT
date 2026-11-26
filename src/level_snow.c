@@ -412,6 +412,12 @@ static bool lvlSnowSpecial(u8 type, s8 side, s16 x, s16 camX) {
 
 static u16 lvlSnowSpecialAlive(void) { return (u16)((trac.on ? 1 : 0) + (rainActive() ? 1 : 0) + (frostyActive() ? 1 : 0)); }
 static bool lvlSnowWaveBusy(void) { return frostyActive(); }   // (27/10)
+// (26/11) La oleada de antes del jefe (la ultima, 4 foots en x 3060) hacia slowdown con 4 vivos juntos + la esfera
+// girando (Gustavo): tope 3 en esa oleada; el cuarto entra cuando cae uno (A FALTA DE UN ARREGLO MEJOR).
+#define LVLSNOW_LAST_WAVE_ALIVE  3
+static u16 lvlSnowWaveAliveCap(s16 waveIdx) {
+    return (waveIdx == (s16)(sizeof(wavesSnow) / sizeof(wavesSnow[0])) - 1) ? LVLSNOW_LAST_WAVE_ALIVE : 0;
+}
 
 // No entro en la VRAM (2 jugadores): se saltea y vuelven los copos.
 static void lvlSnowFallback(u8 type, s8 side, s16 x, s16 camX) {
@@ -1162,6 +1168,7 @@ static const StageLevel levelSnow = {
     .specialSpawn = lvlSnowSpecial,     // (22/10) el tractor
     .specialAlive = lvlSnowSpecialAlive,
     .waveBusy     = lvlSnowWaveBusy,    // (27/10) la oleada siguiente espera a Frosty
+    .waveAliveCap = lvlSnowWaveAliveCap, // (26/11) ultima oleada: 3 vivos a la vez
     .specialFallback = lvlSnowFallback,
 };
 

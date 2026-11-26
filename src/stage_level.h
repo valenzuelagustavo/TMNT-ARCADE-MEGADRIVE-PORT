@@ -278,6 +278,10 @@ typedef struct {
     // tiene algo en juego, p.ej. los Frosty de Central Park). Sin esto, con la
     // camara clavada las tortugas llegan caminando al trigX de la que sigue.
     bool (*waveBusy)(void);
+    // (26/11) Opcional: tope de vivos PROPIO de la oleada waveIdx (0 = el del nivel). Solo puede BAJAR el tope
+    // (maxAlive1P/2P/4P): los que sobran esperan y entra uno cada vez que cae uno. Lo usa la nieve (3-1) para
+    // la oleada de antes del jefe.
+    u16  (*waveAliveCap)(s16 waveIdx);
     // --- Salida ---
     SceneId       nextScene;    // al ganar
     // (21/10, nieve) RELLENO DE BG_A: un patron de aPatW x aPatH celdas (los
