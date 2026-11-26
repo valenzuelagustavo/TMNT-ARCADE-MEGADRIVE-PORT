@@ -190,6 +190,10 @@ typedef struct {
     // fase "quemada" (el nivel carga ahi la paleta quemada, boss_flash.h):
     // en el garage PAL3 la comparte con Rocksteady y April.
     u8  flashPal;
+    // (26/11) 1 = en la entrada (caida, apoyo, salto) usa la profundidad por lane en vez de ir
+    // ATRAS de todo: para salir de algo con sprite propio (la capsula de la fabrica) y que
+    // se vea por delante. 0 = como siempre (queda detras del HUD y de lo que haya en el apoyo).
+    u8  entryInFront;
 } BebopArena;
 
 typedef enum {

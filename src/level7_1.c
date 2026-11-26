@@ -388,6 +388,7 @@ static void rod71Release(void) {
 #define SB71_VRAM_RESERVE     24     // aire para las balas y el disparo de Bebop
 #define SB71_VRAM_GIVEUP     900     // sin lugar para Bebop tanto tiempo: se sigue sin sub-jefes
 #define SB71_DOOR_Y          (CAP_BASE_Y + 2)   // pies de quien sale por la puerta (donde salian las abejas)
+#define SB71_BEBOP_DROP       6      // px que Bebop aparece mas abajo que la puerta (si no, asoma por detras de la capsula)
 #define SB71_BEBOP_LAND_DX   -50     // Bebop salta de la puerta (CAP_X) al piso, a la izquierda y abajo
 #define SB71_BEBOP_LAND_Y    150
 #define SB71_ROCK_LANE_Y     158     // lane a la que baja Rocksteady
@@ -449,11 +450,12 @@ static void sb71BuildArenas(s16 camX) {
     sb71BA.topAt = walkTopLow71;
     sb71BA.botAt = sb71BotAt;
     sb71BA.carX = CAP_X;                              // parado en la puerta de la capsula
-    sb71BA.carY = SB71_DOOR_Y;
+    sb71BA.carY = (s16)(SB71_DOOR_Y + SB71_BEBOP_DROP);   // (26/11) unos px mas abajo: asi sale DELANTE de la capsula y no de atras
     sb71BA.landX = (s16)(CAP_X + SB71_BEBOP_LAND_DX); // salta al piso
     sb71BA.landY = SB71_BEBOP_LAND_Y;
     sb71BA.startOnCar = TRUE;
     sb71BA.carHold = 50;
+    sb71BA.entryInFront = TRUE;                       // sale por DELANTE de la capsula (si no, asoma por detras)
     sb71BA.flashPal = PAL2;                           // parpadeo: el sprite pasa a PAL2 (quemada)
 
     sb71RA.laneTop = (s16)(LVL71_TOP_MIN + 4);

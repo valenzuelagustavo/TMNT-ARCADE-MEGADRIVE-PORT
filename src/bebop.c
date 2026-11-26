@@ -100,8 +100,8 @@ static void bebopRender(Bebop* b) {
     // entrada pasa por la franja de arriba, donde estan los marcos del HUD
     // (que son sprites con profundidad 0), asi que ahi se lo manda ATRAS del
     // HUD -- si no, cae por delante de la barra de vida.
-    if (b->state == BEBOP_FALL || b->state == BEBOP_ON_CAR ||
-        b->state == BEBOP_JUMP_DOWN)
+    if ((b->state == BEBOP_FALL || b->state == BEBOP_ON_CAR ||
+         b->state == BEBOP_JUMP_DOWN) && !(b->arena && b->arena->entryInFront))
         SPR_setDepth(b->sprite, 1);
     else
         SPR_setDepth(b->sprite, (s16)(-(b->y)));
