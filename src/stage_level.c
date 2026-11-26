@@ -1309,7 +1309,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     shurikenInit();
     boomerangInit();
     splashInit();
-    static Enemy enemies[MAX_ENEMIES];
+    Enemy* const enemies = enemyPoolAcquire();   // (25/11) pool COMPARTIDO: antes 5 x 1136 B de BSS permanente (heap)
     stageEnemyList = enemies;
     for (u16 i = 0; i < MAX_ENEMIES; i++) {
         enemies[i].state  = ENEMY_STATE_INACTIVE;

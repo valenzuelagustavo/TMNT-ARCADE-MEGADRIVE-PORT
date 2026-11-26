@@ -3956,7 +3956,7 @@ SceneId showScene11() {
     for (u16 i = 0; i < LEVEL1_SPAWN_COUNT; i++) spawnUsed[i] = FALSE;
 #endif  // ---- fin OLEADAS DESACTIVADAS ----
 
-    static Enemy enemies[MAX_ENEMIES];
+    Enemy* const enemies = enemyPoolAcquire();   // (25/11) pool COMPARTIDO: antes 5 x 1136 B de BSS permanente (heap)
     for (u16 i = 0; i < MAX_ENEMIES; i++) {
         enemies[i].state = ENEMY_STATE_INACTIVE;
         enemies[i].sprite = NULL;
@@ -5361,7 +5361,7 @@ SceneId showScene12() {
     contResetAll(conts);
 
     // --- Pool de enemigos ---
-    static Enemy enemies[MAX_ENEMIES];
+    Enemy* const enemies = enemyPoolAcquire();   // (25/11) pool COMPARTIDO: antes 5 x 1136 B de BSS permanente (heap)
     for (u16 i = 0; i < MAX_ENEMIES; i++) {
         enemies[i].state = ENEMY_STATE_INACTIVE;
         enemies[i].sprite = NULL;

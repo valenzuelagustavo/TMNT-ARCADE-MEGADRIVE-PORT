@@ -1777,7 +1777,7 @@ SceneId showScene21() {
     resetEnemyAI(cantidadJugadores);
     // static, no en el stack: 8 Enemy son ~1KB y esta funcion ya tiene dos
     // Player y dos HudPlayer encima.
-    static Enemy enemies[MAX_ENEMIES];
+    Enemy* const enemies = enemyPoolAcquire();   // (25/11) pool COMPARTIDO: antes 5 x 1136 B de BSS permanente (heap)
     // Cornisa: mismo estado que los jugadores, mas la trepada en curso
     // (0 = en el piso o ya arriba; >0 = subiendo; <0 = bajando).
     static bool eOnPlat[MAX_ENEMIES];

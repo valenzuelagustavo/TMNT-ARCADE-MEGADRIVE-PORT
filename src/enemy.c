@@ -4632,3 +4632,10 @@ s16 enemyLedgeJumpAnim(const Enemy* e) {
     if (a >= (s16)e->sprite->definition->numAnimation) return -1;   // la hoja no la trae
     return a;
 }
+
+// (25/11) Ver enemy.h: un solo pool para los 5 niveles (ahorra ~4.5 KB de heap).
+static Enemy gEnemyPool[MAX_ENEMIES];
+Enemy* enemyPoolAcquire(void) {
+    memset(gEnemyPool, 0, sizeof(gEnemyPool));
+    return gEnemyPool;
+}

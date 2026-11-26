@@ -1589,4 +1589,9 @@ void lidReleaseAll(void);
 // (damageEnemy resta esta vida; ningun soldier llega a tanto).
 #define LID_ENEMY_DMG     99   // vida que le saca a un soldier la tapa devuelta
 
+// (25/11) Pool de enemigos COMPARTIDO por todos los niveles (solo corre uno a la vez).
+// Antes cada nivel tenia su 'static Enemy enemies[MAX_ENEMIES]' (5 x 1136 B de BSS
+// permanente = heap que se le restaba a MEM_alloc). Devuelve el pool puesto en cero.
+Enemy* enemyPoolAcquire(void);
+
 #endif
