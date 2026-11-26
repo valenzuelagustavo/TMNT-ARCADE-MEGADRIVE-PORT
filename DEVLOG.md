@@ -7128,3 +7128,8 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Causa real: en la entrada (BEBOP_FALL / ON_CAR / JUMP_DOWN) bebopRender le pone profundidad 1 (detras de TODO, para que no pase por delante de los marcos del HUD cuando cae desde arriba en el 2-1). La capsula tiene profundidad -CAP_BASE_Y, asi que lo tapaba: se veian solo los pies bajo la capsula.
 - src/bebop.h: campo nuevo BebopArena.entryInFront (al final: las arenas del 2-1 y del garage, con inicializador posicional, quedan en 0 = igual que antes). src/bebop.c: si esta en 1, la entrada usa la profundidad por lane (-y). src/level7_1.c: entryInFront = TRUE y, como pidio Gustavo, Bebop aparece SB71_BEBOP_DROP = 6 px mas abajo que la puerta (carY = DOOR_Y + 6; Rocksteady no se mueve).
 - Probado en mi arnes sin cabeza (Mega Mode, 1 jugador): en los cuadros de la salida Bebop ya se ve entero por delante de la capsula y salta al piso. El 2-1 y el garage no los corri: su arena no cambia (campo en 0), pero NO los probe. No probado en consola.
+
+## 26/11 (97) - Version 0.6.2
+- src/scenes.c: GAME_VERSION "0.6.1" -> "0.6.2" (el menu de titulo dice "VERSION 0.6.2 ...").
+- Incluye desde la 0.6.1: sub-jefes Bebop y Rocksteady en la capsula de la fabrica (Mega Mode), Bebop muerto mas abajo, efecto ola del logo SEGA, hoja de brillo del logo SGDK (sin escena todavia) y demas cambios de los DEVLOG 68 a 96.
+- Solo cambia una cadena de texto: no compile ni probe esta entrada.
