@@ -311,9 +311,13 @@ extern u8 cantidadJugadores;
 #define SPAWN_DMA_MAX  3000
 #define SPAWN_FORCE      30
 static u8 spawnCd, spawnDmaWait;
+static bool lvl21Streaming(void);       // (25/11) definida con el fondo, mas abajo
 static bool spawnGate(void) {
     if (spawnCd) return FALSE;
-    if (DMA_getQueueTransferSize() > SPAWN_DMA_MAX && spawnDmaWait < SPAWN_FORCE) { spawnDmaWait++; return FALSE; }
+    // (25/11) Tampoco entra mientras el fondo esta subiendo tiles (128 tiles = 4 KB por cuadro durante 2-3
+    // cuadros): el primer cuadro del soldier (2-3 KB) se sumaba a esa rafaga y pasaba el tope de DMA del
+    // cuadro. Mismo tope de espera (SPAWN_FORCE) para no trabar nunca el guion.
+    if ((DMA_getQueueTransferSize() > SPAWN_DMA_MAX || lvl21Streaming()) && spawnDmaWait < SPAWN_FORCE) { spawnDmaWait++; return FALSE; }
     return TRUE;
 }
 static void spawnDone(void) { spawnCd = SPAWN_GAP; spawnDmaWait = 0; }
@@ -508,6 +512,23 @@ static bool lvl21StreamUpdate(TransferMethod tm) {
     return loadDone >= total;
 }
 
+// (25/11) TRUE mientras queda una seccion por terminar de copiarse.
+static bool lvl21Streaming(void) {
+    return loadSection < LVL21_SECTIONS && loadDone < lvl21SecTiles[loadSection];
+}
+
+// (25/11) La celda ya tiene su tile en VRAM? Las secciones se copian en orden y la anterior siempre se
+// termina antes de arrancar la siguiente: solo las celdas de la seccion en curso pueden faltar, y solo
+// las de tile >= loadDone.
+static bool lvl21CellReady(s16 col, s16 row) {
+    if (col < 0 || col >= LVL21_MAP_W || row < 0 || row >= LVL21_MAP_H) return TRUE;
+    if (!lvl21Streaming()) return TRUE;
+    u16 v = lvl21Map[row * LVL21_MAP_W + col];
+    if (!(v & 0x8000)) return TRUE;
+    if (((v >> 9) & 0x3F) != loadSection) return TRUE;
+    return (bool)((v & 0x1FF) < loadDone);
+}
+
 // Copia YA, de una, todo lo que quede de la seccion en curso. Se usa en el
 // setup (la pantalla esta en negro) y cuando el revelado del plano alcanza a
 // una seccion que todavia no termino de copiarse.
@@ -566,15 +587,20 @@ static void lvl21BgUpdate(s16 camX, s16 camY) {
 
     // Si el revelado alcanza a una seccion a medio copiar, hay que terminarla
     // antes de escribir tilemap que la referencie.
-    if (needCol > planeCol || needRow > planeRow) lvl21FlushSection();
-
+    // (25/11) Antes se terminaba SIEMPRE que habia una columna o fila nueva (cada 8 px de camara): casi toda
+    // seccion se copiaba de golpe, con DMA inmediato en pleno cuadro (hasta ~5 KB), y el goteo no servia de
+    // nada. Ahora solo si alguna de las celdas nuevas usa un tile que todavia no subio.
     while (planeCol < needCol) {
         planeCol++;
+        for (s16 r = planeRow - LVL21_VIS_ROWS + 1; r <= planeRow; r++)
+            if (r >= 0 && !lvl21CellReady(planeCol, r)) { lvl21FlushSection(); break; }
         for (s16 r = planeRow - LVL21_VIS_ROWS + 1; r <= planeRow; r++)
             if (r >= 0) lvl21DrawCell(planeCol, r);
     }
     while (planeRow < needRow) {
         planeRow++;
+        for (s16 c = planeCol - LVL21_VIS_COLS + 1; c <= planeCol; c++)
+            if (c >= 0 && !lvl21CellReady(c, planeRow)) { lvl21FlushSection(); break; }
         for (s16 c = planeCol - LVL21_VIS_COLS + 1; c <= planeCol; c++)
             if (c >= 0) lvl21DrawCell(c, planeRow);
     }
