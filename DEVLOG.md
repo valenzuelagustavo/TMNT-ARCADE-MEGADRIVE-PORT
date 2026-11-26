@@ -7072,3 +7072,9 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Heap: con el pool compartido del 87 (-4544 B) y estos +1360 B quedan ~9 KB libres en la escena A (el minimo es 5890), mas que la build de testers del 00:29 (margen de 48 B).
 - Probado: compila sin warnings nuevos; en mi ROM de prueba sin LTO (la pila alli NO se pasa, asi que no sirve para ver el desborde) matar a Rocksteady pasa la cutscene, el final y entra al 2-1. NO probado con LTO ni en consola: la verificacion fuerte es el calculo (-672 B vs +56 B de desborde). Si el cuelgue sigue, avisar.
 - Ojo: otros niveles tambien tienen `Player p1..p4` en el stack (level2_1.c:1731, level8_1.c:665, level9_1.c:183); no se tocaron porque no hay reportes, pero la pila de esos niveles tambien esta cerca del limite.
+
+## 26/11 (89) - Puertas de los ascensores del 1-1: sonido mas fuerte
+- capsule_door.wav (el que sonaba al abrirse los ascensores del 1-1) es el mas bajo de todos los efectos: pico 4424/32767 (13%), rms 1300; el resto va en pico ~26000-32000 y rms 5000-9000.
+- Cambio: archivo nuevo res/audio/6650/elevator_door.wav = el mismo sonido x5,88 (pico 26000, rms 7640, sin recorte), declarado como `elevator_door_sfx` en audio.res y usado SOLO en scenes.c (showScene11, apertura de los ascensores, mismo canal CH3 y prioridad 15). capsule_door_sfx no se toca: la capsula del taladro (1-2, 6-1, 8-1), la van del garage y la fabrica siguen como estaban. Si se quiere subir tambien esos, basta con cambiar el archivo de capsule_door.
+- ROM: +14.408 B (5.003.470 usados de 5.242.880 en mi link sin LTO). Los .wav estan en .gitignore: elevator_door.wav existe en res/audio/6650/ pero no se commitea (igual que los demas).
+- Probado: nada de audio escuchado; solo verifique el archivo (picos/rms) y que audio.res y scenes.c compilan con la misma sintaxis que las lineas vecinas. NO probado en consola ni en emulador.

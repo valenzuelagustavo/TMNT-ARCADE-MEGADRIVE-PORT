@@ -185,6 +185,9 @@ WAV hydrant_water_sfx "audio/6650/hydrant_water.wav" XGM2 6650
 WAV drill_sfx "audio/6650/drill.wav" XGM2 6650
 WAV electric_shock_sfx "audio/6650/electric_shock.wav" XGM2 6650
 WAV capsule_door_sfx "audio/6650/capsule_door.wav" XGM2 6650
+// (26/11) Puertas de los ascensores del 1-1: el mismo sonido de capsule_door.wav (pico 4424/32767, el mas bajo de todos)
+// con ganancia x5,9 (pico 26000, rms ~7600 como attack/lets_move). capsule_door_sfx queda igual para la capsula, la van y el 8-1.
+WAV elevator_door_sfx "audio/6650/elevator_door.wav" XGM2 6650
 WAV say_your_p_sfx "audio/6650/say_your_p.wav" XGM2 6650
 WAV shredder_laugh_sfx "audio/6650/shredder_laugh.wav" XGM2 6650
 

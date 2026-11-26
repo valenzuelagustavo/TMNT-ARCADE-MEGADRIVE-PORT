@@ -4332,9 +4332,9 @@ SceneId showScene11() {
                     }
                     elevTimer = ELEV_DOOR_ANIM_TIME;
                     elevPhase = 1;
-                    // (25/11) Sonido de la puerta de la capsula del taladro (capsule_door_sfx) al abrirse
-                    // los ascensores; una sola vez, las dos puertas se abren juntas.
-                    XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    // (25/11) Sonido de la puerta al abrirse los ascensores; una sola vez, las dos puertas se abren juntas.
+                    // (26/11) elevator_door_sfx: el de la capsula con +15 dB (el original era muy bajo).
+                    XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
                     // Bloquear cámara en posición fija (más adelante que el centering)
                     cameraLockX = ZONE4_ELEV_LOCK;
                 }
