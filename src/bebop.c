@@ -61,6 +61,8 @@ static void bebopSetAnim(Bebop* b, u8 a, bool loop) {
     SPR_setAnimationLoop(b->sprite, loop);
 }
 
+#define BEBOP_DEAD_SINK 16   // (26/11) px que baja el cuerpo tirado al morir (2 tiles)
+
 // Anim MANUAL: se apaga la auto-animacion y el frame lo elige el estado. Es lo
 // mismo que hace el foot soldier de la alcantarilla, y hace falta acá porque
 // varias filas son DOS poses distintas pegadas (disparo parado/agachado,
@@ -83,9 +85,17 @@ static void bebopAuto(Bebop* b, u8 a, bool loop) {
 static void bebopRender(Bebop* b) {
     if (!b->sprite) return;
     SPR_setHFlip(b->sprite, (bool)(b->dir < 0));
+    // (26/11) Muerto y ya TIRADO (frame 2 de la fila de golpes): el dibujo
+    // acostado ocupa ~40 px de los 120 de la celda, pegado a la linea de pies
+    // de PARADO, y se veia flotando. Se lo baja BEBOP_DEAD_SINK px (dos tiles)
+    // sin tocar la celda; la sombra de ese cuadro viene dibujada para esto
+    // (gen_bebop_sheet.py, lying_shadow).
+    s16 sink = 0;
+    if (b->state == BEBOP_DEAD && b->timer <= BEBOP_DEAD_HOLD - 12)
+        sink = BEBOP_DEAD_SINK;
     SPR_setPosition(b->sprite,
                     (s16)(b->x - b->cameraOffsetX),
-                    (s16)(b->y - b->z - BEBOP_FOOT_OFFSET - b->cameraOffsetY));
+                    (s16)(b->y - b->z - BEBOP_FOOT_OFFSET - b->cameraOffsetY + sink));
     // Profundidad por lane, como todo el resto de la escena. EXCEPCION: en la
     // entrada pasa por la franja de arriba, donde estan los marcos del HUD
     // (que son sprites con profundidad 0), asi que ahi se lo manda ATRAS del

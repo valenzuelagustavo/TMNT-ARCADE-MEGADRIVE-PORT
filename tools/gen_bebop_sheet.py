@@ -192,11 +192,13 @@ def save(arr, path, src_im):
 # sombra de pie va en la linea de los pies (borde de abajo de la celda), pero
 # acostado el cuerpo ocupa ~40 px de alto y solo la mano y la bota llegan a
 # esa linea: el torso queda unos 8-10 px mas arriba y se lo veia "flotando"
-# sobre su sombra. Aca la sombra se rehace centrada bajo el cuerpo acostado
-# (ancho de todo el cuerpo, un poco mas alta que la de pie).
+# sobre su sombra. bebop.c baja ese cuadro BEBOP_DEAD_SINK (16) px al
+# dibujarlo (bajado no entra en la celda), asi que la sombra se rehace aca YA
+# subida esos 16 px: en pantalla queda en la linea del piso, debajo del cuerpo
+# acostado (ancho de todo el cuerpo, un poco mas alta que la de pie).
 HURT_ROW = 6
 LYING_FRAME = 2
-LYING_FLOOR_BACK = 7    # filas por encima del borde de abajo donde va el centro
+LYING_SHADOW_ROW = 110  # fila de la celda donde va el centro (en pantalla queda 16 px mas abajo)
 
 
 def lying_shadow(grid, raw, cw, ch):
@@ -205,8 +207,8 @@ def lying_shadow(grid, raw, cw, ch):
     y0, x0 = HURT_ROW * ch, LYING_FRAME * cw
     art = raw[y0:y0 + ch, x0:x0 + cw]
     one = boss_shadow.add(art, cw, ch, idx=1, dither=True,
-                          floor=ch - LYING_FLOOR_BACK,
-                          w_min=64, w_max=88, h=9)
+                          floor=LYING_SHADOW_ROW,
+                          w_min=64, w_max=96, h=9)
     out = grid.copy()
     out[y0:y0 + ch, x0:x0 + cw] = one
     return out
