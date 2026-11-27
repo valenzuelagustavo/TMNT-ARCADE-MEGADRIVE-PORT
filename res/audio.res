@@ -186,6 +186,8 @@ WAV hydrant_water_sfx "audio/6650/hydrant_water.wav" XGM2 6650
 WAV little_mouse_sfx  "audio/6650/little_mouse.wav" XGM2 6650
 // (27/11) mouser_landing: el Mouser que sale de un hueco del sewer toca el piso (baxter.c, RAT_FALL; solo los huecos de la cloaca).
 WAV mouser_landing_sfx "audio/6650/mouser_landing.wav" XGM2 6650
+// (27/11) wall_crack: la pared de la cloaca se raja antes de que salgan los Mouser (level3_1.c, swHoleStart). SINTETICO provisorio (tools/gen_wall_crack.py): 3 "tic", 0,285 s.
+WAV wall_crack_sfx "audio/6650/wall_crack.wav" XGM2 6650
 WAV drill_sfx "audio/6650/drill.wav" XGM2 6650
 WAV electric_shock_sfx "audio/6650/electric_shock.wav" XGM2 6650
 WAV capsule_door_sfx "audio/6650/capsule_door.wav" XGM2 6650

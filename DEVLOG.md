@@ -7200,3 +7200,11 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - No hubo que tocar res/ ni tools/: los dos sonidos ya estaban en el juego.
 - level3_1.c es CRLF: editado en binario conservandolos (diff de 6 lineas).
 - Solo compile level3_1.c con la toolchain cruzada del contenedor (sin errores); NO lo oi ni lo probe corriendo (ni emulador ni consola).
+
+## 27/11 (107) - Cloaca: SFX provisorio wall_crack (3 "tic") cuando la pared se raja antes de salir los Mouser
+- Pedido de Gustavo: generar un SFX para cuando los Mouser rompen la pared antes de salir, porque no encuentra el real; corto, dos o tres "tic tic". Es PROVISORIO hasta que aparezca el verdadero.
+- tools/gen_wall_crack.py (nuevo): sintetiza res/audio/wall_crack.wav (MONO 16 bit 13300 Hz, 0,40 s): 3 chasquidos secos (ruido pasa-banda 0,9-3,2 kHz con caida de 5-7 ms + un "toc" de seno que baja de tono), a los 0, 95 y 195 ms; el ultimo mas fuerte y con unas piedritas de escombro. El espaciado calza con SW_CRACK_T (6 cuadros por paso de la rajadura).
+- tools/gen_sfx_nov22.py: 'wall_crack' agregado a NAMES -> res/audio/6650/wall_crack.wav (6650 Hz mono, pico 96,9%, 0,285 s, 3784 bytes). res/audio.res: linea wall_crack_sfx (CRLF conservados).
+- src/level3_1.c, swHoleStart: al empezar a rajarse la pared (PATCH_CLOSED -> PATCH_CRACKING) suena wall_crack_sfx (CH2 prio 10; fallback CH3 prio 10). REEMPLAZA a la explosion generica sfxBoom(10) que sonaba ahi desde 1e2c2c8; si se quiere volver, es esa linea. Suena una sola vez por hueco (cada hueco se usa una vez).
+- Para cambiarlo por el SFX real: pisar res/audio/wall_crack.wav (MONO 16 bit) y correr python3 tools/gen_sfx_nov22.py.
+- Solo compile level3_1.c con la toolchain cruzada del contenedor (sin errores; el tamano 2048 de wall_crack_sfx en audio.h del contenedor lo deduje del redondeo a 256 que se vio con mouser_landing, NO corri rescomp sobre este WAV). NO lo oi ni lo probe corriendo (ni emulador ni consola): el sonido se juzgo solo por su envolvente (3 picos a ~0, 95 y 195 ms).

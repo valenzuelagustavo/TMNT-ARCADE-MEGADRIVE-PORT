@@ -727,7 +727,9 @@ static bool swHoleStart(u8 hole, u8 count) {
         s8 k = swPatchOf(hole);             // se raja (si estaba sano)
         if (k >= 0 && swPatch[(u8)k].st == PATCH_CLOSED) {
             swPatch[(u8)k].st = PATCH_CRACKING; swPatch[(u8)k].tick = 0;
-            sfxBoom(10);
+            // (27/11) Los "tic tic tic" de la pared que se raja (provisorio, sintetico); antes sfxBoom(10).
+            if (!XGM2_playPCMEx(wall_crack_sfx, sizeof(wall_crack_sfx), SOUND_PCM_CH2, 10, TRUE, FALSE))
+                XGM2_playPCMEx(wall_crack_sfx, sizeof(wall_crack_sfx), SOUND_PCM_CH3, 10, TRUE, FALSE);
         }
         return TRUE;
     }
