@@ -21,7 +21,7 @@
 //   GOLPES    aguanta SC_HP golpes. Cada golpe lo manda para atras SC_KNOCK_T cuadros (~90 px,
 //             mas que el alcance de cualquier golpe de las tortugas: no se encadenan) con el
 //             cuadro de "golpeado" y es invulnerable hasta que termina de retroceder. Suena
-//             boss_hit (el mismo que cuando se le pega a Baxter en la nave).
+//             baxter_hit_sfx (el mismo que cuando se le pega a los robots del latigo, robot.c).
 //   MUERTE    parpadea con llamas (dojo_tflame) y desaparece.
 //
 // OLEADA: SC_LIVE a la vez, entran por la DERECHA; cada muerte repone otro hasta matar SC_TOTAL.
@@ -43,8 +43,8 @@
 #define SC_BODY_H        56
 #define SC_HIT_DY        10       // tolerancia de lane de los golpes de las tortugas
 
-#define SC_WALK_Q         3       // avance: SC_WALK_Q / 4 px por cuadro
-#define SC_WALK_TICKS     9       // cuadros por cuadro de la caminata
+#define SC_WALK_Q         4       // avance: SC_WALK_Q / 4 px por cuadro (27/11: 3 -> 4, camina mas rapido)
+#define SC_WALK_TICKS     7       // cuadros por cuadro de la caminata (27/11: 9 -> 7, acompana la velocidad)
 #define SC_ENTER_PX       2       // px/f entrando
 #define SC_ENTER_STOP    52       // deja de "entrar" cuando esta a esto adentro del borde derecho
 #define SC_STANDOFF      46       // se frena a esta distancia de la tortuga

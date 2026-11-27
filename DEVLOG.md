@@ -7282,3 +7282,9 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - ROM: 50.688 B -> 25.344 B = -25.344 B (rescomp, medido regenerando las 3 lineas).
 - Calidad: a 6650 Hz el ancho de banda es ~3,3 kHz (antes ~6,6 kHz): la voz se entiende pero queda mas apagada ("sibilantes" perdidas). NO la oi.
 - Verificacion: gcc -fsyntax-only de intro_arcade.c sin errores y rescomp de las 3 lineas. NO compile el juego completo, no probe la intro en emulador ni en consola.
+
+## 27/11 (117) - Escorpion: camina mas rapido y el SFX de golpe es el de los robots del latigo
+- Pedido de Gustavo: "Los escorpiones deben moverse un poco mas rapido cuando caminan. El SFX que debe sonar al golpearlos esta mal... Debe ser el mismo que el que suena cuando golpeas a los robots del latigo."
+- SFX (src/dojo_scorpion.c): robot.c (robotDamage) toca `baxter_hit_sfx` (CH3, prio 15, halfRate), no `boss_hit`. Mi lectura anterior ("el de Baxter en su nave") fue mal: use `boss_hit` por error. Ahora el escorpion toca `baxter_hit_sfx` con los mismos parametros que robot.c. Sin ROM extra.
+- Velocidad (src/dojo_scorpion.h): SC_WALK_Q 3 -> 4 (0,75 -> 1 px por cuadro, +33%) y SC_WALK_TICKS 9 -> 7 (la caminata de patas acompana). Medido en el emulador de prueba: 24 px en 24 cuadros. Si queda corto/largo, es solo SC_WALK_Q (5 = 1,25 px/cuadro).
+- Verificacion: gcc -fsyntax-only sin errores y de nuevo la prueba en PicoDrive headless (ROM de prueba sin LTO, oleada en x=120): mismo flujo, 4 muertes y camara libre. NO oi el sonido ni probe en consola; no corri el build completo.

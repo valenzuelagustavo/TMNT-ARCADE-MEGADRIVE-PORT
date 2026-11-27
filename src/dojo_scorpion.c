@@ -183,8 +183,8 @@ static bool scGetsHit(Scorp* s, Player** pls, u8 nPl) {
     for (u8 k = 0; k < nPl; k++) {
         if (!playerAttackHitsBossBand(pls[k], s->x, s->lane, SC_BODY_HALF_W,
                                       (s16)(-SC_BODY_H), -2, SC_HIT_DY, SC_HIT_DY)) continue;
-        // El mismo golpe que suena cuando se le pega a Baxter en la nave.
-        XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        // (27/11) El mismo golpe que suena al pegarle a los robots del latigo (robot.c: baxter_hit_sfx).
+        XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
         s->hp = (s16)(s->hp - (isPlayerSpecialAttack(pls[k]) ? 2 : 1));
         s->kdir = (s8)((s->x >= getPlayerHurtCX(pls[k])) ? 1 : -1);    // se aleja de la tortuga
         s->t = 0;
