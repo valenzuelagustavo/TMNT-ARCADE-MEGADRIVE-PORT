@@ -120,7 +120,7 @@ static void boomUpdate(s16 camX) {
 
 // ---------------------------------------------------------------------------
 // AUTO con foot soldiers (fw_car_l / fw_car_r: dos mitades de 96x104, una anim
-// por color). Arcade (cuadros 1880-1990): entra por la izquierda, cruza la
+// por color: 0 rojo, 1 amarillo; el azul es el rojo con otra paleta). Arcade (cuadros 1880-1990): entra por la izquierda, cruza la
 // pantalla en ~100 frames y los soldiers saltan mientras pasa.
 // ---------------------------------------------------------------------------
 #define CAR_W          192
@@ -144,6 +144,13 @@ enum { CAR_RED = 0, CAR_BLUE = 1, CAR_YELLOW = 2 };
 static const u8 carRiders[3]    = { 4, 3, 2 };
 static const u8 carRiderType[3] = { ENEMY_TYPE_FOOT_SOLDIER, ENEMY_TYPE_FOOT_SOLDIER_HAMMER,
                                     ENEMY_TYPE_FOOT_SOLDIER };
+// (27/11) Arte nuevo (res/images/lvl_5_freeway/carros e motos.png): la hoja trae SOLO el rojo
+// (anim 0) y el amarillo (anim 1). El azul de los martilleros es la hoja del rojo con el rojo
+// de la paleta (indices 10 y 11) pasado a azul: carStart arma esa paleta y la sube a PAL3.
+static const u8 carAnim[3] = { 0, 0, 1 };
+#define CAR_PAL_RED_HI   10
+#define CAR_PAL_RED_LO   11
+static u16 carPalBlue[16];
 static struct {
     u8 on; u8 color; s16 x; u8 acc; Sprite* s[2];
     u8 left;        // los que todavia tienen que saltar
@@ -158,13 +165,20 @@ static void carRelease(void) {
 static bool carStart(u8 color, s16 camX) {
     if (car.on || car.left) return FALSE;
     if (!sprVramFits((u16)(fw_car_l.maxNumTile + fw_car_r.maxNumTile))) return FALSE;
-    PAL_setPalette(PAL3, fw_car_l.palette->data, DMA);
+    const u16* carPal = fw_car_l.palette->data;
+    if (color == CAR_BLUE) {
+        memcpy(carPalBlue, carPal, sizeof(carPalBlue));
+        carPalBlue[CAR_PAL_RED_HI] = RGB24_TO_VDPCOLOR(0x0000DA);
+        carPalBlue[CAR_PAL_RED_LO] = RGB24_TO_VDPCOLOR(0x000091);
+        carPal = carPalBlue;
+    }
+    PAL_setPalette(PAL3, carPal, DMA);
     car.s[0] = SPR_addSprite(&fw_car_l, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
     car.s[1] = car.s[0] ? SPR_addSprite(&fw_car_r, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE)) : NULL;
     if (!car.s[0] || !car.s[1]) { carRelease(); return FALSE; }
     for (u16 k = 0; k < 2; k++) {
         SPR_setAutoAnimation(car.s[k], FALSE);
-        SPR_setAnimAndFrame(car.s[k], color, 0);
+        SPR_setAnimAndFrame(car.s[k], carAnim[color], 0);
         SPR_setDepth(car.s[k], (s16)(-CAR_FEET - 8));
     }
     car.on = 1; car.color = color; car.x = (s16)(camX - CAR_W); car.acc = 0;

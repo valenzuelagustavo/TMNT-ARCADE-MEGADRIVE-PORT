@@ -6,13 +6,16 @@
 # que compila rescomp para los "actores" del nivel (level5_1.c), y pasa la capa
 # lejana a la paleta del fondo para liberar PAL3:
 #
-#   foot_car.png (3 autos de 192x102: rojo, azul, amarillo, con los foot
-#   soldiers arriba; paleta propia de 16) -> fw_car_l.png / fw_car_r.png:
+#   carros e motos.png (27/11; autos rojo y amarillo de 192x102 con los foot
+#   soldiers arriba, moto, moto empinada y moto sola; 16 colores, la paleta
+#   de los foot soldiers) -> fw_car_l.png / fw_car_r.png:
 #       las dos MITADES (96x104) de cada auto, una fila por color (anim 0
-#       rojo, 1 azul, 2 amarillo). Un frame de 24x13 tiles necesitaria 24
-#       sprites de hardware (tope de SGDK: 16). Paleta del auto -> PAL3.
-#   foot_motocycle.png (116x61) -> fw_moto.png 120x64, en la paleta del
-#       auto (PAL3; los azules y lilas van al mas cercano).
+#       rojo, 1 amarillo; el azul es el rojo con otra paleta, ver carStart).
+#       Un frame de 24x13 tiles necesitaria 24 sprites de hardware (tope de
+#       SGDK: 16). Paleta de la hoja -> PAL3.
+#   -> fw_moto.png (120x64), fw_moto_alone-sheet.png (120x64, la moto sin el
+#       soldier) y fw_moto_wheelie.png (120x96, empinada; sin usar todavia).
+#   (foot_car.png y foot_motocycle.png, los rips viejos, ya no los lee nadie.)
 #   foot_with_bomb.png (RGBA) -> en la paleta del morado (PAL2):
 #       fw_thrower.png  celdas de 64x104, pies abajo y centrados:
 #           anim 0 camina con el misil arriba (2 frames), anim 1 lo tira,
@@ -96,23 +99,36 @@ def crop(arr):
 
 
 def main():
-    # --- Autos ---------------------------------------------------------------
-    car = Image.open(os.path.join(D, 'foot_car.png'))
-    cpal = pal_of(car)
-    a = np.array(car)
-    rows = np.nonzero((a != 0).any(1))[0]
-    segs, s, p = [], rows[0], rows[0]
-    for r in rows[1:]:
-        if r != p + 1:
-            segs.append((s, p))
-            s = r
-        p = r
-    segs.append((s, p))
-    assert len(segs) == 3, segs
-    L = np.zeros((104 * 3, 96), np.uint8)
-    R = np.zeros((104 * 3, 96), np.uint8)
+    # --- Autos y motos (27/11): la hoja "carros e motos.png" -----------------
+    # La armo Gustavo con los colores pasados a la paleta de los foot soldiers
+    # (16 colores, indice 0 = transparente). Trae el auto ROJO y el AMARILLO (el
+    # azul de los martilleros sale del rojo con otra paleta: carStart), la moto
+    # de siempre, la moto empinada ("willie") y la moto SOLA. Arriba a la izquierda
+    # tiene una tira con la paleta (filas 0..7): no es arte.
+    sheet = Image.open(os.path.join(D, 'carros e motos.png'))
+    assert sheet.mode == 'P'
+    cpal = pal_of(sheet)
+    a = np.array(sheet)
+    a[:20] = 0
+    CAR_X1 = 203                        # a la derecha de esta columna estan las motos
+
+    def row_segs(m):
+        rows = np.nonzero(m.any(1))[0]
+        out, s0, p0 = [], rows[0], rows[0]
+        for r in rows[1:]:
+            if r != p0 + 1:
+                out.append((s0, p0))
+                s0 = r
+            p0 = r
+        out.append((s0, p0))
+        return out
+
+    segs = row_segs(a[:, :CAR_X1] != 0)
+    assert len(segs) == 2, segs         # rojo, amarillo
+    L = np.zeros((104 * 2, 96), np.uint8)
+    R = np.zeros((104 * 2, 96), np.uint8)
     for k, (y0, y1) in enumerate(segs):
-        c = crop(a[y0:y1 + 1])
+        c = crop(a[y0:y1 + 1, :CAR_X1])
         h, w = c.shape
         assert w <= 192 and h <= 104, (w, h)
         cell = np.zeros((104, 192), np.uint8)
@@ -122,16 +138,26 @@ def main():
     save_p(L, cpal, os.path.join(D, 'fw_car_l.png'))
     save_p(R, cpal, os.path.join(D, 'fw_car_r.png'))
 
-    # --- Moto (paleta del auto) ---------------------------------------------
-    moto = Image.open(os.path.join(D, 'foot_motocycle.png')).convert('RGBA')
-    mi = np.array(Image.open(os.path.join(D, 'foot_motocycle.png')))
-    mr = np.array(moto)
-    mr[mi == 0, 3] = 0
-    # El rojo es la sombra del rip; el negro (el auto no tiene: su indice 0 es
-    # el transparente) va al gris oscuro del auto.
-    m = crop(remap_rgba(mr, cpal, drop={(255, 0, 0)},
-                        force={(0, 0, 0): cpal.index((74, 72, 74))}))
-    save_p(place(120, 64, m), cpal, os.path.join(D, 'fw_moto.png'))
+    # Motos: de arriba a abajo normal, empinada y sola. La normal y la sola van
+    # en celdas de 120x64 con el MISMO x y los pies abajo (cuando le pegan al
+    # soldier la moto sigue sin saltar); la empinada (mas alta) en una de 120x96.
+    msegs = row_segs(a[:, CAR_X1:] != 0)
+    assert len(msegs) == 3, msegs       # normal, willie, sola
+
+    def moto_cell(seg, cell_h, x0=None):
+        y0, y1 = seg
+        m = crop(a[y0:y1 + 1, CAR_X1:])
+        h, w = m.shape
+        assert w <= 120 and h <= cell_h, (w, h)
+        out = np.zeros((cell_h, 120), np.uint8)
+        x0 = (120 - w) // 2 if x0 is None else x0
+        out[cell_h - h:, x0:x0 + w] = m
+        return out
+
+    save_p(moto_cell(msegs[0], 64, 3), cpal, os.path.join(D, 'fw_moto.png'))
+    save_p(moto_cell(msegs[2], 64, 3), cpal, os.path.join(D, 'fw_moto_alone-sheet.png'))
+    # La empinada todavia no la usa el juego (no esta en ningun .res).
+    save_p(moto_cell(msegs[1], 96), cpal, os.path.join(D, 'fw_moto_wheelie.png'))
 
     # --- Los que tiran el misil / la goma (paleta del morado) ----------------
     fpal = pal_of(Image.open(os.path.join(SPR, 'foot_soldier_purple_13x13.png')))

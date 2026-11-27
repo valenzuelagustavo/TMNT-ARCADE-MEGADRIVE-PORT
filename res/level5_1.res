@@ -29,8 +29,9 @@ IMAGE   bg_freeway_far    "images/lvl_5_freeway/bg_freeway_far_p0.png" NONE ALL
 // (12/10) Actores de la autopista (tools/gen_level5_actors.py, desde los rips
 // foot_car.png, foot_motocycle.png y foot_with_bomb.png):
 //   fw_car_l / fw_car_r  las dos mitades (96x104) del auto lleno de foot
-//                        soldiers; anim 0 rojo, 1 azul, 2 amarillo. PAL3
-//                        (su paleta es la de la hoja).
+//                        soldiers; anim 0 rojo, 1 amarillo (27/11: arte nuevo,
+//                        "carros e motos.png"; el azul sale del rojo con otra
+//                        paleta, ver carStart). PAL3 (la paleta de la hoja).
 //   fw_moto              la moto (120x64), en la paleta del auto (PAL3)
 //   fw_thrower           el morado con el misil / la goma, celdas de 64x104:
 //                        anim 0 camina con el misil, 1 lo tira, 2 camina con
