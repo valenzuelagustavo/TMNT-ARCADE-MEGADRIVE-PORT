@@ -81,6 +81,8 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 #define SP_MISSILE     (STAGE_SPECIAL + 6)
 #define SP_TIRE        (STAGE_SPECIAL + 7)
 #define SP_RODNEY      (STAGE_SPECIAL + 8)   // (08/11) el robot del latigo (kind 53 del arcade)
+#define SP_BIKES2W     (STAGE_SPECIAL + 9)   // (27/11) las motos de las oleadas de SOLO motos: se empinan
+#define SP_BIKES3W     (STAGE_SPECIAL + 10)  //   a mitad de la carretera (ver bikesWheelie)
 
 static void sfxHit(void) {
     XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
@@ -254,8 +256,27 @@ static void carUpdate(Player** pls, u8 nPl, s16 camX) {
 static struct {
     u8 on; s16 x, y; u8 acc; Sprite* s; u8 hitMask;
     u8 alone; Sprite* a;          // (23/10) sin el soldier
+    u8 wh;                        // (27/11) la moto esta EMPINADA (anim 1 de fw_moto_ww)
 } bike[BIKE_MAX];
 static u8 bikesOn;
+static u16 bikeIdx0;              // tiles de la primera moto (las otras apuntan ahi)
+
+// --- (27/11) Las motos se empinan ("willie") --------------------------------
+// Solo en las oleadas de SOLO motos (SP_BIKES2W / SP_BIKES3W). Esas motos usan fw_moto_ww: UN
+// sprite de 136x96 con dos animaciones (0 = moto normal, 1 = empinada), asi que empinarse es solo
+// cambiar de animacion (nada de pedir VRAM en medio del juego: antes se quedaban sin dibujar
+// cuando habia una explosion a la vez, y 3 empinadas de 12 sprites de VDP pasaban de los 80).
+// Cuando la que viene primero llega a la mitad de la pantalla, TODAS las que siguen con su
+// soldier se empinan y siguen asi hasta salir. Si le pegan a una empinada, el soldier cae y la
+// moto sigue sola, ya con las ruedas abajo (fw_moto_alone). La celda es 13 px mas ancha a la
+// izquierda que la de fw_moto (el arte de la empinada es mas largo): se dibuja BIKE_WH_DX px a la
+// izquierda, asi la moto normal queda donde siempre.
+#define BIKE_WW_H        96
+#define BIKE_WH_DX      -10
+#define BIKE_WH_X       150    // centro de la moto en pantalla en que se empinan
+#define RIDER_DX_WH       7    // centro del soldier en la empinada (px desde el borde izq. de la moto normal)
+static bool bikeWheelieWave;   // esta oleada se empina (usa fw_moto_ww)
+static bool bikeWheelied;      // ya se empinaron
 
 // --- (23/10) El soldier que se cae de la moto ---------------------------------
 #define RIDER_DX        42      // centro del soldier en la moto (px desde su borde izq)
@@ -327,9 +348,10 @@ static bool bikeGoAlone(u16 i) {
     return TRUE;
 }
 
-static bool bikesStart(u8 n, s16 camX) {
+static bool bikesStart(u8 n, s16 camX, bool wheelie) {
     if (bikesOn) return FALSE;
-    if (!sprVramFits(fw_moto.maxNumTile)) return FALSE;
+    const SpriteDefinition* def = wheelie ? &fw_moto_ww : &fw_moto;
+    if (!sprVramFits(def->maxNumTile)) return FALSE;
     PAL_setPalette(PAL3, fw_car_l.palette->data, DMA);
     static const s16 laneY[BIKE_MAX] = { 146, 178, 210 };
     static const s16 lag[BIKE_MAX]   = { 0, 56, 24 };
@@ -337,23 +359,41 @@ static bool bikesStart(u8 n, s16 camX) {
     for (u16 i = 0; i < n; i++) {
         s16 y = (n == 2) ? laneY[i * 2] : laneY[i];
         if (i == 0) {
-            bike[i].s = SPR_addSprite(&fw_moto, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+            bike[i].s = SPR_addSprite(def, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
             if (!bike[i].s) return FALSE;
             base = (u16)(bike[i].s->attribut & TILE_INDEX_MASK);
         } else {
-            bike[i].s = SPR_addSpriteEx(&fw_moto, -128, -128,
+            bike[i].s = SPR_addSpriteEx(def, -128, -128,
                                         TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, base),
                                         SPR_FLAG_AUTO_VISIBILITY);
             if (!bike[i].s) continue;
         }
         SPR_setAutoAnimation(bike[i].s, FALSE);
         bike[i].on = 1; bike[i].y = y; bike[i].acc = 0; bike[i].hitMask = 0;
-        bike[i].alone = 0; bike[i].a = NULL;
+        bike[i].alone = 0; bike[i].a = NULL; bike[i].wh = 0;
         bike[i].x = (s16)(camX - BIKE_W - lag[i]);
         SPR_setDepth(bike[i].s, (s16)-y);
     }
     bikesOn = 1;
+    bikeWheelieWave = wheelie; bikeWheelied = FALSE;
     return TRUE;
+}
+
+// Las motos pasan a la animacion 1 (empinada). La dueña de los tiles tambien, aunque ya no se vea
+// (a una escondida SGDK no le sube los tiles: se suben a mano).
+static void bikesWheelie(void) {
+    bikeWheelied = TRUE;
+    for (u16 i = 0; i < BIKE_MAX; i++) {
+        if (!bike[i].s) continue;
+        SPR_setAnim(bike[i].s, 1);
+        bike[i].wh = (bike[i].on && !bike[i].alone) ? 1 : 0;
+    }
+    // SGDK aplica el cambio de cuadro diferido (s->frame todavia es el viejo) y a la dueña escondida
+    // no le sube nada: los tiles de la empinada se suben a mano, de una vez, asi llegan junto con
+    // la tabla de sprites nueva (si no se ven 6+ cuadros las motos armadas con los tiles viejos).
+    if (bike[0].s)
+        VDP_loadTileSet(fw_moto_ww.animations[1]->frames[0]->tileset,
+                        (u16)(bike[0].s->attribut & TILE_INDEX_MASK), DMA_QUEUE);
 }
 
 static void bikesUpdate(Player** pls, u8 nPl, s16 camX) {
@@ -362,7 +402,12 @@ static void bikesUpdate(Player** pls, u8 nPl, s16 camX) {
     // otras, que apuntan a sus tiles, la siguen.
     // Si la primera ya esta escondida SGDK no le vuelve a subir los tiles:
     // se suben a mano.
-    static u16 bikeIdx0;
+    if (bikeWheelieWave && !bikeWheelied) {
+        s16 lead = -32000;                           // la que viene primero (la de mas a la derecha)
+        for (u16 i = 0; i < BIKE_MAX; i++)
+            if (bike[i].on && bike[i].x > lead) lead = bike[i].x;
+        if (lead + BIKE_W / 2 - camX >= BIKE_WH_X) bikesWheelie();
+    }
     if (bike[0].s) {
         u16 idx = bike[0].s->attribut & TILE_INDEX_MASK;
         if (idx != bikeIdx0 && !bike[0].on && bike[0].s->frame)
@@ -384,7 +429,7 @@ static void bikesUpdate(Player** pls, u8 nPl, s16 camX) {
         for (u8 k = 0; k < nPl && !bike[i].alone; k++) {
             if (!playerAttackHitsBox(pls[k], cx, bike[i].y, BIKE_HALF_W, BIKE_BODY_H)) continue;
             sfxHitFoot();
-            riderFall((s16)(bike[i].x + RIDER_DX), bike[i].y, -1);
+            riderFall((s16)(bike[i].x + (bike[i].wh ? RIDER_DX_WH : RIDER_DX)), bike[i].y, -1);
             addPlayerScore(pls[k], 1);
             if (!bikeGoAlone(i)) dead = TRUE;
             break;
@@ -410,8 +455,11 @@ static void bikesUpdate(Player** pls, u8 nPl, s16 camX) {
         }
         any = TRUE;
         Sprite* bs = bike[i].alone ? bike[i].a : bike[i].s;
-        if (bs)
-            SPR_setPosition(bs, (s16)(bike[i].x - camX), (s16)(bike[i].y - BIKE_H - stageCamY));
+        if (bs) {
+            bool ww = bikeWheelieWave && (bs == bike[i].s);  // fw_moto_ww: celda de 136x96, corrida a la izquierda
+            SPR_setPosition(bs, (s16)(bike[i].x - camX + (ww ? BIKE_WH_DX : 0)),
+                            (s16)(bike[i].y - (ww ? BIKE_WW_H : BIKE_H) - stageCamY));
+        }
     }
     if (!any) bikesRelease();
 }
@@ -1106,8 +1154,10 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
     case SP_CAR_RED:    return carStart(CAR_RED, camX);
     case SP_CAR_BLUE:   return carStart(CAR_BLUE, camX);
     case SP_CAR_YELLOW: return carStart(CAR_YELLOW, camX);
-    case SP_BIKES2:     return bikesStart(2, camX);
-    case SP_BIKES3:     return bikesStart(3, camX);
+    case SP_BIKES2:     return bikesStart(2, camX, FALSE);
+    case SP_BIKES3:     return bikesStart(3, camX, FALSE);
+    case SP_BIKES2W:    return bikesStart(2, camX, TRUE);
+    case SP_BIKES3W:    return bikesStart(3, camX, TRUE);
     case SP_MISSILE:    return thrStart(0, side, camX);
     case SP_TIRE:       return thrStart(1, side, camX);
     case SP_RODNEY:     return rodStart(side, camX);
@@ -1255,6 +1305,8 @@ static void bossRelease51(void) {
 #define CY  SP_CAR_YELLOW
 #define B2  SP_BIKES2
 #define B3  SP_BIKES3
+#define B2W SP_BIKES2W      // (27/11) solo motos: se empinan a mitad de carretera
+#define B3W SP_BIKES3W
 #define MS  SP_MISSILE
 #define TR  SP_TIRE
 #define RD  SP_RODNEY
@@ -1279,11 +1331,11 @@ static const StageWave waves51[] = {
     // x768: cuchillos
     {  596,  416, 2, { KN, KN }, { +1, +1 }, { 0 } },
     // x840: tres motos; x872 un morado
-    {  668,  488, 3, { WT, B3, P }, { 0, 0, +1 }, { 0 } },
+    {  668,  488, 3, { WT, B3W, P }, { 0, 0, +1 }, { 0 } },
     // x896: misiles
     {  724,  544, 2, { MS, MS }, { +1, +1 }, { 0 } },
     // x944: dos motos (de izquierda a derecha)
-    {  772,  592, 2, { WT, B2 }, { 0, 0 }, { 0 } },
+    {  772,  592, 2, { WT, B2W }, { 0, 0 }, { 0 } },
     // x1024: misiles
     {  852,  672, 2, { MS, MS }, { +1, +1 }, { 0 } },
     // cam 768 (layer x >= 0x30000): el auto AMARILLO + dos motos (x1112)
@@ -1323,6 +1375,8 @@ static const StageWave waves51[] = {
 #undef CY
 #undef B2
 #undef B3
+#undef B2W
+#undef B3W
 #undef MS
 #undef TR
 #undef RD

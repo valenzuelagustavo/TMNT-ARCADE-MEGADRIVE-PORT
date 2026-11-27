@@ -14,7 +14,8 @@
 #       Un frame de 24x13 tiles necesitaria 24 sprites de hardware (tope de
 #       SGDK: 16). Paleta de la hoja -> PAL3.
 #   -> fw_moto.png (120x64), fw_moto_alone-sheet.png (120x64, la moto sin el
-#       soldier) y fw_moto_wheelie.png (120x96, empinada; sin usar todavia).
+#       soldier) y fw_moto_ww.png (136x192: la moto normal y la empinada, 2 animaciones de 136x96;
+#       las usan las motos de las oleadas de level5_1.c que se empinan).
 #   (foot_car.png y foot_motocycle.png, los rips viejos, ya no los lee nadie.)
 #   foot_with_bomb.png (RGBA) -> en la paleta del morado (PAL2):
 #       fw_thrower.png  celdas de 64x104, pies abajo y centrados:
@@ -144,20 +145,29 @@ def main():
     msegs = row_segs(a[:, CAR_X1:] != 0)
     assert len(msegs) == 3, msegs       # normal, willie, sola
 
-    def moto_cell(seg, cell_h, x0=None):
+    def moto_cell(seg, cell_h, x0=None, cell_w=120):
         y0, y1 = seg
         m = crop(a[y0:y1 + 1, CAR_X1:])
         h, w = m.shape
-        assert w <= 120 and h <= cell_h, (w, h)
-        out = np.zeros((cell_h, 120), np.uint8)
-        x0 = (120 - w) // 2 if x0 is None else x0
+        assert w <= cell_w and h <= cell_h, (w, h)
+        out = np.zeros((cell_h, cell_w), np.uint8)
+        x0 = (cell_w - w) // 2 if x0 is None else x0
         out[cell_h - h:, x0:x0 + w] = m
         return out
 
     save_p(moto_cell(msegs[0], 64, 3), cpal, os.path.join(D, 'fw_moto.png'))
     save_p(moto_cell(msegs[2], 64, 3), cpal, os.path.join(D, 'fw_moto_alone-sheet.png'))
-    # La empinada todavia no la usa el juego (no esta en ningun .res).
-    save_p(moto_cell(msegs[1], 96), cpal, os.path.join(D, 'fw_moto_wheelie.png'))
+    # Las motos de las oleadas "se empinan" (level5_1.c, bikesWheelie): UN sprite de 136x96
+    # (17x12 tiles) con dos filas = dos animaciones: 0 = la moto normal (abajo de la celda, 13 px
+    # a la derecha del borde) y 1 = la empinada ("willie", pegada al borde izquierdo). Asi la
+    # empinada se pone con solo cambiar de animacion. level5_1.c la dibuja BIKE_WH_DX (-10) px a
+    # la izquierda: la normal queda en el mismo x que fw_moto (3 px) y la empinada con la rueda de
+    # atras donde estaba la de la normal.
+    WW_W, WW_H, WW_XN = 136, 96, 13
+    ww = np.zeros((WW_H * 2, WW_W), np.uint8)
+    ww[:WW_H] = moto_cell(msegs[0], WW_H, WW_XN, WW_W)
+    ww[WW_H:] = moto_cell(msegs[1], WW_H, 0, WW_W)
+    save_p(ww, cpal, os.path.join(D, 'fw_moto_ww.png'))
 
     # --- Los que tiran el misil / la goma (paleta del morado) ----------------
     fpal = pal_of(Image.open(os.path.join(SPR, 'foot_soldier_purple_13x13.png')))

@@ -14,6 +14,9 @@ SPRITE  fw_missile "images/lvl_5_freeway/fw_missile.png"  8 4   FAST 0
 SPRITE  fw_tire    "images/lvl_5_freeway/fw_tire.png"     8 7   FAST 0
 SPRITE  fw_bomb_boom "images/lvl_5_freeway/fw_bomb_boom.png" 8 8 FAST 0
 SPRITE  fw_moto_alone "images/lvl_5_freeway/fw_moto_alone-sheet.png" 15 8 FAST 0
+// (27/11) las motos de las oleadas de SOLO motos (level5_1.c, bikesStart/bikesWheelie): un sprite de 136x96 con 2 animaciones
+// (0 = moto normal, 1 = empinada). Optimizado a pocos sprites de VDP (8: el tope de pantalla es 80), PAL3.
+SPRITE  fw_moto_ww "images/lvl_5_freeway/fw_moto_ww.png" 17 12 NONE 0 NONE SPRITE SLOW
 SPRITE  fw_tire_pile  "images/lvl_5_freeway/pile_tire.png"           7 10 FAST 0
 // (22/11) JEFE MOUSER (Mega Mode, src/mouser_boss.c). Hoja generada por tools/gen_mouser_boss.py desde
 // mouser_boss.png (16 colores con la sombra negra con dithering): celdas de 104x104, 6 animaciones
