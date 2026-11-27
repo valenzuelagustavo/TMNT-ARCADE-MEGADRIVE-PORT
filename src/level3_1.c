@@ -214,6 +214,15 @@ static u8 swHoleUsed;       // (03/11) bit por hueco ya usado: no vuelve a solta
 #define SW_RAT_ANIM_T     4     // frames de juego por cuadro de la corrida
 #define SW_RAT_MAX_LIFE 1800    // red de seguridad: se suelta igual a los 30 s
 enum { RAT_WAIT = 0, RAT_RUN, RAT_STOP, RAT_DONE };
+// (27/11) Chillido (little_mouse_sfx): suena cada tanto mientras haya una ratita a la vista. La primera vez
+// ~0,5 s despues de aparecer y despues cada 2 a 4 s. CH2 con prioridad 4 (la mas baja): cualquier golpe, voz
+// o explosion lo corta, y si CH2 esta ocupado con algo mas fuerte no suena (se reintenta a los 0,5 s).
+#define SW_RAT_SQ_FIRST    30
+#define SW_RAT_SQ_MIN     120
+#define SW_RAT_SQ_RAND    120
+#define SW_RAT_SQ_RETRY    30
+#define SW_RAT_SQ_PRIO      4
+static u16 swRatSq;
 // camX: la camara que la hace entrar; dir: -1 entra por la derecha y corre a
 // la izquierda, +1 al reves; stops: cuantas veces frena (1 o 2).
 static const struct { s16 camX; s8 dir; u8 stops; } swRatDef[SW_RAT_N] = {
@@ -230,6 +239,7 @@ static void swRatRelease(u16 i) {
 }
 
 static void swRatsUpdate(s16 camX) {
+    bool seen = FALSE;                       // hay una ratita a la vista (para el chillido)
     for (u16 i = 0; i < SW_RAT_N; i++) {
         s8 dir = swRatDef[i].dir;
         if (swRat[i].st == RAT_DONE) continue;
@@ -283,7 +293,14 @@ static void swRatsUpdate(s16 camX) {
             }
         }
         SPR_setPosition(swRat[i].spr, (s16)(swRat[i].x - camX), (s16)(SW_RAT_TOP - stageCamY));
+        { s16 rx = (s16)(swRat[i].x - camX); if (rx > -SW_RAT_W && rx < SCREEN_W) seen = TRUE; }
     }
+    if (!seen) { swRatSq = SW_RAT_SQ_FIRST; return; }     // sin ratas a la vista: la proxima aparece y chilla pronto
+    if (swRatSq) { swRatSq--; return; }
+    if (XGM2_playPCMEx(little_mouse_sfx, sizeof(little_mouse_sfx), SOUND_PCM_CH2, SW_RAT_SQ_PRIO, TRUE, FALSE))
+        swRatSq = (u16)(SW_RAT_SQ_MIN + (random() % SW_RAT_SQ_RAND));
+    else
+        swRatSq = SW_RAT_SQ_RETRY;
 }
 
 // ---------------------------------------------------------------------------
@@ -762,6 +779,7 @@ static void swInit(void) {
         swPatch[k].st = PATCH_CLOSED; swPatch[k].frame = 0; swPatch[k].tick = 0; swPatch[k].spr = NULL;
     }
     for (u16 i = 0; i < SW_RAT_N; i++) { swRat[i].spr = NULL; swRat[i].st = RAT_WAIT; }
+    swRatSq = SW_RAT_SQ_FIRST;
     swGator.spr = NULL; swGatorNext = 0; swGatorWait = 0;      // (01/11) caiman
     for (u16 k = 0; k < SW_POLE_N; k++) swPole[k] = NULL;      // (03/11) postes
     swPoleS.st = POLE_UP; swPoleS.offq = 0; swPoleS.vq = 0; swPoleS.t = 0; swPoleS.hitMask = 0;

@@ -3,6 +3,7 @@
 #   refill_life.wav              -> la barrita de vida que se rellena en los titulos de nivel
 #   hydrant_water.wav            -> el chorro de agua del hidrante roto
 #   foot_soldier_explode_v2.wav  -> explosion de los foot soldiers (reemplaza a foot_soldier_explode)
+#   little_mouse.wav (27/11)     -> chillido de las ratitas decorativas del sewer (level3_1.c, swRatsUpdate)
 # Llegaron MONO 16-bit 13300 Hz y BAJOS (pico 12% / 37% / 23%). Pasos: puntas recortadas (umbral GATE del pico, 10 ms
 # antes / 20 ms despues), fade de salida de 5 ms, normalizado a pico 96,9% (como baxter_hit), pasa-bajos + resample a
 # 6650 Hz (kaiser, igual que tools/gen_wav_6650.py), 16 bit mono. Los originales quedan en res/audio/<nombre>.wav.
@@ -19,7 +20,7 @@ OUT_RATE = 6650
 PEAK = 0.969
 GATE = 0.03
 PRE_MS, POST_MS, FADE_MS = 10, 20, 5
-NAMES = ['refill_life', 'hydrant_water', 'foot_soldier_explode_v2']
+NAMES = ['refill_life', 'hydrant_water', 'foot_soldier_explode_v2', 'little_mouse']
 
 
 def main():

@@ -182,6 +182,8 @@ WAV foot_soldier_explode "audio/6650/foot_soldier_explode_v2.wav" XGM2 6650
 //   hydrant_water  chorro de agua del hidrante roto (street_2_1.c, hydUpdate)
 WAV refill_life_sfx   "audio/6650/refill_life.wav" XGM2 6650
 WAV hydrant_water_sfx "audio/6650/hydrant_water.wav" XGM2 6650
+// (27/11) little_mouse: chillido de las ratitas decorativas del sewer (level3_1.c, swRatsUpdate). tools/gen_sfx_nov22.py: 0,409 s, pico 96,9%.
+WAV little_mouse_sfx  "audio/6650/little_mouse.wav" XGM2 6650
 WAV drill_sfx "audio/6650/drill.wav" XGM2 6650
 WAV electric_shock_sfx "audio/6650/electric_shock.wav" XGM2 6650
 WAV capsule_door_sfx "audio/6650/capsule_door.wav" XGM2 6650
