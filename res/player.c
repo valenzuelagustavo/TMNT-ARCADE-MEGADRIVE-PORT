@@ -150,7 +150,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
         case 1: spriteDef = &mike_player; break;
         case 2: spriteDef = &don_player;  break;
         case 3: spriteDef = &raph_player; break;
-        case PLAYER_CHAR_SLASH: spriteDef = &slash_player; break;   // (26/10)
+        // (27/11) SLASH sin arte (se saco slash_player para ganar ROM)
     }
     p->isSlash    = (selectedCharacter == PLAYER_CHAR_SLASH);
     p->slashGuard = 0;
@@ -2142,7 +2142,6 @@ static const u16 turtleArcadePal[16] = {
 };
 
 const u16* playerSheetPalette(void) {
-    if (slashMode) return slash_player.palette->data;
     return (dificultad == DIFICULTAD_ARCADE) ? turtleArcadePal : leo_player.palette->data;
 }
 

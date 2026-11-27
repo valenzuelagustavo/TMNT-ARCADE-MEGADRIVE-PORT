@@ -7,6 +7,7 @@
 #include "level1.h"            // light_out_bubble (el globo del pozo)
 #include "sfx_mix.h"
 #include "dojo_tiger.h"       // (07/11) los tigres de las puertas
+#include "dojo_scorpion.h"    // (27/11) los escorpiones (oleada despues de los soldiers del 2do tigre)
 
 // ===========================================================================
 // UTILERIA DEL DOJO -- ver dojo_props.h
@@ -638,6 +639,7 @@ void dojoPropsInit(void) {
     dBoss = FALSE; dBossT = 0; dBossDoor = 0; dBossDead = FALSE;
     palCycleReset();
     dojoTigerInit();
+    dojoScorpionInit();
 }
 
 void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX) {
@@ -645,6 +647,7 @@ void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX) {
     propsCamX = camX;
     holesUpdate(pls, nPl, camX, lead);
     dojoTigerUpdate(pls, nPl, camX);
+    dojoScorpionUpdate(pls, nPl, camX);
     candlesUpdate(pls, nPl, camX);
     doorsUpdate(camX, lead);
     stopWatchdog();                     // (12/11)
@@ -660,4 +663,5 @@ void dojoPropsRelease(void) {
     for (u16 i = 0; i < DOOR_N; i++) doorRelease(i);
     palCycleRestore();
     dojoTigerRelease();
+    dojoScorpionRelease();
 }

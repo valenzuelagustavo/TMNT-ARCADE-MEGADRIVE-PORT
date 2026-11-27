@@ -26,6 +26,7 @@
 #include "dojo_props.h"        // (05/11) huecos, candelabros y bambu
 #include "shogun.h"            // (07/11) el jefe
 #include "dojo_tiger.h"        // (07/11) los tigres de las puertas (oleadas)
+#include "dojo_scorpion.h"     // (27/11) los escorpiones (oleada)
 #include "sfx_mix.h"           // (10/11) sfxBoom: los soldiers explotan al morir el jefe
 
 #define LVLDOJO_END_FEET_X   (LVLDOJO_W - 200)
@@ -313,6 +314,11 @@ static void bossReleaseDojo(void) { shogunRelease(&shogun); dexRelease(); dexOn 
 // (12/11) PARADA OBLIGATORIA: un grupo de puertas y huecos (dojo_props.c, x = numero de parada). Camara
 // clavada hasta que salieron todos sus soldiers y murieron.
 #define SP_STOP   (STAGE_SPECIAL | 2)
+// (27/11) ESCORPIONES: 2 a la vez entran por la derecha, camara clavada hasta matar 4 (dojo_scorpion.c).
+#define SP_SCORP  (STAGE_SPECIAL | 3)
+// Despues de los soldiers de los huecos que salen al morir el 2do tigre (paradas 5 y 6) y antes de la parada 7.
+#define SCORP_WAVE_X     1800       // pies del lider que la disparan
+#define SCORP_WAVE_LOCK  1780       // camara clavada aca (se ve 1780..2100)
 // Camara clavada con el primer hueco/puerta del grupo ~121 px adentro (como los tigres); la parada se
 // dispara con el que va adelante 21 px pasado ese punto.
 #define STOP_WAVE(lock, k)  { (lock) + 21, (lock), 1, { SP_STOP }, { +1 }, { (k) } }
@@ -339,6 +345,7 @@ static const StageWave dojoWaves[] = {
     { TG_DOOR1_X - TG_TRIG_DX, TG_DOOR1_X - TG_LOCK_DX, 1, { SP_TIGER }, { +1 }, { 1 } },
     STOP_WAVE(1525, 5),             // (12/11) huecos 1646, 1695 y 1704 (al morir el 2do tigre)
     STOP_WAVE(1659, 6),             // huecos 1780, 1843 y 1962
+    { SCORP_WAVE_X, SCORP_WAVE_LOCK, 1, { SP_SCORP }, { +1 }, { 0 } },   // (27/11) 4 escorpiones, de a 2
     STOP_WAVE(1979, 7),             // puertas 2100 y 2182 + hueco 2150 (antes del jefe)
 };
 
@@ -350,11 +357,12 @@ static bool dojoSpecialSpawn(u8 type, s8 side, s16 x, s16 camX) {
     (void)side; (void)camX;
     if (type == SP_TIGER) return dojoTigerStart((u8)x);
     if (type == SP_STOP)  return dojoStopStart((u8)x);       // (12/11)
+    if (type == SP_SCORP) return dojoScorpionStart();        // (27/11)
     return TRUE;
 }
 
 // (12/11) Una parada cuenta como 1 actor vivo mientras le falte sacar algun soldier.
-static u16 dojoSpecialAlive(void) { return (u16)(dojoTigerAlive() + (dojoStopPending() ? 1 : 0)); }
+static u16 dojoSpecialAlive(void) { return (u16)(dojoTigerAlive() + (dojoStopPending() ? 1 : 0) + dojoScorpionAlive()); }
 
 // Con un tigre en juego la oleada de la otra puerta no se dispara (si no, la
 // camara se iria a la puerta 2 con el tigre 1 todavia vivo).
@@ -364,7 +372,7 @@ static u16 dojoSpecialAlive(void) { return (u16)(dojoTigerAlive() + (dojoStopPen
 // (12/11) Con las paradas es para todo el nivel: la siguiente no se dispara hasta que la anterior termino
 // de sacar a sus soldiers y murieron todos.
 static bool dojoWaveBusy(void) {
-    if (dojoTigerAlive() > 0 || dojoStopPending()) return TRUE;
+    if (dojoTigerAlive() > 0 || dojoStopPending() || dojoScorpionAlive() > 0) return TRUE;
     return (bool)(stageAliveEnemies() > 0);
 }
 

@@ -40,3 +40,11 @@ SPRITE  dojo_tsil      "images/lvl_dojo/dojo_tsil.png"     8 8   FAST 0
 SPRITE  dojo_tiger     "images/lvl_dojo/dojo_tiger.png"    13 9  FAST 0
 SPRITE  dojo_tshadow   "images/lvl_dojo/dojo_tshadow.png"  10 1  FAST 0
 SPRITE  dojo_tflame    "images/lvl_dojo/dojo_tflame.png"   2 3   FAST 0
+
+// (27/11) El ESCORPION (tools/gen_dojo_scorpion.py, desde res/images/lvl_dojo/ESCORPIAO.png). Paleta propia (pal_scorpion,
+// NEAR en level_dojo.res; dojo_scorpion.c la carga en PAL3 mientras dura la oleada). Mira a la DERECHA; cada celda trae su
+// sombra y el centro de la sombra esta en el medio de la celda (pies = fila de abajo, centrado en X: se espeja sin correrse).
+//   dojo_scorpion  176x112, una fila por animacion: 0 camina (2)   1 golpeado (1)   2 dispara (1)   3 latigazo con la cola (3)
+//   dojo_scbullet  32x8    la bala
+SPRITE  dojo_scorpion  "images/lvl_dojo/dojo_scorpion.png" 22 14 FAST 0
+SPRITE  dojo_scbullet  "images/lvl_dojo/dojo_scbullet.png"  4 1  FAST 0

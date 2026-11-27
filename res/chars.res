@@ -52,7 +52,7 @@ SPRITE raph_player "/sprites/players/raph_new_13x13.png" 13 13 FAST 10
 // (26/10) SLASH (personaje secreto, secuencia A B A C A B B en el menu: 1 jugador).
 // tools/gen_slash_sheet.py: una fila por PlayerAnim, paleta de las tortugas.
 // (10/11) RESTAURADO: player.c lo usa (PLAYER_CHAR_SLASH, playerSheetPalette).
-SPRITE slash_player "/sprites/players/slash_new_13x13.png" 13 13 FAST 8
+// (27/11) slash_player QUITADO del ROM (se desactivo el truco de SLASH). El PNG queda en res/sprites/players/.
 SPRITE don_player  "/sprites/players/don_new_13x13.png"  13 13 FAST 10
 
 // (18/10) Cartel "HIT BUTTONS" arriba de la tortuga cuando un foot soldier la

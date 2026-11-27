@@ -2067,9 +2067,6 @@ static const u16 sndCodeSeq[SNDCODE_LEN] = {
     BUTTON_A, BUTTON_B, BUTTON_A, BUTTON_C, BUTTON_A, BUTTON_B, BUTTON_B
 };
 static bool soundExtra = FALSE;
-// (26/10) A B A C A B B tambien (des)activa el modo SLASH: con 1 JUGADOR se salta la
-// seleccion de personaje y se juega con Slash. La misma secuencia lo apaga.
-static bool slashArmed = FALSE;
 
 // (27/09) CODIGO KONAMI: prende el selector de niveles de la pausa (ver
 // pause_menu.h). Arriba y abajo tambien mueven el cursor del menu, no
@@ -2281,14 +2278,11 @@ SceneId showPlayerSelect() {
                 sndLast[SNDCODE_LEN - 1] = in;
                 if (match && in == sndCodeSeq[SNDCODE_LEN - 1]) {
                     soundExtra = TRUE;
-                    slashArmed = !slashArmed;
+                    // (27/11) El truco ya no activa a SLASH (se saco su arte para ganar ROM):
+                    // solo habilita las pistas extra del sound test.
                     for (u16 i = 0; i < SNDCODE_LEN; i++) sndLast[i] = 0;   // no se re-dispara solo
-                    if (slashArmed)
-                        XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo),
-                                       SOUND_PCM_CH2, 15, TRUE, FALSE);
-                    else
-                        XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
-                                       SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo),
+                                   SOUND_PCM_CH2, 15, TRUE, FALSE);
                 }
             }
         }
@@ -2321,7 +2315,7 @@ SceneId showPlayerSelect() {
     u8 optOptions = secret4P ? 3 : 2;
     if (selectedOption < optOptions) {
         cantidadJugadores = (selectedOption == 2) ? 4 : (u8)(selectedOption + 1);
-        slashMode = (slashArmed && cantidadJugadores == 1);   // (26/10)
+        slashMode = FALSE;   // (27/11) truco de SLASH desactivado
         if (cantidadJugadores == 4) {
             // El multitap ya se declaro al arrancar (ver main.c): los 4 mandos
             // salen del TeamPlayer del puerto 1 y se leen como JOY_1..JOY_4.
