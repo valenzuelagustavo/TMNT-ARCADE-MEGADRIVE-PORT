@@ -419,7 +419,8 @@ static void swGatorUpdate(Player** pls, u8 nPl, s16 camX) {
 // izquierda) toca el borde de arriba de la camara; los otros asoman por debajo.
 // Al CAER pegan a las tortugas que estan bajo una punta (golpe duro: playerHitBarsKnockdown,
 // SW_POLE_BARS barras y las tira), una vez por caida y por tortuga; al tocar el piso suena
-// la bola de hierro (iron_ball_sfx). No tocan a los enemigos.
+// la explosion del foot soldier (sfxBoom; 27/11, antes la bola de hierro).
+// No tocan a los enemigos.
 // PARED: mientras estan ABAJO, nadie (tortugas ni soldiers) los atraviesa. Se hace con el
 // tope caminable por columna (stage_level.c, clampWalk): cada columna de 8 px bajo un poste
 // pasa a tener de tope la Y de la punta de ese poste (+3): no se puede pisar "detras" de la
@@ -539,7 +540,7 @@ static void swPoleUpdate(Player** pls, u8 nPl, s16 camX) {
     }
     if (landed) {
         swPoleWall(TRUE);                            // clavados: pared
-        XGM2_playPCMEx(iron_ball_sfx, sizeof(iron_ball_sfx), SOUND_PCM_CH3, SW_POLE_SFX_PRIO, TRUE, FALSE);
+        sfxBoom(SW_POLE_SFX_PRIO);                   // (27/11) mismo SFX que explota un soldier
     }
 
     // --- Posiciones ---
@@ -822,6 +823,9 @@ static void swFire(const Player* p, s16 camX) {
         swMis[i].dir  = dir;
         swMis[i].z    = SW_MIS_Z0;
         swMis[i].rising = TRUE;
+        // (27/11) Al salir del agua suena lo mismo que cuando salen los foot soldiers.
+        if (!XGM2_playPCMEx(hydrant_water_sfx, sizeof(hydrant_water_sfx), SOUND_PCM_CH2, 10, TRUE, FALSE))
+            XGM2_playPCMEx(hydrant_water_sfx, sizeof(hydrant_water_sfx), SOUND_PCM_CH3, 10, TRUE, FALSE);
         SPR_setPosition(s, (s16)(x - camX - 32), (s16)(swMis[i].lane - SW_MIS_Z0 - 16 - stageCamY));
         // El salpicon donde sale (si no hay VRAM, sale sin salpicon).
         if (!swSplash[i].spr) {

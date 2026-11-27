@@ -7192,3 +7192,11 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - src/baxter.c: campo BaxterRat.landSfx; en RAT_FALL, cuando z llega a 0 (toca el piso) y landSfx esta puesto, suena mouser_landing_sfx una sola vez (ratLandSfx: CH2 prio 9; si CH2 esta ocupado con algo mas fuerte prueba por CH3). baxterRatSpawnAt (src/baxter.h) recibe un parametro nuevo `bool landSfx`: level3_1.c (los huecos del sewer) pasa TRUE; level7_1.c (los huecos de la fabrica, mismos Mousers) pasa FALSE. Las ratas de la nave de Baxter (ratSpawnFromShip) y el salto del jefe Mouser (baxterRatSpawnLeap) quedan en 0: no suenan. Si se lo quiere tambien en la fabrica, cambiar ese FALSE a TRUE.
 - baxter.c, baxter.h y level3_1.c tienen finales de linea CRLF: se editaron conservandolos.
 - Solo compile baxter.c, level3_1.c y level7_1.c con la toolchain cruzada del contenedor (sin errores) y converti el WAV con rescomp; NO lo oi ni lo probe corriendo (ni emulador ni consola). Pico 96,9% como todos: si resulta fuerte, bajar la ganancia en el script.
+
+## 27/11 (106) - Cloaca: hydrant_water al salir el misil del agua; explosion de soldier cuando la reja toca el piso
+- Pedido de Gustavo: (a) cuando el misil sale del agua en The Sewer debe sonar el mismo SFX que cuando salen los foot soldiers (hydrant_water); (b) cada vez que la reja sube y baja y golpea el piso debe sonar el SFX de cuando explota un soldier.
+- src/level3_1.c, swFire: al crear el misil (arranca a emerger) suena hydrant_water_sfx (CH2 prio 10; si CH2 esta ocupado con algo de mas prioridad, CH3 prio 10; es la misma regla de spawnWaveEnemy en stage_level.c).
+- src/level3_1.c, swPoleUpdate: en el aterrizaje de los postes (una vez por ciclo, cuando pasan a POLE_DOWN) ahora suena sfxBoom(SW_POLE_SFX_PRIO) (foot_soldier_explode: CH2 prio 12; fallback CH3 prio 15). REEMPLAZA a iron_ball_sfx, que sonaba ahi antes; si se quiere sumar los dos hay que volver a agregar la linea de iron_ball_sfx. Actualizado el comentario de cabecera.
+- No hubo que tocar res/ ni tools/: los dos sonidos ya estaban en el juego.
+- level3_1.c es CRLF: editado en binario conservandolos (diff de 6 lineas).
+- Solo compile level3_1.c con la toolchain cruzada del contenedor (sin errores); NO lo oi ni lo probe corriendo (ni emulador ni consola).
