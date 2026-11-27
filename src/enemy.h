@@ -1450,6 +1450,9 @@ extern u16 sprDefragCount;
 // (12/10) TRUE en la Scene 6 (patinetas): la caminata usa la pose quieta.
 extern bool enemySkateMode;
 bool sprVramFits(u16 need);
+// (27/11) Reserva de tiles (ver enemy.c). Quien la pone la saca; el que pide con ella puesta debe
+// apartarla antes de preguntar por lo suyo.
+extern u16 sprVramReserve;
 u8   boomerangStep(Player** pls, u8 nPl, s16 camX, s16 camY);
 void boomerangReleaseAll(void);
 

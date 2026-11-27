@@ -1881,6 +1881,7 @@ SceneId showScene21() {
                     pls[k]->x = (s16)(pls[k]->x + LVL21_DROP_DRIFT);
         }
         // (11/10) Con Bebop derrotado las tortugas van solas a la alcantarilla.
+        if (outro) playerCheerCamY = cameraY;   // (27/11) el globo del Cowabunga necesita la camara vertical (stageCamY vale 0 aca)
         if (outro && lvl21OutroStep(pls, nPl, plOnPlat, plWasAir)) {
             if (outroHold > 0) outroHold--;
             else running = FALSE;

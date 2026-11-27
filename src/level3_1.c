@@ -590,18 +590,23 @@ static void swPoleUpdate(Player** pls, u8 nPl, s16 camX) {
 #define SW_PZ_PICK_DY     14
 #define SW_PZ_OPEN_T       8
 #define SW_PZ_SHOW_T      68
-#define SW_PZ_BUB_CAM   (SW_PZ_X - 240)
+// (27/11) 264 y no 240: la oleada que traba la camara en x=576 dejaba la camara en 576 < 596 y el globo
+// (con su voz) no salia hasta despejarla; con 264 el globo (sx-56 .. sx+8) entra entero en los 320 px.
+#define SW_PZ_BUB_CAM   (SW_PZ_X - 264)
+#define SW_PZ_RESERVE_T   90        // cuadros que se aparta VRAM para el globo antes de resignarse
 #define SW_PZ_BUB_DX    (-56)
 #define SW_PZ_BUB_DY    (-10)
 #define SW_PZ_BUB_T       64
 enum { SWPZ_WAIT = 0, SWPZ_OPEN, SWPZ_DONE };
 static u8 swPzSt; static u16 swPzT; static Sprite* swPzSpr;
 static u8 swPzBubSt; static u16 swPzBubT; static Sprite* swPzBub;
+static u8 swPzVo; static u16 swPzWantT;   // (27/11) la voz ya sono / cuadros esperando VRAM para el globo
 
 static void swPizzaRelease(void) {
     if (swPzSpr) SPR_releaseSprite(swPzSpr);
     if (swPzBub) SPR_releaseSprite(swPzBub);
     swPzSpr = swPzBub = NULL;
+    sprVramReserve = 0;
 }
 
 static void swPizzaUpdate(Player** pls, u8 nPl, s16 camX) {
@@ -610,6 +615,7 @@ static void swPizzaUpdate(Player** pls, u8 nPl, s16 camX) {
     bool near = (bool)(sx > -48 && sx < SCREEN_W + 8);
     if (!near) {
         if (swPzSpr) { SPR_releaseSprite(swPzSpr); swPzSpr = NULL; }
+        sprVramReserve = 0;
         if (swPzSt == SWPZ_OPEN) { swPizzaRelease(); swPzSt = SWPZ_DONE; }
         return;
     }
@@ -620,13 +626,21 @@ static void swPizzaUpdate(Player** pls, u8 nPl, s16 camX) {
         SPR_setAutoAnimation(swPzSpr, FALSE);
     }
     if (swPzSt == SWPZ_WAIT) {
-        if (swPzBubSt == 0 && camX >= SW_PZ_BUB_CAM && sprVramFits(pizza_time_bubble.maxNumTile)) {
-            swPzBub = SPR_addSprite(&pizza_time_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-            if (swPzBub) {
-                SPR_setDepth(swPzBub, SPR_MIN_DEPTH);
-                bossVoPizzaTime();
-                swPzBubSt = 1; swPzBubT = 0;
+        if (swPzBubSt == 0 && camX >= SW_PZ_BUB_CAM) {
+            // (27/11) La voz ya no depende del globo: antes iba dentro del "si hay VRAM" y en el sewer
+            // (VRAM justa) no sonaba ni salia nada. Se reintenta hasta que arranque de verdad.
+            if (!swPzVo) { bossVoPizzaTime(); if (bossVoPizzaBusy()) swPzVo = 1; }
+            // El globo pide su lugar sin la reserva propia; si no entra, se aparta VRAM (los spawns esperan)
+            // durante SW_PZ_RESERVE_T cuadros y despues se sigue intentando sin trabar a nadie.
+            u16 rsv = sprVramReserve; sprVramReserve = 0;
+            bool fits = sprVramFits(pizza_time_bubble.maxNumTile);
+            sprVramReserve = rsv;
+            if (fits) {
+                swPzBub = SPR_addSprite(&pizza_time_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+                if (swPzBub) { SPR_setDepth(swPzBub, SPR_MIN_DEPTH); swPzBubSt = 1; swPzBubT = 0; }
             }
+            if (swPzBubSt == 0 && swPzWantT < SW_PZ_RESERVE_T) { swPzWantT++; sprVramReserve = pizza_time_bubble.maxNumTile; }
+            else sprVramReserve = 0;
         }
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
@@ -638,6 +652,7 @@ static void swPizzaUpdate(Player** pls, u8 nPl, s16 camX) {
             p->health = PLAYER_MAX_HEALTH;
             XGM2_playPCMEx(get_pizza_sfx, sizeof(get_pizza_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
             swPzSt = SWPZ_OPEN; swPzT = 0;
+            sprVramReserve = 0;
             break;
         }
     } else if (++swPzT >= 2 * SW_PZ_OPEN_T + SW_PZ_SHOW_T) {
@@ -788,6 +803,7 @@ static void swInit(void) {
     swPoleS.st = POLE_UP; swPoleS.offq = 0; swPoleS.vq = 0; swPoleS.t = 0; swPoleS.hitMask = 0;
     swPoleWallOn = FALSE;
     swPzSt = SWPZ_WAIT; swPzT = 0; swPzSpr = NULL; swPzBubSt = 0; swPzBubT = 0; swPzBub = NULL;   // la pizza
+    swPzVo = 0; swPzWantT = 0; sprVramReserve = 0;
 }
 
 static void swRelease(void) {

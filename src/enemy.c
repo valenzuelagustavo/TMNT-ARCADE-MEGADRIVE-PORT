@@ -1106,8 +1106,13 @@ static Boomerang boomerangs[MAX_BOOMERANGS];
 u8 sprDefragLock = 0;
 u16 sprDefragCount = 0;     // (09/11) cuantas veces se desfragmento (ver enemy.h)
 
+// (27/11) Tiles que un nivel aparta para un sprite que NO puede fallar (el globo de la pizza del sewer):
+// mientras sea != 0 los demas pedidos necesitan ese margen de mas. 0 = sin reserva (el resto de los niveles).
+u16 sprVramReserve = 0;
+
 bool sprVramFits(u16 need) {
     static u32 last = 0;
+    need = (u16)(need + sprVramReserve);
     if (SPR_getLargestFreeVRAMBlock() >= need) return TRUE;
     if (SPR_getFreeVRAM() < need || sprDefragLock) return FALSE;
     if (vtimer - last < 30) return FALSE;

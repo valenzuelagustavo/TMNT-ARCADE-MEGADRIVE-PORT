@@ -1263,6 +1263,9 @@ bool playerManholeGone(const Player* p);
 void playerCheerStart(Player* p);
 bool playerCheerStep(Player* p);
 void playerCheerReset(void);      // al iniciar un nivel: suelta el globo si quedo uno
+// (27/11) Camara vertical PROPIA del nivel que stageCamY no conoce (el 2-1: stageCamY vale 0 y la camara es su cameraY).
+// El globo "COWABUNGA!" la resta para ubicarse sobre la cabeza; el nivel la pone cada cuadro (0 = nada). playerCheerReset la limpia.
+extern s16 playerCheerCamY;
 
 // (23/10) PATADA VOLADORA GUIONADA (final de Central Park: la tortuga patea
 // el disco). Como playerExitJumpStart / Step (arco de 'frames' con 'peak' px

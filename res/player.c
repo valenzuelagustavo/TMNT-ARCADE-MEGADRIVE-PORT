@@ -3467,7 +3467,8 @@ static void cheerBubOff(void) {
     cheerOwner = NULL;
 }
 
-void playerCheerReset(void) { cheerBub = NULL; cheerOwner = NULL; }   // el motor de sprites ya se reinicio
+s16 playerCheerCamY = 0;
+void playerCheerReset(void) { cheerBub = NULL; cheerOwner = NULL; playerCheerCamY = 0; }   // el motor de sprites ya se reinicio
 
 static bool cheerHasFrames(const Player* p) {
     return p->sprite && p->numAnims > ANIM_BURN && p->sprite->definition &&
@@ -3478,7 +3479,8 @@ static void cheerBubPlace(const Player* p) {
     if (!cheerBub || cheerOwner != p) return;
     s16 cx = (s16)(p->x + PLAYER_SPRITE_W / 2 - p->cameraOffsetX);
     s16 bx = (s16)(cx - CHEER_BUB_TAILX);
-    s16 by = (s16)(p->y - p->jumpZ - stageCamY - CHEER_BUB_HEAD - CHEER_BUB_H);
+    // (27/11) - playerCheerCamY: en el 2-1 (camara vertical propia, stageCamY = 0) el globo salia casi fuera de pantalla por arriba.
+    s16 by = (s16)(p->y - p->jumpZ - stageCamY - playerCheerCamY - CHEER_BUB_HEAD - CHEER_BUB_H);
     if (bx < 0) bx = 0;
     if (bx > 320 - CHEER_BUB_W) bx = (s16)(320 - CHEER_BUB_W);
     if (by < 0) by = 0;
