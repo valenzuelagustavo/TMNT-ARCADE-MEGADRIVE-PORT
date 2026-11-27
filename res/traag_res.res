@@ -17,6 +17,6 @@
 // =============================================================================
 SPRITE traag_boss     "sprites/traag_boss.png"     20 14 FAST 0
 SPRITE traag_missil   "sprites/traag_missil_new.png" 10  2 FAST 4
-SPRITE traag_explosao "sprites/traag_explosao.png"  4  4 FAST 0
+// (27/11) QUITADO del ROM (ya no se usa en traag.c; ~1,3 KB): SPRITE traag_explosao "sprites/traag_explosao.png"  4  4 FAST 0
 // (21/10) La explosion del misil es baxter_boom (baxter_res.res) con su
 // propia paleta en PAL2: ver traag.c.

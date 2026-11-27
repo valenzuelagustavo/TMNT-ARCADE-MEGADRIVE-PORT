@@ -12,7 +12,7 @@ IMAGE cut_accident "images/lvl_6_skate/cuscene_accident.png" NONE ALL
 //   alguna tortuga en juego es Leo (cut_scenes.c). Paleta propia (PAL1: el fondo
 //   usa los 15 colores de PAL0). Lo recorta tools/gen_cut_turtles.py de
 //   LEO_TURTLES.png; las otras tortugas van igual cuando lleguen.
-SPRITE cut_leo "images/lvl_6_skate/leo_turtles_spr.png" 8 8 FAST 0
+// (27/11) QUITADO del ROM (ningun codigo lo usa; ~1 KB): SPRITE cut_leo "images/lvl_6_skate/leo_turtles_spr.png" 8 8 FAST 0
 
 // cut_splinter_bg    Despues de la fabrica (SCENE_CUT_SPLINTER): el fondo amarillo
 //                    con el globo "THANK YOU MY TURTLES!" y Splinter SIN la cabeza
