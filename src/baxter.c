@@ -92,6 +92,7 @@ typedef struct {
     u16      aiT;
     u8       fierce;       // (22/11b) Mouser del jefe: caza a la tortuga sin parar (mas rapido, nunca se sienta)
     u16      leapQ;        // (22/11) salto del jefe Mouser: avance horizontal (Q8) mientras cae; 0 = cae derecho
+    u8       landSfx;      // (27/11) suena mouser_landing al tocar el piso (Mousers de los huecos de la cloaca)
 } BaxterRat;
 
 static BaxterRat rats[MAX_BAXTER_RATS];
@@ -293,6 +294,13 @@ static void ratToWalk(BaxterRat* r) {
 }
 
 // Sale de la panza de la nave y baja derecho.
+// (27/11) El golpe del Mouser al aterrizar (mouser_landing_sfx): CH2 prio 9 (por debajo de las explosiones, 12, y las
+// voces, 15; por encima de los loops, 6); si CH2 esta ocupado con algo mas fuerte, prueba por CH3.
+static void ratLandSfx(void) {
+    if (!XGM2_playPCMEx(mouser_landing_sfx, sizeof(mouser_landing_sfx), SOUND_PCM_CH2, 9, TRUE, FALSE))
+        XGM2_playPCMEx(mouser_landing_sfx, sizeof(mouser_landing_sfx), SOUND_PCM_CH3, 9, TRUE, FALSE);
+}
+
 static void ratSpawnFromShip(s16 x, s16 shipTop, s16 groundY) {
     // Tambien la VRAM de sprites: sin lugar para la rata (y despues su
     // explosion), no sale.
@@ -331,6 +339,7 @@ static void ratSpawnFromShip(s16 x, s16 shipTop, s16 groundY) {
         r->victim = NULL;
         r->chaser = (ratChaserCount() < RAT_CHASERS) ? 1 : 0;
         r->leapQ = 0; r->fierce = 0;           // (22/11)
+        r->landSfx = 0;                        // (27/11)
         ratSetAnim(r, RAT_ANIM_JUMP, FALSE);   // baja en la pose del salto
         if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
         return;
@@ -342,7 +351,7 @@ static void ratSpawnFromShip(s16 x, s16 shipTop, s16 groundY) {
 // (la boca del hueco) y cae en la pose del salto. def/boomDef: su hoja y su
 // explosion (en la cloaca, pasadas a la paleta del blanco).
 bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomDef,
-                      s16 x, s16 landY, s16 fallZ) {
+                      s16 x, s16 landY, s16 fallZ, bool landSfx) {
     if (!sprVramFits(def->maxNumTile)) return FALSE;
     for (u16 i = 0; i < MAX_BAXTER_RATS; i++) {
         BaxterRat* r = &rats[i];
@@ -364,6 +373,7 @@ bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomD
         // de Baxter siguen con RAT_CHASERS.
         r->chaser = 1;
         r->leapQ = 0; r->fierce = 0;       // (22/11)
+        r->landSfx = landSfx ? 1 : 0;      // (27/11)
         r->arcade = 1;                     // (09/11)
         r->aiPh = 0; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF;   // RA_CHASE
         // (16/10) Primero sale del hueco caminando (fila 8, 3 poses a mano) y
@@ -396,6 +406,7 @@ bool baxterRatSpawnLeap(const SpriteDefinition* def, const SpriteDefinition* boo
         r->accX = r->accY = r->accZ = 0;
         r->anim = 0xFF; r->victim = NULL;
         r->chaser = 1;
+        r->landSfx = 0;                    // (27/11) el salto del jefe Mouser no suena
         r->arcade = 1;
         r->aiPh = 0; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF;
         r->leapQ = vxQ; r->fierce = 1;
@@ -525,7 +536,10 @@ void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
             }
             if (r->leapQ) r->x = (s16)(r->x + r->dir * bxStep(&r->accX, r->leapQ));   // (22/11)
             r->z -= bxStep(&r->accZ, RAT_FALL_Q);
-            if (r->z <= 0) ratToWalk(r);
+            if (r->z <= 0) {
+                if (r->landSfx) { r->landSfx = 0; ratLandSfx(); }   // (27/11)
+                ratToWalk(r);
+            }
             break;
 
         case RAT_WALK:

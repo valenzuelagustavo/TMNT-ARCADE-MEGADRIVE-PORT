@@ -184,6 +184,8 @@ WAV refill_life_sfx   "audio/6650/refill_life.wav" XGM2 6650
 WAV hydrant_water_sfx "audio/6650/hydrant_water.wav" XGM2 6650
 // (27/11) little_mouse: chillido de las ratitas decorativas del sewer (level3_1.c, swRatsUpdate). tools/gen_sfx_nov22.py: 0,409 s, pico 96,9%.
 WAV little_mouse_sfx  "audio/6650/little_mouse.wav" XGM2 6650
+// (27/11) mouser_landing: el Mouser que sale de un hueco del sewer toca el piso (baxter.c, RAT_FALL; solo los huecos de la cloaca).
+WAV mouser_landing_sfx "audio/6650/mouser_landing.wav" XGM2 6650
 WAV drill_sfx "audio/6650/drill.wav" XGM2 6650
 WAV electric_shock_sfx "audio/6650/electric_shock.wav" XGM2 6650
 WAV capsule_door_sfx "audio/6650/capsule_door.wav" XGM2 6650

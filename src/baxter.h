@@ -248,7 +248,8 @@ void baxterRatReleaseAll(void);
 void baxterRatKillAll(void);      // (22/11c) los que haya explotan (muerte del jefe Mouser)
 // (13/10) Mousers fuera de la pelea con Baxter (los huecos de la cloaca).
 bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomDef,
-                      s16 x, s16 landY, s16 fallZ);
+                      s16 x, s16 landY, s16 fallZ,
+                      bool landSfx);   // (27/11) suena mouser_landing al aterrizar (los huecos del sewer)
 bool baxterRatSpawnLeap(const SpriteDefinition* def, const SpriteDefinition* boomDef,
                         s16 x, s16 landY, s16 z, s8 dir, u16 vxQ);   // (22/11) el salto del jefe Mouser
 void baxterRatSetArena(s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot);

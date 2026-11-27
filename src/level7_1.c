@@ -216,7 +216,7 @@ static void hole71Update(s16 camX) {
         s16 x = (s16)(hl71X[h] - 6 + (s16)(random() % 12));
         s16 fz = (s16)(land - (HL71_Y + 3));               // pies en la boca del hueco
         if (fz < 0) fz = 0;
-        if (!baxterRatSpawnAt(&sewer_mouser, &sewer_mouser_boom, x, land, fz)) continue;
+        if (!baxterRatSpawnAt(&sewer_mouser, &sewer_mouser_boom, x, land, fz, FALSE)) continue;
         hl71T[h] = 0; hl71Left[h]--;
     }
 }

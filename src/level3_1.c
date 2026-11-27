@@ -747,7 +747,7 @@ static void swHolesUpdate(void) {
         if (land > LVL31_LEDGE_TOP) land = LVL31_LEDGE_TOP;
         s16 x = (s16)(hx - 8 + (s16)(random() % 16));
         // Los pies arrancan en la boca del hueco (+10: la rata mide 40).
-        if (!baxterRatSpawnAt(&sewer_mouser, &sewer_mouser_boom, x, land, (s16)(land - (hy + 10))))
+        if (!baxterRatSpawnAt(&sewer_mouser, &sewer_mouser_boom, x, land, (s16)(land - (hy + 10)), TRUE))
             continue;                       // sin lugar/VRAM: el frame siguiente
         swHole[i].t = 0;
         if (--swHole[i].left == 0) swHole[i].on = 0;
