@@ -149,10 +149,11 @@ WAV attack_vo "audio/6650/attack.wav" XGM2 6650
 // comprimidas en el tiempo al tempo del vgm sin cambiar el tono. Si se
 // cambian las originales, volver a correr el script.
 // (13/10) DESACTIVADAS (no ocupan ROM): descomentar junto con INTRO_VOICE 1.
+// (27/11) A 6650 Hz (halfRate) para ahorrar ~25 KB de ROM; los de 13300 Hz quedaron en res/audio/originales_pre6650/intro_voice_13300/ (python3 tools/gen_intro_voice.py 13300 los regenera).
 // (18/11) ACTIVAS: samples nuevos de Gustavo (res/music/*.wav) -> tools/gen_intro_voice.py -> res/audio/intro_voice/
-WAV intro_vo_tmnt   "audio/intro_voice/tmnt.wav"   XGM2
-WAV intro_vo_heroes "audio/intro_voice/heroes.wav" XGM2
-WAV intro_vo_power  "audio/intro_voice/power.wav"  XGM2
+WAV intro_vo_tmnt   "audio/intro_voice/tmnt.wav"   XGM2 6650
+WAV intro_vo_heroes "audio/intro_voice/heroes.wav" XGM2 6650
+WAV intro_vo_power  "audio/intro_voice/power.wav"  XGM2 6650
 WAV scream_april "audio/6650/scream_april.wav" XGM2 6650
 // (31/10) iron_ball.wav NUEVO (1,04 s, un golpe de metal con cola; el viejo era de 0,2 s): suena en
 // cada pique de las bolas de la escalera del 1-1 y de las del ascensor del Technodrome (scenes.c,

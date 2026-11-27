@@ -351,7 +351,7 @@ static bool introTick(void) {
         const IntroVo* v = &introVo[introVoNext];
         u16 at = (u16)(((u32)v->ms * (IS_PAL_SYSTEM ? 50 : 60)) / 1000);
         if (XGM2_getElapsed() >= at) {
-            XGM2_playPCMEx(v->pcm, v->len, (SoundPCMChannel)v->ch, 15, FALSE, FALSE);
+            XGM2_playPCMEx(v->pcm, v->len, (SoundPCMChannel)v->ch, 15, TRUE, FALSE);   // (27/11) halfRate: las 3 voces estan a 6650 Hz
             if (introVoNext == 0) {
                 XGM2_setFMVolume(INTRO_MUSIC_DUCK);
                 XGM2_setPSGVolume(INTRO_MUSIC_DUCK);

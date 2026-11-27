@@ -7273,3 +7273,12 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - IMAGE (588 KB) y TILESET (242 KB) van todos sin comprimir (NONE) a proposito (DEVLOG 4503-4513, 4931, 5307, 5845: heap de VDP_loadTileSet, ventana del mapper LZ4W y DMA de FAR). NO se toco.
 - Archivos de res/ que ningun .res lista (no cuestan ROM): 1.335 archivos / 27,5 MB (previews y hojas del rip arcade, WAV originales a 48k, secuencias del garage). 898 (14 MB) ni los nombra un script o fuente; de esos, 565 NO estan en git (borrarlos seria irreversible). NO se borro ninguno.
 - Cuentas de ROM (estimadas, sin build): escorpion +16,6 KB (11,2 KB de arte + ~5 KB de codigo), Slash -14,2 KB, cut_leo/traag_explosao -2,4 KB: neto ~0. El margen que quedaba tras la 112 era ~0,9 KB: sigue al limite; hace falta correr build_rom_ssf.bat para saberlo.
+
+## 27/11 (116) - Voces de la intro (intro_vo_tmnt / heroes / power) de 13300 Hz a 6650 Hz (-25 KB de ROM)
+- Pedido de Gustavo: pasar las voces de la intro a 6650 Hz.
+- Backup de los de 13300 Hz: res/audio/originales_pre6650/intro_voice_13300/{tmnt,heroes,power}.wav (los *.wav estan en .gitignore: el respaldo esta SOLO en disco, no en git). Tambien se regeneran con `python3 tools/gen_intro_voice.py 13300`.
+- `python3 tools/gen_intro_voice.py 6650` (mismo script, mismo tempo/normalizacion, resample kaiser): res/audio/intro_voice/ queda en 6650 Hz 8 bit mono: tmnt 13.824 B (2,079 s), heroes 7.936 B (1,193 s), power 3.584 B (0,539 s). Misma duracion que antes, mitad de bytes.
+- res/audio.res: las 3 lineas WAV pasan a `XGM2 6650`. src/intro_arcade.c: el XGM2_playPCMEx de introVo[] pasa halfRate de FALSE a TRUE (sin eso sonarian al doble de velocidad). Los tiempos de disparo (ms desde que arranca la musica) no cambian.
+- ROM: 50.688 B -> 25.344 B = -25.344 B (rescomp, medido regenerando las 3 lineas).
+- Calidad: a 6650 Hz el ancho de banda es ~3,3 kHz (antes ~6,6 kHz): la voz se entiende pero queda mas apagada ("sibilantes" perdidas). NO la oi.
+- Verificacion: gcc -fsyntax-only de intro_arcade.c sin errores y rescomp de las 3 lineas. NO compile el juego completo, no probe la intro en emulador ni en consola.
