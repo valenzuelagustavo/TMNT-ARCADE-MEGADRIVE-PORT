@@ -5,6 +5,7 @@
 #   foot_soldier_explode_v2.wav  -> explosion de los foot soldiers (reemplaza a foot_soldier_explode)
 #   mouser_landing.wav (27/11)   -> el Mouser que sale de un hueco del sewer toca el piso (baxter.c, RAT_FALL)
 #   little_mouse.wav (27/11)     -> chillido de las ratitas decorativas del sewer (level3_1.c, swRatsUpdate)
+#   flame_thrower.wav (27/11)    -> el chorro del lanzallamas de Granitor, se repite durante la rafaga (granitor.c, GRAN_FIRE)
 #   wall_crack.wav (27/11)       -> la pared de la cloaca se raja antes de salir los Mouser (level3_1.c, swHoleStart); SINTETICO provisorio, ver tools/gen_wall_crack.py
 # Llegaron MONO 16-bit 13300 Hz y BAJOS (pico 12% / 37% / 23%). Pasos: puntas recortadas (umbral GATE del pico, 10 ms
 # antes / 20 ms despues), fade de salida de 5 ms, normalizado a pico 96,9% (como baxter_hit), pasa-bajos + resample a
@@ -22,7 +23,10 @@ OUT_RATE = 6650
 PEAK = 0.969
 GATE = 0.03
 PRE_MS, POST_MS, FADE_MS = 10, 20, 5
-NAMES = ['refill_life', 'hydrant_water', 'foot_soldier_explode_v2', 'little_mouse', 'mouser_landing', 'wall_crack']
+# (27/11) flame_thrower llega con mucho cuerpo (ruido: pico 12% pero rms 3,5%) y suena 3 veces seguidas sobre la
+# musica: con pico 96,9% quedaria rms ~28%. Se normaliza a pico 60% (rms 20,9%, el nivel de los VO y de la explosion).
+PEAK_OF = {'flame_thrower': 0.60}
+NAMES = ['refill_life', 'hydrant_water', 'foot_soldier_explode_v2', 'little_mouse', 'mouser_landing', 'wall_crack', 'flame_thrower']
 
 
 def main():
@@ -41,15 +45,15 @@ def main():
         x[-f:] *= np.linspace(1.0, 0.0, f)
         fq = Fraction(OUT_RATE, fr)
         y = resample_poly(x, fq.numerator, fq.denominator, window=('kaiser', 8.6))
-        y *= PEAK / np.abs(y).max()
+        y *= PEAK_OF.get(n, PEAK) / np.abs(y).max()
         pcm = np.round(y * 32767.0).astype('<i2')
         os.makedirs(DST, exist_ok=True)
         o = wave.open(os.path.join(DST, n + '.wav'), 'wb')
         o.setnchannels(1); o.setsampwidth(2); o.setframerate(OUT_RATE)
         o.writeframes(pcm.tobytes()); o.close()
         rms = float(np.sqrt((y ** 2).mean()))
-        print('%-26s %.3fs -> %.3fs  pico %.1f%% -> 96.9%%  rms %.1f%%  %d bytes' %
-              (n, nf / fr, len(y) / OUT_RATE, pk0 * 100, rms * 100, len(pcm) * 2))
+        print('%-26s %.3fs -> %.3fs  pico %.1f%% -> %.1f%%  rms %.1f%%  %d bytes' %
+              (n, nf / fr, len(y) / OUT_RATE, pk0 * 100, PEAK_OF.get(n, PEAK) * 100, rms * 100, len(pcm) * 2))
 
 
 if __name__ == '__main__':

@@ -188,6 +188,10 @@ WAV little_mouse_sfx  "audio/6650/little_mouse.wav" XGM2 6650
 WAV mouser_landing_sfx "audio/6650/mouser_landing.wav" XGM2 6650
 // (27/11) wall_crack: la pared de la cloaca se raja antes de que salgan los Mouser (level3_1.c, swHoleStart). SINTETICO provisorio (tools/gen_wall_crack.py): 3 "tic", 0,285 s.
 WAV wall_crack_sfx "audio/6650/wall_crack.wav" XGM2 6650
+// (27/11) flame_thrower: el chorro del lanzallamas de Granitor, varias veces seguidas durante la rafaga (granitor.c, GRAN_FIRE).
+// Llego MONO 16-bit 13300 Hz de 1,31 s (pico 12%): tools/gen_sfx_nov22.py, 0,934 s, normalizado a pico 60% (rms 20,9%).
+//   flame_thrower_sfx      0,934s  pico 60%  rms 20,9%  6.217 B (6.400 en ROM)
+WAV flame_thrower_sfx "audio/6650/flame_thrower.wav" XGM2 6650
 WAV drill_sfx "audio/6650/drill.wav" XGM2 6650
 WAV electric_shock_sfx "audio/6650/electric_shock.wav" XGM2 6650
 WAV capsule_door_sfx "audio/6650/capsule_door.wav" XGM2 6650

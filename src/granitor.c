@@ -1,7 +1,7 @@
 #include "granitor.h"
 #include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
-#include "audio.h"    // boss_hit, hit_turtles, foot_soldier_explode
+#include "audio.h"    // boss_hit, hit_turtles, foot_soldier_explode, flame_thrower_sfx
 #include "boss_flash.h"
 #include "stage_level.h"   // (18/10) stageShake
 #include "enemy.h"         // sprDefragLock (las explosiones comparten tiles)
@@ -498,6 +498,7 @@ static const s16 granDirY[16] = {   0,  92, 170, 222, 240,  222,  170,   92,    
 #define GRAN_CLOSE_DX      60          // 0x3C
 #define GRAN_FIRE_MIN      32
 #define GRAN_FIRE_EVERY     4
+#define GRAN_FIRE_SFX_EVERY 3          // (27/11) suena el chorro cada 3 llamas (12 frames): 3 veces por rafaga
 #define GRAN_JUMP_T        40          // 0x28: salto + temblor
 #define GRAN_JUMP_V      1024          // 4 px/f (Q8)
 #define GRAN_JUMP_G       128          // 0,5 px/f2
@@ -679,8 +680,16 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
             if (--g->fireRec == 0) granNextMove(g, 5, dX, dY);
             break;
         }
-        if ((g->timer % GRAN_FIRE_EVERY) == 1)
+        if ((g->timer % GRAN_FIRE_EVERY) == 1) {
             flameFire((s16)(x + g->dir * GRAN_FLAME_DX), y, g->dir);
+            // (27/11) Suena flame_thrower (0,93 s) una y otra vez mientras dura la rafaga: cada nueva
+            // pasada corta a la anterior (misma prioridad), asi que se oyen "una detras de otra".
+            // CH2 prio 8 (las explosiones 12 y las voces 15 la pisan); si CH2 esta ocupado, CH3 prio 8.
+            if (((g->timer / GRAN_FIRE_EVERY) % GRAN_FIRE_SFX_EVERY) == 0) {
+                if (!XGM2_playPCMEx(flame_thrower_sfx, sizeof(flame_thrower_sfx), SOUND_PCM_CH2, 8, TRUE, FALSE))
+                    XGM2_playPCMEx(flame_thrower_sfx, sizeof(flame_thrower_sfx), SOUND_PCM_CH3, 8, TRUE, FALSE);
+            }
+        }
         if (g->timer >= g->fireT || (g->timer >= GRAN_FIRE_MIN && granShotHit))
             g->fireRec = GRAN_FIRE_RECOVER;
         break;
