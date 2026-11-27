@@ -198,7 +198,7 @@ SPRITE hurry_sheet "sprites/hurry_sheet.png" 4 4 FAST 6
 // el PNG esta indexado sobre la MISMA paleta de las tortugas (PAL1), igual que
 // attack_bubble/hp_bar, asi que se dibuja con TILE_ATTR(PAL1,...) sin gastar
 // una linea de paleta. Solo 2 frames x 16 tiles = 32 tiles en ROM.
-SPRITE iron_ball "sprites/iron_ball.png" 4 4 FAST 6
+// (27/11) iron_ball -> res/level1_far.res (FAR): lo NEAR paso de 3 MB (check_mapper)
 
 // --- Sparks: efecto de fuego detras de las puertas rompibles ---
 // 32x32px = 4x4 tiles, UN solo frame. Se ubica detras de cada puerta

@@ -23,6 +23,7 @@
 #include "enemies.h"        // (15/11) bebop_boss
 #include "granitor_res.h"   // (15/11) granitor_boss
 #include "level_snow_far.h" // (15/11) snow_tora
+#include "level1_far.h"    // (27/11) iron_ball (FAR)
 #include "final_bosses.h"   // (15/11) shredder_boss
 #include "rocksteady.h"  // jefe final del nivel 2 (cápsula del taladro; rocksteady_boss, boss_bullet)
 #include "sfx_mix.h"

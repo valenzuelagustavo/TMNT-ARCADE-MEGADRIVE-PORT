@@ -11,3 +11,5 @@
 // =============================================================================
 SPRITE splinter_tied "images/lvl_7_factory/splinter_tied_gen.png" 5 10 FAST 0
 SPRITE splinter_free "images/lvl_7_factory/splinter_free_gen.png" 7 10 FAST 0
+// (27/11) Desde res/level7_1.res (lo NEAR paso de 3 MB): abejas 32x32 de la fabrica (PAL3), solo las carga SPR_addSprite (factory_fx.c).
+SPRITE factory_bee      "images/lvl_7_factory/factory_bee_gen.png"      4 4 FAST 0

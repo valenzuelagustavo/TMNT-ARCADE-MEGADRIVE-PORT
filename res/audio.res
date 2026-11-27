@@ -182,19 +182,19 @@ WAV foot_soldier_explode "audio/6650/foot_soldier_explode_v2.wav" XGM2 6650
 //   hydrant_water  chorro de agua del hidrante roto (street_2_1.c, hydUpdate)
 WAV refill_life_sfx   "audio/6650/refill_life.wav" XGM2 6650
 WAV hydrant_water_sfx "audio/6650/hydrant_water.wav" XGM2 6650
-// (27/11) little_mouse: chillido de las ratitas decorativas del sewer (level3_1.c, swRatsUpdate). tools/gen_sfx_nov22.py: 0,409 s, pico 96,9%.
+// (27/11) little_mouse: chillido de las ratitas decorativas del sewer (level3_1.c, swRatsUpdate). tools/gen_sfx_nov22.py: 0,539 s -> recortado a 0,154 s (1.024 B en ROM) por espacio, pico 96,9%.
 WAV little_mouse_sfx  "audio/6650/little_mouse.wav" XGM2 6650
 // (27/11) mouser_landing: el Mouser que sale de un hueco del sewer toca el piso (baxter.c, RAT_FALL; solo los huecos de la cloaca).
 WAV mouser_landing_sfx "audio/6650/mouser_landing.wav" XGM2 6650
-// (27/11) wall_crack: la pared de la cloaca se raja antes de que salgan los Mouser (level3_1.c, swHoleStart). SINTETICO provisorio (tools/gen_wall_crack.py): 3 "tic", 0,285 s.
+// (27/11) wall_crack: la pared de la cloaca se raja antes de que salgan los Mouser (level3_1.c, swHoleStart). SINTETICO provisorio (tools/gen_wall_crack.py): 3 "tic", recortado a 0,231 s (1.536 B en ROM) por espacio.
 WAV wall_crack_sfx "audio/6650/wall_crack.wav" XGM2 6650
 // (27/11) flame_thrower: el chorro del lanzallamas de Granitor, varias veces seguidas durante la rafaga (granitor.c, GRAN_FIRE).
-// Llego MONO 16-bit 13300 Hz de 1,31 s (pico 12%): tools/gen_sfx_nov22.py, 0,934 s, normalizado a pico 60% (rms 20,9%).
-//   flame_thrower_sfx      0,934s  pico 60%  rms 20,9%  6.217 B (6.400 en ROM)
+// Llego MONO 16-bit 13300 Hz de 1,31 s (pico 12%): tools/gen_sfx_nov22.py (el recorte y el pico estan abajo).
+//   (27/11) recortado por espacio (ROM > 5 MB): 0,269 s, pico 42%, rms 21,8%, 1.792 B en ROM (antes 0,934 s, 6.400 B)
 WAV flame_thrower_sfx "audio/6650/flame_thrower.wav" XGM2 6650
 // (27/11) boss_hit_v2: el golpe a los jefes (Rocksteady, Bebop, Tora, Shogun, Granitor, Traag, Krang y Shredder); reemplaza
 // a boss_hit en esos jefes (boss_hit sigue para el choque Bebop/Rocksteady, Baxter y el humo de la nieve).
-// Llego MONO 16-bit 13300 Hz de 0,44 s (pico 14%): tools/gen_sfx_nov22.py, pico 96,9%.
+// Llego MONO 16-bit 13300 Hz de 0,44 s (pico 14%): tools/gen_sfx_nov22.py, pico 96,9%; (27/11) recortado por espacio a 0,231 s (1.536 B en ROM; antes 2.048).
 WAV boss_hit_v2_sfx "audio/6650/boss_hit_v2.wav" XGM2 6650
 WAV drill_sfx "audio/6650/drill.wav" XGM2 6650
 WAV electric_shock_sfx "audio/6650/electric_shock.wav" XGM2 6650
@@ -434,5 +434,5 @@ WAV i_owe_you_vo      "audio/6650/i_owe_you_one.wav" XGM2 6650
 // Llego MONO 16-bit 20000 Hz de 0,72 s (pico 63%, rms 20%): mismo tratamiento que shell_shock (tools/gen_there_is.py:
 // puntas recortadas, 6650 Hz, rms ~21% sobre la voz, rodilla tanh desde el 60% hasta pico 78%). El original queda en
 // res/audio/there_is.wav.
-//   there_is_vo            0,604s  pico 64%  rms 21,0%  4.014 B (4.096 en ROM)
+//   there_is_vo            0,577s  pico 64%  rms 21,0%  3.840 B en ROM (27/11: recortado 26 ms de cola muda por espacio; antes 4.096)
 WAV there_is_vo       "audio/6650/there_is.wav" XGM2 6650

@@ -29,7 +29,8 @@ THRESH = 0.02          # umbral de "hay voz"
 PRE_MS, POST_MS = 10, 20
 TARGET_RMS = 0.21
 KNEE, PEAK = 0.60, 0.78
-FADE_MS = 5
+FADE_MS = 15           # (27/11) era 5
+MAX_SAMPLES = 3840     # (27/11) corte por espacio (ROM > 5 MB): 15 muestras de 256 B; recorta ~26 ms de cola casi muda (4096 -> 3840 B en ROM)
 
 
 def soft(x):
@@ -53,6 +54,7 @@ def main():
     f = Fraction(OUT_RATE, fr)
     y = resample_poly(x, f.numerator, f.denominator, window=('kaiser', 8.6))
     y = np.clip(y, -1.0, 1.0)
+    y = y[:MAX_SAMPLES]
     voice = np.abs(y) > THRESH
     rms = np.sqrt((y[voice] ** 2).mean())
     g = TARGET_RMS / rms
