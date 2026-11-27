@@ -958,7 +958,14 @@ static void spawnWaveEnemy(Enemy* e, u8 type, s8 side, s16 camX, s16 atX) {
         // (13/10) El salpicon DESPUES del soldier: antes se pedia primero y
         // podia quedarse con la VRAM que sprVramFits habia visto libre para
         // el soldier -> el soldier quedaba sin sprite y la oleada trabada.
-        if (e->sprite) splashAt(atX, y);
+        if (e->sprite) {
+            splashAt(atX, y);
+            // (27/11) El chorro de agua (hydrant_water) al salir del agua. CH2 prio 10, como en el
+            // hidrante de 2-1: las voces (15) y las explosiones (12) lo cortan; si CH2 esta
+            // ocupado por algo mas fuerte, prueba por CH3 (donde un golpe lo corta).
+            if (!XGM2_playPCMEx(hydrant_water_sfx, sizeof(hydrant_water_sfx), SOUND_PCM_CH2, 10, TRUE, FALSE))
+                XGM2_playPCMEx(hydrant_water_sfx, sizeof(hydrant_water_sfx), SOUND_PCM_CH3, 10, TRUE, FALSE);
+        }
         return;
     }
     if (side == STAGE_JUMP_IN || side == STAGE_IN_PLACE) {
