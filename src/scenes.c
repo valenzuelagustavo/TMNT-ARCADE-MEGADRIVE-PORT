@@ -4384,6 +4384,7 @@ SceneId showScene11() {
                             activeEnemies++;
                             doorTriggered[d] = TRUE;
                             if (doorSpr[d]) { SPR_releaseSprite(doorSpr[d]); doorSpr[d] = NULL; }
+                            sfxBoom(15);     // (27/11) romper la puerta suena como la explosion de un foot soldier
                             break;
                         }
                     }

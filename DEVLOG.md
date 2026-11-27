@@ -7171,3 +7171,9 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Pedido de Gustavo: cuando los foot soldiers salen del agua en The Sewer tiene que sonar el SFX hydrant_water.wav.
 - src/stage_level.c, spawnWaveEnemy (rama STAGE_IN_WATER, la que dibuja el salpicon; solo la usa el sewer, level3_1.c): junto al salpicon suena hydrant_water_sfx (el mismo que ya existia para el hidrante de 2-1: res/audio/6650/hydrant_water.wav, 11008 bytes, ~1,65 s) por CH2 con prioridad 10; si CH2 esta ocupado por algo mas fuerte (voces 15, explosiones 12) lo prueba por CH3, donde un golpe lo corta. Suena una vez por soldier que sale (los de una misma oleada salen en momentos distintos; si se solapan, el nuevo reinicia el sonido). No se agrego ningun recurso: el WAV ya estaba en res/audio.res.
 - Solo compile src/stage_level.c con la toolchain cruzada del contenedor (sin errores); NO lo oi ni lo probe corriendo en el emulador ni en consola.
+
+## 27/11 (103) - 1-1: la puerta que rompen los foot soldiers suena como una explosion
+- Pedido de Gustavo: cuando los foot soldiers rompen las puertas para entrar al nivel en 1-1, que suene el mismo SFX que cuando explotan.
+- src/scenes.c (nivel 1-1, 4b "Puertas como spawn points"): en el cuadro en que se dispara el spawn de la puerta (initEnemyDoorSpawn: el sprite de la puerta se suelta y arranca BREAK_DOOR) se llama sfxBoom(15), el mismo foot_soldier_explode de las explosiones (CH2 prio 12; si CH2 esta ocupado cae a CH3 prio 15). Una vez por puerta (son 3: cada una dispara una sola vez).
+- No toca los ascensores de 1-1 (4c), que siguen con su sonido de ascensor.
+- Solo compile src/scenes.c con la toolchain cruzada del contenedor (sin errores); NO lo oi ni lo probe en emulador ni en consola. Ojo: el sonido va junto con la desaparicion de la puerta, no con un cuadro concreto de la animacion del soldier.
