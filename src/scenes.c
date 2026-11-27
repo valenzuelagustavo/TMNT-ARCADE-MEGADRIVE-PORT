@@ -6184,7 +6184,7 @@ SceneId showScene12() {
                 rocksteadyDamage(&boss, bdmg);
                 // Golpe al jefe: "pum" propio de Rocksteady (distinto del de los
                 // foot soldiers, que usa hit_turtles).
-                XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
                 if (batt && isPlayerJumpKicking(batt))
                     XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
                 if (batt && boss.state == ROCKSTEADY_DEAD)

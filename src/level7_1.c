@@ -540,7 +540,7 @@ static void sb71Hits(Player** pls, u8 nPl) {
                 continue;
             s16 dmg = isPlayerSpecialAttack(pls[k]) ? BEBOP_SPECIAL_DMG
                     : (isPlayerJumpKicking(pls[k]) ? BEBOP_JUMPKICK_DMG : 1);
-            XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
             if (bebopDamage(&sb71B, dmg)) addPlayerScore(pls[k], 5);
             break;
         }
@@ -553,7 +553,7 @@ static void sb71Hits(Player** pls, u8 nPl) {
                                       ROCKSTEADY_BODY_H, RS_HIT_DY_UP, RS_HIT_DY_DOWN)) continue;
             rocksteadyDamage(&sb71R, isPlayerSpecialAttack(pls[k]) ? ROCKSTEADY_SPECIAL_DMG
                                    : (isPlayerJumpKicking(pls[k]) ? ROCKSTEADY_JUMPKICK_DMG : 1));
-            XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
             if (sb71R.state == ROCKSTEADY_DEAD) addPlayerScore(pls[k], 5);
             break;
         }

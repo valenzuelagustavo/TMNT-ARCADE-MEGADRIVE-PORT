@@ -377,7 +377,7 @@ static void toraKill(Tora* t) {
     t->blinks = 0;
     PAL_setPalette(PAL3, toraPal, DMA);
     toraManual(t, TORA_ANIM_DEATH, 0);
-    XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
     // (24/10) El grito al caer, el mismo de Rocksteady. En CH2 (como el de
     // Bebop) para que el golpe de CH3 no lo corte.
     XGM2_playPCMEx(boss_scream_rocksteady_vo, sizeof(boss_scream_rocksteady_vo),
@@ -395,7 +395,7 @@ bool toraPlayerHits(Tora* t, Player** pls, u8 nPl, s8* killer) {
         s16 dmg = isPlayerSpecialAttack(pls[k]) ? TORA_SPECIAL_DMG
                 : (isPlayerJumpKicking(pls[k]) ? TORA_JUMPKICK_DMG : 1);
         // (24/10) boss_hit, como Rocksteady y Bebop (antes mouser_hit_sfx).
-        XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
         t->hp -= dmg;
         t->flash = 8;
         t->invuln = TORA_HURT_TICKS;

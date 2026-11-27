@@ -1,7 +1,7 @@
 #include "granitor.h"
 #include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
-#include "audio.h"    // boss_hit, hit_turtles, foot_soldier_explode, flame_thrower_sfx
+#include "audio.h"    // boss_hit_v2_sfx, boss_scream_bebop_vo, hit_turtles, foot_soldier_explode, flame_thrower_sfx
 #include "boss_flash.h"
 #include "stage_level.h"   // (18/10) stageShake
 #include "enemy.h"         // sprDefragLock (las explosiones comparten tiles)
@@ -223,7 +223,7 @@ static void gBoomsChain(s16 x, s16 y) {
     for (u16 i = 0; i < GRAN_BOOMS; i++) {
         gBoomRelease(i);
         gBooms[i].state = 1;
-        gBooms[i].wait = (u16)(i * GRAN_BOOM_GAP);
+        gBooms[i].wait = (u16)(GRAN_DEATH_SCREAM_DELAY + i * GRAN_BOOM_GAP);
         gBooms[i].cx = (s16)(x + gBoomOff[i][0]);
         gBooms[i].cy = (s16)(y - GRAN_BOOM_DZ + gBoomOff[i][1]);
     }
@@ -387,7 +387,11 @@ static void granKill(Granitor* g) {
     g->z = 0;
     PAL_setPalette(PAL3, granPal, DMA);
     granManual(g, GRAN_ANIM_DAMAGE, GRAN_DMG_FLASH);
-    XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    // (27/11) El grito de muerte (el mismo de Bebop) suena ANTES de las explosiones: por CH2 prio 15
+    // (las explosiones, CH2 prio 12, no lo cortan: caen a CH3), y la cadena de explosiones arranca
+    // GRAN_DEATH_SCREAM_DELAY frames despues.
+    XGM2_playPCMEx(boss_scream_bebop_vo, sizeof(boss_scream_bebop_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
     gBoomsChain((s16)(g->xq >> 2), (s16)(g->yq >> 2));   // (18/10)
 }
 
@@ -437,7 +441,9 @@ bool granitorPlayerHits(Granitor* g, Player** pls, u8 nPl, s8* killer) {
         s16 dmg = 1;      // (14/11) arcade: cada golpe resta 1, sea cual sea
         // (22/10) Gustavo: el mismo sonido que los robots del latigo (Roadkill
         // Rodney, robot.c) cuando les pegas. Antes: hit_foot_sfx (rock soldier).
-        XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        // (27/11) Ahora boss_hit_v2, el golpe de todos los jefes (tanto con golpes aereos como del suelo:
+        // los dos pasan por aca).
+        XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
         g->hp -= dmg;
         g->flash = 8;
         g->invuln = GRAN_HURT_TICKS + GRAN_HIT_DELAY;    // (14/11) 28 de golpe + 8 de hit_delay
@@ -450,7 +456,6 @@ bool granitorPlayerHits(Granitor* g, Player** pls, u8 nPl, s8* killer) {
         // (14/11) Sin anti-trabado (rachas): en el arcade un golpe siempre lo aturde y se interrumpe lo que hacia.
         granEnter(g, GRAN_HURT);
         granManual(g, GRAN_ANIM_DAMAGE, GRAN_DMG_FLASH);
-        XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 12, TRUE, FALSE);
         return FALSE;
     }
     return FALSE;

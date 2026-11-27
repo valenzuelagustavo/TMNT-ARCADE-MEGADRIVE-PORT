@@ -6,6 +6,7 @@
 #   mouser_landing.wav (27/11)   -> el Mouser que sale de un hueco del sewer toca el piso (baxter.c, RAT_FALL)
 #   little_mouse.wav (27/11)     -> chillido de las ratitas decorativas del sewer (level3_1.c, swRatsUpdate)
 #   flame_thrower.wav (27/11)    -> el chorro del lanzallamas de Granitor, se repite durante la rafaga (granitor.c, GRAN_FIRE)
+#   boss_hit_v2.wav (27/11)      -> golpe a los jefes (reemplaza a boss_hit en Rocksteady, Bebop, Tora, Shogun, Granitor, Traag, Krang y Shredder)
 #   wall_crack.wav (27/11)       -> la pared de la cloaca se raja antes de salir los Mouser (level3_1.c, swHoleStart); SINTETICO provisorio, ver tools/gen_wall_crack.py
 # Llegaron MONO 16-bit 13300 Hz y BAJOS (pico 12% / 37% / 23%). Pasos: puntas recortadas (umbral GATE del pico, 10 ms
 # antes / 20 ms despues), fade de salida de 5 ms, normalizado a pico 96,9% (como baxter_hit), pasa-bajos + resample a
@@ -26,7 +27,7 @@ PRE_MS, POST_MS, FADE_MS = 10, 20, 5
 # (27/11) flame_thrower llega con mucho cuerpo (ruido: pico 12% pero rms 3,5%) y suena 3 veces seguidas sobre la
 # musica: con pico 96,9% quedaria rms ~28%. Se normaliza a pico 60% (rms 20,9%, el nivel de los VO y de la explosion).
 PEAK_OF = {'flame_thrower': 0.60}
-NAMES = ['refill_life', 'hydrant_water', 'foot_soldier_explode_v2', 'little_mouse', 'mouser_landing', 'wall_crack', 'flame_thrower']
+NAMES = ['refill_life', 'hydrant_water', 'foot_soldier_explode_v2', 'little_mouse', 'mouser_landing', 'wall_crack', 'flame_thrower', 'boss_hit_v2']
 
 
 def main():

@@ -322,7 +322,7 @@ static void headReattach(Shogun* s) {
     s->hp = (s16)(hp > max ? max : hp);
     s->anim = 0xFF;                 // vuelve a poner la animacion con cabeza
     s->flash = 8;
-    XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
     stageShake(6);
 }
 
@@ -406,7 +406,7 @@ static void shogunStartSplit(Shogun* s, s16 x, s16 y) {
     sgEnter(s, SHOGUN_SPLIT);
     sgPlay(s, SHOGUN_ANIM_HURT, 0);
     s->flash = 0;
-    XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
     stageShake(10);
 }
 
@@ -423,7 +423,7 @@ static void shogunKill(Shogun* s) {
     }
     // (07/11) Explosiones en cadena sobre el cuerpo (como Granitor).
     boomsChain((s16)(s->xq >> 2), (s16)(s->yq >> 2));
-    XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
     // El mismo grito de Tora (Rocksteady), por CH2 para que el golpe de CH3 no lo corte.
     XGM2_playPCMEx(boss_scream_rocksteady_vo, sizeof(boss_scream_rocksteady_vo),
                    SOUND_PCM_CH2, 15, TRUE, FALSE);
@@ -439,7 +439,7 @@ bool shogunPlayerHits(Shogun* s, Player** pls, u8 nPl, s8* killer) {
                                       SHOGUN_HIT_DY_UP, SHOGUN_HIT_DY_DOWN)) continue;
         s16 dmg = isPlayerSpecialAttack(pls[k]) ? SHOGUN_SPECIAL_DMG
                 : (isPlayerJumpKicking(pls[k]) ? SHOGUN_JUMPKICK_DMG : 1);
-        XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
         s->hp -= dmg;
         s->flash = 8;
         s->invuln = SHOGUN_HURT_TICKS;

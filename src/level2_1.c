@@ -2534,7 +2534,7 @@ SceneId showScene21() {
                     s16 dmg = isPlayerSpecialAttack(pls[k]) ? BEBOP_SPECIAL_DMG
                             : (isPlayerJumpKicking(pls[k]) ? BEBOP_JUMPKICK_DMG : 1);
                     // (24/10) Golpe al jefe: boss_hit (como Rocksteady y Tora).
-                    XGM2_playPCMEx(boss_hit, sizeof(boss_hit),
+                    XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx),
                                    SOUND_PCM_CH3, 15, TRUE, FALSE);
                     if (bebopDamage(&bebop, dmg)) addPlayerScore(pls[k], 5);
                     break;

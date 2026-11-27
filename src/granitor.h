@@ -127,6 +127,7 @@
 // (18/10) Explosiones de la muerte.
 #define GRAN_BOOMS           5
 #define GRAN_BOOM_GAP       14
+#define GRAN_DEATH_SCREAM_DELAY 36   // (27/11) frames entre el grito de muerte y la primera explosion
 #define GRAN_BOOM_FRAMES     8
 #define GRAN_BOOM_TICKS      4
 #define GRAN_BOOM_HALF      64

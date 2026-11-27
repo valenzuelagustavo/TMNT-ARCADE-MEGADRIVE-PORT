@@ -587,7 +587,7 @@ static void traagKill(Traag* g) {
     g->timer = 0;
     PAL_setPalette(PAL3, traagPal, DMA);
     seqStill(g, TRAAG_ANIM_DEFEAT, 0);
-    XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
     // Los misiles que quedaban en el aire se van: la cadena usa sus lugares.
     for (u16 i = 0; i < MAX_TRAAG_MISSILES; i++) missHide(i);
     for (u16 i = 0; i < MAX_TRAAG_EXPLOSIONS; i++) boomRelease(i);
@@ -604,8 +604,8 @@ bool traagPlayerHits(Traag* g, Player** pls, u8 nPl, s8* killer) {
                                   air ? TRAAG_AIR_DY_UP : TRAAG_HIT_DY_UP,
                                   air ? TRAAG_AIR_DY_DOWN : TRAAG_HIT_DY_DOWN)) continue;
         s16 dmg = 1;      // (14/11) arcade: cada golpe resta 1, sea cual sea
-        // (22/10) El mismo sonido que los robots del latigo (robot.c).
-        XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        // (22/10) El mismo sonido que los robots del latigo (robot.c); (27/11) ahora boss_hit_v2 (el de todos los jefes).
+        XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
         g->hp -= dmg;
         if (g->hp <= 0) {
             traagKill(g);
@@ -618,7 +618,6 @@ bool traagPlayerHits(Traag* g, Player** pls, u8 nPl, s8* killer) {
         g->timer = 0;
         g->blows = 0;
         seqStill(g, TRAAG_ANIM_STRUCK, 0);
-        XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 12, TRUE, FALSE);
         return FALSE;
     }
     return FALSE;

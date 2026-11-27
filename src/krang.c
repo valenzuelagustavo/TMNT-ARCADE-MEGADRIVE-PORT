@@ -557,7 +557,7 @@ bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
                                   KRANG_HIT_DY, KRANG_HIT_DY)) continue;
         if (jk && i < MAX_PLAYERS) kickLanded[i] = TRUE;
         s16 dmg = 1;      // (14/11) arcade: cada golpe resta 1, sea cual sea
-        XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (27/11) antes hit_turtles
         k->hp -= dmg;
         k->flash = 8;
         k->invuln = KRANG_HURT_TICKS + KRANG_HIT_DELAY;    // (14/11) 32 de golpe + 12 de hit_delay
@@ -566,7 +566,7 @@ bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
             enter(k, KRANG_DEATH);
             PAL_setPalette(PAL2, krangPal, DMA_QUEUE);
             XGM2_stop();               // el tema se corta con el ultimo golpe
-            XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
             if (killer) *killer = (s8)i;
             return TRUE;
         }

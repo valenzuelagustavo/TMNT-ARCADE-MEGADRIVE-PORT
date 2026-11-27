@@ -192,6 +192,10 @@ WAV wall_crack_sfx "audio/6650/wall_crack.wav" XGM2 6650
 // Llego MONO 16-bit 13300 Hz de 1,31 s (pico 12%): tools/gen_sfx_nov22.py, 0,934 s, normalizado a pico 60% (rms 20,9%).
 //   flame_thrower_sfx      0,934s  pico 60%  rms 20,9%  6.217 B (6.400 en ROM)
 WAV flame_thrower_sfx "audio/6650/flame_thrower.wav" XGM2 6650
+// (27/11) boss_hit_v2: el golpe a los jefes (Rocksteady, Bebop, Tora, Shogun, Granitor, Traag, Krang y Shredder); reemplaza
+// a boss_hit en esos jefes (boss_hit sigue para el choque Bebop/Rocksteady, Baxter y el humo de la nieve).
+// Llego MONO 16-bit 13300 Hz de 0,44 s (pico 14%): tools/gen_sfx_nov22.py, pico 96,9%.
+WAV boss_hit_v2_sfx "audio/6650/boss_hit_v2.wav" XGM2 6650
 WAV drill_sfx "audio/6650/drill.wav" XGM2 6650
 WAV electric_shock_sfx "audio/6650/electric_shock.wav" XGM2 6650
 WAV capsule_door_sfx "audio/6650/capsule_door.wav" XGM2 6650
