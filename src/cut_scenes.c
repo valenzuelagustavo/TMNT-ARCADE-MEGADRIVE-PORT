@@ -28,7 +28,7 @@
 #include "scenes.h"
 #include "cutscenes.h"   // cut_accident, cut_splinter_* (rescomp)
 #include "cut_kiss_near.h"  // (05/11) kiss_tiles / kiss_map / kiss_delta (NEAR: se leen crudos)
-#include "audio.h"       // thank_you_vo, come_get_vo, shell_brain_vo
+#include "audio.h"       // thank_you_vo, come_get_vo, shell_brain_vo, there_is_vo
 #include "cut_techno_pal.h"  // (29/10) animacion por paleta del fondo del Technodrome (generado)
 #include "cut_kiss.h"        // (30/10) medidas de la cutscene del beso (generado)
 #include "hud.h"         // numJugadores, playerChar
@@ -545,7 +545,11 @@ SceneId showCutTechnodrome(void) {
     bool skip = FALSE;
     const u16 total = (u16)(fps * TCH_TOTAL_SECS);
     for (u16 t = 0; t < total && !skip; t++) {
-        if (bubble && t == fps * TCH_BUBBLE_SECS) SPR_setVisibility(bubble, VISIBLE);
+        if (bubble && t == fps * TCH_BUBBLE_SECS) {
+            SPR_setVisibility(bubble, VISIBLE);
+            // (27/11) La voz de Leo entra junto con el globo ("There it is", 0,6 s).
+            XGM2_playPCMEx(there_is_vo, sizeof(there_is_vo), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
+        }
         // Venas del tunel: cuatro indices de PAL0 cambian de color en cada paso
         if (t % TCH_PAL_STEP_TICKS == 0) {
             const u16* row = TCH_PAL_ANIM[(t / TCH_PAL_STEP_TICKS) % TCH_PAL_STEPS];

@@ -422,3 +422,9 @@ WAV baxter_insult_vo  "audio/6650/thats_final_insult_baxter.wav" XGM2 6650
 // ganancia x0,794 hasta rms 22% (el nivel de los otros VO).
 //   i_owe_you_vo           0,880s  pico 79%  rms 22,0%  5.852 B
 WAV i_owe_you_vo      "audio/6650/i_owe_you_one.wav" XGM2 6650
+// (27/11) Cutscene del Technodrome: Leo dice "There it is" cuando sale su globo (cut_scenes.c, showCutTechnodrome).
+// Llego MONO 16-bit 20000 Hz de 0,72 s (pico 63%, rms 20%): mismo tratamiento que shell_shock (tools/gen_there_is.py:
+// puntas recortadas, 6650 Hz, rms ~21% sobre la voz, rodilla tanh desde el 60% hasta pico 78%). El original queda en
+// res/audio/there_is.wav.
+//   there_is_vo            0,604s  pico 64%  rms 21,0%  4.014 B (4.096 en ROM)
+WAV there_is_vo       "audio/6650/there_is.wav" XGM2 6650
