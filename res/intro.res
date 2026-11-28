@@ -18,7 +18,7 @@ SPRITE sega_logo_wave_spr "sprites/sega_logo_wave_gen.png" 15 7 FAST 0
 // a mano showPoweredByIntro, por eso FAST 0). Lo arma tools/gen_sgdk_logo_shine.py desde
 // images/title_scene/sgdk_logo.png; usa la paleta del logo de SEGA.
 SPRITE sgdk_logo_shine_spr "sprites/sgdk_logo_shine_gen.png" 12 4 FAST 0
-SPRITE rocksteady_spr "sprites/rocksteady_sprite.png" 11 11 FAST 10
+// (27/11) QUITADO del ROM (la intro SEGA usa ahora rocksteady_boss, del juego): SPRITE rocksteady_spr "sprites/rocksteady_sprite.png" 11 11 FAST 10
 
 // --- Intro KONAMI (14/10) ---
 // Los arma tools/gen_konami_logo.py desde images/konami_logo/konami_logo_frames.png.

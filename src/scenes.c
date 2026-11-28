@@ -5,7 +5,7 @@
 #include "build_config.h"   // (01/11) TMNT_FULL / TMNT_LITE
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
-#include "intro.h"   // sega_logo_spr, rocksteady_spr
+#include "intro.h"   // sega_logo_spr, sega_logo_wave_spr (27/11: Rocksteady ahora es rocksteady_boss, de level2_far.h)
 #include "menus.h"   // title_menu_bg, title_cursor, char_select_bg/badge/head
 #include "mode_select.h"   // (03/11) ms2_bg, ms2_banner, ms2_mega, ms2_arcade (rescomp; arte nuevo 25/11)
 #include "level1.h"  // bg_level1 (IMAGE, 1376x224 — nivel completo), fire_tiles (TILESET, 8 frames de 64x64), hud_1p/hud_2p (SPRITE, 72x32, 4 anims), title_font, title_font_pal
@@ -1786,6 +1786,14 @@ u8 p2JoinPoll(u16 baseCol) {
 // de pantalla por letra. El logo de la ola (cuadro de 120x56, dibujo en x 12..119, y 4..40
 // del cuadro) se coloca para que el cuadro normal caiga EXACTO donde estaba el logo de la
 // intro (dibujo en x 106..213, y 94..130): x = 106 - 12, y = 94 - 4.
+// (27/11) Rocksteady de la intro = el sprite del juego (rocksteady_boss, FAR, celda de 104x104): corre con
+// su fila de EMBESTIDA (anim 2) y al chocar usa la fila de GOLPEADO (anim 4): cuadros 1, 2 y 3 (cae
+// hacia atras) y el 6 (tirado). Reemplaza a rocksteady_spr (88x88, paleta propia). Posiciones que dan
+// el mismo choque que antes: el costado derecho del dibujo queda en rockX + 81 (antes rockX + 73) y los
+// pies en la misma altura (la celda nueva es 16 px mas alta).
+#define ROCK_START_X     (-98)
+#define ROCK_HIT_X         32     // choca con el logo (antes 40 con el dibujo de 88)
+#define ROCK_Y             56
 #define SEGA_WAVE_TICKS   5
 #define SEGA_WAVE_X       94
 #define SEGA_WAVE_Y       90
@@ -1799,12 +1807,15 @@ SceneId showSegaIntro() {
     SPR_setVisibility(segaWave, HIDDEN);
     SPR_setAutoAnimation(segaWave, FALSE);
     SPR_setAnimAndFrame(segaWave, 0, 0);
-    Sprite *rocksteady = SPR_addSprite(&rocksteady_spr, -90, 80, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+    Sprite *rocksteady = SPR_addSpriteSafe(&rocksteady_boss, ROCK_START_X, ROCK_Y, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
 
     PAL_setPalette(PAL0, sega_logo_spr.palette->data, DMA);
-    PAL_setPalette(PAL1, rocksteady_spr.palette->data, DMA);
+    // rocksteady_boss es FAR: su paleta se lee con FAR_SAFE y se copia a RAM (como en el nivel 2)
+    u16 rockPal[16];
+    memcpy(rockPal, FAR_SAFE(rocksteady_boss.palette->data, 32), 32);
+    PAL_setPalette(PAL1, rockPal, DMA);
 
-    s16  rockX  = -90;
+    s16  rockX  = ROCK_START_X;
     u16  timerKO = 0;
     u16  estado  = 0;  // 0:corriendo 1:impacto 2:KO 3:fade
     u16  waveT   = 0;  // cuadros desde el golpe (efecto ola)
@@ -1812,7 +1823,7 @@ SceneId showSegaIntro() {
     bool wavePrimed = FALSE;   // el logo de la ola ya esta visible (tiles cargados) antes del golpe
 
     SPR_setAnim(segaLogo,   0);
-    SPR_setAnim(rocksteady, 0);
+    if (rocksteady) SPR_setAnim(rocksteady, 2);        // fila de EMBESTIDA (corre)
     playMusicVol(music_sega, VOL_MUSIC_INTRO);
 
     while (1) {
@@ -1821,23 +1832,33 @@ SceneId showSegaIntro() {
             // Un par de cuadros antes del golpe se muestra el logo de la ola en su cuadro 0 (ENCIMA del
             // otro, igual dibujo y misma paleta): un sprite recien visible tarda un cuadro en tener sus
             // tiles en VRAM, y asi ya estan cuando llega el choque.
-            if (!wavePrimed && rockX >= 40 - 6) {
+            if (!wavePrimed && rockX >= ROCK_HIT_X - 6) {
                 SPR_setVisibility(segaWave, VISIBLE);
                 wavePrimed = TRUE;
             }
-            if (rockX >= 40) {
+            if (rockX >= ROCK_HIT_X) {
                 estado = 1;
                 // El logo de la intro se reemplaza por el de la ola: mismo dibujo y misma paleta
                 // (tools/gen_sega_logo_wave.py reindexa a la del logo), asi que no se nota el cambio.
                 SPR_releaseSprite(segaLogo);
                 segaLogo = segaWave;
                 waveOn = TRUE; waveT = 0;
-                SPR_setAnim(rocksteady, 1);
+                if (rocksteady) {                      // GOLPEADO: cuadros a mano
+                    SPR_setAutoAnimation(rocksteady, FALSE);
+                    SPR_setAnimAndFrame(rocksteady, 4, 1);
+                }
                 XGM2_stop();
                 playMusicVol(golpe, VOL_SFX);
             }
         } else if (estado == 1) {
-            if (++timerKO > 20) { estado = 2; SPR_setAnim(rocksteady, 2); timerKO = 0; }
+            // cae hacia atras: cuadros 1 -> 2 -> 3 de la fila de golpeado, y despues tirado (el 6)
+            if (rocksteady && timerKO == 7)  SPR_setFrame(rocksteady, 2);
+            if (rocksteady && timerKO == 14) SPR_setFrame(rocksteady, 3);
+            if (++timerKO > 20) {
+                estado = 2;
+                if (rocksteady) SPR_setFrame(rocksteady, 6);
+                timerKO = 0;
+            }
         } else if (estado == 2) {
             if (++timerKO > 60) { estado = 3; PAL_fadeOutAll(30, FALSE); }
         } else if (estado == 3) {
@@ -1857,7 +1878,7 @@ SceneId showSegaIntro() {
             }
         }
 
-        SPR_setPosition(rocksteady, rockX, 80);
+        if (rocksteady) SPR_setPosition(rocksteady, rockX, ROCK_Y);
         SPR_update();
         SYS_doVBlankProcess();
     }
