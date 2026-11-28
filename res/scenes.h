@@ -135,6 +135,18 @@ SceneId showGameOver();
 // Vive en scenes.c y la usan tambien los modulos de escena sueltos.
 void playMusicVol(const u8* track, u16 vol);
 
+// (28/11) MUSICA DE VICTORIA (music_scene_clear2, ~4,2 s, sin loop). La arranca el salto de alegria con el Cowabunga
+// (playerCheerStep) y reemplaza al jingle de nivel completado: el nivel ya NO lo toca ni espera, y la cutscene que
+// sigue la deja terminar sola (se apaga con el fundido a negro). Solo en MEGA MODE (en Arcade no hay festejo).
+//   victoryMusic       TRUE mientras suena (o puede seguir sonando) el tema de victoria
+//   victoryMusicStart  lo arranca (una sola vez); fija loop 0 = una pasada
+//   victoryMusicWait   espera (maxSecs tope) a que termine de sonar; para escenas sin musica propia
+//   victoryMusicEnd    apaga el flag y restaura el loop (-1); clearSceneEx(FALSE) tambien lo hace
+extern bool victoryMusic;
+void victoryMusicStart(void);
+void victoryMusicWait(u16 maxSecs);
+void victoryMusicEnd(void);
+
 // (24/11) Opcion MUSIC ON/OFF de OPTIONS (pedido de un tester): FALSE = no suena ninguna musica de fondo
 // (niveles, jefes, menus, game over, tema del titulo). Los efectos y las voces siguen. playMusicVol, el jingle
 // de game over, la pantalla de continue y el tema PCM del titulo la respetan; el SOUND TEST no (es explicito).

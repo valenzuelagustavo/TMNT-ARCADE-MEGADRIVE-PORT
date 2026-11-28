@@ -1794,14 +1794,17 @@ SceneId stageLevelRun(const StageLevel* L) {
     if (win && !allOut) {
         for (u8 k = 0; k < nPl; k++) playerPersistSave(pls[k]);
         // (20/11) noClearMusic: la musica (el stage clear del skate) NO se toca: sigue por la cutscene (ver clearSceneEx abajo)
-        if (!L->noClearMusic) { XGM2_stop(); XGM2_setLoopNumber(0); }
-        if (!L->noClearMusic) {            // (09/11) el skate salta directo a la cutscene
+        // (28/11) victoryMusic: el Cowabunga ya arranco music_scene_clear2; igual que noClearMusic, no se pisa con el jingle
+        // ni se espera: sigue por la cutscene (cada una la deja terminar o la apaga con su fundido)
+        const bool keepClr = (bool)(L->noClearMusic || victoryMusic);
+        if (!keepClr) { XGM2_stop(); XGM2_setLoopNumber(0); }
+        if (!keepClr) {            // (09/11) el skate salta directo a la cutscene
             playMusicVol(music_scene_clear, VOL_MUSIC_CLEAR);
             u16 hold = (IS_PAL_SYSTEM ? 50 : 60) * STAGE_CLEAR_SECS;
             while (hold > 0) { hold--; SYS_doVBlankProcess(); }
             XGM2_stop();
         }
-        if (!L->noClearMusic) XGM2_setLoopNumber(-1);
+        if (!keepClr) XGM2_setLoopNumber(-1);
     }
 
     stageScriptMask = 0;
@@ -1816,7 +1819,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     VDP_setTextPriority(0);
     VDP_setTextPalette(PAL0);
     VDP_setTextPlane(BG_A);
-    clearSceneEx((bool)(win && !allOut && L->noClearMusic));   // tambien vuelve el scroll a modo plano y el HUD a BG_A
+    clearSceneEx((bool)(win && !allOut && (L->noClearMusic || victoryMusic)));   // tambien vuelve el scroll a modo plano y el HUD a BG_A
                                                                // (20/11) con noClearMusic la musica sigue a la cutscene
     stageCamY = 0;
     stageAOffX = 0; stageAOffY = 0;    // (21/10)

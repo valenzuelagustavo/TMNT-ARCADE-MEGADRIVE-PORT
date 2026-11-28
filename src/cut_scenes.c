@@ -407,7 +407,7 @@ static bool swrWait(u16 ticks, u16* prev) {
 }
 
 SceneId showCutShredderApril(void) {
-    clearScene();
+    clearSceneEx(victoryMusic);       // (28/11) si el Cowabunga arranco la musica de victoria, sigue por esta cutscene
     while ((JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)) & BUTTON_START)
         SYS_doVBlankProcess();
 
@@ -470,7 +470,8 @@ SceneId showCutShredderApril(void) {
     if (!skip) skip = swrWait((u16)(fps * SWR_POST_SECS), &prev);
     if (skip) XGM2_stopPCM(SOUND_PCM_CH2);
 
-    clearScene();                     // fundido a negro
+    if (victoryMusic) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // (28/11) si la musica de victoria sigue, se va con el fundido
+    clearScene();                     // fundido a negro (y cierra la musica de victoria: loop -1)
     SPR_end();
     SPR_initEx(752);                  // lo que esperan las demas escenas
     return SCENE_S3_TITLE;
@@ -492,6 +493,7 @@ SceneId showCutShredderApril(void) {
 #define TCH_PAL_STEP_TICKS   8     // ticks por paso de la animacion de paleta (5 pasos = un ciclo)
 
 SceneId showCutTechnodrome(void) {
+    victoryMusicWait(5);              // (28/11) esta cutscene trae su propio tema: antes se deja terminar la musica de victoria
     clearScene();
     while ((JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)) & BUTTON_START)
         SYS_doVBlankProcess();

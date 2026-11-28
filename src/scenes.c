@@ -472,7 +472,7 @@ void clearSceneEx(bool keepAudio) {
     while(PAL_isDoingFade()) {
         SYS_doVBlankProcess();
     }
-    if (!keepAudio) XGM2_stop();
+    if (!keepAudio) { XGM2_stop(); victoryMusicEnd(); }   // (28/11) cualquier escena que corta el audio cierra la musica de victoria
     SPR_reset();
     hudForgetSprites();   // (27/09) SPR_reset ya los libero: olvidar los punteros
     contBigForget();      // (02/11) idem el CONTINUE grande
@@ -531,6 +531,30 @@ void playMusicVol(const u8* track, u16 vol) {
         return;
     }
     playMusicRaw(track, vol);
+}
+
+// (28/11) Musica de victoria: ver res/scenes.h. setLoopNumber(0) va ANTES del play (el driver latchea el numero de
+// loops en el instante del play) y se restaura a -1 recien cuando la escena que sigue la suelta (victoryMusicEnd).
+#define VOL_MUSIC_VICTORY 80
+bool victoryMusic = FALSE;
+
+void victoryMusicStart(void) {
+    if (victoryMusic) return;
+    victoryMusic = TRUE;
+    XGM2_setLoopNumber(0);
+    playMusicVol(music_scene_clear2, VOL_MUSIC_VICTORY);
+}
+
+void victoryMusicWait(u16 maxSecs) {
+    if (!victoryMusic) return;
+    u16 n = (u16)((IS_PAL_SYSTEM ? 50 : 60) * maxSecs);
+    while (n > 0 && XGM2_isPlaying()) { n--; SYS_doVBlankProcess(); }
+}
+
+void victoryMusicEnd(void) {
+    if (!victoryMusic) return;
+    victoryMusic = FALSE;
+    XGM2_setLoopNumber(-1);
 }
 
 // ---------------------------------------------------------------------------
@@ -3743,6 +3767,7 @@ SceneId showPendingScene(SceneId id) {
         if (pendingScenes[i].id == id) ps = &pendingScenes[i];
     if (!ps) return SCENE_SEGA;
 
+    victoryMusicWait(5);              // (28/11) si viene de un festejo, que termine la musica de victoria antes de cortar
     clearScene();
     while (JOY_readJoypad(JOY_1) & BUTTON_START)
         SYS_doVBlankProcess();
