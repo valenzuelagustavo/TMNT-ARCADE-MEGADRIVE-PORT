@@ -22,7 +22,7 @@
 //             mas que el alcance de cualquier golpe de las tortugas: no se encadenan) con el
 //             cuadro de "golpeado" y es invulnerable hasta que termina de retroceder. Suena
 //             baxter_hit_sfx (el mismo que cuando se le pega a los robots del latigo, robot.c).
-//   MUERTE    parpadea con llamas (dojo_tflame) y desaparece.
+//   MUERTE    explosion grande (dojo_scboom) y desaparece (sin VRAM: parpadea con llamas).
 //
 // OLEADA: SC_LIVE a la vez, entran por la DERECHA; cada muerte repone otro hasta matar SC_TOTAL.
 // La camara queda clavada hasta que murio el ultimo (dojoScorpionAlive). Usa PAL3 mientras dura
@@ -81,8 +81,15 @@
 #define SC_KNOCK_V0      11
 #define SC_INVULN        26
 
-#define SC_DEATH_BLINK   24
+#define SC_DEATH_BLINK   24       // (sin VRAM para la explosion: parpadea con llamas como el tigre)
 #define SC_DEATH_END     70
+// (27/11) Muerte: EXPLOSION GRANDE (dojo_scboom, 4 cuartos de 64x64 como la de Granitor/Shogun)
+#define SC_BOOM_FRAMES    8
+#define SC_BOOM_TICKS     4
+#define SC_BOOM_HALF     64       // cada cuarto
+#define SC_BOOM_UP       30       // altura del centro sobre los pies (la lane)
+#define SC_DEATH_HIDE    10       // el escorpion se esconde cuando la explosion ya lo tapa
+#define SC_DEATH_END_BOOM (SC_BOOM_FRAMES * SC_BOOM_TICKS + 2)
 #define SC_RESPAWN_T     40       // cuadros desde que muere uno hasta que entra el siguiente
 #define SC_SPAWN_GAP     24       // separacion entre los dos primeros
 #define SC_VRAM_GIVEUP  360       // sin VRAM para el siguiente y ninguno en juego: se lo saltea

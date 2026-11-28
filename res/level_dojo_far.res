@@ -48,3 +48,5 @@ SPRITE  dojo_tflame    "images/lvl_dojo/dojo_tflame.png"   2 3   FAST 0
 //   dojo_scbullet  32x8    la bala
 SPRITE  dojo_scorpion  "images/lvl_dojo/dojo_scorpion.png" 22 14 FAST 0
 SPRITE  dojo_scbullet  "images/lvl_dojo/dojo_scbullet.png"  4 1  FAST 0
+// (27/11) dojo_scboom 64x64 x8 cuadros x2 anims: la explosion grande de Granitor con la paleta del escorpion (tools/gen_dojo_scboom.py). Es la de su muerte.
+SPRITE  dojo_scboom    "images/lvl_dojo/dojo_scboom.png"    8 8  FAST 0

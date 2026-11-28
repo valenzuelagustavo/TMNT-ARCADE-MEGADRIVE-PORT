@@ -1,6 +1,6 @@
 #include "dojo_scorpion.h"
 #include "level_dojo.h"        // pal_scorpion (rescomp)
-#include "level_dojo_far.h"    // dojo_scorpion, dojo_scbullet, dojo_tflame
+#include "level_dojo_far.h"    // dojo_scorpion, dojo_scbullet, dojo_scboom, dojo_tflame
 #include "level_dojo_bg.h"     // LVLDOJO_WALK_Y_MIN / MAX
 #include "stage_level.h"
 #include "enemy.h"             // sprVramFits
@@ -35,6 +35,10 @@ typedef struct {
     s16     x, lane, hp;
     Sprite* spr;
     Sprite* fl[3];
+    Sprite* bm[4];             // explosion grande: 4 cuartos (0 arriba-izq, 1 arriba-der, 2 abajo-izq, 3 abajo-der)
+    u16     bmOwn2;            // 1: dos maestros (cuartos 0 y 2); 0: un maestro y 3 espejos
+    u16     bmMode;            // 0 sin explosion (parpadeo), 1 en curso, 2 terminada
+    s16     bmX, bmY;          // centro (mundo)
 } Scorp;
 
 typedef struct { s16 on; s16 dir; s16 x, lane, z; Sprite* spr; } ScBullet;
@@ -74,6 +78,7 @@ static void sprFree(Sprite** s) {
 static void scFree(Scorp* s) {
     sprFree(&s->spr);
     for (u8 i = 0; i < 3; i++) sprFree(&s->fl[i]);
+    for (u8 i = 0; i < 4; i++) sprFree(&s->bm[i]);
     s->st = SS_FREE;
 }
 
@@ -103,8 +108,12 @@ void dojoScorpionInit(void) {
     palOn = FALSE;
 }
 
+static u16 boomsLive(void);
+
 void dojoScorpionRelease(void) {
+    bool hadBoom = (boomsLive() != 0);           // (27/11) la explosion pone sprDefragLock
     for (u8 i = 0; i < SC_SLOTS; i++) scFree(&sc[i]);
+    if (hadBoom) sprDefragLock = 0;
     for (u8 i = 0; i < SC_BUL_N; i++) bulFree(&bul[i]);
     palBack(TRUE);
     armed = finished = FALSE;
@@ -177,6 +186,82 @@ static bool scSpawn(Player** pls, u8 nPl, s16 camX) {
     return TRUE;
 }
 
+// (27/11) EXPLOSION GRANDE de la muerte (igual a la de Granitor / Shogun): 4 cuartos de 64x64; el de
+// arriba-izquierda y el de abajo-izquierda con su arte (anim 0 / 1) y los de la derecha ESPEJADOS
+// apuntando a los mismos tiles. Sin VRAM para dos maestros: uno y 3 espejos; sin nada, no se ve (suena
+// igual y el escorpion hace el parpadeo de siempre). sprDefragLock evita que el desfragmentador mueva
+// los tiles a los que apuntan los espejos (se suelta cuando no queda ninguna explosion).
+static Sprite* boomMaster(u16 anim) {
+    Sprite* sp = SPR_addSprite(&dojo_scboom, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+    if (sp) { SPR_setAutoAnimation(sp, FALSE); SPR_setAnimAndFrame(sp, (s16)anim, 0); }
+    return sp;
+}
+
+static Sprite* boomMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
+    if (!m) return NULL;
+    Sprite* sp = SPR_addSpriteEx(&dojo_scboom, -128, -128,
+                                 TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, m->attribut & TILE_INDEX_MASK), 0);
+    if (!sp) return NULL;
+    SPR_setAutoAnimation(sp, FALSE);
+    SPR_setAnimAndFrame(sp, (s16)anim, 0);
+    SPR_setHFlip(sp, hf);
+    SPR_setVFlip(sp, vf);
+    return sp;
+}
+
+static u16 boomsLive(void) {
+    u16 n = 0;
+    for (u8 i = 0; i < SC_SLOTS; i++) if (sc[i].st != SS_FREE && sc[i].bmMode == 1) n++;
+    return n;
+}
+
+static void boomStart(Scorp* s) {
+    const u16 T = dojo_scboom.maxNumTile;
+    s->bmMode = 0;
+    s->bmX = s->x;
+    s->bmY = (s16)(s->lane - SC_BOOM_UP);
+    if (!sprVramFits(T)) return;
+    s->bm[0] = boomMaster(0);
+    if (!s->bm[0]) return;
+    s->bmOwn2 = 0;
+    if (sprVramFits(T)) s->bm[2] = boomMaster(1);
+    if (s->bm[2]) {
+        s->bmOwn2 = 1;
+        s->bm[1] = boomMirror(s->bm[0], 0, TRUE, FALSE);
+        s->bm[3] = boomMirror(s->bm[2], 1, TRUE, FALSE);
+    } else {
+        s->bm[1] = boomMirror(s->bm[0], 0, TRUE,  FALSE);
+        s->bm[2] = boomMirror(s->bm[0], 0, FALSE, TRUE);
+        s->bm[3] = boomMirror(s->bm[0], 0, TRUE,  TRUE);
+    }
+    for (u8 q = 0; q < 4; q++)
+        if (s->bm[q]) SPR_setDepth(s->bm[q], (s16)(SPR_MIN_DEPTH + 1));
+    s->bmMode = 1;
+    sprDefragLock = 1;
+}
+
+// Avanza los cuadros y acomoda los cuartos. t = cuadros desde que murio.
+static void boomUpdate(Scorp* s, s16 camX) {
+    if (s->bmMode != 1) return;
+    u16 fr = (u16)(s->t / SC_BOOM_TICKS);
+    if (fr >= SC_BOOM_FRAMES) {
+        for (u8 q = 0; q < 4; q++) sprFree(&s->bm[q]);
+        s->bmMode = 2;
+        if (!boomsLive()) sprDefragLock = 0;
+        return;
+    }
+    for (u8 q = 0; q < 4; q++) {
+        if (!s->bm[q]) continue;
+        // los espejos siguen a su maestro si el motor le cambio los tiles de lugar
+        Sprite* m = s->bm[(s->bmOwn2 && q >= 2) ? 2 : 0];
+        if (m && m != s->bm[q] && ((s->bm[q]->attribut & TILE_INDEX_MASK) != (m->attribut & TILE_INDEX_MASK)))
+            SPR_setVRAMTileIndex(s->bm[q], (u16)(m->attribut & TILE_INDEX_MASK));
+        SPR_setFrame(s->bm[q], (s16)fr);
+        SPR_setPosition(s->bm[q], (s16)(s->bmX - SC_BOOM_HALF - camX + (q & 1) * SC_BOOM_HALF),
+                                  (s16)(s->bmY - SC_BOOM_HALF - stageCamY + (q >> 1) * SC_BOOM_HALF));
+    }
+}
+
 // Las tortugas le pegan. TRUE si recibio un golpe (pasa a KNOCK o DYING).
 static bool scGetsHit(Scorp* s, Player** pls, u8 nPl) {
     if (s->invuln) return FALSE;
@@ -194,6 +279,7 @@ static bool scGetsHit(Scorp* s, Player** pls, u8 nPl) {
             s->st = SS_DYING;
             addPlayerScore(pls[k], SC_SCORE);
             sfxBoom(12);
+            boomStart(s);                    // (27/11) la explosion grande
             spawnT = SC_RESPAWN_T;           // el reemplazo entra mientras este se va
         } else {
             s->st = SS_KNOCK;
@@ -368,10 +454,16 @@ static void scUpdate(Scorp* s, Player** pls, u8 nPl, s16 camX) {
             s16 v = (s16)(SC_KNOCK_V0 / 2 - ((SC_KNOCK_V0 / 2) * (s16)s->t) / (SC_KNOCK_T / 2));
             if (v > 0) s->x = (s16)(s->x + s->kdir * v);
         }
-        if (s->t >= SC_DEATH_BLINK && s->spr)
-            SPR_setVisibility(s->spr, ((s->t >> 2) & 1) ? HIDDEN : VISIBLE);
-        scFlames(s, camX);
-        if (s->t >= SC_DEATH_END) { scFree(s); killed++; return; }
+        if (s->bmMode) {                              // (27/11) explosion grande
+            boomUpdate(s, camX);
+            if (s->t >= SC_DEATH_HIDE && s->spr) SPR_setVisibility(s->spr, HIDDEN);
+            if (s->t >= SC_DEATH_END_BOOM) { scFree(s); killed++; return; }
+        } else {                                      // sin VRAM para ella: parpadeo con llamas
+            if (s->t >= SC_DEATH_BLINK && s->spr)
+                SPR_setVisibility(s->spr, ((s->t >> 2) & 1) ? HIDDEN : VISIBLE);
+            scFlames(s, camX);
+            if (s->t >= SC_DEATH_END) { scFree(s); killed++; return; }
+        }
         break;
     }
 
