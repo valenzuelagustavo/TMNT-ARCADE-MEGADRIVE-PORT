@@ -7288,3 +7288,8 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - SFX (src/dojo_scorpion.c): robot.c (robotDamage) toca `baxter_hit_sfx` (CH3, prio 15, halfRate), no `boss_hit`. Mi lectura anterior ("el de Baxter en su nave") fue mal: use `boss_hit` por error. Ahora el escorpion toca `baxter_hit_sfx` con los mismos parametros que robot.c. Sin ROM extra.
 - Velocidad (src/dojo_scorpion.h): SC_WALK_Q 3 -> 4 (0,75 -> 1 px por cuadro, +33%) y SC_WALK_TICKS 9 -> 7 (la caminata de patas acompana). Medido en el emulador de prueba: 24 px en 24 cuadros. Si queda corto/largo, es solo SC_WALK_Q (5 = 1,25 px/cuadro).
 - Verificacion: gcc -fsyntax-only sin errores y de nuevo la prueba en PicoDrive headless (ROM de prueba sin LTO, oleada en x=120): mismo flujo, 4 muertes y camara libre. NO oi el sonido ni probe en consola; no corri el build completo.
+
+## 27/11 (118) - Version 0.6.4
+- src/scenes.c: GAME_VERSION "0.6.3" -> "0.6.4".
+- Incluye desde la 0.6.3: DEVLOG 112 a 117 (ROM al limite con los chequeos, Cowabunga del 2-1 y pizza del Sewer, nuevo enemigo Escorpion en el Dojo, Slash fuera, cut_leo/traag_explosao fuera, voces de la intro a 6650 Hz, ajustes del escorpion).
+- Solo cambia una cadena de texto: no compile ni probe esta entrada.
