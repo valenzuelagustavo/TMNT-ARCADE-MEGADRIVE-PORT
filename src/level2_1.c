@@ -2570,13 +2570,7 @@ SceneId showScene21() {
     // play), o el tema se repite para siempre.
     // (26/09) Si se salio por el menu de pausa, o todos quedaron fuera de
     // juego, no hay jingle: se va directo.
-    // (28/11) Si hubo festejo (Mega Mode) ya esta sonando music_scene_clear2 desde el Cowabunga: no se pisa con este
-    // jingle; solo se deja terminar (tope LVL21_CLEAR_SECS) antes de irse a la escena que sigue.
-    if (jump == PAUSE_NO_JUMP && !allOut && victoryMusic) {
-        victoryMusicWait(LVL21_CLEAR_SECS);
-        XGM2_stop();
-        victoryMusicEnd();
-    } else if (jump == PAUSE_NO_JUMP && !allOut) {
+    if (jump == PAUSE_NO_JUMP && !allOut) {
         XGM2_stop();
         XGM2_setLoopNumber(0);
         playMusicVol(music_scene_clear, VOL_MUSIC_SCENE_CLEAR);

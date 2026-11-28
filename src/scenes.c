@@ -3767,7 +3767,6 @@ SceneId showPendingScene(SceneId id) {
         if (pendingScenes[i].id == id) ps = &pendingScenes[i];
     if (!ps) return SCENE_SEGA;
 
-    victoryMusicWait(5);              // (28/11) si viene de un festejo, que termine la musica de victoria antes de cortar
     clearScene();
     while (JOY_readJoypad(JOY_1) & BUTTON_START)
         SYS_doVBlankProcess();

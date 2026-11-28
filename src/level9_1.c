@@ -494,13 +494,7 @@ SceneId showScene91() {
     VDP_setVerticalScroll(BG_A, 0);
     VDP_setVerticalScroll(BG_B, 0);
 
-    if (win && !allOut && victoryMusic) {
-        // (28/11) music_scene_clear2 ya suena desde el Cowabunga: no se pisa con el jingle, se deja terminar
-        for (u8 k = 0; k < nPl; k++) playerPersistSave(pls[k]);
-        victoryMusicWait(L9_CLEAR_SECS);
-        XGM2_stop();
-        victoryMusicEnd();
-    } else if (win && !allOut) {
+    if (win && !allOut) {
         for (u8 k = 0; k < nPl; k++) playerPersistSave(pls[k]);
         XGM2_stop();
         XGM2_setLoopNumber(0);

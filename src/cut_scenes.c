@@ -493,7 +493,6 @@ SceneId showCutShredderApril(void) {
 #define TCH_PAL_STEP_TICKS   8     // ticks por paso de la animacion de paleta (5 pasos = un ciclo)
 
 SceneId showCutTechnodrome(void) {
-    victoryMusicWait(5);              // (28/11) esta cutscene trae su propio tema: antes se deja terminar la musica de victoria
     clearScene();
     while ((JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)) & BUTTON_START)
         SYS_doVBlankProcess();

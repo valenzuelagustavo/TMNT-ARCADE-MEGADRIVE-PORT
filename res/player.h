@@ -1262,6 +1262,7 @@ bool playerManholeGone(const Player* p);
 #define PLAYER_BURN_FRAMES  45     // duracion del golpe de la llamarada (antes local de player.c)
 void playerCheerStart(Player* p);
 bool playerCheerStep(Player* p);
+extern bool playerCheerVictory;  // (28/11) TRUE: el Cowabunga arranca music_scene_clear2 (hoy solo lo pide The Sewer, 3-1). playerCheerReset lo baja.
 void playerCheerReset(void);      // al iniciar un nivel: suelta el globo si quedo uno
 // (27/11) Camara vertical PROPIA del nivel que stageCamY no conoce (el 2-1: stageCamY vale 0 y la camara es su cameraY).
 // El globo "COWABUNGA!" la resta para ubicarse sobre la cabeza; el nivel la pone cada cuadro (0 = nada). playerCheerReset la limpia.

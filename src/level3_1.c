@@ -1089,6 +1089,7 @@ static bool bossExit31(Player** pls, u8 nPl, s16 camX) {
         }
         if (all || xtT >= XT_WALK_MAX) {
             // (17/11) Gano: primero el salto de alegria con el Cowabunga y despues salen saltando.
+            playerCheerVictory = TRUE;   // (28/11) el Cowabunga arranca music_scene_clear2 (solo The Sewer)
             xtCheerDone = 0;
             for (u8 k = 0; k < nPl; k++) {
                 Player* p = pls[k];

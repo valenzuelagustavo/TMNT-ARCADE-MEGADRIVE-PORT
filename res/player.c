@@ -3468,7 +3468,8 @@ static void cheerBubOff(void) {
 }
 
 s16 playerCheerCamY = 0;
-void playerCheerReset(void) { cheerBub = NULL; cheerOwner = NULL; playerCheerCamY = 0; victoryMusicEnd(); }   // el motor de sprites ya se reinicio
+bool playerCheerVictory = FALSE;
+void playerCheerReset(void) { cheerBub = NULL; cheerOwner = NULL; playerCheerCamY = 0; playerCheerVictory = FALSE; victoryMusicEnd(); }   // el motor de sprites ya se reinicio
 
 static bool cheerHasFrames(const Player* p) {
     return p->sprite && p->numAnims > ANIM_BURN && p->sprite->definition &&
@@ -3528,7 +3529,7 @@ bool playerCheerStep(Player* p) {
     s16 z = 0;
     if (t == CHEER_CROUCH_T) {                         // despega: voz + globo (una sola vez por tanda)
         if (!cheerBub) {
-            victoryMusicStart();   // (28/11) ANTES de la voz: XGM2_play reinicia el driver y cortaria el PCM
+            if (playerCheerVictory) victoryMusicStart();   // (28/11) ANTES de la voz: XGM2_play reinicia el driver y cortaria el PCM
             XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
             cheerBub = SPR_addSprite(&cowabunga_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (cheerBub) SPR_setDepth(cheerBub, SPR_MIN_DEPTH);
