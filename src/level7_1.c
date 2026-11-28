@@ -915,6 +915,7 @@ static bool splinterFree71(s16 camX) {
     case SPLR_CLEAR:                               // ...y un frame despues se borra el overlay
         stageOverlayClear();
         splPhase = SPLR_DROP; splDy = 0; splT = 0;
+        victoryMusicStart();                       // (28/11) Splinter empieza a bajar: music_scene_clear2 (sigue por la cutscene)
         break;
 
     case SPLR_DROP:

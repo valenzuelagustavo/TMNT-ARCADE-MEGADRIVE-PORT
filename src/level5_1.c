@@ -1239,7 +1239,11 @@ static bool bossUpdate51(Player** pls, u8 nPl, s16 camX) {
     // termina el nivel. Como en 3-1 / dojo: primero esperan a asentarse (tope MB51_SETTLE_MAX), despues las mueve
     // playerCheerStep en vez de updatePlayer (stageScriptMask).
     switch (mbEndSt) {
-    case 0: mbEndSt = 1; mbEnd = 0; break;
+    case 0:
+        // (28/11) Mousers gigantes vencidos y explotados: arranca music_scene_clear2 (solo Mega Mode; en Arcade no suena,
+        // no hay festejo ni cutscene del skate). Sigue por la cutscene (stage_level.c / showCutSkate).
+        if (gameMode != GAME_MODE_ARCADE) victoryMusicStart();
+        mbEndSt = 1; mbEnd = 0; break;
     case 1: {
         mbEnd++;
         bool all = TRUE;

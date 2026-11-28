@@ -9,6 +9,7 @@
 #include "level4_1_van.h"      // VAN_TILES, VAN_COLS... (generado)
 #include "stage_level.h"       // stageAOffX/Y, stageScriptMask
 #include "enemy.h"             // sprVramFits, sprDefragLock
+#include "scenes.h"            // (28/11) victoryMusicStart
 #include "audio.h"             // car_sfx, capsule_door_sfx, lets_move_vo
 
 // --- Pantalla (320x224, camara clavada en el maximo) -----------------------
@@ -374,6 +375,9 @@ bool vanUpdate(Player** pls, u8 nPl, s16 camX) {
                 if (bub) SPR_setDepth(bub, SPR_MIN_DEPTH);
             }
         }
+        // (28/11) Termino el "Let's move it": arranca music_scene_clear2 (Mega y Arcade). Despues del PCM de la voz, porque
+        // XGM2_play reinicia el driver. El nivel no pisa con el jingle y la cutscene del beso la deja seguir (stage_level.c).
+        if (t == (u16)(VAN_BUB_T + voF)) victoryMusicStart();
         if (bub) {
             if (t >= bubOff) { SPR_releaseSprite(bub); bub = NULL; }
             else SPR_setPosition(bub, VAN_BUB_X, (s16)(VAN_BUB_WY - stageCamY));

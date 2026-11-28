@@ -305,7 +305,7 @@ static bool splStart(u16* prev) {
 }
 
 SceneId showCutSplinter(void) {
-    clearScene();
+    clearSceneEx(victoryMusic);       // (28/11) la musica de victoria de la fabrica sigue por esta cutscene
     while ((JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)) & BUTTON_START)
         SYS_doVBlankProcess();
 
@@ -354,6 +354,7 @@ SceneId showCutSplinter(void) {
     }
     if (skip) XGM2_stopPCM(SOUND_PCM_CH2);
 
+    if (victoryMusic) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // (28/11) si sigue sonando, se va con el fundido
     clearScene();                     // fundido a negro
     SPR_end();
     SPR_initEx(752);                  // lo que esperan las demas escenas
@@ -657,7 +658,7 @@ static const u16* kissApply(const u16* d, VDPPlane plane, u16 ti) {
 }
 
 SceneId showCutKiss(void) {
-    clearScene();
+    clearSceneEx(victoryMusic);       // (28/11) la musica de victoria del garage sigue por esta cutscene
     while ((JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)) & BUTTON_START)
         SYS_doVBlankProcess();
 
@@ -756,6 +757,7 @@ SceneId showCutKiss(void) {
     }
     if (skip) XGM2_stopPCM(SOUND_PCM_CH2);
 
+    if (victoryMusic) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // (28/11) si sigue sonando, se va con el fundido
     clearScene();                     // fundido a negro
     SPR_end();
     SPR_initEx(752);                  // lo que esperan las demas escenas

@@ -7322,3 +7322,11 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - res/player.c/.h: `playerCheerVictory` (FALSE por defecto, lo baja playerCheerReset); playerCheerStep solo llama a victoryMusicStart() si esta en TRUE. src/level3_1.c lo sube antes de playerCheerStart. Para sumar otro nivel mas adelante basta con subirlo ahi.
 - src/level2_1.c y src/level9_1.c restaurados tal cual estaban antes de la 121 (git show 2f54393). Se sacaron las esperas victoryMusicWait de showCutTechnodrome y showPendingScene. Queda en src/stage_level.c y showCutShredderApril el soporte generico (solo actua si victoryMusic esta activo, o sea solo en 3-1).
 - Verificacion: compile de player.c, level3_1.c, cut_scenes.c y scenes.c sin errores. NO probado en emulador/consola, no oido, no corri el build completo.
+
+### 123 - Musica de victoria: garage, carretera y factory (28/11)
+- Ahora music_scene_clear2 suena en 4 niveles (The Sewer ya estaba, ver 122). Todos usan victoryMusicStart(): stage_level.c no pisa con el jingle ni espera, y la cutscene que sigue la deja terminar y la apaga con su fundido final.
+- The Garage (src/garage_van.c, VS_SHAKE): arranca cuando termina la voz "Let's move it" (t == VAN_BUB_T + duracion de la voz), en Mega y en Arcade. Sigue por showCutKiss (clearSceneEx(victoryMusic) al entrar; fadeOutAndStop al salir).
+- La carretera (src/level5_1.c, fin del nivel, estado 0 de mbEndSt): arranca cuando los Mousers gigantes ya murieron Y terminaron de explotar (es el mismo punto donde empiezan a asentarse las tortugas para el festejo). SOLO Mega Mode (gameMode != GAME_MODE_ARCADE): en Arcade sigue el jingle de siempre. Sigue por showCutSkate (ya conservaba el audio).
+- The Factory (src/level7_1.c, splinterFree71, paso SPLR_CLEAR -> SPLR_DROP): arranca cuando Splinter empieza a bajar con la soga. Sigue por showCutSplinter (clearSceneEx(victoryMusic) al entrar; fadeOutAndStop al salir). Mega y Arcade.
+- Aviso: el tema dura ~4,2 s sin loop; en la factory y la carretera lo mas probable es que termine antes de llegar a la cutscene.
+- Verificacion: compile de garage_van.c, level5_1.c, level7_1.c y cut_scenes.c sin errores (m68k-gcc sin LTO). NO probado en emulador ni en consola, no oido, no corri el build completo.
