@@ -651,6 +651,17 @@ static bool waveBusy71(void) {
     return (bool)(ffxAlive() > 0 || rod71Active() > 0 || sb71Busy());
 }
 
+// (29/11) TOPE DE LANZAS: las oleadas de lanzas (waves71 indices 3, 4 y 5: x 356 con 2, x 411 y x 507 con 3 cada una)
+// ralentizaban (Gustavo). Medido en el emulador sin LTO: la fabrica ya gasta 60-70% de CPU sin enemigos y cada soldier suma
+// 8-13 puntos, asi que 3 lanzas + lo que quede vivo cruza el 100%. En esas oleadas hay como mucho W71_SPEAR_ALIVE vivos a la
+// vez (solo baja el tope del nivel): el que sobra entra cuando cae uno (StageLevel.waveAliveCap, como la nieve).
+#define W71_SPEAR_FIRST  3
+#define W71_SPEAR_LAST   5
+#define W71_SPEAR_ALIVE  2
+static u16 waveAliveCap71(s16 waveIdx) {
+    return (waveIdx >= W71_SPEAR_FIRST && waveIdx <= W71_SPEAR_LAST) ? W71_SPEAR_ALIVE : 0;
+}
+
 // ---------------------------------------------------------------------------
 // INTRO (18/10): los Mousers se llevan a Splinter
 // ---------------------------------------------------------------------------
@@ -1307,6 +1318,7 @@ static const StageLevel level71 = {
     .specialSpawn = special71,
     .specialAlive = specialAlive71,
     .waveBusy     = waveBusy71,       // (10/11) capsula -> abejas muertas -> Rodney -> resto
+    .waveAliveCap = waveAliveCap71,   // (29/11) lanzas: 2 vivas a la vez
     .nextScene    = SCENE_CUT_SPLINTER,   // (18/10) 5-1 -> Splinter -> 5-2 (dojo)
 };
 
