@@ -7346,3 +7346,6 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - It's Technodrome NO es solo un renombre: el viejo duraba 9,8 s (loop de 5,6 s), FM+PSG sin PCM, 3.978 B compilado. El nuevo dura 5,8 s sin loop y trae 11 muestras PCM (30.208 B de datos): 32.364 B compilado, o sea ~+28,4 KB en el ROM. Como la cutscene lo toca una sola pasada (setLoopNumber(0)), ahora la musica termina antes que antes.
 - Los archivos viejos (21 - Winter's Here.vgm, 15 - It's Technodrome.vgm) siguen en res/music, sin usar. Sound test sin cambios (mismos labels BGM15 / BGM21).
 - Verificacion: xgm2tool convierte el nuevo sin errores; solo se toco audio.res (sin compilar codigo). NO corri el build completo ni escuche el tema.
+
+### 126 - Version 0.6.5 (28/11)
+- src/scenes.c: GAME_VERSION "0.6.5" (musica de victoria en The Sewer/garage/carretera/factory, temas de cutscene, VGM nuevos del musico). Solo cambia el texto de la version; no corri el build.
