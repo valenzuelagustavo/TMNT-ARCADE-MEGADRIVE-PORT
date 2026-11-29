@@ -96,11 +96,13 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 // queda clavada hasta que mueren todos (4 en total: 2 por cada lado, 16/11; con 2+ jugadores tambien 4 desde el 17/11).
 #define SP_FROSTY   (STAGE_SPECIAL | 3)
 #define P  ENEMY_TYPE_FOOT_SOLDIER
+#define O  ENEMY_TYPE_FOOT_SOLDIER_ORANGE
 #define TR SP_TRACTOR
 #define RN SP_RAIN
 #define FY SP_FROSTY
 static const StageWave wavesSnow[] = {
     {  450,  270, 2, { P, P },             { +1, -1 },                 { 0 } },
+    {  760,  580, 3, { O, O, O },          { +1, +1, -1 },             { 0 } },   // (29/11) 3 que tiran estrellas, junto al tacho (x 790)
     { 1000,  850, 1, { TR },               { +1 },                     { 0 } },
     { 1130, 1050, 1, { FY },               { +1 },                     { 0 } },   // (27/10) Frosty, pasado el tractor
     { 1420, 1240, 3, { P, P, P },          { +1, +1, -1 },             { 0 } },
@@ -112,6 +114,7 @@ static const StageWave wavesSnow[] = {
     { 3060, 2880, 4, { P, P, P, P },       { +1, -1, +1, -1 },         { 0 } },   // (24/10) 6 -> 4
 };
 #undef P
+#undef O
 #undef TR
 #undef RN
 #undef FY
@@ -605,6 +608,22 @@ static void trashRelease(void) {
     if (trash.s) { SPR_releaseSprite(trash.s); trash.s = NULL; }
 }
 
+// (29/11) La CARITA 1UP (snow_1up, 24x16, paleta de las tortugas = PAL1): al romper el tacho aparece en su lugar. Quien la
+// toque (cualquier jugador vivo) suma 1 vida (tope PLAYER_MAX_LIVES, como addPlayerScore), suena el "get pizza" (CH3) y el
+// "Cowabunga!" (CH2, como las voces). Se queda en el piso hasta que la agarran; fuera de pantalla se libera el sprite.
+#define UP1_W          24
+#define UP1_H          16
+#define UP1_LIFT        3           // flota sobre el piso
+#define UP1_PICK_DX    18           // alcance de recogida (X desde su centro)
+#define UP1_PICK_DY    14           // y en Y (pies del jugador contra la base)
+enum { UP1_NONE = 0, UP1_ON, UP1_TAKEN };
+static struct { Sprite* s; s16 x; u8 st, t; } up1;
+static const s8 up1Bob[8] = { 0, -1, -2, -3, -3, -2, -1, 0 };
+
+static void up1Release(void) {
+    if (up1.s) { SPR_releaseSprite(up1.s); up1.s = NULL; }
+}
+
 static void trashUpdate(Player** pls, u8 nPl, s16 camX) {
     if (trash.st == TR_GONE) return;
     s16 sx = (s16)(trash.x - camX);
@@ -630,6 +649,9 @@ static void trashUpdate(Player** pls, u8 nPl, s16 camX) {
             trash.owner = (s8)k;
             trash.hitMask = 0;
             trash.st = TR_FLY;
+            up1.x  = (s16)(cx - UP1_W / 2);       // (29/11) la carita queda donde estaba el tacho
+            up1.t  = 0;
+            up1.st = UP1_ON;
             break;
         }
     } else {
@@ -653,6 +675,34 @@ static void trashUpdate(Player** pls, u8 nPl, s16 camX) {
     }
     SPR_setPosition(trash.s, sx, (s16)(TRASH_BASE - TRASH_H - stageCamY));
     SPR_setDepth(trash.s, (s16)-TRASH_BASE);
+}
+
+static void up1Update(Player** pls, u8 nPl, s16 camX) {
+    if (up1.st != UP1_ON) return;
+    s16 sx = (s16)(up1.x - camX);
+    if (sx < -UP1_W - 16 || sx > SCREEN_W + 16) { up1Release(); return; }
+    if (!up1.s) {
+        if (!sprVramFits(snow_1up.maxNumTile)) return;
+        up1.s = SPR_addSprite(&snow_1up, -64, -64, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+        if (!up1.s) return;
+        SPR_setAutoAnimation(up1.s, FALSE);
+        SPR_setDepth(up1.s, (s16)-TRASH_BASE);
+    }
+    s16 cx = (s16)(up1.x + UP1_W / 2);
+    for (u8 k = 0; k < nPl; k++) {
+        Player* p = pls[k];
+        if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+        if (a16((s16)(getPlayerWorldX(p) + PLAYER_SPRITE_W / 2 - cx)) > UP1_PICK_DX) continue;
+        if (a16((s16)(getPlayerY(p) - TRASH_BASE)) > UP1_PICK_DY) continue;
+        if (p->lives < PLAYER_MAX_LIVES) p->lives++;      // el HUD lee getPlayerLives cada cuadro
+        XGM2_playPCMEx(get_pizza_sfx, sizeof(get_pizza_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+        up1.st = UP1_TAKEN;
+        up1Release();
+        return;
+    }
+    up1.t++;
+    SPR_setPosition(up1.s, sx, (s16)(TRASH_BASE - UP1_H - UP1_LIFT + up1Bob[(up1.t >> 2) & 7] - stageCamY));
 }
 
 // ===========================================================================
@@ -1077,6 +1127,7 @@ static void lvlSnowInit(void) {
     snowCreate();
     mhInit();                       // (23/10) alcantarillas
     trash.s = NULL; trash.x = TRASH_X; trash.st = TR_IDLE;
+    up1.s = NULL; up1.st = UP1_NONE;      // (29/11)
     toraIceInit();                  // (23/10) lluvia de esferas, disco
     frostyInit();                   // (27/10)
     rainLeft = rainCd = 0;
@@ -1089,6 +1140,7 @@ static void lvlSnowUpdate(Player** pls, u8 nPl, s16 camX) {
     tracUpdate(pls, nPl, camX);
     mhUpdate(pls, nPl, camX);       // (23/10)
     trashUpdate(pls, nPl, camX);
+    up1Update(pls, nPl, camX);      // (29/11) carita 1UP del tacho
     rainUpdate(pls, nPl, camX);     // (23/10)
     frostyUpdate(pls, nPl, camX);   // (27/10)
     toraIceUpdate(pls, nPl, camX);  // las de la lluvia y la del jefe
@@ -1129,6 +1181,7 @@ static void lvlSnowRelease(void) {
     snowDestroy();
     mhRelease();
     trashRelease();
+    up1Release();                   // (29/11)
     toraIceReleaseAll();
     frostyRelease();                // (27/10)
     discoRelease();
