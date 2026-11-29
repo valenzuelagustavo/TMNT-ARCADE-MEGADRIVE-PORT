@@ -149,6 +149,7 @@ extern u8 cantidadJugadores;
 #define CAM_DEAD_ZONE_RIGHT  120
 #define CAM_DEAD_ZONE_TOP    118     // pies en pantalla por encima -> sube
 #define CAM_DEAD_ZONE_BOT    218     // pies en pantalla por debajo -> baja
+#define LVL21_CAM_FEET_BOT   222     // (28/11) tope de los pies en pantalla (tiene que ser > CAM_DEAD_ZONE_BOT)
 #define CAM_MAX_SPEED_X        4
 #define CAM_MAX_SPEED_Y        3
 
@@ -1974,10 +1975,18 @@ SceneId showScene21() {
 
         // --- Limites del jugador contra la camara -------------------------
         s16 rightBound = cameraX + SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W;
+        // (28/11) Tope de ABAJO contra la camara: camY puede quedarse atras de los pies (el freno de camX, la
+        // oleada que clava camX con l21HoldX, CAM_MAX_SPEED_Y) y la lane del jugador llega hasta el fondo del mapa,
+        // asi que se podia caminar por debajo de la pantalla y salir de camara. Los pies no pasan de
+        // camY + LVL21_CAM_FEET_BOT (> CAM_DEAD_ZONE_BOT, para que la camara pueda seguir bajando). Se escribe
+        // laneBottom directo (setPlayerLane ademas recortaria p->y de golpe: caidas de pozo, etc.).
+        s16 laneBot = (s16)(cameraY + LVL21_CAM_FEET_BOT);
+        if (laneBot > LVL21_WALK_Y_MAX) laneBot = LVL21_WALK_Y_MAX;
         for (u8 k = 0; k < nPl; k++) {
             setPlayerCamera(pls[k], cameraX);
             setPlayerLeftBound(pls[k], cameraX);
             setPlayerRightBound(pls[k], rightBound);
+            pls[k]->laneBottom = laneBot;
         }
 
         // El scroll vertical del fondo NO mueve los sprites: hay que restarlo
