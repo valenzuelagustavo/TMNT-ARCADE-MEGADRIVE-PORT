@@ -8,8 +8,10 @@ Una sola base de codigo, dos ediciones (ver src/build_config.h):
   FULL  cabecera "SEGA SSF"        fin de ROM 0x7FFFFF  (mapper; puede pasar de 4 MB)
   LITE  cabecera "SEGA MEGA DRIVE" fin de ROM 0x3FFFFF  (sin mapper; tiene que entrar en 4 MB)
 
-Uso:  python tools/mapper/check_edition.py full|lite
+Uso:  python tools/mapper/check_edition.py full|lite [tester] [es|pt]
 Sale con codigo 1 si la cabecera no coincide con la edicion pedida o si LITE pasa de 4 MB.
+(29/11) El ultimo argumento opcional es el IDIOMA de la ROM (es o pt; sin el, ingles): se comprueba que la ROM
+traiga los textos de ese idioma (sonda de src/text.h) y la copia sale con sufijo _es / _pt (antes del _tester).
 Si todo esta bien copia out/rom.bin a out/tmnt_megadrive_port_<version>_<edicion>.bin
 (la version sale de GAME_VERSION en src/scenes.c). Esa copia es la que se publica.
 
@@ -33,6 +35,15 @@ EXPECT = {
 }
 
 
+# (29/11) Cadenas que tienen que estar (y las que no) segun el idioma: sirve para cazar una ROM compilada con el
+# flag equivocado. Sale de src/text.h: en las ROM ES/PT la 'a' de la fuente es la Á, la 'd' la Ã, etc.
+LANG_PROBE = {
+    'en': (b'2 TURTLES\0', b'2 TORTUGAS'),
+    'es': (b'2 TORTUGAS', b'2 TURTLES\0'),
+    'pt': (b'2 TARTARUGAS', b'2 TURTLES\0'),
+}
+
+
 def game_version():
     src = open(os.path.join(ROOT, 'src', 'scenes.c'), encoding='latin1').read()
     m = re.search(r'#define\s+GAME_VERSION\s+"([^"]+)"', src)
@@ -40,8 +51,13 @@ def game_version():
 
 
 def main():
-    # (25/11) tercer argumento opcional "tester": la copia sale con sufijo _tester (build de testers, no publicar)
-    if len(sys.argv) not in (2, 3) or sys.argv[1] not in EXPECT or (len(sys.argv) == 3 and sys.argv[2] != 'tester'):
+    # (25/11) argumento opcional "tester": la copia sale con sufijo _tester (build de testers, no publicar)
+    # (29/11) argumento opcional "es" o "pt": idioma de la ROM (sin el, ingles)
+    rest = sys.argv[2:]
+    tester = 'tester' in rest
+    lang = next((a for a in rest if a in ('es', 'pt')), 'en')
+    if len(sys.argv) < 2 or sys.argv[1] not in EXPECT or any(a not in ('tester', 'es', 'pt') for a in rest) \
+            or len(rest) != len(set(rest)) or ('es' in rest and 'pt' in rest):
         print(__doc__)
         return 2
     ed = sys.argv[1]
@@ -57,6 +73,14 @@ def main():
     if rom_end != want_end:
         print('ERROR: el fin de ROM deberia ser 0x%X' % want_end)
         ok = False
+    want_txt, forbid_txt = LANG_PROBE[lang]
+    if want_txt not in d:
+        print('ERROR: la ROM no trae los textos de "%s" (%r): compilada con otro TMNT_LANG?' % (lang, want_txt))
+        ok = False
+    if forbid_txt in d:
+        print('ERROR: la ROM "%s" trae textos de otro idioma (%r)' % (lang, forbid_txt))
+        ok = False
+    print('idioma %s: textos verificados' % lang.upper() if ok else 'idioma %s: FALLO' % lang.upper())
     if ed == 'lite' and len(d) > LIMIT_4MB:
         print('ERROR: LITE no entra en 4 MB (%d KB de 4096 KB): hay que recortar contenido extra' % (len(d) // 1024))
         ok = False
@@ -65,7 +89,7 @@ def main():
     if not ok:
         print('(si los .o de out/ son de la otra edicion: hacer "clean"; los scripts ya lo hacen)')
         return 1
-    suf = '_tester' if len(sys.argv) == 3 else ''
+    suf = ('_' + lang if lang != 'en' else '') + ('_tester' if tester else '')
     dst = os.path.join(ROOT, 'out', 'tmnt_megadrive_port_%s_%s%s.bin' % (game_version(), ed, suf))
     if ed == 'full':
         if len(d) > FULL_PAD_SIZE:
