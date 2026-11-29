@@ -516,11 +516,22 @@ static const u8* lastMusic;
 static u16 lastMusicVol;
 bool bgmEnabled = TRUE;      // (24/11) opcion MUSIC de OPTIONS (ver res/scenes.h)
 
+// (28/11) Los temas de music_pack (res/music_ids.h) son punteros DENTRO del paquete XGM2 multi-pista: se cargan una vez
+// (XGM2_load) y se toca la pista por indice. Los demas (music_sega, golpe) son blobs de una sola pista.
+void musicPlayTrack(const u8* track) {
+    if (track >= music_pack && track < music_pack + MUSIC_PACK_COUNT) {
+        XGM2_load(music_pack);
+        XGM2_playTrack((u16)(track - music_pack));
+    } else {
+        XGM2_play(track);
+    }
+}
+
 // Arranca la pista SIN mirar bgmEnabled (el SOUND TEST de OPTIONS).
 static void playMusicRaw(const u8* track, u16 vol) {
     XGM2_setFMVolume(vol);
     XGM2_setPSGVolume(vol);
-    XGM2_play(track);
+    musicPlayTrack(track);
 }
 
 void playMusicVol(const u8* track, u16 vol) {
@@ -1418,7 +1429,7 @@ static void contMusic(bool on) {
         if (!bgmEnabled) return;     // (24/11) MUSIC OFF
         XGM2_setFMVolume(CONT_MUSIC_VOL);
         XGM2_setPSGVolume(CONT_MUSIC_VOL);
-        XGM2_play(music_continue);
+        musicPlayTrack(music_continue);   // (28/11) del paquete music_pack
     } else if (lastMusic) {
         playMusicVol(lastMusic, lastMusicVol);
     }

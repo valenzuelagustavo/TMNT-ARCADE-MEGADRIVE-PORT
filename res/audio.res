@@ -36,17 +36,20 @@ NEAR
 
 XGM2 music_sega      "musica_intro.vgm"
 // (17/10) Tanda nueva de vgm: cada archivo se llama como su escenario.
-XGM2 music_level1    "music/04 - Fire.vgm"
-XGM2 music_level2    "music/05 - April's Room.vgm"
-XGM2 music_charselect "music/03 - Choose Your Turtle.vgm"
-XGM2 music_profiles  "music/02 - Character Profiles.vgm"
-XGM2 music_credits   "music/00 - SanSenpai Credit.vgm"
+// MUSIC_PACK_BEGIN (generado por tools/gen_music_pack.py desde tools/music_pack.txt: NO editar a mano)
+XGM2 music_pack "music/04 - Fire.vgm" "music/05 - April's Room.vgm" "music/03 - Choose Your Turtle.vgm" "music/02 - Character Profiles.vgm" "music/00 - SanSenpai Credit.vgm" "music/28 - Game Over.vgm" "music/27 - Continue.vgm" "music/07 - April is Kidnapped.vgm" "music/01 - Opening Demo.vgm" "music/01 - Opening Demo (FM6 libre).vgm" "music/10 - The Sewers.vgm" "music/11 - Parking Garage - The Factory.vgm" "music/13 - Highway Blockade.vgm" "music/14 - Highway Chaser.vgm" "music/16 - The Technodrome.vgm" "music/08 - Downtown.vgm" "music/17 - Scene Clear Theme 2.vgm" "music/18 - Thank You My Turtles (Cutscene).vgm" "music/13 - Spring is Here (Cutscene).vgm" "music/11 - Tonight I dine on Turtle Soup (Cutscene).vgm" "music/20 - It's Technodrome (Cutscene).vgm" "music/06 - Fight!.vgm" "music/17 - VS. Krank.vgm" "music/18 - VS. Shredder.vgm" "music/20 - Shogun.vgm" "music/12 - Winter's Here (Scene 3-1).vgm" "music/21 - Epilogue.vgm" "music/22 - Turtle Boogie.vgm" "music/09 - Scene Clear Theme 1.vgm" "music/19 - Konami Logo.vgm"
+// MUSIC_PACK_END
+//PACK XGM2 music_level1    "music/04 - Fire.vgm"
+//PACK XGM2 music_level2    "music/05 - April's Room.vgm"
+//PACK XGM2 music_charselect "music/03 - Choose Your Turtle.vgm"
+//PACK XGM2 music_profiles  "music/02 - Character Profiles.vgm"
+//PACK XGM2 music_credits   "music/00 - SanSenpai Credit.vgm"
 // (02/11) Jingle del GAME OVER (3,5 s, sin loop): src/gameover.c.
-XGM2 music_gameover  "music/28 - Game Over.vgm"
+//PACK XGM2 music_gameover  "music/28 - Game Over.vgm"
 // (02/11) Tema del CONTINUE (35 s, sin loop): suena durante la cuenta grande
 // (un solo jugador), scenes.c contMusic.
-XGM2 music_continue  "music/27 - Continue.vgm"
-XGM2 music_ending    "music/07 - April is Kidnapped.vgm"
+//PACK XGM2 music_continue  "music/27 - Continue.vgm"
+//PACK XGM2 music_ending    "music/07 - April is Kidnapped.vgm"
 // (12/10) Version con FM6 LIBRE (tools/vgm_free_fm6.py): el original usaba
 // FM6 como canal FM y apagaba el DAC, y con eso la voz de la intro (PCM)
 // salia muda. FM5 era una copia exacta del bajo de FM4: ahora FM5 hace lo que
@@ -54,28 +57,28 @@ XGM2 music_ending    "music/07 - April is Kidnapped.vgm"
 // correr el script.
 // (13/10) Voz DESACTIVADA por ahora (ver INTRO_VOICE en intro_arcade.c): se
 // vuelve al vgm original. Para reactivarla, usar la linea comentada.
-XGM2 music_intro_arcade "music/01 - Opening Demo.vgm"
+//PACK XGM2 music_intro_arcade "music/01 - Opening Demo.vgm"
 // (18/11) PRUEBA: la intro CANTADA del arcade (res/music/title.wav) como PCM, a 13,3 kHz
 // (el rate por defecto de XGM2). Lo arma tools/gen_title_pcm.py (recorta, filtra, normaliza y
 // cuantiza a 8 bit). La usa src/intro_arcade.c con INTRO_TITLE_PCM 1; con 0 vuelve al vgm.
 // (18/11) 2da prueba: en lugar de este PCM largo (163 KB, desactivado), el vgm con FM6 libre + las 3 voces
 // sueltas de abajo (INTRO_VOICE 1 en intro_arcade.c; ~50 KB).
 // WAV intro_title_pcm "audio/intro_title_pcm.wav" XGM2
-XGM2 music_intro_arcade_vo "music/01 - Opening Demo (FM6 libre).vgm"
+//PACK XGM2 music_intro_arcade_vo "music/01 - Opening Demo (FM6 libre).vgm"
 // XGM2 music_intro_arcade "music/01 - Opening Demo (FM6 libre).vgm"
-XGM2 music_level3    "music/10 - The Sewers.vgm"
+//PACK XGM2 music_level3    "music/10 - The Sewers.vgm"
 // (01/10) Temas del garage (Scene 4) y de la autopista (Scene 5).
-XGM2 music_garage    "music/11 - Parking Garage - The Factory.vgm"
-XGM2 music_freeway   "music/13 - Highway Blockade.vgm"
+//PACK XGM2 music_garage    "music/11 - Parking Garage - The Factory.vgm"
+//PACK XGM2 music_freeway   "music/13 - Highway Blockade.vgm"
 
 // (06/10) Highway Chaser (Scene 3-2): el skate del 6-1. 45,5 s con loop de
 // 29,3 s; trae el bloque PCM de bateria pero no lo dispara (FM+PSG puro).
-XGM2 music_skate     "music/14 - Highway Chaser.vgm"
+//PACK XGM2 music_skate     "music/14 - Highway Chaser.vgm"
 // (06/10) The Technodrome (Scene 5): el 8-1 hasta que aparece Traag. 66,5 s
 // con loop de 47 s. (18/11) OJO: la version nueva del tema (8/11, Sansenpai35) YA lleva muestras PCM de
 // bateria: SDAT de 11.520 B (6 muestras) en el XGM2; los temas 15/17/06 y el resto de los de FM+PSG no.
 // La sala de Shredder (9-1) sigue con el del jefe.
-XGM2 music_technodrome "music/16 - The Technodrome.vgm"
+//PACK XGM2 music_technodrome "music/16 - The Technodrome.vgm"
 // (18/11) PRUEBA A/B del audio corrupto al cambiar de BGM16 a 15/17 (reporte 0.5.6): el BGM16 es el unico de
 // esos tres con muestras PCM de bateria dentro. Para probar el mismo tema SIN PCM (misma duracion y loop,
 // sin la bateria: tools/vgm_strip_dac.py), comentar la linea de arriba y descomentar esta:
@@ -86,22 +89,22 @@ XGM2 music_technodrome "music/16 - The Technodrome.vgm"
 // bloque PCM de 7690 bytes (el mismo de bateria que los "con samples"), pero
 // NUNCA lo dispara: 0 comandos de start de stream (0x95), solo setup. O sea
 // que suena FM+PSG puro y no le pisa los canales PCM a los voice over.
-XGM2 music_stage2_1  "music/08 - Downtown.vgm"
+//PACK XGM2 music_stage2_1  "music/08 - Downtown.vgm"
 
 // (10/10) Declarados solo para el SOUND TEST de opciones (BGM13 y BGM16): por
 // ahora ninguna escena los usa. 4,2 s y 5,6 s, sin loop, FM+PSG (traen el
 // bloque PCM de bateria pero no lo disparan).
 // (28/11) El musico lo renombro: "17 - Scene Clear Theme 2". Jingle de victoria (Sewer, garage, carretera, factory).
-XGM2 music_scene_clear2    "music/17 - Scene Clear Theme 2.vgm"
+//PACK XGM2 music_scene_clear2    "music/17 - Scene Clear Theme 2.vgm"
 // (28/11) Temas de cutscene (una pasada, ~2,6 s / 6,9 s / 6,6 s, sin loop):
 //   thank you my turtles -> showCutSplinter (solo Mega Mode); spring is here -> pantalla de despues de Central Park
 //   (provisoria, showPendingScene); turtle soup -> showCutShredderApril (Bebop, Rocksteady, Shredder y April atada).
-XGM2 music_splinter_thanks "music/18 - Thank You My Turtles (Cutscene).vgm"
-XGM2 music_spring         "music/13 - Spring is Here (Cutscene).vgm"
-XGM2 music_turtle_soup    "music/11 - Tonight I dine on Turtle Soup (Cutscene).vgm"
+//PACK XGM2 music_splinter_thanks "music/18 - Thank You My Turtles (Cutscene).vgm"
+//PACK XGM2 music_spring         "music/13 - Spring is Here (Cutscene).vgm"
+//PACK XGM2 music_turtle_soup    "music/11 - Tonight I dine on Turtle Soup (Cutscene).vgm"
 // (17/10) "15 - It's Technodrome" es para una cinematica que todavia no
 // existe: por ahora solo suena en el sound test.
-XGM2 music_techno_cutscene "music/20 - It's Technodrome (Cutscene).vgm"
+//PACK XGM2 music_techno_cutscene "music/20 - It's Technodrome (Cutscene).vgm"
 
 // Tema de TODOS los jefes. Arranca con la pelea y se mantiene hasta el final:
 // el VGM trae punto de loop, asi que con XGM2_setLoopNumber(-1) repite solo.
@@ -109,33 +112,33 @@ XGM2 music_techno_cutscene "music/20 - It's Technodrome (Cutscene).vgm"
 // con loop de 31,1 s, FM+PSG puro (sin bloque PCM). Reemplaza a la "Fight con
 // samples (Prueba Gus)", que pitcheaba la bateria 82 veces entre 16
 // frecuencias y en XGM2 sonaba rota (ver el comentario de arriba).
-XGM2 music_boss      "music/06 - Fight!.vgm"
+//PACK XGM2 music_boss      "music/06 - Fight!.vgm"
 // (17/10) Temas propios de la sala final (level9_1.c): Krang y Shredder ya no
 // usan music_boss. FM+PSG puro (sin bloques PCM). Medidos:
 //   17 - VS. Krank     41,5 s, loop 38,3 s
 //   18 - VS. Shredder  51,8 s, loop 37,2 s
-XGM2 music_vs_krang    "music/17 - VS. Krank.vgm"
-XGM2 music_vs_shredder "music/18 - VS. Shredder.vgm"
+//PACK XGM2 music_vs_krang    "music/17 - VS. Krank.vgm"
+//PACK XGM2 music_vs_shredder "music/18 - VS. Shredder.vgm"
 // (20/10) Pistas extra del sound test, se desbloquean con A B A C A B B en la
 // pantalla de cantidad de jugadores (scenes.c, soundExtra).
-XGM2 music_shogun   "music/20 - Shogun.vgm"
-XGM2 music_winter   "music/12 - Winter's Here (Scene 3-1).vgm"
+//PACK XGM2 music_shogun   "music/20 - Shogun.vgm"
+//PACK XGM2 music_winter   "music/12 - Winter's Here (Scene 3-1).vgm"
 
 // (30/10) Los dos temas del final (src/ending.c), SIN punto de loop: suenan UNA vez
 // (XGM2_setLoopNumber(0) ANTES del play) y la escena dura lo que el vgm:
 //   21 - Epilogue       38,40 s  (1693440 muestras @ 44100 = 2304 cuadros NTSC / 1920 PAL)
 //   22 - Turtle Boogie  79,45 s  (3503668 muestras @ 44100 = 4767 cuadros NTSC / 3973 PAL)
-XGM2 music_epilogue      "music/21 - Epilogue.vgm"
-XGM2 music_turtle_boogie "music/22 - Turtle Boogie.vgm"
+//PACK XGM2 music_epilogue      "music/21 - Epilogue.vgm"
+//PACK XGM2 music_turtle_boogie "music/22 - Turtle Boogie.vgm"
 
 // Jingle de nivel completado (4s, SIN punto de loop -> hay que reproducirlo con
 // XGM2_setLoopNumber(0) ANTES del play, si no el driver lo repite). Declarado y
 // listo para usar; todavia no esta enganchado a ninguna escena.
-XGM2 music_scene_clear "music/09 - Scene Clear Theme 1.vgm"
+//PACK XGM2 music_scene_clear "music/09 - Scene Clear Theme 1.vgm"
 
 // (14/10) Jingle del logo animado de KONAMI (2,5 s, SIN punto de loop: va con
 // XGM2_setLoopNumber(0) antes del play). Lo toca src/konami_logo.c.
-XGM2 music_konami "music/19 - Konami Logo.vgm"
+//PACK XGM2 music_konami "music/19 - Konami Logo.vgm"
 
 // --- Efectos de Sonido ---
 XGM2 golpe         "golpe.vgm"

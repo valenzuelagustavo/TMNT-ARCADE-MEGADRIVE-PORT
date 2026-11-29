@@ -198,7 +198,7 @@ static void goPlayJingle(void) {
     if (!bgmEnabled) return;         // (24/11) MUSIC OFF (OPTIONS): sin jingle
     XGM2_setFMVolume(GO_MUSIC_VOL);
     XGM2_setPSGVolume(GO_MUSIC_VOL);
-    XGM2_play(music_gameover);
+    musicPlayTrack(music_gameover);   // (28/11) del paquete music_pack
 }
 
 // Dentro del nivel: todo se funde a negro y recien ahi entra el cartel. Los

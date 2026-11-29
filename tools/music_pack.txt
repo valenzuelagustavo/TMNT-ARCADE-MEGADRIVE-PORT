@@ -1,0 +1,34 @@
+# (28/11) Temas que van en el PAQUETE XGM2 multi-pista `music_pack` (res/audio.res). Una linea por tema: nombre|archivo (relativo a res/).
+# El ORDEN es el indice de pista: no reordenar sin regenerar. Tras tocar este archivo: python tools/gen_music_pack.py
+# (reescribe el bloque MUSIC_PACK de res/audio.res y res/music_ids.h). Motivo: el rescomp de un XGM2 multi-pista COMPARTE las
+# muestras PCM iguales entre temas (las baterias del musico se repetian en cada tema: ~282 KB de PCM, ~72 KB distintas).
+music_level1|music/04 - Fire.vgm
+music_level2|music/05 - April's Room.vgm
+music_charselect|music/03 - Choose Your Turtle.vgm
+music_profiles|music/02 - Character Profiles.vgm
+music_credits|music/00 - SanSenpai Credit.vgm
+music_gameover|music/28 - Game Over.vgm
+music_continue|music/27 - Continue.vgm
+music_ending|music/07 - April is Kidnapped.vgm
+music_intro_arcade|music/01 - Opening Demo.vgm
+music_intro_arcade_vo|music/01 - Opening Demo (FM6 libre).vgm
+music_level3|music/10 - The Sewers.vgm
+music_garage|music/11 - Parking Garage - The Factory.vgm
+music_freeway|music/13 - Highway Blockade.vgm
+music_skate|music/14 - Highway Chaser.vgm
+music_technodrome|music/16 - The Technodrome.vgm
+music_stage2_1|music/08 - Downtown.vgm
+music_scene_clear2|music/17 - Scene Clear Theme 2.vgm
+music_splinter_thanks|music/18 - Thank You My Turtles (Cutscene).vgm
+music_spring|music/13 - Spring is Here (Cutscene).vgm
+music_turtle_soup|music/11 - Tonight I dine on Turtle Soup (Cutscene).vgm
+music_techno_cutscene|music/20 - It's Technodrome (Cutscene).vgm
+music_boss|music/06 - Fight!.vgm
+music_vs_krang|music/17 - VS. Krank.vgm
+music_vs_shredder|music/18 - VS. Shredder.vgm
+music_shogun|music/20 - Shogun.vgm
+music_winter|music/12 - Winter's Here (Scene 3-1).vgm
+music_epilogue|music/21 - Epilogue.vgm
+music_turtle_boogie|music/22 - Turtle Boogie.vgm
+music_scene_clear|music/09 - Scene Clear Theme 1.vgm
+music_konami|music/19 - Konami Logo.vgm

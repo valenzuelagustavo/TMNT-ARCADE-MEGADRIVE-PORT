@@ -3,6 +3,7 @@
 
 #include <genesis.h>
 #include "resources.h"
+#include "music_ids.h"      // (28/11) music_<tema>: punteros dentro del paquete XGM2 music_pack (tools/gen_music_pack.py)
 
 // Definición de ID de cada escena para la máquina de estados
 typedef enum {
@@ -134,6 +135,10 @@ SceneId showGameOver();
 // Arranca una pista con el volumen dado (XGM2 permite regular volumen en vivo).
 // Vive en scenes.c y la usan tambien los modulos de escena sueltos.
 void playMusicVol(const u8* track, u16 vol);
+
+// (28/11) Arranca un tema SIN tocar volumen ni bgmEnabled: si es del paquete (music_pack) hace XGM2_load + XGM2_playTrack(indice),
+// si no, XGM2_play. Usar esto (o playMusicVol) en vez de XGM2_play(music_xxx), que con los temas del paquete NO funciona.
+void musicPlayTrack(const u8* track);
 
 // (28/11) MUSICA DE VICTORIA (music_scene_clear2, ~4,2 s, sin loop). La arranca el salto de alegria con el Cowabunga
 // (playerCheerStep) y reemplaza al jingle de nivel completado: el nivel ya NO lo toca ni espera, y la cutscene que
