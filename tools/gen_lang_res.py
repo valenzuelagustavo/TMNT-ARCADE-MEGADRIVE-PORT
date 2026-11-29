@@ -35,6 +35,23 @@ LANG_ASSETS = [
     {'en': 'images/hud/char_select_bg.png',       'es': 'images/lang/es/char_select_bg.png', 'pt': 'images/lang/pt/char_select_bg.png'},
     {'en': 'images/option_menu/option_bg.png',    'es': 'images/lang/es/option_bg.png',      'pt': 'images/lang/pt/option_bg.png'},
     {'en': 'images/mode_select/ms2_banner.png',   'es': 'images/lang/es/ms2_banner.png',     'pt': 'images/lang/pt/ms2_banner.png'},
+    # --- globos de dialogo (tools/gen_globos_lang.py). COWABUNGA queda igual en los tres idiomas. ---
+    {'en': 'sprites/do_not_resist_baloon.png', 'es': 'images/lang/es/do_not_resist_baloon.png', 'pt': 'images/lang/pt/do_not_resist_baloon.png'},
+    {'en': 'sprites/pizza_time_baloon.png', 'es': 'images/lang/es/pizza_time_baloon.png', 'pt': 'images/lang/pt/pizza_time_baloon.png'},
+    {'en': 'sprites/youre_dead_baloon.png', 'es': 'images/lang/es/youre_dead_baloon.png', 'pt': 'images/lang/pt/youre_dead_baloon.png'},
+    {'en': 'sprites/any_prettier_baloon.png', 'es': 'images/lang/es/any_prettier_baloon.png', 'pt': 'images/lang/pt/any_prettier_baloon.png'},
+    {'en': 'sprites/watch_mouth_baloon.png', 'es': 'images/lang/es/watch_mouth_baloon.png', 'pt': 'images/lang/pt/watch_mouth_baloon.png'},
+    {'en': 'sprites/im_invincible_baloon.png', 'es': 'images/lang/es/im_invincible_baloon.png', 'pt': 'images/lang/pt/im_invincible_baloon.png'},
+    {'en': 'sprites/cork_screw_baloon.png', 'es': 'images/lang/es/cork_screw_baloon.png', 'pt': 'images/lang/pt/cork_screw_baloon.png'},
+    {'en': 'sprites/lets_move_baloon.png', 'es': 'images/lang/es/lets_move_baloon.png', 'pt': 'images/lang/pt/lets_move_baloon.png'},
+    {'en': 'sprites/hang_on_guys_baloon.png', 'es': 'images/lang/es/hang_on_guys_baloon.png', 'pt': 'images/lang/pt/hang_on_guys_baloon.png'},
+    {'en': 'sprites/tora_ice_baloon.png', 'es': 'images/lang/es/tora_ice_baloon.png', 'pt': 'images/lang/pt/tora_ice_baloon.png'},
+    {'en': 'sprites/final_insult_baloon.png', 'es': 'images/lang/es/final_insult_baloon.png', 'pt': 'images/lang/pt/final_insult_baloon.png'},
+    {'en': 'sprites/help_baloon.png', 'es': 'images/lang/es/help_baloon.png', 'pt': 'images/lang/pt/help_baloon.png'},
+    {'en': 'sprites/light_out_baloon.png', 'es': 'images/lang/es/light_out_baloon.png', 'pt': 'images/lang/pt/light_out_baloon.png'},
+    {'en': 'sprites/tonight_i_dinne_baloon.png', 'es': 'images/lang/es/tonight_i_dinne_baloon.png', 'pt': 'images/lang/pt/tonight_i_dinne_baloon.png'},
+    {'en': 'sprites/yippee_baloon.png', 'es': 'images/lang/es/yippee_baloon.png', 'pt': 'images/lang/pt/yippee_baloon.png'},
+    {'en': 'images/roof_april_scene/genesis/roof_baloon.png', 'es': 'images/lang/es/roof_baloon.png', 'pt': 'images/lang/pt/roof_baloon.png'},
 ]
 LANGS = ('en', 'es', 'pt')
 
