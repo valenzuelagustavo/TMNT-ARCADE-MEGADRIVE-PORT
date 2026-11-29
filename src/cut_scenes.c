@@ -507,29 +507,38 @@ SceneId showCutShredderApril(void) {
 // ---------------------------------------------------------------------------
 // SCENE_CUT_TECHNODROME (29/10, antes del nivel del Technodrome)
 // ---------------------------------------------------------------------------
-// Fondo PAL0 (BG_B), Technodrome PAL1 (BG_A), las tortugas y el globo PAL2 (sprites). La
-// VRAM va justa (881 + 460 tiles de planos), asi que se usa el plano de 64x32 (el de mas
-// espacio de tiles: 1424 de usuario) y a los sprites les quedan como mucho 83 tiles
-// (TCH_SPR_VRAM_MAX); SPR_initEx pide solo lo que hace falta.
-// (29/11) Ahora salen las espaldas de las tortugas que maneja cada jugador (antes solo Leo, y solo si
-// jugaba): Leo 22 tiles, Mike/Don/Raph 18 (tools/gen_cut_techno_turtles.py) y el globo 32. Con 1-2
-// jugadores entran las tortugas + el globo (<= 76); con 3-4 NO entra el globo (4 tortugas = 76), pero la
-// voz "There it is" suena siempre.
-#define TCH_SPR_VRAM_MAX   83
+// Fondo PAL0 (BG_B), Technodrome PAL1 (BG_A), globo PAL2 y las tortugas PAL3 (sprites). La VRAM va
+// justa (881 + 460 tiles de planos), asi que se usa el plano de 64x32 (el de mas espacio de tiles:
+// 1424 de usuario).
+// (29/11) TORTUGAS DE LOS JUGADORES = el primer cuadro de "caminar hacia arriba" (ANIM_WALK_BACK, de
+// espaldas) de la hoja de cada una: no hay sprites nuevos. Se muestran desde las rodillas (los pies
+// quedan fuera de pantalla) y repartidas a ambos lados del centro: las de la izquierda miran a la
+// derecha (el arte tal cual) y las de la derecha a la izquierda (espejadas). La paleta es la de las
+// tortugas (playerSheetPalette: respeta COLOR MODE) en PAL3. Cada hoja es de 13x13 tiles, y de cada
+// cuadro se suben solo sus ~30-40 tiles: van A MANO (sin SPR_FLAG_AUTO_VRAM_ALLOC, que reservaria el
+// maximo de la hoja) en el hueco de la ventana (0xD000-0xDFFF, 128 tiles; ver cinematic_fire.c) y en
+// el resto libre del final de la VRAM (0xF700-0xFFFF, 72 tiles). Al globo le alcanza el motor de sprites.
 #define TCH_BUBBLE_TILES   32
-#define TCH_BUBBLE_DX     -16     // el globo va sobre la cabeza de la tortuga del jugador 1
-#define TCH_BUBBLE_Y       152
-static const SpriteDefinition* const tchDefs[4] = {
-    &cut_techno_leo, &cut_techno_mike, &cut_techno_don, &cut_techno_raph };   // orden = playerChar()
-static const u8  tchTiles[4] = { 22, 18, 18, 18 };
-// Una fila al pie, mirando al Technodrome: jugador 1 donde estaba Leo y los demas al costado, con un
-// escalon de altura para que no queden calcadas.
-static const s16 tchX[MAX_PLAYERS] = { 194, 150, 238, 106 };
-static const s16 tchY[MAX_PLAYERS] = { 184, 188, 186, 190 };
 #define TCH_BUBBLE_SECS      2     // el globo sale a los 2 s
 #define TCH_TOTAL_SECS      10     // la musica dura 9,8 s (una pasada)
 #define TCH_MUSIC_VOL       80
 #define TCH_PAL_STEP_TICKS   8     // ticks por paso de la animacion de paleta (5 pasos = un ciclo)
+#define TCH_BUBBLE_DX     -27     // el globo va sobre la cabeza de la tortuga del jugador 1 (mira a la derecha)
+#define TCH_BUBBLE_Y       146
+#define TCH_TURTLE_Y       145    // y del cuadro de 104x104: el borde inferior de la pantalla cae en las rodillas
+#define TCH_TURTLE_CX       52    // centro del cuerpo dentro del cuadro
+#define TCH_GAP_A         1664    // 0xD000 / 32
+#define TCH_GAP_A_LEN      128
+#define TCH_GAP_B         1976    // 0xF700 / 32
+#define TCH_GAP_B_LEN       72
+static const SpriteDefinition* const tchDefs[4] = {
+    &leo_player, &mike_player, &don_player, &raph_player };   // orden = playerChar()
+// Centros (x) de las tortugas segun cuantos juegan, de izquierda a derecha (jugador 1 primero).
+static const s16 tchCX[4][4] = {
+    { 160,   0,   0,   0 },
+    { 125, 195,   0,   0 },
+    {  70, 125, 195,   0 },
+    {  70, 125, 195, 250 } };
 
 SceneId showCutTechnodrome(void) {
     clearScene();
@@ -539,15 +548,9 @@ SceneId showCutTechnodrome(void) {
     VDP_setScreenWidth320();
     SPR_end();
     VDP_setPlaneSize(64, 32, TRUE);   // ~1440 tiles de usuario
+    VDP_setWindowAddress(0xE000);     // la ventana no se usa: libera 0xD000-0xDFFF para tiles de las tortugas
     VDP_setBackgroundColor(0);
-
-    u8 n = numJugadores();
-    if (n > MAX_PLAYERS) n = MAX_PLAYERS;
-    const bool withBubble = (n <= 2);
-    u16 need = withBubble ? TCH_BUBBLE_TILES : 0;
-    for (u8 k = 0; k < n; k++) need = (u16)(need + tchTiles[playerChar(k) & 3]);
-    need = (u16)(need + 6);           // un poco de aire
-    SPR_initEx(need > TCH_SPR_VRAM_MAX ? TCH_SPR_VRAM_MAX : need);
+    SPR_initEx(TCH_BUBBLE_TILES + 4); // solo el globo; las tortugas van con VRAM manual
 
     u16 ti = TILE_USER_INDEX;
     VDP_drawImageEx(BG_B, &cut_techno_bg, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, ti),
@@ -556,25 +559,44 @@ SceneId showCutTechnodrome(void) {
     VDP_drawImageEx(BG_A, &cut_techno_fg, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, ti),
                     0, 0, FALSE, TRUE);
 
-    // La espalda de la tortuga de cada jugador, y el globo sobre la del jugador 1 (solo con 1-2 jugadores)
-    Sprite* bubble = NULL;
+    // Las tortugas de los jugadores (ver arriba). 'segUsed' = tiles ya usados de cada hueco.
+    u8 n = numJugadores();
+    if (n > MAX_PLAYERS) n = MAX_PLAYERS;
+    if (n < 1) n = 1;
+    u16 segUsed[2] = { 0, 0 };
+    static const u16 segBase[2] = { TCH_GAP_A, TCH_GAP_B };
+    static const u16 segLen[2]  = { TCH_GAP_A_LEN, TCH_GAP_B_LEN };
+    s16 firstCX = tchCX[n - 1][0];
     for (u8 k = 0; k < n; k++) {
-        Sprite* t = SPR_addSprite(tchDefs[playerChar(k) & 3], tchX[k], tchY[k],
-                                  TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-        if (t) SPR_setAutoAnimation(t, FALSE);
+        const SpriteDefinition* def = tchDefs[playerChar(k) & 3];
+        if (ANIM_WALK_BACK >= def->numAnimation) continue;
+        const u16 need = def->animations[ANIM_WALK_BACK]->frames[0]->tileset->numTile;
+        u8 seg = 0;
+        if (segUsed[0] + need > segLen[0]) seg = 1;
+        if (segUsed[seg] + need > segLen[seg]) continue;       // no entra (no deberia pasar)
+        const u16 base = (u16)(segBase[seg] + segUsed[seg]);
+        segUsed[seg] = (u16)(segUsed[seg] + need);
+        const s16 cx = tchCX[n - 1][k];
+        Sprite* t = SPR_addSpriteEx(def, (s16)(cx - TCH_TURTLE_CX), TCH_TURTLE_Y,
+                                    TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, base),
+                                    SPR_FLAG_AUTO_TILE_UPLOAD);
+        if (!t) continue;
+        SPR_setAutoAnimation(t, FALSE);
+        SPR_setAnimAndFrame(t, ANIM_WALK_BACK, 0);
+        SPR_setHFlip(t, cx > 160);                              // la derecha mira a la izquierda
     }
-    if (withBubble) {
-        bubble = SPR_addSprite(&cut_techno_bubble, (s16)(tchX[0] + TCH_BUBBLE_DX), TCH_BUBBLE_Y,
-                               TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-        if (bubble) { SPR_setAutoAnimation(bubble, FALSE); SPR_setVisibility(bubble, HIDDEN); }
-    }
+
+    // El globo "There it is" sobre la tortuga del jugador 1
+    Sprite* bubble = SPR_addSprite(&cut_techno_bubble, (s16)(firstCX + TCH_BUBBLE_DX), TCH_BUBBLE_Y,
+                                   TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+    if (bubble) { SPR_setAutoAnimation(bubble, FALSE); SPR_setVisibility(bubble, HIDDEN); }
     SPR_update();
 
-    u16 pal[48];
+    u16 pal[64];
     memcpy(pal, cut_techno_bg.palette->data, 16 * sizeof(u16));
     memcpy(pal + 16, cut_techno_fg.palette->data, 16 * sizeof(u16));
-    memcpy(pal + 32, cut_techno_leo.palette->data, 16 * sizeof(u16));
-    pal[32 + 4] = RGB24_TO_VDPCOLOR(0x480000);   // (29/11) indice 4 de PAL2: rojo oscuro de las munequeras de Raph
+    memcpy(pal + 32, cut_techno_bubble.palette->data, 16 * sizeof(u16));
+    memcpy(pal + 48, playerSheetPalette(), 16 * sizeof(u16));   // (29/11) paleta de las tortugas en PAL3
     pal[0] = 0;                       // el backdrop (indice 0 de PAL0) en negro
     SYS_doVBlankProcess();
 
@@ -583,8 +605,8 @@ SceneId showCutTechnodrome(void) {
     XGM2_setLoopNumber(0);
     playMusicVol(music_techno_cutscene, TCH_MUSIC_VOL);
 
-    PAL_fadeIn(0, 47, pal, CUT_FADE_TICKS, FALSE);
-    while (PAL_isDoingFade()) SYS_doVBlankProcess();
+    PAL_fadeIn(0, 63, pal, CUT_FADE_TICKS, FALSE);
+    while (PAL_isDoingFade()) { SPR_update(); SYS_doVBlankProcess(); }
 
     const u16 fps = IS_PAL_SYSTEM ? 50 : 60;
     u16 prev = 0xFFFF;
@@ -593,8 +615,7 @@ SceneId showCutTechnodrome(void) {
     for (u16 t = 0; t < total && !skip; t++) {
         if (t == fps * TCH_BUBBLE_SECS) {
             if (bubble) SPR_setVisibility(bubble, VISIBLE);
-            // (27/11) La voz entra junto con el globo ("There it is", 0,6 s). (29/11) Suena SIEMPRE, juegue quien
-            // juegue y haya o no globo (con 3-4 jugadores no entra en VRAM).
+            // (27/11) La voz entra junto con el globo ("There it is", 0,6 s). (29/11) Suena SIEMPRE, juegue quien juegue.
             XGM2_playPCMEx(there_is_vo, sizeof(there_is_vo), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
         }
         // Venas del tunel: cuatro indices de PAL0 cambian de color en cada paso
@@ -610,6 +631,11 @@ SceneId showCutTechnodrome(void) {
     XGM2_setLoopNumber(-1);
     clearScene();                     // fundido a negro (y corta la musica)
     SPR_end();
+    // (29/11) Se devuelve el hueco de la ventana y se limpian los tiles de las tortugas (los demas planos no
+    // deben ver restos si despues usan esas direcciones de VRAM).
+    VDP_setWindowAddress(0xD000);     // como lo deja VDP_setPlaneSize(64x32)
+    VDP_fillTileData(0, TCH_GAP_A, TCH_GAP_A_LEN, TRUE);
+    VDP_fillTileData(0, TCH_GAP_B, TCH_GAP_B_LEN, TRUE);
     SPR_initEx(752);                  // lo que esperan las demas escenas
     return SCENE_S6_TITLE;
 }
