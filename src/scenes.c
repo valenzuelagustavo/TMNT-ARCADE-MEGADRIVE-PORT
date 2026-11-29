@@ -1999,27 +1999,42 @@ SceneId showVramClear() {
 }
 
 // ---------------------------------------------------------------------------
-// (28/11) FONDO TMNT (compartido por la seleccion de modo y la de jugadores)
+// (28/11) FONDO TMNT ANIMADO (compartido por la seleccion de modo y la de jugadores)
 // ---------------------------------------------------------------------------
-// Arte: ms2_bg = "TMNT PAINEL genesis.png" (res/mode_select.res), imagen completa de 320x224 (40x28 tiles,
-// ~562 tiles unicos) que va FIJA en el plano B. El dibujo se repite cada (130,0)/(65,50) px, que no coincide
-// con la grilla de 8 px: una celda que se repita y scrollee (como la del fondo anterior) tendria que ser de
-// 520x200 y no entra en el plano B de 64x32, y la variante con scroll horizontal pide ~800 tiles unicos, mas
-// de lo que queda de VRAM junto a los paneles MEGA/ARCADE. Por eso por ahora no se mueve (animBgStep queda
-// como no-op para no tocar las llamadas). Usa los indices 1 (azul) y 2 (azul oscuro) de la paleta del PNG
-// (la linea que se pase a animBgLoad tiene que tenerla cargada).
-// Uso: animBgReset() al armar la escena, animBgLoad(tile, pal, tm) carga los tiles y el mapa (devuelve
-// cuantos tiles uso) y animBgStep() una vez por cuadro (no hace nada).
-static void animBgReset(void) { }
+// Arte: ms2_bg (res/mode_select.res, tools/gen_mode_select_bg.py): una celda de 128x240 (16x30 tiles, ~231
+// tiles unicos) sacada de "TMNT PAINEL genesis.png". Se repite 4 veces por el plano B (64 columnas = 512 px,
+// justo 4 celdas) y se desplaza en HORIZONTAL sin fin: como el plano da la vuelta en el borde de una celda no
+// hay costura. (El dibujo original se repite cada 130 px y no cae en la grilla de 8 px; el generador saca 2
+// columnas de aire entre logo y logo para que el paso sea 128. La separacion vertical no se toca, pero por eso
+// el fondo no se mueve en vertical: el periodo de 100 px tampoco cae en la grilla ni divide al plano.)
+// Usa los indices 1 (azul) y 2 (azul oscuro) de la paleta del PNG (la linea que se pase a animBgLoad tiene que
+// tenerla cargada).
+// Uso: animBgReset() al armar la escena, animBgLoad(tile, pal, tm) para cargar los tiles y el mapa (devuelve
+// cuantos tiles uso) y animBgStep() una vez por cuadro, justo despues de SYS_doVBlankProcess (todavia en el
+// VBlank).
+// Velocidad en 1/16 de pixel por cuadro; negativa = el dibujo se mueve hacia la derecha.
+#define MS_BG_PER_X     (128 * 16)
+#define MS_BG_SPD_X     (-12)
+#define MS_BG_CELL_W    16      // la celda del fondo, en tiles
+
+static s16 msBgX;
+
+static void animBgReset(void) { msBgX = 0; }
 
 static u16 animBgLoad(u16 tile, u16 pal, TransferMethod tm) {
     VDP_loadTileSet(ms2_bg.tileset, tile, tm);
-    VDP_setTileMapEx(BG_B, ms2_bg.tilemap, TILE_ATTR_FULL(pal, FALSE, FALSE, FALSE, tile),
-                     0, 0, 0, 0, ms2_bg.tilemap->w, ms2_bg.tilemap->h, CPU);
+    for (u16 cx = 0; cx < 64; cx = (u16)(cx + MS_BG_CELL_W))
+        VDP_setTileMapEx(BG_B, ms2_bg.tilemap, TILE_ATTR_FULL(pal, FALSE, FALSE, FALSE, tile),
+                         cx, 0, 0, 0, MS_BG_CELL_W, ms2_bg.tilemap->h, CPU);
     return ms2_bg.tileset->numTile;
 }
 
-static void animBgStep(void) { }
+// Avanza el fondo un cuadro. Llamar justo despues de SYS_doVBlankProcess (todavia en el VBlank).
+static void animBgStep(void) {
+    msBgX += MS_BG_SPD_X;
+    if (msBgX < 0) msBgX += MS_BG_PER_X; else if (msBgX >= MS_BG_PER_X) msBgX -= MS_BG_PER_X;
+    VDP_setHorizontalScroll(BG_B, (s16)-(msBgX >> 4));   // plano a la izquierda wx = la ventana empieza en x = wx
+}
 
 // ---------------------------------------------------------------------------
 // (09/10) Fondo de la pantalla del titulo (seleccion de players y OPCIONES):
@@ -2028,7 +2043,7 @@ static void animBgStep(void) { }
 // CPU, como estaba (evita carreras con el DMA entre escenas).
 // ---------------------------------------------------------------------------
 // (25/11) PRUEBA: con PLAYER_SELECT_ANIM_BG 1 el celeste liso se reemplaza por el fondo TMNT animado de la
-// seleccion de modo (animBgLoad). El celeste del logo es el indice 0 (transparente),
+// seleccion de modo (animBgLoad/animBgStep, scroll horizontal). El celeste del logo es el indice 0 (transparente),
 // asi que el logo pasa al plano A (donde ya esta el texto del menu: sus celdas no se pisan con el arte, salvo
 // el "VERSION ..." de la build TESTER, que es mas largo y llega a las 2 columnas del logo de Konami de la
 // fila 27) y el fondo va en el plano B con su paleta en PAL3 (indices 1 y 2). Con 0 queda como antes.
