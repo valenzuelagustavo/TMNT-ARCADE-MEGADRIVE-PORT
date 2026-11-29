@@ -338,7 +338,9 @@ static const s16 passDrift[4] = { 0, 20, -36, 36 };
 #define C_DOWN_FRAME        11   // Ultimo de ANIM_HIT_BEHIND_2 = tirada (roofSetAF lo recorta: Mike nuevo tiene 11 -> frame 10)
 #define C_WALK_ANIM  ANIM_WALK_FRONT   // Caminata normal, de perfil
 #define C_WALK_FRAMES        8   // Frames de C_WALK_ANIM
-#define C_GETUP_FRAMES       2   // Frames de ANIM_GET_UP_2
+#define C_GETUP_FRAMES       2   // (sin uso desde 29/11)
+#define C_SIT_FRAME          0   // (29/11) ANIM_GET_UP_2 frame 0 = Mike sentado en el piso (se queda asi mientras cae el resto)
+#define C_STAND_FRAME        2   // ...y frame 2 = se esta parando (agachado), justo antes de caminar
 // Las hojas vienen con `time 5` (12 fps a 60 Hz). Como la cinematica corre a
 // 30, la animacion se maneja a mano para que camine al mismo ritmo que en el
 // juego en vez de a la mitad.
@@ -1032,14 +1034,13 @@ static bool roofSceneCBody(void) {
                 roofSetAF(roofSpr[i], ANIM_JUMP, C_JUMP_LAND_FRAME);
                 roofPlaceFeet(roofSpr[i], fx, fy);
             } else if (e < endDown) {
-                // --- Mike: cayo encima de Leo y quedo tirado ---
-                roofSetAF(roofSpr[i], ANIM_HIT_BEHIND_2, C_DOWN_FRAME);
+                // --- Mike: cayo encima de Leo y queda SENTADO en el piso (29/11: frame 0 de ANIM_GET_UP_2,
+                //     fijo todo el tiempo que esta caido; antes la pose de tirado de HIT_BEHIND_2) ---
+                roofSetAF(roofSpr[i], ANIM_GET_UP_2, C_SIT_FRAME);
                 roofPlaceFeet(roofSpr[i], lx, ly);
             } else if (e < endGetUp) {
-                // --- ...y se levanta ---
-                u16 fr = (u16)((e - endDown) / C_GETUP_ANIM_PERIOD);
-                if (fr >= C_GETUP_FRAMES) fr = C_GETUP_FRAMES - 1;
-                roofSetAF(roofSpr[i], ANIM_GET_UP_2, fr);
+                // --- ...y se para: agachado para incorporarse (frame 2 de ANIM_GET_UP_2) y de ahi camina ---
+                roofSetAF(roofSpr[i], ANIM_GET_UP_2, C_STAND_FRAME);
                 roofPlaceFeet(roofSpr[i], lx, ly);
             } else {
                 // --- "Toca el piso": recien ACA arranca a caminar ---
