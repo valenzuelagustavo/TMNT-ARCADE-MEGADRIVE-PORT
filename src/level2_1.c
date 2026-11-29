@@ -1588,8 +1588,24 @@ static void lvl21OutroStart(u8 nPl) {
     mhReleaseLid(LVL21_OUT_HOLE);
 }
 
+// (29/11) El jingle de nivel completado (music_scene_clear) suena APENAS termina el "Cowabunga!" (solo Mega Mode,
+// que es donde hay festejo), no despues de que la ultima tortuga se hunde. clearEarlyT cuenta los frames desde que
+// arranco, para que el cierre de la escena no lo pise ni lo alargue.
+static bool clearEarly = FALSE;
+static u16  clearEarlyT = 0;
+
+static void lvl21ClearJingleEarly(void) {
+    if (clearEarly || dificultad == DIFICULTAD_ARCADE) return;
+    clearEarly = TRUE;
+    clearEarlyT = 0;
+    XGM2_stop();
+    XGM2_setLoopNumber(0);   // SIEMPRE antes del play (el driver latchea los loops en el play)
+    playMusicVol(music_scene_clear, VOL_MUSIC_SCENE_CLEAR);
+}
+
 // Un frame de la salida. Devuelve TRUE cuando ya no queda ninguna tortuga.
 static bool lvl21OutroStep(Player** pls, u8 nPl, bool* onPlat, bool* wasAir) {
+    if (clearEarly && clearEarlyT < 0xFFFF) clearEarlyT++;
     const s16 hx = manholes[LVL21_OUT_HOLE].holeX;
     const s16 hy = manholes[LVL21_OUT_HOLE].holeY;
     bool busy = FALSE;                     // alguna saltando o hundiendose
@@ -1617,7 +1633,10 @@ static bool lvl21OutroStep(Player** pls, u8 nPl, bool* onPlat, bool* wasAir) {
             break;
 
         case OUT_CHEER:
-            if (playerCheerStep(p)) outSt[k] = OUT_WALK;
+            if (playerCheerStep(p)) {
+                outSt[k] = OUT_WALK;
+                lvl21ClearJingleEarly();           // (29/11) termino el Cowabunga: suena el jingle de nivel completado
+            }
             break;
 
         case OUT_WALK: {
@@ -1862,6 +1881,7 @@ SceneId showScene21() {
     // --- Bucle principal ---------------------------------------------------
     bool running = TRUE;
     bool outro = FALSE;            // (11/10) salida por la alcantarilla en curso
+    clearEarly = FALSE; clearEarlyT = 0;
     u16  outroHold = 0;
     SceneId jump = PAUSE_NO_JUMP;   // (26/09) nivel elegido en el menu de pausa
     pauseReset();
@@ -2580,14 +2600,23 @@ SceneId showScene21() {
     // (26/09) Si se salio por el menu de pausa, o todos quedaron fuera de
     // juego, no hay jingle: se va directo.
     if (jump == PAUSE_NO_JUMP && !allOut) {
-        XGM2_stop();
-        XGM2_setLoopNumber(0);
-        playMusicVol(music_scene_clear, VOL_MUSIC_SCENE_CLEAR);
-
-        u16 hold = (IS_PAL_SYSTEM ? 50 : 60) * LVL21_CLEAR_SECS;
-        while (hold > 0) {
-            hold--;
-            SYS_doVBlankProcess();
+        const u16 fps = IS_PAL_SYSTEM ? 50 : 60;
+        u16 hold = (u16)(fps * LVL21_CLEAR_SECS);
+        if (clearEarly) {
+            // (29/11) El jingle ya viene sonando desde el fin del Cowabunga: se espera lo que falte de los
+            // LVL21_CLEAR_SECS (contados desde que arranco) y, si todavia suena, un poco mas para que termine.
+            hold = (hold > clearEarlyT) ? (u16)(hold - clearEarlyT) : 0;
+            while (hold > 0) { hold--; SYS_doVBlankProcess(); }
+            u16 tail = (u16)(fps * 2);
+            while (tail > 0 && XGM2_isPlaying()) { tail--; SYS_doVBlankProcess(); }
+        } else {
+            XGM2_stop();
+            XGM2_setLoopNumber(0);
+            playMusicVol(music_scene_clear, VOL_MUSIC_SCENE_CLEAR);
+            while (hold > 0) {
+                hold--;
+                SYS_doVBlankProcess();
+            }
         }
         XGM2_stop();
         XGM2_setLoopNumber(-1);   // el jingle lo dejo en 0: restaurar para lo que siga

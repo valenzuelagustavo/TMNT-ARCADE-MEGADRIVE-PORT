@@ -7424,3 +7424,9 @@ Pedido: aplicar lo comparado entre el arcade (ROM + decompilacion) y nuestro com
 
 ### 138 - Profundidad del combo y del especial: +-8 -> +-12 (29/11)
 - PLAYER_COMBO_TOL_Y y PLAYER_SPECIAL_TOL_Y (res/player.h) pasan de 8 a 12 (el arcade es +-8; a pedido, un poco mas permisivo). Jefes, patadas en salto y Slash no cambian. Sin probar en consola.
+
+### 139 - 2-1: el jingle de nivel completado suena apenas termina el Cowabunga (29/11)
+- src/level2_1.c: antes music_scene_clear arrancaba cuando la ultima tortuga ya se habia hundido en la alcantarilla. Ahora arranca en cuanto una tortuga termina el festejo (playerCheerStep devuelve TRUE al fin del Cowabunga), con el mismo orden de siempre (XGM2_stop, setLoopNumber(0), playMusicVol). lvl21ClearJingleEarly() lo dispara una sola vez; clearEarlyT cuenta los frames desde entonces.
+- Cierre de la escena: si el jingle ya arranco, se espera lo que falte de LVL21_CLEAR_SECS (5 s contados desde que arranco, no desde el fin de la salida) y hasta 2 s mas si todavia suena; despues XGM2_stop + setLoopNumber(-1) como antes.
+- Arcade Mode no cambia (alli no hay festejo): el jingle sigue sonando al terminar la salida. Tampoco cambia la salida por pausa/game over (sin jingle).
+- Verificacion: src/level2_1.c compila (m68k-gcc sin LTO; solo los avisos -Wchar-subscripts de siempre). NO lo probe en consola. A mirar: que el jingle entre justo al terminar la voz sin cortarla, que no se repita, y que la pantalla no quede congelada de mas o de menos al final.
