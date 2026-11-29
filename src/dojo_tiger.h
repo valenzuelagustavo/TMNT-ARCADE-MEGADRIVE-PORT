@@ -98,5 +98,8 @@ bool dojoTigerStart(u8 door);
 u16  dojoTigerAlive(void);
 bool dojoTigerGone(u8 door);   // (10/11) ya murio (el 2do tigre frena los huecos del piso)
 void dojoTigerRelease(void);
+// (29/11) Suelta la puerta pintada y la silueta (cuadros fijos que SGDK no vuelve a subir): dojoTigerUpdate las recrea
+// en el mismo cuadro y se suben de nuevo enteras. La llama dojo_props.c (propsHeal) por si una subida se perdio.
+void dojoTigerHeal(void);
 
 #endif

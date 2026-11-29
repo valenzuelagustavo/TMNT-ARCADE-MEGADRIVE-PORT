@@ -633,14 +633,30 @@ static void palCycleRestore(void) {
 // sprites; los bucles de arriba los vuelven a crear en el mismo cuadro con su cuadro actual, y eso los sube de nuevo entero.
 #define PHEAL_DELAY   4
 #define PHEAL_AGAIN  40
-static u16 phealSeen;
+// (29/11, 2) Tambien se repara sola cada PHEAL_PERIOD cuadros (huecos y la puerta/silueta del tigre, que se procesan ANTES
+// que el escorpion en el mismo cuadro: lo soltado se recrea sin que nadie les quite el lugar): una subida perdida sin
+// desfragmentacion de por medio (se vio la puerta del tigre rota hasta que salio) dura como mucho ~2,5 s.
+#define PHEAL_PERIOD 150
+static u16 phealSeen, phealPer;
 static u8  phealT, phealN;
 
 static void propsHeal(void) {
     if (sprDefragCount != phealSeen) { phealSeen = sprDefragCount; phealT = PHEAL_DELAY; phealN = 2; }
+    if (++phealPer >= PHEAL_PERIOD) {
+        if (DMA_getQueueSize() + 8 < DMA_getMaxQueueSize()) {        // la cola, llena: el proximo cuadro
+            phealPer = 0;
+            if (!phealT) {                                           // (si hay una por desfragmentacion en curso, ella ya lo hace)
+                for (u16 i = 0; i < HOLE_N; i++) {
+                    if (hSpr[i]) { SPR_releaseSprite(hSpr[i]); hSpr[i] = NULL; hLook[i] = 0; }
+                }
+                dojoTigerHeal();
+            }
+        }
+    }
     if (!phealT) return;
     if (DMA_getQueueSize() + 8 >= DMA_getMaxQueueSize()) return;     // la cola, llena: despues
     if (--phealT) return;
+    dojoTigerHeal();
     for (u16 i = 0; i < HOLE_N; i++) {
         if (hSpr[i]) { SPR_releaseSprite(hSpr[i]); hSpr[i] = NULL; hLook[i] = 0; }
     }
@@ -651,7 +667,7 @@ static void propsHeal(void) {
 
 // ===========================================================================
 void dojoPropsInit(void) {
-    phealSeen = sprDefragCount; phealT = 0; phealN = 0;      // (29/11)
+    phealSeen = sprDefragCount; phealT = 0; phealN = 0; phealPer = 0;      // (29/11)
     for (u16 i = 0; i < HOLE_N; i++) { hSt[i] = HS_DORMANT; hT[i] = 0; hSpr[i] = NULL; hLook[i] = 0; hArm[i] = 0; }
     hBubble = NULL;
     for (u16 i = 0; i < CND_N; i++) {

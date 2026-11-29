@@ -139,6 +139,12 @@ void dojoTigerInit(void) {
     buildFlashPals();
 }
 
+void dojoTigerHeal(void) {
+    for (u8 i = 0; i < TG_N; i++) {
+        if (tg[i].st == TS_DORMANT || tg[i].st == TS_FLASH) { sprFree(&tg[i].door); sprFree(&tg[i].sil); }
+    }
+}
+
 void dojoTigerRelease(void) {
     for (u8 i = 0; i < TG_N; i++) tigerFreeAll(&tg[i]);
     if (palOn) { PAL_setPalette(PAL3, palSave, DMA); palOn = FALSE; }
