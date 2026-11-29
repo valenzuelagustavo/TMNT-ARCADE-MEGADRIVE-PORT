@@ -220,7 +220,10 @@ static const CreditEntry crEntries[] = {
     { TXT_ROLE_THANKS,     NULL, "DENZILLA",           "JOSUENOGALESPASCUAL", FALSE, { "MNEKO13", "SICNINJA911", NULL } },
     { TXT_ROLE_THANKS,     NULL, "DAVID.MCGURK77",     "JCANCEKO",   FALSE, { "BARROWS", "URABAHN511", "MACROSSORC2002" } },
     // (23/11) Mas nombres de la comunidad. Los guiones bajos van como espacio (la fuente no los tiene).
-    { TXT_ROLE_THANKS,     NULL, "PGRASS24",           "BRUCE LEE NUNCHAKUX2 01", FALSE, { "DVDBIRGER", "JOE NOVA 99", NULL } },
+    { TXT_ROLE_THANKS,     NULL, "PGRASS24",           "BRUCE LEE NUNCHAKUX2 01", FALSE, { "DVDBIRGER", "JOE NOVA 99", "EDITORANDYD" } },
+    // (29/11) Mas nombres de la comunidad (itch.io). SEGAJOHN99 ya estaba (tester y special thanks): no se repite.
+    { TXT_ROLE_THANKS,     NULL, "DCORDOBAA12345",     "ROMPKING",   FALSE, { "ROBF228", "SARTUZZO", NULL } },
+    { TXT_ROLE_THANKS,     NULL, "WODAHSEHT",          "TREVOR.DELICATA", FALSE, { "THSALVO", "OMAR.FONSECA", NULL } },
 };
 #define CR_ENTRIES  ((u16)(sizeof(crEntries) / sizeof(crEntries[0])))
 

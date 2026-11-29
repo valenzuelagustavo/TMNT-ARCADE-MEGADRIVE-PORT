@@ -7546,3 +7546,9 @@ Reemplaza el arte derivado del punto 141 (a pedido: "si tenemos arte, usemos el 
 
 ### 160 · (29/11) Version 0.7.0
 - `GAME_VERSION` (src/scenes.c) 0.6.7 -> 0.7.0, pedido de Gustavo. Incluye desde la 0.6.7: oleada de 3 soldiers con estrellas y carita 1UP en la nieve (156), reparacion de sprites fijos del Dojo tras desfragmentar la VRAM (157, 158) y tope de 2 lanzas en la fabrica (159). Cambio de una constante, no se compilo aparte (el texto solo se dibuja en el menu).
+
+### 161 · (29/11) Creditos: 9 nombres nuevos en los agradecimientos
+- Pedido de Gustavo: sumar a los agradecimientos de los creditos (sin repetir) a editorandyd, dcordobaa12345, Rompking, robf228, sartuzzo, wodahseht, trevor.delicata, thsalvo, omar.fonseca y segajohn99. segajohn99 ya estaba (tester y special thanks), asi que no se agrego. Ninguno de los otros 9 estaba.
+- `crEntries` (src/ending.c): EDITORANDYD ocupa el lugar libre de la ultima pantalla (la de PGRASS24); pantallas nuevas: DCORDOBAA12345 / ROMPKING / ROBF228 / SARTUZZO y WODAHSEHT / TREVOR.DELICATA / THSALVO / OMAR.FONSECA (4 nombres cada una, todo en mayusculas, el punto existe en la fuente). Se pasa de 28 a 30 pantallas.
+- El tiempo por pantalla se reparte solo segun lo que queda de musica (CR_MUSIC_LEN), asi que cada pantalla de la comunidad se queda un poco menos; el minimo por pantalla es 0,5 s. Las pantallas de nombres son iguales en EN/ES/PT.
+- Compile ending.c en EN/ES/PT (sin errores; los warnings de campo `more` faltante son de las entradas que ya estaban). NO probado en consola: mirar que las 2 pantallas nuevas y la ultima con 5 nombres entren en 32 columnas y que la musica termine con la ultima.
