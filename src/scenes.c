@@ -2124,7 +2124,13 @@ static const u16 konamiSeq[KONAMI_LEN] = {
 // renglon (y = 192..198) queda 5 px arriba del "(C) KONAMI 1989" (y >= 204; el logo de Konami en y = 198 esta en x < 83).
 #define MENU4_ROW        18   // primer renglon con 4 opciones (y = 144)
 #endif
+#if TMNT_LANG == TMNT_LANG_EN
 #define MENU_ROWS_SPAN    8   // filas de tiles que ocupa el menu (para limpiar)
+#else
+// (29/11) ES/PT: el menu arranca en la fila 18 (ver MENU4_ROW) y el ultimo renglon del de 4 opciones es la fila 24: limpiar 8
+// filas borraba tambien la 25 del plano A, o sea la mitad de arriba del "(C) KONAMI 1989" del arte (y = 200..207).
+#define MENU_ROWS_SPAN    7
+#endif
 #define MENU_TEXT_W      12   // ancho a limpiar, en tiles
 #define MENU_ITEM_Y0    (MENU_ROW * 8)
 #define MENU4_ITEM_Y0   (MENU4_ROW * 8)
