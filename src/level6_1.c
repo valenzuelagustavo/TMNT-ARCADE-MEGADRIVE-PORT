@@ -687,8 +687,9 @@ static void copUpdate(Player** pls, u8 nPl) {
             if (!spec && !isPlayerJumpKicking(p) && !playerAttackHitsBox(p, cop[i].x, cop[i].lane, COP_HIT_DX, 0))
                 continue;
             if (a16((s16)(getPlayerHurtCX(p) - cop[i].x)) > COP_HIT_DX + 20) continue;
-            // (23/10) El mismo sonido que los robots del latigo al pegarles.
-            XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            // (23/10) El mismo sonido que los robots del latigo al pegarles. (29/11) Los robots del latigo
+            // (robot.c) suenan baxter_hit_sfx desde el 18/11; aca seguia mouser_hit_sfx.
+            XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
             cop[i].cd = COP_HIT_CD;
             if (--cop[i].hp == 0) {
                 // (09/11) Explota DONDE ESTA (el centro del cuerpo, en el aire); antes la
