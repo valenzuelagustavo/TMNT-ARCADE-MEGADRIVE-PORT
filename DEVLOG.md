@@ -7505,3 +7505,7 @@ Reemplaza el arte derivado del punto 141 (a pedido: "si tenemos arte, usemos el 
 
 ### 152 · (29/11) Versión 0.6.7
 - `GAME_VERSION` pasa de 0.6.6 a 0.6.7 (src/scenes.c; la lee `check_edition.py` para nombrar la ROM). Incluye las ROM en español/portugués (build_rom_lang.bat), los globos y las imágenes traducidas.
+
+### 153 · (29/11) Epílogo en español: sin ¿ de apertura y frases ajustadas
+- Pedido de Gustavo: en el epílogo ES solo queda el signo de cierre de las preguntas (el ¿ se leía mal). Se sacó de EPI_5 ("KRANG ...?!"), EPI_6 ("QUEMADOS COMO TOSTADAS ?"), EPI_7 y EPI_8 ("O.. ESCAPARON A LA DIMENSION X ???"). EPI_7 pasa a "VAPORIZADOS COMO UN LICUADO ??" (se mantienen los ?? del original). EPI_9/EPI_10 pasan a "HASTA SABERLO, NADIE DORMIRA" / "TRANQUILO EN SU CAMA.. DIGO, CAPARAZON!" (39 columnas). Portugués e inglés sin cambios. El ¡ se mantiene. Quedan otros ¿ en el ES: "¿SEGUIR?" del HUD y "¿quién apagó la luz?" del globo; a confirmar si van igual.
+- Compilé ending.c en EN/ES/PT. Sin probar en consola.

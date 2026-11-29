@@ -192,21 +192,21 @@
 #define TXT_EPI_4           L3("BUT, WHAT ABOUT THE SHREDDER AND", \
                                "PERO, QUE PASA CON SHREDDER Y", \
                                "MAS, E O SHREDDER E")
-#define TXT_EPI_5           L3("KRANG ...!?", Q_INV "KRANG ...?!", "O KRANG ...!?")
+#define TXT_EPI_5           L3("KRANG ...!?", "KRANG ...?!", "O KRANG ...!?")
 #define TXT_EPI_6           L3("BURNED TO TOAST ?", \
-                               Q_INV "QUEMADOS COMO TOSTADAS ?", \
+                               "QUEMADOS COMO TOSTADAS ?", \
                                "VIRARAM TORRADA ?")
 #define TXT_EPI_7           L3("VAPORIZED TO MILK SHAKE ??", \
-                               Q_INV "VAPORIZADOS EN LICUADO ??", \
+                               "VAPORIZADOS COMO UN LICUADO ??", \
                                "VIRARAM MILK-SHAKE ??")
 #define TXT_EPI_8           L3("OR.. ESCAPED TO DIMENSION X ???", \
-                               "O.. " Q_INV "ESCAPARON A LA DIMENSION X ???", \
+                               "O.. ESCAPARON A LA DIMENSION X ???", \
                                "OU.. FUGIRAM PARA A DIMENS" A_TIL "O X ???")
 #define TXT_EPI_9           L3("UNTIL WE KNOW, NONE OF US CAN SLEEP", \
-                               "HASTA SABERLO, NADIE DUERME TRANQUILO", \
+                               "HASTA SABERLO, NADIE DORMIRA", \
                                "AT" E_ACU " SABERMOS, NENHUM DE N" O_ACU "S DORME")
 #define TXT_EPI_10          L3("SAFELY IN OUR BEDS.. ER, SHELLS!", \
-                               "EN SU CAMA.. DIGO, EN SU CAPARAZON!", \
+                               "TRANQUILO EN SU CAMA.. DIGO, CAPARAZON!", \
                                "TRANQUILO NA CAMA.. ER, NO CASCO!")
 
 // Cargos del staff del arcade y del port (los nombres no se traducen).
