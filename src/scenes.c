@@ -2116,7 +2116,14 @@ static const u16 konamiSeq[KONAMI_LEN] = {
 // y = 198 (ver 14/10).
 #define MENU_COL         17   // texto desde x = 136 (la cabecita termina en x = 126)
 #define MENU_ROW         18   // primer renglon con 3 opciones (y = 144)
+#if TMNT_LANG == TMNT_LANG_EN
 #define MENU4_ROW        16   // primer renglon con 4 opciones (y = 128)
+#else
+// (29/11) ES/PT: el logo "TURTLES MD" (lang/md/title_menu_bg.png) baja hasta y = 138 (el de Genesis llega a y = 120) y
+// tapaba "1 TORTUGA"/"2 TORTUGAS" del menu de 4: ahi el menu arranca en la misma fila que el de 3 (y = 144) y el 4o
+// renglon (y = 192..198) queda 5 px arriba del "(C) KONAMI 1989" (y >= 204; el logo de Konami en y = 198 esta en x < 83).
+#define MENU4_ROW        18   // primer renglon con 4 opciones (y = 144)
+#endif
 #define MENU_ROWS_SPAN    8   // filas de tiles que ocupa el menu (para limpiar)
 #define MENU_TEXT_W      12   // ancho a limpiar, en tiles
 #define MENU_ITEM_Y0    (MENU_ROW * 8)
