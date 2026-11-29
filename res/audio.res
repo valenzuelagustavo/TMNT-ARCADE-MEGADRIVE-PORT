@@ -101,7 +101,7 @@ XGM2 music_spring         "music/13 - Spring is Here (Cutscene).vgm"
 XGM2 music_turtle_soup    "music/11 - Tonight I dine on Turtle Soup (Cutscene).vgm"
 // (17/10) "15 - It's Technodrome" es para una cinematica que todavia no
 // existe: por ahora solo suena en el sound test.
-XGM2 music_techno_cutscene "music/15 - It's Technodrome.vgm"
+XGM2 music_techno_cutscene "music/20 - It's Technodrome (Cutscene).vgm"
 
 // Tema de TODOS los jefes. Arranca con la pelea y se mantiene hasta el final:
 // el VGM trae punto de loop, asi que con XGM2_setLoopNumber(-1) repite solo.
@@ -119,7 +119,7 @@ XGM2 music_vs_shredder "music/18 - VS. Shredder.vgm"
 // (20/10) Pistas extra del sound test, se desbloquean con A B A C A B B en la
 // pantalla de cantidad de jugadores (scenes.c, soundExtra).
 XGM2 music_shogun   "music/20 - Shogun.vgm"
-XGM2 music_winter   "music/21 - Winter's Here.vgm"
+XGM2 music_winter   "music/12 - Winter's Here (Scene 3-1).vgm"
 
 // (30/10) Los dos temas del final (src/ending.c), SIN punto de loop: suenan UNA vez
 // (XGM2_setLoopNumber(0) ANTES del play) y la escena dura lo que el vgm:

@@ -7340,3 +7340,9 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - Tamano compilado (xgm2tool): thanks 862 B, spring 1.112 B, turtle soup 1.126 B. OJO: el nuevo Scene Clear Theme 2 lleva 8 muestras PCM (18.944 B de datos): 20.334 B contra 1.792 B del tema viejo, o sea ~+18,5 KB en el ROM para un jingle de 4,4 s.
 - Sound test: sin cambios (soundTracks sigue con clear2 como BGM12); los numeros de archivo nuevos (11, 13, 17, 18) chocan con la numeracion actual del sound test, asi que no se agregaron temas.
 - Verificacion: compile de cut_scenes.c y scenes.c sin errores; los 4 VGM convertidos con xgm2tool sin errores. NO corri el build completo ni probe nada en emulador/consola, no oi los temas. La sincronizacion musica/voces (arranque junto con la voz, espera del jingle de victoria) es por lectura de codigo.
+
+### 125 - Reemplazo de temas: Winter's Here y It's Technodrome (28/11)
+- res/audio.res: music_winter -> "music/12 - Winter's Here (Scene 3-1).vgm" (cmp: byte a byte IDENTICO al "21 - Winter's Here.vgm" de antes, solo cambia el nombre; mismo tamano en ROM). music_techno_cutscene -> "music/20 - It's Technodrome (Cutscene).vgm".
+- It's Technodrome NO es solo un renombre: el viejo duraba 9,8 s (loop de 5,6 s), FM+PSG sin PCM, 3.978 B compilado. El nuevo dura 5,8 s sin loop y trae 11 muestras PCM (30.208 B de datos): 32.364 B compilado, o sea ~+28,4 KB en el ROM. Como la cutscene lo toca una sola pasada (setLoopNumber(0)), ahora la musica termina antes que antes.
+- Los archivos viejos (21 - Winter's Here.vgm, 15 - It's Technodrome.vgm) siguen en res/music, sin usar. Sound test sin cambios (mismos labels BGM15 / BGM21).
+- Verificacion: xgm2tool convierte el nuevo sin errores; solo se toco audio.res (sin compilar codigo). NO corri el build completo ni escuche el tema.
