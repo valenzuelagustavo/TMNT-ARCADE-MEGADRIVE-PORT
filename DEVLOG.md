@@ -7502,3 +7502,6 @@ Reemplaza el arte derivado del punto 141 (a pedido: "si tenemos arte, usemos el 
 - Con la fila de inicio del menú en 18 (DEVLOG 150), `menuDraw4P` limpiaba 8 filas del plano A (`MENU_ROWS_SPAN`) desde `MENU4_ROW`: filas 18..25. La fila 25 (y = 200..207) trae la mitad de arriba del "© KONAMI 1989" del arte (la fila 26 trae la de abajo, y = 208..215), y quedaba cortado. No tenía que ver con el tamaño del logo MD sino con ese borrado, que antes no llegaba (16..23). En ES/PT `MENU_ROWS_SPAN` pasa a 7 (filas 18..24; el 4º renglón del menú es la fila 24): el arte de las filas 25..27 queda entero. Inglés sin cambios.
 - Se mantiene el logo MD a su tamaño (arte de Gustavo), no se achicó. (La alternativa si el 4º renglón queda muy cerca del Konami: reescalar el logo a 108 px de alto como el de Genesis, perdiendo detalle de pixel art.)
 - Compilé scenes.c en EN/ES/PT. NO probado en consola. Observación pendiente: en la captura de Gustavo "OPÇÕES" del menú se lee como "OP98ES" (los acentos de 2 filas de la fuente arcade con 7 px de alto se confunden al tamaño real).
+
+### 152 · (29/11) Versión 0.6.7
+- `GAME_VERSION` pasa de 0.6.6 a 0.6.7 (src/scenes.c; la lee `check_edition.py` para nombrar la ROM). Incluye las ROM en español/portugués (build_rom_lang.bat), los globos y las imágenes traducidas.
