@@ -2142,8 +2142,27 @@ static const u16 turtleArcadePal[16] = {
     RGB24_TO_VDPCOLOR(0xFF5700),
 };
 
+// (29/11) COLOR MODE = IDW. Las hojas marcan la bandana / munequeras / rodilleras con indices propios de cada
+// tortuga: Leo el 9 (azul), Mike el 15 (naranja), Don el 11 (oscuro) y el 12 (claro), Raph el 14 (oscuro) y el
+// 15 (claro). En IDW todas pasan al rojo de Raph tocando SOLO esos indices de la paleta (cero ROM): el 9 y el 11
+// al rojo oscuro de Raph (14), el 12 y el 15 a un rojo mas vivo (el 15 tambien es el claro de Raph y la bandana
+// de Mike, el 12 el claro de Don). Limite: el amarillo de las cintas de Mike es el indice 7, el mismo del
+// plastron de todas, asi que a Mike le quedan esas partes amarillas. Tambien cambian los cuadros de efectos y
+// el HUD que usan esos indices en PAL1.
+u8 colorMode = COLOR_MODE_NORMAL;
+
+#define IDW_RED_LIGHT  RGB24_TO_VDPCOLOR(0xE61800)
+static u16 idwPal[16];
+
 const u16* playerSheetPalette(void) {
-    return (dificultad == DIFICULTAD_ARCADE) ? turtleArcadePal : leo_player.palette->data;
+    const u16* base = (dificultad == DIFICULTAD_ARCADE) ? turtleArcadePal : leo_player.palette->data;
+    if (colorMode != COLOR_MODE_IDW) return base;
+    for (u16 i = 0; i < 16; i++) idwPal[i] = base[i];
+    idwPal[9]  = base[14];
+    idwPal[11] = base[14];
+    idwPal[12] = IDW_RED_LIGHT;
+    idwPal[15] = IDW_RED_LIGHT;
+    return idwPal;
 }
 
 bool isPlayerSpinAttack(const Player* p) {

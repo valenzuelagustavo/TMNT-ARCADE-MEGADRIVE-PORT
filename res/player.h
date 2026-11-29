@@ -913,6 +913,12 @@ extern bool slashMode;
 // los acomoda para que el HUD, dibujado con los indices de las tortugas, se
 // parezca). Reemplaza a leo_player.palette->data en los niveles.
 const u16* playerSheetPalette(void);
+// (29/11) COLOR MODE (OPTIONS): NORMAL = bandanas de cada tortuga; IDW = bandanas y cintas de las cuatro en el
+// rojo de Raph (solo cambia la paleta de PAL1: playerSheetPalette() devuelve otra). Se elige en OPTIONS, no se
+// guarda al apagar (igual que las demas opciones).
+#define COLOR_MODE_NORMAL  0
+#define COLOR_MODE_IDW     1
+extern u8 colorMode;
 // Golpe contra un objetivo EN EL AIRE, sin lane (ver player.c).
 bool playerAttackHitsFlying(const Player* p, s16 targetCX, s16 top, s16 bot,
                             s16 targetHalfW);

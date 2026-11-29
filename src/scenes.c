@@ -2638,6 +2638,7 @@ SceneId gameModeSkip(SceneId s) {
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
 //   SOUND TEST    BGM01..BGMnn           -> A o C = play/stop
 //   MUSIC         ON / OFF               -> bgmEnabled (24/11; izquierda/derecha o A/C)
+//   COLOR MODE    NORMAL / IDW           -> colorMode (29/11; ver playerSheetPalette en player.c)
 //   EXIT          START (o B en cualquier fila) vuelve a players
 // Los textos en pantalla van en INGLES, como el resto del juego.
 //
@@ -2652,8 +2653,9 @@ SceneId gameModeSkip(SceneId s) {
 #define OPT_ROW_PAD        2
 #define OPT_ROW_SOUNDTEST  3
 #define OPT_ROW_MUSIC      4    // (24/11) MUSIC ON / OFF (bgmEnabled)
-#define OPT_ROW_SALIR      5
-#define OPT_ROW_COUNT      6
+#define OPT_ROW_COLOR      5    // (29/11) COLOR MODE NORMAL / IDW (colorMode)
+#define OPT_ROW_SALIR      6
+#define OPT_ROW_COUNT      7
 
 #define OPT_TEXT_HSCROLL   4    // BG_A corrido 4 px (columnas en x = 8c + 4)
 #define OPT_LABEL_COL      7    // x = 60
@@ -2668,9 +2670,9 @@ SceneId gameModeSkip(SceneId s) {
 
 // Fila de texto (en tiles) de cada opcion. CONTROL PAD ocupa 4 renglones
 // (TYPE + los tres botones), por eso SOUND TEST salta a la 18.
-static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20, 22 };
+static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20, 22, 24 };
 static const char* const optLabels[OPT_ROW_COUNT] = {
-    "PLAYER REST", "CONTINUE", "CONTROL PAD", "SOUND TEST", "MUSIC", "EXIT"
+    "PLAYER REST", "CONTINUE", "CONTROL PAD", "SOUND TEST", "MUSIC", "COLOR MODE", "EXIT"
 };
 static const s16 optHeadX[4] = { 45, 73, 227, 255 };
 
@@ -2753,6 +2755,10 @@ static void optDrawMusic(void) {
     optDrawValue(OPT_ROW_MUSIC, bgmEnabled ? "ON" : "OFF");
 }
 
+static void optDrawColor(void) {
+    optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "IDW" : "NORMAL");
+}
+
 // Suma 'dir' a un valor en [lo, hi] dando la vuelta en los extremos.
 static u8 optWrap(u8 v, s8 dir, u8 lo, u8 hi) {
     if (dir > 0) return (v >= hi) ? lo : (u8)(v + 1);
@@ -2809,6 +2815,7 @@ SceneId showOptions() {
     optDrawPad();
     optDrawSound(trackIdx, FALSE);
     optDrawMusic();
+    optDrawColor();
     SPR_update();
 
     u16 target[32];
@@ -2887,6 +2894,12 @@ SceneId showOptions() {
                 if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
                     bgmEnabled = (bool)!bgmEnabled;
                     optDrawMusic();
+                }
+                break;
+            case OPT_ROW_COLOR:
+                if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
+                    colorMode = (u8)((colorMode == COLOR_MODE_IDW) ? COLOR_MODE_NORMAL : COLOR_MODE_IDW);
+                    optDrawColor();
                 }
                 break;
         }
