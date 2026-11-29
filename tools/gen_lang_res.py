@@ -30,6 +30,12 @@ LANG_ASSETS = [
     # --- menu de jugadores y seleccion de modo: "TURTLES MD" en vez de "TURTLES GENESIS" ---
     {'en': 'images/intro_tmnt/genesis/title_menu_bg.png', 'es': MD + 'title_menu_bg.png', 'pt': MD + 'title_menu_bg.png'},
     {'en': 'images/mode_select/ms2_bg_h.png',             'es': MD + 'ms2_bg_h.png',       'pt': MD + 'ms2_bg_h.png'},
+    # --- imagenes con texto dibujado, traducidas (tools/gen_lang_images.py y gen_push_start.py <idioma>) ---
+    {'en': 'images/gameover/continue_label.png',  'es': 'images/lang/es/continue_label.png', 'pt': 'images/lang/pt/continue_label.png'},
+    {'en': 'images/hud/push_start.png',           'es': 'images/lang/es/push_start.png',     'pt': 'images/lang/pt/push_start.png'},
+    {'en': 'images/hud/char_select_bg.png',       'es': 'images/lang/es/char_select_bg.png', 'pt': 'images/lang/pt/char_select_bg.png'},
+    {'en': 'images/option_menu/option_bg.png',    'es': 'images/lang/es/option_bg.png',      'pt': 'images/lang/pt/option_bg.png'},
+    {'en': 'images/mode_select/ms2_banner.png',   'es': 'images/lang/es/ms2_banner.png',     'pt': 'images/lang/pt/ms2_banner.png'},
 ]
 LANGS = ('en', 'es', 'pt')
 
