@@ -35,7 +35,7 @@
 //   - (23/10) Al de la MOTO un golpe lo voltea: muere y la moto sigue sola.
 // El nivel termina con las oleadas limpias al llegar al final (sin jefe) y
 // sigue la Scene 6 (la parte de las patinetas).
-// Musica (01/10): "13 - Highway Blockade (Scene 3-1)" (music_freeway).
+// Musica (01/10): "14 - Highway Blockade (Scene 3-1)" (music_freeway).
 // ===========================================================================
 
 #include <genesis.h>

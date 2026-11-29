@@ -29,7 +29,7 @@
 //
 // Sin jefe: el nivel se gana con las oleadas limpias al llegar al final (09/11: y la camioneta
 // que se lleva a las tortugas), y sigue la imagen del choque (SCENE_CUT_VAN).
-// Musica: music_skate, "14 - Highway Chaser (Scene 3-2)".
+// Musica: music_skate, "16 - Highway Chaser (Scene 3-2)".
 // ===========================================================================
 
 #include <genesis.h>

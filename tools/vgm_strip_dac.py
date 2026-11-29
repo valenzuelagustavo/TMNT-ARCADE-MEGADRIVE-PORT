@@ -2,7 +2,7 @@
 # ============================================================================
 # vgm_strip_dac.py -- Saca el PCM (DAC) de un vgm: queda solo FM + PSG   (18/11)
 # ============================================================================
-# Para aislar un problema de audio: "16 - The Technodrome.vgm" es el UNICO tema de
+# Para aislar un problema de audio: "17 - The Technodrome.vgm" es el UNICO tema de
 # la serie 15/16/17 que lleva muestras de bateria PCM dentro (bloque de datos de
 # 7.922 B + 307 saltos 0xE0 + comandos 0x8n que mandan el byte al DAC). El driver
 # XGM2 las convierte en un bloque de muestras (SDAT) que toca por su canal PCM.
@@ -13,8 +13,8 @@
 #   - el bloque de datos 0x67 se borra
 # y recalcula los offsets de la cabecera (fin, GD3, punto de loop y datos).
 #
-# USO:  python3 tools/vgm_strip_dac.py "res/music/16 - The Technodrome.vgm" \
-#                                      "res/music/16 - The Technodrome (sin PCM).vgm"
+# USO:  python3 tools/vgm_strip_dac.py "res/music/17 - The Technodrome.vgm" \
+#                                      "res/music/_sin_usar/16 - The Technodrome (sin PCM).vgm"
 # ============================================================================
 import struct, sys
 sys.path.insert(0, __import__('os').path.dirname(__file__))

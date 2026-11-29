@@ -907,7 +907,7 @@ bool isPlayerKillAttack(const Player* p);
 // los foot soldiers de una, como el especial (enemyPlayerDamage). Los jefes lo toman como una patada.
 bool isPlayerSpinAttack(const Player* p);
 // (26/10) SLASH: personaje secreto. playerChar(0) devuelve PLAYER_CHAR_SLASH con
-// slashMode (el menu lo activa con A B A C A B B y 1 jugador). Un solo jugador.
+// slashMode (29/11: SIN activador; se saco el codigo A B A C A B B, queda siempre FALSE). Un solo jugador.
 #define PLAYER_CHAR_SLASH  4
 extern bool slashMode;
 // (26/10) La paleta de PAL1 de los niveles (tortugas, HUD): la de las tortugas, o

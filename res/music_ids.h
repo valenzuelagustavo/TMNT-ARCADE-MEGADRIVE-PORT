@@ -19,26 +19,26 @@
 #define music_continue             MUSIC_PACK_TRACK( 6)   /* music/27 - Continue.vgm */
 #define music_ending               MUSIC_PACK_TRACK( 7)   /* music/07 - April is Kidnapped.vgm */
 #define music_intro_arcade         MUSIC_PACK_TRACK( 8)   /* music/01 - Opening Demo.vgm */
-#define music_intro_arcade_vo      MUSIC_PACK_TRACK( 9)   /* music/01 - Opening Demo (FM6 libre).vgm */
+#define music_intro_arcade_vo      MUSIC_PACK_TRACK( 9)   /* music/01b - Opening Demo (FM6 libre).vgm */
 #define music_level3               MUSIC_PACK_TRACK(10)   /* music/10 - The Sewers.vgm */
 #define music_garage               MUSIC_PACK_TRACK(11)   /* music/11 - Parking Garage - The Factory.vgm */
-#define music_freeway              MUSIC_PACK_TRACK(12)   /* music/13 - Highway Blockade.vgm */
-#define music_skate                MUSIC_PACK_TRACK(13)   /* music/14 - Highway Chaser.vgm */
-#define music_technodrome          MUSIC_PACK_TRACK(14)   /* music/16 - The Technodrome.vgm */
+#define music_freeway              MUSIC_PACK_TRACK(12)   /* music/14 - Highway Blockade.vgm */
+#define music_skate                MUSIC_PACK_TRACK(13)   /* music/16 - Highway Chaser.vgm */
+#define music_technodrome          MUSIC_PACK_TRACK(14)   /* music/17 - The Technodrome.vgm */
 #define music_stage2_1             MUSIC_PACK_TRACK(15)   /* music/08 - Downtown.vgm */
-#define music_scene_clear2         MUSIC_PACK_TRACK(16)   /* music/17 - Scene Clear Theme 2.vgm */
-#define music_splinter_thanks      MUSIC_PACK_TRACK(17)   /* music/18 - Thank You My Turtles (Cutscene).vgm */
-#define music_spring               MUSIC_PACK_TRACK(18)   /* music/13 - Spring is Here (Cutscene).vgm */
-#define music_turtle_soup          MUSIC_PACK_TRACK(19)   /* music/11 - Tonight I dine on Turtle Soup (Cutscene).vgm */
-#define music_techno_cutscene      MUSIC_PACK_TRACK(20)   /* music/20 - It's Technodrome (Cutscene).vgm */
+#define music_scene_clear2         MUSIC_PACK_TRACK(16)   /* music/19 - Scene Clear Theme 2.vgm */
+#define music_splinter_thanks      MUSIC_PACK_TRACK(17)   /* music/21 - Thank You My Turtles (Cutscene).vgm */
+#define music_spring               MUSIC_PACK_TRACK(18)   /* music/15 - Spring is Here (Cutscene).vgm */
+#define music_turtle_soup          MUSIC_PACK_TRACK(19)   /* music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm */
+#define music_techno_cutscene      MUSIC_PACK_TRACK(20)   /* music/18 - It's Technodrome (Cutscene).vgm */
 #define music_boss                 MUSIC_PACK_TRACK(21)   /* music/06 - Fight!.vgm */
-#define music_vs_krang             MUSIC_PACK_TRACK(22)   /* music/17 - VS. Krank.vgm */
-#define music_vs_shredder          MUSIC_PACK_TRACK(23)   /* music/18 - VS. Shredder.vgm */
-#define music_shogun               MUSIC_PACK_TRACK(24)   /* music/20 - Shogun.vgm */
-#define music_winter               MUSIC_PACK_TRACK(25)   /* music/12 - Winter's Here (Scene 3-1).vgm */
-#define music_epilogue             MUSIC_PACK_TRACK(26)   /* music/21 - Epilogue.vgm */
-#define music_turtle_boogie        MUSIC_PACK_TRACK(27)   /* music/22 - Turtle Boogie.vgm */
+#define music_vs_krang             MUSIC_PACK_TRACK(22)   /* music/20 - VS. Krank.vgm */
+#define music_vs_shredder          MUSIC_PACK_TRACK(23)   /* music/22 - VS. Shredder.vgm */
+#define music_shogun               MUSIC_PACK_TRACK(24)   /* music/24 - Shogun.vgm */
+#define music_winter               MUSIC_PACK_TRACK(25)   /* music/13 - Winter's Here (Scene 3-1).vgm */
+#define music_epilogue             MUSIC_PACK_TRACK(26)   /* music/25 - Epilogue.vgm */
+#define music_turtle_boogie        MUSIC_PACK_TRACK(27)   /* music/26 - Turtle Boogie.vgm */
 #define music_scene_clear          MUSIC_PACK_TRACK(28)   /* music/09 - Scene Clear Theme 1.vgm */
-#define music_konami               MUSIC_PACK_TRACK(29)   /* music/19 - Konami Logo.vgm */
+#define music_konami               MUSIC_PACK_TRACK(29)   /* music/23 - Konami Logo.vgm */
 
 #endif

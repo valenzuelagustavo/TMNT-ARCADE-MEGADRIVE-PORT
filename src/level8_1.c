@@ -27,7 +27,7 @@
 //         abajo. El mapa original lo traia dibujado en su lugar de arranque;
 //         tools/gen_level8_1.py lo borra (ver ahi).
 //
-// Musica: music_technodrome, "16 - The Technodrome (Scene 5)"; con Traag, music_boss.
+// Musica: music_technodrome, "17 - The Technodrome (Scene 5)"; con Traag, music_boss.
 //
 // (18/10) Como en el arcade (video, seg_06):
 //   - ANIMACION DE PALETA del mapa (techPal*): los rojos y el rosa/violeta

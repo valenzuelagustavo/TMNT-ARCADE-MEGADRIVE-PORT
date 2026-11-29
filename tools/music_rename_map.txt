@@ -1,0 +1,22 @@
+# (29/11) Renombrado estandarizado de res/music: NN - Titulo.vgm, NN unico y correlativo (00..28) = numero BGMnn del SOUND TEST.
+# viejo -> nuevo (los vgm estan en .gitignore: este mapa es el unico rastro para volver atras).
+01 - Opening Demo (FM6 libre).vgm -> 01b - Opening Demo (FM6 libre).vgm
+11 - Tonight I dine on Turtle Soup (Cutscene).vgm -> 12 - Tonight I dine on Turtle Soup (Cutscene).vgm
+12 - Winter's Here (Scene 3-1).vgm -> 13 - Winter's Here (Scene 3-1).vgm
+13 - Highway Blockade.vgm -> 14 - Highway Blockade.vgm
+13 - Spring is Here (Cutscene).vgm -> 15 - Spring is Here (Cutscene).vgm
+14 - Highway Chaser.vgm -> 16 - Highway Chaser.vgm
+16 - The Technodrome.vgm -> 17 - The Technodrome.vgm
+20 - It's Technodrome (Cutscene).vgm -> 18 - It's Technodrome (Cutscene).vgm
+17 - Scene Clear Theme 2.vgm -> 19 - Scene Clear Theme 2.vgm
+17 - VS. Krank.vgm -> 20 - VS. Krank.vgm
+18 - Thank You My Turtles (Cutscene).vgm -> 21 - Thank You My Turtles (Cutscene).vgm
+18 - VS. Shredder.vgm -> 22 - VS. Shredder.vgm
+19 - Konami Logo.vgm -> 23 - Konami Logo.vgm
+20 - Shogun.vgm -> 24 - Shogun.vgm
+21 - Epilogue.vgm -> 25 - Epilogue.vgm
+22 - Turtle Boogie.vgm -> 26 - Turtle Boogie.vgm
+# Sin uso, movidos a res/music/_sin_usar/ (sin cambio de nombre):
+15 - It's Technodrome.vgm
+16 - The Technodrome (sin PCM).vgm
+21 - Winter's Here.vgm

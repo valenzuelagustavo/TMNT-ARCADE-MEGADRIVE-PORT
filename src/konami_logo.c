@@ -13,7 +13,7 @@
 //      quedar quieto y despues KONAMI pasa a plateado con su propio giro.
 //   4. El fondo pasa de negro a gris claro, queda un rato y todo se funde a
 //      negro.
-// Con su jingle ("17 - Konami Logo.vgm", ver KL_VOL_MUSIC).
+// Con su jingle ("23 - Konami Logo.vgm", ver KL_VOL_MUSIC).
 //
 // Pantalla H32 (256 px, el ancho de las capturas). Planos:
 //   BG_A  la pieza de arriba (PAL1)
@@ -58,7 +58,7 @@
 #define KL_T_HOLD          120   // logo terminado
 #define KL_T_FADE           24
 
-// Musica (14/10): "17 - Konami Logo.vgm", 2,5 s sin loop. Arranca cuando el
+// Musica (14/10): "23 - Konami Logo.vgm", 2,5 s sin loop. Arranca cuando el
 // laser llega abajo de todo (el logo azul ya entero) y acompana el pintado y
 // la subida del fondo.
 #define KL_VOL_MUSIC        90

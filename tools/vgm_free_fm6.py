@@ -17,7 +17,7 @@
 #
 # USO (desde la raiz):
 #   python3 tools/vgm_free_fm6.py "res/music/01 - Opening Demo.vgm" \
-#                                 "res/music/01 - Opening Demo (FM6 libre).vgm"
+#                                 "res/music/01b - Opening Demo (FM6 libre).vgm"
 # ============================================================================
 import struct, sys
 

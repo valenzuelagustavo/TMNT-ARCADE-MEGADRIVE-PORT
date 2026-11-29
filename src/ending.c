@@ -9,8 +9,8 @@
 //                        staff del arcade y despues el del port.
 //   3. SCENE_GAME_OVER   (scenes.c) y de vuelta al logo de SEGA.
 //
-// (30/10) MUSICA: el epilogo suena "21 - Epilogue" (38,4 s) y los creditos
-// "22 - Turtle Boogie" (79,45 s), cada uno UNA vez, sin loop. Cada escena dura
+// (30/10) MUSICA: el epilogo suena "25 - Epilogue" (38,4 s) y los creditos
+// "26 - Turtle Boogie" (79,45 s), cada uno UNA vez, sin loop. Cada escena dura
 // lo que su vgm: se cuentan los cuadros desde el play (endFrames) y el tiempo
 // que sobra se reparte en las esperas (en el epilogo, la pausa final; en los
 // creditos, lo que se queda cada pantalla). START sigue cortando.
@@ -42,8 +42,8 @@
 // (30/10) Duracion de una pasada de cada vgm, en cuadros (campo "total # samples"
 // del header @ 44100 Hz; el driver mantiene el tiempo real en PAL, ver
 // MUSIC_ENDING_LEN en scenes.c):
-//   21 - Epilogue       1693440 muestras = 38,40 s = 2304 NTSC / 1920 PAL
-//   22 - Turtle Boogie  3503668 muestras = 79,45 s = 4767 NTSC / 3972 PAL
+//   25 - Epilogue       1693440 muestras = 38,40 s = 2304 NTSC / 1920 PAL
+//   26 - Turtle Boogie  3503668 muestras = 79,45 s = 4767 NTSC / 3972 PAL
 // SIN punto de loop: XGM2_setLoopNumber(0) va SIEMPRE antes del play.
 #define EPI_MUSIC_LEN   (IS_PAL_SYSTEM ? 1920 : 2304)
 #define CR_MUSIC_LEN    (IS_PAL_SYSTEM ? 3972 : 4767)

@@ -11,24 +11,24 @@ music_gameover|music/28 - Game Over.vgm
 music_continue|music/27 - Continue.vgm
 music_ending|music/07 - April is Kidnapped.vgm
 music_intro_arcade|music/01 - Opening Demo.vgm
-music_intro_arcade_vo|music/01 - Opening Demo (FM6 libre).vgm
+music_intro_arcade_vo|music/01b - Opening Demo (FM6 libre).vgm
 music_level3|music/10 - The Sewers.vgm
 music_garage|music/11 - Parking Garage - The Factory.vgm
-music_freeway|music/13 - Highway Blockade.vgm
-music_skate|music/14 - Highway Chaser.vgm
-music_technodrome|music/16 - The Technodrome.vgm
+music_freeway|music/14 - Highway Blockade.vgm
+music_skate|music/16 - Highway Chaser.vgm
+music_technodrome|music/17 - The Technodrome.vgm
 music_stage2_1|music/08 - Downtown.vgm
-music_scene_clear2|music/17 - Scene Clear Theme 2.vgm
-music_splinter_thanks|music/18 - Thank You My Turtles (Cutscene).vgm
-music_spring|music/13 - Spring is Here (Cutscene).vgm
-music_turtle_soup|music/11 - Tonight I dine on Turtle Soup (Cutscene).vgm
-music_techno_cutscene|music/20 - It's Technodrome (Cutscene).vgm
+music_scene_clear2|music/19 - Scene Clear Theme 2.vgm
+music_splinter_thanks|music/21 - Thank You My Turtles (Cutscene).vgm
+music_spring|music/15 - Spring is Here (Cutscene).vgm
+music_turtle_soup|music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm
+music_techno_cutscene|music/18 - It's Technodrome (Cutscene).vgm
 music_boss|music/06 - Fight!.vgm
-music_vs_krang|music/17 - VS. Krank.vgm
-music_vs_shredder|music/18 - VS. Shredder.vgm
-music_shogun|music/20 - Shogun.vgm
-music_winter|music/12 - Winter's Here (Scene 3-1).vgm
-music_epilogue|music/21 - Epilogue.vgm
-music_turtle_boogie|music/22 - Turtle Boogie.vgm
+music_vs_krang|music/20 - VS. Krank.vgm
+music_vs_shredder|music/22 - VS. Shredder.vgm
+music_shogun|music/24 - Shogun.vgm
+music_winter|music/13 - Winter's Here (Scene 3-1).vgm
+music_epilogue|music/25 - Epilogue.vgm
+music_turtle_boogie|music/26 - Turtle Boogie.vgm
 music_scene_clear|music/09 - Scene Clear Theme 1.vgm
-music_konami|music/19 - Konami Logo.vgm
+music_konami|music/23 - Konami Logo.vgm

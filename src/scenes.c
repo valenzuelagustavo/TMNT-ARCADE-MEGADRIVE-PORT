@@ -2096,15 +2096,6 @@ static const u16 secretSeq[SECRET_LEN] = {
 };
 static bool secret4P = FALSE;
 
-// (20/10) A B A C A B B: suena el "COWABUNGA!" y el sound test de OPCIONES
-// suma dos pistas (BGM20 Shogun y BGM21 Winter's Here). Igual que los otros
-// codigos, dura hasta apagar la consola.
-#define SNDCODE_LEN  7
-static const u16 sndCodeSeq[SNDCODE_LEN] = {
-    BUTTON_A, BUTTON_B, BUTTON_A, BUTTON_C, BUTTON_A, BUTTON_B, BUTTON_B
-};
-static bool soundExtra = FALSE;
-
 // (27/09) CODIGO KONAMI: prende el selector de niveles de la pausa (ver
 // pause_menu.h). Arriba y abajo tambien mueven el cursor del menu, no
 // importa: lo que cuenta es la secuencia. B y A no hacen nada en este menu.
@@ -2223,7 +2214,6 @@ SceneId showPlayerSelect() {
     u16 prev = 0;
     u8  secretStep = 0;   // progreso dentro de secretSeq
     u16 konamiLast[KONAMI_LEN] = { 0 };   // ultimas entradas (la mas nueva al final)
-    u16 sndLast[SNDCODE_LEN] = { 0 };     // (20/10) idem para A B A C A B B
 
     // Modo ATRACTO: si nadie toca nada durante PLAYER_SELECT_IDLE_SECS, la
     // pantalla se va sola a los perfiles de las tortugas (SCENE_PROFILES), que
@@ -2292,32 +2282,6 @@ SceneId showPlayerSelect() {
                 konamiLast[KONAMI_LEN - 1] = in;
                 if (match && in == konamiSeq[KONAMI_LEN - 1]) {
                     pauseSetLevelSelect(TRUE);
-                    XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo),
-                                   SOUND_PCM_CH2, 15, TRUE, FALSE);
-                }
-            }
-        }
-
-        // --- (20/10) A B A C A B B: pistas extra del sound test ---
-        {
-            u16 in = 0;
-            if      (justPressedJoy(value, prev, BUTTON_A)) in = BUTTON_A;
-            else if (justPressedJoy(value, prev, BUTTON_B)) in = BUTTON_B;
-            else if (justPressedJoy(value, prev, BUTTON_C)) in = BUTTON_C;
-            else if (justPressedJoy(value, prev, BUTTON_UP | BUTTON_DOWN | BUTTON_LEFT | BUTTON_RIGHT))
-                in = BUTTON_UP;                 // una direccion corta el codigo
-            if (in) {
-                bool match = TRUE;
-                for (u16 i = 0; i < SNDCODE_LEN - 1; i++) {
-                    sndLast[i] = sndLast[i + 1];
-                    if (sndLast[i] != sndCodeSeq[i]) match = FALSE;
-                }
-                sndLast[SNDCODE_LEN - 1] = in;
-                if (match && in == sndCodeSeq[SNDCODE_LEN - 1]) {
-                    soundExtra = TRUE;
-                    // (27/11) El truco ya no activa a SLASH (se saco su arte para ganar ROM):
-                    // solo habilita las pistas extra del sound test.
-                    for (u16 i = 0; i < SNDCODE_LEN; i++) sndLast[i] = 0;   // no se re-dispara solo
                     XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo),
                                    SOUND_PCM_CH2, 15, TRUE, FALSE);
                 }
@@ -2636,7 +2600,7 @@ SceneId gameModeSkip(SceneId s) {
 //   CONTINUE      00..09                 -> continuesIniciales
 //   CONTROL PAD   TYPE A / B / C / D     -> controlTipo     (player.c)
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
-//   SOUND TEST    BGM01..BGMnn           -> A o C = play/stop
+//   SOUND TEST    BGM00..BGM28           -> A o C = play/stop (todas las pistas, sin codigos)
 //   MUSIC         ON / OFF               -> bgmEnabled (24/11; izquierda/derecha o A/C)
 //   COLOR MODE    NORMAL / IDW           -> colorMode (29/11; ver playerSheetPalette en player.c)
 //   EXIT          START (o B en cualquier fila) vuelve a players
@@ -2676,40 +2640,45 @@ static const char* const optLabels[OPT_ROW_COUNT] = {
 };
 static const s16 optHeadX[4] = { 45, 73, 227, 255 };
 
-// Sound test: TODOS los VGM de musica del juego, en el orden de los archivos
-// de res/music ("01 - ...", "02 - ..."). En pantalla se llaman BGM01, BGM02...:
-// asi el nombre siempre entra.
-// (11/10) Fuera del sound test: SanSenpai Credit y el jingle del logo de SEGA
-// (17/10: y el del logo de KONAMI, "19").
-//   BGM01 01 Opening Demo          BGM10 10 The Sewers
-//   BGM02 02 Character Profiles    BGM11 11 Parking Garage / Factory
-//   BGM03 03 Choose Your Turtle    BGM12 12 Scene Clear Theme 2
-//   BGM04 04 Fire!                 BGM13 13 Highway Blockade
-//   BGM05 05 April's Room          BGM14 14 Highway Chaser
-//   BGM06 06 Fight! (jefes)        BGM15 15 It's Technodrome
-//   BGM07 07 April is Kidnapped    BGM16 16 The Technodrome
-//   BGM17 17 VS. Krank (17/10)     BGM18 18 VS. Shredder (17/10)
-//   BGM08 08 Downtown
-//   BGM09 09 Scene Clear Theme 1
+// Sound test: TODOS los VGM de musica del juego (29/11: sin codigo secreto ni
+// pistas bloqueadas). El numero BGMnn es el del archivo de res/music ("NN - Titulo.vgm",
+// nombres estandarizados y correlativos, ver tools/music_rename_map.txt), asi que el
+// INDICE de soundTracks coincide con el numero: BGM00 = soundTracks[0].
+// Solo queda afuera la variante tecnica "01b - Opening Demo (FM6 libre)" (es el 01 con
+// FM6 libre para la voz de la intro) y el jingle del logo de SEGA (musica_intro.vgm,
+// que no es del paquete XGM2 multi-pista y no se toca con playMusicRaw).
 static const u8* const soundTracks[] = {
-    music_intro_arcade, music_profiles, music_charselect,
-    music_level1, music_level2, music_boss, music_ending,
-    music_stage2_1, music_scene_clear, music_level3, music_garage,
-    music_scene_clear2, music_freeway, music_skate, music_techno_cutscene,
-    music_technodrome, music_vs_krang, music_vs_shredder,   // (17/10) BGM17, BGM18
-    music_shogun, music_winter,      // (20/10) BGM20, BGM21: solo con A B A C A B B
+    music_credits,          // 00 SanSenpai Credit
+    music_intro_arcade,     // 01 Opening Demo
+    music_profiles,         // 02 Character Profiles
+    music_charselect,       // 03 Choose Your Turtle
+    music_level1,           // 04 Fire
+    music_level2,           // 05 April's Room
+    music_boss,             // 06 Fight!
+    music_ending,           // 07 April is Kidnapped
+    music_stage2_1,         // 08 Downtown
+    music_scene_clear,      // 09 Scene Clear Theme 1
+    music_level3,           // 10 The Sewers
+    music_garage,           // 11 Parking Garage - The Factory
+    music_turtle_soup,      // 12 Tonight I dine on Turtle Soup (Cutscene)
+    music_winter,           // 13 Winter's Here (Scene 3-1)
+    music_freeway,          // 14 Highway Blockade
+    music_spring,           // 15 Spring is Here (Cutscene)
+    music_skate,            // 16 Highway Chaser
+    music_technodrome,      // 17 The Technodrome
+    music_techno_cutscene,  // 18 It's Technodrome (Cutscene)
+    music_scene_clear2,     // 19 Scene Clear Theme 2
+    music_vs_krang,         // 20 VS. Krank
+    music_splinter_thanks,  // 21 Thank You My Turtles (Cutscene)
+    music_vs_shredder,      // 22 VS. Shredder
+    music_konami,           // 23 Konami Logo
+    music_shogun,           // 24 Shogun
+    music_epilogue,         // 25 Epilogue
+    music_turtle_boogie,    // 26 Turtle Boogie
+    music_continue,         // 27 Continue
+    music_gameover,         // 28 Game Over
 };
-// (02/11) Numero BGM de cada pista = el del archivo de res/music (ya no es
-// correlativo: falta el 19).
-static const u8 soundNums[] = {
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
-    20, 21,
-};
-typedef char soundNumsCheck[(sizeof(soundNums) == sizeof(soundTracks) / sizeof(soundTracks[0])) ? 1 : -1];
-#define SOUND_TRACK_EXTRA  2
 #define SOUND_TRACK_COUNT  (sizeof(soundTracks) / sizeof(soundTracks[0]))
-// Pistas que se pueden elegir (las extra, con el codigo).
-#define SOUND_TRACK_AVAIL  (soundExtra ? SOUND_TRACK_COUNT : SOUND_TRACK_COUNT - SOUND_TRACK_EXTRA)
 
 // Que hace cada boton en cada TYPE (mismo orden que controlTipo, player.c).
 static const char* const optPadText[CONTROL_TIPOS][3] = {
@@ -2742,9 +2711,8 @@ static void optDrawPad(void) {
 
 static void optDrawSound(u8 trackIdx, bool playing) {
     char buf[9] = "BGM01   ";
-    // El numero es el del archivo (soundNums): las extra son 20 y 21 (el 19 es
-    // el jingle de KONAMI, que no esta en el sound test).
-    u8 n = soundNums[trackIdx];
+    // El numero es el del archivo de res/music = el indice de soundTracks.
+    u8 n = trackIdx;
     buf[3] = (char)('0' + n / 10);
     buf[4] = (char)('0' + n % 10);
     if (playing) { buf[6] = 'O'; buf[7] = 'N'; }
@@ -2863,7 +2831,7 @@ SceneId showOptions() {
                 break;
             case OPT_ROW_SOUNDTEST:
                 if (dir) {
-                    trackIdx = optWrap(trackIdx, dir, 0, (u8)(SOUND_TRACK_AVAIL - 1));
+                    trackIdx = optWrap(trackIdx, dir, 0, (u8)(SOUND_TRACK_COUNT - 1));
                     // setLoopNumber(-1) SIEMPRE antes del play: el driver
                     // latchea el loop en el instante del play.
                     if (sndPlaying) {
