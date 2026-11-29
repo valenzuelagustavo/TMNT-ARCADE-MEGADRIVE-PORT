@@ -625,7 +625,33 @@ static void palCycleRestore(void) {
 }
 
 // ===========================================================================
+// (29/11) REPARACION despues de desfragmentar la VRAM. El escorpion (dojo_scorpion, 22x14 = 308 tiles) hace que sprVramFits
+// desfragmente (SPR_defragVRAM) y la mudanza sube de golpe los tiles de todos los sprites movidos: alguna subida se pierde y
+// lo que SGDK no vuelve a subir (un cuadro fijo: los HUECOS abiertos, las PUERTAS abiertas y las canas) queda con los tiles del
+// que ocupaba el lugar antes (se veian los huecos rotos, con restos de otro sprite). Mismo remedio que level6_1.c (staticHeal):
+// unos cuadros despues de cada desfragmentacion (y otra vez mas tarde, por si la cola de DMA estaba llena) se sueltan esos
+// sprites; los bucles de arriba los vuelven a crear en el mismo cuadro con su cuadro actual, y eso los sube de nuevo entero.
+#define PHEAL_DELAY   4
+#define PHEAL_AGAIN  40
+static u16 phealSeen;
+static u8  phealT, phealN;
+
+static void propsHeal(void) {
+    if (sprDefragCount != phealSeen) { phealSeen = sprDefragCount; phealT = PHEAL_DELAY; phealN = 2; }
+    if (!phealT) return;
+    if (DMA_getQueueSize() + 8 >= DMA_getMaxQueueSize()) return;     // la cola, llena: despues
+    if (--phealT) return;
+    for (u16 i = 0; i < HOLE_N; i++) {
+        if (hSpr[i]) { SPR_releaseSprite(hSpr[i]); hSpr[i] = NULL; hLook[i] = 0; }
+    }
+    for (u16 i = 0; i < DOOR_N; i++) doorRelease(i);
+    for (u16 l = 0; l < CANE_LINES; l++) caneReleaseLine(l);
+    if (--phealN) phealT = PHEAL_AGAIN;
+}
+
+// ===========================================================================
 void dojoPropsInit(void) {
+    phealSeen = sprDefragCount; phealT = 0; phealN = 0;      // (29/11)
     for (u16 i = 0; i < HOLE_N; i++) { hSt[i] = HS_DORMANT; hT[i] = 0; hSpr[i] = NULL; hLook[i] = 0; hArm[i] = 0; }
     hBubble = NULL;
     for (u16 i = 0; i < CND_N; i++) {
@@ -645,6 +671,7 @@ void dojoPropsInit(void) {
 void dojoPropsUpdate(Player** pls, u8 nPl, s16 camX) {
     s16 lead = leadFeetX(pls, nPl);
     propsCamX = camX;
+    propsHeal();                        // (29/11) despues de desfragmentar la VRAM
     holesUpdate(pls, nPl, camX, lead);
     dojoTigerUpdate(pls, nPl, camX);
     dojoScorpionUpdate(pls, nPl, camX);
