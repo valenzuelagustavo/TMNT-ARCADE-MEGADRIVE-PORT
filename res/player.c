@@ -563,21 +563,21 @@ static const AtkSeq atkLeo[ARC_MOVES] = {
     // corte horizontal (17)
     { ANIM_ATTACK_2, 6, { {0,3}, {1,3}, {2,2}, {3,2}, {4,3}, {5,4} } },
     // patada de espaldas: sube la pierna, la estira y la recoge (20)
-    { ANIM_KICK,     4, { {0,4}, {1,4}, {2,8}, {1,4} } },
+    { ANIM_KICK,     4, { {0,4}, {1,4}, {2,12}, {1,4} } },   // (29/11) 20 -> 24 ticks (arcade)
     // corte de arriba (16)
     { ANIM_ATTACK_3, 4, { {0,4}, {1,2}, {2,4}, {3,6} } },
     // estocada agachado (16)
-    { ANIM_ATTACK_4, 4, { {0,4}, {1,3}, {2,3}, {3,6} } },
+    { ANIM_ATTACK_4, 4, { {0,4}, {1,3}, {2,3}, {3,8} } },   // (29/11) 16 -> 18 ticks (arcade)
     // la llave: 6 poses de 4 (24). El soldier sale volando al empezar la 5ta.
     { ANIM_THROW,    6, { {0,4}, {1,4}, {2,4}, {3,4}, {4,4}, {5,4} } },
 };
 // Don: no hay video; sus filas tienen otra cantidad de frames, asi que los
 // mismos totales repartidos entre sus poses.
 static const AtkSeq atkDon[ARC_MOVES] = {
-    { ANIM_ATTACK_1, 4, { {0,4}, {1,4}, {2,3}, {3,5} } },
+    { ANIM_ATTACK_1, 4, { {0,4}, {1,4}, {2,3}, {3,7} } },   // (29/11) 16 -> 18 ticks (arcade)
     { ANIM_ATTACK_2, 7, { {0,3}, {1,3}, {2,2}, {3,2}, {4,3}, {5,2}, {6,3} } },
-    { ANIM_KICK,     4, { {0,4}, {1,4}, {2,8}, {1,4} } },
-    { ANIM_ATTACK_3, 5, { {0,3}, {1,2}, {2,3}, {3,3}, {4,5} } },
+    { ANIM_KICK,     4, { {0,4}, {1,4}, {2,12}, {1,4} } },   // (29/11) 20 -> 24
+    { ANIM_ATTACK_3, 5, { {0,3}, {1,2}, {2,3}, {3,3}, {4,7} } },   // (29/11) 16 -> 18
     { ANIM_ATTACK_4, 4, { {0,4}, {1,3}, {2,3}, {3,6} } },
     { ANIM_THROW,    7, { {0,4}, {1,4}, {2,3}, {3,3}, {4,4}, {5,3}, {6,3} } },
 };
@@ -585,10 +585,10 @@ static const AtkSeq atkDon[ARC_MOVES] = {
 // (20/10) Mike, hoja nueva (rip 50887_mike.png): sus golpes tienen los
 // mismos frames que los de Leo (5/6/4/4) y la llave 7, como la de Don.
 static const AtkSeq atkMike[ARC_MOVES] = {
-    { ANIM_ATTACK_1, 5, { {0,3}, {1,3}, {2,2}, {3,3}, {4,5} } },
+    { ANIM_ATTACK_1, 5, { {0,3}, {1,3}, {2,2}, {3,3}, {4,4} } },   // (29/11) 16 -> 15 ticks (arcade)
     { ANIM_ATTACK_2, 6, { {0,3}, {1,3}, {2,2}, {3,2}, {4,3}, {5,4} } },
-    { ANIM_KICK,     4, { {0,4}, {1,4}, {2,8}, {1,4} } },
-    { ANIM_ATTACK_3, 4, { {0,4}, {1,2}, {2,4}, {3,6} } },
+    { ANIM_KICK,     4, { {0,4}, {1,4}, {2,12}, {1,4} } },   // (29/11) 20 -> 24
+    { ANIM_ATTACK_3, 4, { {0,4}, {1,2}, {2,4}, {3,8} } },   // (29/11) 16 -> 18
     { ANIM_ATTACK_4, 4, { {0,4}, {1,3}, {2,3}, {3,6} } },
     { ANIM_THROW,    7, { {0,4}, {1,4}, {2,3}, {3,3}, {4,4}, {5,3}, {6,3} } },
 };
@@ -599,11 +599,51 @@ static const AtkSeq atkMike[ARC_MOVES] = {
 // agachado de ATTACK_1. Los totales, los de Leo.
 static const AtkSeq atkRaph[ARC_MOVES] = {
     { ANIM_ATTACK_1, 3, { {0,4}, {1,5}, {2,7} } },
-    { ANIM_ATTACK_2, 6, { {0,3}, {1,3}, {2,2}, {3,3}, {4,3}, {5,3} } },
-    { ANIM_KICK,     4, { {0,4}, {1,4}, {2,8}, {3,4} } },
+    { ANIM_ATTACK_2, 6, { {0,3}, {1,3}, {2,2}, {3,3}, {4,3}, {5,2} } },   // (29/11) 17 -> 16 ticks (arcade)
+    { ANIM_KICK,     4, { {0,4}, {1,4}, {2,10}, {3,4} } },   // (29/11) 20 -> 22
     { ANIM_ATTACK_3, 3, { {0,4}, {1,4}, {2,8} } },
-    { ANIM_ATTACK_1, 3, { {0,4}, {1,5}, {2,7} } },
+    { ANIM_ATTACK_1, 3, { {0,4}, {1,5}, {2,8} } },   // (29/11) 16 -> 17
     { ANIM_THROW,    6, { {0,4}, {1,4}, {2,4}, {3,4}, {4,4}, {5,4} } },
+};
+
+
+// (29/11) ALCANCE Y VENTANA DE GOLPE DEL COMBO = ARCADE. Leidos de la ROM con tools/gen_arcade_atk.py: cada golpe
+// del arcade conecta solo en los cuadros que traen caja de ataque, y el alcance es attack_x + attack_width (desde el
+// centro de la tortuga). Antes el alcance salia del arte (el pixel mas adelantado de la pose, que ya llevaba el arma
+// adelante desde el primer cuadro) y pegaba en TODAS las poses. Ahora: ventana en ticks + alcance del arcade; el arte
+// solo decide si hay golpe a la ALTURA del enemigo. Orden de golpes = enum ARC_* (sin la llave).
+typedef struct { u8 t0, t1, reach; } AtkWin;
+// {t0, t1, alcance}: ticks desde el inicio del golpe [t0,t1). t1 == 0 = fin de la lista.
+#define ARC_WIN_MAX 5
+static const AtkWin arcWin[4][ARC_MOVES - 1][ARC_WIN_MAX] = {
+    {   // Leo
+        { {6,11,48}, {11,16,32}, {0,0,0}, {0,0,0}, {0,0,0} },  // A1 (estado 0, 16 ticks)
+        { {3,6,40}, {6,10,56}, {10,13,40}, {0,0,0}, {0,0,0} },  // A2 (estado 2, 17 ticks)
+        { {8,12,40}, {12,20,64}, {0,0,0}, {0,0,0}, {0,0,0} },  // KICK (estado 6, 24 ticks)
+        { {4,6,32}, {6,8,40}, {8,10,48}, {10,16,16}, {0,0,0} },  // A3 (estado 1, 16 ticks)
+        { {6,9,56}, {9,18,64}, {0,0,0}, {0,0,0}, {0,0,0} },  // A4 (estado 4, 18 ticks)
+    },
+    {   // Mike
+        { {3,9,48}, {9,12,64}, {0,0,0}, {0,0,0}, {0,0,0} },  // A1 (estado 0, 15 ticks)
+        { {7,15,48}, {0,0,0}, {0,0,0}, {0,0,0}, {0,0,0} },  // A2 (estado 2, 17 ticks)
+        { {8,12,40}, {12,20,64}, {0,0,0}, {0,0,0}, {0,0,0} },  // KICK (estado 6, 24 ticks)
+        { {6,16,48}, {0,0,0}, {0,0,0}, {0,0,0}, {0,0,0} },  // A3 (estado 1, 18 ticks)
+        { {6,16,64}, {0,0,0}, {0,0,0}, {0,0,0}, {0,0,0} },  // A4 (estado 4, 16 ticks)
+    },
+    {   // Don
+        { {6,9,56}, {9,18,64}, {0,0,0}, {0,0,0}, {0,0,0} },  // A1 (estado 0, 18 ticks)
+        { {5,8,48}, {8,10,56}, {10,13,64}, {0,0,0}, {0,0,0} },  // A2 (estado 2, 18 ticks)
+        { {8,12,40}, {12,20,64}, {0,0,0}, {0,0,0}, {0,0,0} },  // KICK (estado 6, 24 ticks)
+        { {7,11,48}, {11,14,56}, {0,0,0}, {0,0,0}, {0,0,0} },  // A3 (estado 1, 18 ticks)
+        { {4,7,32}, {7,16,56}, {0,0,0}, {0,0,0}, {0,0,0} },  // A4 (estado 4, 16 ticks)
+    },
+    {   // Raph
+        { {0,3,12}, {3,5,40}, {5,7,56}, {7,16,72}, {0,0,0} },  // A1 (estado 0, 16 ticks)
+        { {3,6,28}, {6,12,32}, {0,0,0}, {0,0,0}, {0,0,0} },  // A2 (estado 2, 16 ticks)
+        { {8,12,40}, {12,18,64}, {0,0,0}, {0,0,0}, {0,0,0} },  // KICK (estado 6, 22 ticks)
+        { {3,7,24}, {7,16,40}, {0,0,0}, {0,0,0}, {0,0,0} },  // A3 (estado 1, 16 ticks)
+        { {4,7,32}, {7,14,42}, {0,0,0}, {0,0,0}, {0,0,0} },  // A4 (estado 4, 17 ticks)
+    },
 };
 
 static const AtkSeq* arcSeq(const Player* p, u8 move) {
@@ -611,6 +651,18 @@ static const AtkSeq* arcSeq(const Player* p, u8 move) {
     if (p->charIndex == 2) return atkDon + move;
     if (p->charIndex == 1) return atkMike + move;
     return atkLeo + move;
+}
+
+// Alcance del arcade en ESTE tick del golpe, o PHB_NONE si el arma todavia no (o ya no) pega.
+static s16 arcWindowReach(const Player* p) {
+    if (p->arcMove >= ARC_THROW || p->charIndex >= 4) return PHB_NONE;
+    const AtkSeq* s = arcSeq(p, p->arcMove);
+    u16 t = p->arcT;
+    for (u16 i = 0; i < p->arcIdx && i < s->n; i++) t += s->pose[i].ticks;
+    const AtkWin* w = arcWin[p->charIndex][p->arcMove];
+    for (u16 k = 0; k < ARC_WIN_MAX && w[k].t1; k++)
+        if (t >= w[k].t0 && t < w[k].t1) return w[k].reach;
+    return PHB_NONE;
 }
 
 static void arcSetPose(Player* p) {
@@ -1968,8 +2020,11 @@ static s16 attackReachArt(const Player* p, s16 targetFeetY, s16 targetBodyH);
 
 static s16 attackReachNow(const Player* p, s16 targetFeetY, s16 targetBodyH) {
     s16 r = attackReachArt(p, targetFeetY, targetBodyH);
-    if (r != PHB_NONE && !p->isSlash && p->state == STATE_ATTACKING && p->attackIsSpecial && p->charIndex < 4)
+    if (r == PHB_NONE || p->isSlash || p->state != STATE_ATTACKING) return r;
+    if (p->attackIsSpecial && p->charIndex < 4)
         return specialReachArcade[p->charIndex];
+    if (p->arcAtk)                       // (29/11) combo: ventana + alcance del arcade
+        return arcWindowReach(p);
     return r;
 }
 
@@ -2061,8 +2116,12 @@ bool playerAttackHitsBossBand(const Player* p, s16 targetCX, s16 targetFeetY,
 
 bool playerAttackHitsBand(const Player* p, s16 targetCX, s16 targetFeetY,
                           s16 targetHalfW, s16 yTop, s16 yBot) {
-    // (29/11) El especial de las tortugas pega con la profundidad del arcade (+-8, no +-20).
-    s16 tolY = (p->state == STATE_ATTACKING && p->attackIsSpecial) ? PLAYER_SPECIAL_TOL_Y : PLAYER_ATK_TOL_Y;
+    // (29/11) El especial y el combo de las tortugas pegan con la profundidad del arcade (+-8, no +-20).
+    s16 tolY = PLAYER_ATK_TOL_Y;
+    if (p->state == STATE_ATTACKING) {
+        if (p->attackIsSpecial) tolY = PLAYER_SPECIAL_TOL_Y;
+        else if (p->arcAtk)     tolY = PLAYER_COMBO_TOL_Y;   // (29/11) combo del arcade: +-8
+    }
     return hitsBandTol(p, targetCX, targetFeetY, targetHalfW, yTop, yBot, tolY);
 }
 

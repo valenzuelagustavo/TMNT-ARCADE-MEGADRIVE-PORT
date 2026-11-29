@@ -452,6 +452,7 @@ typedef enum {
 #define PLAYER_ATK_BACK     12  // Tolerancia hacia atrás (enemigo encimado)
 #define PLAYER_ATK_TOL_Y    20  // |dy| máximo en profundidad (pies)
 #define PLAYER_SPECIAL_TOL_Y 8  // (29/11) idem para el ESPECIAL: arcade attack_depth 4 + depth 4 del foot soldier
+#define PLAYER_COMBO_TOL_Y   8  // (29/11) idem para el combo del arcade (golpes 1-3, patada incluida)
 
 // ---------------------------------------------------------------------------
 // Hurtbox del CUERPO de la tortuga (media anchura, en px desde el centro).
