@@ -174,7 +174,7 @@
 // ===========================================================================
 // gameover.c
 // ===========================================================================
-#define TXT_GAME_OVER       L3("GAME OVER", "FIN DEL JUEGO", "FIM DE JOGO")
+#define TXT_GAME_OVER       L3("GAME OVER", "GAME OVER", "GAME OVER")
 
 // ===========================================================================
 // ending.c -- epilogo (maximo 40 caracteres por linea) y creditos del staff

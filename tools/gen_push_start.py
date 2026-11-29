@@ -41,14 +41,8 @@ GLYPHS = {
           '..##..', '..##..', '..##..', '..##..', '..##..'],
     'A': ['.###.', '##.##', '##.##', '##.##', '##.##', '#####',
           '#####', '##.##', '##.##', '##.##', '##.##'],
-    # (29/11) U y L, solo para la ROM en espanol ("PULSA START"); mismo trazo que las demas.
-    'U': ['##.##'] * 9 + ['#####', '.###.'],
-    'L': ['##..'] * 10 + ['####'],
 }
 TEXT = 'PRESS START'
-# (29/11) idiomas: `python3 tools/gen_push_start.py es|pt` escribe res/images/lang/<idioma>/push_start.png
-# (sin argumento: el de siempre, en ingles). PT usa solo letras ya dibujadas; ES agrega U y L.
-LANG_TEXT = {'es': 'PULSA START', 'pt': 'APERTE START'}
 SPACE = 3
 W, H, TOP = 72, 16, 2
 COLORS = (8, 13)          # verde, blanco
@@ -56,13 +50,6 @@ SHADOW = 1
 
 
 def main():
-    global TEXT, OUT
-    import sys
-    if len(sys.argv) > 1:
-        lang = sys.argv[1]
-        TEXT = LANG_TEXT[lang]
-        OUT = os.path.join(ROOT, 'res', 'images', 'lang', lang, 'push_start.png')
-        os.makedirs(os.path.dirname(OUT), exist_ok=True)
     mask = np.zeros((H, W), bool)
     x = 0
     for ch in TEXT:
