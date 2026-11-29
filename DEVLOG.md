@@ -7421,3 +7421,6 @@ Pedido: aplicar lo comparado entre el arcade (ROM + decompilacion) y nuestro com
 - Verificacion: res/player.c compila (m68k-gcc sin LTO; solo los 2 avisos -Wchar-subscripts de siempre). NO lo probe en consola ni corri el build.
 - No tocado: el ataque hacia atras del arcade (estado 3) no existe en el port; el orden del combo sigue siendo el generico (A1/A2 -> patada/A3 -> A4) y no el propio de cada tortuga; las poses se estiran/acortan en la ultima pose sin cambiar el arte; el arma puede verse sin tocar al enemigo (o al reves) en Raph A1 (arte 25 px, ventana de hasta 72).
 - Si algo se siente raro: tools/gen_arcade_atk.py regenera la tabla; los 8 px de profundidad se ajustan con PLAYER_COMBO_TOL_Y.
+
+### 138 - Profundidad del combo y del especial: +-8 -> +-12 (29/11)
+- PLAYER_COMBO_TOL_Y y PLAYER_SPECIAL_TOL_Y (res/player.h) pasan de 8 a 12 (el arcade es +-8; a pedido, un poco mas permisivo). Jefes, patadas en salto y Slash no cambian. Sin probar en consola.
