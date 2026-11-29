@@ -7430,3 +7430,6 @@ Pedido: aplicar lo comparado entre el arcade (ROM + decompilacion) y nuestro com
 - Cierre de la escena: si el jingle ya arranco, se espera lo que falte de LVL21_CLEAR_SECS (5 s contados desde que arranco, no desde el fin de la salida) y hasta 2 s mas si todavia suena; despues XGM2_stop + setLoopNumber(-1) como antes.
 - Arcade Mode no cambia (alli no hay festejo): el jingle sigue sonando al terminar la salida. Tampoco cambia la salida por pausa/game over (sin jingle).
 - Verificacion: src/level2_1.c compila (m68k-gcc sin LTO; solo los avisos -Wchar-subscripts de siempre). NO lo probe en consola. A mirar: que el jingle entre justo al terminar la voz sin cortarla, que no se repita, y que la pantalla no quede congelada de mas o de menos al final.
+
+### 140 - Version 0.6.6 (29/11)
+- src/scenes.c: GAME_VERSION "0.6.6" (especial y combo de las tortugas al arcade, 2-1 con el jingle apenas termina el Cowabunga, COLOR MODE, fondo animado del menu). Solo cambia el texto de la version; no corri el build.
