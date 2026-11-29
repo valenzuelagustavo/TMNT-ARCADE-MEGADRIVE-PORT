@@ -2,6 +2,7 @@
 #include "hud.h"       // playerJoy
 #include "level1.h"    // hud_font: la fuente que cargan los tres niveles
 #include "audio.h"     // pause_sfx
+#include "text.h"      // (29/11) textos en ingles / espanol / portugues
 
 // ===========================================================================
 // PAUSA + SELECTOR DE NIVELES — ver pause_menu.h
@@ -50,13 +51,13 @@ typedef struct {
 static const PauseRow levelRows[] = {
     // (18/10) Recorrido nuevo (ver scenes.h): 2 niveles por SCENE. Los
     // niveles del port de NES (3-1, 5-2) son por ahora la pantalla provisoria.
-    { "SCENE 1", 2, { "1-1", "1-2" }, { SCENE_1_1,  SCENE_1_2 } },
-    { "SCENE 2", 2, { "2-1", "2-2" }, { SCENE_2_1,  SCENE_3_1 } },
-    { "SCENE 3", 2, { "3-1", "3-2" }, { SCENE_SNOW, SCENE_4_1 } },
-    { "SCENE 4", 2, { "4-1", "4-2" }, { SCENE_5_1,  SCENE_6_1 } },
-    { "SCENE 5", 2, { "5-1", "5-2" }, { SCENE_7_1,  SCENE_DOJO } },
-    { "SCENE 6", 2, { "6-1", "6-2" }, { SCENE_8_1,  SCENE_9_1 } },
-    { "FINAL",   2, { "EPI", "CRE" }, { SCENE_EPILOGUE, SCENE_STAFF_CREDITS } },
+    { TXT_SCENE_1, 2, { "1-1", "1-2" }, { SCENE_1_1,  SCENE_1_2 } },
+    { TXT_SCENE_2, 2, { "2-1", "2-2" }, { SCENE_2_1,  SCENE_3_1 } },
+    { TXT_SCENE_3, 2, { "3-1", "3-2" }, { SCENE_SNOW, SCENE_4_1 } },
+    { TXT_SCENE_4, 2, { "4-1", "4-2" }, { SCENE_5_1,  SCENE_6_1 } },
+    { TXT_SCENE_5, 2, { "5-1", "5-2" }, { SCENE_7_1,  SCENE_DOJO } },
+    { TXT_SCENE_6, 2, { "6-1", "6-2" }, { SCENE_8_1,  SCENE_9_1 } },
+    { TXT_PAUSE_FINAL, 2, { "EPI", "CRE" }, { SCENE_EPILOGUE, SCENE_STAFF_CREDITS } },
 };
 #define LEVEL_ROWS  ((u16)(sizeof(levelRows) / sizeof(levelRows[0])))
 #define ITEMS       ((u16)(LEVEL_ROWS + 1))   // item 0 = SEGUIR
@@ -228,7 +229,7 @@ static void drawItem(u16 item, bool blinkOff) {
     u16 y = (u16)(ROW_ITEMS + item - firstItem);
     boxClear(0, y, PAUSE_BOX_W);
     if (item == 0) {
-        if (!(blinkOff && selItem == 0)) boxText("RESUME", COL_NAME, y);
+        if (!(blinkOff && selItem == 0)) boxText(TXT_PAUSE_ITEM_RES, COL_NAME, y);
         return;
     }
     const PauseRow* r = &levelRows[item - 1];
@@ -295,16 +296,16 @@ SceneId pausePoll(Player** pls, u8 nPl) {
 
     const bool withSelect = levelSelectOn;
     if (withSelect) {
-        boxTextCentered("PAUSE", ROW_TITLE);
-        boxTextCentered("START: SELECT", ROW_HINT);
+        boxTextCentered(TXT_PAUSE, ROW_TITLE);
+        boxTextCentered(TXT_PAUSE_SELECT, ROW_HINT);
         // Arranca siempre en RESUME (SEGUIR): START, START sale de la pausa.
         selItem = 0;
         selSub = 0;
         firstItem = 0;
         drawItems(FALSE);
     } else {
-        boxTextCentered("PAUSE", 2);
-        boxTextCentered("START: RESUME", 5);
+        boxTextCentered(TXT_PAUSE, 2);
+        boxTextCentered(TXT_PAUSE_RESUME, 5);
     }
 
     u16 blink = 0;

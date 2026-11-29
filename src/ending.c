@@ -38,6 +38,7 @@
 #include "roof_april_far.h"   // (23/10, mapper) roof_bg_*, roof_* sprites
 #include "credits.h"      // credits_turtle_0..3, credits_konami
 #include "audio.h"        // (30/10) music_epilogue, music_turtle_boogie
+#include "text.h"         // (29/11) textos en ingles / espanol / portugues
 
 // (30/10) Duracion de una pasada de cada vgm, en cuadros (campo "total # samples"
 // del header @ 44100 Hz; el driver mantiene el tiempo real en PAL, ver
@@ -86,17 +87,17 @@ static bool endWait(u16 frames) {
 #define EPI_CHAR_DELAY   3
 
 static const struct { const char* text; u16 row; } epiLines[] = {
-    { "EPILOGUE",                                2 },
-    { "FREAKED THE FOOTS, MANGLED THE MOUSERS",  5 },
-    { "AND TOTALLED THE TECHNODROME.",           7 },
-    { "THAT'S .. TURTLE POWER!!",                9 },
-    { "BUT, WHAT ABOUT THE SHREDDER AND",       12 },
-    { "KRANG ...!?",                            14 },
-    { "BURNED TO TOAST ?",                      16 },
-    { "VAPORIZED TO MILK SHAKE ??",             18 },
-    { "OR.. ESCAPED TO DIMENSION X ???",        20 },
-    { "UNTIL WE KNOW, NONE OF US CAN SLEEP",    23 },
-    { "SAFELY IN OUR BEDS.. ER, SHELLS!",       25 },
+    { TXT_EPI_TITLE,                             2 },
+    { TXT_EPI_1,                                 5 },
+    { TXT_EPI_2,                                 7 },
+    { TXT_EPI_3,                                 9 },
+    { TXT_EPI_4,                                12 },
+    { TXT_EPI_5,                                14 },
+    { TXT_EPI_6,                                16 },
+    { TXT_EPI_7,                                18 },
+    { TXT_EPI_8,                                20 },
+    { TXT_EPI_9,                                23 },
+    { TXT_EPI_10,                               25 },
 };
 #define EPI_LINES  ((u16)(sizeof(epiLines) / sizeof(epiLines[0])))
 
@@ -190,36 +191,36 @@ typedef struct {
 
 static const CreditEntry crEntries[] = {
     // --- Staff del arcade (1989) ---
-    { "DIRECTOR",         NULL, "H, OHYAMA",          NULL,         FALSE },
-    { "SUB DIRECTOR",     NULL, "K, TAKABAYASHI",     NULL,         FALSE },
-    { "GAME PROGRAMMER",  NULL, "G, SUZUKI",          NULL,         FALSE },
-    { "CHARACTER DESIGN", NULL, "MORIYAMA 25",        NULL,         FALSE },
-    { "GRAPHIC DESIGN",   NULL, "K, HATTORI",         NULL,         FALSE },
-    { "VISUAL DESIGN",    NULL, "Y, ASANO",           NULL,         FALSE },
-    { "ANIMATION DESIGN", NULL, "K, YAMASHITA",       NULL,         FALSE },
-    { "SOUND DIRECTOR",   NULL, "S, TASAKA",          NULL,         FALSE },
-    { "SOUND DESIGNER",   NULL, "IMO, HIDETO",        NULL,         FALSE },
-    { "MUSIC COMPOSER",   NULL, "M, IZUMI",           "MIKI CHANG", FALSE },
-    { "HARDWARE DESIGN",  NULL, "S, MATSUMOTO",       NULL,         FALSE },
-    { "SPECIAL THANKS",   NULL, "M, INOUE",           NULL,         FALSE },
-    { "PRODUCED BY",      NULL, NULL,                 NULL,         TRUE  },
+    { TXT_ROLE_DIRECTOR,      NULL, "H, OHYAMA",          NULL,         FALSE },
+    { TXT_ROLE_SUBDIRECTOR,  NULL, "K, TAKABAYASHI",     NULL,         FALSE },
+    { TXT_ROLE_PROGRAMMER,   NULL, "G, SUZUKI",          NULL,         FALSE },
+    { TXT_ROLE_CHARACTER,    NULL, "MORIYAMA 25",        NULL,         FALSE },
+    { TXT_ROLE_GRAPHIC,      NULL, "K, HATTORI",         NULL,         FALSE },
+    { TXT_ROLE_VISUAL,       NULL, "Y, ASANO",           NULL,         FALSE },
+    { TXT_ROLE_ANIMATION,    NULL, "K, YAMASHITA",       NULL,         FALSE },
+    { TXT_ROLE_SOUND_DIR,    NULL, "S, TASAKA",          NULL,         FALSE },
+    { TXT_ROLE_SOUND_DES,    NULL, "IMO, HIDETO",        NULL,         FALSE },
+    { TXT_ROLE_COMPOSER,     NULL, "M, IZUMI",           "MIKI CHANG", FALSE },
+    { TXT_ROLE_HARDWARE,     NULL, "S, MATSUMOTO",       NULL,         FALSE },
+    { TXT_ROLE_THANKS,     NULL, "M, INOUE",           NULL,         FALSE },
+    { TXT_ROLE_PRODUCED,     NULL, NULL,                 NULL,         TRUE  },
     // --- El port ---
-    { "MEGA DRIVE PORT",  NULL, NULL,                 NULL,         FALSE },
-    { "DEVELOPER",        NULL, "GUSTAVO VALENZUELA", NULL,         FALSE },
-    { "MUSIC",            NULL, "SANSENPAI35",        NULL,         FALSE },
-    { "2D ASSETS AND",    "GRAPHIC ADAPTATION", "ROBSON RICARDO", NULL, FALSE },
-    { "2D ASSETS AND",    "DEVELOPMENT",        "RAY CASTELLO",   NULL, FALSE },
-    { "TESTER",           NULL, "ROBOT-RANDOM",       "ZEROVOLT",   FALSE, { "SEGAJOHN99", NULL, NULL } },   // (01/11) (03/11) + ZeroVolt (24/11) + SegaJohn99
+    { TXT_ROLE_PORT,         NULL, NULL,                 NULL,         FALSE },
+    { TXT_ROLE_DEVELOPER,    NULL, "GUSTAVO VALENZUELA", NULL,         FALSE },
+    { TXT_ROLE_MUSIC,        NULL, "SANSENPAI35",        NULL,         FALSE },
+    { TXT_ROLE_ASSETS,       TXT_ROLE_GFX_ADAPT, "ROBSON RICARDO", NULL, FALSE },
+    { TXT_ROLE_ASSETS,       TXT_ROLE_DEVELOPMENT, "RAY CASTELLO",   NULL, FALSE },
+    { TXT_ROLE_TESTER,       NULL, "ROBOT-RANDOM",       "ZEROVOLT",   FALSE, { "SEGAJOHN99", NULL, NULL } },   // (01/11) (03/11) + ZeroVolt (24/11) + SegaJohn99
     // (18/11) Special Thanks (la comunidad), 5 nombres por pantalla. Sin guion bajo: la fuente no lo tiene.
-    { "SPECIAL THANKS",   NULL, "BNTRUONG0325",       "KC170050-6312", FALSE, { "ATH2991", "HOYEBOYE", "PEGAFUN" } },
-    { "SPECIAL THANKS",   NULL, "KOJI9PR",            "THEBOSSOFTHENORTH", FALSE, { "LILTONY01", "AWMO", "MAMDOUH MADUAR" } },
-    { "SPECIAL THANKS",   NULL, "SHEATHX013",         "SEGAJOHN99", FALSE, { "JEREMYALESSI", "WELLWANGER", "COBRANIGHTVIPER" } },
-    { "SPECIAL THANKS",   NULL, "EMANUELE.LEONCILLI", "BLUEZ33",    FALSE, { "SUICIDALPARROT", "BAGOFWETMICE", "JLC12430" } },
-    { "SPECIAL THANKS",   NULL, "RICHARDHALSTED1984", "ROCCO.ARTWORK", FALSE, { "INFINICALENDAR", "KAKARICHOU1970", "AIBAER" } },
-    { "SPECIAL THANKS",   NULL, "DENZILLA",           "JOSUENOGALESPASCUAL", FALSE, { "MNEKO13", "SICNINJA911", NULL } },
-    { "SPECIAL THANKS",   NULL, "DAVID.MCGURK77",     "JCANCEKO",   FALSE, { "BARROWS", "URABAHN511", "MACROSSORC2002" } },
+    { TXT_ROLE_THANKS,     NULL, "BNTRUONG0325",       "KC170050-6312", FALSE, { "ATH2991", "HOYEBOYE", "PEGAFUN" } },
+    { TXT_ROLE_THANKS,     NULL, "KOJI9PR",            "THEBOSSOFTHENORTH", FALSE, { "LILTONY01", "AWMO", "MAMDOUH MADUAR" } },
+    { TXT_ROLE_THANKS,     NULL, "SHEATHX013",         "SEGAJOHN99", FALSE, { "JEREMYALESSI", "WELLWANGER", "COBRANIGHTVIPER" } },
+    { TXT_ROLE_THANKS,     NULL, "EMANUELE.LEONCILLI", "BLUEZ33",    FALSE, { "SUICIDALPARROT", "BAGOFWETMICE", "JLC12430" } },
+    { TXT_ROLE_THANKS,     NULL, "RICHARDHALSTED1984", "ROCCO.ARTWORK", FALSE, { "INFINICALENDAR", "KAKARICHOU1970", "AIBAER" } },
+    { TXT_ROLE_THANKS,     NULL, "DENZILLA",           "JOSUENOGALESPASCUAL", FALSE, { "MNEKO13", "SICNINJA911", NULL } },
+    { TXT_ROLE_THANKS,     NULL, "DAVID.MCGURK77",     "JCANCEKO",   FALSE, { "BARROWS", "URABAHN511", "MACROSSORC2002" } },
     // (23/11) Mas nombres de la comunidad. Los guiones bajos van como espacio (la fuente no los tiene).
-    { "SPECIAL THANKS",   NULL, "PGRASS24",           "BRUCE LEE NUNCHAKUX2 01", FALSE, { "DVDBIRGER", "JOE NOVA 99", NULL } },
+    { TXT_ROLE_THANKS,     NULL, "PGRASS24",           "BRUCE LEE NUNCHAKUX2 01", FALSE, { "DVDBIRGER", "JOE NOVA 99", NULL } },
 };
 #define CR_ENTRIES  ((u16)(sizeof(crEntries) / sizeof(crEntries[0])))
 

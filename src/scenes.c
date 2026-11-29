@@ -3,6 +3,7 @@
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "build_config.h"   // (01/11) TMNT_FULL / TMNT_LITE
+#include "text.h"           // (29/11) textos en ingles / espanol / portugues (TMNT_LANG)
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "intro.h"   // sega_logo_spr, sega_logo_wave_spr (27/11: Rocksteady ahora es rocksteady_boss, de level2_far.h)
@@ -1452,7 +1453,7 @@ static void contDrawText(HudPlayer* h, s8 seconds) {
     }
     contBigHide();
     if (!contSolo) contMusic(FALSE);
-    VDP_drawText("CONTINUE?", CONT_MSG_COL, HUD_SCORE_ROW);
+    VDP_drawText(TXT_CONTINUE_Q, CONT_MSG_COL, HUD_SCORE_ROW);
     // (02/11) hasta 2 digitos: la cuenta del continue grande arranca en 34 y
     // puede pasar al HUD si el companero vuelve a entrar.
     char buf[3];
@@ -1464,7 +1465,7 @@ static void contDrawText(HudPlayer* h, s8 seconds) {
         buf[0] = (char)('0' + seconds);
         buf[1] = 0;
     }
-    VDP_drawText(buf, CONT_MSG_COL + 9, HUD_SCORE_ROW);
+    VDP_drawText(buf, CONT_MSG_COL + (sizeof(TXT_CONTINUE_Q) - 1), HUD_SCORE_ROW);   // (29/11) EN: 9
 }
 
 // Revive al jugador con una tortuga nueva (continue): libera el sprite KO,
@@ -2132,8 +2133,8 @@ static void menuDraw4P(bool with4P) {
     // Borrar las dos variantes: al desbloquear en vivo hay que sacar la
     // version de 3 filas antes de dibujar la de 4.
     VDP_clearTileMapRect(BG_A, MENU_COL, MENU4_ROW, MENU_TEXT_W, MENU_ROWS_SPAN);
-    static const char* const labels3[3] = { "1 TURTLE", "2 TURTLES", "OPTIONS" };
-    static const char* const labels4[4] = { "1 TURTLE", "2 TURTLES", "4 TURTLES", "OPTIONS" };
+    static const char* const labels3[3] = { TXT_MENU_1P, TXT_MENU_2P, TXT_MENU_OPTIONS };
+    static const char* const labels4[4] = { TXT_MENU_1P, TXT_MENU_2P, TXT_MENU_4P, TXT_MENU_OPTIONS };
     const u8 n = with4P ? 4 : 3;
     const u16 row0 = with4P ? MENU4_ROW : MENU_ROW;
     for (u8 i = 0; i < n; i++)
@@ -2159,7 +2160,7 @@ static void buildVersionDraw(void) {
     char buf[40];
     const char* d = __DATE__;            // "Oct 27 2026"
     u16 n = 0;
-    const char* v = "VERSION " GAME_VERSION " " GAME_EDITION_TAG;
+    const char* v = TXT_VERSION GAME_VERSION " " GAME_EDITION_TAG;
     for (u16 i = 0; v[i]; i++) buf[n++] = v[i];
     for (u16 i = 0; d[i] && n < 39; i++) buf[n++] = (d[i] >= 'a' && d[i] <= 'z') ? (char)(d[i] - 32) : d[i];
     buf[n] = 0;
@@ -2476,11 +2477,11 @@ SceneId showModeSelect() {
     FONT_DEFAULT_LOAD();
     VDP_setTextPalette(PAL3);
     VDP_setTextPriority(0);
-    msDrawCentered("A/C/START: SELECT    B: BACK", MS_HINT_ROW);
+    msDrawCentered(TXT_MODE_HINT, MS_HINT_ROW);
 
     static const char* const desc[2] = {
-        "FULL ROUTE WITH THE NEW LEVELS",
-        "ORIGINAL ARCADE ROUTE AND DIFFICULTY",
+        TXT_MODE_DESC_MEGA,
+        TXT_MODE_DESC_ARC,
     };
     // Las cuatro imagenes comparten la misma paleta (gen_mode_select2.py).
     const u16* pal = ms2_mega.palette->data;
@@ -2636,7 +2637,7 @@ SceneId gameModeSkip(SceneId s) {
 // (TYPE + los tres botones), por eso SOUND TEST salta a la 18.
 static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20, 22, 24 };
 static const char* const optLabels[OPT_ROW_COUNT] = {
-    "PLAYER REST", "CONTINUE", "CONTROL PAD", "SOUND TEST", "MUSIC", "COLOR MODE", "EXIT"
+    TXT_OPT_REST, TXT_OPT_CONTINUE, TXT_OPT_PAD, TXT_OPT_SOUND, TXT_OPT_MUSIC, TXT_OPT_COLOR, TXT_OPT_EXIT
 };
 static const s16 optHeadX[4] = { 45, 73, 227, 255 };
 
@@ -2682,10 +2683,10 @@ static const u8* const soundTracks[] = {
 
 // Que hace cada boton en cada TYPE (mismo orden que controlTipo, player.c).
 static const char* const optPadText[CONTROL_TIPOS][3] = {
-    { "A.SPECIAL", "B.ATTACK",  "C.JUMP"    },   // TYPE A (el de siempre)
-    { "A.ATTACK",  "B.JUMP",    "C.SPECIAL" },   // TYPE B
-    { "A.JUMP",    "B.ATTACK",  "C.SPECIAL" },   // TYPE C (el de por defecto)
-    { "A.SPECIAL", "B.JUMP",    "C.ATTACK"  },   // TYPE D (02/11)
+    { "A." TXT_BTN_SPECIAL, "B." TXT_BTN_ATTACK, "C." TXT_BTN_JUMP    },   // TYPE A (el de siempre)
+    { "A." TXT_BTN_ATTACK,  "B." TXT_BTN_JUMP,   "C." TXT_BTN_SPECIAL },   // TYPE B
+    { "A." TXT_BTN_JUMP,    "B." TXT_BTN_ATTACK, "C." TXT_BTN_SPECIAL },   // TYPE C (el de por defecto)
+    { "A." TXT_BTN_SPECIAL, "B." TXT_BTN_JUMP,   "C." TXT_BTN_ATTACK  },   // TYPE D (02/11)
 };
 
 static void optDrawValue(u8 row, const char* text) {
@@ -2699,8 +2700,8 @@ static void optDraw2Digits(u8 row, u8 n) {
 }
 
 static void optDrawPad(void) {
-    char buf[7] = "TYPE A";
-    buf[5] = (char)('A' + controlTipo);
+    char buf[8] = TXT_PAD_TYPE "A";
+    buf[sizeof(TXT_PAD_TYPE) - 1] = (char)('A' + controlTipo);   // (29/11) EN: buf[5]
     optDrawValue(OPT_ROW_PAD, buf);
     for (u8 b = 0; b < 3; b++) {
         u8 r = optTileRow[OPT_ROW_PAD] + 2 * (b + 1);
@@ -2720,7 +2721,7 @@ static void optDrawSound(u8 trackIdx, bool playing) {
 }
 
 static void optDrawMusic(void) {
-    optDrawValue(OPT_ROW_MUSIC, bgmEnabled ? "ON" : "OFF");
+    optDrawValue(OPT_ROW_MUSIC, bgmEnabled ? TXT_ON : TXT_OFF);
 }
 
 static void optDrawColor(void) {
@@ -3121,6 +3122,18 @@ static u16       titleRefillTick;
 static Player    titlePl[MAX_PLAYERS];
 static HudPlayer titleHud[MAX_PLAYERS];
 
+// (29/11) Columna para centrar 'text' en las 40 columnas. En INGLES devuelve 'enX', el x que ya tenia
+// cada texto a mano (asi la ROM en ingles no cambia ni un tile); en los demas idiomas se centra por largo.
+static u16 txtCenterX(const char* text, u16 enX) {
+#if TMNT_LANG == TMNT_LANG_EN
+    (void)text;
+    return enX;
+#else
+    (void)enX;
+    return (u16)((40 - strlen(text)) / 2);
+#endif
+}
+
 static void titleDrawText(const char* text, u16 x, u16 y) {
     if (!titleHudOn) { VDP_drawText(text, x, y); return; }
     for (u16 i = 0; text[i] != 0; i++) {
@@ -3367,8 +3380,9 @@ SceneId showPoweredByIntro() {
     }
 
     // 1. El texto, letra a letra (START saltea todo)
-    bool skip = drawTextTypewriter("POWERED BY:", PB_TEXT_X, PB_TEXT_Y, PB_CHAR_DELAY);
-    if (skip) VDP_drawText("POWERED BY:", PB_TEXT_X, PB_TEXT_Y);
+    const u16 pbX = txtCenterX(TXT_POWERED_BY, PB_TEXT_X);   // (29/11) EN: PB_TEXT_X
+    bool skip = drawTextTypewriter(TXT_POWERED_BY, pbX, PB_TEXT_Y, PB_CHAR_DELAY);
+    if (skip) VDP_drawText(TXT_POWERED_BY, pbX, PB_TEXT_Y);
 
     // 2. El logo: del cuadro 0 al 14 (se arma y brilla)
     if (!skip) skip = pbWait(10);
@@ -3411,29 +3425,30 @@ SceneId showSGDKIntro() {
         // (sin los ripeadores de sprites, por ahora). Filas impares, la 15 vacia
         // separa el equipo de los agradecimientos. OJO: el glifo "_" de la fuente
         // esta en blanco, por eso "SLASH BYTES" va con espacio.
-        { "MEGADRIVE PORT TEAM:",                      10,  1 },  // 20
+        { TXT_CR_TEAM,                                 10,  1 },  // 20
         { "GUSTAVO VALENZUELA (SLASH BYTES)",           4,  3 },  // 32
-        { "LEAD DEVELOPER - GRAPHICS ADAPTATION",       2,  5 },  // 36
+        { TXT_CR_LEAD,                                  2,  5 },  // 36
         { "SANSENPAI35",                               14,  7 },  // 11
-        { "MUSIC",                                     17,  9 },  // 5
+        { TXT_CR_MUSIC,                                17,  9 },  // 5
         { "ROBSON RICARDO",                            13, 11 },  // 14
-        { "COLOR MANAGEMENT - GRAPHIC ADAPTATION",      1, 13 },  // 37
-        { "SPECIAL THANKS TO:",                        11, 17 },  // 18
+        { TXT_CR_COLOR,                                 1, 13 },  // 37
+        { TXT_CR_THANKS_TO,                            11, 17 },  // 18
         { "RAY CASTELLO",                              14, 19 },  // 12
-        { "CODE AND SCENE STRUCTURE HELP",              5, 21 },  // 29
+        { TXT_CR_CODE_HELP,                             5, 21 },  // 29
         { "STEPHANE DALLONGEVILLE",                     9, 23 },  // 22
-        { "CREATOR OF SGDK (SEGA GENESIS DEV KIT)",     1, 25 },  // 38
+        { TXT_CR_SGDK,                                  1, 25 },  // 38
     };
     const u16 numLines = sizeof(lines) / sizeof(lines[0]);
 
     // Aparición letra a letra; START saltea y muestra todo de una
     bool skipped = FALSE;
+    // (29/11) Con otro idioma los textos cambian de largo: x se recalcula centrado (EN: la tabla).
     for (u16 i = 0; i < numLines && !skipped; i++)
-        skipped = drawTextTypewriter(lines[i].text, lines[i].x, lines[i].y, CREDITS_CHAR_DELAY);
+        skipped = drawTextTypewriter(lines[i].text, txtCenterX(lines[i].text, lines[i].x), lines[i].y, CREDITS_CHAR_DELAY);
 
     if (skipped)
         for (u16 i = 0; i < numLines; i++)
-            VDP_drawText(lines[i].text, lines[i].x, lines[i].y);
+            VDP_drawText(lines[i].text, txtCenterX(lines[i].text, lines[i].x), lines[i].y);
 
     // Si salteó con START, esperar a que lo suelte para que el mismo press
     // no corte también la pausa final
@@ -3488,16 +3503,17 @@ SceneId showCredits() {
     }
 
     // Líneas centradas en las 40 columnas: x = (40 - len) / 2
-    const char* line1 = "ORIGINAL SOUNDTRACK ADAPTATION";   // 28 chars → x=6
-    const char* line2 = "& ARRANGEMENTS BY:";                // 18 chars → x=11
+    const char* line1 = TXT_CR_OST_1;   // EN: 30 chars → x=6 (a mano)
+    const char* line2 = TXT_CR_OST_2;   // EN: 18 chars → x=11
+    const u16 ost1X = txtCenterX(line1, 6), ost2X = txtCenterX(line2, 11);   // (29/11)
 
     bool skipped;
-    skipped = drawTextTypewriter(line1, 6, 5, TITLE_CHAR_DELAY);
-    if (!skipped) skipped = drawTextTypewriter(line2, 11, 7, TITLE_CHAR_DELAY);
+    skipped = drawTextTypewriter(line1, ost1X, 5, TITLE_CHAR_DELAY);
+    if (!skipped) skipped = drawTextTypewriter(line2, ost2X, 7, TITLE_CHAR_DELAY);
 
     if (skipped) {
-        VDP_drawText(line1, 6, 5);
-        VDP_drawText(line2, 11, 7);
+        VDP_drawText(line1, ost1X, 5);
+        VDP_drawText(line2, ost2X, 7);
     }
 
     // Si salteó con START, esperar a que lo suelte para que el mismo press
@@ -3555,9 +3571,10 @@ SceneId showScene11Title() {
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
 
-    const char* line1 = "SCENE 1";
-    const char* line2 = "FIRE! WE GOTTA GET";
-    const char* line3 = "APRIL OUT!!";
+    const char* line1 = TXT_SCENE_1;
+    const char* line2 = TXT_S1_LINE2;
+    const char* line3 = TXT_S1_LINE3;
+    const u16 c1 = txtCenterX(line1, 16), c2 = txtCenterX(line2, 11), c3 = txtCenterX(line3, 14);   // (29/11) EN: los de siempre
 
     titleHudBegin();   // (01/10) HUD de la partida + recarga de la barra
     titleSilBegin(1);  // (15/11) silueta de Rocksteady (solo Mega)
@@ -3565,15 +3582,15 @@ SceneId showScene11Title() {
 
     // Aparición letra a letra (START saltea la animación)
     bool skipped;
-    skipped = drawTextTypewriter(line1, 16, (u16)(10 - rise), TITLE_CHAR_DELAY);
-    if (!skipped) skipped = drawTextTypewriter(line2, 11, (u16)(13 - rise), TITLE_CHAR_DELAY);
-    if (!skipped) skipped = drawTextTypewriter(line3, 14, (u16)(15 - rise), TITLE_CHAR_DELAY);
+    skipped = drawTextTypewriter(line1, c1, (u16)(10 - rise), TITLE_CHAR_DELAY);
+    if (!skipped) skipped = drawTextTypewriter(line2, c2, (u16)(13 - rise), TITLE_CHAR_DELAY);
+    if (!skipped) skipped = drawTextTypewriter(line3, c3, (u16)(15 - rise), TITLE_CHAR_DELAY);
 
     // Si salteó, mostramos el texto completo de una
     if (skipped) {
-        titleDrawText(line1, 16, (u16)(10 - rise));
-        titleDrawText(line2, 11, (u16)(13 - rise));
-        titleDrawText(line3, 14, (u16)(15 - rise));
+        titleDrawText(line1, c1, (u16)(10 - rise));
+        titleDrawText(line2, c2, (u16)(13 - rise));
+        titleDrawText(line3, c3, (u16)(15 - rise));
     }
 
     // Mantener el texto completo 2 segundos (60 fps NTSC / 50 fps PAL)
@@ -3625,20 +3642,21 @@ SceneId showScene21Title() {
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
 
-    const char* line1 = "SCENE 2";
-    const char* line2 = "C'MON, AFTER THAT SHREDDER CREEP!!";
+    const char* line1 = TXT_SCENE_2;
+    const char* line2 = TXT_S2_LINE2;
+    const u16 c1 = txtCenterX(line1, 16), c2 = txtCenterX(line2, 3);   // (29/11) EN: los de siempre
 
     titleHudBegin();   // (01/10)
     titleSilBegin(2);  // (15/11) silueta de Bebop (solo Mega)
     const u16 rise = titleRise();
 
     bool skipped;
-    skipped = drawTextTypewriter(line1, 16, (u16)(10 - rise), TITLE_CHAR_DELAY);
-    if (!skipped) skipped = drawTextTypewriter(line2, 3, (u16)(13 - rise), TITLE_CHAR_DELAY);
+    skipped = drawTextTypewriter(line1, c1, (u16)(10 - rise), TITLE_CHAR_DELAY);
+    if (!skipped) skipped = drawTextTypewriter(line2, c2, (u16)(13 - rise), TITLE_CHAR_DELAY);
 
     if (skipped) {
-        titleDrawText(line1, 16, (u16)(10 - rise));
-        titleDrawText(line2, 3, (u16)(13 - rise));
+        titleDrawText(line1, c1, (u16)(10 - rise));
+        titleDrawText(line2, c2, (u16)(13 - rise));
     }
 
     titleHold((IS_PAL_SYSTEM ? 50 : 60) * 2, NULL);
@@ -3657,10 +3675,10 @@ SceneId showScene21Title() {
 // Mismo tratamiento que los de la SCENE 1 y 2. Antes habia un titulo por
 // nivel (SCENE 3..9); ahora cada SCENE agrupa dos niveles y el titulo va solo
 // antes del primero (ver el recorrido en scenes.h).
-#define SCENE_S3_LINE2  "LET'S MELT THE SNOW, AND REBUILD NYC!!"
-#define SCENE_S4_LINE2  "LET'S GET TO THAT SECRET FACTORY!!"
-#define SCENE_S5_LINE2  "C'MON, LET'S BUST THIS JOINT!!"
-#define SCENE_S6_LINE2  "WE GOTTA FIND OUT THE TECHNODROME!!"
+#define SCENE_S3_LINE2  TXT_S3_LINE2   // (29/11) textos en text.h
+#define SCENE_S4_LINE2  TXT_S4_LINE2
+#define SCENE_S5_LINE2  TXT_S5_LINE2
+#define SCENE_S6_LINE2  TXT_S6_LINE2
 
 static SceneId showStageTitle(const char* line1, const char* line2, SceneId next) {
     clearScene();
@@ -3676,7 +3694,7 @@ static SceneId showStageTitle(const char* line1, const char* line2, SceneId next
     u16 col2 = (u16)((40 - strlen(line2)) / 2);
 
     titleHudBegin();   // (01/10)
-    titleSilBegin((u8)(line1[6] - '0'));   // (15/11) silueta del jefe del tramo ("SCENE N")
+    titleSilBegin((u8)(line1[strlen(line1) - 1] - '0'));   // (15/11) silueta del jefe del tramo ("SCENE N"; 29/11: el numero es el ultimo caracter, sirve en los 3 idiomas)
     const u16 rise = titleRise();
 
     bool skipped;
@@ -3700,11 +3718,11 @@ SceneId showSceneS3Title() {
     // (03/11) En modo ARCADE no hay Central Park: el titulo ("LET'S MELT THE SNOW...") se saltea
     // y se sigue al garage (gameModeSkip).
     if (gameMode == GAME_MODE_ARCADE) return gameModeSkip(SCENE_SNOW);
-    return showStageTitle("SCENE 3", SCENE_S3_LINE2, SCENE_SNOW);
+    return showStageTitle(TXT_SCENE_3, SCENE_S3_LINE2, SCENE_SNOW);
 }
-SceneId showSceneS4Title() { return showStageTitle("SCENE 4", SCENE_S4_LINE2, SCENE_5_1); }
-SceneId showSceneS5Title() { return showStageTitle("SCENE 5", SCENE_S5_LINE2, SCENE_7_1); }
-SceneId showSceneS6Title() { return showStageTitle("SCENE 6", SCENE_S6_LINE2, SCENE_8_1); }
+SceneId showSceneS4Title() { return showStageTitle(TXT_SCENE_4, SCENE_S4_LINE2, SCENE_5_1); }
+SceneId showSceneS5Title() { return showStageTitle(TXT_SCENE_5, SCENE_S5_LINE2, SCENE_7_1); }
+SceneId showSceneS6Title() { return showStageTitle(TXT_SCENE_6, SCENE_S6_LINE2, SCENE_8_1); }
 
 // ---------------------------------------------------------------------------
 // 7 quater. PANTALLAS PROVISORIAS (18/10)

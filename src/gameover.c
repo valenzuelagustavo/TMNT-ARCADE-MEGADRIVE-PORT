@@ -3,6 +3,7 @@
 #include <genesis.h>
 #include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "gameover.h"
+#include "text.h"             // (29/11) textos en ingles / espanol / portugues
 #include "scenes.h"            // (24/11) bgmEnabled
 #include "gameover_res.h"
 #include "gameover_pal.h"      // goPalFrames: las 5 paletas del cartel
@@ -136,7 +137,7 @@ static void goFallbackText(void) {
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
     PAL_setColor(15, 0x0EEE);
-    VDP_drawText("GAME OVER", 15, 13);
+    VDP_drawText(TXT_GAME_OVER, (u16)((40 - strlen(TXT_GAME_OVER)) / 2), 13);   // (29/11) EN: x = 15 (como antes)
 }
 
 // Con la pantalla en negro: muestra el cartel, rota la paleta mientras suena el

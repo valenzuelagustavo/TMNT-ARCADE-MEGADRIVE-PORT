@@ -32,6 +32,7 @@
 #include "level1.h"     // title_font, title_font_pal (la fuente arcade)
 #include "audio.h"      // music_profiles ("02 - Character Profiles.vgm")
 #include "hiscore.h"    // (22/10) hiscoreBoardAttract: despues de los perfiles, la tabla
+#include "text.h"       // (29/11) textos en ingles / espanol / portugues
 
 // ---------------------------------------------------------------------------
 // Volumen y tiempos
@@ -86,49 +87,49 @@ typedef struct {
 
 static const TurtleProfile turtleProfiles[PROFILE_COUNT] = {
     {
-        { "LEONARDO", "16", "5'01''", "155 LBS", "KATANA BLADE" },
-        { " LEADER OF THE BOYS.",
-          " IF GETS SERIOUS, HIS SWORDS START",
-          "SLICING EVERYTHING IN SIGHT .....",
-          "INCLUDING SALAMI PIZZA!" }, 4, INFO_ROW },
+        { "LEONARDO", "16", "5'01''", "155 LBS", TXT_WEAPON_LEO },
+        { TXT_BIO_LEO_1,
+          TXT_BIO_LEO_2,
+          TXT_BIO_LEO_3,
+          TXT_BIO_LEO_4 }, 4, INFO_ROW },
 
     {
-        { "MICHAELANGELO", "15", "5'00''", "150 LBS", "NUNCHAKUS" },
-        { " PARTY DUDE AND PIZZA CONNOISSEUR",
-          "EXTRAORDINAIRE.",
-          " TAKES OCCASIONAL BREAK FROM",
-          "PARTYING TO SMASH HEADS...AND FOOTS!" }, 4, INFO_ROW },   // (23/11) faltaban nInfo/infoRow (quedaban en 0: sin descripcion)
+        { "MICHAELANGELO", "15", "5'00''", "150 LBS", TXT_WEAPON_MIKE },
+        { TXT_BIO_MIKE_1,
+          TXT_BIO_MIKE_2,
+          TXT_BIO_MIKE_3,
+          TXT_BIO_MIKE_4 }, 4, INFO_ROW },   // (23/11) faltaban nInfo/infoRow (quedaban en 0: sin descripcion)
 
     {
-        { "DONATELLO", "15", "4'09''", "145 LBS", "BO STAFF" },
-        { " HIPPEST MACHINE FREAK THIS SIDE",
-          "OF SHELLVILLE.",
-          " AVOIDS SUSHI LIKE A BAD CASE",
-          "OF RUST!" }, 4, INFO_ROW },   // (23/11) idem Mike
+        { "DONATELLO", "15", "4'09''", "145 LBS", TXT_WEAPON_DON },
+        { TXT_BIO_DON_1,
+          TXT_BIO_DON_2,
+          TXT_BIO_DON_3,
+          TXT_BIO_DON_4 }, 4, INFO_ROW },   // (23/11) idem Mike
 
     {
-        { "RAPHAEL", "15", "5'01''", "147 LBS", "PAIR OF SAI" },
-        { " WILD BOY OF THE BUNCH.",
-          " RAW ENERGY CAN FINISH OFF A FOOT..",
-          "OR A PIZZA BEFORE YOU CAN SAY",
-          "'TURTLES'." }, 4, INFO_ROW },
+        { "RAPHAEL", "15", "5'01''", "147 LBS", TXT_WEAPON_RAPH },
+        { TXT_BIO_RAPH_1,
+          TXT_BIO_RAPH_2,
+          TXT_BIO_RAPH_3,
+          TXT_BIO_RAPH_4 }, 4, INFO_ROW },
 
     // (22/11) APRIL y SPLINTER: transcriptos de res/images/profiles/april_data.png, april_bio.png,
     // "splinter data.png" y splinter_bio.png. Esas imagenes de datos traen 4 lineas (sin el nombre): el
     // nombre de la primera linea se agrego igual que en las tortugas.
     {
-        { "APRIL O'NEIL", "27", "5'08''", "115 LBS", "NEWS REPORTER" },
-        { " TURTLES BIGGEST FAN.",
-          " USES ANY EXCUSE TO PLANT HER LIPS",
-          "ON THEIR HANDSOME GREEN TURTLE-HEADS!", "", "" }, 3, INFO_ROW },
+        { "APRIL O'NEIL", "27", "5'08''", "115 LBS", TXT_JOB_APRIL },
+        { TXT_BIO_APRIL_1,
+          TXT_BIO_APRIL_2,
+          TXT_BIO_APRIL_3, "", "" }, 3, INFO_ROW },
 
     {
-        { "SPLINTER", "30", "4'00''", "125 LBS", "NINJA MASTER" },
-        { " GETS OFF ON ZEN AND HEAVY METAL",
-          "SOUNDS, I.E.THE SOUND OF SHREDDER'S",
-          "ROBOTS GETTING PULPED.",
-          " TURTLES MENTOR BUT CAN'T PERSUADE",
-          "THEM TO EAT SUSHI!" }, 5, (INFO_ROW - INFO_ROW_STEP) },
+        { "SPLINTER", "30", "4'00''", "125 LBS", TXT_JOB_SPLINTER },
+        { TXT_BIO_SPL_1,
+          TXT_BIO_SPL_2,
+          TXT_BIO_SPL_3,
+          TXT_BIO_SPL_4,
+          TXT_BIO_SPL_5 }, 5, (INFO_ROW - INFO_ROW_STEP) },
 };
 
 // Ultima tortuga mostrada, para no repetirla dos veces seguidas.

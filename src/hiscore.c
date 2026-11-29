@@ -28,6 +28,7 @@
 #include "audio.h"          // music_profiles (iniciales), music_charselect (tabla)
 #include "hiscore.h"
 #include "hiscore_gfx.h"
+#include "text.h"          // (29/11) textos en ingles / espanol / portugues
 
 #define HS_N          10
 #define HS_NAME        3
@@ -177,7 +178,8 @@ static void hsText(u16 x, u16 y, const char* s, u8 color) {
 }
 
 static const char* const hsRankStr[HS_N] = {
-    "1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"
+    TXT_HS_RANK_1, TXT_HS_RANK_2, TXT_HS_RANK_3, TXT_HS_RANK_4, TXT_HS_RANK_5,
+    TXT_HS_RANK_6, TXT_HS_RANK_7, TXT_HS_RANK_8, TXT_HS_RANK_9, TXT_HS_RANK_10
 };
 
 static void hsFrame(u16 x0, u16 y0, u16 x1, u16 y1) {
@@ -429,13 +431,13 @@ static void hsBoardRow(u8 i, bool show) {
         return;
     }
     const char* r = hsRankStr[i];
-    u16 len = (r[3]) ? 4 : 3;
+    u16 len = (u16)strlen(r);   // (29/11) antes (r[3]) ? 4 : 3: en PT los ordinales miden 2 o 3
     hsText((u16)(8 - len), y, r, c);
     hsPutChar(12, y, hsTable[i].name[0], c);
     hsPutChar(14, y, hsTable[i].name[1], c);
     hsPutChar(16, y, hsTable[i].name[2], c);
     hsNumber(28, y, hsTable[i].score, c, 2);
-    hsText(30, y, "PTS", c);
+    hsText(30, y, TXT_HS_PTS, c);
 }
 
 bool hiscoreBoardAttract = FALSE;
@@ -450,7 +452,7 @@ SceneId showHiscoreBoard(void) {
     hiscoreLoad();
     hsSceneBegin();
     hsLoadGfx(hsGradBoardTiles);
-    hsText(12, 1, "BEST 10 PLAYERS", HS_LAV);
+    hsText((u16)((40 - strlen(TXT_HS_TITLE)) / 2), 1, TXT_HS_TITLE, HS_LAV);   // (29/11) EN: x = 12 (como antes)
     for (u8 i = 0; i < HS_N; i++) hsBoardRow(i, TRUE);
 
     // Tres retratos que se reciclan (cada uno con su linea de paleta, que se

@@ -47,4 +47,14 @@
 #define TMNT_TESTER 0
 #endif
 
+// (29/11) IDIOMA de los textos (src/text.h): se elige al compilar con -DTMNT_LANG=1 (espanol) o 2
+// (portugues); sin el flag es ingles, como siempre. Las ROM ES/PT tambien cambian las fuentes (acentos)
+// y algunas imagenes (tools/gen_lang_res.py arma res/lang_assets.res segun el idioma).
+#define TMNT_LANG_EN 0
+#define TMNT_LANG_ES 1
+#define TMNT_LANG_PT 2
+#ifndef TMNT_LANG
+#define TMNT_LANG TMNT_LANG_EN
+#endif
+
 #endif // BUILD_CONFIG_H
