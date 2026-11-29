@@ -153,9 +153,9 @@ def draw(a, t, x, base, tc=8, sc=7):
 
 
 # --------------------------------------------------------------------------- plantillas
-def orig_lines(a):
+def orig_lines(a, ti=(7, 8)):
     """Filas, extension horizontal y linea base de cada linea de texto del globo original."""
-    m = (a == 7) | (a == 8)
+    m = np.isin(a, ti)
     rows = m.any(1)
     res = []
     s = None
@@ -213,21 +213,48 @@ SPEC = {
     'im_invincible':   {'es': [('¡Soy', 'c'), ('invencible!', 'c')], 'pt': [('Sou', 'c'), ('invencível!', 'c')]},
     'yippee':          {'es': [('¡Yuju!', 'c')], 'pt': [('Eba!', 'c')]},
 }
+SPEC.update({
+    'say_your_prayers': {'es': [('¡Recen su plegaria,', 'l'), ('tortugas!', 'r')],
+                         'pt': [('Façam suas preces,', 'l'), ('tartarugas!', 'r')]},
+    'attack_bubble':    {'es': [('¡Ataaaaque!', 'c')], 'pt': [('Ataaaaque!', 'c')]},
+    'cut_techno_bubble': {'es': [('¡Ahí está!', 'c')], 'pt': [('Aí está!', 'c')]},
+    'cut_rock_bubble':  {'es': [('¡Vengan por ellos,', 'l'), ('cabezota!', 'r')],
+                         'pt': [('Venham pegar,', 'l'), ('cabeça-oca!', 'r')]},
+    'kiss_bubble':      {'es': [('¡Te debo una!', 'c')], 'pt': [('Te devo uma', 'c')]},
+})
 TWO_LINE_BASES = (12, 22)
 ONE_LINE_BASE = {64: 18}
 
 
+# globos con otros nombres/colores: nombre -> (png relativo a res/, indice del texto, de la sombra, del relleno, archivo de salida).
+# Los globos "normales" (res/sprites/<nombre>_baloon.png) usan texto 8, sombra 7, relleno 11.
+EXTRA = {
+    'say_your_prayers': ('sprites/say_your_prayers.png', 8, 7, 11),
+    'attack_bubble':    ('sprites/attack_bubble.png', 8, 7, 11),
+    'cut_techno_bubble': ('images/lvl_8_techno/cut_techno_bubble.png', 7, 7, 11),
+    'cut_rock_bubble':  ('images/lvl_3_sewer/cut_rock_bubble.png', 5, 5, 14),
+    'kiss_bubble':      ('images/lvl_4_garage/kiss/kiss_bubble.png', 5, 5, 10),
+}
+
+
 def render(name, lang, report):
-    path = os.path.join(SPR, '%s_baloon.png' % name)
+    if name in EXTRA:
+        rel, tc, sc, fill = EXTRA[name]
+        path = os.path.join(ROOT, 'res', rel)
+        outname = name + '.png'
+    else:
+        path = os.path.join(SPR, '%s_baloon.png' % name)
+        tc, sc, fill = 8, 7, 11
+        outname = '%s_baloon.png' % name
     im = Image.open(path)
     a = np.array(im)
-    ol = orig_lines(a)
+    ol = orig_lines(a, (tc, sc))
     h, w = a.shape
     inner = (2, w - 3)                          # columnas utiles del globo (sin borde)
     ux0 = min(l[2] for l in ol)
     ux1 = max(l[3] for l in ol)
     cx = (ux0 + ux1) / 2.0
-    a[(a == 7) | (a == 8)] = 11
+    a[np.isin(a, (tc, sc))] = fill
     lines = SPEC[name][lang]
     n_o, n_n = len(ol), len(lines)
     for k, (t, al) in enumerate(lines):
@@ -249,7 +276,7 @@ def render(name, lang, report):
             x = int(round(cx - tw / 2.0))
         if x < inner[0] or x + tw - 1 > inner[1]:
             report.append('  AVISO %s/%s linea %d "%s": ocupa x %d..%d (util %d..%d)' % (name, lang, k + 1, t, x, x + tw - 1, inner[0], inner[1]))
-        draw(a, t, x, base)
+        draw(a, t, x, base, tc, sc)
     out = Image.fromarray(a, 'P')
     out.putpalette(im.getpalette())
     kw = {}
@@ -257,7 +284,7 @@ def render(name, lang, report):
         kw['transparency'] = im.info['transparency']
     d = os.path.join(ROOT, 'res', 'images', 'lang', lang)
     os.makedirs(d, exist_ok=True)
-    out.save(os.path.join(d, '%s_baloon.png' % name), **kw)
+    out.save(os.path.join(d, outname), **kw)
     return a, im
 
 
@@ -305,7 +332,7 @@ def main():
         for lang in ('es', 'pt'):
             a, im = render(name, lang, report)
             row.append((a, im))
-        sheet.append((name, np.array(Image.open(os.path.join(SPR, '%s_baloon.png' % name))), row, im))
+        sheet.append((name, np.array(Image.open(os.path.join(ROOT, 'res', EXTRA[name][0]) if name in EXTRA else os.path.join(SPR, '%s_baloon.png' % name))), row, im))
     print('globos generados: %d x 2 idiomas' % len(SPEC))
     print('\n'.join(report) if report else 'sin avisos de ancho')
     if '--preview' in sys.argv:

@@ -52,6 +52,11 @@ LANG_ASSETS = [
     {'en': 'sprites/tonight_i_dinne_baloon.png', 'es': 'images/lang/es/tonight_i_dinne_baloon.png', 'pt': 'images/lang/pt/tonight_i_dinne_baloon.png'},
     {'en': 'sprites/yippee_baloon.png', 'es': 'images/lang/es/yippee_baloon.png', 'pt': 'images/lang/pt/yippee_baloon.png'},
     {'en': 'images/roof_april_scene/genesis/roof_baloon.png', 'es': 'images/lang/es/roof_baloon.png', 'pt': 'images/lang/pt/roof_baloon.png'},
+    {'en': 'sprites/say_your_prayers.png', 'es': 'images/lang/es/say_your_prayers.png', 'pt': 'images/lang/pt/say_your_prayers.png'},
+    {'en': 'sprites/attack_bubble.png', 'es': 'images/lang/es/attack_bubble.png', 'pt': 'images/lang/pt/attack_bubble.png'},
+    {'en': 'images/lvl_8_techno/cut_techno_bubble.png', 'es': 'images/lang/es/cut_techno_bubble.png', 'pt': 'images/lang/pt/cut_techno_bubble.png'},
+    {'en': 'images/lvl_3_sewer/cut_rock_bubble.png', 'es': 'images/lang/es/cut_rock_bubble.png', 'pt': 'images/lang/pt/cut_rock_bubble.png'},
+    {'en': 'images/lvl_4_garage/kiss/kiss_bubble.png', 'es': 'images/lang/es/kiss_bubble.png', 'pt': 'images/lang/pt/kiss_bubble.png'},
 ]
 LANGS = ('en', 'es', 'pt')
 
