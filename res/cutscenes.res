@@ -44,6 +44,9 @@ SPRITE cut_splinter_mouth "images/lvl_7_factory/Cutscene_Factory/splinter_mouth.
 IMAGE  cut_techno_bg     "images/lvl_8_techno/cut_techno_bg.png"     NONE ALL
 IMAGE  cut_techno_fg     "images/lvl_8_techno/cut_techno_fg.png"     NONE ALL
 SPRITE cut_techno_leo    "images/lvl_8_techno/cut_techno_leo.png"    6 5 FAST 0
+SPRITE cut_techno_mike  "images/lvl_8_techno/cut_techno_mike.png"    6 5 FAST 0
+SPRITE cut_techno_don   "images/lvl_8_techno/cut_techno_don.png"     6 5 FAST 0
+SPRITE cut_techno_raph  "images/lvl_8_techno/cut_techno_raph.png"    6 5 FAST 0
 SPRITE cut_techno_bubble "images/lvl_8_techno/cut_techno_bubble.png" 8 4 FAST 0
 
 IMAGE  cut_sewer_bg     "images/lvl_3_sewer/1432_1459_shredder_bg.png"   NONE
