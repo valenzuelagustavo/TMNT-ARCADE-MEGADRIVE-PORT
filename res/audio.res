@@ -91,7 +91,14 @@ XGM2 music_stage2_1  "music/08 - Downtown.vgm"
 // (10/10) Declarados solo para el SOUND TEST de opciones (BGM13 y BGM16): por
 // ahora ninguna escena los usa. 4,2 s y 5,6 s, sin loop, FM+PSG (traen el
 // bloque PCM de bateria pero no lo disparan).
-XGM2 music_scene_clear2    "music/12 - Scene Clear Theme 2 (1).vgm"
+// (28/11) El musico lo renombro: "17 - Scene Clear Theme 2". Jingle de victoria (Sewer, garage, carretera, factory).
+XGM2 music_scene_clear2    "music/17 - Scene Clear Theme 2.vgm"
+// (28/11) Temas de cutscene (una pasada, ~2,6 s / 6,9 s / 6,6 s, sin loop):
+//   thank you my turtles -> showCutSplinter (solo Mega Mode); spring is here -> pantalla de despues de Central Park
+//   (provisoria, showPendingScene); turtle soup -> showCutShredderApril (Bebop, Rocksteady, Shredder y April atada).
+XGM2 music_splinter_thanks "music/18 - Thank You My Turtles (Cutscene).vgm"
+XGM2 music_spring         "music/13 - Spring is Here (Cutscene).vgm"
+XGM2 music_turtle_soup    "music/11 - Tonight I dine on Turtle Soup (Cutscene).vgm"
 // (17/10) "15 - It's Technodrome" es para una cinematica que todavia no
 // existe: por ahora solo suena en el sound test.
 XGM2 music_techno_cutscene "music/15 - It's Technodrome.vgm"

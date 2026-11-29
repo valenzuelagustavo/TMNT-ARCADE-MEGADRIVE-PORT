@@ -7330,3 +7330,13 @@ Con la captura de un arcade de 4 jugadores (el arcade es de 256 px: la imagen de
 - The Factory (src/level7_1.c, splinterFree71, paso SPLR_CLEAR -> SPLR_DROP): arranca cuando Splinter empieza a bajar con la soga. Sigue por showCutSplinter (clearSceneEx(victoryMusic) al entrar; fadeOutAndStop al salir). Mega y Arcade.
 - Aviso: el tema dura ~4,2 s sin loop; en la factory y la carretera lo mas probable es que termine antes de llegar a la cutscene.
 - Verificacion: compile de garage_van.c, level5_1.c, level7_1.c y cut_scenes.c sin errores (m68k-gcc sin LTO). NO probado en emulador ni en consola, no oido, no corri el build completo.
+
+### 124 - Temas de cutscene nuevos + Scene Clear Theme 2 renombrado (28/11)
+- res/audio.res: music_scene_clear2 ahora apunta a "music/17 - Scene Clear Theme 2.vgm" (el archivo viejo "12 - ... (1).vgm" ya no existe; sin este cambio el build fallaba). Nuevos: music_splinter_thanks ("18 - Thank You My Turtles (Cutscene)", 2,6 s), music_spring ("13 - Spring is Here (Cutscene)", 6,9 s), music_turtle_soup ("11 - Tonight I dine on Turtle Soup (Cutscene)", 6,6 s). Los tres sin loop y sin PCM.
+- src/cut_scenes.c: helpers cutThemeStart/cutThemeEnd (una pasada: setLoopNumber(0) antes del play; antes se deja terminar la musica de victoria que venga del nivel, tope 5 s sobre negro; al salir fadeOut y loop -1).
+  - showCutShredderApril (Bebop, Rocksteady, Shredder y April atada): music_turtle_soup arranca justo antes del fundido de entrada, en Mega y Arcade (antes de las voces).
+  - showCutSplinter (Thank you my turtles): music_splinter_thanks arranca junto con la voz, SOLO en Mega Mode. En Arcade queda como antes (sigue/termina la musica de victoria de la fabrica).
+- src/scenes.c showPendingScene: la pantalla provisoria de despues de Central Park (SCENE_CUT_CITY, "THE CITY IS BACK TO NORMAL") suena con music_spring y dura lo que el tema (tope 10 s; START la salta) en lugar de los 3 s de siempre; con MUSIC OFF dura 3 s.
+- Tamano compilado (xgm2tool): thanks 862 B, spring 1.112 B, turtle soup 1.126 B. OJO: el nuevo Scene Clear Theme 2 lleva 8 muestras PCM (18.944 B de datos): 20.334 B contra 1.792 B del tema viejo, o sea ~+18,5 KB en el ROM para un jingle de 4,4 s.
+- Sound test: sin cambios (soundTracks sigue con clear2 como BGM12); los numeros de archivo nuevos (11, 13, 17, 18) chocan con la numeracion actual del sound test, asi que no se agregaron temas.
+- Verificacion: compile de cut_scenes.c y scenes.c sin errores; los 4 VGM convertidos con xgm2tool sin errores. NO corri el build completo ni probe nada en emulador/consola, no oi los temas. La sincronizacion musica/voces (arranque junto con la voz, espera del jingle de victoria) es por lectura de codigo.

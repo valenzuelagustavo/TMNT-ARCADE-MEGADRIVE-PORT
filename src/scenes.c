@@ -3778,18 +3778,27 @@ SceneId showPendingScene(SceneId id) {
     VDP_setBackgroundColor(0);
     VDP_drawText(ps->line1, (u16)((40 - strlen(ps->line1)) / 2), 12);
     VDP_drawText(ps->line2, (u16)((40 - strlen(ps->line2)) / 2), 15);
+    // (28/11) La pantalla de despues de Central Park (cutscene todavia sin arte) suena con "Spring is Here" (6,9 s, una
+    // pasada: setLoopNumber(0) ANTES del play). Dura lo que el tema (tope 10 s) en vez de los PENDING_SECS de siempre.
+    const bool spring = (id == SCENE_CUT_CITY);
+    if (spring) { XGM2_setLoopNumber(0); playMusicVol(music_spring, 80); }
     PAL_fadeIn(0, 15, title_font_pal.data, 20, FALSE);
     while (PAL_isDoingFade()) SYS_doVBlankProcess();
 
-    u16 timer = (IS_PAL_SYSTEM ? 50 : 60) * PENDING_SECS;
+    const u16 pfps = IS_PAL_SYSTEM ? 50 : 60;
+    u16 timer = (u16)(pfps * (spring && bgmEnabled ? 10 : PENDING_SECS));
+    u16 elapsed = 0;
     while (timer > 0) {
         timer--;
+        elapsed++;
         if (JOY_readJoypad(JOY_1) & BUTTON_START) break;
+        if (spring && bgmEnabled && elapsed > pfps && !XGM2_isPlaying()) break;   // termino el tema (1 s de margen: el play tarda en arrancar)
         SYS_doVBlankProcess();
     }
 
     FONT_DEFAULT_LOAD();
     clearScene();
+    if (spring) XGM2_setLoopNumber(-1);   // el tema de una pasada dejo el loop en 0
     return ps->next;
 }
 

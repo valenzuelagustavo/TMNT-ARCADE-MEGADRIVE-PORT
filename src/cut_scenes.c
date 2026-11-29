@@ -304,8 +304,25 @@ static bool splStart(u16* prev) {
     return go;
 }
 
+// (28/11) Tema propio de una cutscene: UNA pasada (setLoopNumber(0) ANTES del play: el driver latchea el numero de loops
+// al hacer play) y despues de que termine la musica de victoria que venga del nivel (sobre negro, tope 5 s). Quien lo
+// arranca restaura XGM2_setLoopNumber(-1) al salir (cutThemeEnd). Va ANTES de las voces: XGM2_play reinicia el driver
+// y cortaria el PCM.
+#define CUT_THEME_VOL  80
+static void cutThemeStart(const u8* track) {
+    victoryMusicWait(5);
+    victoryMusicEnd();
+    XGM2_setLoopNumber(0);
+    playMusicVol(track, CUT_THEME_VOL);
+}
+static void cutThemeEnd(void) {
+    if (XGM2_isPlaying()) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // si sigue sonando, se va con el fundido
+    clearScene();                     // fundido a negro
+    XGM2_setLoopNumber(-1);
+}
+
 SceneId showCutSplinter(void) {
-    clearSceneEx(victoryMusic);       // (28/11) la musica de victoria de la fabrica sigue por esta cutscene
+    clearSceneEx(victoryMusic);       // (28/11) la musica de victoria de la fabrica sigue por esta cutscene (en Arcade; en Mega la reemplaza el tema)
     while ((JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)) & BUTTON_START)
         SYS_doVBlankProcess();
 
@@ -338,8 +355,13 @@ SceneId showCutSplinter(void) {
         SPR_update();
         SYS_doVBlankProcess();
     }
-    if (!skip)
+    // (28/11) "Thank You My Turtles" (2,6 s) arranca junto con la voz, SOLO en Mega Mode (antes que la voz: XGM2_play reinicia
+    // el driver). En Arcade sigue la musica de victoria de la fabrica, como antes.
+    bool theme = FALSE;
+    if (!skip) {
+        if (gameMode != GAME_MODE_ARCADE) { cutThemeStart(music_splinter_thanks); theme = TRUE; }
         XGM2_playPCMEx(thank_you_vo, sizeof(thank_you_vo), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
+    }
     for (u16 t = 0; t < talk && !skip; t++) {
         if (mouth) SPR_setFrame(mouth, (s16)(((u32)t * SPL_FRAMES) / talk));
         skip = splStart(&prev);
@@ -354,8 +376,12 @@ SceneId showCutSplinter(void) {
     }
     if (skip) XGM2_stopPCM(SOUND_PCM_CH2);
 
-    if (victoryMusic) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // (28/11) si sigue sonando, se va con el fundido
-    clearScene();                     // fundido a negro
+    if (theme) {
+        cutThemeEnd();
+    } else {
+        if (victoryMusic) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // (28/11) si sigue sonando, se va con el fundido
+        clearScene();                 // fundido a negro
+    }
     SPR_end();
     SPR_initEx(752);                  // lo que esperan las demas escenas
     return gameModeSkip(SCENE_DOJO);   // (03/11) en modo ARCADE no hay dojo
@@ -440,6 +466,7 @@ SceneId showCutShredderApril(void) {
     memcpy(pal + 16, cut_sewer_april.palette->data, 16 * sizeof(u16));
     memcpy(pal + 32, cut_sewer_fg.palette->data, 16 * sizeof(u16));
     SYS_doVBlankProcess();
+    cutThemeStart(music_turtle_soup);  // (28/11) "Tonight I dine on Turtle Soup" (antes termina la musica de victoria de The Sewer)
     PAL_fadeIn(0, 47, pal, CUT_FADE_TICKS, FALSE);
     while (PAL_isDoingFade()) SYS_doVBlankProcess();
 
@@ -471,8 +498,7 @@ SceneId showCutShredderApril(void) {
     if (!skip) skip = swrWait((u16)(fps * SWR_POST_SECS), &prev);
     if (skip) XGM2_stopPCM(SOUND_PCM_CH2);
 
-    if (victoryMusic) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // (28/11) si la musica de victoria sigue, se va con el fundido
-    clearScene();                     // fundido a negro (y cierra la musica de victoria: loop -1)
+    cutThemeEnd();
     SPR_end();
     SPR_initEx(752);                  // lo que esperan las demas escenas
     return SCENE_S3_TITLE;
