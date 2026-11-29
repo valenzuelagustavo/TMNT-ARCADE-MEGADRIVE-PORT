@@ -17,14 +17,24 @@ rem Igual que los otros scripts hace "clean" antes y despues corre check_mapper 
 rem que ademas comprueba que la ROM traiga los textos del idioma pedido.
 rem ===========================================================================
 setlocal
+rem Doble clic (cmd /c "...bat"): la ventana se cerraba sola al terminar o al faltar el idioma; en ese caso se
+rem pregunta el idioma y se hace "pause" al final para poder leer el resultado.
+set "DBLCLICK="
+echo %cmdcmdline% | find /i "%~nx0" >nul && set "DBLCLICK=1"
 set "LANGX=%~1"
+if "%LANGX%"=="" set /p "LANGX=Idioma (es / pt): "
 set "LANGN="
 if /I "%LANGX%"=="es" set "LANGN=1"
 if /I "%LANGX%"=="pt" set "LANGN=2"
 if "%LANGN%"=="" goto USO
+if "%~1"=="" if defined DBLCLICK set /p "OPC=Opciones (lite y/o tester, Enter = ninguna): "
+if defined OPC for %%O in (%OPC%) do (
+    if /I "%%O"=="lite" set "LITE=1"
+    if /I "%%O"=="tester" set "TESTER=1"
+)
 
-set "LITE="
-set "TESTER="
+if not defined LITE set "LITE="
+if not defined TESTER set "TESTER="
 if /I "%~2"=="lite"   set "LITE=1"
 if /I "%~3"=="lite"   set "LITE=1"
 if /I "%~2"=="tester" set "TESTER=1"
@@ -76,8 +86,13 @@ set ERR=1
 rem Siempre: los .res vuelven a ingles (son los que van al repositorio)
 python tools\gen_lang_res.py en
 popd
+echo.
+if "%ERR%"=="0" echo LISTO: la ROM esta en la carpeta out
+if not "%ERR%"=="0" echo ERROR %ERR%: fallo la compilacion o los chequeos
+if defined DBLCLICK pause
 exit /b %ERR%
 
 :USO
 echo Uso: build_rom_lang.bat es^|pt [lite] [tester]
+if defined DBLCLICK pause
 exit /b 1
