@@ -36,9 +36,9 @@
 // ULTIMO frame de ANIM_JUMP, y al tocar el piso arrancan la caminata normal
 // (ANIM_WALK_FRONT, de perfil) derecho hacia la derecha hasta cruzar el vano.
 // La trayectoria sale de una captura marcada a mano. Orden de
-// llegada: Leo, Don, Raph, Mike. Raph demora un poco mas y Mike le cae
-// encima: Mike queda tirado (ultimo frame de ANIM_HIT_BEHIND_2), se levanta
-// con ANIM_GET_UP_2 y recien ahi camina.
+// llegada (29/11): Leo, Mike, Don, Raph. Mike le cae encima a Leo y queda
+// tirado (ultimo frame de ANIM_HIT_BEHIND_2) mientras caen Don y Raph; despues
+// se levanta con ANIM_GET_UP_2 y camina el ultimo.
 //
 // WIPE DE ENTRADA: el analisis lo describe como un iris que crece desde la
 // esquina superior izquierda. No hace falta ni el plano Window ni una mascara
@@ -201,9 +201,9 @@
 #define T_C_FALL             12   // Escena C: duracion de la caida (la
                                   // diagonal es mas larga que la vertical
                                   // que habia antes)
-#define T_C_DOWN              8   // Mike tirado en el piso
+#define T_C_DOWN              8   // (sin uso desde 29/11: ahora arriveDownT[])
 #define T_C_GETUP             8   // ...levantandose (2 frames x 4)
-#define T_C_WALK             22   // Caminata desde el punto de caida al vano
+#define T_C_WALK             22   // Caminata de Leo y Mike al vano (las demas: arriveWalkT[])
 #define T_C_HOLD              8   // Respiro con la azotea vacia antes de cortar
 
 #define T_FADE_OUT           30   // Fundido final (en frames de 30 fps)
@@ -295,7 +295,9 @@ static const u8  climbRank[4]    = {   1,   2,   0,   3 };
                                  // vista al empezar la pasada siguiente)
 
 // Para que las 4 pasadas no sean calcadas, cada una se corre un poco de lado.
-static const s16 passDrift[4] = { 0, 20, -16, 10 };
+// (29/11) Orden de caida: Leo, Mike, Don, Raph (filas 0..3 de roof_near/far/tiny). Leo y Mike caen casi al centro;
+// Don mas a la izquierda y Raph mas a la derecha (antes { 0, 20, -16, 10 }).
+static const s16 passDrift[4] = { 0, 20, -36, 36 };
 
 // ---------------------------------------------------------------------------
 // ESCENA C - azotea de April. Coordenadas sobre el fondo de 320x224 (roof_c_back + roof_c_front)
@@ -346,10 +348,12 @@ static const s16 passDrift[4] = { 0, 20, -16, 10 };
 #define C_WALK_ANIM_PERIOD   2   // Frames de cinematica por frame de caminata
 #define C_GETUP_ANIM_PERIOD  4
 
-// Orden de llegada pedido: Leo, Don, Raph, Mike. Los indices son los del juego
+// (29/11) Orden de llegada: Leo, Mike, Don, Raph (el mismo de la caida de la escena B). Mike le cae ENCIMA a Leo y
+// queda tirado; Don y Raph caen al lado; cuando Raph ya aterrizo Mike se levanta y es el ULTIMO en cruzar el vano.
+// (Antes: Leo, Don, Raph, Mike, con Mike cayendo sobre Raph.) Los indices son los del juego
 // (0=Leo 1=Mike 2=Don 3=Raph, igual que personajeSeleccionado).
 #define C_ARRIVALS           4
-static const u8  arriveChar[C_ARRIVALS]  = {  0,  2,  3,  1 };
+static const u8  arriveChar[C_ARRIVALS]  = {  0,  1,  2,  3 };
 // Raph (3ra) demora un poco mas, y Mike arranca 4 frames despues que ella:
 // como la caida dura lo mismo para todas, le cae justo encima al aterrizar.
 // (19/09) Comprimidos de {6,26,58,62} al acortar la escena. El escalonado
@@ -358,9 +362,20 @@ static const u8  arriveChar[C_ARRIVALS]  = {  0,  2,  3,  1 };
 // empieza a devolver NULL (en Megadrive eso NO crashea, devuelve basura).
 // Con estos numeros las ventanas son [4,38] [18,52] [40,74] [44,94]: el pico
 // sigue siendo de 3 simultaneas, igual que antes.
-static const s16 arriveStart[C_ARRIVALS] = {  4, 18, 40, 44 };
-// Solo Mike queda tirado; Raph amortigua el golpe y sigue caminando.
-static const u8  arriveDown[C_ARRIVALS]  = {  0,  0,  0,  1 };
+// (29/11) Con la caida de 12 ticks: Leo aterriza en 16 y camina hasta 38; Mike arranca 4 ticks despues que Leo (le cae
+// encima: Leo ya se movio ~15 px) y queda tirado hasta el tick 54, o sea hasta que Raph (aterriza en 50) ya esta
+// caminando; despues se levanta (8) y camina (22): termina en 84, la ultima. Leo se suelta (tick 38) justo cuando
+// Raph arranca (la iteracion de Leo va primero), asi que como mucho hay 3 hojas vivas a la vez (como antes).
+static const s16 arriveStart[C_ARRIVALS] = {  4,  8, 24, 38 };
+// Solo Mike queda tirado (arriveDownT = cuantos ticks; el resto 0).
+static const u8  arriveDown[C_ARRIVALS]  = {  0,  1,  0,  0 };
+static const u8  arriveDownT[C_ARRIVALS] = {  0, 34,  0,  0 };
+// Don aterriza un poco a la izquierda de Mike y Raph a la derecha (y 2 px mas arriba / abajo: Don queda detras de Mike
+// tirado y Raph delante) para que no se tapen del todo. La caminata dura lo que pide su distancia al vano
+// (~3,8 px por tick, como en el juego): 84 / 98 / 70 px.
+static const s16 landDX[C_ARRIVALS]      = {  0,  0, -14,  14 };
+static const s16 landDY[C_ARRIVALS]      = {  0,  0,  -2,   2 };
+static const u8  arriveWalkT[C_ARRIVALS] = { 22, 22,  26,  18 };
 
 // ===========================================================================
 // Estado interno
@@ -908,10 +923,9 @@ static bool roofSceneB(void) {
 //   cae (ultimo frame de ANIM_JUMP) -> [Mike: tirada + ANIM_GET_UP_2] ->
 //   ANIM_WALK_FRONT hasta el vano -> se suelta el sprite al cruzarlo
 //
-// Las cuatro caen en el MISMO punto, en el medio de la azotea, pero
-// escalonadas: cuando una toca el piso la anterior ya va por dos tercios del
-// camino, asi que las caminatas no se pisan. La unica excepcion es a proposito: Raph demora, y Mike aterriza 4
-// frames despues que ella, todavia encima suyo.
+// Las cuatro caen en el medio de la azotea (Don y Raph unos 14 px a cada lado del punto de Leo y Mike), escalonadas
+// (arriveStart): las caminatas casi no se pisan. La excepcion es a proposito (29/11): Mike aterriza 4 ticks despues
+// que Leo, todavia encima suyo, y queda tirado hasta que Don y Raph ya cayeron; es el ultimo en cruzar el vano.
 //
 // Como mucho hay DOS tortugas vivas a la vez (338 tiles de sprite).
 // ---------------------------------------------------------------------------
@@ -967,8 +981,8 @@ static bool roofSceneCBody(void) {
     // La escena dura lo que tarde la ultima en cruzar el vano, mas un respiro.
     u16 total = 0;
     for (u16 i = 0; i < C_ARRIVALS; i++) {
-        u16 end = (u16)arriveStart[i] + T_C_FALL + T_C_WALK
-                + (arriveDown[i] ? (T_C_DOWN + T_C_GETUP) : 0);
+        u16 end = (u16)arriveStart[i] + T_C_FALL + arriveWalkT[i]
+                + (arriveDown[i] ? (arriveDownT[i] + T_C_GETUP) : 0);
         if (end > total) total = end;
     }
     total += T_C_HOLD;
@@ -981,9 +995,11 @@ static bool roofSceneCBody(void) {
             // Limites de los tramos de ESTA llegada (los dos del medio solo
             // existen para la que queda tirada).
             const s16 endFall  = T_C_FALL;
-            const s16 endDown  = endFall + (arriveDown[i] ? T_C_DOWN  : 0);
+            const s16 endDown  = endFall + (arriveDown[i] ? arriveDownT[i] : 0);
             const s16 endGetUp = endDown + (arriveDown[i] ? T_C_GETUP : 0);
-            const s16 endWalk  = endGetUp + T_C_WALK;
+            const s16 endWalk  = endGetUp + arriveWalkT[i];
+            const s16 lx = (s16)(C_LAND_X + landDX[i]);    // punto de caida de ESTA llegada
+            const s16 ly = (s16)(C_LAND_Y + landDY[i]);
 
             if (e >= endWalk) {                       // ya cruzo el vano
                 if (roofSpr[i]) {
@@ -1010,21 +1026,21 @@ static bool roofSceneCBody(void) {
                 //     a caminar en el frame exacto en que toca el piso, mas
                 //     abajo). En X va parejo y en Y acelera un poco: es el
                 //     final de un salto, no una caida vertical. ---
-                s16 fx = lerpS(C_FALL_FROM_X, C_LAND_X, e, T_C_FALL);
-                s16 fy = (s16)((lerpS(C_FALL_FROM_Y, C_LAND_Y, e, T_C_FALL)
-                              + accelS(C_FALL_FROM_Y, C_LAND_Y, e, T_C_FALL)) / 2);
+                s16 fx = lerpS(C_FALL_FROM_X, lx, e, T_C_FALL);
+                s16 fy = (s16)((lerpS(C_FALL_FROM_Y, ly, e, T_C_FALL)
+                              + accelS(C_FALL_FROM_Y, ly, e, T_C_FALL)) / 2);
                 roofSetAF(roofSpr[i], ANIM_JUMP, C_JUMP_LAND_FRAME);
                 roofPlaceFeet(roofSpr[i], fx, fy);
             } else if (e < endDown) {
-                // --- Mike: cayo encima de Raph y quedo tirado ---
+                // --- Mike: cayo encima de Leo y quedo tirado ---
                 roofSetAF(roofSpr[i], ANIM_HIT_BEHIND_2, C_DOWN_FRAME);
-                roofPlaceFeet(roofSpr[i], C_LAND_X, C_LAND_Y);
+                roofPlaceFeet(roofSpr[i], lx, ly);
             } else if (e < endGetUp) {
                 // --- ...y se levanta ---
                 u16 fr = (u16)((e - endDown) / C_GETUP_ANIM_PERIOD);
                 if (fr >= C_GETUP_FRAMES) fr = C_GETUP_FRAMES - 1;
                 roofSetAF(roofSpr[i], ANIM_GET_UP_2, fr);
-                roofPlaceFeet(roofSpr[i], C_LAND_X, C_LAND_Y);
+                roofPlaceFeet(roofSpr[i], lx, ly);
             } else {
                 // --- "Toca el piso": recien ACA arranca a caminar ---
                 // Recta pura del punto de caida al umbral (antes tenian un
@@ -1033,8 +1049,8 @@ static bool roofSceneCBody(void) {
                 // zigzageo, y ya alcanza con que arriveStart/arriveDown las
                 // separe en el tiempo para que no se superpongan).
                 s16 lt = e - endGetUp;
-                s16 fx = lerpS(C_LAND_X, C_DOOR_X, lt, T_C_WALK);
-                s16 fy = lerpS(C_LAND_Y, C_DOOR_Y, lt, T_C_WALK);
+                s16 fx = lerpS(lx, C_DOOR_X, lt, arriveWalkT[i]);
+                s16 fy = lerpS(ly, C_DOOR_Y, lt, arriveWalkT[i]);
                 u16 fr = (u16)((lt / C_WALK_ANIM_PERIOD) % C_WALK_FRAMES);
                 roofSetAF(roofSpr[i], C_WALK_ANIM, fr);
                 roofPlaceFeet(roofSpr[i], fx, fy);
