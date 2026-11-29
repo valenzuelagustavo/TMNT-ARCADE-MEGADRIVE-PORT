@@ -64,7 +64,10 @@ KICK_ANIMS = (2, 7, 23)     # KICK y JUMP_KICK(_DIR): pega el pie, no el arma
 KICK_IGNORE = [4, 10, 13]   # sombra y grises del arma (paleta unica)
 # (09/10) Hojas nuevas: el especial (el giro) solo pega en el frame del arma
 # estirada adelante. El resto de sus frames queda en PHB_NONE.
-SPECIAL_HIT_FRAMES = {"leo": [5], "don": [5], "mike": [5], "raph": [5]}   # Mike: el nunchaku estirado adelante; Raph: el sai
+# (29/11) Arcade: el especial de Leo/Mike/Don pega en DOS cuadros seguidos (ROM: attack frames 2 y 3 de la
+# animacion 8; Raph, animacion 7, solo pega en el ultimo): aca el del arma estirada (5) y el anterior (4). El alcance de esos cuadros lo pone player.c
+# (specialReachArcade), no el arte; el arte solo decide a que ALTURA hay golpe.
+SPECIAL_HIT_FRAMES = {"leo": [4, 5], "don": [4, 5], "mike": [4, 5], "raph": [5]}   # Mike: el nunchaku estirado adelante; Raph: el sai
 # (20/10) Raph: su fila ATTACK_4 es el GIRO del especial del boton A (rueda y
 # termina con una patada). (20/10, pedido de Gustavo) Solo pega la PATADA
 # final (frame 7); mientras rueda no hace dano.

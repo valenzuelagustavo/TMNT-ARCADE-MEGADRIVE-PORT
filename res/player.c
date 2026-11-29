@@ -1956,7 +1956,24 @@ bool playerAttackHits(const Player* p, s16 targetCX, s16 targetFeetY) {
 static const s16 slashReach1[3] = { PHB_NONE, 44, 44 };
 static const s16 slashReach2[3] = { PHB_NONE, 36, 36 };
 
+// (29/11) ESPECIAL = alcance del arcade. En la ROM la caja del golpe del giro es x32+w32 = 64 px desde el
+// centro de la tortuga en Leo/Mike/Don (en 2 cuadros seguidos) y x20+w20 = 40 px en Raph (solo el ultimo
+// cuadro, la patada). El arte llega menos (Leo 56, Mike 54, Don 69, Raph 43/31 en el giro del boton A):
+// aca manda el numero del arcade, y el arte solo decide DONDE (que cuadros y a que altura) hay golpe.
+// Orden = charIndex (0=Leo 1=Mike 2=Don 3=Raph).
+static const s16 specialReachArcade[4] = { 64, 64, 64, 40 };
+
+static s16 attackReachNow(const Player* p, s16 targetFeetY, s16 targetBodyH);
+static s16 attackReachArt(const Player* p, s16 targetFeetY, s16 targetBodyH);
+
 static s16 attackReachNow(const Player* p, s16 targetFeetY, s16 targetBodyH) {
+    s16 r = attackReachArt(p, targetFeetY, targetBodyH);
+    if (r != PHB_NONE && !p->isSlash && p->state == STATE_ATTACKING && p->attackIsSpecial && p->charIndex < 4)
+        return specialReachArcade[p->charIndex];
+    return r;
+}
+
+static s16 attackReachArt(const Player* p, s16 targetFeetY, s16 targetBodyH) {
     if (!p->sprite) return PHB_NONE;
     s16 a = p->sprite->animInd;
     s16 f = p->sprite->frameInd;
@@ -1998,6 +2015,9 @@ bool playerAttackHitsBox(const Player* p, s16 targetCX, s16 targetFeetY,
                                 (s16)(-targetBodyH), 0);
 }
 
+static bool hitsBandTol(const Player* p, s16 targetCX, s16 targetFeetY,
+                        s16 targetHalfW, s16 yTop, s16 yBot, s16 tolY);
+
 s16 getPlayerHurtCX(const Player* p) {
     s16 c = (s16)(p->x + PLAYER_SPRITE_W / 2);
     return (s16)((p->dir >= 0) ? c + PLAYER_HURT_DX : c - PLAYER_HURT_DX);
@@ -2028,17 +2048,26 @@ static bool bossKickGate(const Player* p, bool hit) {
 bool playerAttackHitsBoss(const Player* p, s16 targetCX, s16 targetFeetY,
                           s16 targetHalfW, s16 targetBodyH, s16 tolUp, s16 tolDown) {
     if (!bossLaneOk(p, targetFeetY, tolUp, tolDown)) return FALSE;
-    return bossKickGate(p, playerAttackHitsBox(p, targetCX, targetFeetY, targetHalfW, targetBodyH));
+    // Jefes: la lane propia (tolUp/tolDown) manda; no se achica con la profundidad del especial.
+    return bossKickGate(p, hitsBandTol(p, targetCX, targetFeetY, targetHalfW,
+                                       (s16)(-targetBodyH), 0, PLAYER_ATK_TOL_Y));
 }
 
 bool playerAttackHitsBossBand(const Player* p, s16 targetCX, s16 targetFeetY,
                               s16 targetHalfW, s16 yTop, s16 yBot, s16 tolUp, s16 tolDown) {
     if (!bossLaneOk(p, targetFeetY, tolUp, tolDown)) return FALSE;
-    return bossKickGate(p, playerAttackHitsBand(p, targetCX, targetFeetY, targetHalfW, yTop, yBot));
+    return bossKickGate(p, hitsBandTol(p, targetCX, targetFeetY, targetHalfW, yTop, yBot, PLAYER_ATK_TOL_Y));
 }
 
 bool playerAttackHitsBand(const Player* p, s16 targetCX, s16 targetFeetY,
                           s16 targetHalfW, s16 yTop, s16 yBot) {
+    // (29/11) El especial de las tortugas pega con la profundidad del arcade (+-8, no +-20).
+    s16 tolY = (p->state == STATE_ATTACKING && p->attackIsSpecial) ? PLAYER_SPECIAL_TOL_Y : PLAYER_ATK_TOL_Y;
+    return hitsBandTol(p, targetCX, targetFeetY, targetHalfW, yTop, yBot, tolY);
+}
+
+static bool hitsBandTol(const Player* p, s16 targetCX, s16 targetFeetY,
+                        s16 targetHalfW, s16 yTop, s16 yBot, s16 tolY) {
     if (!isPlayerAttackActive(p))
         return FALSE;
 
@@ -2049,7 +2078,7 @@ bool playerAttackHitsBand(const Player* p, s16 targetCX, s16 targetFeetY,
     // Profundidad: tolerancia SIMÉTRICA alrededor del lane del jugador.
     // 'y' es siempre la lane real (también en el aire: jumpZ es un offset
     // solo visual y no la toca), así que no hace falta ningún caso especial.
-    if (absPS16(targetFeetY - p->y) > PLAYER_ATK_TOL_Y)
+    if (absPS16(targetFeetY - p->y) > tolY)
         return FALSE;
 
     // Alcance horizontal medido desde el CENTRO del frame, hacia adelante.
