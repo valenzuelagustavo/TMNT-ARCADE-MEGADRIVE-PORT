@@ -1999,61 +1999,27 @@ SceneId showVramClear() {
 }
 
 // ---------------------------------------------------------------------------
-// (25/11) FONDO TMNT ANIMADO (compartido por la seleccion de modo y la de jugadores)
+// (28/11) FONDO TMNT (compartido por la seleccion de modo y la de jugadores)
 // ---------------------------------------------------------------------------
-// Arte: ms2_bg (res/mode_select.res, tools/gen_mode_select2.py): una celda de 136x72 (17x9 tiles, 150
-// tiles unicos) del fondo TMNT, que se repite por el plano B de 64x32 y se desplaza en DIAGONAL sin fin.
-// El dibujo se repite cada 68 px en x, 36 en y y por el vector (34,18), asi que la posicion se reduce con
-// esa red: el desfase vertical nunca pasa de 17 px y la ventana (320+67 x 224+17) entra siempre en el
-// plano sin que se vea el borde de su vuelta. Usa los indices 1 (azul) y 2 (azul oscuro) de la paleta
-// del PNG (la linea que se pase a animBgLoad tiene que tenerla cargada).
-// Uso: animBgReset() al armar la escena, animBgLoad(tile, pal, tm) para cargar los tiles y el mapa (devuelve
-// cuantos tiles uso) y animBgStep() una vez por cuadro, justo despues de SYS_doVBlankProcess (todavia en el
-// VBlank).
-// Scroll del fondo. Posicion de la VENTANA sobre el dibujo en 1/16 de pixel; la velocidad es
-// negativa en los dos ejes = el dibujo se mueve hacia abajo y a la derecha (45 grados). Para otra
-// direccion o velocidad, cambiar solo MS_BG_SPD_X / MS_BG_SPD_Y (1/16 px por cuadro).
-#define MS_BG_PER_X     (68 * 16)
-#define MS_BG_PER_Y     (36 * 16)
-#define MS_BG_SPD_X     (-8)
-#define MS_BG_SPD_Y     (-8)
-#define MS_BG_CELL_W    17      // la celda del fondo, en tiles
-#define MS_BG_CELL_H     9
-
-static s16 msBgX, msBgY;
-
-static void animBgReset(void) { msBgX = 0; msBgY = 0; }
+// Arte: ms2_bg = "TMNT PAINEL genesis.png" (res/mode_select.res), imagen completa de 320x224 (40x28 tiles,
+// ~562 tiles unicos) que va FIJA en el plano B. El dibujo se repite cada (130,0)/(65,50) px, que no coincide
+// con la grilla de 8 px: una celda que se repita y scrollee (como la del fondo anterior) tendria que ser de
+// 520x200 y no entra en el plano B de 64x32, y la variante con scroll horizontal pide ~800 tiles unicos, mas
+// de lo que queda de VRAM junto a los paneles MEGA/ARCADE. Por eso por ahora no se mueve (animBgStep queda
+// como no-op para no tocar las llamadas). Usa los indices 1 (azul) y 2 (azul oscuro) de la paleta del PNG
+// (la linea que se pase a animBgLoad tiene que tenerla cargada).
+// Uso: animBgReset() al armar la escena, animBgLoad(tile, pal, tm) carga los tiles y el mapa (devuelve
+// cuantos tiles uso) y animBgStep() una vez por cuadro (no hace nada).
+static void animBgReset(void) { }
 
 static u16 animBgLoad(u16 tile, u16 pal, TransferMethod tm) {
-    // Los tiles de la celda se cargan una sola vez y se repite su mapa por el plano (columnas 0..50,
-    // filas 0..31; lo que sobra del ultimo bloque se recorta para que no de la vuelta al plano y pise
-    // lo de arriba).
     VDP_loadTileSet(ms2_bg.tileset, tile, tm);
-    for (u16 cy = 0; cy < 32; cy = (u16)(cy + MS_BG_CELL_H)) {
-        u16 h = (u16)((32 - cy < MS_BG_CELL_H) ? (32 - cy) : MS_BG_CELL_H);
-        for (u16 cx = 0; cx < 51; cx = (u16)(cx + MS_BG_CELL_W))
-            VDP_setTileMapEx(BG_B, ms2_bg.tilemap, TILE_ATTR_FULL(pal, FALSE, FALSE, FALSE, tile),
-                             cx, cy, 0, 0, MS_BG_CELL_W, h, CPU);
-    }
+    VDP_setTileMapEx(BG_B, ms2_bg.tilemap, TILE_ATTR_FULL(pal, FALSE, FALSE, FALSE, tile),
+                     0, 0, 0, 0, ms2_bg.tilemap->w, ms2_bg.tilemap->h, CPU);
     return ms2_bg.tileset->numTile;
 }
 
-// Avanza el fondo un cuadro y lo acomoda. Llamar justo despues de SYS_doVBlankProcess (todavia
-// en el VBlank).
-static void animBgStep(void) {
-    msBgX += MS_BG_SPD_X;
-    if (msBgX < 0) msBgX += MS_BG_PER_X; else if (msBgX >= MS_BG_PER_X) msBgX -= MS_BG_PER_X;
-    msBgY += MS_BG_SPD_Y;
-    if (msBgY < 0) msBgY += MS_BG_PER_Y; else if (msBgY >= MS_BG_PER_Y) msBgY -= MS_BG_PER_Y;
-    s16 wx = (s16)(msBgX >> 4), wy = (s16)(msBgY >> 4);
-    if (wy >= 18) {                         // (34,18) deja el dibujo igual: wy queda en 0..17
-        wy -= 18;
-        wx += 34;
-        if (wx >= 68) wx -= 68;
-    }
-    VDP_setHorizontalScroll(BG_B, (s16)-wx);   // plano a la izquierda wx = la ventana empieza en x = wx
-    VDP_setVerticalScroll(BG_B, wy);
-}
+static void animBgStep(void) { }
 
 // ---------------------------------------------------------------------------
 // (09/10) Fondo de la pantalla del titulo (seleccion de players y OPCIONES):
@@ -2062,7 +2028,7 @@ static void animBgStep(void) {
 // CPU, como estaba (evita carreras con el DMA entre escenas).
 // ---------------------------------------------------------------------------
 // (25/11) PRUEBA: con PLAYER_SELECT_ANIM_BG 1 el celeste liso se reemplaza por el fondo TMNT animado de la
-// seleccion de modo (animBgLoad/animBgStep, scroll diagonal). El celeste del logo es el indice 0 (transparente),
+// seleccion de modo (animBgLoad). El celeste del logo es el indice 0 (transparente),
 // asi que el logo pasa al plano A (donde ya esta el texto del menu: sus celdas no se pisan con el arte, salvo
 // el "VERSION ..." de la build TESTER, que es mas largo y llega a las 2 columnas del logo de Konami de la
 // fila 27) y el fondo va en el plano B con su paleta en PAL3 (indices 1 y 2). Con 0 queda como antes.
