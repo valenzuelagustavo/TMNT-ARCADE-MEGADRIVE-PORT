@@ -4,6 +4,7 @@
 #include "enemy.h"    // sprVramFits
 #include "audio.h"    // scream_april, window_broken_sfx, hydrant_sfx
 #include "boss_vo.h"    // (25/11) bossVoPizzaTime
+#include "glass_fall.h"  // (30/11) vidrios que caen al romperse una ventana
 
 // ===========================================================================
 // UTILERIA DE LA CALLE del 2-1 -- ver street_2_1.h
@@ -79,6 +80,9 @@ void streetBreakWindow(u8 w) {
     winBroken[w] = TRUE;
     // (16/10) El foot entra rompiendo la ventana ("window_broken" del arcade).
     XGM2_playPCMEx(window_broken_sfx, sizeof(window_broken_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+    // (30/11) Los vidrios salen del centro de la ventana hacia donde sale el soldier (dir -1, ver L21K_WINDOW).
+    glassFallStart(&l21_glass_fall, (s16)(winDef[w].x + (winDef[w].side ? WIN_SIDE_W : WIN_FRONT_W) / 2),
+                   (s16)(winDef[w].y + (winDef[w].side ? WIN_SIDE_H : WIN_FRONT_H) / 2), -1);
 }
 
 static void winRelease(u8 w) {
@@ -555,6 +559,7 @@ void streetInit(void) {
 
 void streetReleaseAll(void) {
     for (u8 w = 0; w < L21W_COUNT; w++) winRelease(w);
+    glassFallRelease();               // (30/11)
     for (u8 i = 0; i < HYD_COUNT; i++) { hydRelease(i); hydJetRelease(i); hyd[i].jetOn = FALSE; }
     billRelease();
     girlRelease();
@@ -564,6 +569,7 @@ void streetReleaseAll(void) {
 
 void streetUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
     winUpdate(camX, camY);
+    glassFallUpdate(camX, camY);      // (30/11)
     hydUpdate(camX, camY);
     billUpdate(pls, nPl, camX, camY);
     girlUpdate(camX, camY);

@@ -16,3 +16,6 @@ SPRITE factory_bee      "images/lvl_7_factory/factory_bee_gen.png"      4 4 FAST
 // (30/11) Globo "We gotta save Splinter" al entrar al nivel (tools/gen_globos_lang.py), paleta de las tortugas (PAL1). Solo lo carga
 // SPR_addSprite (level7_1.c): puede ir en FAR.
 SPRITE we_got_to_save_splinter_bubble "sprites/we_got_to_save_splinter_baloon.png" 8 4 FAST 0
+// (30/11) Vidrios que caen al romperse una ventana (src/glass_fall.c, tools/gen_glass_fall.py). PAL0: el gris es el indice 5
+// (el gris claro de bg_factory). Solo los carga SPR_addSprite: FAR.
+SPRITE factory_glass_fall "sprites/glass_fall_71.png" 6 6 FAST 0

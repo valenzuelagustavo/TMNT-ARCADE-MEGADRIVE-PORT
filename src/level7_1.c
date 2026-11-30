@@ -33,6 +33,7 @@
 #include "baxter.h"            // (18/10) baxterRat*: los Mousers sueltos
 #include "factory_fx.h"        // (18/10) lasers, capsula y abejas
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
+#include "glass_fall.h"       // (30/11) vidrios de las ventanas rotas
 #include "level7_1_far.h"     // (12/11) splinter_tied / splinter_free: Splinter liberado (FAR); (30/11) we_got_to_save_splinter_bubble
 #include "techno_hazards.h"    // (18/10) las columnas con laser del final
 #include "robot.h"             // (09/11) Roadkill Rodney (kind 53 del arcade)
@@ -257,11 +258,14 @@ static bool window71Spawn(u8 w, s16 camX) {
     if (!wn71Broken[w]) {
         wn71Broken[w] = TRUE;
         XGM2_playPCMEx(window_broken_sfx, sizeof(window_broken_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+        // (30/11) Los vidrios salen del centro del cristal hacia donde sale el soldier (dir -1, initEnemyKickSpawn).
+        glassFallStart(&factory_glass_fall, cx, 28, -1);
     }
     return TRUE;
 }
 
 static void window71Update(s16 camX) {
+    glassFallUpdate(camX, stageCamY);                    // (30/11)
     for (u8 w = 0; w < WN71_N; w++) {
         if (!wn71Broken[w]) continue;
         s16 sx = (s16)(wn71X[w] - camX);
@@ -1283,6 +1287,7 @@ static void levelRelease71(void) {
         if (hl71Spr[h]) { SPR_releaseSprite(hl71Spr[h]); hl71Spr[h] = NULL; }
     for (u8 w = 0; w < WN71_N; w++)             // (09/11)
         if (wn71Spr[w]) { SPR_releaseSprite(wn71Spr[w]); wn71Spr[w] = NULL; }
+    glassFallRelease();                          // (30/11)
     rod71Release();
     tntReleaseAll();
     thRelease();
