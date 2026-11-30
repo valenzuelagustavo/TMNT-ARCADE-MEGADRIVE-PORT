@@ -397,6 +397,10 @@ WAV crush_the_turtles_vo "audio/6650/crush_the_turtles.wav" XGM2 6650
 //   elevator_tecnodrome  8,015s  rms 32,9%   en LOOP (CH2) mientras baja el
 //                                            ascensor; se corta al llegar
 WAV car_highway_sfx         "audio/6650/gen/car_highway.wav" XGM2 6650
+// (30/11) Motos de la autopista (5-1): efecto de motor SINTETICO provisorio (tools/gen_motorcycle_sfx.py), 1,45 s, rms 27 %,
+// 6650 Hz. Suena una vez por tanda de motos, cuando entra la primera (level5_1.c, CH2 prio 13). Reportes de testers: las
+// motos no tenian ningun sonido. Se puede reemplazar por una muestra real con el mismo nombre de archivo.
+WAV motorcycle_sfx          "audio/6650/gen/motorcycle.wav" XGM2 6650
 // (18/10) A MEDIA FRECUENCIA (6650 Hz, se toca con halfRate en level8_1.c):
 // son 8 s en loop y a 13300 ocupaban 106 KB; con eso la ROM pasaba los 4 MB.
 // (18/10) LOOP CORTO: 4 ciclos (1,617 s) de elevator_tecnodrome.wav con volumen

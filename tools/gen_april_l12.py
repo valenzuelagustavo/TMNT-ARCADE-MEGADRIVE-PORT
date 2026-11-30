@@ -27,6 +27,27 @@ DST = os.path.join(SPR, 'april_l12.png')
 CELLS = [(26, 22), (61, 22)]
 
 
+# (30/11) Reporte de testers: "Level 1-2 April needs to be more yellow to match how she looks in later levels". En PAL2 (la de los
+# foot soldiers) el 6 es amarillo (FFD642 / FFE662 en el arcade) y el 7 naranja (F79C00 / FF8300): la mitad del mono era
+# naranja. Ahora el naranja interior pasa al amarillo y el naranja del borde (junto al fondo o a las botas / el cinturon)
+# pasa al 8, el marron dorado de PAL2 (el del pelo: 855B35 / 9C7B00 en el arcade), como el sombreado de la April del garage.
+# No se toca ninguna entrada de PAL2 (la comparten los foot soldiers).
+EDGE_NEIGH = (0, 12, 13, 14, 15)
+
+
+def yellowize(a):
+    b = a.copy()
+    h, w = a.shape
+    for y in range(h):
+        for x in range(w):
+            if a[y, x] != 7:
+                continue
+            nb = [a[yy, xx] if 0 <= yy < h and 0 <= xx < w else 0
+                  for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1))]
+            b[y, x] = 8 if any(n in EDGE_NEIGH for n in nb) else 6
+    return b
+
+
 def main():
     src = Image.open(SRC)
     a = np.array(src)
@@ -35,6 +56,7 @@ def main():
         out[:, i * 32:(i + 1) * 32] = a[y:y + 64, x:x + 32]
     # nada de la fuente puede quedar afuera de las celdas
     assert (a != 0).sum() == (out != 0).sum(), 'la figura no entra en las celdas'
+    out = yellowize(out)
     im = Image.fromarray(out, 'P')
     im.putpalette(src.getpalette())
     im.save(DST, transparency=0)

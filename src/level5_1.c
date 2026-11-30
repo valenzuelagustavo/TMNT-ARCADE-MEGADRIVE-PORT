@@ -260,6 +260,7 @@ static struct {
 } bike[BIKE_MAX];
 static u8 bikesOn;
 static u16 bikeIdx0;              // tiles de la primera moto (las otras apuntan ahi)
+static bool bikeSfx;              // (30/11) ya sono el motor de esta tanda de motos
 
 // --- (27/11) Las motos se empinan ("willie") --------------------------------
 // Solo en las oleadas de SOLO motos (SP_BIKES2W / SP_BIKES3W). Esas motos usan fw_moto_ww: UN
@@ -376,6 +377,7 @@ static bool bikesStart(u8 n, s16 camX, bool wheelie) {
     }
     bikesOn = 1;
     bikeWheelieWave = wheelie; bikeWheelied = FALSE;
+    bikeSfx = FALSE;
     return TRUE;
 }
 
@@ -424,6 +426,14 @@ static void bikesUpdate(Player** pls, u8 nPl, s16 camX) {
         bike[i].acc = (u8)(t & 0xFF);
         bike[i].x = (s16)(bike[i].x + (s16)(t >> 8));
         s16 cx = (s16)(bike[i].x + BIKE_W / 2);
+        // (30/11) El motor suena UNA vez por tanda, cuando la primera moto empieza a entrar en pantalla (reporte de
+        // testers: las motos no tenian sonido). CH2 prio 13: ni las explosiones (12) ni los disparos (11) lo cortan; las
+        // voces (15) si. Si CH2 esta ocupado, CH3 con la prioridad del auto (14).
+        if (!bikeSfx && bike[i].x + BIKE_W >= camX) {
+            bikeSfx = TRUE;
+            if (!XGM2_playPCMEx(motorcycle_sfx, sizeof(motorcycle_sfx), SOUND_PCM_CH2, 13, TRUE, FALSE))
+                XGM2_playPCMEx(motorcycle_sfx, sizeof(motorcycle_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+        }
         // (23/10) Un golpe voltea al soldier: muere y la moto sigue sola.
         bool dead = FALSE;
         for (u8 k = 0; k < nPl && !bike[i].alone; k++) {

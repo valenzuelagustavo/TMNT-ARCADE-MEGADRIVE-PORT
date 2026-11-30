@@ -529,7 +529,14 @@ void musicPlayTrack(const u8* track) {
 }
 
 // Arranca la pista SIN mirar bgmEnabled (el SOUND TEST de OPTIONS).
+// (30/11) MEZCLA: un tester (0.7.0) con la musica prendida siente que los efectos "se pierden" ("kept thinking did I
+// miss the sound effect that I knew was there"). Los efectos y voces son PCM a nivel fijo (rms ~22-27 %), asi que se
+// baja la musica: todo tema pasa por aca, con este porcentaje del volumen que pide cada nivel (80 -> 60 con 75). Una sola
+// constante para ajustar; 100 = como antes. Los bajones puntuales (boss duck 20, intro 55) no se tocan.
+#define MUSIC_MASTER_PCT 75
+
 static void playMusicRaw(const u8* track, u16 vol) {
+    vol = (u16)((vol * MUSIC_MASTER_PCT) / 100);
     XGM2_setFMVolume(vol);
     XGM2_setPSGVolume(vol);
     musicPlayTrack(track);

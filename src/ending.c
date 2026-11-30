@@ -64,6 +64,23 @@ static void endMusicStop(void) {
     XGM2_setLoopNumber(-1);          // como lo dejan las demas escenas
 }
 
+// (30/11) DEPURACION del cuelgue "pantalla negra despues del epilogo" (reportes de testers, v0.7.0, Mega Mode): en las
+// builds de TESTER (TMNT_TESTER = 1, build_config.h) cada paso del cambio epilogo -> creditos deja una marca de 2
+// caracteres en blanco en la fila 27 (E1..E4 epilogo, C0..CA creditos). Si el juego se cuelga, la marca que queda en
+// pantalla dice el ultimo paso que se alcanzo. Con TMNT_TESTER = 0 desaparecen.
+#if TMNT_TESTER
+static void endTrace(const char* code) {
+    PAL_setColor(1, 0x0EEE); PAL_setColor(2, 0x0EEE); PAL_setColor(3, 0x0EEE); PAL_setColor(15, 0x0EEE);
+    VDP_drawTextEx(BG_A, code, TILE_ATTR(PAL0, TRUE, FALSE, FALSE), 0, 27, DMA);
+}
+static void endTraceOff(void) { VDP_clearTileMapRect(BG_A, 0, 27, 4, 1); }
+#define END_TRACE(c)     endTrace(c)
+#define END_TRACE_OFF()  endTraceOff()
+#else
+#define END_TRACE(c)     ((void)0)
+#define END_TRACE_OFF()  ((void)0)
+#endif
+
 // Espera 'frames' cuadros; TRUE si apretaron START (flanco).
 static u16 endPrevJoy;
 static bool endWait(u16 frames) {
@@ -119,6 +136,7 @@ SceneId showEpilogue() {
     VDP_drawImageEx(BG_B, &epilogue_bg,
                     TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, TILE_USER_INDEX),
                     0, 0, FALSE, DMA);
+    END_TRACE("E1");
 
     endPrevJoy = JOY_readJoypad(JOY_1);
 
@@ -140,12 +158,15 @@ SceneId showEpilogue() {
                          (u16)((40 - strlen(epiLines[i].text)) / 2), epiLines[i].row);
 
     // Pausa final: hasta que termina el vgm (START la corta).
+    END_TRACE("E2");
     while (endFrames < EPI_MUSIC_LEN)
         if (endWait(1)) break;
+    END_TRACE("E3");
     endMusicStop();
 
     FONT_DEFAULT_LOAD();
     clearScene();
+    END_TRACE("E4");
     return SCENE_STAFF_CREDITS;
 }
 
@@ -298,10 +319,13 @@ static bool crTypewriter(const char* t, u16 row, u16 pal) {
 }
 
 SceneId showStaffCredits() {
+    END_TRACE("C0");
     clearScene();
+    END_TRACE("C1");
 
     // Sin motor de sprites: deja todo el heap para descomprimir las IMAGE.
     SPR_end();
+    END_TRACE("C2");
     VDP_setScreenWidth256();
     VDP_setBackgroundColor(0);
     VDP_loadFont(&title_font, DMA);
@@ -314,8 +338,10 @@ SceneId showStaffCredits() {
     crPanelTile = idx;
     idx += CR_PANEL_TILES;
     crKonamiTile = idx;
+    END_TRACE("C3");
     crTurtle = 0;
     crDrawTurtle(0);
+    END_TRACE("C4");
 
     VDP_setScrollingMode(HSCROLL_TILE, VSCROLL_PLANE);
     {
@@ -340,10 +366,13 @@ SceneId showStaffCredits() {
     target[48 + 1] = RGB24_TO_VDPCOLOR(0x66EE66);
     target[48 + 2] = RGB24_TO_VDPCOLOR(0x22AA44);
     target[48 + 3] = RGB24_TO_VDPCOLOR(0x116622);
+    END_TRACE("C5");
     endMusicStart(music_turtle_boogie);   // (30/10) suena mientras entra el fundido
+    END_TRACE("C6");
     PAL_fadeInAll(target, 20, TRUE);
     endPrevJoy = JOY_readJoypad(JOY_1);
     while (PAL_isDoingFade()) { crStep(); SYS_doVBlankProcess(); }
+    END_TRACE_OFF();
 
     const u16 fps = IS_PAL_SYSTEM ? 50 : 60;
     bool skipped = FALSE;
@@ -389,10 +418,13 @@ SceneId showStaffCredits() {
     // Salida: fundido y todo como lo esperan las demas escenas.
     PAL_fadeOutAll(CR_FADE_OUT, TRUE);
     while (PAL_isDoingFade()) { crStep(); SYS_doVBlankProcess(); }
+    END_TRACE("C7");
     endMusicStop();
     VDP_setScreenWidth320();
     FONT_DEFAULT_LOAD();
+    END_TRACE("C8");
     SPR_init();
+    END_TRACE("C9");
     clearScene();
     return SCENE_GAME_OVER;
 }
