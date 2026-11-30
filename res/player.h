@@ -593,9 +593,10 @@ u16 playerRemapJoy(u16 raw);
 #define NORMAL_DMG_DEN     4
 extern u8 dificultad;
 
-// (11/10) Vida extra cada 100 puntos (solo DIFICULTAD_NORMAL), con tope de 9
+// (11/10) Vida extra cada PLAYER_EXTRA_LIFE_PTS puntos (solo DIFICULTAD_NORMAL), con tope de 9
 // (el HUD muestra las vidas con un solo digito). Ver addPlayerScore.
-#define PLAYER_EXTRA_LIFE_PTS  100
+// (30/11) 200 (antes 100), pedido de Gustavo.
+#define PLAYER_EXTRA_LIFE_PTS  200
 #define PLAYER_MAX_LIVES         9
 
 // ---------------------------------------------------------------------------

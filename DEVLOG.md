@@ -7649,3 +7649,6 @@ Reporte de un tester (v0.7.0, Everdrive, con capturas): "al vencer al jefe, las 
 - El sonido de la camioneta (car_sfx) se movio de "fin del SETTLE" a "arranca la entrada", para que no suene ~1 s antes de que se vea.
 - Despues, el abordaje de siempre (VS_BOARD: caminan a VAN_WAIT_Y y saltan adentro).
 - Compile de garage_van.c en EN/ES/PT sin errores ni warnings. NO probado en consola. A mirar: que la altura 200 coincida con la flecha, que bajen sin traba (con 1-4 tortugas, una de ellas muerta/game over), que la camioneta no las tape al entrar, y que el abordaje siga igual de bien desde ese piso.
+
+### 176 · (30/11) Vida extra cada 200 puntos (antes 100)
+Pedido de Gustavo: "cambiemos la condicion para ganar vidas, que sea a los 200 puntos". res/player.h: PLAYER_EXTRA_LIFE_PTS 100 -> 200 (addPlayerScore cuenta por "multiplo cruzado": una vida al pasar 200, 400, 600...). Sigue valiendo solo en DIFICULTAD_NORMAL (en ARCADE no hay vidas extra) y con el tope de 9 vidas (PLAYER_MAX_LIVES, el HUD usa un digito). Es un #define de player.h: todos los .c que lo incluyen recompilan. Compile de player.c sin errores; no probado en consola. Ojo: las vidas extra ya ganadas en una partida no se tocan; el puntaje total de la partida no cambia, solo cuantas vidas da.
