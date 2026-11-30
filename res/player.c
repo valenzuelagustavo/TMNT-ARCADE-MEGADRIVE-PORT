@@ -128,6 +128,7 @@ static void playerOnFrameChange(Sprite* s) {
 }
 
 static void jumpShadowFollow(Player* p, s16 sx, s16 sy);   // (14/11) ver "SOMBRA DEL SALTO"
+static void hitButtonsFollow(Player* p, s16 sx, s16 sy);   // (30/11) ver "CARTEL HIT BUTTONS"
 
 // Ubica el sprite de la tortuga: (sx, sy) = esquina del frame en pantalla.
 void playerSetSpritePos(Player* p, s16 sx, s16 sy) {
@@ -138,6 +139,7 @@ void playerSetSpritePos(Player* p, s16 sx, s16 sy) {
     // (2-1, 8-1, 9-1 y el stage_level lo hacen a mano despues de updatePlayer, que solo
     // conoce stageCamY, y en el 2-1/8-1 vale 0).
     if (p->jumpShSpr) jumpShadowFollow(p, sx, sy);
+    if (p->hitBtnSpr) hitButtonsFollow(p, sx, sy);
 }
 
 // ---------------------------------------------------------------------------
@@ -867,6 +869,17 @@ static void hitButtonsUpdate(Player* p) {
     s16 cx = (s16)(p->x + PLAYER_SPRITE_W / 2 - p->cameraOffsetX);
     SPR_setPosition(p->hitBtnSpr, (s16)(cx - HITBTN_W / 2),
                     (s16)(p->y - HITBTN_HEAD - HITBTN_H - stageCamY));
+}
+
+// (30/11) El cartel sigue a quien ubica a la tortuga (playerSetSpritePos), igual que la sombra del salto:
+// en el 2-1, 8-1 y 9-1 la camara vertical es propia del nivel (stageCamY vale 0) y hitButtonsUpdate lo dejaba
+// en coordenadas de mundo: en el 2-1 el cartel aparecia encima de la tortuga en vez de arriba de la cabeza.
+// Los pies en pantalla quedan en sy + PLAYER_FOOT_OFFSET + playerDrawZ(p), con cualquier camara.
+static void hitButtonsFollow(Player* p, s16 sx, s16 sy) {
+    if (!p->hitBtnSpr) return;
+    s16 feetY = (s16)(sy + PLAYER_FOOT_OFFSET + playerDrawZ(p));
+    SPR_setPosition(p->hitBtnSpr, (s16)(sx + PLAYER_SPRITE_W / 2 - HITBTN_W / 2),
+                    (s16)(feetY - HITBTN_HEAD - HITBTN_H));
 }
 
 static void playerEnterKO(Player* p);   // (25/10) lo usa STATE_DEMUTANT
