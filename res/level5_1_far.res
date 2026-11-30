@@ -38,3 +38,46 @@ SPRITE  mouser_boom  "images/lvl_5_freeway/mouser_boom.png"       8 8   FAST 0
 // El mapa (bg_*_map) sigue NEAR en su .res de siempre.
 // =============================================================================
 BIN     bg_freeway_tiles  "images/lvl_5_freeway/bg_freeway_tiles.bin" 2 2 0 NONE
+// (30/11) Desde res/level5_1.res: solo los carga SPR_addSprite (FAST); ninguno sube sus tiles a mano.
+// (12/10) Actores de la autopista (tools/gen_level5_actors.py, desde los rips
+// foot_car.png, foot_motocycle.png y foot_with_bomb.png):
+//   fw_car_l / fw_car_r  las dos mitades (96x104) del auto lleno de foot
+//                        soldiers; anim 0 rojo, 1 amarillo (27/11: arte nuevo,
+//                        "carros e motos.png"; el azul sale del rojo con otra
+//                        paleta, ver carStart). PAL3 (la paleta de la hoja).
+//   fw_moto              la moto (120x64), en la paleta del auto (PAL3)
+//   fw_thrower           el morado con el misil / la goma, celdas de 64x104:
+//                        anim 0 camina con el misil, 1 lo tira, 2 camina con
+//                        la goma, 3 la tira, 4 con las manos vacias. PAL2.
+//   fw_missile / fw_tire lo que tiran (PAL2)
+//   fw_pizza             la caja de pizza del 2-1 en la paleta de la ruta (PAL0)
+SPRITE  fw_car_l   "images/lvl_5_freeway/fw_car_l.png"    12 13 FAST 0
+SPRITE  fw_car_r   "images/lvl_5_freeway/fw_car_r.png"    12 13 FAST 0
+// (08/11) El del misil / la goma como en el arcade: el CUERPO y el OBJETO son sprites aparte
+// (tools/rip_arcade_carrier.py, de la ROM; antes fw_thrower los traia pegados).
+//   fw_thr_body   celdas de 64x72 (pies en la fila 64): anim 0 carga (2), 1 apunta, 2 tira
+//                 (E0, F0, vacio), 3 camina vacio (8). PAL2.
+//   fw_thr_rocket 64x32, 3 cuadros: carga (y 74), carga (y 73), apunta. PAL2.
+//   fw_thr_tire   64x64, 1 cuadro. PAL2.
+// (14/11) fw_thr_body -> res/level5_1_far.res (FAR)
+// (14/11) fw_thr_rocket -> res/level5_1_far.res (FAR)
+// (14/11) fw_thr_tire -> res/level5_1_far.res (FAR)
+// (14/11) fw_missile -> res/level5_1_far.res (FAR)
+// (14/11) fw_tire -> res/level5_1_far.res (FAR)
+// (13/10) la explosion de la bomba: los cuartos de la izquierda de la de
+// Baxter (anim 0 arriba, 1 abajo; 8 frames de 64x64, PAL2); el codigo pone
+// los de la derecha espejados
+// (14/11) fw_bomb_boom -> res/level5_1_far.res (FAR)
+// (12/11) fw_pizza ya no existe: la caja de pizza es una sola, pizza_box (pizza_far.res, PAL1 = la de las tortugas).
+// (23/10) Arte nuevo del artista:
+//   fw_moto_alone  la moto SIN el foot soldier (120x64, misma paleta que
+//                  fw_moto: PAL3). Cuando le pegan al de la moto, el soldier
+//                  muere (la muerte del morado) y la moto sigue sola.
+//   fw_valla       la valla con pinchos de la BARRICADA del final (vallas.png
+//                  pasada a la paleta de la ruta por tools/gen_freeway_end.py:
+//                  PAL0). 96x104.
+//   fw_tire_pile   las gomas apiladas detras de las vallas (pile_tire.png,
+//                  2 frames de 56x80: 0 tres gomas, 1 dos). Ya viene en el
+//                  orden de indices de los foot soldiers: PAL2.
+// (14/11) fw_moto_alone -> res/level5_1_far.res (FAR)
+SPRITE  fw_valla      "images/lvl_5_freeway/fw_valla_md.png"         12 13 FAST 0

@@ -10,6 +10,7 @@
 #include "baxter.h"          // baxterRatSpawnLeap, baxterRatBusyCount
 #include "baxter_boom.h"     // baxBoomStartDef
 #include "level3_1.h"        // sewer_mouser, sewer_mouser_boom (los Mousers)
+#include "level3_1_far.h"      // (30/11) sprites mudados a FAR
 #include "level5_1_far.h"    // mouser_boss, mouser_fire, mouser_boom (rescomp)
 
 // ===========================================================================

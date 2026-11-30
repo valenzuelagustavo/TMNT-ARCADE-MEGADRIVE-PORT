@@ -59,3 +59,15 @@ SPRITE  final_insult_bubble "sprites/final_insult_baloon.png" 12 4 FAST 0
 SPRITE  bxc_gun     "sprites/bxc_gun.png"  3 3 FAST 0
 SPRITE  bxc_mira    "sprites/bxc_mira.png" 4 4 FAST 0
 SPRITE  bxc_orb     "sprites/bxc_orb.png"  4 4 FAST 0
+// (30/11) Desde res/level4_1.res: solo los carga SPR_addSprite (FAST); ninguno sube sus tiles a mano.
+SPRITE  garage_sign20   "images/lvl_4_garage/garage_sign20.png"  6 12 FAST 0
+// (14/10) El cartel "20 MPH" arrancado: [0] recibe el golpe, [1] volando
+// (tools/gen_garage_sign_fly.py, el cartel parado rotado sobre el pie).
+SPRITE  garage_sign20_fly "images/lvl_4_garage/garage_sign20_fly.png" 12 12 FAST 0
+SPRITE  garage_oneway   "images/lvl_4_garage/garage_oneway.png"  7 12 FAST 0
+SPRITE  garage_barrel   "images/lvl_4_garage/garage_barrel.png"  4 8  FAST 0
+SPRITE  garage_car_l    "images/lvl_4_garage/garage_car_l.png"   11 13 FAST 0
+SPRITE  garage_car_r    "images/lvl_4_garage/garage_car_r.png"   11 13 FAST 0
+// (18/11) garage_boom (la del TNT) ya no se usa: el barril explota con garage_boom_big (level4_1_far.res).
+// (12/11) garage_pizza ya no existe: la caja de pizza es una sola, pizza_box (pizza_far.res, PAL1 = la de las tortugas).
+SPRITE  april_garage    "sprites/april_gen.png"                  4 10 FAST 12

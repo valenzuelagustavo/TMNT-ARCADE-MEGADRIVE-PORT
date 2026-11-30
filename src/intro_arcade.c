@@ -54,6 +54,7 @@
 
 #include "scenes.h"
 #include "intro_tmnt.h"   // intro_dolly, intro_luz, intro_tapa, intro_turtles,
+#include "intro_tmnt_far.h"      // (30/11) sprites mudados a FAR
                           // intro_quad, title_banner, title_logo, title_rest,
                           // intro_nube_chica (dos instancias: izquierda y derecha)
 #include "audio.h"        // music_intro_arcade ("01 - Opening Demo.vgm"), intro_title_pcm

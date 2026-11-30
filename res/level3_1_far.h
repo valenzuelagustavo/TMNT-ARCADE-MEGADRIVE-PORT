@@ -1,0 +1,22 @@
+#include <genesis.h>
+
+#ifndef _RES_LEVEL3_1_FAR_H_
+#define _RES_LEVEL3_1_FAR_H_
+
+extern const u8 bg_sewer_tiles[78400];
+extern const SpriteDefinition sewer_mouser;
+extern const SpriteDefinition sewer_mis_splash;
+extern const SpriteDefinition sewer_hole_0;
+extern const SpriteDefinition sewer_hole_1;
+extern const SpriteDefinition sewer_hole_2;
+extern const SpriteDefinition sewer_hole_3;
+extern const SpriteDefinition sewer_explosao;
+extern const SpriteDefinition sewer_gator;
+extern const SpriteDefinition sewer_mouser_boom;
+extern const SpriteDefinition sewer_mouser_latch;
+extern const SpriteDefinition sewer_rat;
+extern const SpriteDefinition sewer_missil;
+extern const SpriteDefinition sewer_fg_top;
+extern const SpriteDefinition sewer_pole;
+
+#endif // _RES_LEVEL3_1_FAR_H_

@@ -29,6 +29,7 @@
 #include "boss_vo.h"           // (25/11) bossVoPizzaTime
 #include "enemies.h"           // (18/10) foot_soldier_white (paleta de PAL3)
 #include "level3_1.h"          // (18/10) sewer_mouser(_boom): los Mousers
+#include "level3_1_far.h"      // (30/11) sprites mudados a FAR
 #include "baxter.h"            // (18/10) baxterRat*: los Mousers sueltos
 #include "factory_fx.h"        // (18/10) lasers, capsula y abejas
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)

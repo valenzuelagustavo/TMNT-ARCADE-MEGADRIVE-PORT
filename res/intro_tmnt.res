@@ -32,21 +32,11 @@ IMAGE  intro_dolly   "images/intro_tmnt/genesis/intro_dolly.png"   NONE
 
 // --- Escena C: haz de luz (64x224, 11 tiles unicos) y tapa de alcantarilla ---
 IMAGE  intro_luz     "images/intro_tmnt/genesis/intro_luz.png"     NONE
-SPRITE intro_tapa    "images/intro_tmnt/genesis/intro_tapa.png"    8 4 FAST 0
+// (30/11) Mudados a intro_tmnt_far.res (zona FAR): intro_tapa, intro_nube_chica, intro_turtles.
 
-// --- Escena A: nubes que cruzan el cielo por debajo de la luna, cada una en
-//     su direccion. Paleta propia PAL2 (5 colores): la PAL0 de arriba ya
-//     esta al limite de 16. Sprites estaticos (sin animacion, time 0). ---
-SPRITE intro_nube_chica  "images/intro_tmnt/genesis/intro_nube_chica.png"  11 4 FAST 0
 // (16/10) SACADO (sin uso, ver intro_arcade.c):
 // SPRITE intro_nube_grande "images/intro_tmnt/genesis/intro_nube_grande.png" 26 5 NONE 0
 
-// --- Escena C: salto de las 4 tortugas. Hoja REDUCIDA: fila 6 (ANIM_JUMP)
-//     frames 1..9 de cada personaje, recortados a 72x80 (9x10 tiles):
-//     0..7 = vuelo, 8 = aterrizaje.
-//     Filas: 0=Leo 1=Mike 2=Don 3=Raph (mismo orden que personajeSeleccionado).
-//     time 0 = animacion manual desde el codigo. ---
-SPRITE intro_turtles "images/intro_tmnt/genesis/intro_turtles.png" 9 10 FAST 0
 
 // --- Escena D: los 4 retratos ya compuestos en sus cuadrantes ---
 // (09/10) Reversion a 320x224: "Arcade - Teenage Mutant Ninja Turtles - TELA 1

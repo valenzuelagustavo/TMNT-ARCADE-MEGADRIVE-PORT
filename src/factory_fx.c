@@ -15,6 +15,7 @@
 #include "level7_1.h"      // factory_capsule, factory_bee_shot, factory_laser
 #include "level7_1_far.h"  // (27/11) factory_bee (FAR)
 #include "level3_1.h"      // sewer_mouser_boom (la explosion, misma paleta PAL3)
+#include "level3_1_far.h"      // (30/11) sprites mudados a FAR
 #include "level8_1.h"      // techno_pillar_sh (la sombra gris, misma paleta PAL3)
 #include "stage_level.h"   // stageShake
 #include "enemy.h"         // sprVramFits
