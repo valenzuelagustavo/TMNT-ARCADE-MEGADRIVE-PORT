@@ -513,7 +513,7 @@ static void frStartHop(Frosty* f, Player** pls, u8 nPl) {
 // Le dieron: baja la vida, retrocede, suena como Baxter.
 static void frHit(Frosty* f, Player** pls, u8 k) {
     frSnd();
-    f->hp--;
+    if (cheatGod || f->hp == 0) f->hp = 0; else f->hp--;   // (30/11) codigo de prueba: de un golpe
     f->hitCd = FR_HIT_CD;
     f->killer = k;
     s16 pcx = (s16)(pls[k]->x + PLAYER_SPRITE_W / 2);

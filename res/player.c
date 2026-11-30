@@ -38,6 +38,7 @@ u8 vidasIniciales = PLAYER_START_LIVES;
 // (02/11) Por defecto TYPE C: A salto, B golpe, C especial.
 u8 controlTipo = CONTROL_TIPO_C;
 u8 dificultad  = DIFICULTAD_NORMAL;
+bool cheatGod  = FALSE;     // (30/11) codigo de prueba, ver player.h
 
 u16 playerRemapJoy(u16 raw) {
     // Boton FISICO A/B/C -> boton LOGICO que espera el codigo (TYPE A).
@@ -1117,6 +1118,7 @@ static void slashStep(Player* p, u16 joy, s16 effRight) {
 }
 
 void updatePlayer(Player* p) {
+    if (cheatGod && p->health > 0) p->health = PLAYER_MAX_HEALTH;   // (30/11) codigo de prueba: barra siempre llena (tambien contra lo que no pasa por playerCanBeHit)
     // (15/09) Guarda de sprite NULO: si el motor de sprites se quedo sin lugar
     // (pasa con 4 tortugas), este jugador no tiene sprite. Sin la guarda, todo
     // lo que sigue leeria el struct Sprite desde la direccion 0 (ROM) y
@@ -2516,6 +2518,7 @@ static void koArcadeStep(Player* p, s16 effRight) {
 // DAÑO RECIBIDO
 // ---------------------------------------------------------------------------
 bool playerCanBeHit(const Player* p) {
+    if (cheatGod) return FALSE;        // (30/11) codigo de prueba: sin dano
     if (p->gameOver) return FALSE;     // (01/10) fuera de juego
     if (p->invincible > 0) return FALSE;
     // Dentro de la boca de tormenta no la alcanza nada (esta bajo tierra).
@@ -2542,6 +2545,7 @@ bool playerCanBeHit(const Player* p) {
 // arcade vale contra golpes cuerpo a cuerpo, no contra un tiro antiaéreo que
 // te está apuntando justo ahí arriba.
 bool playerCanBeHitAir(const Player* p) {
+    if (cheatGod) return FALSE;        // (30/11) codigo de prueba: sin dano
     if (p->gameOver) return FALSE;     // (01/10) fuera de juego
     if (p->invincible > 0) return FALSE;
     if (p->mhPhase != 0) return FALSE;
@@ -2556,6 +2560,7 @@ bool playerCanBeHitAir(const Player* p) {
 // KNOCKOUT: se agotó la barra -> pierde una vida y queda tirada un momento
 // (ver STATE_KO). El llamador ya fijó p->hurtDir (dirección del deslizamiento).
 static void playerEnterKO(Player* p) {
+    if (cheatGod) { p->health = PLAYER_MAX_HEALTH; return; }   // (30/11) codigo de prueba: no hay KO
     if (p->lives > 0) p->lives--;
     // Grito de vida perdida (14/09). Canal PCM 3 y no el 2: el golpe fatal ya
     // disparo hit_turtles en el 2 y asi se escuchan los dos (impacto + grito)
@@ -2718,7 +2723,7 @@ void damagePlayer(Player* p, s16 attackerX) {
     // el agarre al pasar a STATE_KO).
     if (p->state == STATE_GRABBED && p->grabType == GRAB_TYPE_FOOT) {
         // (17/10) NORMAL: 1 barra exacta (ver footHit).
-        if (p->health > 0) p->health -= (dificultad == DIFICULTAD_NORMAL) ? 1 : playerDiffBars(p, 1);
+        if (p->health > 0 && !cheatGod) p->health -= (dificultad == DIFICULTAD_NORMAL) ? 1 : playerDiffBars(p, 1);
         if (p->health == 0) {
             p->hurtDir = 0;
             playerEnterKO(p);

@@ -396,7 +396,7 @@ bool toraPlayerHits(Tora* t, Player** pls, u8 nPl, s8* killer) {
                 : (isPlayerJumpKicking(pls[k]) ? TORA_JUMPKICK_DMG : 1);
         // (24/10) boss_hit, como Rocksteady y Bebop (antes mouser_hit_sfx).
         XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        t->hp -= dmg;
+        t->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba
         t->flash = 8;
         t->invuln = TORA_HURT_TICKS;
         if (t->hp <= 0) {

@@ -558,7 +558,7 @@ bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
         if (jk && i < MAX_PLAYERS) kickLanded[i] = TRUE;
         s16 dmg = 1;      // (14/11) arcade: cada golpe resta 1, sea cual sea
         XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (27/11) antes hit_turtles
-        k->hp -= dmg;
+        k->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba
         k->flash = 8;
         k->invuln = KRANG_HURT_TICKS + KRANG_HIT_DELAY;    // (14/11) 32 de golpe + 12 de hit_delay
         if (k->hp <= 0) {

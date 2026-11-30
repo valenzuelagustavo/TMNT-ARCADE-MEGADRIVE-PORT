@@ -1008,7 +1008,7 @@ bool baxterPlayerHits(Baxter* b, Player** pls, u8 nPl, s8* killer) {
             continue;
         // Cualquier golpe saca uno. (23/10) Con su sonido propio (baxter_hit).
         XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        b->hp -= 1;
+        b->hp -= CHEAT_DMG(1);   // (30/11) codigo de prueba
         b->hurtFlash = BAXTER_INVULN;
         b->invuln    = BAXTER_INVULN;
         b->phase     = BAXTER_PH_HURT;     // (08/11) sacudon de 30 cuadros

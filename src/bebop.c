@@ -478,7 +478,7 @@ bool bebopDamage(Bebop* b, s16 dmg) {
 
 bool bebopDamageEx(Bebop* b, s16 dmg, bool special) {
     if (!bebopCanBeHit(b)) return FALSE;
-    b->hp -= dmg;
+    b->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba
 
     if (b->hp <= 0) {
         b->hp = 0;

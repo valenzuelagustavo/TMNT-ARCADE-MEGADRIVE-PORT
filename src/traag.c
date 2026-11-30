@@ -606,7 +606,7 @@ bool traagPlayerHits(Traag* g, Player** pls, u8 nPl, s8* killer) {
         s16 dmg = 1;      // (14/11) arcade: cada golpe resta 1, sea cual sea
         // (22/10) El mismo sonido que los robots del latigo (robot.c); (27/11) ahora boss_hit_v2 (el de todos los jefes).
         XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        g->hp -= dmg;
+        g->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba
         if (g->hp <= 0) {
             traagKill(g);
             if (killer) *killer = (s8)k;

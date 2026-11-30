@@ -444,7 +444,7 @@ bool granitorPlayerHits(Granitor* g, Player** pls, u8 nPl, s8* killer) {
         // (27/11) Ahora boss_hit_v2, el golpe de todos los jefes (tanto con golpes aereos como del suelo:
         // los dos pasan por aca).
         XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        g->hp -= dmg;
+        g->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba
         g->flash = 8;
         g->invuln = GRAN_HURT_TICKS + GRAN_HIT_DELAY;    // (14/11) 28 de golpe + 8 de hit_delay
         if (g->hp <= 0) {

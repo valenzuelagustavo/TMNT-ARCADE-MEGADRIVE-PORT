@@ -252,7 +252,7 @@ static bool takeHits(MouserBoss* b, Player** pls, u8 nPl) {
         // el mismo sonido que al golpear a Baxter en su nave
         XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
         s16 dmg = isPlayerSpecialAttack(p) ? 4 : (isPlayerJumpKicking(p) ? 2 : 1);
-        b->hp = (s16)(b->hp - dmg);
+        b->hp = (s16)(b->hp - CHEAT_DMG(dmg));   // (30/11) codigo de prueba
         if (kick) b->kickLock |= (u8)(1 << k);
         b->invuln = MB_INVULN;
         if (b->hp <= 0) {

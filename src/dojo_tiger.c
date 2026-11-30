@@ -221,7 +221,7 @@ static bool tigerGetsHit(Tiger* t, Player** pls, u8 nPl) {
                                       (s16)(-(t->z + TG_BODY_H)), (s16)(-(t->z + 2)),
                                       TG_HIT_DY, TG_HIT_DY)) continue;
         XGM2_playPCMEx(hit_foot_sfx, sizeof(hit_foot_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
-        t->hp--;
+        t->hp -= CHEAT_DMG(1);   // (30/11) codigo de prueba
         t->flash = TG_FLASH_HIT;
         t->t = 0;
         if (t->hp <= 0) {

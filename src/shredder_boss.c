@@ -266,7 +266,7 @@ bool shredderPlayerHits(ShredderBoss* s, Player** pls, u8 nPl, s8* killer) {
         s16 dmg = isPlayerSpecialAttack(pls[k]) ? SHRED_SPECIAL_DMG
                 : (isPlayerJumpKicking(pls[k]) ? SHRED_JUMPKICK_DMG : 1);
         XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (27/11) antes hit_turtles
-        s->hp -= dmg;
+        s->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba
         s->invuln = SHRED_INVULN;
         hitFlashStart();                 // (13/10) flash blanco cortito
         u8 hurtAnim = SHRED_ANIM_HURT;

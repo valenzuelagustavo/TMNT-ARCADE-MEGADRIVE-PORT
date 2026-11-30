@@ -2267,7 +2267,7 @@ bool damageEnemy(Enemy* e, s16 dmg) {
     // cabeza de April".)
     whiteJumpStop(e);
 
-    e->hp -= dmg;
+    e->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba: de un golpe
     if (e->hp <= 0) {
         e->state = ENEMY_STATE_DEAD;
         e->deathFaceDown = FALSE;

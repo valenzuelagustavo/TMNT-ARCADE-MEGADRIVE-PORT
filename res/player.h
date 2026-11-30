@@ -592,6 +592,10 @@ u16 playerRemapJoy(u16 raw);
 #define NORMAL_DMG_NUM     3
 #define NORMAL_DMG_DEN     4
 extern u8 dificultad;
+// (30/11) CODIGO DE PRUEBA (A B A C A B B en la pantalla de jugadores, de nuevo = apagarlo): las tortugas no
+// reciben dano y todo (soldiers, robots, jefes) muere de UN golpe. Para testear rapido. Ver scenes.c.
+extern bool cheatGod;
+#define CHEAT_DMG(d)  ((s16)(cheatGod ? 999 : (d)))    // dano que recibe un enemigo / jefe
 
 // (11/10) Vida extra cada PLAYER_EXTRA_LIFE_PTS puntos (solo DIFICULTAD_NORMAL), con tope de 9
 // (el HUD muestra las vidas con un solo digito). Ver addPlayerScore.

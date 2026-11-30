@@ -270,7 +270,7 @@ static bool scGetsHit(Scorp* s, Player** pls, u8 nPl) {
                                       (s16)(-SC_BODY_H), -2, SC_HIT_DY, SC_HIT_DY)) continue;
         // (27/11) El mismo golpe que suena al pegarle a los robots del latigo (robot.c: baxter_hit_sfx).
         XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        s->hp = (s16)(s->hp - (isPlayerSpecialAttack(pls[k]) ? 2 : 1));
+        s->hp = (s16)(s->hp - CHEAT_DMG(isPlayerSpecialAttack(pls[k]) ? 2 : 1));   // (30/11) codigo de prueba
         s->kdir = (s8)((s->x >= getPlayerHurtCX(pls[k])) ? 1 : -1);    // se aleja de la tortuga
         s->t = 0;
         s->whipMask = 0;

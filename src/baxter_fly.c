@@ -451,7 +451,7 @@ static bool takeHits(BaxterFly* b, Player** pls, u8 nPl) {
         if (!playerAttackHitsFlying(p, b->x, (s16)(hy - BXF_HIT_TOP), (s16)(hy + BXF_HIT_BOT), BXF_HALF_W)) continue;
         XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);   // el de Bebop/Rocksteady
         s16 dmg = isPlayerSpecialAttack(p) ? 4 : (isPlayerJumpKicking(p) ? 2 : 1);
-        b->hp = (s16)(b->hp - dmg);
+        b->hp = (s16)(b->hp - CHEAT_DMG(dmg));   // (30/11) codigo de prueba
         if (kick) b->kickLock |= (u8)(1 << k);
         b->invuln = (b->z <= BXF_GROUND_Z) ? BXF_INVULN_GND : BXF_INVULN;
         beamRelease(b);

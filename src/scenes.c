@@ -2114,6 +2114,14 @@ static const u16 konamiSeq[KONAMI_LEN] = {
     BUTTON_B,    BUTTON_A
 };
 
+// (30/11) CODIGO DE PRUEBA: A B A C A B B en la pantalla de cantidad de jugadores. Prende cheatGod (player.h): las
+// tortugas no reciben dano y todo lo que pegan muere de un golpe. Tipearlo de nuevo lo APAGA. Suena el "Cowabunga!"
+// al prenderlo y el sonido de pausa al apagarlo. Vale hasta apagar la consola (es un global, no se guarda).
+#define GOD_LEN  7
+static const u16 godSeq[GOD_LEN] = {
+    BUTTON_A, BUTTON_B, BUTTON_A, BUTTON_C, BUTTON_A, BUTTON_B, BUTTON_B
+};
+
 // (23/11) El menu de cantidad de jugadores ahora es TEXTO con title_font (la
 // misma fuente arcade que usa todo el resto del juego), en vez de la imagen
 // con las letras del arte (title_menu3/4, sacadas de ROM). Renglones cada 16 px
@@ -2235,6 +2243,7 @@ SceneId showPlayerSelect() {
     u16 prev = 0;
     u8  secretStep = 0;   // progreso dentro de secretSeq
     u16 konamiLast[KONAMI_LEN] = { 0 };   // ultimas entradas (la mas nueva al final)
+    u16 godLast[GOD_LEN] = { 0 };         // (30/11) idem para el codigo de prueba (A B A C A B B)
 
     // Modo ATRACTO: si nadie toca nada durante PLAYER_SELECT_IDLE_SECS, la
     // pantalla se va sola a los perfiles de las tortugas (SCENE_PROFILES), que
@@ -2305,6 +2314,30 @@ SceneId showPlayerSelect() {
                     pauseSetLevelSelect(TRUE);
                     XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo),
                                    SOUND_PCM_CH2, 15, TRUE, FALSE);
+                }
+            }
+        }
+
+        // --- (30/11) Codigo de prueba: sin dano + todo muere de un golpe (ver godSeq) ---
+        {
+            u16 in = 0;
+            if      (justPressedJoy(value, prev, BUTTON_A)) in = BUTTON_A;
+            else if (justPressedJoy(value, prev, BUTTON_B)) in = BUTTON_B;
+            else if (justPressedJoy(value, prev, BUTTON_C)) in = BUTTON_C;
+            if (in) {
+                bool match = TRUE;
+                for (u16 i = 0; i < GOD_LEN - 1; i++) {
+                    godLast[i] = godLast[i + 1];
+                    if (godLast[i] != godSeq[i]) match = FALSE;
+                }
+                godLast[GOD_LEN - 1] = in;
+                if (match && in == godSeq[GOD_LEN - 1]) {
+                    cheatGod = !cheatGod;
+                    for (u16 i = 0; i < GOD_LEN; i++) godLast[i] = 0;
+                    if (cheatGod)
+                        XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+                    else
+                        XGM2_playPCMEx(pause_sfx, sizeof(pause_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
                 }
             }
         }

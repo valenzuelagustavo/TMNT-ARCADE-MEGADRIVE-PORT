@@ -440,7 +440,7 @@ bool shogunPlayerHits(Shogun* s, Player** pls, u8 nPl, s8* killer) {
         s16 dmg = isPlayerSpecialAttack(pls[k]) ? SHOGUN_SPECIAL_DMG
                 : (isPlayerJumpKicking(pls[k]) ? SHOGUN_JUMPKICK_DMG : 1);
         XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        s->hp -= dmg;
+        s->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba
         s->flash = 8;
         s->invuln = SHOGUN_HURT_TICKS;
         if (s->hp <= 0) {

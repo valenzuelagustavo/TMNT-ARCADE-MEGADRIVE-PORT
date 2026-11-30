@@ -401,7 +401,7 @@ void rocksteadyDamage(Rocksteady* r, s16 dmg) {
 
 void rocksteadyDamageEx(Rocksteady* r, s16 dmg, bool special) {
     if (!rocksteadyCanBeHit(r)) return;
-    r->hp -= dmg;
+    r->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba
     if (r->hp <= 0) { rsToDead(r); return; }
     // (12/10) Golpeado yendo a la embestida doble: la deja.
     if (r->state == ROCKSTEADY_DUO_MOVE || r->state == ROCKSTEADY_DUO_WAIT) r->duo = 0;
