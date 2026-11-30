@@ -107,6 +107,7 @@
 #include "level2_1_map.h"    // lvl21Map, tablas de secciones y de camara
 #include "level2_1_limits.h" // lvl21WalkTop/Bot + la cornisa (generado)
 #include "level1.h"          // hud_font (la fuente del HUD vive en el nivel 1)
+#include "level1_far.h"      // (30/11) sprites mudados a FAR
 #include "player.h"
 #include "hud.h"
 #include "enemy.h"    // foot soldiers

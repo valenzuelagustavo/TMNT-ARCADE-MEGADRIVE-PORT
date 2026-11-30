@@ -3,6 +3,7 @@
 
 #include <genesis.h>
 #include "level1.h"      // robot_whip, whip_waves (SPRITE, comparten PAL2)
+#include "level1_far.h"      // (30/11) sprites mudados a FAR
 #include "player.h"      // el robot interactúa con el/los jugador(es)
 
 // ===========================================================================

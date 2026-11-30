@@ -52,6 +52,7 @@
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level8_1.h"          // pal_techno, techno_tiles/map, techno_elevator
 #include "level1.h"            // hud_font
+#include "level1_far.h"      // (30/11) sprites mudados a FAR
 #include "enemies.h"           // foot_soldier (paleta)
 #include "player.h"
 #include "hud.h"

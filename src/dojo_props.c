@@ -5,6 +5,7 @@
 #include "enemy.h"
 #include "audio.h"
 #include "level1.h"            // light_out_bubble (el globo del pozo)
+#include "level1_far.h"      // (30/11) sprites mudados a FAR
 #include "sfx_mix.h"
 #include "dojo_tiger.h"       // (07/11) los tigres de las puertas
 #include "dojo_scorpion.h"    // (27/11) los escorpiones (oleada despues de los soldiers del 2do tigre)

@@ -36,6 +36,7 @@
 #include "techno_hazards.h"    // (18/10) las columnas con laser del final
 #include "robot.h"             // (09/11) Roadkill Rodney (kind 53 del arcade)
 #include "level1.h"            // (09/11) robot_whip
+#include "level1_far.h"      // (30/11) sprites mudados a FAR
 #include "sfx_mix.h"           // (09/11) sfxBoom (la dinamita)
 #include "difficulty.h"        // (09/11) diffWaveExtra (Mousers por hueco)
 
