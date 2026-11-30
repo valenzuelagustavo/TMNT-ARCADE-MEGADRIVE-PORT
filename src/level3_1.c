@@ -441,7 +441,7 @@ static void swGatorUpdate(Player** pls, u8 nPl, s16 camX) {
 #define SW_POLE_GRAV_Q     5        // cuartos de px/f^2 de la caida (~14 frames desde arriba)
 #define SW_POLE_DOWN_T    70        // frames clavados en el piso
 #define SW_POLE_RISE_Q    12        // cuartos de px/frame al subir (3 px/f)
-#define SW_POLE_HIT_OFF   40        // pega cuando le faltan menos de esto para llegar al piso...
+#define SW_POLE_HIT_OFF   40        // toca si la punta esta a menos de esto del piso (mas el salto de la tortuga)
 // (30/11) ya no hay ventana: clavados (POLE_DOWN) pegan todo el tiempo que estan abajo
 #define SW_POLE_HIT_DX    14        // |dx| centro de la tortuga a eje del poste
 #define SW_POLE_HIT_DY    10        // |dy| de carril (pies) a la punta
@@ -553,15 +553,13 @@ static void swPoleUpdate(Player** pls, u8 nPl, s16 camX) {
     }
 
     // --- Golpe: solo mientras caen cerca del piso y un instante despues de clavarse ---
-    // (30/11) Arcade: la reja NO se puede tocar sin lastimarse. Clavada en el piso (POLE_DOWN) pega todo el
-    // tiempo (sin hitMask: la tortuga tirada/invulnerable ya no es golpeable por playerCanBeHit).
-    const bool down = (swPoleS.st == POLE_DOWN);
-    bool live = (swPoleS.st == POLE_FALL && off <= SW_POLE_HIT_OFF) || down;
-    if (!live) return;
+    // (30/11) Arcade: la reja NO se puede tocar sin lastimarse, en ningun momento (cayendo, clavada o
+    // subiendo). Toca si la punta esta a la altura del cuerpo de la tortuga (SW_POLE_HIT_OFF + su salto):
+    // arriba, esperando, pasa por encima. Sin hitMask: la protege la invulnerabilidad de playerCanBeHit.
     for (u8 i = 0; i < nPl; i++) {
-        if (!down && (swPoleS.hitMask & (1 << i))) continue;
         Player* p = pls[i];
         if (!playerCanBeHit(p)) continue;
+        if (off > (s16)(SW_POLE_HIT_OFF + getPlayerJumpZ(p))) continue;
         s16 fy  = getPlayerY(p);
         s16 pcx = getPlayerHurtCX(p);
         for (u16 k = 0; k < SW_POLE_N; k++) {
