@@ -191,7 +191,7 @@ static const s16 swHoles[SW_HOLES_N][2] = {
     { 449, 79 },    // bajo, a la derecha del primer caño redondo
     { 531, 45 },    // alto, al lado del parche claro
     { 692, 45 },    // alto, antes del caño de las rejas
-    { 861, 71 },    // bajo, despues de las rejas (sin Mousers: queda roto)
+    { 861, 71 },    // bajo, despues de las rejas (5 Mousers; 30/11: llega sano y se raja como los demas)
     { 1045, 45 },   // alto, en la sala de Baxter
 };
 static struct { u8 on, hole, left; u16 t; } swHole[SW_HOLE_MAX];
@@ -442,7 +442,7 @@ static void swGatorUpdate(Player** pls, u8 nPl, s16 camX) {
 #define SW_POLE_DOWN_T    70        // frames clavados en el piso
 #define SW_POLE_RISE_Q    12        // cuartos de px/frame al subir (3 px/f)
 #define SW_POLE_HIT_OFF   40        // pega cuando le faltan menos de esto para llegar al piso...
-#define SW_POLE_HIT_T      8        // ...y hasta estos frames despues de clavarse
+// (30/11) ya no hay ventana: clavados (POLE_DOWN) pegan todo el tiempo que estan abajo
 #define SW_POLE_HIT_DX    14        // |dx| centro de la tortuga a eje del poste
 #define SW_POLE_HIT_DY    10        // |dy| de carril (pies) a la punta
 #define SW_POLE_BARS       3        // barras que saca (golpe duro, derriba)
@@ -553,11 +553,13 @@ static void swPoleUpdate(Player** pls, u8 nPl, s16 camX) {
     }
 
     // --- Golpe: solo mientras caen cerca del piso y un instante despues de clavarse ---
-    bool live = (swPoleS.st == POLE_FALL && off <= SW_POLE_HIT_OFF) ||
-                (swPoleS.st == POLE_DOWN && swPoleS.t <= SW_POLE_HIT_T);
+    // (30/11) Arcade: la reja NO se puede tocar sin lastimarse. Clavada en el piso (POLE_DOWN) pega todo el
+    // tiempo (sin hitMask: la tortuga tirada/invulnerable ya no es golpeable por playerCanBeHit).
+    const bool down = (swPoleS.st == POLE_DOWN);
+    bool live = (swPoleS.st == POLE_FALL && off <= SW_POLE_HIT_OFF) || down;
     if (!live) return;
     for (u8 i = 0; i < nPl; i++) {
-        if (swPoleS.hitMask & (1 << i)) continue;
+        if (!down && (swPoleS.hitMask & (1 << i))) continue;
         Player* p = pls[i];
         if (!playerCanBeHit(p)) continue;
         s16 fy  = getPlayerY(p);
@@ -680,13 +682,14 @@ static void swPizzaUpdate(Player** pls, u8 nPl, s16 camX) {
 // mientras el hueco esta en pantalla (30 tiles cada uno).
 // ---------------------------------------------------------------------------
 #define SW_CRACK_T       6      // frames por paso de la rajadura
-#define SW_PATCH_N       4
+#define SW_PATCH_N       5
 enum { PATCH_CLOSED = 0, PATCH_CRACKING, PATCH_OPEN };
 static const struct { s16 x, y, w; u8 hole; const SpriteDefinition* def; } swPatchDef[SW_PATCH_N] = {
     {  424,  58, 48, 0, &sewer_hole_0 },   // y de mundo = y del fondo - 32
     {  508,  29, 48, 1, &sewer_hole_1 },
     {  669,  29, 48, 2, &sewer_hole_2 },
     { 1022,  29, 48, 4, &sewer_hole_3 },
+    {  848,  56, 48, 3, &sewer_hole_4 },   // (30/11) el hueco bajo de despues de las rejas: tambien llega sano
 };
 static struct { u8 st, frame, tick; Sprite* spr; } swPatch[SW_PATCH_N];
 

@@ -7669,3 +7669,9 @@ Pedido de Gustavo (para testear mas rapido, como el codigo de antes): en la pant
 - level3_1.c: los misiles de la cloaca ahora se destruyen con un golpe de la tortuga (misma lane, a la altura del misil): explotan y dan +1. Antes solo se esquivaban.
 - Sin cambios: las tapas de alcantarilla devueltas siguen dando +1 por kill; el +1 por kill normal de la tortuga tambien. No existe un farol interactivo en el codigo (los de la nieve son fondo), asi que queda pendiente.
 - Compile de los 7 .c en EN/ES/PT sin errores. NO probado en consola.
+
+### 179 · (30/11) Cloaca: la reja lastima al tocarla y el hueco 3 llega sano
+- Feedback de testers (arcade): la reja de la cloaca no se puede tocar sin lastimarse, y el hueco de donde salen los Mousers (el de despues de las rejas) ya estaba abierto al llegar.
+- level3_1.c swPoleUpdate: antes la reja solo pegaba al caer cerca del piso y 8 cuadros despues de clavarse; ahora, mientras esta clavada (POLE_DOWN), pega todo el tiempo a la tortuga que la toca (|dx|<=14 del eje, |dy|<=10 de la punta), con el mismo golpe duro (3 barras, derriba). Sin hitMask en ese estado: la protege la invulnerabilidad normal (playerCanBeHit). Al caer sigue siendo un golpe por caida y tortuga. SW_POLE_HIT_T quedo sin uso (se saco el define).
+- Hueco 3 ({861,71}, 5 Mousers en la oleada x 844): era el unico hueco de las oleadas sin parche de pared sana, por eso se veia roto desde que se llegaba. Parche nuevo res/images/lvl_3_sewer/sewer_hole_4.png (caja 848,88 48x40 del fondo, generado con tools/gen_sewer_holes.py, BOXES ahora tiene 5 cajas; los 4 PNG anteriores salen identicos), declarado en level3_1_far.res (6x5 tiles) y en swPatchDef (SW_PATCH_N 5, x 848, y 56). Se raja como los demas cuando arranca la oleada.
+- Compile de level3_1.c en EN/ES/PT sin errores (con el extern de sewer_hole_4 puesto a mano en el header generado). NO se corrio rescomp ni la consola: hay que recompilar todo.

@@ -13,6 +13,7 @@
 # y despues se suelta el sprite: queda el hueco del fondo.
 #   res/images/lvl_3_sewer/sewer_hole_N.png  (N = 0..3), 3 frames en fila
 # Las cajas (x, y en el fondo, ancho, alto) estan en BOXES y en level3_1.c
+# (30/11: el hueco 3 se agrego como sewer_hole_4.png; N sigue el orden de BOXES, no el numero de hueco)
 # (swPatch: misma posicion, y de mundo = y del fondo - 32).
 #
 # Uso: python3 tools/gen_sewer_holes.py   (necesita numpy, scipy, Pillow)
@@ -27,7 +28,8 @@ D = os.path.join(ROOT, 'res', 'images', 'lvl_3_sewer')
 BOXES = [(424, 90, 48, 40),     # hueco 0: el bajo, al lado del caño redondo
          (508, 61, 48, 32),     # hueco 1: alto
          (669, 61, 48, 32),     # hueco 2: alto, antes de las rejas
-         (1022, 61, 48, 32)]    # hueco 4: alto, sala de Baxter
+         (1022, 61, 48, 32),    # hueco 4: alto, sala de Baxter
+         (848, 88, 48, 40)]     # hueco 3: el bajo de despues de las rejas (sewer_hole_4.png; 30/11)
 STAGES = (0.30, 0.65)
 
 
