@@ -28,6 +28,7 @@
 
 #include <genesis.h>
 #include "difficulty.h"  // (20/10) vida de Krang y Shredder segun jugadores
+#include "heap_guard.h"   // (30/11) heapGuardFix cada cuadro
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "level9_1.h"          // final_room, final_portal (rescomp)
@@ -485,6 +486,7 @@ SceneId showScene91() {
         drawPlayers(pls, nPl, camX, camY);
         playerBadgeUpdate(pls, nPl, camX, camY);   // (12/11)
         cpuMeterTick(BG_A);   // (25/11) medidor de CPU de la build de testers
+        heapGuardFix();   // (30/11) cada cuadro: si la pila piso el fin del heap, el siguiente MEM_alloc no se la lleva (heap_guard.h; reporte: ILLEGAL INSTRUCTION en el ascensor del Technodrome)
         SPR_update();
         SYS_doVBlankProcess();
     }

@@ -47,6 +47,7 @@
 #include <genesis.h>
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
+#include "heap_guard.h"   // (30/11) heapGuardFix cada cuadro
 #include "difficulty.h"  // (20/10) foot soldiers extra por oleada
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
@@ -1320,6 +1321,7 @@ SceneId showScene81() {
 
         playerBadgeUpdate(pls, nPl, cameraX, cameraY);   // (12/11)
         cpuMeterTick(BG_A);   // (25/11) medidor de CPU de la build de testers
+        heapGuardFix();   // (30/11) cada cuadro: si la pila piso el fin del heap, el siguiente MEM_alloc no se la lleva (heap_guard.h; reporte: ILLEGAL INSTRUCTION en el ascensor del Technodrome)
         SPR_update();
         SYS_doVBlankProcess();
     }
