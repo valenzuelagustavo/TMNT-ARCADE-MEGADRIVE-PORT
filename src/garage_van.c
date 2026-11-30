@@ -26,6 +26,12 @@
 #define VAN_VRAM_T       120       // espera maxima por VRAM libre
 #define VAN_LOAD_CHUNK    48       // tiles por frame (1,5 KB de DMA)
 #define VAN_SETTLE_MAX   120
+// (30/11) Reporte de un tester (v0.7.0): "al vencer al jefe, las tortugas de la parte de arriba deben bajar solas a la
+// altura de la flecha roja para que no se superpongan los sprites". La camioneta entra por la izquierda y tapa el piso
+// de arriba: antes de que arranque, las que estan MAS ARRIBA de VAN_CLEAR_Y caminan derecho hacia abajo hasta ahi
+// (las que ya estan mas abajo no se mueven). VAN_CLEAR_MAX: tope en frames por si alguna se traba.
+#define VAN_CLEAR_Y      200
+#define VAN_CLEAR_MAX    150
 #define VAN_KNOT_F         6       // frames entre dos puntos de la tabla de entrada
 #define VAN_ARRIVE_T      10       // parada, antes de abrir la puerta
 #define VAN_DOOR_STEP_F    5       // frames por paso de la puerta (3 pasos)
@@ -74,6 +80,8 @@ static bool           aprCov;
 static u8             pst[MAX_PLAYERS];
 static u8             nextJump;
 static u16            jumpT;
+static bool           clearDone;       // (30/11) ya bajaron todas de la parte de arriba
+static u16            clearT;
 static u16            insideT;
 static Sprite*        bub;             // el globo "Let's move it"
 static bool           reloadPending;   // un defrag de afuera mudo el bloque
@@ -134,6 +142,7 @@ void vanInit(void) {
     aprCov = FALSE;
     for (u8 k = 0; k < MAX_PLAYERS; k++) pst[k] = PS_WALK;
     nextJump = 0; jumpT = 0; insideT = 0; reloadPending = FALSE;
+    clearDone = FALSE; clearT = 0;
     bub = NULL;
 }
 
@@ -299,11 +308,29 @@ bool vanUpdate(Player** pls, u8 nPl, s16 camX) {
             pls[k]->jumpZ = 0; pls[k]->jumpZq = 0;
         }
         stageScriptMask = 0x0F;
-        XGM2_playPCMEx(car_sfx, sizeof(car_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);   // (placeholder)
         st = VS_ENTER; t = 0;
         break;
     }
     case VS_ENTER: {
+        if (!clearDone) {
+            // (30/11) Antes de que entre la camioneta: las de arriba bajan solas hasta VAN_CLEAR_Y (ver arriba).
+            bool ok = TRUE;
+            for (u8 k = 0; k < nPl; k++) {
+                if (pst[k] == PS_GONE) continue;
+                Player* p = pls[k];
+                if (p->y < VAN_CLEAR_Y) {
+                    if (!playerCutsceneWalkTo(p, p->x, VAN_CLEAR_Y)) ok = FALSE;
+                } else {
+                    playerCutsceneStand(p);
+                }
+            }
+            if (ok || ++clearT >= VAN_CLEAR_MAX) {
+                clearDone = TRUE;
+                // (30/11) el sonido de la camioneta, recien cuando arranca (antes sonaba al terminar el SETTLE)
+                XGM2_playPCMEx(car_sfx, sizeof(car_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);   // (placeholder)
+            }
+            break;
+        }
         playersStand(pls, nPl);
         u16 seg = (u16)(t / VAN_KNOT_F);
         u16 f   = (u16)(t % VAN_KNOT_F);

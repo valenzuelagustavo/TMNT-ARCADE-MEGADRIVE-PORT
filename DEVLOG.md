@@ -7642,3 +7642,10 @@ Pedido de Gustavo: los SFX de los Mouser de The Sewer, tambien en todas sus otra
 
 ### 174 · (30/11) April (1-2): se vuelve a los colores de antes
 El "amarilleado" de DEVLOG 171 (tools/gen_april_l12.py yellowize + res/sprites/april_l12.png) no quedo bien. Se restauran la imagen y el script tal como estaban antes (commit 06e8c74). El reporte del tester ("April needs to be more yellow like later levels") queda pendiente: se lo encarga Gustavo al artista.
+
+### 175 · (30/11) Garaje (4-1): las tortugas de arriba bajan solas antes de que entre la camioneta
+Reporte de un tester (v0.7.0, Everdrive, con capturas): "al vencer al jefe, las tortugas de la parte de arriba deben bajar solas a la altura de la flecha roja para que no se superpongan los sprites". La camioneta entra por la izquierda sobre el piso de arriba (mundo y ~128-160) y la tortuga que se quedo ahi quedaba encima de la camioneta (en la captura, Leo parado sobre la carroceria).
+- garage_van.c, VS_ENTER: antes de mover la camioneta, cada tortuga con p->y < VAN_CLEAR_Y (200, la altura de la flecha: punta a ~y 200 en la captura de 320x224 escalada) camina derecho hacia abajo hasta VAN_CLEAR_Y con playerCutsceneWalkTo (x sin cambiar); las que ya estan mas abajo no se mueven. Recien cuando bajaron todas (o a los VAN_CLEAR_MAX = 150 cuadros, por si alguna se traba) entra la camioneta.
+- El sonido de la camioneta (car_sfx) se movio de "fin del SETTLE" a "arranca la entrada", para que no suene ~1 s antes de que se vea.
+- Despues, el abordaje de siempre (VS_BOARD: caminan a VAN_WAIT_Y y saltan adentro).
+- Compile de garage_van.c en EN/ES/PT sin errores ni warnings. NO probado en consola. A mirar: que la altura 200 coincida con la flecha, que bajen sin traba (con 1-4 tortugas, una de ellas muerta/game over), que la camioneta no las tape al entrar, y que el abordaje siga igual de bien desde ese piso.
