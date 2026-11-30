@@ -21,6 +21,7 @@
 // Graficos: tools/gen_highscore.py (hiscore_gfx.c y hs_portraits.png).
 // ============================================================================
 #include <genesis.h>
+#include "build_config.h"   // TMNT_TESTER (marcas de depuracion)
 #include "scenes.h"
 #include "hud.h"            // playerJoy
 #include "player.h"         // playerFinalPeek, MAX_PLAYERS
@@ -148,6 +149,24 @@ static void hsInsert(u8 rank, const char* name, u16 score, u8 ch) {
 // Dibujo: fuente alta (8x16) en BG_A, degrade en BG_B, marco
 // ---------------------------------------------------------------------------
 static u16 hsFontBase, hsFrameBase, hsGradBase;
+
+// (30/11) DEPURACION (builds TMNT_TESTER = 1): marca de 2 caracteres (+ hasta 2 digitos) arriba a la izquierda (fila 0,
+// la fuente del sistema, paleta PAL3 con el color 63 en blanco) en cada paso de la carga de iniciales. Si el juego se
+// cuelga tras creditos / game over, la marca que queda dice el ultimo paso. Con TMNT_TESTER = 0 desaparece.
+#if TMNT_TESTER
+static void hsTrace(const char* code, s16 a, s16 b) {
+    char buf[8]; u16 n = 0;
+    buf[n++] = code[0]; buf[n++] = code[1];
+    if (a >= 0) { buf[n++] = ' '; buf[n++] = (char)('0' + a % 10); }
+    if (b >= 0) { buf[n++] = ' '; buf[n++] = (char)('0' + b % 10); }
+    buf[n] = 0;
+    PAL_setColor(63, 0x0EEE);
+    VDP_drawTextEx(BG_A, buf, TILE_ATTR(PAL3, TRUE, FALSE, FALSE), 0, 0, DMA);
+}
+#define HS_TRACE(c, a, b) hsTrace(c, a, b)
+#else
+#define HS_TRACE(c, a, b) ((void)0)
+#endif
 
 static void hsLoadGfx(const u32* gradTiles) {
     hsFontBase  = TILE_USER_INDEX;
@@ -323,7 +342,9 @@ static bool hsInputStep(HsInput* in) {
 
 static void hsEntryAll(HsInput* in, u8 n) {
     hsSceneBegin();
+    HS_TRACE("A1", -1, -1);
     hsLoadGfx(hsGradEntryTiles);
+    HS_TRACE("A2", -1, -1);
 
     bool entering[4] = { FALSE, FALSE, FALSE, FALSE };
     for (u8 i = 0; i < n; i++) {
@@ -343,6 +364,7 @@ static void hsEntryAll(HsInput* in, u8 n) {
     // del selector) los que cargan, en negro (PAL2) los demas.
     for (u8 t = 0; t < 4; t++)
         hsPortrait(t, (s16)(12 + 80 * t), 64, entering[t] ? PAL1 : PAL2);
+    HS_TRACE("A3", -1, -1);
     SPR_update();
     hsFadeIn(hsPalEntry, hs_portraits.palette->data, hsPalBlack, hsPalBlack);
 
@@ -356,18 +378,23 @@ static void hsEntryAll(HsInput* in, u8 n) {
         SYS_doVBlankProcess();
         if (all) break;
     }
+    HS_TRACE("A5", -1, -1);
     // Sin tiempo: a cada uno lo que le haya quedado.
     for (u8 i = 0; i < n; i++)
         for (s16 c = 0; c < HS_NAME; c++) hsLetter(&in[i], c, in[i].name[c], HS_WHITE);
     for (u16 t = 0; t < fps; t++) SYS_doVBlankProcess();
+    HS_TRACE("A6", -1, -1);
     hsSceneEnd();
+    HS_TRACE("A7", -1, -1);
 }
 
 SceneId showHiscoreEntry(void) {
     for (u8 k = 0; k < MAX_PLAYERS; k++) hsNew[k] = -1;
+    HS_TRACE("H0", -1, -1);
     // La SRAM se lee con el sonido callado (ver hsSramIO).
     XGM2_stop();
     hiscoreLoad();
+    HS_TRACE("H1", -1, -1);
 
     // Jugadores de esta partida, de mayor a menor puntaje.
     u8 order[MAX_PLAYERS], n = 0;
@@ -395,12 +422,15 @@ SceneId showHiscoreEntry(void) {
         in[m].k = k; in[m].ch = chs[k] & 3; in[m].rank = rank; in[m].score = sc[k];
         m++;
     }
+    HS_TRACE("H2", n, m);
     if (m) {
         // (20/10) Por ahora, "02 - Character Profiles" mientras se cargan
         // las iniciales (en loop: setLoopNumber(-1) antes del play).
         XGM2_setLoopNumber(-1);
         playMusicVol(music_profiles, 80);
+        HS_TRACE("H3", -1, -1);
         hsEntryAll(in, m);
+        HS_TRACE("H4", -1, -1);
         for (u8 i = 0; i < m; i++) {
             HsEntry* e = &hsTable[in[i].rank];
             e->name[0] = in[i].name[0];
@@ -410,6 +440,7 @@ SceneId showHiscoreEntry(void) {
         }
         XGM2_stop();
         hsSramSave();
+        HS_TRACE("H5", -1, -1);
     }
     return SCENE_HISCORE_BOARD;
 }
