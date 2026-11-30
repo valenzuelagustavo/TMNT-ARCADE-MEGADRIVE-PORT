@@ -437,6 +437,12 @@ WAV lets_move_vo      "audio/6650/lets_move.wav" XGM2 6650
 // queda en res/audio/hang_on_guys.wav.
 //   hang_on_guys_vo        0,931s  pico 78%  rms 20,5%
 WAV hang_on_guys_vo   "audio/6650/hang_on_guys.wav" XGM2 6650
+// (30/11) Fabrica (7-1): "We gotta save Splinter" al entrar al nivel (src/level7_1.c, con el globo
+// we_got_to_save_splinter_bubble). Llego MONO 16-bit 20000 Hz de 1,28 s (pico 73%, rms 15%): mismo tratamiento que
+// hang_on_guys (tools/gen_we_got_to_save_splinter.py: puntas recortadas, ganancia a rms ~21%, 6650 Hz). El original
+// queda en res/audio/we_got_to_save_splinter.wav.
+//   we_got_to_save_splinter_vo   1,274s  pico 73%  rms 21%  8.475 B
+WAV we_got_to_save_splinter_vo "audio/6650/we_got_to_save_splinter.wav" XGM2 6650
 // (23/11) Garage, Mega Mode: Baxter-mosca al entrar volando (src/baxter_fly.c, con el globo final_insult_bubble).
 // Llego MONO 8-bit 11025 Hz de 1,73 s, muy bajo (pico 27%, rms 4,6%): puntas recortadas (10 ms antes / 20 ms despues),
 // ganancia x3,2 con la rodilla suave tanh desde el 60% hasta pico 78% y rms 20,5% sobre la voz (14,5% contando los

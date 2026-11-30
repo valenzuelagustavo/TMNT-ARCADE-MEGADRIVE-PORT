@@ -33,7 +33,7 @@
 #include "baxter.h"            // (18/10) baxterRat*: los Mousers sueltos
 #include "factory_fx.h"        // (18/10) lasers, capsula y abejas
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
-#include "level7_1_far.h"     // (12/11) splinter_tied / splinter_free: Splinter liberado (FAR)
+#include "level7_1_far.h"     // (12/11) splinter_tied / splinter_free: Splinter liberado (FAR); (30/11) we_got_to_save_splinter_bubble
 #include "techno_hazards.h"    // (18/10) las columnas con laser del final
 #include "robot.h"             // (09/11) Roadkill Rodney (kind 53 del arcade)
 #include "level1.h"            // (09/11) robot_whip
@@ -1192,6 +1192,48 @@ static void bossStart71(s16 camX, s16 levelW) {
 }
 
 // ---------------------------------------------------------------------------
+// (30/11) "We gotta save Splinter": apenas entran las tortugas al nivel (terminada la intro de los Mousers) suena la
+// voz (canal de las voces, como hang_on_guys / pizza_time) y el globo (we_got_to_save_splinter_bubble, 64x32, PAL1,
+// tools/gen_globos_lang.py) sigue la cabeza de P1 mientras dura. Una sola vez por partida del nivel.
+// ---------------------------------------------------------------------------
+#define SAVE_BUB_TAIL_X    38      // columna de la punta de la cola del globo (la cola es la del hang_on_guys)
+#define SAVE_BUB_HEAD      66      // de los pies a lo alto de la cabeza (como HITBTN_HEAD en player.c)
+#define SAVE_BUB_GAP        2      // aire entre la punta de la cola y la cabeza
+#define SAVE_BUB_MIN_Y      4      // mientras cae desde arriba no se sale por el borde de arriba
+#define SAVE_BUB_TAIL_F     6      // cuadros que sigue el globo despues de la voz
+static u8      saveSt;             // 0 todavia no, 1 sonando, 2 ya fue
+static u16     saveT;
+static Sprite* saveBub;
+
+static void saveSplinterUpdate71(Player** pls, s16 camX) {
+    if (saveSt == 2) return;
+    Player* p = pls[0];
+    if (saveSt == 0) {
+        saveSt = 1; saveT = 0;
+        XGM2_playPCMEx(we_got_to_save_splinter_vo, sizeof(we_got_to_save_splinter_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+        if (sprVramFits(we_got_to_save_splinter_bubble.maxNumTile)) {
+            saveBub = SPR_addSprite(&we_got_to_save_splinter_bubble, 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+            if (saveBub) SPR_setDepth(saveBub, SPR_MIN_DEPTH);
+        }
+    }
+    const u16 voF = (u16)(((u32) sizeof(we_got_to_save_splinter_vo) * (IS_PAL_SYSTEM ? 50 : 60)) / 6650);
+    if (++saveT >= (u16)(voF + SAVE_BUB_TAIL_F)) {
+        if (saveBub) { SPR_releaseSprite(saveBub); saveBub = NULL; }
+        saveSt = 2;
+        return;
+    }
+    if (saveBub) {
+        // En el 7-1 no hay camara vertical (stageCamY = 0): la cabeza esta a (p->y - Z - HEAD) de pantalla.
+        s16 bx = (s16)(p->x - camX + PLAYER_SPRITE_W / 2 - SAVE_BUB_TAIL_X);
+        s16 by = (s16)(p->y - stageCamY - playerDrawZ(p) - SAVE_BUB_HEAD - 32 - SAVE_BUB_GAP);
+        if (bx < 0) bx = 0;
+        if (bx > SCREEN_W - 64) bx = (s16)(SCREEN_W - 64);
+        if (by < SAVE_BUB_MIN_Y) by = SAVE_BUB_MIN_Y;
+        SPR_setPosition(saveBub, bx, by);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // (18/10) Ganchos del nivel: Splinter + Mousers + lasers/capsula/abejas +
 // columnas.
 // ---------------------------------------------------------------------------
@@ -1210,6 +1252,7 @@ static void levelInit71(void) {
     baxterRatInitAll();
     thInit(stageExtraVram(), pillars71, 2, 78);   // 78: sin camara vertical
     pizzaInit71();
+    saveSt = 0; saveT = 0; saveBub = NULL;       // (30/11) "We gotta save Splinter" (los sprites los libera clearScene)
 }
 
 static void levelUpdate71(Player** pls, u8 nPl, s16 camX) {
@@ -1227,6 +1270,7 @@ static void levelUpdate71(Player** pls, u8 nPl, s16 camX) {
     baxterRatPlayerHits(pls, nPl);
     thPillarsUpdate(pls, nPl, camX, 0);
     pizzaUpdate71(pls, nPl, camX);               // (03/11) ya activas con el jefe
+    saveSplinterUpdate71(pls, camX);             // (30/11) voz + globo al entrar
 }
 
 static void levelRelease71(void) {
@@ -1243,6 +1287,7 @@ static void levelRelease71(void) {
     tntReleaseAll();
     thRelease();
     pizzaRelease71();
+    if (saveBub) { SPR_releaseSprite(saveBub); saveBub = NULL; }     // (30/11)
 }
 
 static bool bossUpdate71(Player** pls, u8 nPl, s16 camX) {

@@ -222,6 +222,8 @@ SPEC.update({
                          'pt': [('Venham pegar,', 'l'), ('cabeça-oca!', 'r')]},
     'kiss_bubble':      {'es': [('¡Te debo una!', 'c')], 'pt': [('Te devo uma', 'c')]},
 })
+SPEC['we_got_to_save_splinter'] = {'es': [('¡Salvemos a', 'l'), ('Splinter!', 'r')],
+                                   'pt': [('Vamos salvar', 'l'), ('o Splinter!', 'r')]}
 TWO_LINE_BASES = (12, 22)
 ONE_LINE_BASE = {64: 18}
 
@@ -235,6 +237,28 @@ EXTRA = {
     'cut_rock_bubble':  ('images/lvl_3_sewer/cut_rock_bubble.png', 5, 5, 14),
     'kiss_bubble':      ('images/lvl_4_garage/kiss/kiss_bubble.png', 5, 5, 10),
 }
+
+
+# --- plantilla inglesa de "We gotta save Splinter" (30/11): no existe en el arcade como PNG, el usuario paso una captura 3,2x de un
+# globo 64x32. Se rehace con la forma de hang_on_guys (mismo contorno/cola) y la fuente de arriba, 2 lineas (bases 12 y 22).
+EN_TEMPLATES = {'we_got_to_save_splinter': ('hang_on_guys', [('We gotta', 'l'), ('save Splinter', 'r')])}
+
+
+def make_en_templates():
+    for name, (src, lines) in EN_TEMPLATES.items():
+        im = Image.open(os.path.join(SPR, '%s_baloon.png' % src))
+        a = np.array(im)
+        ol = orig_lines(a)
+        ux0, ux1 = min(l[2] for l in ol), max(l[3] for l in ol)
+        a[np.isin(a, (7, 8))] = 11
+        for k, (t, al) in enumerate(lines):
+            tw = text_w(t)
+            x = ux0 if al == 'l' else ux1 - tw + 1
+            draw(a, t, x, TWO_LINE_BASES[k])
+        out = Image.fromarray(a, 'P')
+        out.putpalette(im.getpalette())
+        kw = {'transparency': im.info['transparency']} if 'transparency' in im.info else {}
+        out.save(os.path.join(SPR, '%s_baloon.png' % name), **kw)
 
 
 def render(name, lang, report):
@@ -324,6 +348,7 @@ def render_roof(lang, report):
 
 def main():
     report = []
+    make_en_templates()
     for lang in ('es', 'pt'):
         render_roof(lang, report)
     sheet = []

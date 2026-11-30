@@ -13,3 +13,6 @@ SPRITE splinter_tied "images/lvl_7_factory/splinter_tied_gen.png" 5 10 FAST 0
 SPRITE splinter_free "images/lvl_7_factory/splinter_free_gen.png" 7 10 FAST 0
 // (27/11) Desde res/level7_1.res (lo NEAR paso de 3 MB): abejas 32x32 de la fabrica (PAL3), solo las carga SPR_addSprite (factory_fx.c).
 SPRITE factory_bee      "images/lvl_7_factory/factory_bee_gen.png"      4 4 FAST 0
+// (30/11) Globo "We gotta save Splinter" al entrar al nivel (tools/gen_globos_lang.py), paleta de las tortugas (PAL1). Solo lo carga
+// SPR_addSprite (level7_1.c): puede ir en FAR.
+SPRITE we_got_to_save_splinter_bubble "sprites/we_got_to_save_splinter_baloon.png" 8 4 FAST 0

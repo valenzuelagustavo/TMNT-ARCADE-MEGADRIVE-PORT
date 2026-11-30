@@ -45,6 +45,7 @@ LANG_ASSETS = [
     {'en': 'sprites/cork_screw_baloon.png', 'es': 'images/lang/es/cork_screw_baloon.png', 'pt': 'images/lang/pt/cork_screw_baloon.png'},
     {'en': 'sprites/lets_move_baloon.png', 'es': 'images/lang/es/lets_move_baloon.png', 'pt': 'images/lang/pt/lets_move_baloon.png'},
     {'en': 'sprites/hang_on_guys_baloon.png', 'es': 'images/lang/es/hang_on_guys_baloon.png', 'pt': 'images/lang/pt/hang_on_guys_baloon.png'},
+    {'en': 'sprites/we_got_to_save_splinter_baloon.png', 'es': 'images/lang/es/we_got_to_save_splinter_baloon.png', 'pt': 'images/lang/pt/we_got_to_save_splinter_baloon.png'},
     {'en': 'sprites/tora_ice_baloon.png', 'es': 'images/lang/es/tora_ice_baloon.png', 'pt': 'images/lang/pt/tora_ice_baloon.png'},
     {'en': 'sprites/final_insult_baloon.png', 'es': 'images/lang/es/final_insult_baloon.png', 'pt': 'images/lang/pt/final_insult_baloon.png'},
     {'en': 'sprites/help_baloon.png', 'es': 'images/lang/es/help_baloon.png', 'pt': 'images/lang/pt/help_baloon.png'},
