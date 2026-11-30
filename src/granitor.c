@@ -609,6 +609,11 @@ static bool granTryBlow(Granitor* g, Player** pls, u8 nPl) {
 }
 
 void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
+    if (g->state == GRAN_GONE && g->sprite) {       // (30/11) el montoncito sigue a la camara
+        g->camX = camX;
+        granitorRender(g);
+        return;
+    }
     if (g->state == GRAN_INACTIVE || g->state == GRAN_GONE || !g->sprite) return;
 
     g->camX = camX;
@@ -779,8 +784,10 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
         } else if (g->timer > GRAN_DEATH_PILE_T) {
             gBoomsReleaseAll();                  // (18/10)
             g->state = GRAN_GONE;
-            SPR_releaseSprite(g->sprite);
-            g->sprite = NULL;
+            // (30/11) Arcade: el montoncito de rocas se queda en el piso. El sprite (cuadro GRAN_DMG_PILE) sigue
+            // dibujandose en GONE (ver el principio de granitorUpdate) y lo suelta granitorRelease.
+            g->flash = 0;
+            SPR_setVisibility(g->sprite, VISIBLE);
             granitorFlameReleaseAll();
             return;
         }

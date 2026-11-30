@@ -680,6 +680,13 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
         }
         if (t >= SHRED_DEATH_T) {
             s->state = SHRED_GONE;
+            if (!s->clone) {
+                // (30/11) Arcade: el verdadero se queda tirado en el piso (un solo sprite, el de la caida de la
+                // copia: SHRED_ANIM_B_DEATH, ultimo cuadro). Lo suelta shredderRelease.
+                SPR_setAnimAndFrame(s->sprite, SHRED_ANIM_B_DEATH, 2);
+                render(s, TRUE);
+                return;
+            }
             SPR_releaseSprite(s->sprite);
             s->sprite = NULL;
             return;

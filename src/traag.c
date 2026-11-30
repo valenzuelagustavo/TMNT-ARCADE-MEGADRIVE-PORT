@@ -316,7 +316,7 @@ void traagMissileReleaseAll(void) {
 // ---------------------------------------------------------------------------
 // TRAAG
 // ---------------------------------------------------------------------------
-static u16 traagPal[16], traagPalBurn[16];
+static u16 traagPal[16], traagPalBurn[16], traagPalHeap[16];
 
 void traagInit(Traag* g) {
     memset(g, 0, sizeof(Traag));
@@ -369,6 +369,18 @@ void traagSpawn(Traag* g, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBo
     const u16* palSrc = (const u16*)FAR_SAFE(traag_boss.palette->data, 32);
     for (u16 i = 0; i < 16; i++) traagPal[i] = palSrc[i];
     bossFlashBurn(traagPal, traagPalBurn);
+    // (30/11) Paleta del montoncito (restos de Traag): menos brillante y menos "dorada" (feedback de testers):
+    // 30 % hacia el gris y 80 % de luz.
+    traagPalHeap[0] = traagPal[0];
+    for (u16 i = 1; i < 16; i++) {
+        u16 c = traagPal[i];
+        u16 r = (c >> 8) & 0xF, gg = (c >> 4) & 0xF, b = c & 0xF;
+        u16 avg = (u16)((r + gg + b) / 3);
+        r  = (u16)(((r  * 7 + avg * 3) / 10) * 4 / 5);
+        gg = (u16)(((gg * 7 + avg * 3) / 10) * 4 / 5);
+        b  = (u16)(((b  * 7 + avg * 3) / 10) * 4 / 5);
+        traagPalHeap[i] = (u16)((r << 8) | (gg << 4) | b);
+    }
     PAL_setPalette(PAL3, traagPal, DMA);
     // (21/10) PAL2 (la de los soldiers, que ya no quedan): la explosion de
     // Baxter con sus colores.
@@ -642,6 +654,12 @@ static void traagMove(Traag* g, Player** pls) {
 }
 
 void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
+    if (g->state == TRAAG_GONE && g->sprite) {       // (30/11) los restos siguen a la camara
+        g->camX = camX;
+        g->camY = camY;
+        traagRender(g);
+        return;
+    }
     if (g->state == TRAAG_INACTIVE || g->state == TRAAG_GONE || !g->sprite) return;
 
     g->camX = camX;
@@ -720,12 +738,13 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
         if (g->timer >= TRAAG_DEFEAT_WAIT) traagDeathBoomsStep();
         if (g->timer == TRAAG_DEFEAT_HEAP) {
             seqStill(g, TRAAG_ANIM_DEFEAT, 1);     // el montoncito
+            PAL_setPalette(PAL3, traagPalHeap, DMA_QUEUE);   // (30/11) menos brillante / dorado
             sfxBoom(15);
         }
         if (g->timer >= TRAAG_DEFEAT_END) {
             g->state = TRAAG_GONE;
-            SPR_releaseSprite(g->sprite);
-            g->sprite = NULL;
+            // (30/11) Arcade: los restos de Traag se quedan en el piso. El sprite sigue dibujandose en GONE
+            // (principio de traagUpdate) y lo suelta traagRelease.
             traagMissileReleaseAll();
             return;
         }

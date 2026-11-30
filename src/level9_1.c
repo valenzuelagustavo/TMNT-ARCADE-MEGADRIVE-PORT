@@ -64,6 +64,7 @@ extern u8 cantidadJugadores;
 #define L9_KRANG_LANE_T   172          // Krang es alto: no sube tanto (HUD), y las
                                        // tortugas tampoco mientras pelean con el
 #define L9_CLEAR_SECS       5
+#define L9_CORPSE_SECS      2           // (30/11) Shredder tirado en el piso antes de que explote el tecnodromo
 #define VOL_MUSIC          80
 
 // Ciclo de colores del portal (el de Ray): rota las rayas y titila un trio.
@@ -217,6 +218,7 @@ SceneId showScene91() {
     shredderInit(&clone2);
     clone2.second = 1;
     u8 phase = 0;                       // 0 espera, 1 Krang, 2 Shredder, 3 explota
+    u16 corpseT = 0;                    // (30/11) cuadros con Shredder tirado
     u16 tdT = 0, tdNext = 0;            // (13/10) explosion del tecnodromo
     // (17/11) Al vencer a Shredder: las tortugas festejan (salto + Cowabunga) y despues caminan hacia la izquierda
     // hasta salir del nivel MIENTRAS explota el tecnodromo. 0 no empezo, 1 esperando que se asienten (terminan lo
@@ -362,10 +364,14 @@ SceneId showScene91() {
                 if (clone2Out) shredderVanish(&clone2);
             }
             shredderFxUpdate();
-            if (shredderIsGone(&shred)) {
-                // (13/10) Se esfumo: explota el tecnodromo.
+            // (30/11) Arcade: el verdadero queda tirado en el piso. El sprite se mantiene L9_CORPSE_SECS antes de
+            // que explote el tecnodromo (la paleta PAL2 pasa a ser la de las explosiones: ahi se suelta).
+            if (shredderIsGone(&shred) && ++corpseT == 1) {
                 shredderRelease(&clone2);
                 shredderRelease(&clone);
+            }
+            if (shredderIsGone(&shred) && corpseT >= (u16)((IS_PAL_SYSTEM ? 50 : 60) * L9_CORPSE_SECS)) {
+                // (13/10) Se esfumo: explota el tecnodromo.
                 shredderRelease(&shred);
                 phase = 3;
                 tdT = 0;
