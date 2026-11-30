@@ -70,7 +70,11 @@ static void endMusicStop(void) {
 // pantalla dice el ultimo paso que se alcanzo. Con TMNT_TESTER = 0 desaparecen.
 #if TMNT_TESTER
 static void endTrace(const char* code) {
-    PAL_setColor(1, 0x0EEE); PAL_setColor(2, 0x0EEE); PAL_setColor(3, 0x0EEE); PAL_setColor(15, 0x0EEE);
+    // Solo fuerza blanco si la paleta esta en negro (fundido): con la paleta visible (epilogo) se deja como esta,
+    // para no pintar de blanco la sombra de la fuente (indices 1..3).
+    if (PAL_getColor(1) == 0 && PAL_getColor(2) == 0 && PAL_getColor(3) == 0) {
+        PAL_setColor(1, 0x0EEE); PAL_setColor(2, 0x0EEE); PAL_setColor(3, 0x0EEE);
+    }
     VDP_drawTextEx(BG_A, code, TILE_ATTR(PAL0, TRUE, FALSE, FALSE), 0, 27, DMA);
 }
 static void endTraceOff(void) { VDP_clearTileMapRect(BG_A, 0, 27, 4, 1); }
