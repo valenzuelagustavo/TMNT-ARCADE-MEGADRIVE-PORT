@@ -7639,3 +7639,6 @@ Pedido de Gustavo: los SFX de los Mouser de The Sewer, tambien en todas sus otra
 - baxter.c baxterRatSpawnLeap (salto del jefe Mouser, Mega Mode): landSfx = 1 (antes "no suena").
 - level7_1.c (huecos de la fabrica): baxterRatSpawnAt(..., TRUE) (antes FALSE).
 - Mismo canal/prioridad que antes (CH2 prio 9, cae a CH3). El chillido de las ratitas chicas (little_mouse_sfx, 3-1) NO se toco: no son Mousers. Compile de baxter.c y level7_1.c en EN/ES/PT sin errores; no probado en consola. A oir: que no sature en el jefe Mouser (varios saltos seguidos) ni tape otros efectos.
+
+### 174 · (30/11) April (1-2): se vuelve a los colores de antes
+El "amarilleado" de DEVLOG 171 (tools/gen_april_l12.py yellowize + res/sprites/april_l12.png) no quedo bien. Se restauran la imagen y el script tal como estaban antes (commit 06e8c74). El reporte del tester ("April needs to be more yellow like later levels") queda pendiente: se lo encarga Gustavo al artista.
