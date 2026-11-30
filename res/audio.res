@@ -37,7 +37,7 @@ NEAR
 XGM2 music_sega      "musica_intro.vgm"
 // (17/10) Tanda nueva de vgm: cada archivo se llama como su escenario.
 // MUSIC_PACK_BEGIN (generado por tools/gen_music_pack.py desde tools/music_pack.txt: NO editar a mano)
-XGM2 music_pack "music/04 - Fire.vgm" "music/05 - April's Room.vgm" "music/03 - Choose Your Turtle.vgm" "music/02 - Character Profiles.vgm" "music/00 - SanSenpai Credit.vgm" "music/28 - Game Over.vgm" "music/27 - Continue.vgm" "music/07 - April is Kidnapped.vgm" "music/01 - Opening Demo.vgm" "music/01b - Opening Demo (FM6 libre).vgm" "music/10 - The Sewers.vgm" "music/11 - Parking Garage - The Factory.vgm" "music/14 - Highway Blockade.vgm" "music/16 - Highway Chaser.vgm" "music/17 - The Technodrome.vgm" "music/08 - Downtown.vgm" "music/19 - Scene Clear Theme 2.vgm" "music/21 - Thank You My Turtles (Cutscene).vgm" "music/15 - Spring is Here (Cutscene).vgm" "music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm" "music/18 - It's Technodrome (Cutscene).vgm" "music/06 - Fight!.vgm" "music/20 - VS. Krank.vgm" "music/22 - VS. Shredder.vgm" "music/24 - Shogun.vgm" "music/13 - Winter's Here (Scene 3-1).vgm" "music/25 - Epilogue.vgm" "music/26 - Turtle Boogie.vgm" "music/09 - Scene Clear Theme 1.vgm" "music/23 - Konami Logo.vgm"
+XGM2 music_pack "music/04 - Fire.vgm" "music/05 - April's Room.vgm" "music/03 - Choose Your Turtle.vgm" "music/02 - Character Profiles.vgm" "music/00 - SanSenpai Credit.vgm" "music/28 - Game Over.vgm" "music/27 - Continue.vgm" "music/07 - April is Kidnapped.vgm" "music/01 - Opening Demo.vgm" "music/10 - The Sewers.vgm" "music/11 - Parking Garage - The Factory.vgm" "music/14 - Highway Blockade.vgm" "music/16 - Highway Chaser.vgm" "music/17 - The Technodrome.vgm" "music/08 - Downtown.vgm" "music/19 - Scene Clear Theme 2.vgm" "music/21 - Thank You My Turtles (Cutscene).vgm" "music/15 - Spring is Here (Cutscene).vgm" "music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm" "music/18 - It's Technodrome (Cutscene).vgm" "music/06 - Fight!.vgm" "music/20 - VS. Krank.vgm" "music/22 - VS. Shredder.vgm" "music/24 - Shogun.vgm" "music/13 - Winter's Here (Scene 3-1).vgm" "music/25 - Epilogue.vgm" "music/26 - Turtle Boogie.vgm" "music/09 - Scene Clear Theme 1.vgm" "music/23 - Konami Logo.vgm"
 // MUSIC_PACK_END
 //PACK XGM2 music_level1    "music/04 - Fire.vgm"
 //PACK XGM2 music_level2    "music/05 - April's Room.vgm"
@@ -164,9 +164,12 @@ WAV attack_vo "audio/6650/attack.wav" XGM2 6650
 // (13/10) DESACTIVADAS (no ocupan ROM): descomentar junto con INTRO_VOICE 1.
 // (27/11) A 6650 Hz (halfRate) para ahorrar ~25 KB de ROM; los de 13300 Hz quedaron en res/audio/originales_pre6650/intro_voice_13300/ (python3 tools/gen_intro_voice.py 13300 los regenera).
 // (18/11) ACTIVAS: samples nuevos de Gustavo (res/music/*.wav) -> tools/gen_intro_voice.py -> res/audio/intro_voice/
-WAV intro_vo_tmnt   "audio/intro_voice/tmnt.wav"   XGM2 6650
-WAV intro_vo_heroes "audio/intro_voice/heroes.wav" XGM2 6650
-WAV intro_vo_power  "audio/intro_voice/power.wav"  XGM2 6650
+// (30/11) DESACTIVADAS otra vez: la intro canta con el PCM completo (intro_title_pcm, INTRO_TITLE_PCM 1) y las 3 voces
+// sueltas ya no se usan (-25.344 B de ROM). Para volver: INTRO_VOICE 1 + INTRO_TITLE_PCM 0, descomentar estas 3 lineas
+// y sumar de nuevo music_intro_arcade_vo a tools/music_pack.txt (y correr tools/gen_music_pack.py).
+//WAV intro_vo_tmnt   "audio/intro_voice/tmnt.wav"   XGM2 6650
+//WAV intro_vo_heroes "audio/intro_voice/heroes.wav" XGM2 6650
+//WAV intro_vo_power  "audio/intro_voice/power.wav"  XGM2 6650
 WAV scream_april "audio/6650/scream_april.wav" XGM2 6650
 // (31/10) iron_ball.wav NUEVO (1,04 s, un golpe de metal con cola; el viejo era de 0,2 s): suena en
 // cada pique de las bolas de la escalera del 1-1 y de las del ascensor del Technodrome (scenes.c,

@@ -11,7 +11,6 @@ music_gameover|music/28 - Game Over.vgm
 music_continue|music/27 - Continue.vgm
 music_ending|music/07 - April is Kidnapped.vgm
 music_intro_arcade|music/01 - Opening Demo.vgm
-music_intro_arcade_vo|music/01b - Opening Demo (FM6 libre).vgm
 music_level3|music/10 - The Sewers.vgm
 music_garage|music/11 - Parking Garage - The Factory.vgm
 music_freeway|music/14 - Highway Blockade.vgm

@@ -145,7 +145,7 @@
 // (13/10) DESACTIVADA por ahora (samples de poca calidad; se buscan mejores o
 // que el musico las integre al vgm). Para reactivar: INTRO_VOICE 1, descomentar
 // los WAV intro_vo_* en audio.res y usar el vgm "(FM6 libre)".
-#define INTRO_VOICE 1   // (18/11) activada con los samples nuevos (res/audio/intro_voice) y el vgm FM6 libre
+#define INTRO_VOICE 0   // (30/11) apagada: la intro canta con intro_title_pcm (INTRO_TITLE_PCM 1). Para reactivarla ver audio.res (WAV intro_vo_* y music_intro_arcade_vo salieron de la ROM)
 #if INTRO_VOICE
 typedef struct { const u8* pcm; u32 len; u16 ms; u8 ch; } IntroVo;
 static const IntroVo introVo[] = {
