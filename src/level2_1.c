@@ -2453,8 +2453,7 @@ SceneId showScene21() {
                                 enemyBodyHalfW(&enemies[i]), &owner, &kill)) continue;
             damageEnemy(&enemies[i], kill ? (s16)(enemies[i].hp > 0 ? enemies[i].hp : ENEMY_HP) : 1);
             if (enemies[i].state == ENEMY_STATE_DEAD) {
-                sfxBoom(15);
-                if (owner >= 0 && owner < (s8)nPl) addPlayerScore(pls[owner], 1);
+                sfxBoom(15);   // (30/11) arcade: el chorro del hidrante no da puntos al matar
             }
         }
         const bool meterSweep = metersAnyFlying();   // (26/11) idem: solo con un parquimetro en vuelo
@@ -2469,7 +2468,7 @@ SceneId showScene21() {
             enemies[i].invincible = 0;
             damageEnemy(&enemies[i], (s16)(enemies[i].hp > 0 ? enemies[i].hp : ENEMY_HP));
             if (enemies[i].state == ENEMY_STATE_DEAD) {
-                if (owner >= 0 && owner < (s8)nPl) addPlayerScore(pls[owner], 1);
+                // (30/11) arcade: el parquimetro no da puntos al matar
                 // sale volando en el sentido del parquimetro (sin sfxBoom: suena al caer)
                 enemyDeathPush(&enemies[i], (s16)(getEnemyCenterX(&enemies[i]) - mdir), mdir, FALSE);
             }

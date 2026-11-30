@@ -927,6 +927,25 @@ static void swUpdate(Player** pls, u8 nPl, s16 camX) {
             swMis[i].spr = NULL;
             continue;
         }
+        // (30/11) Arcade: al misil se lo destruye a golpes (+1 punto, explota).
+        bool shot = FALSE;
+        for (u8 k = 0; k < nPl && !shot; k++) {
+            Player* p = pls[k];
+            if (isPlayerGameOver(p) || !p->sprite) continue;
+            s16 dl = (s16)(getPlayerY(p) - swMis[i].lane);
+            if (dl < 0) dl = (s16)-dl;
+            if (dl > SW_MIS_TOL_Y) continue;
+            s16 my = (s16)(swMis[i].lane - swMis[i].z);
+            if (!playerAttackHitsFlying(p, swMis[i].x, (s16)(my - 8), (s16)(my + 8), SW_MIS_HALF_X)) continue;
+            addPlayerScore(p, 1);
+            shot = TRUE;
+        }
+        if (shot) {
+            swBoomAt(swMis[i].x, swMis[i].lane, swMis[i].dir);
+            SPR_releaseSprite(swMis[i].spr);
+            swMis[i].spr = NULL;
+            continue;
+        }
         bool hit = FALSE;
         for (u8 k = 0; k < nPl && !hit; k++) {
             Player* p = pls[k];

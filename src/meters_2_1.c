@@ -106,6 +106,7 @@ bool metersPlayerHits(Player** pls, u8 nPl) {
                 else                        meters[i].dir = (pls[k]->dir >= 0) ? 1 : -1;
             }
             meters[i].owner   = (s8)k;
+            addPlayerScore(pls[k], 1);             // (30/11) arcade: golpear el parquimetro da +1
             meters[i].state   = METER_HIT;
             meters[i].timer   = METER_HIT_TICKS;
             meters[i].hitMask = 0;

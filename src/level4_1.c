@@ -464,7 +464,7 @@ static void barrelBlast(Prop* p, s16 cx, s16 base, Player** pls, u8 nPl) {
         if (a16((s16)(getEnemyCenterY(&en[i]) - base)) > BOOM_RADIUS_Y) continue;
         damageEnemy(&en[i], (s16)(en[i].hp > 0 ? en[i].hp : ENEMY_HP));
         p->hitMask |= (u8)(1 << i);
-        if (p->owner >= 0 && p->owner < (s8)nPl) addPlayerScore(pls[(u8)p->owner], 1);
+        // (30/11) Arcade: matar soldiers con un prop NO da puntos (el punto es por golpear el objeto).
     }
 }
 
@@ -530,7 +530,6 @@ static bool signFly(Prop* p, Player** pls, u8 nPl, s16 camX, s16 base) {
         en[e].invincible = 0;
         damageEnemy(&en[e], (s16)(en[e].hp > 0 ? en[e].hp : ENEMY_HP));
         if (en[e].state == ENEMY_STATE_DEAD) {
-            if (p->owner >= 0 && p->owner < (s8)nPl) addPlayerScore(pls[(u8)p->owner], 1);
             enemyDeathPush(&en[e], (s16)(getEnemyCenterX(&en[e]) - p->dir), p->dir, FALSE);
         }
     }
@@ -556,6 +555,8 @@ static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
             if (k >= 0) {
                 p->cool  = PROP_HIT_COOLDOWN;
                 p->owner = k;
+                // (30/11) Arcade: golpear cono / barril / parquimetro (cartel 20 MPH) da +1.
+                if (kind != PK_ONEWAY) addPlayerScore(pls[(u8)k], 1);
                 // (25/11) Los carteles (20 MPH y ONE WAY) suenan como el golpe a Baxter de la cloaca
                 // (baxter_hit_sfx); conos y barriles siguen con el golpe comun.
                 if (kind == PK_SIGN20 || kind == PK_ONEWAY)
@@ -602,7 +603,6 @@ static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
                 p->hitMask |= (u8)(1 << e);
                 if (en[e].state == ENEMY_STATE_DEAD) {
                     sfxBoom(15);
-                    if (p->owner >= 0 && p->owner < (s8)nPl) addPlayerScore(pls[(u8)p->owner], 1);
                 }
             }
             if (p->x + in->w < camX - 8 || p->x > camX + SCREEN_W + 8) {

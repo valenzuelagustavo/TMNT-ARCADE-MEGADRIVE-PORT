@@ -648,6 +648,7 @@ static void trashUpdate(Player** pls, u8 nPl, s16 camX) {
             s16 pcx = (s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2);
             trash.dir = (cx >= pcx) ? 1 : -1;
             trash.owner = (s8)k;
+            addPlayerScore(pls[k], 1);            // (30/11) arcade: golpear el tacho da +1
             trash.hitMask = 0;
             trash.st = TR_FLY;
             up1.x  = (s16)(cx - UP1_W / 2);       // (29/11) la carita queda donde estaba el tacho
@@ -667,8 +668,7 @@ static void trashUpdate(Player** pls, u8 nPl, s16 camX) {
             damageEnemy(&en[e], TRASH_ENEMY_DMG);
             trash.hitMask |= (u8)(1 << e);
             if (en[e].state == ENEMY_STATE_DEAD) {
-                sfxBoom(15);
-                if (trash.owner >= 0 && trash.owner < (s8)nPl) addPlayerScore(pls[(u8)trash.owner], 1);
+                sfxBoom(15);   // (30/11) arcade: el tacho no da puntos al matar
             }
         }
         sx = (s16)(trash.x - camX);

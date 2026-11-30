@@ -7659,3 +7659,13 @@ Pedido de Gustavo (para testear mas rapido, como el codigo de antes): en la pant
 - Muere de un golpe: macro CHEAT_DMG(d) (player.h: 999 con el modo prendido) en cada resta de vida: enemy.c (todos los foot soldiers), baxter.c (nave de Baxter), baxter_fly.c, bebop.c, rocksteady.c, krang.c, granitor.c, shredder_boss.c, shogun.c, tora.c, traag.c, mouser_boss.c, robot.c, frosty.c, dojo_tiger.c, dojo_scorpion.c. Los Mousers/ratas ya morian de un golpe.
 - Lo que sigue valiendo: los jefes conservan sus ventanas de invulnerabilidad / fases (si no se los puede golpear en ese momento, no se los puede golpear); el codigo solo hace que UN golpe que conecta alcance. El codigo vive en scenes.c (showPlayerSelect), junto al Konami.
 - Compile de player.c, scenes.c y los 16 .c de enemigos/jefes en EN/ES/PT sin errores. NO probado en consola. El cambio es en player.h: hay que recompilar todo. Nota: como el codigo es publico (no esta detras de TMNT_TESTER), los testers podrian descubrirlo; si no se quiere, se puede envolver con #if TMNT_TESTER.
+
+
+### 178 · (30/11) Puntos de los props: reglas del arcade (feedback de testers)
+- Regla: golpear un objeto da +1 (cono, barril, parquimetro / cartel 20 MPH, hidrante, tacho de nieve, candelabro del dojo, misil de la cloaca, chica del skate que ya lo daba); matar foot soldiers con esos objetos NO da puntos.
+- level4_1.c: +1 al golpear cono / barril / cartel 20 MPH (el cartel ONE WAY no); se saca el punto de las muertes por explosion del barril, cartel volando y cono volando.
+- level2_1.c / street_2_1.c / meters_2_1.c: +1 por cada golpe al hidrante y al parquimetro; sin punto al matar con el chorro del hidrante ni con el parquimetro volando.
+- level_snow.c: +1 al golpear el tacho; sin punto al matar con el tacho volando. dojo_props.c: lo mismo con los candelabros.
+- level3_1.c: los misiles de la cloaca ahora se destruyen con un golpe de la tortuga (misma lane, a la altura del misil): explotan y dan +1. Antes solo se esquivaban.
+- Sin cambios: las tapas de alcantarilla devueltas siguen dando +1 por kill; el +1 por kill normal de la tortuga tambien. No existe un farol interactivo en el codigo (los de la nieve son fondo), asi que queda pendiente.
+- Compile de los 7 .c en EN/ES/PT sin errores. NO probado en consola.

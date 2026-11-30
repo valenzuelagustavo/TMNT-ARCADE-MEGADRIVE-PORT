@@ -239,6 +239,7 @@ static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
                 s16 pcx = (s16)(pls[k]->x + DP_FOOT_DX);
                 cnd[i].dir = (cnd[i].x > pcx) ? 1 : (cnd[i].x < pcx ? -1 : (pls[k]->dir >= 0 ? 1 : -1));
                 cnd[i].owner = (s8)k;
+                addPlayerScore(pls[k], 1);                 // (30/11) arcade: golpear el prop da +1
                 cnd[i].hitMask = 0;
                 cnd[i].t = CND_HIT_TICKS;
                 cnd[i].st = CS_HIT;
@@ -259,8 +260,7 @@ static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
                 if (a16((s16)(getEnemyCenterY(&en[e]) - y)) > CND_TOL_Y) continue;
                 cnd[i].hitMask |= (u8)(1 << e);
                 damageEnemy(&en[e], (s16)(en[e].hp > 0 ? en[e].hp : ENEMY_HP));
-                sfxBoom(15);
-                if (cnd[i].owner >= 0 && cnd[i].owner < (s8)nPl) addPlayerScore(pls[(u8)cnd[i].owner], 1);
+                sfxBoom(15);   // (30/11) arcade: matar con el prop no da puntos
             }
             if (sx < -(CND_W + CND_MARGIN) || sx > DP_SCREEN_W + CND_W + CND_MARGIN) {
                 candleRelease(i);

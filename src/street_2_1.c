@@ -606,6 +606,7 @@ bool streetPlayerHits(Player** pls, u8 nPl) {
             if (hyd[i].latch & bit) continue;      // el mismo golpe sigue tocando
             hyd[i].latch |= bit;
             opened = TRUE;                         // suena el golpe
+            addPlayerScore(pls[k], 1);             // (30/11) arcade: cada golpe al hidrante da +1
             if (++hyd[i].hits < HYD_HITS_TO_OPEN) {
                 hyd[i].shake = HYD_SHAKE_TICKS;
                 continue;
