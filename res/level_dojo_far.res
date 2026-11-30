@@ -50,3 +50,6 @@ SPRITE  dojo_scorpion  "images/lvl_dojo/dojo_scorpion.png" 22 14 FAST 0
 SPRITE  dojo_scbullet  "images/lvl_dojo/dojo_scbullet.png"  4 1  FAST 0
 // (27/11) dojo_scboom 64x64 x8 cuadros x2 anims: la explosion grande de Granitor con la paleta del escorpion (tools/gen_dojo_scboom.py). Es la de su muerte.
 SPRITE  dojo_scboom    "images/lvl_dojo/dojo_scboom.png"    8 8  FAST 0
+// (30/11) Desde res/level_dojo.res: los tiles del fondo streameado. Solo los lee stage_bg.c (tileCpu / slotAcquire),
+// los dos con FAR_SAFE. El mapa (bg_dojo_map) y las bandas siguen NEAR.
+BIN     bg_dojo_tiles  "images/lvl_dojo/bg_dojo_tiles.bin"       2 2 0 NONE

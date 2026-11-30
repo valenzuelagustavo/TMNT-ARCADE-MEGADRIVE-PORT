@@ -35,6 +35,7 @@
 #include <genesis.h>
 #include "scenes.h"
 #include "level6_1.h"          // skate_*, pal_skate, bg_skate_far, sk_* (rescomp)
+#include "level6_1_far.h"      // (30/11) skate_tiles (FAR: stage_bg lo lee con FAR_SAFE)
 #include "stage_level.h"
 #include "stage_bg.h"            // (09/11) sbgSetWrapCols / sbgCurveArm: la curva del final
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits, enemySkateMode

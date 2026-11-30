@@ -23,7 +23,7 @@ PALETTE pal_dojo       "images/lvl_dojo/bg_dojo_md.png"
 // (27/11) pal_scorpion: la paleta del escorpion (la del artista, 16 colores; la carga dojo_scorpion.c en PAL3 durante la oleada).
 // El sprite (dojo_scorpion) esta en level_dojo_far.res.
 PALETTE pal_scorpion   "images/lvl_dojo/dojo_scorpion.png"
-BIN     bg_dojo_tiles  "images/lvl_dojo/bg_dojo_tiles.bin"       2 2 0 NONE
+// (30/11) bg_dojo_tiles se mudo a level_dojo_far.res (zona FAR): stage_bg lo lee con FAR_SAFE.
 BIN     bg_dojo_map    "images/lvl_dojo/bg_dojo_map.bin"         2 2 0 NONE
 BIN     bg_dojo_bands_tiles "images/lvl_dojo/bg_dojo_bands_tiles.bin" 2 2 0 NONE
 BIN     bg_dojo_band0_map   "images/lvl_dojo/bg_dojo_band0_map.bin"   2 2 0 NONE

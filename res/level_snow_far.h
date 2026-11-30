@@ -17,5 +17,6 @@ extern const SpriteDefinition frosty_missile;
 extern const SpriteDefinition frosty_shadow;
 extern const SpriteDefinition frosty_boom;
 extern const SpriteDefinition snow_trator_r;
+extern const u8 bg_snow_tiles[40000];
 
 #endif // _RES_LEVEL_SNOW_FAR_H_

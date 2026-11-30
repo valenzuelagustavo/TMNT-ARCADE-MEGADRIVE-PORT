@@ -48,7 +48,7 @@
 #include "player.h"            // playerAttackHitsBox, playerManhole*
 #include "level1.h"            // light_out_bubble (el globo del pozo)
 #include "tora.h"              // (23/10) el jefe y las esferas de hielo
-#include "level_snow_far.h"    // (23/10, mapper) snow_disco, snow_disco_sh
+#include "level_snow_far.h"    // (23/10, mapper) snow_disco, snow_disco_sh, (30/11) bg_snow_tiles
 #include "frosty.h"             // (27/10) el muneco de nieve robot
 #include "baxter_res.h"         // (23/10) baxter_boom / rat_boom: el disco explota
 #include "boss_vo.h"            // (24/10) la voz de Tora antes del tema

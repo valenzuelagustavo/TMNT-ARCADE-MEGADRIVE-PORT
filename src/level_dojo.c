@@ -20,6 +20,7 @@
 #include <genesis.h>
 #include "scenes.h"
 #include "level_dojo.h"        // pal_dojo, bg_dojo_* (rescomp)
+#include "level_dojo_far.h"    // (30/11) bg_dojo_tiles (FAR: stage_bg lo lee con FAR_SAFE)
 #include "level_dojo_bg.h"     // medidas y banda (generado)
 #include "stage_level.h"
 #include "audio.h"             // music_shogun

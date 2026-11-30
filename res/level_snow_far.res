@@ -46,3 +46,6 @@ SPRITE  frosty_shadow  "images/lvl_central_park/frosty_shadow.png"  3 2 FAST 0
 SPRITE  frosty_boom    "images/lvl_central_park/frosty_boom.png"    8 8 FAST 0
 // (27/11) Desde res/level_snow.res (lo NEAR paso de 3 MB): solo lo carga SPR_addSprite (level_snow.c), igual que snow_trator_l.
 SPRITE  snow_trator_r  "images/lvl_central_park/snow_trator_r.png"  16 14 FAST 0 NONE TILE MEDIUM
+// (30/11) Desde res/level_snow.res: los tiles del fondo streameado. Solo los lee stage_bg.c (tileCpu / slotAcquire),
+// los dos con FAR_SAFE. El mapa (bg_snow_map) y las bandas siguen NEAR.
+BIN     bg_snow_tiles  "images/lvl_central_park/bg_snow_tiles.bin" 2 2 0 NONE

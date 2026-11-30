@@ -33,7 +33,7 @@
 NEAR
 
 PALETTE pal_snow       "images/lvl_central_park/bg_snow_md.png"
-BIN     bg_snow_tiles  "images/lvl_central_park/bg_snow_tiles.bin" 2 2 0 NONE
+// (30/11) bg_snow_tiles se mudo a level_snow_far.res (zona FAR): stage_bg lo lee con FAR_SAFE.
 BIN     bg_snow_map    "images/lvl_central_park/bg_snow_map.bin"   2 2 0 NONE
 BIN     bg_snow_bands_tiles "images/lvl_central_park/bg_snow_bands_tiles.bin" 2 2 0 NONE
 BIN     bg_snow_band0_map   "images/lvl_central_park/bg_snow_band0_map.bin"   2 2 0 NONE

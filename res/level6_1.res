@@ -21,7 +21,7 @@
 NEAR
 
 PALETTE pal_skate     "images/lvl_6_skate/bg_skate_p.png"
-BIN     skate_tiles   "images/lvl_6_skate/skate_tiles.bin"  2 2 0 NONE
+// (30/11) skate_tiles se mudo a level6_1_far.res (zona FAR): stage_bg lo lee con FAR_SAFE.
 BIN     skate_cols    "images/lvl_6_skate/skate_cols.bin"   2 2 0 NONE
 BIN     skate_coloff  "images/lvl_6_skate/skate_coloff.bin" 2 2 0 NONE
 IMAGE bg_skate_far "images/lvl_6_skate/bg_skate_far_p0.png" NONE ALL
