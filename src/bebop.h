@@ -85,8 +85,11 @@
 #define BEBOP_X_MAX        2520
 // La lane la recorta ademas la tabla del nivel (lvl21WalkTop), esto es el tope
 // de seguridad.
-#define BEBOP_LANE_TOP      500
-#define BEBOP_LANE_BOTTOM   620
+// (30/11) Antes 500 / 620: la tortuga llega a 488 arriba y a 634 abajo (lvl21WalkTop/Bot), asi que en esos
+// bordes Bebop quedaba 12-14 px de su lane y no la podia golpear ni darle un aro (tolerancias -5..+7 y 3).
+// Ahora igualan lo que puede pisar la tortuga (LVL21_WALK_Y_MAX = 634); el tope de arriba lo da la tabla.
+#define BEBOP_LANE_TOP      480
+#define BEBOP_LANE_BOTTOM   634
 
 // --- Entrada: las dos parabolas de la captura ------------------------------
 #define BEBOP_CAR_X        2342   // pie sobre el techo del auto (centro del cuerpo)
