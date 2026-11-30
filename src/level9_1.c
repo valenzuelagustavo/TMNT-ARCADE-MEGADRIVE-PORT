@@ -61,8 +61,10 @@ extern u8 cantidadJugadores;
 #define L9_BOSS_X         256          // delante del portal
 #define L9_BOSS_Y         170
 #define L9_BOSS_DELAY      90          // frames antes de que aparezca
-#define L9_KRANG_LANE_T   172          // Krang es alto: no sube tanto (HUD), y las
-                                       // tortugas tampoco mientras pelean con el
+// (30/11) Antes 172 (Krang es alto: no subia tanto por el HUD, y las tortugas tampoco). Feedback de testers: contra
+// Krang las tortugas suben hasta el mismo tope que contra Shredder (L9_LANE_T). Krang usa el mismo tope para
+// poder alcanzarlas (sus golpes toleran pocos px de lane); su cabeza puede pasar por detras del HUD.
+#define L9_KRANG_LANE_T   L9_LANE_T
 #define L9_CLEAR_SECS       5
 #define L9_CORPSE_SECS      2           // (30/11) Shredder tirado en el piso antes de que explote el tecnodromo
 #define VOL_MUSIC          80
