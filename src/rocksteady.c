@@ -439,11 +439,14 @@ static s16 rsToward(s16 v, s16 to, s16 step) {
 }
 
 // Golpe por contacto (patada/embestida) contra todas las tortugas: voltea.
-static void rsContact(Rocksteady* r, Player** pls, u8 nPl, s16 fwd, s16 back) {
+// (30/11) kickWins (la embestida): la tortuga en plena patada voladora no se come el choque; la patada le saca
+// vida al jefe (ver bebop.c, bebopContact).
+static void rsContact(Rocksteady* r, Player** pls, u8 nPl, s16 fwd, s16 back, bool kickWins) {
     s16 bcx = r->x + ROCKSTEADY_FRAME_W / 2;
     for (u8 k = 0; k < nPl; k++) {
         Player* p = pls[k];
         if (isPlayerGameOver(p) || !playerCanBeHit(p)) continue;
+        if (kickWins && isPlayerJumpKicking(p)) continue;
         s16 dy = getPlayerY(p) - r->y;
         if (dy < -RS_HIT_DY_UP || dy > RS_HIT_DY_DOWN) continue;
         s16 rel = (getPlayerHurtCX(p) - bcx) * r->dir;   // + = adelante
@@ -576,7 +579,7 @@ void rocksteadyUpdateN(Rocksteady* r, s16 cameraX, Player** pls, u8 nPl) {
             r->x += r->dir * rsStepX(r, RS_CHARGE_Q);
             if (!r->duo)
                 r->y = rclamp(rsToward(r->y, py, rsStepY(r, RS_WALK_Q)), ra.laneTop, ra.laneBot);
-            rsContact(r, pls, nPl, RS_CHARGE_DX, RS_CHARGE_DX);
+            rsContact(r, pls, nPl, RS_CHARGE_DX, RS_CHARGE_DX, TRUE);
             if (r->x <= ra.xMin || r->x >= ra.xMax) {
                 r->duo = 0;
                 r->x = rclamp(r->x, ra.xMin, ra.xMax);
@@ -593,7 +596,7 @@ void rocksteadyUpdateN(Rocksteady* r, s16 cameraX, Player** pls, u8 nPl) {
         case ROCKSTEADY_KICK: {
             u8 f0 = r->armed ? RS_KICK_F0_ARMS : RS_KICK_F0;
             if (r->timer == f0) SPR_setFrame(r->sprite, 1);
-            if (r->timer >= f0) rsContact(r, pls, nPl, RS_KICK_FWD, RS_KICK_BACK);
+            if (r->timer >= f0) rsContact(r, pls, nPl, RS_KICK_FWD, RS_KICK_BACK, FALSE);
             if (r->timer < r->dur) break;
             r->combo = 0;
             SPR_setAutoAnimation(r->sprite, TRUE);

@@ -542,11 +542,15 @@ static s16 bebopToward(s16 v, s16 to, s16 step) {
 
 // Golpe por contacto (golpe y embestida) contra todas las tortugas: voltea.
 // Devuelve TRUE si le pego a alguna.
-static bool bebopContact(Bebop* b, Player** pls, u8 nPl, s16 fwd, s16 back) {
+// (30/11) kickWins (la embestida): la tortuga que esta en plena patada voladora NO se come el choque; la
+// patada le saca vida al jefe (se resuelve en el nivel, ver bebopCanBeHit: con armadura solo un golpe cada tanto).
+// Antes el choque se resolvia primero y la tortuga salia volando sin llegar a pegarle.
+static bool bebopContact(Bebop* b, Player** pls, u8 nPl, s16 fwd, s16 back, bool kickWins) {
     s16 cx = bebopGetCenterX(b);
     bool hit = FALSE;
     for (u8 k = 0; k < nPl; k++) {
         if (isPlayerGameOver(pls[k]) || !playerCanBeHit(pls[k])) continue;
+        if (kickWins && isPlayerJumpKicking(pls[k])) continue;
         s16 dy = (s16)(getPlayerY(pls[k]) - b->y);
         if (dy < -BEBOP_HIT_DY_UP || dy > BEBOP_HIT_DY_DOWN) continue;
         s16 rel = (s16)((getPlayerHurtCX(pls[k]) - cx) * b->dir);   // + = adelante
@@ -713,7 +717,7 @@ void bebopUpdate(Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) {
         if (!b->duo) b->y = bebopToward(b->y, tcy, bebopStepQ(&b->accY, BEBOP_WALK_Q));
         // Pega UNA vez por contacto.
         if (!b->chargeHit &&
-            bebopContact(b, pls, nPl, BEBOP_CHARGE_DX, BEBOP_CHARGE_DX))
+            bebopContact(b, pls, nPl, BEBOP_CHARGE_DX, BEBOP_CHARGE_DX, TRUE))
             b->chargeHit = 1;
         s16 c = bebopGetCenterX(b);
         if (c <= b->arena->xMin || c >= b->arena->xMax) {
@@ -735,7 +739,7 @@ void bebopUpdate(Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) {
         if (f > 4) f = 4;
         if (f != b->frame) bebopManual(b, BEBOP_ANIM_UPPER, f);
         if (f >= BEBOP_UPPER_FR_HIT)
-            bebopContact(b, pls, nPl, BEBOP_UPPER_FWD, BEBOP_UPPER_BACK);
+            bebopContact(b, pls, nPl, BEBOP_UPPER_FWD, BEBOP_UPPER_BACK, FALSE);
         if (b->timer < BEBOP_UPPER_T) break;
         b->combo = 0;
         if (alNear) bebopToWalk(b);
