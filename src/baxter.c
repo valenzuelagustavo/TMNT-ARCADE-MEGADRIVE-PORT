@@ -92,7 +92,7 @@ typedef struct {
     u16      aiT;
     u8       fierce;       // (22/11b) Mouser del jefe: caza a la tortuga sin parar (mas rapido, nunca se sienta)
     u16      leapQ;        // (22/11) salto del jefe Mouser: avance horizontal (Q8) mientras cae; 0 = cae derecho
-    u8       landSfx;      // (27/11) suena mouser_landing al tocar el piso (Mousers de los huecos de la cloaca)
+    u8       landSfx;      // (27/11) suena mouser_landing al tocar el piso (30/11: TODOS los Mousers que caen: huecos, nave de Baxter, salto del jefe)
 } BaxterRat;
 
 static BaxterRat rats[MAX_BAXTER_RATS];
@@ -339,7 +339,7 @@ static void ratSpawnFromShip(s16 x, s16 shipTop, s16 groundY) {
         r->victim = NULL;
         r->chaser = (ratChaserCount() < RAT_CHASERS) ? 1 : 0;
         r->leapQ = 0; r->fierce = 0;           // (22/11)
-        r->landSfx = 0;                        // (27/11)
+        r->landSfx = 1;                        // (30/11) los de la nave de Baxter (final de la cloaca) tambien suenan al aterrizar
         ratSetAnim(r, RAT_ANIM_JUMP, FALSE);   // baja en la pose del salto
         if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
         return;
@@ -406,7 +406,7 @@ bool baxterRatSpawnLeap(const SpriteDefinition* def, const SpriteDefinition* boo
         r->accX = r->accY = r->accZ = 0;
         r->anim = 0xFF; r->victim = NULL;
         r->chaser = 1;
-        r->landSfx = 0;                    // (27/11) el salto del jefe Mouser no suena
+        r->landSfx = 1;                    // (30/11) el salto del jefe Mouser suena igual que los de la cloaca
         r->arcade = 1;
         r->aiPh = 0; r->aiT = (u16)(random() % 240); r->goX = 0x7FFF;
         r->leapQ = vxQ; r->fierce = 1;
