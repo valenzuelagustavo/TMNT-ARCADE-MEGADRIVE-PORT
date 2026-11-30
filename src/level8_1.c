@@ -151,6 +151,11 @@ static void elevSfxPlay(void) {
 #define L8_DOORFLY_Y       2644          // ... a esta altura (no cambia)
 #define L8_DOORFLY_W         64
 #define L8_DOORFLY_SPD        6          // px por frame hacia la izquierda
+// (30/11) La puerta que vuela PEGA a las tortugas (feedback de testers): golpe duro que derriba, una vez por tortuga.
+#define L8_DOORFLY_LANE    2740          // lane (pies) por la que cruza la sala: el borde de abajo de la puerta
+#define L8_DOORFLY_TOL_Y     20          // |dy| de lane para pegar
+#define L8_DOORFLY_REACH     (L8_DOORFLY_W / 2 + 6)   // |dx| del centro de la puerta al centro de la tortuga
+#define L8_DOORFLY_BARS       2
 #define L8_BOSS_DOOR_X     4594          // Traag aparece parado en el hueco (centro)
 #define L8_BOSS_DOOR_Y     2740          // ... con los pies a esta altura
 #define L8_BOSS_DOOR_HOLD    50          // frames quieto (la puerta cruza la sala)
@@ -717,6 +722,7 @@ SceneId showScene81() {
     Sprite* doorSpr = NULL;            // (29/10) la puerta cerrada del fondo
     Sprite* doorFly = NULL;            // (29/10) la puerta ya volando
     s16     doorFlyX = 0;
+    u8      doorHitMask = 0;           // (30/11) tortugas que ya se llevaron el golpe de la puerta
     u16     laserDelay = 0;            // (30/10) cuenta atras para que aparezcan los laseres
 
     const TechnoWave* wave = NULL;     // oleada en curso
@@ -1249,6 +1255,7 @@ SceneId showScene81() {
                                         TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
             if (doorFly) SPR_setDepth(doorFly, SPR_MAX_DEPTH);
             doorFlyX = L8_DOORFLY_X;
+            doorHitMask = 0;
             laserDelay = L8_LASER_DELAY;
         }
         if (bossMusicDelay && --bossMusicDelay == 0) {
@@ -1273,6 +1280,22 @@ SceneId showScene81() {
                 } else {
                     SPR_setVisibility(doorFly, VISIBLE);
                     SPR_setPosition(doorFly, fx, (s16)(L8_DOORFLY_Y - cameraY));
+                }
+                // (30/11) Golpe a las tortugas que cruza (tambien en el aire: la puerta es alta).
+                s16 dcx = (s16)(doorFlyX + L8_DOORFLY_W / 2);
+                for (u8 k = 0; k < nPl; k++) {
+                    if (doorHitMask & (1 << k)) continue;
+                    Player* p = pls[k];
+                    if (isPlayerGameOver(p) || !playerCanBeHitAir(p)) continue;
+                    s16 dyl = (s16)(getPlayerY(p) - L8_DOORFLY_LANE);
+                    if (dyl < 0) dyl = (s16)-dyl;
+                    if (dyl > L8_DOORFLY_TOL_Y) continue;
+                    s16 dxl = (s16)(getPlayerHurtCX(p) - dcx);
+                    if (dxl < 0) dxl = (s16)-dxl;
+                    if (dxl > L8_DOORFLY_REACH) continue;
+                    XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    playerHitBarsKnockdownAir(p, (s16)(doorFlyX + L8_DOORFLY_W), L8_DOORFLY_BARS);   // sale hacia donde va la puerta
+                    doorHitMask |= (u8)(1 << k);
                 }
             }
         }
