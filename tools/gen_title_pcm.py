@@ -29,6 +29,10 @@ from scipy.signal import resample_poly
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SRC = os.path.join(ROOT, 'res', 'music', 'title.wav')
+# (29/11) res/music/title.wav (el original 20 kHz) ya no esta en el proyecto: si falta se parte del PCM de 13300 Hz que se
+# genero el 18/11 (respaldo en res/audio/originales_pre6650/). Se re-muestrea y re-cuantiza: un poco mas de ruido que desde el original.
+if not os.path.exists(SRC):
+    SRC = os.path.join(ROOT, 'res', 'audio', 'originales_pre6650', 'intro_title_pcm_13300.wav')
 OUT = os.path.join(ROOT, 'res', 'audio', 'intro_title_pcm.wav')
 PREV = os.path.join(ROOT, 'res', 'audio', 'intro_title_preview.wav')
 

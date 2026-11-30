@@ -83,7 +83,7 @@ SceneId gameModeSkip(SceneId s);
 // en sus DOS lugares: la intro (intro_arcade.c, CH2) y la cinematica "Fire!!" + titulo de
 // la Scene 1 (cinematic_fire.c / showScene11Title, CH3 porque CH2 lleva las voces).
 // 0 = el vgm de siempre.
-#define INTRO_TITLE_PCM 0   // (18/11) apagado: la voz va aparte (INTRO_VOICE en intro_arcade.c)
+#define INTRO_TITLE_PCM 1   // (29/11) PRUEBA 3: activo, ahora a 6650 Hz (halfRate). 0 = vgm + voces sueltas (INTRO_VOICE en intro_arcade.c)
 #define INTRO_TITLE_PCM_CINE_CH  SOUND_PCM_CH3
 
 // Prototipos de las funciones de cada escena

@@ -601,7 +601,7 @@ static bool introBlockDolly(void) {
     introVoNext = 0;             // (12/10) la voz arranca con la musica
 #if INTRO_TITLE_PCM
     if (bgmEnabled)      // (24/11) MUSIC OFF (OPTIONS)
-        XGM2_playPCMEx(intro_title_pcm, sizeof(intro_title_pcm), SOUND_PCM_CH2, 15, FALSE, FALSE);
+        XGM2_playPCMEx(intro_title_pcm, sizeof(intro_title_pcm), SOUND_PCM_CH2, 15, TRUE, FALSE);   // (29/11) 6650 Hz = halfRate
 #elif INTRO_VOICE
     playMusicVol(music_intro_arcade_vo, INTRO_MUSIC_VOL);   // (18/11) el vgm con FM6 libre: el DAC queda para la voz
 #else

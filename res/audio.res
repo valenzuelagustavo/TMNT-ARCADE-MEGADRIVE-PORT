@@ -63,7 +63,10 @@ XGM2 music_pack "music/04 - Fire.vgm" "music/05 - April's Room.vgm" "music/03 - 
 // cuantiza a 8 bit). La usa src/intro_arcade.c con INTRO_TITLE_PCM 1; con 0 vuelve al vgm.
 // (18/11) 2da prueba: en lugar de este PCM largo (163 KB, desactivado), el vgm con FM6 libre + las 3 voces
 // sueltas de abajo (INTRO_VOICE 1 en intro_arcade.c; ~50 KB).
-// WAV intro_title_pcm "audio/intro_title_pcm.wav" XGM2
+// (29/11) PRUEBA 3: el PCM cantado vuelve, ahora a 6650 Hz (83.712 B en ROM; a 13300 Hz eran 167 KB): lo regenera
+// `python3 tools/gen_title_pcm.py 6650` (res/audio/originales_pre6650/intro_title_pcm_13300.wav es el de 13300 Hz). Suena en
+// lugar del vgm "Opening Demo" en la intro y en la cinematica antes del 1-1 (INTRO_TITLE_PCM 1 en res/scenes.h, halfRate TRUE).
+WAV intro_title_pcm "audio/intro_title_pcm.wav" XGM2 6650
 //PACK XGM2 music_intro_arcade_vo "music/01b - Opening Demo (FM6 libre).vgm"
 // XGM2 music_intro_arcade "music/01b - Opening Demo (FM6 libre).vgm"
 //PACK XGM2 music_level3    "music/10 - The Sewers.vgm"
