@@ -3936,6 +3936,12 @@ static const WaveSpawn l12WaveB[] = {
     { ENEMY_TYPE_FOOT_SOLDIER_GUN, +1, 174, 0 },
 };
 static const WaveSpawn l12LastFoot = { FS_P, -1, 178, 0 };
+// (01/12) Punto de camara donde se clava la oleada B (los 2 blancos por la izquierda y el naranja por la derecha).
+// Con la camara en 0 los blancos nacian en el borde izquierdo de la sala y se los veia caminar SOBRE EL SILLON
+// (el sillon llega hasta x ~95 del fondo). Ahora, al caer los 2 morados de la sala A, la camara se suelta hasta
+// aca (hay que avanzar), se clava, y recien ahi entra la oleada B: con el sillon ya casi fuera de pantalla.
+// Medido sobre una captura de Gustavo (el fondo calza con la camara en X = 70, correlacion 0,82).
+#define L12_WAVEB_CAM_X  70
 #define WAVE_BASE(a) ((u8)(sizeof(a) / sizeof(a[0])))
 
 // (20/10) Total de una oleada con los foot soldiers EXTRA de la dificultad
@@ -5675,6 +5681,7 @@ SceneId showScene12() {
     s16  cameraLockX = 0;    // >=0 = cameraX no puede superar este valor
     // (10/10) Cola de la oleada B. (11/10) La sala A ya no tiene cola.
     u8   waveBNext   = 0;
+    bool waveBGo     = FALSE;   // (01/12) sala A limpia: hay que avanzar hasta L12_WAVEB_CAM_X antes de la oleada B
     bool lastFoot    = FALSE;   // (11/10) ya entro el morado del final
     bool win         = FALSE;
 
@@ -5731,7 +5738,8 @@ SceneId showScene12() {
             }
             if (newCam - cameraX > CAM_MAX_SPEED) newCam = cameraX + CAM_MAX_SPEED;
             if (newCam > cameraX) cameraX = newCam;   // nunca retrocede
-        } else if (leadScreenX < CAM_DEAD_ZONE_LEFT && cameraX > 0 && phase != 3 && !lastFoot) {
+        } else if (leadScreenX < CAM_DEAD_ZONE_LEFT && cameraX > 0 && phase != 3 && phase != 1 && !lastFoot) {
+            // (01/12) Tampoco durante la oleada B (phase 1): la camara queda clavada en L12_WAVEB_CAM_X.
             // Retroceder en la sala (prohibido durante la pelea contra el jefe:
             // el taladro en BG_A está anclado a la pantalla y se alinearía mal).
             s16 newCam = cameraX - (CAM_DEAD_ZONE_LEFT - leadScreenX);
@@ -5761,10 +5769,15 @@ SceneId showScene12() {
             waveQueueStep(enemies, l12WaveB, WAVE_BASE(l12WaveB), &waveBNext,
                           &activeEnemies, 3, cameraX);
 
-        if (phase == 0 && activeEnemies == 0) {
-            // --- Oleada A limpia -> OLEADA B (10/10, la del arcade): blancos
+        if (phase == 0 && activeEnemies == 0 && !waveBGo) {
+            // --- Oleada A limpia (01/12): la camara se SUELTA hasta L12_WAVEB_CAM_X (hay que avanzar); la
+            // oleada B no entra hasta que llega ahi.
+            waveBGo = TRUE;
+            cameraLockX = L12_WAVEB_CAM_X;
+        } else if (phase == 0 && waveBGo && cameraX >= L12_WAVEB_CAM_X) {
+            // --- Camara en el punto -> OLEADA B (10/10, la del arcade): blancos
             // de la ESPADA por la izquierda, naranjas por la derecha y un
-            // morado, de a 3 (ver l12WaveB). La camara sigue bloqueada.
+            // morado, de a 3 (ver l12WaveB). La camara queda clavada ahi.
             waveBNext = 0;
             phase = 1;
         } else if (phase == 1 && waveBNext >= WAVE_N(l12WaveB) && activeEnemies == 0) {
