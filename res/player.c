@@ -2519,6 +2519,14 @@ static void koArcadeStep(Player* p, s16 effRight) {
 // ---------------------------------------------------------------------------
 bool playerCanBeHit(const Player* p) {
     if (cheatGod) return FALSE;        // (30/11) codigo de prueba: sin dano
+    return playerCanBeHitRaw(p);
+}
+
+// (01/12) Lo mismo SIN el codigo de prueba: el estado real de la tortuga. Es para la IA de los enemigos ("esta
+// caida / es intocable ahora -> no la persigo, me quedo en guardia"): con el codigo de invencibilidad prendido
+// playerCanBeHit* da siempre FALSE y los soldiers creian que la tortuga estaba siempre en el piso y dejaban de
+// buscarla. El dano sigue cortado por playerCanBeHit/playerCanBeHitAir.
+bool playerCanBeHitRaw(const Player* p) {
     if (p->gameOver) return FALSE;     // (01/10) fuera de juego
     if (p->invincible > 0) return FALSE;
     // Dentro de la boca de tormenta no la alcanza nada (esta bajo tierra).
@@ -2546,6 +2554,10 @@ bool playerCanBeHit(const Player* p) {
 // te está apuntando justo ahí arriba.
 bool playerCanBeHitAir(const Player* p) {
     if (cheatGod) return FALSE;        // (30/11) codigo de prueba: sin dano
+    return playerCanBeHitAirRaw(p);
+}
+
+bool playerCanBeHitAirRaw(const Player* p) {   // (01/12) sin el codigo de prueba, ver playerCanBeHitRaw
     if (p->gameOver) return FALSE;     // (01/10) fuera de juego
     if (p->invincible > 0) return FALSE;
     if (p->mhPhase != 0) return FALSE;

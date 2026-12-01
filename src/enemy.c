@@ -2918,7 +2918,8 @@ static void paAim(Enemy* e, s16 vx, s16 vy, s16 spd) {
     e->paVy = (s16)((s32)vy * spd / len);
 }
 
-static bool paTurtleDown(Player* p) { return !playerCanBeHitAir(p) && !isPlayerGameOver(p); }
+// (01/12) Raw: con el codigo de invencibilidad la tortuga parecia siempre caida y los soldiers no la buscaban.
+static bool paTurtleDown(Player* p) { return !playerCanBeHitAirRaw(p) && !isPlayerGameOver(p); }
 
 // (08/11) El naranja piensa igual (ORANGE_ARCADE_AI), con su tabla.
 static inline bool enemyArcadeAI(const Enemy* e) {
@@ -3150,7 +3151,9 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
             if (atk == -2) {
                 // Agarre: solo por la espalda (la tortuga mirando para el otro lado).
                 bool onBack = ((s32)(ecx - pcx) * getPlayerDir(p)) < 0;
-                if (onBack && !playerIsFootGrabbed(p)) {
+                // (01/12) playerCanBeHit: si no es agarrable (p.ej. codigo de invencibilidad) no lo intenta: playerFootGrab
+                // no haria nada y el soldier quedaria en GRAB un cuadro, repitiendo el gesto.
+                if (onBack && !playerIsFootGrabbed(p) && playerCanBeHit(p)) {
                     playerFootGrab(p);
                     e->grabTarget = e->target;
                     e->grabbed    = p;
@@ -3728,7 +3731,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                 Player* gp = targetP;
                 bool flanking = (e->flankTimer < MORADO_FLANK_TIMEOUT);
                 bool onBack   = (((s32)(getEnemyCenterX(e) - (targetX + PLAYER_SPRITE_W / 2))) * targetDir) < 0;
-                if (flanking && onBack && !playerIsGrabbed(gp) &&
+                if (flanking && onBack && !playerIsGrabbed(gp) && playerCanBeHit(gp) &&   // (01/12) ver arriba
                     absS16((s16)(targetX + PLAYER_SPRITE_W / 2 - getEnemyCenterX(e))) < ENEMY_GRAB_RANGE &&
                     absS16(dy) <= ENEMY_ATTACK_TOL_Y &&
                     e->attackCooldown == 0 && enemiesAttacking < diffMaxAttackers &&

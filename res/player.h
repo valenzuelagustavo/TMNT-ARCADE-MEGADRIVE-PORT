@@ -987,6 +987,10 @@ bool playerCanBeHit(const Player* p);
 // Igual que playerCanBeHit pero acepta a la tortuga EN EL AIRE. Para los
 // proyectiles que ya discriminan por altura (ver playerHitProjectile).
 bool playerCanBeHitAir(const Player* p);
+// (01/12) Igual que las dos de arriba pero IGNORANDO el codigo de prueba (cheatGod): para decisiones de IA
+// (¿esta caida o intocable? ¿me acerco?), no para aplicar dano.
+bool playerCanBeHitRaw(const Player* p);
+bool playerCanBeHitAirRaw(const Player* p);
 // (18/11) Igual que playerHitBarsKnockdown pero TAMBIEN derriba a la tortuga que esta saltando
 // (playerHitBarsKnockdown la ignora: playerCanBeHit es FALSE en STATE_JUMPING). Para golpes de
 // jefe que discriminan por altura (el culatazo de Traag).

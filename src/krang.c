@@ -35,7 +35,7 @@ static Player* nearestPlayer(Player** pls, u8 nPl, s16 x) {
 }
 
 // Tortuga golpeada, derribada o con i-frames: "en el piso" para la IA.
-static bool isDown(Player* p) { return !playerCanBeHitAir(p) && !isPlayerGameOver(p); }
+static bool isDown(Player* p) { return !playerCanBeHitAirRaw(p) && !isPlayerGameOver(p); }   // (01/12) Raw: ver playerCanBeHitRaw
 
 // ---------------------------------------------------------------------------
 // PUNO COHETE, LASER DE LOS OJOS y EXPLOSIONES DEL CUERPO

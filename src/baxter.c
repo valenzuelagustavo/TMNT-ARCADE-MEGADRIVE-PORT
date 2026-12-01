@@ -473,7 +473,7 @@ static void ratArcadeMove(BaxterRat* r, Player* tgt) {
     s16 px = (s16)(getPlayerWorldX(tgt) + PLAYER_SPRITE_W / 2), py = getPlayerY(tgt);
     s16 dX = (s16)(px - r->x), dY = (s16)(py - r->y);
     s8  side = (r->x >= px) ? 1 : -1;            // de que lado de la tortuga esta
-    const bool canHit = playerCanBeHit(tgt);
+    const bool canHit = playerCanBeHitRaw(tgt);   // (01/12) Raw: con el codigo de invencibilidad no se retiran
     // (23/11) Los Mousers del jefe NO se retiran: "down" (la tortuga no se puede golpear: saltando, con
     // invulnerabilidad, en un especial...) hacia que retrocedieran y se quedaran sentados mientras jugaba, que es
     // justo cuando mas hay que perseguirla. Ahora siguen pegados a ella y solo muerden cuando se puede.
