@@ -391,6 +391,10 @@ static void spawnDone(void) { spawnCd = SPAWN_GAP; spawnDmaWait = 0; }
 // la deriva aterriza unos 32 px mas a la derecha: todos siguen DENTRO de la
 // franja muerta (ver la nota de abajo), asi que el nivel no scrollea solo.
 #define LVL21_CAM_START_X   32
+// (01/12) La patada voladora mata de una en la diagonal (ver enemyPlayerDamage). Empieza donde nace la recta de la
+// camara (camX = 0,803 * camY + 1289) y termina cuando camY llega al fondo (LVL21_CAM_Y_MAX). El tramo del arcade es
+// el segmento 4 del escenario 2 (diagonal_scroll); sus limites exactos no estan en el port, estos salen del recorrido.
+#define LVL21_DIAG_KICK_X0  1289
 #define LVL21_DROP_Z       190   // alcanza para arrancar entero fuera de cuadro
 #define LVL21_DROP_STAGGER  36
 #define LVL21_DROP_DRIFT     1
@@ -2310,6 +2314,9 @@ SceneId showScene21() {
         // por jugador, cada cuadro).
         bool anyAtk = FALSE;
         for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) { anyAtk = TRUE; break; }
+        // (01/12) Tramo de la DIAGONAL (diagonal_scroll del arcade): desde que la camara arranca a bajar la esquina
+        // hasta que termina de bajar (ahi esperan los dos amarillos del boomerang y la patada vuelve a la normal).
+        enemySetKickKills(cameraX >= LVL21_DIAG_KICK_X0 && cameraY < LVL21_CAM_Y_MAX);
         for (u16 i = 0; anyAtk && i < MAX_ENEMIES; i++) {
             if (!enemyCanBeHit(&enemies[i])) continue;
             Player* att = NULL;
@@ -2329,7 +2336,8 @@ SceneId showScene21() {
                     addPlayerScore(att, 1);
                     // (27/09) El golpe que lo mata lo lanza (ver ENEMY_DEATH_PUSH).
                     enemyDeathPush(&enemies[i], (s16)(att->x + PLAYER_SPRITE_W / 2),
-                                   getPlayerDir(att), isPlayerSpecialAttack(att));
+                                   getPlayerDir(att),
+                                   isPlayerSpecialAttack(att) || (enemyKickKills() && isPlayerJumpKicking(att)));   // (01/12) a la pared con fuerza
                 }
             }
         }
@@ -2630,6 +2638,7 @@ SceneId showScene21() {
     tntReleaseAll();
     lidReleaseAll();
     boomerangReleaseAll();
+    enemySetKickKills(FALSE);   // (01/12) la patada que mata de una es solo de la diagonal
     mhReleaseAll();
     metersReleaseAll();
     streetReleaseAll();

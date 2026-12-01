@@ -3354,6 +3354,10 @@ static bool enemyCanKnock(const Enemy* e) {
            e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW;
 }
 
+static bool kickKillsOn = FALSE;
+void enemySetKickKills(bool on) { kickKillsOn = on; }
+bool enemyKickKills(void)       { return kickKillsOn; }
+
 s16 enemyPlayerDamage(Enemy* e, const Player* p, bool* knock) {
     *knock = FALSE;
     // (15/11) El giro con patada de Raph (A) pegaba como una patada voladora (1/3 de la vida y derribo; la 3ra lo
@@ -3361,6 +3365,11 @@ s16 enemyPlayerDamage(Enemy* e, const Player* p, bool* knock) {
     // arcade son 2). Ahora, como el resto de los especiales, mata de una (isPlayerKillAttack).
     if (isPlayerKillAttack(p) || isPlayerSpinAttack(p)) return ENEMY_HP;
     if (!isPlayerJumpKicking(p)) return 1;
+    // (01/12) Reporte (2-1): en la diagonal el arcade tiene la patada voladora con fuerza de sobra: mata al foot
+    // soldier de un golpe y lo manda contra la pared de la derecha; al final del tramo (los dos del boomerang) vuelve
+    // a la normal. En el arcade es la variable diagonal_scroll (061107, escenario 2, segmento 4): con ella un golpe
+    // que le agota la barra nunca lo tira (enemy_hit 048E4A), lo mata y lo manda volando.
+    if (kickKillsOn) return ENEMY_HP;
     if (e->kickHits < 255) e->kickHits++;
     if (e->kickHits >= ENEMY_KICK_HITS) return (e->hp > 0) ? e->hp : ENEMY_HP;   // la 3ra: muere
     *knock = enemyCanKnock(e);

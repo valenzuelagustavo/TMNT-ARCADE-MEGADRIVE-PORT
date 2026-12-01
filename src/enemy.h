@@ -1322,6 +1322,10 @@ void enemyDeathPush(Enemy* e, s16 fromX, s8 facing, bool special);
 // la patada voladora cuenta 3 por soldier). *knock = TRUE si despues de damageEnemy hay que
 // llamar a enemyKnockdown (solo si sigue vivo, state HURT).
 s16  enemyPlayerDamage(Enemy* e, const Player* p, bool* knock);
+// (01/12) Tramo en que la patada voladora MATA DE UNA al soldier (la diagonal del 2-1, ver level2_1.c). Lo prende y
+// lo apaga el nivel; arranca apagado y todos los demas niveles lo dejan asi.
+void enemySetKickKills(bool on);
+bool enemyKickKills(void);
 void enemyKnockdown(Enemy* e, const Player* p);
 // (08/11) La muerte vuela en arco (ver ENEMY_KILL_*) y la EXPLOSION (y su sonido)
 // llega al caer: los que llaman a enemyDeathPush ya no tocan sfxBoom.
