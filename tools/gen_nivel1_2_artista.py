@@ -141,6 +141,30 @@ def border_connected(mask):
     return seen
 
 
+# Puerta de la capsula: punto adentro del hueco (celda 96x120), columna maxima del hueco y cuanto baja
+# la puerta en cada cuadro intermedio (el hueco mide ~80 px de alto).
+DOOR_SEED = (60, 32)
+DOOR_MAX_X = 52
+DOOR_SHIFTS = (16, 32, 48, 64)
+
+
+def flood_same(img, seed):
+    """Mascara de los pixeles de 'img' conectados (4-vecinos) con 'seed' y del mismo valor."""
+    v = img[seed]
+    h, w = img.shape
+    seen = np.zeros((h, w), dtype=bool)
+    stack = [seed]
+    while stack:
+        y, x = stack.pop()
+        if seen[y, x] or img[y, x] != v:
+            continue
+        seen[y, x] = True
+        for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+            if 0 <= ny < h and 0 <= nx < w and not seen[ny, nx]:
+                stack.append((ny, nx))
+    return seen
+
+
 def main():
     global GREY, PURPLE, BG_BOX, SMOKE_Y, DRILL, CLOSED, OPEN
     src = Image.open(COLLAGE)
@@ -268,6 +292,21 @@ def main():
 
     row0 = [cutout(b) for b in DRILL] + [cutout(CLOSED)]
     row1 = [cutout(CLOSED), cutout(OPEN)]
+    # (01/12) PUERTA ANIMADA. El artista solo paso la puerta cerrada y la abierta, pero en el arcade la puerta se
+    # HUNDE hacia el piso y deja ver el interior (capturas de Gustavo). Los cuadros intermedios se arman con el
+    # mismo arte: la puerta cerrada, corrida DOOR_SHIFTS px hacia abajo, recortada al hueco de la abierta (el
+    # interior oscuro). Ocupan los mismos tiles que la cerrada (el hueco es el mismo), asi que no sube la VRAM.
+    closed_c, open_c = row1[0][0], row1[1][0]
+    opening = flood_same(open_c, DOOR_SEED)
+    opening[:, DOOR_MAX_X + 1:] = False        # el hueco se conecta por abajo con el borde rojo de la derecha
+    slides = []
+    for k in DOOR_SHIFTS:
+        c = open_c.copy()
+        for y, x in zip(*np.nonzero(opening)):
+            if y - k >= 0 and opening[y - k, x]:
+                c[y, x] = closed_c[y - k, x]
+        slides.append((c, None))
+    row1 = [row1[0]] + slides + [row1[1]]
     cols = len(row0)
     sheet = np.zeros((CELL_H * 2, CELL_W * cols), dtype=np.int16)
     for i, (c, _) in enumerate(row0):

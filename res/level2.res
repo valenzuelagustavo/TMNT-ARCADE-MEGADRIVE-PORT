@@ -52,6 +52,8 @@ TILESET smoke_tiles "sprites/smoke_lvl1_2.png" NONE NONE
 // y la hace "salir del piso").
 // (22/09) Capsula nueva: fila 0 = 8 frames del taladro + la capsula cerrada,
 // fila 1 = cerrada y abierta. Celdas de 96x120 (12x15 tiles).
+// (01/12) Fila 1 = cerrada, 4 cuadros con la puerta hundiendose en el piso (armados por
+// tools/gen_nivel1_2_artista.py) y abierta: 6 frames.
 SPRITE taladro_capsula "sprites/taladro_capsula_v2.png" 12 15 NONE 0
 
 // (30/11) Mudados a level2_far.res (zona FAR): april, say_your_prayers, boss_bullet, shredder_lvl1.

@@ -5316,7 +5316,7 @@ static void smokeUpdate(s16 cameraX) {
 // es lo que dura drill.wav.
 #define CAPSULA_FRAMES        9     // Frames del índice [0] (emergencia)
 #define CAPSULA_FRAME_TICKS   23    // Frames de juego entre frames
-#define CAPSULA_DOOR_FRAMES   2     // Frames del índice [1] (cerrada, abierta)
+#define CAPSULA_DOOR_FRAMES   6     // Frames del índice [1]: cerrada, 4 con la puerta hundiéndose (arcade), abierta
 #define CAPSULA_DOOR_TICKS    28    // La puerta se abre a mitad de lo que tardaba antes
 #define CAPSULA_SHAKE_AMP     8     // (ya no se usa: el temblor es el de las tablas del arcade)
 #define CAPSULA_RUMBLE_TICKS 192    // (08/11) temblor con la capsula oculta (arcade: 0xC0)
@@ -5907,6 +5907,14 @@ SceneId showScene12() {
                         XGM2_stopPCM(SOUND_PCM_CH3);             // para el taladro (drill_rumbling = 0)
                         XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx),
                                        SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    }
+                    // (01/12) La puerta se hunde en el piso (como en el arcade) mientras suena el wav: los
+                    // cuadros 0..DOOR_FRAMES-2 se reparten entre SHAKE_END y OPEN_TICKS; al llegar a OPEN_TICKS
+                    // queda la abierta (abajo).
+                    if (bossTimer >= CAPSULA_SHAKE_END && bossTimer < CAPSULA_OPEN_TICKS && capsulaSpr) {
+                        u8 df = (u8)(((u16)(bossTimer - CAPSULA_SHAKE_END) * (CAPSULA_DOOR_FRAMES - 1))
+                                     / (CAPSULA_OPEN_TICKS - CAPSULA_SHAKE_END));
+                        if (df != capsWantFrame) capsSetFrame(capsulaSpr, 1, df);
                     }
                     if (++bossTimer >= CAPSULA_OPEN_TICKS) {
                         if (capsulaSpr) capsSetFrame(capsulaSpr, 1, CAPSULA_DOOR_FRAMES - 1);   // abierta
