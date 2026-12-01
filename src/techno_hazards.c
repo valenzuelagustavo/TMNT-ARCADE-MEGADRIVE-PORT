@@ -117,7 +117,7 @@ static Laser lasers[LAS_MAX];
 // (profundidades) del piso del ascensor, de la de ARRIBA a la de ABAJO (BALL_LINES), y despues BALL_RAND
 // en orden al azar; y vuelve a empezar. Si ya hay dos, la siguiente sale apenas se libera una.
 #define BALL_MAX         2
-#define BALL_LINES       5
+#define BALL_LINES       6          // (30/11) 6 lineas: la de abajo cubre las ultimas filas del piso
 #define BALL_RAND        3
 #define BALL_VX          3          // px/f hacia la derecha, sobre el ascensor
 #define BALL_DMG         2
@@ -150,7 +150,11 @@ typedef struct {
 static Ball balls[BALL_MAX];
 static u16  ballWait;
 static u16  ballSeq;                // cuantas salieron (para el orden de las lineas)
-static const s16 ballLines[BALL_LINES] = { 10, 32, 54, 76, 98 };   // ly de arriba a abajo
+// (30/11) Feedback de testers: las bolas no le pegaban a la tortuga que esta abajo del todo. Antes eran 5 lineas
+// (10..98, +-3) con alcance +-BALL_DY (10): lo mas bajo que cubrian era ly ~111 y el piso llega a L8_FLOOR_B = 120
+// (los pies de la tortuga bajan hasta ahi). Ahora van cada ~21 px y la ultima (116 +-3, cubre hasta ~129) llega
+// al borde de abajo: no queda ninguna fila del piso sin cubrir.
+static const s16 ballLines[BALL_LINES] = { 8, 30, 52, 74, 96, 116 };   // ly de arriba a abajo
 
 static u16 thVram;
 static u8  elecFrame, elecTick;
