@@ -18,6 +18,20 @@
 // Z80 frenado (el driver de sonido lee de la ROM), a un buffer en RAM, sin
 // tocar datos constantes en el medio.
 //
+// (30/11) DOS FORMAS DE MAPEAR LA SRAM (reporte de un usuario del canal: en BlastEm y en la Mega EverDrive X7 la tabla
+// no se guardaba, "hiscore: the SRAM did not save the data"; en Ares si). La edicion FULL lleva "SEGA SSF" en la cabecera
+// (la Everdrive la necesita para el bank switch) y con esa cabecera BlastEm y las Everdrive X / Pro NO usan el registro
+// clasico 0xA130F1: ahi la SRAM es el BANCO 31 del mapper extendido de la Everdrive (registros de 16 bits en 0xA130F0..,
+// CTRL0 = desbloqueo "P" + bit "W" de escritura; CTRLn = la ventana de 512 KB n; a la X le toca la mitad de arriba de la
+// ventana, a la Pro toda). Por eso hay dos modos (hsSramMode):
+//   1 = clasica: SRAM_enable (0xA130F1), bytes impares desde 0x200001 (flash carts con SSF "de verdad", LITE, Ares...)
+//   2 = extendida (solo FULL): CTRL0 = 0x8000, region 6 (0x300000, la de los datos FAR: ahi no hay codigo) -> banco 31,
+//       CTRL0 = 0xA000 para escribir, palabras de 16 bits desde 0x340000; despues se devuelve la region 6 al banco que
+//       tenia (SYS_getBank(6)) y CTRL0 = 0x8000.
+// hiscoreLoad prueba la clasica y, si no hay una tabla valida, la extendida; al guardar sin modo todavia, igual (verificando
+// lo escrito). Un dato valido en una de las dos fija el modo, asi no se pisa una tabla que ya estaba.
+// SIN PROBAR en BlastEm ni en una X7 (el protocolo sale de la documentacion de la Everdrive y del codigo de BlastEm).
+//
 // Graficos: tools/gen_highscore.py (hiscore_gfx.c y hs_portraits.png).
 // ============================================================================
 #include <genesis.h>
@@ -58,6 +72,8 @@ static const HsEntry hsDefault[HS_N] = {
 // SRAM
 // ---------------------------------------------------------------------------
 static u8 hsBuf[HS_SRAM_SIZE];
+// (30/11) Modo de SRAM (ver arriba): 0 = todavia sin determinar, 1 = clasica, 2 = extendida de la Everdrive.
+static u8 hsSramMode = 0;
 
 // Copia SRAM <-> hsBuf. Sin datos constantes adentro (la ROM alta no se ve).
 // (23/10) Al escribir, se relee lo escrito y se reintenta (hasta 3 veces) si
@@ -82,14 +98,84 @@ static bool hsSramIO(bool write) {
     SRAM_disable();
     Z80_releaseBus();
     SYS_enableInts();
-    if (!ok) KLog("hiscore: la SRAM no guardo los datos (no esta mapeada?)");
+    // (30/11) En FULL, si todavia no se sabe el modo, la clasica puede fallar sin que sea un error (queda la extendida)
+    if (!ok && (TMNT_LITE || hsSramMode == 1)) KLog("hiscore: la SRAM no guardo los datos (no esta mapeada?)");
     return ok;
 }
+
+#if TMNT_FULL
+// Mapper extendido de la Everdrive (X / Pro) y BlastEm con cabecera "SEGA SSF". CTRL0 = 0xA130F0 (16 bits): bit 15 P
+// (hay que ponerlo en cada escritura), bit 13 W (escritura a lo mapeado, la SRAM incluida). La region 6 (0x300000-0x37FFFF)
+// se maneja como siempre, con el byte bajo de su registro (0xA130FD, igual que SYS_setBank). Banco 31 = la SRAM.
+#define HS_MED_CTRL0     ((vu16*)0xA130F0)
+#define HS_MED_REG6      ((vu8*)0xA130FD)
+#define HS_MED_P         0x8000
+#define HS_MED_PW        0xA000
+#define HS_MED_SRAM_BANK 31
+#define HS_MED_SRAM      ((vu16*)0x340000)       // mitad de arriba de la ventana: la X la tiene ahi, la Pro tambien
+#define HS_SRAM_WORDS    ((HS_SRAM_SIZE + 1) / 2)
+
+static bool hsMedIO(bool write) {
+    bool ok = TRUE;
+    const u8 keep = (u8)SYS_getBank(6);
+    SYS_disableInts();
+    Z80_requestBus(TRUE);
+    *HS_MED_CTRL0 = HS_MED_P;
+    *HS_MED_REG6 = HS_MED_SRAM_BANK;
+    if (write) {
+        *HS_MED_CTRL0 = HS_MED_PW;
+        for (u16 tries = 0; tries < 3; tries++) {
+            for (u16 i = 0; i < HS_SRAM_WORDS; i++) {
+                u16 hi = hsBuf[2 * i];
+                u16 lo = (u16)(2 * i + 1 < HS_SRAM_SIZE ? hsBuf[2 * i + 1] : 0);
+                HS_MED_SRAM[i] = (u16)((hi << 8) | lo);
+            }
+            ok = TRUE;
+            for (u16 i = 0; i < HS_SRAM_WORDS && ok; i++) {
+                u16 w = HS_MED_SRAM[i];
+                if ((u8)(w >> 8) != hsBuf[2 * i]) ok = FALSE;
+                else if (2 * i + 1 < HS_SRAM_SIZE && (u8)w != hsBuf[2 * i + 1]) ok = FALSE;
+            }
+            if (ok) break;
+        }
+        *HS_MED_CTRL0 = HS_MED_P;                    // sin W
+    } else {
+        for (u16 i = 0; i < HS_SRAM_WORDS; i++) {
+            u16 w = HS_MED_SRAM[i];
+            hsBuf[2 * i] = (u8)(w >> 8);
+            if (2 * i + 1 < HS_SRAM_SIZE) hsBuf[2 * i + 1] = (u8)w;
+        }
+    }
+    *HS_MED_REG6 = keep;                             // la region 6 vuelve a lo que tenia (datos FAR)
+    Z80_releaseBus();
+    SYS_enableInts();
+    if (!ok) KLog("hiscore: la SRAM extendida (Everdrive, banco 31) no guardo los datos");
+    return ok;
+}
+#endif
 
 static u8 hsSum(void) {
     u8 s = 0x5A;
     for (u16 i = 0; i < HS_SRAM_SIZE - 1; i++) s = (u8)((s << 1 | s >> 7) ^ hsBuf[i]);
     return s;
+}
+
+static bool hsBufValid(void) {
+    return hsBuf[0] == 'T' && hsBuf[1] == 'M' && hsBuf[2] == 'N' && hsBuf[3] == 'T' &&
+           hsBuf[4] == HS_VERSION && hsBuf[HS_SRAM_SIZE - 1] == hsSum();
+}
+
+// Escribe hsBuf en la SRAM por el modo que ande (verificando); sin modo todavia prueba la clasica y despues la extendida.
+static void hsSramWrite(void) {
+    if (hsSramMode != 2) {
+        if (hsSramIO(TRUE)) { hsSramMode = 1; return; }
+    }
+#if TMNT_FULL
+    if (hsSramMode != 1) {
+        if (hsMedIO(TRUE)) { hsSramMode = 2; return; }
+    }
+    if (hsSramMode == 0) KLog("hiscore: la SRAM no guardo los datos (ni la clasica ni la extendida de la Everdrive)");
+#endif
 }
 
 static void hsSramSave(void) {
@@ -105,15 +191,22 @@ static void hsSramSave(void) {
         r[5] = hsTable[k].ch;
     }
     hsBuf[HS_SRAM_SIZE - 1] = hsSum();
-    hsSramIO(TRUE);
+    hsSramWrite();
 }
 
 void hiscoreLoad(void) {
     if (hsLoaded) return;
     hsLoaded = TRUE;
     hsSramIO(FALSE);
-    bool ok = hsBuf[0] == 'T' && hsBuf[1] == 'M' && hsBuf[2] == 'N' && hsBuf[3] == 'T' &&
-              hsBuf[4] == HS_VERSION && hsBuf[HS_SRAM_SIZE - 1] == hsSum();
+    bool ok = hsBufValid();
+    if (ok) hsSramMode = 1;
+#if TMNT_FULL
+    if (!ok) {                        // (30/11) cabecera SSF: BlastEm / Everdrive X / Pro
+        hsMedIO(FALSE);
+        ok = hsBufValid();
+        if (ok) hsSramMode = 2;
+    }
+#endif
     if (ok) {
         for (u16 k = 0; k < HS_N; k++) {
             const u8* r = &hsBuf[5 + k * HS_REC];
