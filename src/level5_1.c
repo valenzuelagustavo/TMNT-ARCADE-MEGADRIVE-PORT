@@ -257,6 +257,9 @@ static struct {
     u8 on; s16 x, y; u8 acc; Sprite* s; u8 hitMask;
     u8 alone; Sprite* a;          // (23/10) sin el soldier
     u8 wh;                        // (27/11) la moto esta EMPINADA (anim 1 de fw_moto_ww)
+    u8 hurt;                      // (30/11) le pegaron al soldier (puede faltar la VRAM para el cambio: se reintenta)
+    u8 riderPend;                 // (30/11) falta lanzar al soldier que cae y explota
+    s16 hx;                       // (30/11) donde esta el soldier (centro, mundo) cuando le pegaron
 } bike[BIKE_MAX];
 static u8 bikesOn;
 static u16 bikeIdx0;              // tiles de la primera moto (las otras apuntan ahi)
@@ -286,12 +289,12 @@ static bool bikeWheelied;      // ya se empinaron
 #define RIDER_PUSH_Q   384      // ... a 1,5 px/f (Q8)
 static struct { Sprite* s; s16 x, y; u16 t; s8 dir; u8 acc; } rider[BIKE_MAX];
 
-static void riderFall(s16 cx, s16 feet, s8 dir) {
+static bool riderFall(s16 cx, s16 feet, s8 dir) {      // (30/11) FALSE = sin VRAM: el que llama reintenta
     for (u16 i = 0; i < BIKE_MAX; i++) {
         if (rider[i].s) continue;
-        if (!sprVramFits(foot_soldier.maxNumTile)) return;
+        if (!sprVramFits(foot_soldier.maxNumTile)) return FALSE;
         rider[i].s = SPR_addSprite(&foot_soldier, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-        if (!rider[i].s) return;
+        if (!rider[i].s) return FALSE;
         SPR_setAnim(rider[i].s, ENEMY_ANIM_EXPLODE);
         SPR_setAnimationLoop(rider[i].s, FALSE);
         rider[i].x = (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2);
@@ -300,8 +303,9 @@ static void riderFall(s16 cx, s16 feet, s8 dir) {
         rider[i].dir = dir;
         rider[i].acc = 0;
         SPR_setDepth(rider[i].s, (s16)(-feet - 1));
-        return;
+        return TRUE;
     }
+    return FALSE;
 }
 
 static void riderUpdate(s16 camX) {
@@ -329,8 +333,10 @@ static void bikesRelease(void) {
         if (bike[i].s) { SPR_releaseSprite(bike[i].s); bike[i].s = NULL; }
         bike[i].on = 0;
         bike[i].alone = 0;
+        bike[i].hurt = 0; bike[i].riderPend = 0;
     }
     bikesOn = 0;
+    sprVramReserve = 0;                // (30/11) ver bikeResolve
 }
 
 // (23/10) Le pegaron al de la moto: la moto sigue sola. FALSE = no hay VRAM
@@ -347,6 +353,22 @@ static bool bikeGoAlone(u16 i) {
     if (i == 0) SPR_setVisibility(bike[i].s, HIDDEN);
     else if (bike[i].s) { SPR_releaseSprite(bike[i].s); bike[i].s = NULL; }
     return TRUE;
+}
+
+// (30/11) Reporte de testers: en la oleada del auto amarillo + 2 motos los motoqueros "desaparecian" al pegarles
+// (con patada voladora o sin ella) en vez de caer y explotar. Con el auto (256 tiles) y sus soldiers la VRAM de
+// sprites esta casi llena: ni el soldier que cae (foot_soldier, 56) ni la moto sola (fw_moto_alone, 84) entraban, riderFall
+// fallaba en silencio y bikeGoAlone mandaba la moto a "dead". Ahora el golpe queda anotado (hurt: suena, suma
+// el punto y ya no se vuelve a pegar) y el cambio (moto sola + soldier que cae) se hace en cuanto hay VRAM para
+// los dos, a la vez, sin que se vea el soldier doble; mientras tanto la moto sigue su camino y sprVramReserve
+// (ver bikesUpdate) frena nuevas altas de sprites para que se junte lo que falta.
+static void bikeResolve(u16 i) {
+    u16 rsv = sprVramReserve;
+    sprVramReserve = 0;                       // lo pedido es de ESTE cambio
+    if (!bike[i].alone && SPR_getFreeVRAM() >= (u16)(fw_moto_alone.maxNumTile + foot_soldier.maxNumTile))
+        bikeGoAlone(i);
+    if (bike[i].alone && bike[i].riderPend && riderFall(bike[i].hx, bike[i].y, -1)) bike[i].riderPend = 0;
+    sprVramReserve = rsv;
 }
 
 static bool bikesStart(u8 n, s16 camX, bool wheelie) {
@@ -372,6 +394,7 @@ static bool bikesStart(u8 n, s16 camX, bool wheelie) {
         SPR_setAutoAnimation(bike[i].s, FALSE);
         bike[i].on = 1; bike[i].y = y; bike[i].acc = 0; bike[i].hitMask = 0;
         bike[i].alone = 0; bike[i].a = NULL; bike[i].wh = 0;
+        bike[i].hurt = 0; bike[i].riderPend = 0; bike[i].hx = 0;
         bike[i].x = (s16)(camX - BIKE_W - lag[i]);
         SPR_setDepth(bike[i].s, (s16)-y);
     }
@@ -434,16 +457,18 @@ static void bikesUpdate(Player** pls, u8 nPl, s16 camX) {
             if (!XGM2_playPCMEx(motorcycle_sfx, sizeof(motorcycle_sfx), SOUND_PCM_CH2, 13, TRUE, FALSE))
                 XGM2_playPCMEx(motorcycle_sfx, sizeof(motorcycle_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
         }
-        // (23/10) Un golpe voltea al soldier: muere y la moto sigue sola.
+        // (23/10) Un golpe voltea al soldier: muere y la moto sigue sola. (30/11) Sin VRAM se reintenta (bikeResolve).
         bool dead = FALSE;
-        for (u8 k = 0; k < nPl && !bike[i].alone; k++) {
+        for (u8 k = 0; k < nPl && !bike[i].hurt; k++) {
             if (!playerAttackHitsBox(pls[k], cx, bike[i].y, BIKE_HALF_W, BIKE_BODY_H)) continue;
             sfxHitFoot();
-            riderFall((s16)(bike[i].x + (bike[i].wh ? RIDER_DX_WH : RIDER_DX)), bike[i].y, -1);
             addPlayerScore(pls[k], 1);
-            if (!bikeGoAlone(i)) dead = TRUE;
+            bike[i].hurt = 1;
+            bike[i].riderPend = 1;
+            bike[i].hx = (s16)(bike[i].x + (bike[i].wh ? RIDER_DX_WH : RIDER_DX));
             break;
         }
+        if (bike[i].hurt && (!bike[i].alone || bike[i].riderPend)) bikeResolve(i);
         if (!dead) {
             for (u8 k = 0; k < nPl; k++) {
                 if (bike[i].hitMask & (1 << k)) continue;
@@ -470,6 +495,15 @@ static void bikesUpdate(Player** pls, u8 nPl, s16 camX) {
             SPR_setPosition(bs, (s16)(bike[i].x - camX + (ww ? BIKE_WH_DX : 0)),
                             (s16)(bike[i].y - (ww ? BIKE_WW_H : BIKE_H) - stageCamY));
         }
+    }
+    {   // (30/11) lo que falta para el cambio de las motos golpeadas: se reserva para que se junte
+        u16 need = 0;
+        for (u16 i = 0; i < BIKE_MAX; i++) {
+            if (!bike[i].on || !bike[i].hurt) continue;
+            if (!bike[i].alone) need = (u16)(fw_moto_alone.maxNumTile + foot_soldier.maxNumTile);
+            else if (bike[i].riderPend && need < foot_soldier.maxNumTile) need = foot_soldier.maxNumTile;
+        }
+        sprVramReserve = need;
     }
     if (!any) bikesRelease();
 }
