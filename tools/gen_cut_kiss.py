@@ -18,8 +18,9 @@ Salidas (res/images/lvl_4_garage/kiss/):
   kiss_tiles.bin    tiles unicos (4bpp) de las dos capas y todos los cuadros; el 0 es vacio
   kiss_map.bin      mapa inicial (cuadro 1): BG_B (40x28 u16) y BG_A (40x28 u16); cada u16 =
                     (paleta << 13) | indice local de tile (el codigo le suma el tile base)
-  kiss_delta.bin    para los cuadros 2..24, en orden: n, n x (posicion en el mapa, u16) para BG_B y
-                    despues lo mismo para BG_A (solo lo que cambia respecto del cuadro anterior)
+  kiss_delta.bin    para los cuadros 2..24, en orden: n tandas, n x (desplazamiento = fila * 64 + columna en el
+                    plano de 64 de ancho, largo, largo x entrada u16) para BG_B y despues lo mismo para BG_A
+                    (solo lo que cambia respecto del cuadro anterior; una tanda = entradas contiguas de una fila)
   kiss_pal_t.png / kiss_pal_a.png   paletas de 16 (PAL0 = tortuga, PAL1 = April)
   kiss_bubble.png   globo 64x32 con la paleta de la tortuga (PAL2)
   src/cut_kiss.h    constantes (generado)
@@ -215,11 +216,24 @@ def main():
     with open(OUT + 'kiss_delta.bin', 'wb') as f:
         for i in range(1, NF):
             for L in (MT, MA):
-                ch = np.flatnonzero((L[i] != L[i - 1]).ravel())
-                f.write(struct.pack('>H', len(ch)))
-                for p in ch:
-                    f.write(struct.pack('>HH', int(p), int(L[i].ravel()[p])))
-                dsz += 2 + 4 * len(ch)
+                ch = [int(q) for q in np.flatnonzero((L[i] != L[i - 1]).ravel())]
+                # (30/11) tandas de entradas contiguas de una misma fila: (desplazamiento en el plano de 64 de
+                # ancho = fila * 64 + columna, largo, largo x entrada). El codigo escribe cada tanda con un solo
+                # cambio de direccion del VDP y sin divisiones (antes: 1 division + 1 direccion por entrada).
+                runs = []
+                for q in ch:
+                    if runs and q == runs[-1][1] + runs[-1][2] and q % TW != 0:
+                        runs[-1][2] += 1
+                    else:
+                        runs.append([q, q, 1])
+                f.write(struct.pack('>H', len(runs)))
+                dsz += 2
+                for _, q0, ln in runs:
+                    f.write(struct.pack('>HH', (q0 // TW) * 64 + (q0 % TW), ln))
+                    dsz += 4
+                    for q in range(q0, q0 + ln):
+                        f.write(struct.pack('>H', int(L[i].ravel()[q])))
+                        dsz += 2
     print('delta bytes', dsz)
 
     # --- verificacion: reconstruir cada cuadro desde tiles + mapas + deltas ---
@@ -250,9 +264,13 @@ def main():
                 cnt = struct.unpack_from('>H', dl, off)[0]
                 off += 2
                 for _ in range(cnt):
-                    p, v = struct.unpack_from('>HH', dl, off)
+                    o, ln = struct.unpack_from('>HH', dl, off)
                     off += 4
-                    cur[p] = v
+                    p = (o // 64) * TW + (o % 64)
+                    assert o % 64 + ln <= TW
+                    for k in range(ln):
+                        cur[p + k] = struct.unpack_from('>H', dl, off)[0]
+                        off += 2
         assert (render(cT.reshape(TH, TW)) == T[i]).all(), ('T', i)
         assert (render(cA.reshape(TH, TW)) == A[i]).all(), ('A', i)
     assert off == len(dl)

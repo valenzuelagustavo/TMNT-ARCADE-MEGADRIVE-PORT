@@ -645,7 +645,7 @@ SceneId showCutTechnodrome(void) {
 // ---------------------------------------------------------------------------
 // Dos planos de 40x28 tiles (la tortuga en BG_B con PAL0, April en BG_A con PAL1) y el globo como
 // sprite (PAL2). Los 893 tiles unicos de los 24 cuadros se cargan una vez; de un cuadro al
-// siguiente solo se reescriben los tiles del mapa que cambian (kiss_delta: ~3,6 KB en total).
+// siguiente solo se reescriben los tiles del mapa que cambian (kiss_delta: ~2,6 KB en total, en tandas).
 // (22/11) TORTUGAS DE ATRAS: con 2 a 4 jugadores, las demas tortugas se asoman detras de la que recibe el beso
 // (arcade). Son 3 sprites de prioridad BAJA (kiss_back2/3/4 = poses de Mike, Don y Raph; la 1ra de atras es la del
 // 2do puntaje, la 2da la del 3ro y la 3ra la del 4to) y los dos planos van con prioridad ALTA (bit 15 del mapa) y el
@@ -716,14 +716,26 @@ static void kissVoice(void) {
     XGM2_playPCMEx(i_owe_you_vo, sizeof(i_owe_you_vo), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
 }
 
-// Aplica una lista del delta (n, n x (posicion, entrada)) a un plano; devuelve lo que sigue.
-static const u16* kissApply(const u16* d, VDPPlane plane, u16 ti) {
+// Aplica una lista del delta (n tandas; cada una = desplazamiento en el plano, largo, largo x entrada) a un plano;
+// devuelve lo que sigue. (30/11) Escritura directa al VDP con autoincremento 2: un solo cambio de direccion por
+// tanda y ninguna division. Antes eran VDP_setTileMapXY + pos % 40 + pos / 40 por entrada (~450 ciclos x ~400
+// entradas en los cuadros 11 y 17 = mas de un cuadro de video): en hardware real la pantalla se dibujaba con la
+// silueta negra de BG_B ya nueva y los tiles de April (BG_A) todavia viejos = la "sombra" del beso.
+static const u16* kissApply(const u16* d, u16 plane, u16 ti) {
+    vu32* ctrl = (vu32*)VDP_CTRL_PORT;
+    vu16* data = (vu16*)VDP_DATA_PORT;
+    vu32* data32 = (vu32*)VDP_DATA_PORT;
+    const u32 ti2 = ((u32)ti << 16) | ti;     // sin acarreo entre mitades: indice local + ti < 0x2000
     u16 n = *d++;
     while (n--) {
-        u16 pos = d[0];
-        u16 e = d[1];
+        u16 len = d[1];
+        *ctrl = VDP_WRITE_VRAM_ADDR((u32)(u16)(plane + (u16)(d[0] << 1)));
         d += 2;
-        VDP_setTileMapXY(plane, (u16)(e + ti), (u16)(pos % KISS_COLS), (u16)(pos / KISS_COLS));
+        for (; len >= 2; len = (u16)(len - 2)) {     // de a dos entradas por escritura (~24 ciclos c/u)
+            *data32 = *(const u32*)d + ti2;
+            d += 2;
+        }
+        if (len) *data = (u16)(*d++ + ti);
     }
     return d;
 }
@@ -754,6 +766,7 @@ SceneId showCutKiss(void) {
     VDP_setTileMapDataRectEx(BG_A, map + KISS_COLS * KISS_ROWS, ti, 0, 0, KISS_COLS, KISS_ROWS,
                              KISS_COLS, CPU);
     const u16* delta = (const u16*)kiss_delta;
+    VDP_setAutoInc(2);                // kissApply escribe tandas seguidas directo al puerto de datos
 
     // (22/11) el globo con prioridad ALTA (los planos tambien la tienen: si no, quedaria detras de Leo y April)
     Sprite* bubble = SPR_addSprite(&kiss_bubble, KISS_BUB_X, KISS_BUB_Y,
@@ -807,8 +820,8 @@ SceneId showCutKiss(void) {
     bool skip = FALSE;
     for (u16 f = 0; f < KISS_FRAMES && !skip; f++) {
         if (f > 0) {
-            delta = kissApply(delta, BG_B, ti);
-            delta = kissApply(delta, BG_A, ti);
+            delta = kissApply(delta, VDP_BG_B, ti);
+            delta = kissApply(delta, VDP_BG_A, ti);
         }
         if (f == KISS_BUB_FIRST) {
             if (bubble) SPR_setVisibility(bubble, VISIBLE);
