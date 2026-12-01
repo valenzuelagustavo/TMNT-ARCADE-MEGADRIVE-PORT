@@ -9,7 +9,10 @@ from PIL import Image
 SRC=sys.argv[1]; DST=sys.argv[2]; PV=sys.argv[3] if len(sys.argv)>3 else None
 im=Image.open(SRC); a=np.array(im)
 W,H=96,120
-GRAY=[1,2,6,11,13]
+# (01/12) Paleta nueva del artista (colores 1..15): grises 9,10,12,13 + marrones/rojo oscuro 7,8 de la espiral.
+# (Con la paleta vieja eran 1,2,6,11,13.) Se puede pisar con la variable de entorno TIP_GRAY=1,2,6,11,13
+import os
+GRAY=[int(v) for v in os.environ.get('TIP_GRAY','7,8,9,10,12,13').split(',')]
 SLOPE=0.85
 Y0=62
 # donantes: filas del taladro (solo grises) de los frames 2..7, con su ancho

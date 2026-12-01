@@ -275,6 +275,13 @@ def main():
     for i, (c, _) in enumerate(row1):
         sheet[CELL_H:, i * CELL_W:(i + 1) * CELL_W] = c
     save_p(sheet, pal, OUT_CAPS)
+    # (01/12) El arte trae los frames 4..7 del taladro CORTADOS PLANOS (sin punta): se la completa.
+    # Con el collage viejo los indices de gris eran otros (TIP_GRAY=1,2,6,11,13).
+    import subprocess
+    env = dict(os.environ)
+    if COLLAGE == COLLAGE_OLD:
+        env['TIP_GRAY'] = '1,2,6,11,13'
+    subprocess.check_call([sys.executable, os.path.join(ROOT, 'tools', 'fix_taladro_tip.py'), OUT_CAPS, OUT_CAPS], env=env)
     print("taladro_capsula_v2.png %dx%d  (fila 0: %d frames, fila 1: %d)"
           % (sheet.shape[1], sheet.shape[0], len(row0), len(row1)))
     print("  posiciones de mundo: taladro %s, capsula %s"
