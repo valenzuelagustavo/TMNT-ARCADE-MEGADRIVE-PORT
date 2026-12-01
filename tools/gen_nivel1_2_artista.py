@@ -60,12 +60,19 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-COLLAGE = os.path.join(ROOT, "res", "images", "lvl_1_scene", "nivel1_2_collage_artista.png")
+# (01/12) El artista paso la VERSION NUEVA (colores nuevos), en el formato del juego: indice 0 = transparente, los
+# 15 colores en 1..15 (la paleta ya trae el 0 libre) y, arriba, una tira de 8 px con los 15 swatches de la paleta
+# (todo el collage baja 15 px: ver COLLAGE_DY). Si no esta, se usa el collage anterior (indices 0..14, sin tira).
+COLLAGE_NEW = os.path.join(ROOT, "res", "images", "lvl_1_scene",
+                           "Arcade---Teenage-Mutant-Ninja-Turtles---Backgrounds---Stage-1_PARTE-2_15-CORES.png")
+COLLAGE_OLD = os.path.join(ROOT, "res", "images", "lvl_1_scene", "nivel1_2_collage_artista.png")
+COLLAGE = COLLAGE_NEW if os.path.exists(COLLAGE_NEW) else COLLAGE_OLD
 OUT_BG = os.path.join(ROOT, "res", "images", "lvl_1_scene", "bg_nivel1_2.png")
 OUT_SMOKE = os.path.join(ROOT, "res", "sprites", "smoke_lvl1_2.png")
 OUT_SMOKE_H = os.path.join(ROOT, "src", "smoke_lvl1_2.h")
 OUT_CAPS = os.path.join(ROOT, "res", "sprites", "taladro_capsula_v2.png")
 
+COLLAGE_DY = 15                # (01/12) la tira de paleta del collage nuevo corre todo 15 px hacia abajo
 GREY = 12                      # fondo del collage (y tambien un color real del fondo)
 BG_BOX = (206, 4, 654, 228)    # fondo nuevo completo, 448x224
 BG_CROP_X, BG_CROP_Y = 3, 0    # x: donde cae el bg viejo adentro del nuevo
@@ -93,8 +100,8 @@ CELL_X, CELL_Y = 288, 40
 CELL_W, CELL_H = 96, 120
 
 
-def make_palette(src):
-    pal = src.getpalette()[:15 * 3]
+def make_palette(src, first=0):
+    pal = src.getpalette()[first * 3:first * 3 + 15 * 3]
     out = [0, 0, 0] + pal
     return out + [0] * (768 - len(out))
 
@@ -135,13 +142,27 @@ def border_connected(mask):
 
 
 def main():
+    global GREY, PURPLE, BG_BOX, SMOKE_Y, DRILL, CLOSED, OPEN
     src = Image.open(COLLAGE)
     if src.mode != "P":
         sys.exit("El collage tiene que ser indexado")
     A = np.asarray(src).astype(np.int16)
+    if COLLAGE == COLLAGE_NEW:
+        # Formato del juego: 0 = transparente, colores 1..15. Se lleva al interno de siempre (0..14; el
+        # transparente queda en -1, que es lo que antes era el gris de fondo del collage).
+        A = A - 1
+        GREY, PURPLE = -1, 0                       # violeta del humo = indice 1 de la paleta nueva
+        pal = make_palette(src, first=1)
+        dy = COLLAGE_DY
+        BG_BOX = (BG_BOX[0], BG_BOX[1] + dy, BG_BOX[2], BG_BOX[3] + dy)
+        SMOKE_Y = tuple(y + dy for y in SMOKE_Y)
+        DRILL = [(x, y + dy, w, h) for (x, y, w, h) in DRILL]
+        CLOSED = (CLOSED[0], CLOSED[1] + dy, CLOSED[2], CLOSED[3])
+        OPEN = (OPEN[0], OPEN[1] + dy, OPEN[2], OPEN[3])
+    else:
+        pal = make_palette(src)
     if A.max() > 14:
         sys.exit("El collage usa mas de 15 colores: con el 0 libre no entra en 16")
-    pal = make_palette(src)
     BG = A[BG_BOX[1]:BG_BOX[3], BG_BOX[0]:BG_BOX[2]]
 
     # --- 0. Cuantas filas de tiles del humo son violeta LISO en los 3 frames --
