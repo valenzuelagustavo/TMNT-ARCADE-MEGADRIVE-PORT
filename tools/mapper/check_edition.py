@@ -93,8 +93,15 @@ def main():
     dst = os.path.join(ROOT, 'out', 'tmnt_megadrive_port_%s_%s%s.bin' % (game_version(), ed, suf))
     if ed == 'full':
         if len(d) > FULL_PAD_SIZE:
-            print('ERROR: FULL pasa de 5 MB (%d KB): no se puede rellenar' % (len(d) // 1024))
-            return 1
+            # (01/12) Ya no corta el build: la ROM pasa de 5 MB (el tamano publicado para el Everdrive MD v2.6),
+            # asi que no hay nada que rellenar. Sale solo _full.bin (la ROM tal cual, alineada a 128 KB por sizebnd);
+            # NO se genera _pad5mb. El mapper SSF aguanta mas de 5 MB; lo que no esta probado es una v2.6 con este
+            # archivo: si los testers con esa flashera avisan que no arranca, hay que volver a entrar en 5 MB.
+            shutil.copyfile(ROM, dst)
+            print('AVISO: FULL pasa de 5 MB (%d KB, %d KB de mas): sin relleno ni _pad5mb; probar en Everdrive v2.6'
+                  % (len(d) // 1024, (len(d) - FULL_PAD_SIZE) // 1024))
+            print('OK -> %s' % os.path.relpath(dst, ROOT))
+            return 0
         # (12/11) Salen DOS archivos: _full.bin (la ROM tal cual) y _full_pad5mb.bin (rellena con 0xFF
         # hasta 5 MB: la que hay que dar a los testers con Everdrive basicos / v2.6).
         shutil.copyfile(ROM, dst)
