@@ -1190,6 +1190,8 @@ static const StageLevel level31 = {
     .fgTopF       = lvl31FgTopF,    // frames compartidos (6 columnas distintas)
     .fgTopFrames  = LVL31_FGTOP_FRAMES,
     .camYMin      = -32,            // (29/09) la camara sube 32 px: se ve el techo
+    .waveBgY      = 214,            // (02/12) el agua (morada) empieza en la fila 214 de la imagen: oleaje por fila de tile
+    .waveAmp      = 2,
     .bgSlots      = 864,            // >= 861, el peor caso medido (fondo de 32 filas)
     .levelW       = LVL31_W,
     .flipSpans    = lvl31FlipSpans,  // (14/11) voltereta: la diagonal del fondo del canal

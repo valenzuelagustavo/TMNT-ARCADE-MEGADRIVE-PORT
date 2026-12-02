@@ -156,6 +156,11 @@ typedef struct {
     // (fila 0 de la imagen = y 0, como siempre). Alto: 224 + camYMax. Tambien
     // manda el HUD a WINDOW. 0 = nada.
     s16           camYMax;
+    // (02/12) OLEAJE del agua (sewer): scroll horizontal por fila de tile de BG_B desde la fila de la imagen waveBgY
+    // hacia abajo, con corrimientos de +-waveAmp px (1..2) que van y vienen, de sentidos alternados fila por medio.
+    // waveAmp 0 = sin oleaje (todos los demas niveles). Solo con el fondo normal (sin far ni bandas).
+    s16           waveBgY;
+    u8            waveAmp;
     // (01/10) Regiones del fondo con variantes (ver SbgRegion en stage_bg.h).
     const SbgRegion* bgRegions;
     u16           nBgRegions;

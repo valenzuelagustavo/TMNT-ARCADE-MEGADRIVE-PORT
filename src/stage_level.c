@@ -850,6 +850,12 @@ static s16 scrA[STAGE_ROWS], scrB[STAGE_ROWS];
 // saltaba cuando el scroll u16 daba la vuelta (65536 no es multiplo de 3).
 static u16 farAccX, farRem, farLast;
 
+// (02/12) Oleaje del agua: seno de +-2 px en 32 pasos (ver StageLevel.waveAmp).
+static const s8 waveTab[32] = {
+     0,  0,  1,  1,  1,  2,  2,  2,  2,  2,  1,  1,  1,  0,  0,  0,
+     0,  0, -1, -1, -1, -2, -2, -2, -2, -2, -1, -1, -1,  0,  0,  0 };
+static u16 waveT;
+
 static void applyScroll(s16 camX, TransferMethod tm) {
     s16 farX = 0;
     if (cur->far) {
@@ -862,6 +868,15 @@ static void applyScroll(s16 camX, TransferMethod tm) {
             farRem  = (u16)(farRem % dv);
             farX = (s16)-(s16)farAccX;
         } else farX = (s16)-(camX / (s16)dv);
+    }
+    // (02/12) Oleaje: primera fila de PANTALLA que ya es agua (la imagen se ve corrida vs = stageCamY - camYMin;
+    // se toleran 4 px de la orilla). Sin oleaje: waveR0 fuera de pantalla.
+    s16 waveR0 = STAGE_ROWS;
+    if (cur->waveAmp && !cur->far && !cur->bands) {
+        waveT++;
+        s16 vsw = (s16)(stageCamY - cur->camYMin);
+        s16 r0 = (s16)((cur->waveBgY - 4 - vsw + 7) >> 3);
+        waveR0 = (r0 < STAGE_HUD_ROWS) ? STAGE_HUD_ROWS : r0;
     }
     s16 sh = stageShakeNow();
     if (drillShakeOn) drillShakeT++;
@@ -878,6 +893,12 @@ static void applyScroll(s16 camX, TransferMethod tm) {
             scrB[r] = (r < STAGE_HUD_ROWS) ? 0 : (s16)(farX + rs);
         } else {
             scrB[r] = (s16)(-camX + rs);
+            if ((s16)r >= waveR0) {
+                // filas pares a un lado, impares al otro; las parejas desfasadas para que no se vea una rejilla
+                s16 w = waveTab[(u16)(((waveT >> 1) + (u16)((r >> 1) * 3)) & 31)];
+                w = (s16)(w * cur->waveAmp / 2);
+                scrB[r] = (s16)(scrB[r] + ((r & 1) ? w : (s16)-w));
+            }
             scrA[r] = (r < STAGE_HUD_ROWS && !camYOn()) ? 0 : (s16)(-camX + rs + stageAOffX);
         }
     }
