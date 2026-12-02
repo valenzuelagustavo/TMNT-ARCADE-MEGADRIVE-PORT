@@ -70,8 +70,6 @@ typedef struct {
     s16      arenaL, arenaR;
     u8       flashT;     // cuadros que quedan con el fogonazo de la pistola (vuelo)
     u8       kickLock;   // jugadores cuya patada voladora ya me pego (1 golpe por patada)
-    u8       detour;     // (02/12) cuadros que le quedan al rodeo antes de apuntar (0 = apunta derecho)
-    s8       detDx, detDz, detDg;   // desplazamiento del punto senuelo (X, altura, lane)
     u8       voDone;     // (23/11) ya dijo "That's the final insult!" (voz + globo)
     u16      bubT;       // cuadros desde que lo dijo (el globo vive lo que dura la voz)
     Sprite*  bub;        // el globo (PAL1, el de las tortugas)

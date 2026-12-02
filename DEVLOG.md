@@ -7812,3 +7812,4 @@ Pedido de Gustavo (para testear mas rapido, como el codigo de antes): en la pant
 - NO tocados: cruce de lado a lado (FLY), picada, aterrizaje y caminata, balas, mano, danio y vida.
 - Ajuste fino: bxfDetourPct[3] (cero = sin rodeos) y aimStepOk() (mascara del timer).
 - Verificado solo con gcc -fsyntax-only; NO compilado con el toolchain m68k ni probado en consola.
+- (02/12, mismo dia) REVERTIDO tambien el ajuste de la entrada 200 (baxter_fly.c/h vuelven a a4c7312): Gustavo aclaro que la pelea es la PANTALLA DE CONTROL DE BAXTER (level4_1.c, bxc_*), antes de Baxter-mosca: Baxter de espaldas, soldiers que se arrojan a la pantalla (6 impactos) y la mira (bxc_mira) que persigue a la tortuga, cambia de color y dispara. El ajuste va en la entrada 201.

@@ -279,32 +279,6 @@ static void beamAirAim(BaxterFly* b, Player* t) {
     b->tz  = BXF_BEAMD_Z;
 }
 
-// (02/12) La "mira" de las fases de vuelo era demasiado precisa y rapida: segun el tercio de vida (tier) se
-// acerca mas despacio (se saltea 1 de cada 4 / 8 cuadros de movimiento) y, antes de rafaga o mano aerea, da un
-// RODEO: va a un punto senuelo desplazado respecto del punto de ataque y recien despues apunta a la tortuga.
-static const u8 bxfDetourPct[3] = { 70, 45, 25 };      // % de ataques apuntados que arrancan con un rodeo
-#define BXF_DETOUR_MIN   24
-#define BXF_DETOUR_VAR   24                             // dura 24..47 cuadros
-#define BXF_DETOUR_DX    55                             // desplazamiento en X: 55..99 px
-#define BXF_DETOUR_DZ    22                             // en altura: +-(8..29)
-#define BXF_DETOUR_DG    14                             // en lane: +-(6..19)
-
-static bool aimStepOk(const BaxterFly* b) {
-    return (b->tier == 0) ? ((b->timer & 3) != 3) : ((b->tier == 1) ? ((b->timer & 7) != 7) : TRUE);
-}
-
-static void rollDetour(BaxterFly* b) {
-    u8 tr = (b->tier > 2) ? 2 : b->tier;
-    if ((u8)(random() % 100) < bxfDetourPct[tr]) {
-        b->detour = (u8)(BXF_DETOUR_MIN + random() % BXF_DETOUR_VAR);
-        b->detDx  = (s8)((random() & 1) ? (BXF_DETOUR_DX + random() % 45) : -(BXF_DETOUR_DX + random() % 45));
-        b->detDz  = (s8)((random() & 1) ? (8 + random() % (BXF_DETOUR_DZ - 7)) : -(8 + random() % (BXF_DETOUR_DZ - 7)));
-        b->detDg  = (s8)((random() & 1) ? (6 + random() % (BXF_DETOUR_DG - 5)) : -(6 + random() % (BXF_DETOUR_DG - 5)));
-    } else {
-        b->detour = 0;
-    }
-}
-
 static void chooseAttack(BaxterFly* b, Player* t, s16 camX) {
     u8 r = (u8)(random() % 100);
     faceTarget(b, t);
@@ -315,11 +289,9 @@ static void chooseAttack(BaxterFly* b, Player* t, s16 camX) {
         b->tz  = (s16)(zCeil(b, b->tgy) < 84 ? zCeil(b, b->tgy) : 84);
         if (b->tz < 30) b->tz = 30;
         setState(b, BXF_APPROACH); b->phase = 0;           // phase 0 -> rafaga
-        rollDetour(b);
     } else if (r < 82) {                // mano en el aire
         beamAirAim(b, t);
         setState(b, BXF_APPROACH); b->phase = 1;           // phase 1 -> mano aerea
-        rollDetour(b);
     } else if (r < 92) {                // picada
         b->tx  = xclamp((s16)(getPlayerHurtCX(t) - b->dir * 70), b->arenaL, b->arenaR);
         b->tgy = xclamp(getPlayerY(t), b->laneMin, b->laneMax);
@@ -536,24 +508,14 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
         else if (b->phase == 0) {
             b->tx  = xclamp((s16)(getPlayerHurtCX(t) - b->dir * BXF_AIM_DX), b->arenaL, b->arenaR);
             b->tgy = xclamp(getPlayerY(t), b->laneMin, b->laneMax);
-            b->tz  = (s16)(zCeil(b, b->tgy) < 84 ? zCeil(b, b->tgy) : 84);
-            if (b->tz < 30) b->tz = 30;
         } else {
             b->tx  = xclamp((s16)(getPlayerHurtCX(t) - b->dir * (b->phase == 2 ? 70 : 100)), b->arenaL, b->arenaR);
             b->tgy = xclamp(getPlayerY(t), b->laneMin, b->laneMax);
         }
         if (b->phase == 1) setAnim(b, BXF_ANIM_BEAMA, (u8)((b->timer >> 3) & 1));
         else               setAnim(b, BXF_ANIM_FLY, FLYF(b));   // en el aire: alas, no la caminata
-        // (02/12) rodeo: mientras dura, apunta a un punto senuelo (no ataca hasta terminarlo)
-        if (b->detour && (b->phase == 0 || b->phase == 1)) {
-            b->detour--;
-            b->tx  = xclamp((s16)(b->tx + b->detDx), b->arenaL, b->arenaR);
-            b->tgy = xclamp((s16)(b->tgy + b->detDg), b->laneMin, b->laneMax);
-            b->tz  = xclamp((s16)(b->tz + b->detDz), 20, (zCeil(b, b->tgy) > 20) ? zCeil(b, b->tgy) : 20);
-        }
-        bool arrived = aimStepOk(b) ? moveToward(b, 3, 3, 2) : FALSE;
-        if (b->detour) arrived = FALSE;
-        if (arrived || b->timer > 260) {
+        bool arrived = moveToward(b, 3, 3, 2);
+        if (arrived || b->timer > 150) {
             u8 ph = b->phase;
             if (ph == 0)      { setState(b, BXF_BURST);    b->step = 10; }
             else if (ph == 1) { setState(b, BXF_BEAM_AIR); }
