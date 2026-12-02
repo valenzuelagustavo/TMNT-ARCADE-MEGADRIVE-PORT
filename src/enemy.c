@@ -3340,6 +3340,8 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         else if (orange) enemySetAnim(e, crouch ? ORANGE_ANIM_GUARD : ORANGE_ANIM_IDLE, TRUE);
         else if (crouch) enemySetAnim(e, ENEMY_ANIM_GUARD, TRUE);
         else enemySetAnim(e, (enemiesAttacking > 0) ? ENEMY_ANIM_STANCE : ENEMY_ANIM_IDLE, TRUE);
+    } else if (e->paMove == PA_MV_CIRCLE && !plainAnim && !orange) {
+        enemySetAnim(e, ENEMY_ANIM_CIRCLE, TRUE);   // (02/12) el morado rodea a la tortuga en guardia (antes: la carrera)
     } else if (e->paMove == PA_MV_CHARGE || e->paMove == PA_MV_CIRCLE ||
                e->paMove == PA_MV_RUN) {
         enemySetAnim(e, plainAnim ? enemyAnimWalk(e) : orange ? ORANGE_ANIM_RUN : ENEMY_ANIM_RUN, TRUE);   // (08/11) corre (dash del arcade)

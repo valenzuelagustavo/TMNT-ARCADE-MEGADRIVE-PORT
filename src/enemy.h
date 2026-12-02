@@ -116,7 +116,8 @@
 #define ENEMY_ANIM_WALK        1   // Camina a izquierda / derecha / hacia abajo
 #define ENEMY_ANIM_KICK        2   // Patada con salto: se desplaza en X
 #define ENEMY_ANIM_PUNCH       3   // Uppercut
-#define ENEMY_ANIM_WALK_UP     4   // Camina hacia arriba de la pantalla
+#define ENEMY_ANIM_WALK_UP     4   // Camina hacia arriba de la pantalla (02/12: 8 cuadros de espaldas a la camara,
+                                   // tools/add_foot_circle_up_rows.py; antes repetia la caminata de frente)
 #define ENEMY_ANIM_EXPLODE     5   // Muerte (6 frames) — desplaza en X con el golpe
 #define ENEMY_ANIM_PUNCH_FRONT 6   // Golpe de frente / directo con el puño (2 frames)
 #define ENEMY_ANIM_BREAK_DOOR  7   // Rompe la puerta al spawnear (5 frames)
@@ -141,6 +142,7 @@
 #define ENEMY_ANIM_SWING      19   // swing (4)
 #define ENEMY_ANIM_HIGHKICK   20   // patada alta (5)
 #define ENEMY_ANIM_RUN        21   // corre (dash, 8)
+#define ENEMY_ANIM_CIRCLE     25   // (02/12) RODEA a la tortuga (PA_MV_CIRCLE, solo el morado): guardia con el brazo adelante, 6 cuadros
 #define ENEMY_ANIM_HELD       24   // (02/12) el morado SUJETANDO a la tortuga por la espalda (4 cuadros: 0-2 el agarre,
                                    // 3 el golpe en pleno agarre). Es el mismo cuadro que muestra la tortuga en ANIM_HELD:
                                    // lo maneja player.c (heldFootFollow, = PLAYER_HELDFOOT_ANIM), a mano.
