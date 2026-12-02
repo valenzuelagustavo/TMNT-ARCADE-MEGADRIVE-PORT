@@ -1301,7 +1301,9 @@ static bool l21SpawnReq(Enemy* e, const L21Req* r, s16 camX, s16 camY,
         if (feet < camY + LVL21_WINDOW_HUD_Y) feet = (s16)(camY + LVL21_WINDOW_HUD_Y);
         s16 z = (s16)(y - feet);
         if (z < 0) z = 0;
-        initEnemyKickSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, r->type);
+        // (02/12) La ventana de FRENTE (la del principio) se cruza sin patada; las de la diagonal, con patada.
+        if (w == L21W_FRONT) initEnemyFrontWindowSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, r->type);
+        else                 initEnemyKickSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, r->type);
         e->jumpZ   = z;
         e->jumpZq  = (s32)z << 8;
         e->jumpVel = 0;

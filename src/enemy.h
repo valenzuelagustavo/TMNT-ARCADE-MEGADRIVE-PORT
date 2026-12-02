@@ -146,6 +146,13 @@
 #define ENEMY_ANIM_HELD       24   // (02/12) el morado SUJETANDO a la tortuga por la espalda (4 cuadros: 0-2 el agarre,
                                    // 3 el golpe en pleno agarre). Es el mismo cuadro que muestra la tortuga en ANIM_HELD:
                                    // lo maneja player.c (heldFootFollow, = PLAYER_HELDFOOT_ANIM), a mano.
+// (02/12) Filas nuevas del morado (tools/add_foot_extra_rows.py, del catalogo foot_soldier_purple_13x13-sheet.png):
+#define ENEMY_ANIM_MISSILE      26   // bomba sobre la cabeza (4): 0-2 marcha con el brazo en alto, 3 apunta/tira
+#define ENEMY_ANIM_GUARD_WALK   27   // camina con la guardia alta (3)
+#define ENEMY_ANIM_GETUP_BACK   28   // se levanta si cayo de espaldas (5, el 1ro es el de tirado)
+#define ENEMY_ANIM_GETUP_FRONT  29   // se levanta si cayo boca abajo (5)
+#define ENEMY_ANIM_JUMP_ENTER   30   // cruza una ventana DE FRENTE sin patada (3): agachado, salto, brazos arriba
+#define ENEMY_GETUP_TICKS        6   // ticks por cuadro al levantarse
 #define ENEMY_ANIM_WALL       22   // contra la pared (2)
 #define ENEMY_ANIM_WALL_SLIDE 23   // baja por la pared (0-1) y, (09/11), cae boca abajo y explota (2-8)
 #define ENEMY_FACEDOWN_EXPLODE_TIME 32   // (09/11) cuadros 2..8 de esa fila: 7 x 4 ticks + 4 el ultimo
@@ -1178,7 +1185,9 @@ typedef struct {
     bool        deathFaceDown; // (09/11) el morado bajo por la pared: explota boca abajo (fila WALL_SLIDE)
     u8          throwT;       // frames desde que lo agarraron
     u8          kickHits;     // (13/11) patadas voladoras recibidas (a la ENEMY_KICK_HITS-esima muere)
-    u8          knockPh;      // (13/11) thrown == 8 (derribo no letal): 0 volando, 1 tirado
+    u8          knockPh;      // (13/11) thrown == 8 (derribo no letal): 0 volando, 1 tirado, 2 se levanta (02/12, solo el morado)
+    u8          knockFD;      // (02/12) el derribo lo tiro boca abajo (miraba para el lado del golpe): se levanta con GETUP_FRONT
+    u8          winFront;     // (02/12) entra por una ventana DE FRENTE (JUMP_ENTER, ver initEnemyFrontWindowSpawn)
     s8          throwDir;     // hacia donde mira la tortuga (vuela al reves)
     Player*     thrower;      // la tortuga que lo agarro (se lleva el punto)
 } Enemy;
@@ -1233,6 +1242,9 @@ void initEnemyElevatorSpawn(Enemy* e, s16 doorCenterX, u8 palette);
 // off-screen y se desplaza hacia la pantalla durante ENEMY_KICK_LUNGE frames.
 // dir: +1 entra desde la izquierda, -1 desde la derecha.
 void initEnemyKickSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
+// (02/12) Igual, pero para ventanas DE FRENTE (2-1 la del principio, 7-1): el morado cruza con ENEMY_ANIM_JUMP_ENTER
+// (sin patada); los otros tipos siguen con la patada. Las ventanas laterales (pared en diagonal del 2-1) usan la de arriba.
+void initEnemyFrontWindowSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
 // (13/11) Cae de un andamio desde 'z' px sobre su lane usando la fila del salto del tipo (agachado ->
 // aire -> aterrizaje). Si la hoja no la trae, entra con la patada de siempre.
 void initEnemyScaffoldDropSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type, s16 z);

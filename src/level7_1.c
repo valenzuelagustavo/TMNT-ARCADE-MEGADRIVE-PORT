@@ -250,7 +250,7 @@ static bool window71Spawn(u8 w, s16 camX) {
     s16 y = (s16)(walkTopLow71(cx) + WN71_LANE_DY);
     s16 z = (s16)(y - WN71_SILL);
     if (z < 0) z = 0;
-    initEnemyKickSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, ENEMY_TYPE_FOOT_SOLDIER);
+    initEnemyFrontWindowSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, ENEMY_TYPE_FOOT_SOLDIER);   // (02/12) ventana de frente: sin patada
     e->jumpZ   = z;
     e->jumpZq  = (s32)z << 8;
     e->jumpVel = 0;

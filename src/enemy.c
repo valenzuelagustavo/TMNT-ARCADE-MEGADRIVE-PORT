@@ -52,6 +52,12 @@ static void enemyRestartAnim(Enemy* e, u8 anim, bool loop) {
     SPR_setAnimationLoop(e->sprite, loop);
 }
 
+// (02/12) TRUE si es el morado y su hoja trae la fila 'row' (las filas nuevas del 02/12: 26..30).
+static bool enemyPurpleHasRow(const Enemy* e, s16 row) {
+    return e->type == ENEMY_TYPE_FOOT_SOLDIER && e->sprite && e->sprite->definition &&
+           row < (s16)e->sprite->definition->numAnimation;
+}
+
 // ---------------------------------------------------------------------------
 // MAPEO DE ANIMACIONES — el foot soldier naranja tiene un orden DISTINTO
 // de animaciones en su spritesheet. Estos helpers devuelven el índice
@@ -1794,6 +1800,8 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     e->thrown   = 0;
     e->kickHits = 0;
     e->knockPh  = 0;
+    e->knockFD  = 0;
+    e->winFront = 0;
     e->throwT   = 0;
     e->throwDir = 1;
     e->thrower  = NULL;
@@ -1907,6 +1915,36 @@ void initEnemyKickSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type
               ? ORANGE_ANIM_KICK : ENEMY_ANIM_KICK;
     SPR_setAnimAndFrame(e->sprite, e->anim, 0);
     SPR_setAnimationLoop(e->sprite, FALSE);
+}
+
+// (02/12) Ventana DE FRENTE: en el arcade solo las ventanas laterales (la diagonal del 2-1) se cruzan con patada.
+// Aca el morado usa JUMP_ENTER con los cuadros a mano: 0 agachado en el alfeizar, 2 en el aire (brazos arriba,
+// rompiendo el vidrio) y 1 al acercarse al piso. La caida es la misma de la patada (ENEMY_WINDOW_FALL_GRAV_Q).
+void initEnemyFrontWindowSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type) {
+    initEnemyKickSpawn(e, spawnX, y, dir, palette, type);
+    if (!enemyPurpleHasRow(e, ENEMY_ANIM_JUMP_ENTER)) return;   // otro tipo o sin la fila: la patada
+    e->winFront = 1;
+    e->anim = ENEMY_ANIM_JUMP_ENTER;
+    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_ENTER, 0);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+}
+
+#define ENEMY_WINFRONT_CROUCH  4    // ticks agachado antes de saltar
+#define ENEMY_WINFRONT_LAND_Z  14   // por debajo de esta altura: cuadro de aterrizaje
+static void winFrontStep(Enemy* e) {
+    u16 el = (u16)(ENEMY_KICK_TIME - e->timer);
+    s16 f;
+    if (el >= ENEMY_WINFRONT_CROUCH && e->jumpZq > 0) {
+        e->jumpVel += ENEMY_WINDOW_FALL_GRAV_Q;
+        e->jumpZq  -= e->jumpVel;
+        if (e->jumpZq < 0) e->jumpZq = 0;
+        e->jumpZ = (s16)(e->jumpZq >> 8);
+    }
+    if (el < ENEMY_WINFRONT_CROUCH && e->jumpZq > 0) f = 0;
+    else if (e->jumpZ > ENEMY_WINFRONT_LAND_Z)       f = 2;
+    else                                              f = 1;
+    if (e->jumpZq <= 0 && el >= ENEMY_WINFRONT_CROUCH && e->timer > 6) e->timer = 6;   // ya aterrizo: sigue
+    if (e->sprite) SPR_setFrame(e->sprite, f);
 }
 
 // (13/11) Caida desde el ANDAMIO del cartel del 2-1 (ver ENEMY_SCAF_*). Antes entraban con la
@@ -3347,6 +3385,13 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         enemySetAnim(e, plainAnim ? enemyAnimWalk(e) : orange ? ORANGE_ANIM_RUN : ENEMY_ANIM_RUN, TRUE);   // (08/11) corre (dash del arcade)
     } else if (e->paVy < 0 && absS16(e->paVy) > absS16(e->paVx)) {
         enemySetAnim(e, enemyAnimWalkUp(e), TRUE);
+    } else if (!plainAnim && !orange && enemyPurpleHasRow(e, ENEMY_ANIM_GUARD_WALK) &&
+               (e->paMove == PA_MV_KEEP || e->paMove == PA_MV_SHUFFLE || e->paMove == PA_MV_SIDE ||
+                e->paMove == PA_MV_BACKOFF || e->paMove == PA_MV_ACROSS ||
+                (e->paMove == PA_MV_WALK && enemiesAttacking > 0))) {
+        // (02/12) camina con la guardia alta: cuando acomoda (a un costado, guardando distancia, retrocediendo,
+        // pasitos) o se acerca esperando su turno mientras otro ataca; el avance directo sigue con la caminata normal
+        enemySetAnim(e, ENEMY_ANIM_GUARD_WALK, TRUE);
     } else {
         enemySetAnim(e, enemyAnimWalk(e), TRUE);
     }
@@ -3370,6 +3415,10 @@ static s16 enemyKnockAnim(const Enemy* e) {
     }
     return (e->sprite && e->sprite->definition && a < (s16)e->sprite->definition->numAnimation) ? a : -1;
 }
+
+// (02/12) El morado se levanta con sus filas GETUP (la hoja nueva); si la hoja no las trae, como antes.
+static bool enemyHasGetUp(const Enemy* e) { return enemyPurpleHasRow(e, ENEMY_ANIM_GETUP_FRONT); }
+#define ENEMY_KNOCK_LIE_T_GETUP  22    // ticks tirado antes de levantarse (con la animacion: 5 x ENEMY_GETUP_TICKS mas)
 
 static bool enemyCanKnock(const Enemy* e) {
     return e->type == ENEMY_TYPE_FOOT_SOLDIER        || e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
@@ -3415,12 +3464,16 @@ void enemyKnockdown(Enemy* e, const Player* p) {
     e->flyVx    = ENEMY_KNOCK_VX_Q;
     e->jumpZq   = (s32)e->jumpZ << 8;
     e->jumpVel  = ENEMY_KNOCK_VZ_Q;
-    e->dir      = (s8)-dir;                      // mira a la tortuga: sale de espaldas
+    // (02/12) El morado que miraba para el lado del golpe (de espaldas a la tortuga) cae BOCA ABAJO: conserva su
+    // direccion (la cabeza va adelante) y se levanta con GETUP_FRONT; el que miraba a la tortuga cae de espaldas.
+    e->knockFD  = (enemyHasGetUp(e) && e->dir == dir) ? 1 : 0;
+    if (!e->knockFD) e->dir = (s8)-dir;          // mira a la tortuga: sale de espaldas
     e->flyWall  = FALSE;
     e->deathFaceDown = FALSE;
     e->invincible = 3;
     s16 ka = enemyKnockAnim(e);
-    enemyRestartAnim(e, (ka >= 0) ? (u8)ka : enemyAnimExplode(e), FALSE);   // (13/11) sin chispa si la hoja trae el cuadro limpio
+    if (e->knockFD) enemyRestartAnim(e, ENEMY_ANIM_WALL_SLIDE, FALSE);      // boca abajo en el aire: cuadros 0-1
+    else            enemyRestartAnim(e, (ka >= 0) ? (u8)ka : enemyAnimExplode(e), FALSE);   // (13/11) sin chispa si la hoja trae el cuadro limpio
     SPR_setAutoAnimation(e->sprite, FALSE);
     SPR_setFrame(e->sprite, 0);
 }
@@ -3441,7 +3494,15 @@ static void knockStep(Enemy* e) {
             e->jumpZq = 0;
             e->knockPh = 1;
             e->flyT = 0;
+            if (e->knockFD) {                    // (02/12) boca abajo: el 1er cuadro de GETUP_FRONT es el de tirado
+                e->anim = ENEMY_ANIM_GETUP_FRONT;
+                SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_GETUP_FRONT, 0);
+                SPR_setAnimationLoop(e->sprite, FALSE);
+                SPR_setAutoAnimation(e->sprite, FALSE);
+            } else
             SPR_setFrame(e->sprite, (enemyKnockAnim(e) >= 0) ? 0 : 1);   // tirado (la fila nueva tiene un solo cuadro)
+        } else if (e->knockFD) {
+            SPR_setFrame(e->sprite, (e->jumpVel > 0) ? 0 : 1);           // (02/12) boca abajo: sube / baja
         }
     } else {                                     // tirado, deslizandose
         if (e->flyVx > 0) {
@@ -3449,7 +3510,27 @@ static void knockStep(Enemy* e) {
             e->flyXq += (s32)e->deathDir * e->flyVx;
             e->x = clampS16((s16)(e->flyXq >> 8), enemyMinX(e), enemyFlyMaxX(e));
         }
-        if (++e->flyT >= ENEMY_KNOCK_LIE_T) {    // se para y sigue
+        bool getUp = enemyHasGetUp(e);
+        bool done = FALSE;
+        if (e->knockPh == 1) {
+            if (++e->flyT >= (getUp ? ENEMY_KNOCK_LIE_T_GETUP : ENEMY_KNOCK_LIE_T)) {
+                if (getUp) {
+                    // (02/12) se levanta con su animacion (de espaldas o boca abajo): 5 cuadros a mano
+                    e->knockPh = 2;
+                    e->flyT = 0;
+                    u8 ga = e->knockFD ? ENEMY_ANIM_GETUP_FRONT : ENEMY_ANIM_GETUP_BACK;
+                    e->anim = ga;
+                    SPR_setAnimAndFrame(e->sprite, ga, 0);
+                    SPR_setAnimationLoop(e->sprite, FALSE);
+                    SPR_setAutoAnimation(e->sprite, FALSE);
+                } else done = TRUE;
+            }
+        } else {                                  // knockPh 2: se levanta
+            if (++e->flyT >= 5 * ENEMY_GETUP_TICKS) done = TRUE;
+            else SPR_setFrame(e->sprite, (s16)(e->flyT / ENEMY_GETUP_TICKS));
+        }
+        if (done) {                               // se para y sigue
+            e->knockFD   = 0;
             e->thrown    = 0;
             e->knockPh   = 0;
             e->jumpZ     = 0;
@@ -3575,6 +3656,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         // la arranca con jumpZ/jumpZq en alto y aca cae con gravedad (Q8)
         // mientras dura la patada. Las patadas de entrada comunes tienen
         // jumpZq = 0 y no pasan por aca.
+        if (e->winFront) winFrontStep(e);
         if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->anim == ENEMY_ANIM_KICK &&
             e->jumpZq > 0) {
             e->jumpVel += ENEMY_WINDOW_FALL_GRAV_Q;
@@ -3647,6 +3729,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
             e->jumpZ = 0;
             e->jumpZq = 0; e->jumpVel = 0;      // (13/11) nada de altura que quede colgada al pasar a CHASE
             e->lidThrow = 0;
+            e->winFront = 0;
             // La salida por alcantarilla corre con la animacion automatica
             // APAGADA (ver manholeStep): si no se vuelve a prender, el soldier
             // se queda congelado en el ultimo frame para el resto del nivel.
