@@ -1343,8 +1343,16 @@ enum { BXC_OFF = 0, BXC_FLASH_IN, BXC_RUN, BXC_DYING, BXC_FLASH_OUT, BXC_DONE };
 #define BXC_DIE_T        120      // cuadros de explosiones y flashes antes del flash final
 #define BXC_BOOM_MAX       5
 #define BXC_BOOM_T        42
-#define BXC_MIRA_QX      480      // velocidad de la mira (Q8): 1,9 px/f en X ...
-#define BXC_MIRA_QY      352      // ... y 1,4 px/f en Y
+#define BXC_MIRA_QX      360      // velocidad de la mira (Q8): 1,4 px/f en X ... (02/12: era 480 = 1,9; ~75%)
+#define BXC_MIRA_QY      264      // ... y 1,0 px/f en Y (era 352 = 1,4)
+// (02/12) RODEOS: al empezar a buscar (arranque y despues de cada disparo) la mira, con BXC_DETOUR_PCT % de
+// probabilidad, va primero a un punto senuelo corrido respecto de la tortuga durante BXC_DETOUR_MIN..+VAR cuadros
+// y recien despues la persigue de verdad. Mientras dura no se posa ni dispara.
+#define BXC_DETOUR_PCT    60
+#define BXC_DETOUR_MIN    30
+#define BXC_DETOUR_VAR    30
+#define BXC_DETOUR_DX     50      // corrimiento en X: 50..99 px (lado al azar)
+#define BXC_DETOUR_DY     16      // en lane: 16..31 px
 #define BXC_LOCK_T        20      // cuadros encima de la tortuga antes de disparar
 #define BXC_FIRE_T        10      // cuadros con el cuadro de disparo
 #define BXC_COOL_T        55      // pausa despues del disparo
@@ -1378,6 +1386,8 @@ static u16     bxcFootT;
 static u16     bxcStall;
 static s16     bxcMx, bxcMy;                  // la mira: X de mundo y lane (piso)
 static u8      bxcAccX, bxcAccY, bxcLock, bxcFire, bxcCool;
+static u8      bxcDetour, bxcSeekNew;           // (02/12) cuadros de rodeo que quedan / hay que decidir un rodeo nuevo
+static s8      bxcDetDx, bxcDetDy;
 static struct { Sprite* s; s16 x, y; u16 t; } bxcBoom[BXC_BOOM_MAX];
 
 static s16 bxcAbs(s16 v) { return (s16)(v < 0 ? -v : v); }
@@ -1508,6 +1518,7 @@ static bool bxcSetup(s16 camX) {
     bxcOrbOn = FALSE; bxcBlinkT = 0;
     bxcMx = (s16)(camX + SCREEN_W / 2); bxcMy = 184;
     bxcAccX = bxcAccY = 0; bxcLock = bxcFire = 0; bxcCool = 40;
+    bxcDetour = 0; bxcSeekNew = TRUE;
     bxcFootT = BXC_FOOT_GAP / 2; bxcStall = 0;
     bxcHits = 0; scaleThrowHits = 0; bxcSeen = 0;
     scaleThrowForce = TRUE;
@@ -1526,15 +1537,32 @@ static void bxcMira_update(Player** pls, u8 nPl, s16 camX) {
     if (bxcCool) bxcCool--;
     if (tg && !bxcFire && !bxcCool) {
         s16 tx = getPlayerHurtCX(tg), ty = getPlayerY(tg);
+        if (bxcSeekNew) {                           // (02/12) empieza una busqueda: a veces, rodeo primero
+            bxcSeekNew = FALSE;
+            if ((u8)(random() % 100) < BXC_DETOUR_PCT) {
+                bxcDetour = (u8)(BXC_DETOUR_MIN + random() % BXC_DETOUR_VAR);
+                bxcDetDx  = (s8)((random() & 1) ? (BXC_DETOUR_DX + random() % 50) : -(BXC_DETOUR_DX + random() % 50));
+                bxcDetDy  = (s8)((random() & 1) ? (BXC_DETOUR_DY + random() % 16) : -(BXC_DETOUR_DY + random() % 16));
+            } else bxcDetour = 0;
+        }
+        s16 rx = tx, ry = ty;                       // la tortuga de verdad (para posarse)
+        if (bxcDetour) {                            // apunta al senuelo, dentro de la pantalla y de la lane
+            bxcDetour--;
+            tx = (s16)(tx + bxcDetDx); ty = (s16)(ty + bxcDetDy);
+            if (tx < camX + 16) tx = (s16)(camX + 16);
+            if (tx > camX + SCREEN_W - 16) tx = (s16)(camX + SCREEN_W - 16);
+            if (ty < LVL41_WALK_Y_MIN) ty = LVL41_WALK_Y_MIN;
+            if (ty > LVL41_WALK_Y_MAX) ty = LVL41_WALK_Y_MAX;
+        }
         u16 t = (u16)(bxcAccX + BXC_MIRA_QX); bxcAccX = (u8)(t & 0xFF); s16 vx = (s16)(t >> 8);
         t = (u16)(bxcAccY + BXC_MIRA_QY);     bxcAccY = (u8)(t & 0xFF); s16 vy = (s16)(t >> 8);
         if (bxcMx < tx) bxcMx = (s16)((tx - bxcMx < vx) ? tx : bxcMx + vx);
         else if (bxcMx > tx) bxcMx = (s16)((bxcMx - tx < vx) ? tx : bxcMx - vx);
         if (bxcMy < ty) bxcMy = (s16)((ty - bxcMy < vy) ? ty : bxcMy + vy);
         else if (bxcMy > ty) bxcMy = (s16)((bxcMy - ty < vy) ? ty : bxcMy - vy);
-        if (bxcAbs((s16)(tx - bxcMx)) <= BXC_LOCK_DX && bxcAbs((s16)(ty - bxcMy)) <= BXC_LOCK_DY) {
+        if (!bxcDetour && bxcAbs((s16)(rx - bxcMx)) <= BXC_LOCK_DX && bxcAbs((s16)(ry - bxcMy)) <= BXC_LOCK_DY) {
             if (++bxcLock >= BXC_LOCK_T) {          // se posa encima: dispara
-                bxcLock = 0; bxcFire = BXC_FIRE_T; bxcCool = BXC_COOL_T;
+                bxcLock = 0; bxcFire = BXC_FIRE_T; bxcCool = BXC_COOL_T; bxcSeekNew = TRUE;
                 sfxBebopGun(14);
                 // (21/11) sale la ESFERA: cae donde estaba la mira y recien al llegar lastima (se puede esquivar)
                 bxcOrbOn = TRUE; bxcOrbT = 0; bxcOrbX = bxcMx; bxcOrbY = bxcMy;
