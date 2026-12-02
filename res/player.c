@@ -1249,10 +1249,12 @@ void updatePlayer(Player* p) {
             p->bcWindow = 0;   // la ventana B+C solo vive dentro del golpe/salto
             s8 moveY = 0;
 
-            // (02/12) MEGA MODE: el boton A (la ex-especial) mantenido + una direccion = CORRER.
+            // (02/12) MEGA MODE: apretar el boton A (la ex-especial) MIENTRAS SE CAMINA = CORRER. (02/12, pedido de
+            // Gustavo) No hace falta mantenerlo: sigue corriendo hasta soltar la direccion (o saltar, golpear, etc.).
             const bool megaRun = (dificultad != DIFICULTAD_ARCADE) && playerHasRunAnim(p) && !playerSkateLift;
-            p->running = (u8)(megaRun && (joy & BUTTON_A) &&
-                              (joy & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_UP | BUTTON_DOWN)));
+            const bool dirHeld = (joy & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_UP | BUTTON_DOWN)) != 0;
+            if (!megaRun || !dirHeld)                              p->running = 0;
+            else if (justPressed(joy, p->prevJoy, BUTTON_A))       p->running = 1;
 
             if (walkStep(p, joy, effRight, TRUE, &moveY)) {
                 p->state = STATE_WALKING;

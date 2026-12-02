@@ -251,7 +251,7 @@ typedef enum {
 #define PLAYER_RAPH_KICK_TICKS   10
 #define PLAYER_RAPH_SPIN_VX       4
 // --- (02/12) SOLO MEGA MODE: correr, embestida y giro de Raph con doble toque ---
-// * Correr: mantener el boton A (el de la especial) mientras se camina. Anim ANIM_RUN cuadros 0-2.
+// * Correr: apretar el boton A (el de la especial) mientras se camina (no hace falta mantenerlo: corre hasta soltar la direccion). Anim ANIM_RUN cuadros 0-2.
 //   La especial pasa a ser SOLO salto + golpe (B+C) y el giro de Raph, doble toque a un costado.
 // * Embestida: golpe (B) mientras se corre. Cuadro 3 de ANIM_RUN: avanza PLAYER_RUN_STRIKE_VX px por frame
 //   y pega (1 barra, como un golpe comun) los primeros PLAYER_RUN_STRIKE_HIT frames, con alcance fijo

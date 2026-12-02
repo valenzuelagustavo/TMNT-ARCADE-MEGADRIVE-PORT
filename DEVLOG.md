@@ -7829,3 +7829,4 @@ Pedido de Gustavo (para testear mas rapido, como el codigo de antes): en la pant
 - Sin cambios: el golpe en el aire sigue con A o B; combos, especial B+C, salto y Arcade.
 - Ajuste fino: PLAYER_RUN_* (velocidad), PLAYER_RUN_STRIKE_* (duracion, avance, alcance), PLAYER_DTAP_WINDOW.
 - Verificado con gcc -fsyntax-only (headers de SGDK) y rescomp de las 4 hojas; NO compilado con el toolchain m68k ni probado en consola.
+- (02/12, mismo dia) Gustavo probo y funciona; ajuste pedido: correr se activa al APRETAR A mientras se camina, sin mantenerlo. p->running queda en 1 hasta soltar la direccion (o hasta salto/golpe/agarre, que lo limpian). Despues de la embestida hay que volver a apretar A.
