@@ -2990,6 +2990,11 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     if (e->paApp >= 3) mayAttack = FALSE;
 
     // --- ataques (arcade: 4 franjas por distancia, lane <= 4 px) ---
+    // (02/12) Una tortuga SUJETADA POR UN FOOT si se puede golpear: los otros soldiers le pegan (playerCanBeHit lo
+    // permite y damagePlayer le muestra el cuadro 3 de ANIM_HELD sin soltarla). Antes todos menos el naranja se
+    // quedaban al lado sin atacar mientras estuviera agarrada. Con el latigo del robot o un Mouser (otro tipo de
+    // agarre) sigue como antes.
+    const bool atkOk = !playerIsGrabbed(p) || playerIsFootGrabbed(p);
     s16 sx = (s16)(ecx - e->cameraOffsetX);
     bool orange = (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE);
     bool yellow = (e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW);
@@ -3000,7 +3005,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     bool hammer = (e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER);
     bool gun    = (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN || e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN);   // (09/11) el abanico usa su tabla
     if (gun && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        adx >= 1 && !playerIsGrabbed(p)) {
+        adx >= 1 && atkOk) {
         // (08/11) Pistola: su tabla del arcade (ver GUN_ARCADE_AI).
         u8 atk = 0;
         if (adx >= 32 && adx <= 160 && ady <= PA_LANE && (u16)(random() % 100) < 99)
@@ -3021,7 +3026,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     }
     bool plainAnim = sword || knife || yellow || spear || hammer || gun;   // hojas con sus propias filas
     if (hammer && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        ady <= PA_LANE + 1 && adx >= 1 && adx <= 48 && !playerIsGrabbed(p) &&
+        ady <= PA_LANE + 1 && adx >= 1 && adx <= 48 && atkOk &&
         (u16)(random() % 100) < 50) {
         // (08/11) Martillo: su tabla del arcade (ver HAMMER_ARCADE_AI).
         if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
@@ -3035,7 +3040,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         return ENEMY_STATE_ATTACK;
     }
     if (spear && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        ady <= PA_LANE && adx >= 1 && atkOk) {
         // (08/11) Lanza: su tabla del arcade (ver SPEAR_ARCADE_AI).
         u8 atk = 0;
         if (adx <= 63) { if ((u16)(random() % 100) < 50) atk = ENEMY_ATTACK_FRONT; }
@@ -3054,7 +3059,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         }
     }
     if (knife && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        ady <= PA_LANE && adx >= 1 && atkOk) {
         // (08/11) Cuchillo: su tabla del arcade (ver KNIFE_ARCADE_AI).
         u8 band = 0xFF;
         if      (adx <= 48)               band = 0;
@@ -3077,7 +3082,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         }
     }
     if (sword && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        ady <= PA_LANE && adx >= 1 && atkOk) {
         // (08/11) Espada: su tabla del arcade (ver WHITE_ARCADE_AI).
         u8 chance = 0, band = 0xFF;
         if      (adx <= 31)               { chance = 40; band = 0; }
@@ -3139,7 +3144,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         }
     }
     if (!orangeLike && !sword && !knife && !spear && !hammer && !gun && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        ady <= PA_LANE && adx >= 1 && atkOk) {
         u8 chance = 0, band = 0xFF;
         if      (adx <= 31)               { chance = 60; band = 0; }
         else if (adx >= 32 && adx <= 40)  { chance = 30; band = 1; }
@@ -3159,6 +3164,8 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
             default: atk = ENEMY_ATTACK_KICK; break;
             }
             if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
+            // (02/12) Ya sujetada por otro foot no hay agarre doble: el soldier le pega.
+            if (atk == -2 && playerIsGrabbed(p)) atk = ENEMY_ATTACK_SWING;
             if (atk == -2) {
                 // Agarre: solo por la espalda (la tortuga mirando para el otro lado).
                 bool onBack = ((s32)(ecx - pcx) * getPlayerDir(p)) < 0;
