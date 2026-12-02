@@ -259,6 +259,11 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->walkAccX      = 0;
     p->walkAccY      = 0;
     p->walkTick      = 0;
+    p->running       = 0;        // (02/12) correr / embestida / doble toque (Mega Mode)
+    p->runStrike     = 0;
+    p->runT          = 0;
+    p->tapDir        = 0;
+    p->tapTimer      = 0;
     p->kdArcade      = 0;
     p->kdFly         = 0;
     p->kdIdx         = 0;
@@ -547,6 +552,48 @@ static bool specialStep(Player* p, s16 effRight) {
     return TRUE;
 }
 
+// (02/12) MEGA MODE: EMBESTIDA = golpe (B) corriendo. Cuadro 3 de ANIM_RUN, avanza hacia donde mira y pega
+// PLAYER_RUN_STRIKE_HIT frames (isPlayerAttackActive / attackReachNow); el resto es la recuperacion.
+// Daño de golpe comun (enemyPlayerDamage: 1). La corta cualquier golpe recibido (runStrike se limpia solo en
+// updatePlayer cuando el estado deja de ser STATE_ATTACKING).
+static void startRunStrike(Player* p) {
+    p->state           = STATE_ATTACKING;
+    p->runStrike       = 1;
+    p->running         = 0;
+    p->runT            = 0;
+    p->comboStep       = 0;
+    p->comboBuffered   = 0;
+    p->comboLinger     = 0;
+    p->attackIsSpecial = 0;
+    p->specialSpin     = 0;
+    p->arcAtk          = 0;
+    p->arcTarget       = NULL;
+    p->bcWindow        = 0;
+    p->idleTimer       = 0;
+    p->idleTwice       = 0;
+    SPR_setAutoAnimation(p->sprite, FALSE);
+    SPR_setAnimationLoop(p->sprite, FALSE);
+    SPR_setAnimAndFrame(p->sprite, ANIM_RUN, 3);
+    playAttackGrunt(p);
+}
+
+// Un tick de la embestida. Devuelve TRUE cuando termino (ya quedo en IDLE).
+static bool runStrikeStep(Player* p, s16 effRight) {
+    p->runT++;
+    if (p->runT < PLAYER_RUN_STRIKE_TICKS) {
+        if (p->runT < PLAYER_RUN_STRIKE_HIT)
+            p->x = clampS16(p->x + p->dir * PLAYER_RUN_STRIKE_VX, p->boundLeft, effRight);
+        return FALSE;
+    }
+    p->state     = STATE_IDLE;
+    p->runStrike = 0;
+    p->runT      = 0;
+    SPR_setAutoAnimation(p->sprite, TRUE);
+    SPR_setAnimationLoop(p->sprite, TRUE);
+    SPR_setAnim(p->sprite, ANIM_IDLE);
+    return TRUE;
+}
+
 // ---------------------------------------------------------------------------
 // COMBO DEL ARCADE (09/10) -- ver PLAYER_ARC_* en player.h
 // ---------------------------------------------------------------------------
@@ -799,8 +846,14 @@ static bool walkStep(Player* p, u16 joy, s16 effRight, bool allowX, s8* dyOut) {
     s16 mx, my;
     if (PLAYER_ARCADE_CONTROL) {
         bool diag = (dx != 0) && (dy != 0);
-        if (dx) p->walkAccX += dx * (diag ? PLAYER_DIAG_X_Q : PLAYER_WALK_X_Q);
-        if (dy) p->walkAccY += dy * (diag ? PLAYER_DIAG_Y_Q : PLAYER_WALK_Y_Q);
+        // (02/12) Mega Mode: corriendo (p->running, lo pone el caller) va mas rapido.
+        if (p->running) {
+            if (dx) p->walkAccX += dx * (diag ? PLAYER_RUN_DIAG_X_Q : PLAYER_RUN_X_Q);
+            if (dy) p->walkAccY += dy * (diag ? PLAYER_RUN_DIAG_Y_Q : PLAYER_RUN_Y_Q);
+        } else {
+            if (dx) p->walkAccX += dx * (diag ? PLAYER_DIAG_X_Q : PLAYER_WALK_X_Q);
+            if (dy) p->walkAccY += dy * (diag ? PLAYER_DIAG_Y_Q : PLAYER_WALK_Y_Q);
+        }
         mx = p->walkAccX / 256;  p->walkAccX -= mx * 256;
         my = p->walkAccY / 256;  p->walkAccY -= my * 256;
     } else {
@@ -835,6 +888,18 @@ static void walkAnim(Player* p, u16 anim) {
     SPR_setAutoAnimation(p->sprite, FALSE);
     if (p->walkTick >= n * PLAYER_WALK_TICKS) p->walkTick = 0;
     SPR_setAnimAndFrame(p->sprite, anim, p->walkTick / PLAYER_WALK_TICKS);
+    p->walkTick++;
+}
+
+// (02/12) MEGA MODE: la carrera. ANIM_RUN cuadros 0-2 en loop, a mano (reusa walkTick: walkAnim lo reinicia
+// solo al volver a caminar porque el sprite ya no esta en su fila).
+#define RUN_POSES 3
+static void runAnim(Player* p) {
+    SPR_setAnimationLoop(p->sprite, TRUE);
+    if (p->sprite->animInd != ANIM_RUN || SPR_getAutoAnimation(p->sprite)) p->walkTick = 0;
+    SPR_setAutoAnimation(p->sprite, FALSE);
+    if (p->walkTick >= RUN_POSES * PLAYER_RUN_TICKS) p->walkTick = 0;
+    SPR_setAnimAndFrame(p->sprite, ANIM_RUN, p->walkTick / PLAYER_RUN_TICKS);
     p->walkTick++;
 }
 
@@ -1137,6 +1202,12 @@ void updatePlayer(Player* p) {
         if (p->sprite) { SPR_setAutoAnimation(p->sprite, TRUE); SPR_setAnimationLoop(p->sprite, TRUE); }
     }
 
+    // (02/12) Mega Mode: carrera y embestida solo valen en su estado; cualquier golpe, salto o agarre que las
+    // corte las limpia aca (no hay que tocar los ~15 lugares que sacan al jugador del ataque).
+    if (p->runStrike && p->state != STATE_ATTACKING) { p->runStrike = 0; p->runT = 0; }
+    if (p->running && p->state != STATE_IDLE && p->state != STATE_WALKING) p->running = 0;
+    if (p->tapTimer) p->tapTimer--;
+
     u16 joy = playerRemapJoy(JOY_readJoypad(p->joyId));   // (10/10) CONTROL PAD de opciones
 
     // Límite derecho EFECTIVO de este frame: el menor entre el borde de
@@ -1178,12 +1249,18 @@ void updatePlayer(Player* p) {
             p->bcWindow = 0;   // la ventana B+C solo vive dentro del golpe/salto
             s8 moveY = 0;
 
+            // (02/12) MEGA MODE: el boton A (la ex-especial) mantenido + una direccion = CORRER.
+            const bool megaRun = (dificultad != DIFICULTAD_ARCADE) && playerHasRunAnim(p) && !playerSkateLift;
+            p->running = (u8)(megaRun && (joy & BUTTON_A) &&
+                              (joy & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_UP | BUTTON_DOWN)));
+
             if (walkStep(p, joy, effRight, TRUE, &moveY)) {
                 p->state = STATE_WALKING;
                 // Reiniciar el timer de la pose de espera: hubo movimiento
                 p->idleTimer = 0;
                 p->idleTwice = 0;
-                walkAnim(p, (moveY < 0) ? ANIM_WALK_BACK : ANIM_WALK_FRONT);
+                if (p->running) runAnim(p);
+                else            walkAnim(p, (moveY < 0) ? ANIM_WALK_BACK : ANIM_WALK_FRONT);
             } else {
                 p->state = STATE_IDLE;
                 // La caminata arcade va con los frames a mano. (22/10) Con la
@@ -1251,9 +1328,32 @@ void updatePlayer(Player* p) {
             // Se chequea primero para que no se confunda con salto o golpe solo.
             // Los ataques arrancan SIN loop y desde el frame 0: la anim corre
             // una vez y queda congelada al final (ventana de enlace del combo).
+            // (02/12) Mega Mode, Raph: DOBLE TOQUE a un costado = giro con patada (antes: boton A).
+            // Se cuenta el toque lateral recien apretado; el segundo, del mismo lado y dentro de la ventana, gira.
+            bool dtapSpin = FALSE;
+            if (megaRun) {
+                s8 tap = justPressed(joy, p->prevJoy, BUTTON_RIGHT) ?  1 :
+                         justPressed(joy, p->prevJoy, BUTTON_LEFT)  ? -1 : 0;
+                if (tap) {
+                    if (p->tapTimer && p->tapDir == tap && playerHasRaphSpin(p)) {
+                        dtapSpin   = TRUE;
+                        p->tapTimer = 0;
+                        p->tapDir   = 0;
+                    } else {
+                        p->tapDir   = tap;
+                        p->tapTimer = PLAYER_DTAP_WINDOW;
+                    }
+                }
+            }
+
             if ((bJust && (joy & BUTTON_C)) || (cJust && (joy & BUTTON_B))) {
                 // ESPECIAL (B+C): mata foot soldiers de un golpe
                 startSpecial(p);
+            } else if (dtapSpin) {
+                startRaphSpin(p);
+            } else if (bJust && p->running) {
+                // (02/12) EMBESTIDA: golpe corriendo
+                startRunStrike(p);
             } else if (cJust) {
                 // SALTO: la anim se controla a MANO por fases (subida/ápice/
                 // aterrizaje), así que se apaga la auto-animación del sprite.
@@ -1306,10 +1406,11 @@ void updatePlayer(Player* p) {
                 SPR_setAnimationLoop(p->sprite, FALSE);
                 SPR_setAnimAndFrame(p->sprite, ANIM_ATTACK_1, 0);
                 playAttackGrunt(p);
-            } else if (justPressed(joy, p->prevJoy, BUTTON_A)) {
+            } else if (!megaRun && justPressed(joy, p->prevJoy, BUTTON_A)) {
                 // ESPECIAL (A): antes disparaba ANIM_KICK; el kick queda
                 // reservado para otro uso futuro.
                 // (20/10) Raph: el giro con patada (B+C sigue con el sai).
+                // (02/12) Mega Mode: A es correr; la especial es solo B+C y el giro de Raph, doble toque.
                 if (playerHasRaphSpin(p)) startRaphSpin(p);
                 else                      startSpecial(p);
             }
@@ -1317,6 +1418,11 @@ void updatePlayer(Player* p) {
         }
 
         case STATE_ATTACKING: {
+            // (02/12) Embestida corriendo (Mega Mode): frames a mano (ver runStrikeStep).
+            if (p->runStrike) {
+                runStrikeStep(p, effRight);
+                break;
+            }
             // Especial: frames y saltito a mano (ver specialStep).
             if (p->attackIsSpecial) {
                 specialStep(p, effRight);
@@ -1989,6 +2095,9 @@ bool isPlayerAttackActive(const Player* p) {
     // pega mientras dura, el alcance de cada frame lo pone attackReachNow.
     if (p->state == STATE_ATTACKING && p->attackIsSpecial)
         return TRUE;
+    // (02/12) Embestida: pega mientras dura la parte activa (despues, recuperacion).
+    if (p->state == STATE_ATTACKING && p->runStrike)
+        return (p->runT < PLAYER_RUN_STRIKE_HIT);
     // Combo del arcade: pega mientras corren las poses (no en la espera del
     // final ni en la llave, que no tiene alcance).
     if (p->state == STATE_ATTACKING && p->arcAtk)
@@ -2034,6 +2143,8 @@ static s16 attackReachNow(const Player* p, s16 targetFeetY, s16 targetBodyH);
 static s16 attackReachArt(const Player* p, s16 targetFeetY, s16 targetBodyH);
 
 static s16 attackReachNow(const Player* p, s16 targetFeetY, s16 targetBodyH) {
+    // (02/12) Embestida: la fila ANIM_RUN no tiene tabla de hitbox, el alcance es fijo (todo el cuerpo).
+    if (p->state == STATE_ATTACKING && p->runStrike) return PLAYER_RUN_STRIKE_REACH;
     s16 r = attackReachArt(p, targetFeetY, targetBodyH);
     if (r == PHB_NONE || p->isSlash || p->state != STATE_ATTACKING) return r;
     if (p->attackIsSpecial && p->charIndex < 4)
@@ -2135,7 +2246,7 @@ bool playerAttackHitsBand(const Player* p, s16 targetCX, s16 targetFeetY,
     s16 tolY = PLAYER_ATK_TOL_Y;
     if (p->state == STATE_ATTACKING) {
         if (p->attackIsSpecial) tolY = PLAYER_SPECIAL_TOL_Y;
-        else if (p->arcAtk)     tolY = PLAYER_COMBO_TOL_Y;   // (29/11) combo del arcade: +-8
+        else if (p->arcAtk || p->runStrike) tolY = PLAYER_COMBO_TOL_Y;   // (29/11) combo del arcade: +-8 (02/12: tambien la embestida)
     }
     return hitsBandTol(p, targetCX, targetFeetY, targetHalfW, yTop, yBot, tolY);
 }

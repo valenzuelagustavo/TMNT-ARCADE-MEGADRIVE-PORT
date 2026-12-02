@@ -79,11 +79,14 @@ typedef enum {
                              // esqueleto y la silueta negra). Por ahora el MISMO
                              // arte (Leo) en las 4 hojas: tools/gen_turtle_electro.py
                              // y tools/add_electro_row.py. Cuadros a mano (STATE_HURT).
-    ANIM_WALL_FLIP    = 31   // (14/11) VOLTERETA CONTRA LA PARED (arcade, turtle_wall_jump):
+    ANIM_WALL_FLIP    = 31,  // (14/11) VOLTERETA CONTRA LA PARED (arcade, turtle_wall_jump):
                              // 6 cuadros: 0 apoyada en la pared, 1-4 vuelta de espaldas en
                              // el aire, 5 pisando el piso. Arte pensado con la pared a la
                              // DERECHA (mira a la derecha y se patea hacia la izquierda);
                              // con la pared a la izquierda se espeja. tools/add_flip_row.py.
+    ANIM_RUN          = 32   // (02/12) SOLO MEGA MODE. Cuadros 0-2: correr (loop a mano); cuadro 3:
+                             // golpe con el cuerpo (embestida) al pegar corriendo. Salen de la fila 0
+                             // de las hojas: tools/add_run_row.py los mueve aca.
 } PlayerAnim;
 
 // Hoja NUEVA (09/10): trae ANIM_ATTACK_4 y ANIM_JUMP_KICK_DIR. Las hojas viejas
@@ -95,6 +98,7 @@ typedef enum {
 #define playerHasDemutAnim(p)   ((p)->numAnims > ANIM_DEMUTANT)
 #define playerHasFrozenAnim(p)  ((p)->numAnims > ANIM_FROZEN_BREAK)
 #define playerHasElectroAnim(p) ((p)->numAnims > ANIM_ELECTRO)
+#define playerHasRunAnim(p)     (!(p)->isSlash && (p)->numAnims > ANIM_RUN)   // (02/12) la hoja trae la fila de correr
 #define playerHasFlipAnim(p)    ((p)->numAnims > ANIM_WALL_FLIP)   // (14/11) Slash y las hojas viejas no
 
 // ---------------------------------------------------------------------------
@@ -246,6 +250,24 @@ typedef enum {
 #define PLAYER_RAPH_SPIN_TICKS    3
 #define PLAYER_RAPH_KICK_TICKS   10
 #define PLAYER_RAPH_SPIN_VX       4
+// --- (02/12) SOLO MEGA MODE: correr, embestida y giro de Raph con doble toque ---
+// * Correr: mantener el boton A (el de la especial) mientras se camina. Anim ANIM_RUN cuadros 0-2.
+//   La especial pasa a ser SOLO salto + golpe (B+C) y el giro de Raph, doble toque a un costado.
+// * Embestida: golpe (B) mientras se corre. Cuadro 3 de ANIM_RUN: avanza PLAYER_RUN_STRIKE_VX px por frame
+//   y pega (1 barra, como un golpe comun) los primeros PLAYER_RUN_STRIKE_HIT frames, con alcance fijo
+//   PLAYER_RUN_STRIKE_REACH desde el centro (no hay tabla de hitbox para esta fila). Dura PLAYER_RUN_STRIKE_TICKS.
+// * Giro de Raph: dos toques a la misma direccion (izq o der) con menos de PLAYER_DTAP_WINDOW frames entre
+//   uno y otro.
+#define PLAYER_RUN_X_Q          768   // 3,0 px/f en X (caminar: 1,75)
+#define PLAYER_RUN_Y_Q          448   // 1,75 px/f en Y (caminar: 1,5)
+#define PLAYER_RUN_DIAG_X_Q     640   // 2,5 px/f en diagonal
+#define PLAYER_RUN_DIAG_Y_Q     400   // 1,56 px/f en diagonal
+#define PLAYER_RUN_TICKS          4   // frames por pose de la carrera (3 poses)
+#define PLAYER_RUN_STRIKE_TICKS  24   // duracion total de la embestida
+#define PLAYER_RUN_STRIKE_HIT    18   // frames en los que pega (el resto es la recuperacion)
+#define PLAYER_RUN_STRIKE_VX      3   // px/f que avanza embistiendo
+#define PLAYER_RUN_STRIKE_REACH  32   // px desde el centro del frame (el cuerpo llega a +13..+24 del arte)
+#define PLAYER_DTAP_WINDOW       15   // frames maximos entre los dos toques (~0,25 s)
 // (20/10) Patada en el aire de Raph SIN direccion: por debajo de esta altura
 // (px) usa su patada baja (ANIM_JUMP_KICK, el 2do "Jump Attack" del rip); de
 // aca hasta PLAYER_AJ_SPIN_MIN_Z, la patada voladora (ANIM_JUMP_KICK_DIR, el
@@ -746,6 +768,11 @@ typedef struct {
     s16         walkAccX;    // acumuladores Q8 de la caminata
     s16         walkAccY;
     u8          walkTick;    // frames en la caminata (pose = walkTick / PLAYER_WALK_TICKS)
+    u8          running;     // (02/12) 1 = este frame corre (Mega Mode: A + direccion); solo vale en IDLE/WALKING
+    u8          runStrike;   // 1 = embestida en curso (STATE_ATTACKING, ver runStrikeStep)
+    u8          runT;        // frames de la embestida
+    s8          tapDir;      // ultimo toque lateral (-1 izq, +1 der) para el doble toque de Raph
+    u8          tapTimer;    // frames que quedan de la ventana de ese toque
     u8          kdFly;       // (13/11) 1 = el volteo es el VUELO del arcade (reaccion 7: mas lejos y mas alto)
     u8          kdArcade;    // 1 = el derribo en curso es el VOLTEO (tabla KdStep)
     u8          kdIdx;       // paso del volteo
