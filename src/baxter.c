@@ -769,6 +769,7 @@ void baxterSpawn(Baxter* b, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 lane
     b->axq   = (s32)(BAXTER_AX_CENTER + (arenaRight + 40 - b->cx)) << 8;
     b->adq   = (s32)32 << 8;       // el arcade lo spawnea en y 32 (abajo, sobre el agua)
     b->phaseT = 0; b->bob = 0; b->target = -1;
+    b->detourT = 0; b->detourDx = 0; b->detourDd = 0;
     b->timer = 0;
     b->flightT = 0;
     b->dropT   = 0;
@@ -1096,13 +1097,31 @@ static void bxPlace(Baxter* b) {
 }
 
 static void bxSteer(Baxter* b, Player** pls, u8 nPl) {
-    if ((b->timer & 0x3F) == 0) bxPickTarget(b, pls, nPl);
+    if ((b->timer & 0x3F) == 0) {
+        bxPickTarget(b, pls, nPl);
+        // (02/12) Rodeo: a veces, antes de apuntar a la tortuga, va a un punto señuelo a un costado /
+        // mas arriba o abajo. Dura menos que el ciclo (64), asi que siempre termina yendo a por ella.
+        if ((u8)(random() % 100) < BAXTER_DETOUR_PCT) {
+            b->detourT  = (u8)(24 + (random() & 31));
+            b->detourDx = (s8)((random() & 1) ? (40 + (random() % 50)) : -(40 + (random() % 50)));
+            b->detourDd = (s8)((random() & 1) ? (16 + (random() % 24)) : -(16 + (random() % 24)));
+        } else {
+            b->detourT = 0;
+        }
+    }
     if (b->target < 0 || isPlayerGameOver(pls[(u8)b->target])) {
         if (b->target >= 0) bxPickTarget(b, pls, nPl);
         if (b->target < 0) return;                     // sin objetivo: no se mueve
     }
     Player* t = pls[(u8)b->target];
-    bool tgtLeft = (b->x < getPlayerHurtCX(t));        // ella esta a la derecha
+    s16 aimX = getPlayerHurtCX(t);
+    s16 aimY = getPlayerY(t);
+    if (b->detourT) {                                  // (02/12) rodeo: apunta al señuelo
+        b->detourT--;
+        aimX = (s16)(aimX + b->detourDx);
+        aimY = (s16)(aimY + b->detourDd);
+    }
+    bool tgtLeft = (b->x < aimX);                      // ella esta a la derecha
     u16 h = b->heading;
     u8 dir;
     if (tgtLeft) {
@@ -1116,9 +1135,10 @@ static void bxSteer(Baxter* b, Player** pls, u8 nPl) {
     // 1 px/f de profundidad hacia la altura de la tortuga (sus pies vs el origen de la nave)
     // arcade: si la tortuga esta delante (y menor) o igual, baja y; si esta mas al fondo, sube
     // (17/11) ahora contra su SOMBRA (la lane del piso), no contra el sprite que vuela
-    if (getPlayerY(t) >= b->gy) b->adq -= 256; else b->adq += 256;
-    b->axq += bxDirX[dir];
-    b->adq += bxDirY[dir];
+    s32 dStep = (aimY >= b->gy) ? -256 : 256;
+    b->adq += (dStep * BAXTER_SPEED_Q4) >> 4;          // (02/12) velocidad reducida
+    b->axq += ((s32)bxDirX[dir] * BAXTER_SPEED_Q4) >> 4;
+    b->adq += ((s32)bxDirY[dir] * BAXTER_SPEED_Q4) >> 4;
     if (b->axq < ((s32)BAXTER_AX_MIN << 8)) b->axq = ((s32)BAXTER_AX_MIN << 8);
     if (b->axq > ((s32)BAXTER_AX_MAX << 8)) b->axq = ((s32)BAXTER_AX_MAX << 8);
     if (b->adq < ((s32)BAXTER_D_MIN << 8))  b->adq = ((s32)BAXTER_D_MIN << 8);
@@ -1147,6 +1167,7 @@ void baxterUpdate(Baxter* b, Player** pls, u8 nPl, s16 camX) {
             b->bob      = 0;
             b->timeLeft = BAXTER_TIME_LEFT;
             b->target   = -1;
+            b->detourT  = 0;
             bxRollDrop(b);
         }
         break;
