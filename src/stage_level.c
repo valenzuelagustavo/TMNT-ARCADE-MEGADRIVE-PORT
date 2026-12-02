@@ -1674,7 +1674,7 @@ SceneId stageLevelRun(const StageLevel* L) {
             clampWalk(&e->x, &e->y, prevEX, prevEY, (s16)(getEnemyCenterX(e) - e->x));
             ledgeEnemy(e, i, prevEY, (e->target < nPl) ? getPlayerY(pls[e->target]) : prevEY);
             ledgeJumpStep(e, i);
-            if (e->sprite)
+            if (e->sprite && !enemyHeldFootDrawn(e))   // (02/12) el foot que sujeta lo ubica la tortuga
                 SPR_setPosition(e->sprite, e->x - cameraX + enemyShakeX(e),
                                 e->y - e->footOffset - e->jumpZ - eStepZ[i] - L->skateLift - stageCamY);
         }

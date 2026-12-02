@@ -2300,7 +2300,7 @@ SceneId showScene21() {
 
             // La Y de pantalla va corregida por el scroll vertical
             // (updateEnemy solo sabe de camX) y por jumpZ (el blanco salta).
-            if (e->sprite && e->state != ENEMY_STATE_INACTIVE) {
+            if (e->sprite && e->state != ENEMY_STATE_INACTIVE && !enemyHeldFootDrawn(e)) {   // (02/12) el foot que sujeta lo ubica la tortuga
                 s16 up = 0;                                 // (20/11) ver LVL21_PLAT_FOE_UP
                 if ((eOnPlat[i] || eClimb[i] != 0) && inPlatX(ecx)) {
                     if (e->y <= LVL21_PLAT_Y1) up = LVL21_PLAT_FOE_UP;

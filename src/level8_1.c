@@ -1131,7 +1131,7 @@ SceneId showScene81() {
                     }
                 } else offTime[i] = 0;
             }
-            if (e->sprite)
+            if (e->sprite && !enemyHeldFootDrawn(e))   // (02/12) el foot que sujeta lo ubica la tortuga
                 SPR_setPosition(e->sprite, e->x - cameraX + enemyShakeX(e),
                                 e->y - e->footOffset - e->jumpZ - cameraY);
         }

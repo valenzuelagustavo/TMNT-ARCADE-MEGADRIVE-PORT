@@ -1244,6 +1244,9 @@ void initEnemyElevatorSpawn(Enemy* e, s16 doorCenterX, u8 palette);
 void initEnemyKickSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
 // (02/12) Igual, pero para ventanas DE FRENTE (2-1 la del principio, 7-1): el morado cruza con ENEMY_ANIM_JUMP_ENTER
 // (sin patada); los otros tipos siguen con la patada. Las ventanas laterales (pared en diagonal del 2-1) usan la de arriba.
+// (02/12) TRUE mientras el morado se dibuja como sprite de la tortuga que lo sujeta (player.c heldFootFollow): los niveles
+// que reubican los sprites de los soldiers a mano (2-1, 8-1, stage_level) NO deben pisarle la posicion.
+bool enemyHeldFootDrawn(const Enemy* e);
 void initEnemyFrontWindowSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
 // (13/11) Cae de un andamio desde 'z' px sobre su lane usando la fila del salto del tipo (agachado ->
 // aire -> aterrizaje). Si la hoja no la trae, entra con la patada de siempre.

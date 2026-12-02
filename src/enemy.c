@@ -3298,9 +3298,19 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     case PA_MV_CIRCLE: {                   // corre alrededor: hacia ella girado +-
         e->paT--;
         // girado ~+112 / -67 grados: perpendicular con un poco de ida / vuelta
-        s16 px = (s16)(-dys * e->paCw), py2 = (s16)(dxs * e->paCw);
-        if (e->paCw > 0) paAim(e, (s16)(px - dxs / 3), (s16)(py2 - dys / 3), 384);
-        else             paAim(e, (s16)(px + dxs / 3), (s16)(py2 + dys / 3), 384);
+        // (02/12) Siempre por DEBAJO de la tortuga (mas abajo en pantalla): por arriba le daria la espalda. Si el
+        // giro lo llevaria hacia arriba estando arriba de ella (dys > 6), invierte el sentido: asi recorre solo la
+        // mitad de abajo (de un costado, por debajo, al otro costado) y vuelve.
+        s16 cvx = 0, cvy = 0;
+        for (u8 tryN = 0; tryN < 2; tryN++) {
+            s16 px = (s16)(-dys * e->paCw), py2 = (s16)(dxs * e->paCw);
+            cvx = (e->paCw > 0) ? (s16)(px - dxs / 3) : (s16)(px + dxs / 3);
+            cvy = (e->paCw > 0) ? (s16)(py2 - dys / 3) : (s16)(py2 + dys / 3);
+            if (!(dys > 6 && cvy < 0)) break;
+            e->paCw = (s8)-e->paCw;
+        }
+        if (dys > 6 && cvy < 0) cvy = (s16)-cvy;
+        paAim(e, cvx, cvy, 384);
         if (e->paApp != 1) e->paT = 0;
         break;
     }
@@ -3386,11 +3396,9 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     } else if (e->paVy < 0 && absS16(e->paVy) > absS16(e->paVx)) {
         enemySetAnim(e, enemyAnimWalkUp(e), TRUE);
     } else if (!plainAnim && !orange && enemyPurpleHasRow(e, ENEMY_ANIM_GUARD_WALK) &&
-               (e->paMove == PA_MV_KEEP || e->paMove == PA_MV_SHUFFLE || e->paMove == PA_MV_SIDE ||
-                e->paMove == PA_MV_BACKOFF || e->paMove == PA_MV_ACROSS ||
-                (e->paMove == PA_MV_WALK && enemiesAttacking > 0))) {
-        // (02/12) camina con la guardia alta: cuando acomoda (a un costado, guardando distancia, retrocediendo,
-        // pasitos) o se acerca esperando su turno mientras otro ataca; el avance directo sigue con la caminata normal
+               (e->paMove == PA_MV_KEEP || e->paMove == PA_MV_SHUFFLE)) {
+        // (02/12) camina con la guardia alta SOLO cuando guarda distancia (KEEP) o da pasitos (SHUFFLE); (reporte: salia
+        // demasiado, antes tambien en SIDE / BACKOFF / ACROSS y al acercarse esperando turno). El resto, la caminata normal.
         enemySetAnim(e, ENEMY_ANIM_GUARD_WALK, TRUE);
     } else {
         enemySetAnim(e, enemyAnimWalk(e), TRUE);
@@ -4624,6 +4632,11 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     SPR_setHFlip(e->sprite, (e->dir < 0));
     SPR_setPosition(e->sprite, e->x - e->cameraOffsetX + enemyShakeX(e), e->y - e->footOffset - e->jumpZ - e->hopZ - stageCamY);
     SPR_setDepth(e->sprite, -(e->y));
+}
+
+bool enemyHeldFootDrawn(const Enemy* e) {
+    return e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state == ENEMY_STATE_GRAB && e->grabbed &&
+           e->grabbed->heldFoot == e->sprite && e->grabbed->heldFootT;
 }
 
 // ---------------------------------------------------------------------------
