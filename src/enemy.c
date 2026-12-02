@@ -21,6 +21,17 @@ static void enemyAutoBack(Enemy* e) {
     if (e->manualAnim) { e->manualAnim = 0; SPR_setAutoAnimation(e->sprite, TRUE); }
 }
 
+// (02/12) Arranca el agarre por la espalda: el soldier pasa a su fila ENEMY_ANIM_HELD (cuadros a mano: los
+// elige la tortuga, player.c heldFootFollow) y se registra en la tortuga que sujeta.
+static void enemyHeldStart(Enemy* e, Player* gp) {
+    enemyAutoBack(e);
+    e->anim = ENEMY_ANIM_HELD;
+    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_HELD, 0);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+    e->manualAnim = 1;
+    playerHeldFootOn(gp, e->sprite);
+}
+
 static void enemySetAnim(Enemy* e, u8 anim, bool loop) {
     if (e->anim == anim && !e->manualAnim) return;
     enemyAutoBack(e);
@@ -3159,7 +3170,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
                     e->grabbed    = p;
                     e->grabTimer  = ENEMY_GRAB_MAX_TIME;
                     e->attackCooldown = (u8)diffCooldown(PA_ATK_CD);
-                    enemyRestartAnim(e, ENEMY_ANIM_GRAB, FALSE);
+                    enemyHeldStart(e, p);
                     return ENEMY_STATE_GRAB;
                 }
             } else {
@@ -3744,7 +3755,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                     e->attackCooldown = (u8)diffCooldown(ENEMY_ATTACK_COOLDOWN);
                     e->flankTimer = 0;
                     if (dx != 0) e->dir = (dx > 0) ? 1 : -1;
-                    enemyRestartAnim(e, ENEMY_ANIM_GRAB, FALSE);
+                    enemyHeldStart(e, gp);
                     break;   // salta el resto del CHASE este frame
                 }
             }
@@ -4507,12 +4518,18 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         }
     }
 
+    // (02/12) Agarrando a una tortuga el morado se dibuja como sprite propio (ENEMY_ANIM_HELD) pegado a ella y
+    // detras: posicion, espejo, cuadro y profundidad los pone la tortuga (player.c heldFootFollow, desde
+    // playerSetSpritePos), asi sigue a quien la ubique con cualquier camara. (08/11: antes se ocultaba porque la
+    // hoja de la tortuga ya lo traia.) Si la tortuga no se hace cargo (sin sprite, cambio de estado), se oculta:
+    // por codigo y no con una fila vacia, que rescomp descarta corriendo todos los indices siguientes.
+    bool heldFootDrawn = FALSE;
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state == ENEMY_STATE_GRAB) {
+        heldFootDrawn = (e->grabbed && playerHeldFootOn(e->grabbed, e->sprite));
+        if (!heldFootDrawn) SPR_setVisibility(e->sprite, HIDDEN);
+    }
+    if (heldFootDrawn) return;
     SPR_setHFlip(e->sprite, (e->dir < 0));
-    // (08/11) Agarrando a una tortuga el morado NO se dibuja: la hoja de la tortuga (ANIM_HELD) ya lo trae.
-    // Se oculta por codigo y no con una fila vacia en la hoja: rescomp descarta las animaciones vacias
-    // y corre todos los indices siguientes (ENEMY_ANIM_RUN pasaba a mostrar la de la pared, etc.).
-    if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state == ENEMY_STATE_GRAB)
-        SPR_setVisibility(e->sprite, HIDDEN);
     SPR_setPosition(e->sprite, e->x - e->cameraOffsetX + enemyShakeX(e), e->y - e->footOffset - e->jumpZ - e->hopZ - stageCamY);
     SPR_setDepth(e->sprite, -(e->y));
 }

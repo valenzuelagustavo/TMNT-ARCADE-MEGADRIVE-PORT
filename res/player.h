@@ -798,6 +798,9 @@ typedef struct {
     Sprite*     hitBtnSpr;   // hit_buttons arriba de la cabeza (solo agarrada
                              // por la espalda por un foot soldier), o NULL
     u8          hitBtnT;     // ticks para alternar sus dos frames
+    // --- Foot soldier que la sujeta, como sprite propio (02/12) ---
+    Sprite*     heldFoot;    // sprite del foot morado que la agarra (lo registra enemy.c cada cuadro), o NULL
+    u8          heldFootT;   // cuadros de validez del puntero (lo refresca playerHeldFootOn)
     // --- Sombra del salto (13/11) ---
     Sprite*     jumpShSpr;   // ovalo gris en el piso mientras salta (jumpShadowUpdate), o NULL
     u16         throwCd;     // (13/11) frames que faltan para poder volver a hacer la llave
@@ -1126,6 +1129,14 @@ void playerElectroDrain(Player* p);
 // loop manual; el frame 3 solo al recibir un golpe en pleno agarre). La tortuga
 // se zafa masheando A/B/C (grabTimer) o si alguien le pega al soldier.
 void playerFootGrab(Player* p);
+
+// (02/12) El foot que sujeta a la tortuga YA NO esta dibujado en su ANIM_HELD: es un sprite aparte (fila
+// ENEMY_ANIM_HELD = PLAYER_HELDFOOT_ANIM de la hoja del morado) que sigue a la tortuga desde
+// playerSetSpritePos (detras de ella, con el mismo cuadro y espejo, corrido heldFootOX[tortuga][cuadro]).
+// enemy.c lo llama cada cuadro del GRAB: devuelve TRUE si la tortuga esta agarrada por un foot y el sprite
+// queda a cargo del jugador (enemy.c no lo posiciona ni lo oculta); FALSE = enemy.c lo oculta como antes.
+#define PLAYER_HELDFOOT_ANIM 24
+bool playerHeldFootOn(Player* p, Sprite* footSprite);
 
 // (18/10) Mordida de un Mouser (baxter.c): mismo agarre con mash, pero con
 // ANIM_MOUSER_BITE y el frame avanzando con cada boton que toca el jugador

@@ -130,6 +130,7 @@ static void playerOnFrameChange(Sprite* s) {
 
 static void jumpShadowFollow(Player* p, s16 sx, s16 sy);   // (14/11) ver "SOMBRA DEL SALTO"
 static void hitButtonsFollow(Player* p, s16 sx, s16 sy);   // (30/11) ver "CARTEL HIT BUTTONS"
+static void heldFootFollow(Player* p, s16 sx, s16 sy);     // (02/12) ver "FOOT QUE SUJETA"
 
 // Ubica el sprite de la tortuga: (sx, sy) = esquina del frame en pantalla.
 void playerSetSpritePos(Player* p, s16 sx, s16 sy) {
@@ -141,6 +142,51 @@ void playerSetSpritePos(Player* p, s16 sx, s16 sy) {
     // conoce stageCamY, y en el 2-1/8-1 vale 0).
     if (p->jumpShSpr) jumpShadowFollow(p, sx, sy);
     if (p->hitBtnSpr) hitButtonsFollow(p, sx, sy);
+    if (p->heldFoot)  heldFootFollow(p, sx, sy);
+}
+
+// ---------------------------------------------------------------------------
+// (02/12) FOOT QUE SUJETA: sprite propio, detras de la tortuga
+// ---------------------------------------------------------------------------
+// Antes el foot venia dibujado en la fila ANIM_HELD de las hojas de las tortugas (y su sprite se ocultaba):
+// eso mezclaba sus colores con la paleta de las tortugas. Ahora la fila ANIM_HELD es solo de la tortuga y el
+// foot es un sprite de su hoja (fila PLAYER_HELDFOOT_ANIM, 4 cuadros = los de ANIM_HELD) pegado a su celda:
+// misma celda de 104x104, asi que alcanza con un corrimiento. heldFootOX[tortuga][cuadro] = dx del foot dentro
+// de la celda de la tortuga (el dy es siempre HELDFOOT_DY); sale de tools/strip_foot_from_held.py (la MISMA
+// tabla: ahi se midio buscando donde calzan las piezas del foot sobre los cuadros viejos). Con la tortuga
+// espejada la celda se espeja entera, asi que el corrimiento cambia de signo. Detras: profundidad +1.
+#define HELDFOOT_DY 7
+static const s8 heldFootOX[4][4] = {
+    { -9, -9, -9,  7 },   // Leo
+    { -6, -6, -6,  1 },   // Mike
+    { -3, -3, -2,  6 },   // Don
+    { -6, -6, -6, -6 },   // Raph
+};
+
+bool playerHeldFootOn(Player* p, Sprite* footSprite) {
+    if (!footSprite || !p->sprite || p->isSlash || p->charIndex >= 4) return FALSE;
+    if (p->state != STATE_GRABBED || p->grabType != GRAB_TYPE_FOOT) return FALSE;
+    p->heldFoot  = footSprite;
+    p->heldFootT = 2;
+    return TRUE;
+}
+
+static void heldFootFollow(Player* p, s16 sx, s16 sy) {
+    Sprite* f = p->heldFoot;
+    if (!f || !p->heldFootT || !p->sprite) return;
+    if (p->state != STATE_GRABBED || p->grabType != GRAB_TYPE_FOOT || p->sprite->animInd != ANIM_HELD) return;
+    s16 fr = p->sprite->frameInd;
+    if (fr < 0) fr = 0;
+    if (fr > 3) fr = 3;
+    const bool flip = (p->sprite->attribut & TILE_ATTR_HFLIP_MASK) != 0;
+    // Esquina de la celda de la tortuga tal como se dibuja (con su corrimiento por cuadro).
+    s16 tx  = (s16)(sx + playerFrameDX(p->sprite, p->charIndex));
+    s16 off = heldFootOX[p->charIndex][fr];
+    SPR_setVisibility(f, AUTO_FAST);
+    SPR_setHFlip(f, flip);
+    SPR_setAnimAndFrame(f, PLAYER_HELDFOOT_ANIM, fr);
+    SPR_setPosition(f, (s16)(tx + (flip ? -off : off)), (s16)(sy + HELDFOOT_DY));
+    SPR_setDepth(f, (s16)(-(p->y) + 1));
 }
 
 // ---------------------------------------------------------------------------
@@ -259,6 +305,8 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->walkAccX      = 0;
     p->walkAccY      = 0;
     p->walkTick      = 0;
+    p->heldFoot      = NULL;     // (02/12) foot que sujeta (sprite del enemigo; el motor de sprites ya se reinicio)
+    p->heldFootT     = 0;
     p->running       = 0;        // (02/12) correr / embestida / doble toque (Mega Mode)
     p->runStrike     = 0;
     p->runT          = 0;
@@ -1207,6 +1255,7 @@ void updatePlayer(Player* p) {
     if (p->runStrike && p->state != STATE_ATTACKING) { p->runStrike = 0; p->runT = 0; }
     if (p->running && p->state != STATE_IDLE && p->state != STATE_WALKING) p->running = 0;
     if (p->tapTimer) p->tapTimer--;
+    if (p->heldFootT) { if (--p->heldFootT == 0) p->heldFoot = NULL; }   // (02/12) el enemigo lo refresca cada cuadro
 
     u16 joy = playerRemapJoy(JOY_readJoypad(p->joyId));   // (10/10) CONTROL PAD de opciones
 
@@ -3116,6 +3165,8 @@ void playerHitBarsKnockdown(Player* p, s16 attackerX, u8 bars) {
 // seguridad por tiempo del grab de foot soldier.
 void playerReleaseGrab(Player* p) {
     if (p->state != STATE_GRABBED) return;
+    p->heldFoot   = NULL;                // (02/12)
+    p->heldFootT  = 0;
     p->state      = STATE_IDLE;
     p->invincible = PLAYER_HURT_INVINCIBLE;
     p->grabTimer  = 0;
@@ -3203,6 +3254,8 @@ void playerFootGrab(Player* p) {
     p->comboLinger   = 0;
     p->attackIsSpecial = 0;
 
+    p->heldFoot  = NULL;                 // (02/12) lo registra el foot (playerHeldFootOn) cada cuadro
+    p->heldFootT = 0;
     p->state     = STATE_GRABBED;
     p->grabType  = GRAB_TYPE_FOOT;
     p->grabTimer = PLAYER_GRAB_ESCAPE;   // metro de forcejeo (baja masheando)

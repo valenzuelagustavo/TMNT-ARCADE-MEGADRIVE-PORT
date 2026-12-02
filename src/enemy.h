@@ -127,8 +127,7 @@
                                    // mirando a la izquierda (se HFlip con dir)
 #define ENEMY_ANIM_GUARD      12   // Guardia (3f): postura defensiva mientras otros atacan
 #define ENEMY_ANIM_STANCE     13   // Otra postura de espera (3f), parado sin moverse
-#define ENEMY_ANIM_GRAB       14   // Agarre por la espalda (pose visible: el soldier
-                                   // la muestra durante todo el GRAB)
+#define ENEMY_ANIM_GRAB       14   // Agarre por la espalda (ya NO se usa: ver ENEMY_ANIM_HELD)
 #define ENEMY_ANIM_VOLTERETA  15   // Voltereta de entrada (7f), avanza mas en X
 #define ENEMY_ANIM_TNT        16   // (18/09) Tirar DINAMITA (13f): se asoma, se
                                    // planta, tira el cartucho y se recompone.
@@ -142,6 +141,9 @@
 #define ENEMY_ANIM_SWING      19   // swing (4)
 #define ENEMY_ANIM_HIGHKICK   20   // patada alta (5)
 #define ENEMY_ANIM_RUN        21   // corre (dash, 8)
+#define ENEMY_ANIM_HELD       24   // (02/12) el morado SUJETANDO a la tortuga por la espalda (4 cuadros: 0-2 el agarre,
+                                   // 3 el golpe en pleno agarre). Es el mismo cuadro que muestra la tortuga en ANIM_HELD:
+                                   // lo maneja player.c (heldFootFollow, = PLAYER_HELDFOOT_ANIM), a mano.
 #define ENEMY_ANIM_WALL       22   // contra la pared (2)
 #define ENEMY_ANIM_WALL_SLIDE 23   // baja por la pared (0-1) y, (09/11), cae boca abajo y explota (2-8)
 #define ENEMY_FACEDOWN_EXPLODE_TIME 32   // (09/11) cuadros 2..8 de esa fila: 7 x 4 ticks + 4 el ultimo
