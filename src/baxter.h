@@ -146,11 +146,6 @@
 #define BAXTER_D_MID_LO     56     // sobre el medio de la cloaca no suelta Mousers
 #define BAXTER_D_MID_HI    104
 #define BAXTER_TURN_SPEED 0x20
-// (02/12) Mas facil de esquivar: la nave se mueve a BAXTER_SPEED_Q4/16 de la velocidad del arcade
-// (12 = 75%) y, en parte de los ciclos de 64 cuadros, antes de ir a por la tortuga da un RODEO:
-// persigue un punto señuelo desplazado (BAXTER_DETOUR_PCT % de los ciclos, durante 24..55 cuadros).
-#define BAXTER_SPEED_Q4    12
-#define BAXTER_DETOUR_PCT  60
 #define BAXTER_TIME_LEFT  3600     // cuadros de vuelo antes de irse (BAXTER_LEAVE_ARCADE)
 #define BAXTER_LEAVE_ARCADE  1
 #define BAXTER_RECOVER      30
@@ -220,8 +215,6 @@ typedef struct {
     u8          phase;        // BAXTER_PH_*
     u8          phaseT;
     u8          animT;
-    u8          detourT;      // (02/12) cuadros que le quedan al rodeo (0 = va derecho a la tortuga)
-    s8          detourDx, detourDd;   // desplazamiento del punto señuelo (X y profundidad, px)
     u16         leaveRise;    // px que subio yendose
     // (17/11) sombra en el piso (2 ovalos de jump_shadow) y su lane en mundo
     Sprite*     shSpr[2];
