@@ -129,6 +129,34 @@ static void fistFire(s16 x, s16 lane, s8 dir) {
     }
 }
 
+// (01/12) Reporte (captura de Gustavo): al lanzar los rayos oculares aparece un glitch (barras celestes con un hilo
+// vertical) sobre la cabeza de Krang. En el cuadro KRANG_BOLT_AT coinciden tres cosas pesadas: Krang pasa al cuadro 2 de
+// la pose de laser (celda de 144x144 = hasta 324 tiles que sube el motor de sprites), beamFire CREA los 3 tramos del
+// rayo y el chispazo (SPR_addSprite: reserva VRAM y sube sus tiles; ~80 tiles) y se cambia la animacion de todos. Si la
+// cola de DMA no alcanza en ese cuadro, el cuadro de Krang se ve con tiles viejos/ajenos hasta que termina de subir.
+// Ahora los sprites del rayo se crean ANTES, escondidos y de a uno por cuadro (beamPreload, durante el apuntado), asi que
+// en BOLT_AT solo se muestran. beamFire sigue creando lo que falte (si no hubo VRAM antes).
+static void beamPreload(u8 n) {
+    __typeof__(beams[0])* b = &beams[0];
+    if (b->active) return;
+    if (n < KRANG_BEAM_SEGS) {
+        if (!b->seg[n]) {
+            b->seg[n] = SPR_addSprite(&krang_eyebeam, -80, -80, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+            if (b->seg[n]) {
+                SPR_setAutoAnimation(b->seg[n], FALSE);
+                SPR_setAnimAndFrame(b->seg[n], 0, 0);
+                SPR_setVisibility(b->seg[n], HIDDEN);
+            }
+        }
+    } else if (!b->zap) {
+        b->zap = SPR_addSprite(&krang_zap, -80, -80, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+        if (b->zap) {
+            SPR_setAutoAnimation(b->zap, FALSE);
+            SPR_setVisibility(b->zap, HIDDEN);
+        }
+    }
+}
+
 static void beamFire(s16 x, s16 lane, s8 dir) {
     for (u16 i = 0; i < MAX_KRANG_BEAMS; i++) {
         if (beams[i].active) continue;
@@ -794,6 +822,8 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
         setFrame(k, KRANG_ANIM_LASER, (u8)((k->timer < 12) ? 0 : ((k->timer < KRANG_BOLT_AT) ? 1 : 2)));
         // (13/10) Laser de los ojos en diagonal hasta el piso, delante suyo
         // (antes: un relampago desde el techo sobre la tortuga).
+        // (01/12) Un sprite del rayo por cuadro (timer 2,4,6 = tramos; 8 = chispazo), lejos del cuadro del disparo.
+        if (k->timer >= 2 && k->timer <= 8 && !(k->timer & 1)) beamPreload((u8)((k->timer >> 1) - 1));
         if (k->timer == KRANG_BOLT_AT) beamFire(x, y, k->dir);
         if (k->timer >= KRANG_LASER_T) { k->armReady = 1; afterAction(k, near, tgtDown, 2); }
         break;
