@@ -178,14 +178,28 @@ static const IntroVo introVo[] = {
 // entre 94% y 100% de su propia altura de pico (arrancan con delays
 // distintos, no pegan el pico exacto todas juntas), la mejor ventana comun
 // para cortar mientras siguen "arriba" y pasar derecho a la escena D.
-#define INTRO_T_JUMP         33   // C: solo el salto hasta cerca del pico, sin caida ni pose
+// (02/12) Escena C como en el arcade: 64 ticks = los 32 cuadros de video (2 ticks
+// c/u) desde que el haz se apaga (f.55) hasta que las tortugas llegan arriba
+// (f.86). Antes eran 33 y se cortaba en pleno vuelo. El haz PARPADEA y las
+// tortugas suben y se abren hasta ~126 px sobre el pozo (ver turtleKey*).
+#define INTRO_T_JUMP         64
 #define INTRO_T_QUAD_GROW    32   // D: crecen los 4 cuadrantes
-#define INTRO_T_QUAD_HOLD   120   // D: cuadro fijo
+// (02/12) El wipe de "TURTLES" (escena F) tiene que arrancar justo cuando la
+// letra dice "Turtle power!": en intro_title_pcm eso es a ~10.65 s (el espectro
+// muestra el corte seco en 10.55-10.65 s y el grito de 10.65 a 11.3 s) =
+// tick 639. Para mover el logo se toca SOLO esta constante: el cuadro fijo de
+// los retratos (QUAD_HOLD) absorbe la diferencia. El "-2" son los 2 frames de
+// corte a negro al entrar a D y F (SYS_doVBlankProcess fuera de introTick).
+#define INTRO_LOGO_TICK     639
+#define INTRO_T_QUAD_HOLD  (INTRO_LOGO_TICK - 2 - (INTRO_T_SKYLINE + INTRO_T_DOLLY + \
+                            INTRO_T_COVER_HOLD + INTRO_T_FLASH + INTRO_T_BEAM + \
+                            INTRO_T_JUMP + INTRO_T_QUAD_GROW + INTRO_T_SKY_HOLD + \
+                            INTRO_T_BANNER_FALL + INTRO_T_BANNER))   // D: cuadro fijo (~117)
 #define INTRO_T_SKY_HOLD     15   // E: celeste liso antes del banner
 #define INTRO_T_BANNER_FALL  17   // E: el banner cae desde fuera de cuadro (mas rapido que antes)
 #define INTRO_T_BANNER       50   // E: banner fijo (recortado para que el logo aparezca antes, ver INTRO_MUSIC_LEN; 09/10: 70 -> 50, ~1/3 s antes, con la musica)
 #define INTRO_T_LOGO_WIPE    13   // F: entra "TURTLES"
-#define INTRO_T_LOGO_HOLD   125   // F: composicion final fija (09/10: +20, lo que se adelanto el logo: la intro dura lo mismo)
+#define INTRO_T_LOGO_HOLD   100   // F: composicion final fija (02/12: 125 -> 100 porque el logo ahora entra 30 ticks mas tarde, con "Turtle power!"; el PCM termina en el tick ~755)
 // Total: 880 ticks (~14.7 s) con RAIN_EXTRA_LOOPS = 0 (200->140 en la escena A
 // para el ajuste de sincro con la musica); cada vuelta extra de lluvia suma
 // ~13 ticks al dolly (con 4 vueltas: ~931 ticks, ~15.5 s).
@@ -246,17 +260,40 @@ static const IntroVo introVo[] = {
 #define TURTLE_H             80
 #define TURTLE_FOOT          73   // Linea de piso DENTRO de la celda (y=95 del arte)
 #define TURTLE_FRAMES         8   // Frames aereos (los 1..8 de ANIM_JUMP)
-#define TURTLE_LAND_FRAME     8   // Frame de aterrizaje (el 9 de ANIM_JUMP)
-#define TURTLE_APEX          72   // Altura del arco, en px
+#define TURTLE_KEYS          29   // Cuadros de video del arcade f.58..f.86
+#define TURTLE_START          6   // Tick de la escena C en que salen (f.58)
 
-// Destino de cada tortuga: X del CENTRO y Y de los PIES al aterrizar.
-// Indices 0=Leo 1=Mike 2=Don 3=Raph (mismo orden que la hoja y que
-// personajeSeleccionado). Leo queda al frente y aterriza ultimo.
-static const s16 turtleDstX[4]  = { 156,  44, 100, 212 };
-static const s16 turtleDstY[4]  = { 202, 194, 206, 198 };
-static const s16 turtleDelay[4] = {  14,   0,   6,  10 };  // ticks de arranque
+// (02/12) Trayectoria MEDIDA del arcade (video, 29 cuadros = 2 ticks c/u), en
+// coordenadas del port: es el CENTROIDE de los pixeles verdes de cada tortuga
+// (pozo = HOLE_CX/HOLE_CY; escala 4.97 px de video por px). Suben juntas
+// (mismo Y las cuatro) y desde f.72 se abren: izq->der Don, Leo, Mike, Raph
+// (32/95/159/223 al final, ~126 px sobre el pozo). Entre cuadros se interpola.
+// Indices de tortuga = los de la hoja: 0=Leo 1=Mike 2=Don 3=Raph.
+static const s16 turtleKeyY[TURTLE_KEYS] = {
+    189, 189, 188, 187, 185, 182, 178, 173, 166, 159, 153, 149, 144, 137, 130,
+    125, 122, 119, 115, 110, 104,  98,  91,  85,  81,  76,  72,  71,  71 };
+static const s16 turtleKeyX[4][TURTLE_KEYS] = {
+    { 133,131,129,126,124,122,121,120,118,116,114,112,111,110,110,109,107,107,106,104,102,102,101,101, 99, 98, 94, 95, 95 },
+    { 133,131,129,126,124,122,121,120,118,116,114,112,111,110,130,134,135,135,136,138,140,140,148,148,150,151,154,159,159 },
+    { 133,131,129,126,124,122,121,120,118,116,114,112,111,110,110, 85, 79, 79, 75, 69, 63, 63, 62, 62, 57, 52, 44, 32, 32 },
+    { 133,131,129,126,124,122,121,120,118,116,114,112,111,110,152,157,163,163,167,174,179,179,195,195,200,205,214,223,223 } };
+
+// Centroide verde de cada celda de la hoja (tortuga x frame 0..7), para que el
+// sprite se ancle por el MISMO punto que se midio en el arcade. cx esta medido
+// sin espejar: con el flip horizontal vale TURTLE_W-1-cx.
+static const u8 turtleCX[4][TURTLE_FRAMES] = {
+    { 34,34,30,32,34,35,35,36 }, { 32,32,25,27,30,31,31,33 },
+    { 35,36,29,31,34,34,34,34 }, { 27,27,22,24,27,28,29,30 } };
+static const u8 turtleCY[4][TURTLE_FRAMES] = {
+    { 36,38,38,38,35,41,42,44 }, { 34,36,33,32,29,35,35,38 },
+    { 28,29,27,26,21,28,29,29 }, { 35,36,35,34,30,37,38,40 } };
+
 static const s16 turtleFlip[4]  = {   0,   1,   1,   0 };  // 1 = mira a la izquierda
-static const s16 turtleTime[4]  = {  46,  52,  50,  48 };  // duracion del vuelo
+
+// Parpadeo del haz durante la escena C: bit n = cuadro de video 55+n (2 ticks),
+// 1 = encendido. Medido del arcade (f.58-61, 65-66, 70-71, 74-76 y 80-83; el
+// resto apagado, y apagado de f.84 al corte).
+#define BEAM_FLICKER_MASK  0x1E398C78UL
 
 // ---------------------------------------------------------------------------
 // Escena D - cuadrantes
@@ -675,6 +712,7 @@ static bool introBlockDolly(void) {
         SPR_setVisibility(turtleSpr[i], HIDDEN);
     }
 
+    bool beamOn = TRUE;   // viene dibujado de la fase de crecimiento
     for (u16 t = 0; t < INTRO_T_JUMP; t++) {
         // La tapa termina su vuelo y se suelta al salir de cuadro (si no,
         // quedaria congelada en el aire durante toda la escena C).
@@ -688,26 +726,35 @@ static bool introBlockDolly(void) {
                 SPR_setPosition(tapaSpr, tapaX, tapaY);
             }
         }
-        for (u16 i = 0; i < 4; i++) {
-            s16 lt = (s16)t - turtleDelay[i];
-            if (lt < 0) continue;
-            SPR_setVisibility(turtleSpr[i], VISIBLE);
 
-            s16 T = turtleTime[i];
-            if (lt < T) {
-                // Arco balistico: interpolacion lineal + parabola de altura
-                s16 x  = HOLE_CX + (s16)(((s32)(turtleDstX[i] - HOLE_CX) * lt) / T);
-                s16 fy = HOLE_CY + (s16)(((s32)(turtleDstY[i] - HOLE_CY) * lt) / T)
-                       - (s16)(((s32)TURTLE_APEX * 4 * lt * (T - lt)) / ((s32)T * T));
-                SPR_setPosition(turtleSpr[i], x - TURTLE_W / 2, fy - TURTLE_FOOT);
-                u16 fr = (u16)(((s32)lt * TURTLE_FRAMES) / T);
-                if (fr >= TURTLE_FRAMES) fr = TURTLE_FRAMES - 1;
+        // Haz parpadeante (patron del arcade, 2 ticks por cuadro de video)
+        {
+            u16 vf = t >> 1;
+            bool want = (vf < 32) && ((BEAM_FLICKER_MASK >> vf) & 1);
+            if (want != beamOn) {
+                beamOn = want;
+                if (want) beamDraw(BEAM_ROWS_TOTAL);
+                else VDP_clearTileMapRect(BG_A, BEAM_COL, 0, intro_luz.tilemap->w, INTRO_SCREEN_ROWS);
+            }
+        }
+
+        // Tortugas: siguen la trayectoria medida del arcade
+        if (t >= TURTLE_START) {
+            u16 k = t - TURTLE_START;
+            u16 ki = k >> 1, half = k & 1;
+            if (ki >= TURTLE_KEYS - 1) { ki = TURTLE_KEYS - 1; half = 0; }
+            u16 fr = (u16)(((u32)k * TURTLE_FRAMES) / (INTRO_T_JUMP - TURTLE_START));
+            if (fr >= TURTLE_FRAMES) fr = TURTLE_FRAMES - 1;
+
+            s16 cy = turtleKeyY[ki];
+            if (half) cy = (s16)((cy + turtleKeyY[ki + 1]) >> 1);
+            for (u16 i = 0; i < 4; i++) {
+                s16 cx = turtleKeyX[i][ki];
+                if (half) cx = (s16)((cx + turtleKeyX[i][ki + 1]) >> 1);
+                s16 ax = turtleFlip[i] ? (s16)(TURTLE_W - 1 - turtleCX[i][fr]) : (s16)turtleCX[i][fr];
+                SPR_setPosition(turtleSpr[i], cx - ax, cy - (s16)turtleCY[i][fr]);
                 SPR_setAnimAndFrame(turtleSpr[i], i, fr);
-            } else {
-                // Ya aterrizo: pose de aterrizaje, quieta, con los pies en su lane
-                SPR_setPosition(turtleSpr[i], turtleDstX[i] - TURTLE_W / 2,
-                                              turtleDstY[i] - TURTLE_FOOT);
-                SPR_setAnimAndFrame(turtleSpr[i], i, TURTLE_LAND_FRAME);
+                SPR_setVisibility(turtleSpr[i], VISIBLE);
             }
         }
         if (introTick()) return FALSE;
