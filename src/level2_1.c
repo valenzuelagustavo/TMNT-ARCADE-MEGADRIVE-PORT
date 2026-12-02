@@ -100,6 +100,7 @@
 #include <genesis.h>
 #include "difficulty.h"  // (20/10) foot soldiers extra por evento
 #include "heap_guard.h"   // (30/11) heapGuardFix cada cuadro
+#include "scene_players.h"   // (01/12) pool compartido de Player (fuera de la pila)
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
@@ -1754,8 +1755,9 @@ SceneId showScene21() {
 
     hudInit();
 
-    Player p1, p2, p3, p4;
-    Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
+    // (01/12) Pool compartido en RAM fija, no en la pila (ver scene_players.h): 672 B menos de pila.
+    memset(scenePlayers, 0, sizeof(scenePlayers));
+    Player* pls[MAX_PLAYERS] = { &scenePlayers[0], &scenePlayers[1], &scenePlayers[2], &scenePlayers[3] };
     // Estado de la cornisa por jugador: si esta parado arriba y si venia del
     // aire (para detectar el frame del aterrizaje).
     bool plOnPlat[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
@@ -1944,7 +1946,7 @@ SceneId showScene21() {
         // el de mayor x + y).
         // (26/09) Los que estan sin vidas no lideran: su cuerpo no arrastra
         // la camara (si no queda ninguno en juego, manda el P1).
-        s16 leadX = p1.x, leadY = p1.y;
+        s16 leadX = scenePlayers[0].x, leadY = scenePlayers[0].y;
         {
             bool any = FALSE;
             for (u8 k = 0; k < nPl; k++) {
@@ -2503,12 +2505,12 @@ SceneId showScene21() {
             if (ch2 != 0xFF) {
                 personaje2Seleccionado = ch2;
                 cantidadJugadores      = 2;
-                initPlayer(&p2, ch2, playerJoy(1), PAL1,
-                           (s16)(getPlayerWorldX(&p1) - 48), getPlayerY(&p1));
-                setPlayerRightBound(&p2, SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
-                setPlayerLane(&p2, LVL21_WALK_Y_MIN, LVL21_WALK_Y_MAX);
-                setPlayerEndWall(&p2, 0, 0);
-                hudPlayerInit(&huds[1], &p2, hudPlayerCol(1),
+                initPlayer(&scenePlayers[1], ch2, playerJoy(1), PAL1,
+                           (s16)(getPlayerWorldX(&scenePlayers[0]) - 48), getPlayerY(&scenePlayers[0]));
+                setPlayerRightBound(&scenePlayers[1], SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
+                setPlayerLane(&scenePlayers[1], LVL21_WALK_Y_MIN, LVL21_WALK_Y_MAX);
+                setPlayerEndWall(&scenePlayers[1], 0, 0);
+                hudPlayerInit(&huds[1], &scenePlayers[1], hudPlayerCol(1),
                               (u16)(hudVram + HUD_VRAM_PER_PLAYER));
                 nPl          = 2;
                 dosJugadores = TRUE;

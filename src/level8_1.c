@@ -48,6 +48,7 @@
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "heap_guard.h"   // (30/11) heapGuardFix cada cuadro
+#include "scene_players.h"   // (01/12) pool compartido de Player (fuera de la pila)
 #include "difficulty.h"  // (20/10) foot soldiers extra por oleada
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
@@ -669,8 +670,9 @@ SceneId showScene81() {
     hudSetPlane(BG_A);
     hudInit();
 
-    Player p1, p2, p3, p4;
-    Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
+    // (01/12) Pool compartido en RAM fija, no en la pila (ver scene_players.h): 672 B menos de pila.
+    memset(scenePlayers, 0, sizeof(scenePlayers));
+    Player* pls[MAX_PLAYERS] = { &scenePlayers[0], &scenePlayers[1], &scenePlayers[2], &scenePlayers[3] };
     static const u8 frac[MAX_PLAYERS] = { 40, 65, 20, 85 };
     for (u8 k = 0; k < nPl; k++) {
         s16 y = (s16)(L8_TOP_LANE_T + ((L8_TOP_LANE_B - L8_TOP_LANE_T) * frac[k]) / 100);
@@ -808,7 +810,7 @@ SceneId showScene81() {
         }
         idleMissileUpdate(pls, nPl, cameraX, cameraY);   // (14/10) modo ARCADE
 
-        s16 leadX = p1.x;
+        s16 leadX = scenePlayers[0].x;
         {
             bool any = FALSE;
             for (u8 k = 0; k < nPl; k++) {
@@ -962,15 +964,15 @@ SceneId showScene81() {
             u8 ch2 = p2JoinPoll(hudPlayerCol(1));
             if (ch2 != 0xFF) {
                 cantidadJugadores = 2;
-                initPlayer(&p2, ch2, playerJoy(1), PAL1,
-                           (s16)(getPlayerWorldX(&p1) - 48), getPlayerY(&p1));
-                setPlayerLane(&p2, phase == PH_TOP ? L8_TOP_LANE_T : L8_BOT_LANE_T,
+                initPlayer(&scenePlayers[1], ch2, playerJoy(1), PAL1,
+                           (s16)(getPlayerWorldX(&scenePlayers[0]) - 48), getPlayerY(&scenePlayers[0]));
+                setPlayerLane(&scenePlayers[1], phase == PH_TOP ? L8_TOP_LANE_T : L8_BOT_LANE_T,
                               phase == PH_TOP ? L8_TOP_LANE_B : L8_BOT_LANE_B);
-                setPlayerEndWall(&p2, 0, 0);
-                setPlayerCamera(&p2, cameraX);
-                setPlayerLeftBound(&p2, cameraX);
-                setPlayerRightBound(&p2, cameraX + SCREEN_W - PLAYER_SPRITE_W);
-                hudPlayerInit(&huds[1], &p2, hudPlayerCol(1),
+                setPlayerEndWall(&scenePlayers[1], 0, 0);
+                setPlayerCamera(&scenePlayers[1], cameraX);
+                setPlayerLeftBound(&scenePlayers[1], cameraX);
+                setPlayerRightBound(&scenePlayers[1], cameraX + SCREEN_W - PLAYER_SPRITE_W);
+                hudPlayerInit(&huds[1], &scenePlayers[1], hudPlayerCol(1),
                               (u16)(hudVram + HUD_VRAM_PER_PLAYER));
                 nPl          = 2;
                 dosJugadores = TRUE;
