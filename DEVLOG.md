@@ -7830,3 +7830,6 @@ Pedido de Gustavo (para testear mas rapido, como el codigo de antes): en la pant
 - Ajuste fino: PLAYER_RUN_* (velocidad), PLAYER_RUN_STRIKE_* (duracion, avance, alcance), PLAYER_DTAP_WINDOW.
 - Verificado con gcc -fsyntax-only (headers de SGDK) y rescomp de las 4 hojas; NO compilado con el toolchain m68k ni probado en consola.
 - (02/12, mismo dia) Gustavo probo y funciona; ajuste pedido: correr se activa al APRETAR A mientras se camina, sin mantenerlo. p->running queda en 1 hasta soltar la direccion (o hasta salto/golpe/agarre, que lo limpian). Despues de la embestida hay que volver a apretar A.
+
+### 203 (02/12) Version 0.7.2
+- GAME_VERSION (src/scenes.c) 0.7.1 -> 0.7.2: incluye la carrera / embestida / doble toque de Raph (Mega Mode), la mira mas lenta con rodeos de la pantalla de control de Baxter y los cambios de la intro. Sin compilar con el toolchain m68k.
