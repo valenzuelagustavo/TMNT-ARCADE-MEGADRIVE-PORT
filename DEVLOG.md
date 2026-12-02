@@ -7803,3 +7803,12 @@ Pedido de Gustavo (para testear mas rapido, como el codigo de antes): en la pant
 - Se ajusta con BAXTER_SPEED_Q4 (16 = arcade) y BAXTER_DETOUR_PCT (0 = sin rodeos). No depende de la dificultad.
 - Verificado solo con gcc -fsyntax-only; NO compilado con el toolchain m68k ni probado en consola.
 - (02/12, mismo dia) REVERTIDO: Gustavo aclaro que ese Baxter (The Sewer) estaba bien; la mira que apunta a la tortuga es la del Baxter del Garage en Mega Mode (fase 1). baxter.c/baxter.h vuelven a como estaban (6f263c5); el ajuste va en el archivo del Garage (entrada 200).
+
+### 200 (02/12) Baxter-mosca (Garage, Mega Mode): la mira de las fases de vuelo, mas lenta y con rodeos
+- Aclaracion de Gustavo: el ajuste de la entrada 199 era para el Baxter equivocado (The Sewer, ya revertido); el dificil es el del Garage en Mega Mode, que apunta a la tortuga. Se dio vuelta el ataque apuntado en baxter_fly.c (BXF_APPROACH con phase 0 = rafaga en diagonal y phase 1 = mano aerea): antes iba al punto exacto frente a la tortuga a 3/3/2 px/f y la seguia cuadro a cuadro.
+- (1) Mas lenta: aimStepOk() saltea el movimiento de 1 de cada 4 cuadros en el primer tercio de vida (75% de velocidad), 1 de cada 8 en el segundo (87%) y nada en el ultimo.
+- (2) Rodeos: al elegir rafaga o mano aerea, rollDetour() da 70% / 45% / 25% (primer / segundo / ultimo tercio) de probabilidad de que durante 24..47 cuadros apunte a un punto senuelo desplazado 55..99 px en X, 8..29 en altura y 6..19 en lane (lado al azar, recortado a la arena, a la lane y al techo); no ataca hasta terminar el rodeo y despues va al punto real. Sigue mirando a la tortuga todo el tiempo. Campos nuevos en BaxterFly: detour, detDx, detDz, detDg (bxfInit los pone en 0).
+- Tambien: en la rafaga el tz del punto de ataque ahora se recalcula cada cuadro con la misma formula de chooseAttack (sigue el techo de la lane si la tortuga cambia de lane); y el corte de seguridad de BXF_APPROACH sube de 150 a 260 cuadros (va mas lento y puede hacer el rodeo antes).
+- NO tocados: cruce de lado a lado (FLY), picada, aterrizaje y caminata, balas, mano, danio y vida.
+- Ajuste fino: bxfDetourPct[3] (cero = sin rodeos) y aimStepOk() (mascara del timer).
+- Verificado solo con gcc -fsyntax-only; NO compilado con el toolchain m68k ni probado en consola.
