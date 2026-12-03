@@ -21,7 +21,7 @@
 //                   (10 frames: crece y queda el tridente). Origen a la
 //                   izquierda de la mitad A, en la fila 76.
 //   shredder_fx     32x32: fila 0 chispitas, fila 1 llamarada, fila 2 brillo
-//   shredder_helmet 16x16: el casco que sale volando
+//   shredder_helmet 16x16 x4: el casco (pieza de armadura) que sale volando, girando
 // =============================================================================
 SPRITE krang_boss      "sprites/krang_boss_gen.png"      18 18 FAST 0
 SPRITE krang_fist      "sprites/krang_fist_gen.png"       8  3 FAST 0

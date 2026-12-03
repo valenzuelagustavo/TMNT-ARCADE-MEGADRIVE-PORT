@@ -187,7 +187,10 @@ void shredderSpawn(ShredderBoss* s, s16 x, s16 y, s16 arenaL, s16 arenaR, s16 la
     s->laneT = laneT;   s->laneB = laneB;
     s->dir = -1;
     s->backTimer = 0;
-    appear(s, sclamp(x, arenaL, arenaR), sclamp(y, laneT, laneB));
+    // (03/12) El verdadero se materializa dentro del portal: puede nacer por arriba del tope de la lane
+    // (SHRED_PORTAL_RISE) y despues baja (ver el final de shredderUpdate). La copia, siempre en la lane.
+    appear(s, sclamp(x, arenaL, arenaR),
+           sclamp(y, clone ? laneT : (s16)(laneT - SHRED_PORTAL_RISE), laneB));
     // La risa del verdadero la toca level9_1 (bossVoStart, antes del tema).
     if (clone)
         XGM2_playPCMEx(shredder_laugh_sfx, sizeof(shredder_laugh_sfx), SOUND_PCM_CH2, 10, TRUE, FALSE);
@@ -256,7 +259,12 @@ static void helmetOff(ShredderBoss* s, s16 x, s16 y) {
     s->helmZ = 70 << 4;
     s->helmVz = 48;
     s->helmDir = (s8)-s->dir;
-    if (s->helmet) SPR_setVisibility(s->helmet, VISIBLE);
+    s->helmT = 0;
+    if (s->helmet) {
+        SPR_setAutoAnimation(s->helmet, FALSE);     // (03/12) 4 cuadros girando, a mano
+        SPR_setAnimAndFrame(s->helmet, 0, 0);
+        SPR_setVisibility(s->helmet, VISIBLE);
+    }
 }
 
 static void startDeath(ShredderBoss* s) {
@@ -479,6 +487,7 @@ static void helmetUpdate(ShredderBoss* s) {
         s->helmet = NULL;
         return;
     }
+    SPR_setFrame(s->helmet, (u8)((s->helmT++ >> 1) & 3));
     SPR_setPosition(s->helmet, sx - 8, s->helmY - (s->helmZ >> 4) - 12 - s->camY);
     SPR_setDepth(s->helmet, (s16)(-s->helmY - 1));
 }
@@ -576,7 +585,7 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
         if (f > 6) f = 6;
         setFrame(s, SHRED_ANIM_APPEAR, f);
         s->dir = (dX >= 0) ? 1 : -1;
-        if (s->timer >= SHRED_APPEAR_T) enter(s, SHRED_STANCE);
+        if (s->timer >= SHRED_APPEAR_T) enter(s, ((s->yq >> 2) < s->laneT) ? SHRED_WALK : SHRED_STANCE);   // sale del portal caminando
         break;
     }
 
@@ -786,7 +795,14 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
 
     x = sclamp((s16)(s->xq >> 2), s->arenaL, s->arenaR);
     s->xq = (s16)(x * 4);
-    y = sclamp((s16)(s->yq >> 2), s->laneT, s->laneB);
+    y = (s16)(s->yq >> 2);
+    if (s->state == SHRED_APPEAR) {
+        y = sclamp(y, (s16)(s->laneT - SHRED_PORTAL_RISE), s->laneB);       // (03/12) adentro del portal
+    } else if (y < s->laneT) {
+        y = (s16)((y + 1 >= s->laneT) ? s->laneT : y + 1);                  // baja del portal a la lane
+    } else {
+        y = sclamp(y, s->laneT, s->laneB);
+    }
     s->yq = (s16)(y * 4);
     render(s, visible);
 }

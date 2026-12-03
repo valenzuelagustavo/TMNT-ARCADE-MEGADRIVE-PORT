@@ -141,6 +141,8 @@
 
 // Entradas y muertes
 #define SHRED_APPEAR_T      45
+#define SHRED_PORTAL_RISE   24     // (03/12) la materializacion puede salir hasta esto POR ARRIBA del tope de la lane
+                                   // (dentro del portal) y despues baja a la lane
 #define SHRED_CLONE_DX      67     // la copia aparece a la izquierda
 #define SHRED_CLONE_BACK   360     // 6 s hasta que vuelve
 #define SHRED_CLONE_DIE_T  120
@@ -186,6 +188,7 @@ struct ShredderBoss {
     bool       clone;
     bool       bare;          // sin casco
     s16        helmX, helmY, helmZ, helmVz;
+    u8         helmT;         // (03/12) ticks para girar los 4 cuadros del casco
     s8         helmDir;
     u16        backTimer;     // la copia: cuenta para volver
     s16        arenaL, arenaR, laneT, laneB;

@@ -207,7 +207,9 @@ def krang(shred_a, shred_pal):
     # Chispazo contra el piso: los dos pedacitos chicos del relampago.
     z1 = remap(trim(shred_a[735:752, 132:165]), shred_pal, pal)
     z2 = remap(trim(shred_a[735:752, 166:199]), shred_pal, pal)
-    place([[z1, z2]], 32, 16, 'krang_zap_gen.png', pal)
+    # (03/12) YA NO se genera: krang_zap_gen.png es ahora el chispazo del arcade hecho a mano (3 frames 40x32,
+    # commit ad59c89); regenerarlo desde aca lo pisaba con el viejo.
+    # place([[z1, z2]], 32, 16, 'krang_zap_gen.png', pal)
 
 
 # ===========================================================================
@@ -278,8 +280,10 @@ def shredder(a, pal):
     glow = [trim(a[RR[0]:RR[1], 298:331])]
     place([sparks, flames, glow], 32, 32, 'shredder_fx_gen.png', pal)
 
-    # Casco que sale volando (el pedacito del final de la fila de muerte).
-    place([[trim(a[BX[0]:BX[1], 336:349])]], 16, 16, 'shredder_helmet_gen.png', pal)
+    # Casco que sale volando (los 4 cuadros que giran, al final de la fila de muerte).
+    # (03/12) Antes un solo cuadro (336:349); la hoja trae 4: x 336, 379, 426 y 468.
+    place([[trim(a[BX[0]:BX[1], x0:x1]) for x0, x1 in
+            ((336, 348), (379, 391), (426, 438), (468, 480))]], 16, 16, 'shredder_helmet_gen.png', pal)
 
     # Rayo de la espada: siete frames que crecen y tres del tridente entero.
     # Origen = la bola de la izquierda (centro de las primeras columnas). Se

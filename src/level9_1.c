@@ -60,7 +60,7 @@ extern u8 cantidadJugadores;
 #define L9_LANE_B         248
 #define L9_START_X        (L9_CAM_X + 24)
 #define L9_BOSS_X         256          // delante del portal
-#define L9_BOSS_Y         170
+#define L9_BOSS_Y         132          // (03/12) antes 170: nace dentro del portal (su borde de abajo ~ y 130) y baja a la lane
 #define L9_BOSS_DELAY      90          // frames antes de que aparezca
 // (30/11) Antes 172 (Krang es alto: no subia tanto por el HUD, y las tortugas tampoco). Feedback de testers: contra
 // Krang las tortugas suben hasta el mismo tope que contra Shredder (L9_LANE_T). Krang usa el mismo tope para
