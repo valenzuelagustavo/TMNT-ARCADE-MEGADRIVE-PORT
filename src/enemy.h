@@ -152,6 +152,7 @@
 #define ENEMY_ANIM_GETUP_BACK   28   // se levanta si cayo de espaldas (5, el 1ro es el de tirado)
 #define ENEMY_ANIM_GETUP_FRONT  29   // se levanta si cayo boca abajo (5)
 #define ENEMY_ANIM_TUBE_HANG    31   // colgado de las tuberias del sewer, avanzando (2 cuadros): ver initEnemyPipeHangSpawn
+#define ENEMY_ANIM_JUMP_UP      32   // (02/12) EN EL AIRE al saltar a una plataforma y al salir del agua (1 cuadro, solo el morado)
 #define ENEMY_ANIM_JUMP_ENTER   30   // cruza una ventana DE FRENTE sin patada (3): agachado, salto, brazos arriba
 #define ENEMY_GETUP_TICKS        6   // ticks por cuadro al levantarse
 #define ENEMY_ANIM_WALL       22   // contra la pared (2)
@@ -1192,6 +1193,7 @@ typedef struct {
     u8          pipeHang;     // (02/12) entra COLGADO de una tuberia (sewer): 1 avanza, 2 cae, 3 aterriza (initEnemyPipeHangSpawn)
     u8          pipeT;        // (02/12) cuadros colgado (alterna los 2 cuadros de TUBE_HANG)
     u16         pipeAcc;      // (02/12) resto Q8 del avance en X
+    u8          jumpPose;     // (02/12) salida del agua con JUMP_UP: 1 en el aire, 2 aterrizando (ver initEnemyWaterJumpSpawn)
     s16         pipeTgtX;     // (02/12) X de mundo del CENTRO donde se suelta
     s8          throwDir;     // hacia donde mira la tortuga (vuela al reves)
     Player*     thrower;      // la tortuga que lo agarro (se lleva el punto)
@@ -1255,6 +1257,11 @@ bool enemyHeldFootDrawn(const Enemy* e);
 // (02/12) Sewer: entra COLGADO de las tuberias del primer plano (ENEMY_ANIM_TUBE_HANG), avanza en X (dir) hasta el centro
 // tgtX (X de mundo) a altura z sobre su lane y se SUELTA (cae y aterriza) para pasar a CHASE. Solo el morado (otro tipo: el
 // que llama usa initEnemyWalkInSpawn).
+// (02/12) Salida del AGUA (sewer): el morado sale saltando con el cuadro JUMP_UP (en el arcade no patea) y aterriza
+// con el cuadro agachado; los demas tipos y las hojas sin la fila usan la patada de siempre (initEnemyKickSpawn).
+void initEnemyWaterJumpSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
+// (02/12) TRUE si este enemigo tiene el cuadro JUMP_UP (el morado con la hoja nueva).
+bool enemyJumpUpAvail(const Enemy* e);
 void initEnemyPipeHangSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type, s16 z, s16 tgtX);
 void initEnemyFrontWindowSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
 // (13/11) Cae de un andamio desde 'z' px sobre su lane usando la fila del salto del tipo (agachado ->

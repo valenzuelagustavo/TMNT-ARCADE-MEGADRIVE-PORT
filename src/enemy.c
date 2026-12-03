@@ -1802,7 +1802,7 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     e->knockPh  = 0;
     e->knockFD  = 0;
     e->winFront = 0;
-    e->pipeHang = 0; e->pipeT = 0; e->pipeAcc = 0; e->pipeTgtX = 0;
+    e->jumpPose = 0; e->pipeHang = 0; e->pipeT = 0; e->pipeAcc = 0; e->pipeTgtX = 0;
     e->throwT   = 0;
     e->throwDir = 1;
     e->thrower  = NULL;
@@ -1916,6 +1916,42 @@ void initEnemyKickSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type
               ? ORANGE_ANIM_KICK : ENEMY_ANIM_KICK;
     SPR_setAnimAndFrame(e->sprite, e->anim, 0);
     SPR_setAnimationLoop(e->sprite, FALSE);
+}
+
+// (02/12) Salida del agua: ver enemy.h. Mismo arco que la patada (jumpZq/jumpVel los fija el nivel), pero con el
+// cuadro JUMP_UP; avanza ENEMY_KICK_LUNGE ticks a ENEMY_KICK_SPEED como la patada; al tocar el piso,
+// ENEMY_WATERJUMP_LAND_T ticks con el cuadro agachado de JUMP_ENTER y a CHASE.
+#define ENEMY_WATERJUMP_LAND_T 8
+bool enemyJumpUpAvail(const Enemy* e) { return enemyPurpleHasRow(e, ENEMY_ANIM_JUMP_UP); }
+
+void initEnemyWaterJumpSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type) {
+    initEnemyKickSpawn(e, spawnX, y, dir, palette, type);
+    if (!e->sprite || !enemyPurpleHasRow(e, ENEMY_ANIM_JUMP_UP)) return;   // otro tipo o sin la fila: la patada
+    e->jumpPose = 1;
+    e->pipeT    = 0;
+    e->timer    = 90;                       // tope: el aterrizaje (waterJumpStep) pone el timer real
+    e->anim     = ENEMY_ANIM_JUMP_UP;
+    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_UP, 0);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+}
+
+static void waterJumpStep(Enemy* e) {
+    if (e->jumpPose == 1) {
+        if (e->pipeT < ENEMY_KICK_LUNGE) {
+            e->x += e->dir * ENEMY_KICK_SPEED;
+            e->x  = clampS16(e->x, enemyMinX(e), enemyMaxX(e));
+            e->pipeT++;
+        }
+        if (e->jumpZq <= 0) {               // toco el piso
+            e->jumpZq = 0; e->jumpVel = 0; e->jumpZ = 0;
+            e->jumpPose = 2;
+            e->timer = ENEMY_WATERJUMP_LAND_T;
+        }
+    }
+    if (e->sprite) {
+        if (e->jumpPose == 2) SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_ENTER, 1);
+        else                  SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_UP, 0);
+    }
 }
 
 // (02/12) Ventana DE FRENTE: en el arcade solo las ventanas laterales (la diagonal del 2-1) se cruzan con patada.
@@ -3720,13 +3756,14 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         // jumpZq = 0 y no pasan por aca.
         if (e->winFront) winFrontStep(e);
         if (e->pipeHang) pipeHangStep(e);
-        if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->anim == ENEMY_ANIM_KICK &&
+        if (e->type == ENEMY_TYPE_FOOT_SOLDIER && (e->anim == ENEMY_ANIM_KICK || e->jumpPose == 1) &&
             e->jumpZq > 0) {
             e->jumpVel += ENEMY_WINDOW_FALL_GRAV_Q;
             e->jumpZq  -= e->jumpVel;
             if (e->jumpZq < 0) e->jumpZq = 0;
             e->jumpZ = (s16)(e->jumpZq >> 8);
         }
+        if (e->jumpPose) waterJumpStep(e);          // (02/12) salida del agua con JUMP_UP
         // Entrada SALTANDO del blanco: el arco manda sobre el timer, igual que
         // en su ataque; al tocar el piso se corta el SPAWNING y pasa a CHASE.
         if (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE && e->jumpZ > 0) {
@@ -3794,6 +3831,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
             e->lidThrow = 0;
             e->winFront = 0;
             e->pipeHang = 0;
+            e->jumpPose = 0;
             // La salida por alcantarilla corre con la animacion automatica
             // APAGADA (ver manholeStep): si no se vuelve a prender, el soldier
             // se queda congelado en el ultimo frame para el resto del nivel.

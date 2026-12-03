@@ -470,8 +470,13 @@ static void ledgeJumpStep(Enemy* e, u16 i) {
         fr = fr3[fr];
     }
     SPR_setAutoAnimation(e->sprite, FALSE);
-    SPR_setAnimAndFrame(e->sprite, ljAnim[i], fr);
-    e->anim = (u8)ljAnim[i];
+    if (fr == 2 && enemyJumpUpAvail(e)) {         // (02/12) en el aire, el morado usa el cuadro JUMP_UP
+        SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_UP, 0);
+        e->anim = ENEMY_ANIM_JUMP_UP;
+    } else {
+        SPR_setAnimAndFrame(e->sprite, ljAnim[i], fr);
+        e->anim = (u8)ljAnim[i];
+    }
     e->manualAnim = 1;            // la proxima enemySetAnim vuelve a prender la auto-animacion
     if (++ljT[i] > LJ_N) { ljT[i] = 0; eStepZ[i] = 0; }
 }
@@ -968,7 +973,8 @@ static void spawnWaveEnemy(Enemy* e, u8 type, s8 side, s16 camX, s16 atX) {
         s8  d  = (atX < camX + SCREEN_W / 2) ? 1 : -1;
         u8  pl = (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE || type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? PAL3 : PAL2;
         if (type == ENEMY_TYPE_FOOT_SOLDIER) {
-            initEnemyKickSpawn(e, (s16)(atX - w / 2), y, d, pl, type);
+            // (02/12) Sale del agua con el cuadro JUMP_UP (en el arcade no patea); sin la fila, la patada de siempre.
+            initEnemyWaterJumpSpawn(e, (s16)(atX - w / 2), y, d, pl, type);
             e->jumpZq  = 1 << 8;
             e->jumpZ   = 1;
             e->jumpVel = STAGE_WATER_V0_Q;
