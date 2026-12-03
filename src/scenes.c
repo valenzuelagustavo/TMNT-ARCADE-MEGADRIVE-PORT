@@ -2747,10 +2747,10 @@ static const u8* const soundTracks[] = {
 
 // Que hace cada boton en cada TYPE (mismo orden que controlTipo, player.c).
 static const char* const optPadText[CONTROL_TIPOS][3] = {
-    { "A." TXT_BTN_SPECIAL, "B." TXT_BTN_ATTACK, "C." TXT_BTN_JUMP    },   // TYPE A (el de siempre)
-    { "A." TXT_BTN_ATTACK,  "B." TXT_BTN_JUMP,   "C." TXT_BTN_SPECIAL },   // TYPE B
-    { "A." TXT_BTN_JUMP,    "B." TXT_BTN_ATTACK, "C." TXT_BTN_SPECIAL },   // TYPE C (el de por defecto)
-    { "A." TXT_BTN_SPECIAL, "B." TXT_BTN_JUMP,   "C." TXT_BTN_ATTACK  },   // TYPE D (02/11)
+    { "A." TXT_BTN_RUN, "B." TXT_BTN_ATTACK, "C." TXT_BTN_JUMP    },   // TYPE A (el de siempre)
+    { "A." TXT_BTN_ATTACK,  "B." TXT_BTN_JUMP,   "C." TXT_BTN_RUN },   // TYPE B
+    { "A." TXT_BTN_JUMP,    "B." TXT_BTN_ATTACK, "C." TXT_BTN_RUN },   // TYPE C (el de por defecto)
+    { "A." TXT_BTN_RUN, "B." TXT_BTN_JUMP,   "C." TXT_BTN_ATTACK  },   // TYPE D (02/11)
 };
 
 static void optDrawValue(u8 row, const char* text) {

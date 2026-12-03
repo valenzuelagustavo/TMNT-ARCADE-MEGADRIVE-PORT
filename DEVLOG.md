@@ -7931,3 +7931,7 @@ Pedido de Gustavo (para testear mas rapido, como el codigo de antes): en la pant
 - Igual que el morado: se usa en cualquier salto del escalon (subir y bajar), no solo al subir. Si se quiere solo al subir, hay que guardar el sentido en ledgeJumpStart (ljPeak distingue pero no esta guardado).
 - Alineacion: el cuadro de la patada tiene los pies en y=92 de la celda (el idle en 93), asi que la altura queda casi igual; en X el cuerpo queda ~5 px a la izquierda del cuadro agachado (es como esta dibujado en la patada).
 - Verificado: gcc -fsyntax-only (enemy.c, stage_level.c). NO compilado con el toolchain m68k ni probado en consola.
+
+### 217 (03/12) Menu de OPCIONES: el boton "SPECIAL" pasa a decir RUN / CORRER / CORRER
+- El boton que antes era el especial ahora corre, asi que la etiqueta del menu CONTROL PAD (tipos A..D) cambia: SPECIAL -> RUN (ingles), ESPECIAL -> CORRER (espanol), ESPECIAL -> CORRER (portugues). text.h: TXT_BTN_SPECIAL renombrada a TXT_BTN_RUN; scenes.c: sus 4 usos (tabla de los tipos de control). Las demas apariciones de "SPECIAL"/"ESPECIAL" (SPECIAL THANKS de los creditos) no se tocan.
+- Verificado: gcc -fsyntax-only de scenes.c con los 3 idiomas (TMNT_LANG 0/1/2). NO compilado con el toolchain m68k ni visto en pantalla. La etiqueta nueva es mas corta que la vieja, asi que no deberia pasarse del ancho del menu.

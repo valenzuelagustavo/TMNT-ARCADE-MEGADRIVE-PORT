@@ -83,7 +83,8 @@
 #define TXT_OPT_COLOR       L3("COLOR MODE",   "MODO COLOR",    "MODO DE COR")
 #define TXT_OPT_EXIT        L3("EXIT",         "SALIR",         "SAIR")
 
-#define TXT_BTN_SPECIAL     L3("SPECIAL",  "ESPECIAL", "ESPECIAL")
+// (03/12) Antes SPECIAL: el boton ahora es correr.
+#define TXT_BTN_RUN         L3("RUN",      "CORRER",   "CORRER")
 #define TXT_BTN_ATTACK      L3("ATTACK",   "ATAQUE",   "ATAQUE")
 #define TXT_BTN_JUMP        L3("JUMP",     "SALTO",    "PULO")
 #define TXT_PAD_TYPE        L3("TYPE ",    "TIPO ",    "TIPO ")      // + letra (A..D)
