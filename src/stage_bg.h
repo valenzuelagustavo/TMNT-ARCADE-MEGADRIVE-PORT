@@ -85,6 +85,9 @@ void sbgUpdate(s16 camX);
 
 // Cuantos slots estan ocupados ahora mismo (debug / calibracion).
 u16  sbgUsed(void);
+// (02/12) Reescribe el tile de la celda (col, row) de la imagen (8 u32, 4 bpp) si esta dibujado: para animar un
+// fondo cambiando el contenido de unos pocos tiles. Solo con sbgInit (no el formato ancho). TRUE = se escribio.
+bool sbgPokeCell(u16 col, u16 row, const u32* data);
 // (12/10) TRUE: la imagen se repite en X (columna de mundo % ancho). Para la
 // Scene 6, donde el fondo corre solo (ver StageLevel.autoScrollQ). Llamar
 // antes de sbgInit*; el nivel lo vuelve a FALSE al salir.

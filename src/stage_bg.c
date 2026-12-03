@@ -442,6 +442,29 @@ void sbgUpdate(s16 camX) {
 
 u16 sbgUsed(void) { return used; }
 
+// (02/12) Reescribe en VRAM el tile de la celda (col, row) de la imagen con 'data' (8 u32, 4 bpp), SOLO si ese tile
+// esta dibujado ahora. Es para animar un fondo cambiando el contenido de unos pocos tiles (la cinta de la fabrica,
+// level7_1.c): cada tile del tileset ocupa un unico slot sin importar cuantas celdas lo usen. El slot se vuelve a
+// buscar en cada llamada (el cache puede haberlo movido). Si la columna sale y vuelve, el cache lo sube con el arte
+// original: la siguiente llamada lo pisa de nuevo. 'data' se copia a RAM primero (puede estar en FAR).
+bool sbgPokeCell(u16 col, u16 row, const u32* data) {
+    if (sbgWide || col >= sbgMapW || row >= sbgMapH) return FALSE;
+    u16 tile = cellTile(cellEntry(col, row));
+    if (tile >= SBG_MAX_TILES) return FALSE;
+    u16 s = tileSlot[tile];
+    if (s == SBG_NONE) return FALSE;
+    u32 buf[8];
+    const u32* src = data;
+    if ((u32)src + 32 > 0x300000UL) src = (const u32*) FAR_SAFE(src, 32);
+    for (u16 i = 0; i < 8; i++) buf[i] = src[i];
+    vu32* const dp = (vu32*)VDP_DATA_PORT;
+    VDP_setAutoInc(2);
+    *(vu32*)VDP_CTRL_PORT = VDP_WRITE_VRAM_ADDR((u32)(sbgVram + s) << 5);
+    *dp = buf[0]; *dp = buf[1]; *dp = buf[2]; *dp = buf[3];
+    *dp = buf[4]; *dp = buf[5]; *dp = buf[6]; *dp = buf[7];
+    return TRUE;
+}
+
 // ---------------------------------------------------------------------------
 // 2D (27/09, Technodrome): ventana de SBG_WIN_COLS x SBG_WIN_ROWS celdas que
 // sigue a la camara en X e Y. El plano es el circular de 64x32: la celda de

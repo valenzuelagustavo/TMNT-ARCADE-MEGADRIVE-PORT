@@ -35,6 +35,8 @@
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "glass_fall.h"       // (30/11) vidrios de las ventanas rotas
 #include "level7_1_far.h"     // (12/11) splinter_tied / splinter_free: Splinter liberado (FAR); (30/11) we_got_to_save_splinter_bubble
+#include "level7_1_belt.h"      // (02/12) fases de la cinta transportadora del fondo (generado)
+#include "stage_bg.h"           // sbgPokeCell
 #include "techno_hazards.h"    // (18/10) las columnas con laser del final
 #include "robot.h"             // (09/11) Roadkill Rodney (kind 53 del arcade)
 #include "level1.h"            // (09/11) robot_whip
@@ -1259,7 +1261,25 @@ static void levelInit71(void) {
     saveSt = 0; saveT = 0; saveBub = NULL;       // (30/11) "We gotta save Splinter" (los sprites los libera clearScene)
 }
 
+// (02/12) CINTA TRANSPORTADORA del fondo (arriba a la izquierda de la plataforma NFP-1): rayas diagonales de 12 px que
+// corren a la DERECHA a BELT_PX_PER_SEC (20 px/s = 1 px cada 3 cuadros NTSC). Se animan 5 tiles del fondo
+// reescribiendolos en VRAM al cambiar de fase (stage_bg.c sbgPokeCell); las fases las genera
+// tools/gen_factory_belt.py. Velocidad por cuadro en Q8, segun la norma (el tiempo manda, no los cuadros).
+#define BELT_STEP_Q8_NTSC  85      // 20 px/s / 60 Hz * 256
+#define BELT_STEP_Q8_PAL  102      // 20 px/s / 50 Hz * 256
+static u16 beltAcc;                // Q8, 0 .. 12*256-1
+static u8  beltPhase = 0xFF;       // ultima fase escrita (0xFF = ninguna: escribe en la primera llamada)
+static void beltStep71(void) {
+    beltAcc = (u16)(beltAcc + (IS_PAL_SYSTEM ? BELT_STEP_Q8_PAL : BELT_STEP_Q8_NTSC));
+    if (beltAcc >= (u16)(BELT_PHASES << 8)) beltAcc = (u16)(beltAcc - (BELT_PHASES << 8));
+    u8 ph = (u8)(beltAcc >> 8);
+    if (ph == beltPhase) return;
+    beltPhase = ph;
+    for (u16 k = 0; k < BELT_KINDS; k++) sbgPokeCell(beltCol[k], BELT_ROW, beltTile[k][ph]);
+}
+
 static void levelUpdate71(Player** pls, u8 nPl, s16 camX) {
+    beltStep71();                                // (02/12) cinta transportadora del fondo
     vanUpdate71(camX);                           // (30/10)
     splinterUpdate71(pls, nPl, camX);
     ffxLasersUpdate(pls, nPl, camX);
