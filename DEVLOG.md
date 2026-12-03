@@ -7978,3 +7978,9 @@ Pedido de Gustavo (para testear mas rapido, como el codigo de antes): en la pant
   - Hitbox (medida con el bbox de cada cuadro de shredder_boss_gen.png): hurtbox de las tortugas sobre el: centro desplazado SHRED_BODY_DX=4 hacia donde mira, semiancho 14 -> 16, alto 72 -> 76, lane 5 -> SHRED_BODY_DY 8 (arcade +-8). Alcance de sus ataques por cuadro (atkReachF = punta de la espada + 8): estocada 81/87 (antes 64 fijo, la punta dibujada llega a 73/79), tajo arriba 57/43, tajo 51/36, barrida 42/49 (antes 46/46/50 fijos).
 - NO cambie: golpe solo de frente (el arcade permite de espalda con otra animacion), vida/clones (el limite de clones del arcade por cantidad de tortugas no esta portado), tablas de ataque por distancia (no volcadas).
 - Verificado: gcc -fsyntax-only (shredder_boss.c, level9_1.c). NO compilado con el toolchain m68k ni probado en consola: equilibrio de rayo (frecuencia, alineacion), empuje y alcance de la estocada a probar.
+
+### 223 (03/12) Shredder: recibe golpes por la espalda (como en el arcade)
+- Pedido: que pueda recibir golpes por la espalda. En el arcade existe enemy_shredder_flinch_from_behind (otra animacion y el empuje del tercer golpe hacia adelante).
+- shredder_boss.c: se saco el filtro "la tortuga lo tiene que estar mirando" de shredderPlayerHits; la geometria del golpe (alcance en la direccion de la tortuga y hurtbox) ya decide si conecta. El empuje del tercer golpe va ahora LEJOS de quien pego (knockDir nuevo en el .h): de frente lo manda hacia atras, de espalda hacia adelante. Si el golpe dispara el contraataque (3 seguidos), se da vuelta hacia la tortuga antes de la estocada (antes atacaba hacia donde miraba).
+- No hay animacion propia de "golpeado de espalda" en la hoja: usa la de siempre (HURT). Con la hoja nueva se podria sumar en SHRED_HURT segun el lado.
+- Verificado: gcc -fsyntax-only (shredder_boss.c, level9_1.c). NO compilado con m68k ni probado en consola.

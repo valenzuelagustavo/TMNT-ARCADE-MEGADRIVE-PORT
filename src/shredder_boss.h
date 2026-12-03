@@ -45,8 +45,9 @@
 //   Tortuga "en el piso" (espera a que se levante) = solo DERRIBADA. Si perdio
 //   una vida (KO) no la espera: se acomoda; al reaparecer parpadeando la ataca
 //   como siempre (13/10: antes los dos se quedaban quietos ~2 s).
-//   Solo recibe dano CAMINANDO o en los ataques 1-3, y DE FRENTE (la tortuga
-//   mirandolo a el).
+//   Solo recibe dano CAMINANDO o en los ataques 1-3. (03/12) Tambien por la
+//   ESPALDA, como en el arcade: el empuje lo manda lejos de quien lo golpeo y,
+//   si el golpe dispara el contraataque, se da vuelta hacia ella.
 //   LA COPIA     (13/10) sale DEL CUERPO del verdadero: los dos titilan y
 //                se separan (SHRED_SPLIT); despues tiene media vida. Con poca vida pierde el CASCO (sale
 //                rebotando) y sigue sin casco (sin rayo). Al caer, a los 6 s
@@ -176,6 +177,7 @@ struct ShredderBoss {
     u16        rayWait;       // (03/12) frames hasta el proximo rayo (1 = ya, tras cancelarlo)
     u8         knockHits;     // golpes que faltan para el retroceso
     u8         knockT;        // frames de retroceso que quedan
+    s8         knockDir;      // hacia donde lo empuja (lejos de quien lo golpeo)
     u8         hitMask;
     u8         beamOn;
     s16        beamX, beamY;  // origen del rayo (mundo, a la altura de la punta)

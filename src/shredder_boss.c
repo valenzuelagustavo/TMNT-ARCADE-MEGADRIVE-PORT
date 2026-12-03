@@ -273,8 +273,6 @@ bool shredderPlayerHits(ShredderBoss* s, Player** pls, u8 nPl, s8* killer) {
     s16 x = (s16)(s->xq >> 2);
     s16 y = (s16)(s->yq >> 2);
     for (u8 k = 0; k < nPl; k++) {
-        // Solo de frente: la tortuga lo tiene que estar mirando.
-        if (getPlayerDir(pls[k]) != -s->dir) continue;
         if (!playerAttackHitsBoss(pls[k], (s16)(x + s->dir * SHRED_BODY_DX), y, SHRED_BODY_HALF_W,
                                   SHRED_BODY_H, SHRED_BODY_DY, SHRED_BODY_DY)) continue;
         s16 dmg = isPlayerSpecialAttack(pls[k]) ? SHRED_SPECIAL_DMG
@@ -317,17 +315,22 @@ bool shredderPlayerHits(ShredderBoss* s, Player** pls, u8 nPl, s8* killer) {
             enter(s, SHRED_LOSEBAR);
             return FALSE;
         }
+        // (03/12) De frente o por la espalda: lo empuja lejos de quien lo golpeo.
+        s16 hx = (s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2);
+        s8 away = (x >= hx) ? 1 : -1;
         bool knock = FALSE;
         if (--s->knockHits == 0) { s->knockHits = SHRED_KNOCK_HITS; knock = TRUE; }
         if (++s->hits >= SHRED_COUNTER_HITS) {
             // Golpe seguido: contraataca con la estocada.
             s->hits = 0;
+            s->dir = (s8)-away;              // contraataca mirando a quien lo golpeo
             enter(s, SHRED_ATTACK);
             s->atk = 0;
         } else {
             enter(s, SHRED_HURT);
             s->atk = hurtAnim;               // que frame de golpeado usar
             s->knockT = knock ? SHRED_KNOCK_T : 0;   // (03/12) cada tercer golpe lo empuja
+            s->knockDir = away;
         }
         return FALSE;
     }
@@ -712,7 +715,7 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
     case SHRED_HURT:
         if (s->knockT) {                       // (03/12) retroceso (hacia atras)
             s->knockT--;
-            s->xq = (s16)(s->xq - s->dir * SHRED_KNOCK_Q);
+            s->xq = (s16)(s->xq + s->knockDir * SHRED_KNOCK_Q);
         }
         if (s->atk == 0xFF) SPR_setAnimAndFrame(s->sprite, SHRED_ANIM_HURT, (u8)(s->timer >= 12));
         else setFrame(s, SHRED_ANIM_HURT, (u8)(s->timer >= 12));
