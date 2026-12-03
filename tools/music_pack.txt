@@ -31,3 +31,4 @@ music_epilogue|music/25 - Epilogue.vgm
 music_turtle_boogie|music/26 - Turtle Boogie.vgm
 music_scene_clear|music/09 - Scene Clear Theme 1.vgm
 music_konami|music/23 - Konami Logo.vgm
+music_hiscore|music/29 - Enter Your Name.vgm

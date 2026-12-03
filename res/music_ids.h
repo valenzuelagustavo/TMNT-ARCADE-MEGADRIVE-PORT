@@ -7,7 +7,7 @@
 
 #include "audio.h"      // music_pack (lo declara rescomp)
 
-#define MUSIC_PACK_COUNT  29
+#define MUSIC_PACK_COUNT  30
 #define MUSIC_PACK_TRACK(n)  ((const u8*)music_pack + (n))
 
 #define music_level1               MUSIC_PACK_TRACK( 0)   /* music/04 - Fire.vgm */
@@ -39,5 +39,6 @@
 #define music_turtle_boogie        MUSIC_PACK_TRACK(26)   /* music/26 - Turtle Boogie.vgm */
 #define music_scene_clear          MUSIC_PACK_TRACK(27)   /* music/09 - Scene Clear Theme 1.vgm */
 #define music_konami               MUSIC_PACK_TRACK(28)   /* music/23 - Konami Logo.vgm */
+#define music_hiscore              MUSIC_PACK_TRACK(29)   /* music/29 - Enter Your Name.vgm */
 
 #endif

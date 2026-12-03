@@ -2731,6 +2731,7 @@ static const u8* const soundTracks[] = {
     music_turtle_boogie,    // 26 Turtle Boogie
     music_continue,         // 27 Continue
     music_gameover,         // 28 Game Over
+    music_hiscore,          // 29 Enter Your Name (02/12)
 };
 #define SOUND_TRACK_COUNT  (sizeof(soundTracks) / sizeof(soundTracks[0]))
 
@@ -3534,7 +3535,7 @@ SceneId showSGDKIntro() {
 #define CREDITS_LOGO_Y  128
 #define CREDITS_SKEL_X  220
 #define CREDITS_SKEL_Y  100
-#define CREDITS_HOLD_SECS  2
+#define CREDITS_HOLD_SECS  3   // (02/12) el jingle nuevo dura 2,98 s (antes 2,8 con 2 s de pausa: se cortaba)
 
 SceneId showCredits() {
     clearScene();

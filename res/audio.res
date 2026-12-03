@@ -37,7 +37,7 @@ NEAR
 XGM2 music_sega      "musica_intro.vgm"
 // (17/10) Tanda nueva de vgm: cada archivo se llama como su escenario.
 // MUSIC_PACK_BEGIN (generado por tools/gen_music_pack.py desde tools/music_pack.txt: NO editar a mano)
-XGM2 music_pack "music/04 - Fire.vgm" "music/05 - April's Room.vgm" "music/03 - Choose Your Turtle.vgm" "music/02 - Character Profiles.vgm" "music/00 - SanSenpai Credit.vgm" "music/28 - Game Over.vgm" "music/27 - Continue.vgm" "music/07 - April is Kidnapped.vgm" "music/01 - Opening Demo.vgm" "music/10 - The Sewers.vgm" "music/11 - Parking Garage - The Factory.vgm" "music/14 - Highway Blockade.vgm" "music/16 - Highway Chaser.vgm" "music/17 - The Technodrome.vgm" "music/08 - Downtown.vgm" "music/19 - Scene Clear Theme 2.vgm" "music/21 - Thank You My Turtles (Cutscene).vgm" "music/15 - Spring is Here (Cutscene).vgm" "music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm" "music/18 - It's Technodrome (Cutscene).vgm" "music/06 - Fight!.vgm" "music/20 - VS. Krank.vgm" "music/22 - VS. Shredder.vgm" "music/24 - Shogun.vgm" "music/13 - Winter's Here (Scene 3-1).vgm" "music/25 - Epilogue.vgm" "music/26 - Turtle Boogie.vgm" "music/09 - Scene Clear Theme 1.vgm" "music/23 - Konami Logo.vgm"
+XGM2 music_pack "music/04 - Fire.vgm" "music/05 - April's Room.vgm" "music/03 - Choose Your Turtle.vgm" "music/02 - Character Profiles.vgm" "music/00 - SanSenpai Credit.vgm" "music/28 - Game Over.vgm" "music/27 - Continue.vgm" "music/07 - April is Kidnapped.vgm" "music/01 - Opening Demo.vgm" "music/10 - The Sewers.vgm" "music/11 - Parking Garage - The Factory.vgm" "music/14 - Highway Blockade.vgm" "music/16 - Highway Chaser.vgm" "music/17 - The Technodrome.vgm" "music/08 - Downtown.vgm" "music/19 - Scene Clear Theme 2.vgm" "music/21 - Thank You My Turtles (Cutscene).vgm" "music/15 - Spring is Here (Cutscene).vgm" "music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm" "music/18 - It's Technodrome (Cutscene).vgm" "music/06 - Fight!.vgm" "music/20 - VS. Krank.vgm" "music/22 - VS. Shredder.vgm" "music/24 - Shogun.vgm" "music/13 - Winter's Here (Scene 3-1).vgm" "music/25 - Epilogue.vgm" "music/26 - Turtle Boogie.vgm" "music/09 - Scene Clear Theme 1.vgm" "music/23 - Konami Logo.vgm" "music/29 - Enter Your Name.vgm"
 // MUSIC_PACK_END
 //PACK XGM2 music_level1    "music/04 - Fire.vgm"
 //PACK XGM2 music_level2    "music/05 - April's Room.vgm"
@@ -49,6 +49,13 @@ XGM2 music_pack "music/04 - Fire.vgm" "music/05 - April's Room.vgm" "music/03 - 
 // (02/11) Tema del CONTINUE (35 s, sin loop): suena durante la cuenta grande
 // (un solo jugador), scenes.c contMusic.
 //PACK XGM2 music_continue  "music/27 - Continue.vgm"
+// (02/12) Tema de la CARGA DE INICIALES del score (hiscore.c, en loop de 17 s). Version nueva del musico
+// ("28 - Enter Your Name"; en el proyecto es el 29: el 28 ya era el Game Over). Ultima pista del paquete.
+//PACK XGM2 music_hiscore   "music/29 - Enter Your Name.vgm"
+// (02/12) VERSIONES NUEVAS del musico (carpeta res/music/nuevas, ya copiadas sobre los archivos de abajo con el nombre de
+// siempre): 00 SanSenpai (2,98 s), 10 Sewers, 17 Technodrome (ya no trae la bateria cruda: -480 KB de vgm), 20 VS. Krank
+// (40,3 s, loop 38,3), 22 VS. Shredder (42,2 s, loop 37,2), 25 Epilogue (38,6 s), 26 Turtle Boogie (79,55 s), 27 Continue
+// (35,9 s), 28 Game Over (3,9 s). Todas con muestras PCM de bateria (comandos de stream): el paquete XGM2 pasa de 287 a 255 KB.
 //PACK XGM2 music_ending    "music/07 - April is Kidnapped.vgm"
 // (12/10) Version con FM6 LIBRE (tools/vgm_free_fm6.py): el original usaba
 // FM6 como canal FM y apagaba el DAC, y con eso la voz de la intro (PCM)

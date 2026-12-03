@@ -517,10 +517,10 @@ SceneId showHiscoreEntry(void) {
     }
     HS_TRACE("H2", n, m);
     if (m) {
-        // (20/10) Por ahora, "02 - Character Profiles" mientras se cargan
-        // las iniciales (en loop: setLoopNumber(-1) antes del play).
+        // (02/12) "Enter Your Name" (el tema del musico para la carga de iniciales; loop de 17 s) en loop:
+        // setLoopNumber(-1) antes del play. (20/10 - 02/12: antes "02 - Character Profiles".)
         XGM2_setLoopNumber(-1);
-        playMusicVol(music_profiles, 80);
+        playMusicVol(music_hiscore, 80);
         HS_TRACE("H3", -1, -1);
         hsEntryAll(in, m);
         HS_TRACE("H4", -1, -1);

@@ -43,11 +43,11 @@
 // (30/10) Duracion de una pasada de cada vgm, en cuadros (campo "total # samples"
 // del header @ 44100 Hz; el driver mantiene el tiempo real en PAL, ver
 // MUSIC_ENDING_LEN en scenes.c):
-//   25 - Epilogue       1693440 muestras = 38,40 s = 2304 NTSC / 1920 PAL
-//   26 - Turtle Boogie  3503668 muestras = 79,45 s = 4767 NTSC / 3972 PAL
+//   25 - Epilogue       1702260 muestras = 38,60 s = 2316 NTSC / 1930 PAL   (02/12: version nueva del musico; antes 2304 / 1920)
+//   26 - Turtle Boogie  3508160 muestras = 79,55 s = 4773 NTSC / 3977 PAL   (02/12: version nueva del musico; antes 4767 / 3972)
 // SIN punto de loop: XGM2_setLoopNumber(0) va SIEMPRE antes del play.
-#define EPI_MUSIC_LEN   (IS_PAL_SYSTEM ? 1920 : 2304)
-#define CR_MUSIC_LEN    (IS_PAL_SYSTEM ? 3972 : 4767)
+#define EPI_MUSIC_LEN   (IS_PAL_SYSTEM ? 1930 : 2316)
+#define CR_MUSIC_LEN    (IS_PAL_SYSTEM ? 3977 : 4773)
 #define END_MUSIC_VOL   90
 
 // Cuadros transcurridos desde el play de la musica de la escena en curso.
