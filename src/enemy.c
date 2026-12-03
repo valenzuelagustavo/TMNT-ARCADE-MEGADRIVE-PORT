@@ -4868,9 +4868,10 @@ bool enemyTryHitPlayerBox(Enemy* e, s16 px, s16 py, s16 targetHalfW) {
 s16 enemyLedgeJumpAnim(const Enemy* e);
 // (03/12) Pose del salto del escalon, la misma para el motor generico de niveles (stage_level.c) y para la
 // trepada a la cornisa del 2-1. phase: 0 parado, 1 inicio, 2 en el aire, 3 aterrizaje (el blanco de espada
-// trae 3 cuadros: agachado, aire, agachado, y se remapea). En el aire usa enemyLedgeAirPose (el cuadro de
-// "subiendo" de cada tipo) si lo tiene. FALSE = ese tipo no tiene fila de salto: el cuadro queda como estaba.
-bool enemyLedgeJumpPose(Enemy* e, u8 phase) {
+// trae 3 cuadros: agachado, aire, agachado, y se remapea). Subiendo (up) y en el aire usa enemyLedgeAirPose
+// (el cuadro de "subiendo" de cada tipo) si lo tiene; bajando, el cuadro de aire de la propia fila del salto.
+// FALSE = ese tipo no tiene fila de salto: el cuadro queda como estaba.
+bool enemyLedgeJumpPose(Enemy* e, u8 phase, bool up) {
     s16 a = enemyLedgeJumpAnim(e);
     if (a < 0) return FALSE;
     u8 fr = phase;
@@ -4880,7 +4881,7 @@ bool enemyLedgeJumpPose(Enemy* e, u8 phase) {
     }
     SPR_setAutoAnimation(e->sprite, FALSE);
     s16 airAnim; u8 airFrame;
-    if (phase == 2 && enemyLedgeAirPose(e, &airAnim, &airFrame)) {
+    if (phase == 2 && up && enemyLedgeAirPose(e, &airAnim, &airFrame)) {
         SPR_setAnimAndFrame(e->sprite, airAnim, airFrame);
         e->anim = (u8)airAnim;
     } else {

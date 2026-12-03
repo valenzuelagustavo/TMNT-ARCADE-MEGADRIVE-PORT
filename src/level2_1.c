@@ -2318,7 +2318,7 @@ SceneId showScene21() {
                 if ((e->state == ENEMY_STATE_CHASE || e->state == ENEMY_STATE_PATROL) &&
                     e->jumpZ == 0 && e->thrown == 0) {
                     u8 ph = (eClimbT[i] < 2) ? 1 : ((eClimbT[i] + 3 >= eClimbN[i]) ? 3 : 2);
-                    enemyLedgeJumpPose(e, ph);
+                    enemyLedgeJumpPose(e, ph, eClimb[i] > 0);
                 }
                 if (eClimbT[i] < 255) eClimbT[i]++;
             }

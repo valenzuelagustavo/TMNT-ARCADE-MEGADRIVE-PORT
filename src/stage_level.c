@@ -382,6 +382,7 @@ static u8  ljT[MAX_ENEMIES];     // 0 = sin salto; 1..LJ_N = cuadro del salto
 static s16 ljV0[MAX_ENEMIES];    // eStepZ al arrancar
 static s16 ljPeak[MAX_ENEMIES];
 static s16 ljAnim[MAX_ENEMIES];
+static u8  ljUp[MAX_ENEMIES];    // (03/12) 1 = el salto SUBE (step < 0): cuadro de aire de "subiendo"
 
 static inline s16 ljAbs(s16 v) { return (v < 0) ? (s16)-v : v; }
 
@@ -394,6 +395,7 @@ static void ledgeJumpStart(Enemy* e, u16 i, s16 step) {
     ljV0[i]   = eStepZ[i];
     ljPeak[i] = (step > 0) ? LJ_PEAK_DOWN : (s16)(ljAbs(step) / 2 + LJ_PEAK_UP_PAD);
     ljAnim[i] = a;
+    ljUp[i]   = (step < 0) ? 1 : 0;
 }
 
 // (19/11) tgtY = 'y' del objetivo del soldier (el mismo que persigue la IA).
@@ -465,7 +467,7 @@ static void ledgeJumpStep(Enemy* e, u16 i) {
     eStepZ[i] = z;
     // (03/12) La pose (los 3 cuadros del blanco de espada, el cuadro de aire de cada tipo) vive en enemy.c: la
     // comparte la trepada a la cornisa del 2-1 (enemyLedgeJumpPose).
-    enemyLedgeJumpPose(e, fr);
+    enemyLedgeJumpPose(e, fr, ljUp[i] != 0);
     if (++ljT[i] > LJ_N) { ljT[i] = 0; eStepZ[i] = 0; }
 }
 
