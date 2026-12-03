@@ -394,5 +394,9 @@ u16 stageMaxAlive(void);       // (11/11) tope de vivos en curso (3 en 1P, 2 en 
 extern u8 stageScriptMask;
 // (12/10) Avance del fondo en los niveles con autoScrollQ (px).
 s16 stageProgress(void);
+// (03/12) Camara vertical forzada: != STAGE_CAMY_FREE y la camara se acerca a ese valor en vez de seguir a
+// las tortugas (el final del Sewer la lleva a 0 para que se vea el agua). El nivel la suelta al salir.
+#define STAGE_CAMY_FREE 0x7FFF
+extern s16 stageCamYForce;
 
 #endif

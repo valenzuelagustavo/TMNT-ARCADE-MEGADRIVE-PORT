@@ -85,8 +85,11 @@ static inline bool camYOn(void) { return cur && (cur->camYMin < 0 || cur->camYMa
 // A donde quiere ir la camara: la tortuga mas ALTA (menor Y de pies) cerca de
 // STAGE_CAMY_FEET_TOP en pantalla -- arriba de la vereda se ve el techo --,
 // sin dejar a la mas BAJA por debajo de STAGE_CAMY_FEET_BOT.
+s16 stageCamYForce = STAGE_CAMY_FREE;   // (03/12) ver stage_level.h
+
 static s16 camYTarget(Player** pls, u8 nPl) {
     s16 top = 0x7FFF, bot = -0x7FFF;
+    if (stageCamYForce != STAGE_CAMY_FREE) return stageCamYForce;
     for (u8 k = 0; k < nPl; k++) {
         if (isPlayerGameOver(pls[k]) || !pls[k]->sprite) continue;
         s16 y = pls[k]->y;

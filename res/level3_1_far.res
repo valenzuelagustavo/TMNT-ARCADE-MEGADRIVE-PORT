@@ -48,6 +48,10 @@ SPRITE  sewer_hole_4 "images/lvl_3_sewer/sewer_hole_4.png" 6 5 FAST 0
 // rat.png (RGBA) a la paleta del fondo (PAL0). Celdas de 32x16: [0] quieta,
 // [1] corriendo (3 frames). time 0: los frames van a mano.
 SPRITE  sewer_rat "images/lvl_3_sewer/sewer_rat.png" 4 2 FAST 0
+// (03/12) El REY RATA del final del nivel (level3_1.c, xr*): 1 cuadro de 56x96 (7x12 tiles; el
+// arte es 55x90, tools/gen_sewer_ratking.py lo pasa a ese lienzo con los pies abajo). Paleta
+// PROPIA de 15 colores: va en PAL3 (la de Baxter, que ya no esta) y la carga el nivel. time 0.
+SPRITE  sewer_ratking "images/lvl_3_sewer/ratking_pad.png" 7 12 FAST 0
 // (01/11) El CAIMAN del arcade (level3_1.c, swGator): 2 cuadros de 128x32 (16x4
 // tiles): [0] boca abierta, [1] boca cerrada. PAL0 (la del fondo; ocre sobre el
 // agua violeta; sin los indices 1 y 14 del ciclo del agua). tools/gen_sewer_gator.py pal0.

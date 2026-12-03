@@ -1040,7 +1040,142 @@ static void yipUpdate(s16 camX) {
     SPR_setPosition(yipSay, bx, by);
 }
 
-enum { XT_OFF, XT_SETTLE, XT_WALK, XT_CHEER, XT_JUMP, XT_HOLD };   // (17/11) XT_CHEER: salto de alegria antes de salir
+// ---------------------------------------------------------------------------
+// FINAL: LAS RATAS DEL CANAL Y EL REY RATA (03/12)
+// ---------------------------------------------------------------------------
+// Cuando las ultimas tortugas saltaron fuera de pantalla, por el AGUA del fondo (la franja violeta
+// de abajo) empiezan a cruzar de derecha a izquierda muchas ratas -las mismas sewer_rat de la
+// primera parte-, por 4 carriles superpuestos, a distintas velocidades. Al rato entra por la
+// derecha el REY RATA (sewer_ratking, 56x96, PAL3), avanza despacio y se queda en el lado derecho
+// subiendo y bajando unos pixeles, como si flotara en el agua. Despues se corta la escena como
+// siempre (XT_HOLD). Puramente estetico: nada choca ni se golpea.
+//   - La camara vertical se fuerza a 0 (stageCamYForce): sin eso, si una tortuga termino arriba
+//     en la vereda la camara queda subida y el agua se sale de la pantalla.
+//   - Pool de XR_RAT_N sprites que se reciclan (cada uno gasta VRAM y los 320 px por linea del VDP
+//     alcanzan para ~8 ratas de 32 px). El Rey Rata se pide primero (es el grande); si no entra
+//     en VRAM la escena sigue solo con las ratas.
+#define XR_RAT_N        8
+#define XR_LANES        4
+#define XR_RATS_T     300      // cuadros en los que siguen saliendo ratas nuevas
+#define XR_KING_AT    240      // cuadro en que entra el Rey Rata (todavia pasan ratas)
+#define XR_KING_W      56
+#define XR_KING_H      96
+#define XR_KING_BOT   227      // borde de abajo del sprite (mundo): 3 px por debajo de la pantalla, asi el
+                               // vaiven (hasta -3) nunca deja un hueco bajo el
+#define XR_KING_STOP   12      // queda a esta distancia del borde derecho
+#define XR_KING_HOLD  180      // cuadros que se queda quieto (flotando) antes de cortar
+#define XR_SPAWN_MIN    8
+#define XR_SPAWN_RAND   9
+#define XR_SPD_MIN    640      // 2,5 px/f (8.8)
+#define XR_SPD_RAND   256      // hasta 3,5 px/f
+#define XR_ANIM_T       3
+#define XR_SQ_MIN      30
+#define XR_SQ_RAND     40
+// Y de mundo del borde de abajo de la rata en cada carril (la pantalla llega a 223 con la camara en 0;
+// el agua empieza en la fila 214).
+static const s16 xrLaneBot[XR_LANES] = { 212, 216, 220, 224 };
+// Vaiven del rey (px, solo hacia arriba), un paso cada 2 cuadros.
+static const s8 xrBob[16] = { 0, -1, -1, -2, -2, -3, -3, -3, -3, -2, -2, -1, -1, 0, 0, 0 };
+static struct { Sprite* spr; u8 on, lane, frame, tick, acc; s16 x; u16 spd; } xrRat[XR_RAT_N];
+static Sprite* xrKing;
+static u8  xrKingSt;           // 0 afuera, 1 entrando, 2 quieto
+static s16 xrKingX;
+static u16 xrT, xrSpawnT, xrSq, xrArriveT;
+
+static void xrRelease(void) {
+    for (u16 i = 0; i < XR_RAT_N; i++) {
+        if (xrRat[i].spr) { SPR_releaseSprite(xrRat[i].spr); xrRat[i].spr = NULL; }
+        xrRat[i].on = 0;
+    }
+    if (xrKing) { SPR_releaseSprite(xrKing); xrKing = NULL; }
+    xrKingSt = 0;
+}
+
+static void xrBegin(void) {
+    xrT = 0; xrSpawnT = 0; xrSq = SW_RAT_SQ_FIRST; xrKingSt = 0; xrArriveT = 0;
+    stageCamYForce = 0;
+    if (!xrKing && sprVramFits(sewer_ratking.maxNumTile)) {
+        PAL_setPalette(PAL3, sewer_ratking.palette->data, DMA);     // Baxter ya no esta: PAL3 es libre
+        xrKing = SPR_addSprite(&sewer_ratking, SCREEN_W, 0, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+        if (xrKing) SPR_setDepth(xrKing, -(XR_KING_BOT + 4));      // delante de las ratas
+    }
+}
+
+// TRUE cuando termino la escena (el rey se quedo flotando XR_KING_HOLD cuadros).
+static bool xrUpdate(s16 camX) {
+    xrT++;
+    // Ratas nuevas.
+    if (xrSpawnT) xrSpawnT--;
+    if (!xrSpawnT && xrT < XR_RATS_T) {
+        for (u16 i = 0; i < XR_RAT_N; i++) {
+            if (xrRat[i].on) continue;
+            if (!xrRat[i].spr) {
+                if (!sprVramFits(sewer_rat.maxNumTile)) break;
+                xrRat[i].spr = SPR_addSprite(&sewer_rat, -64, -64, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+                if (!xrRat[i].spr) break;
+                SPR_setAutoAnimation(xrRat[i].spr, FALSE);
+            }
+            u8 lane = (u8)(random() % XR_LANES);
+            xrRat[i].on = 1;
+            xrRat[i].lane = lane;
+            xrRat[i].x = (s16)(camX + SCREEN_W + (random() & 15));
+            xrRat[i].spd = (u16)(XR_SPD_MIN + (random() % XR_SPD_RAND));
+            xrRat[i].acc = 0;
+            xrRat[i].frame = (u8)(random() % 3);
+            xrRat[i].tick = 0;
+            SPR_setDepth(xrRat[i].spr, -xrLaneBot[lane]);          // el carril de abajo tapa al de arriba
+            SPR_setAnimAndFrame(xrRat[i].spr, 1, xrRat[i].frame);
+            SPR_setVisibility(xrRat[i].spr, VISIBLE);
+            break;
+        }
+        xrSpawnT = (u16)(XR_SPAWN_MIN + (random() % XR_SPAWN_RAND));
+    }
+    // Ratas en camino (la hoja mira a la izquierda: no se espeja).
+    bool anyRat = FALSE;
+    for (u16 i = 0; i < XR_RAT_N; i++) {
+        if (!xrRat[i].on) continue;
+        u16 q = (u16)(xrRat[i].acc + xrRat[i].spd);
+        xrRat[i].acc = (u8)(q & 0xFF);
+        xrRat[i].x = (s16)(xrRat[i].x - (s16)(q >> 8));
+        if (++xrRat[i].tick >= XR_ANIM_T) {
+            xrRat[i].tick = 0;
+            if (++xrRat[i].frame >= 3) xrRat[i].frame = 0;
+            SPR_setAnimAndFrame(xrRat[i].spr, 1, xrRat[i].frame);
+        }
+        s16 sx = (s16)(xrRat[i].x - camX);
+        if (sx < -SW_RAT_W) {
+            xrRat[i].on = 0;
+            SPR_setVisibility(xrRat[i].spr, HIDDEN);
+            continue;
+        }
+        SPR_setPosition(xrRat[i].spr, sx, (s16)(xrLaneBot[xrRat[i].lane] - 16 - stageCamY));
+        anyRat = TRUE;
+    }
+    // Chillidos mientras hay ratas.
+    if (anyRat) {
+        if (xrSq) xrSq--;
+        else if (XGM2_playPCMEx(little_mouse_sfx, sizeof(little_mouse_sfx), SOUND_PCM_CH2, SW_RAT_SQ_PRIO, TRUE, FALSE))
+            xrSq = (u16)(XR_SQ_MIN + (random() % XR_SQ_RAND));
+        else
+            xrSq = SW_RAT_SQ_RETRY;
+    }
+    // El Rey Rata: entra a 1 px/f y se queda flotando.
+    if (xrKing) {
+        if (xrKingSt == 0 && xrT >= XR_KING_AT) { xrKingSt = 1; xrKingX = (s16)(camX + SCREEN_W); }
+        if (xrKingSt == 1) {
+            xrKingX--;
+            if (xrKingX <= camX + SCREEN_W - XR_KING_W - XR_KING_STOP) { xrKingSt = 2; xrArriveT = xrT; }
+        }
+        if (xrKingSt)
+            SPR_setPosition(xrKing, (s16)(xrKingX - camX),
+                            (s16)(XR_KING_BOT - XR_KING_H - stageCamY + xrBob[(xrT >> 1) & 15]));
+        return xrKingSt == 2 && (u16)(xrT - xrArriveT) >= XR_KING_HOLD;
+    }
+    // Sin rey (no entro en VRAM): termina cuando se fue la ultima rata.
+    return xrT >= XR_RATS_T && !anyRat;
+}
+
+enum { XT_OFF, XT_SETTLE, XT_WALK, XT_CHEER, XT_JUMP, XT_RATS, XT_HOLD };   // (17/11) XT_CHEER: salto de alegria antes de salir
 #define FOOT_DX  (PLAYER_SPRITE_W / 2)   // de x (borde del frame) al eje de los pies
 #define XT_STAND_X      24     // el centro de la tortuga, desde el borde izquierdo (3 tiles)
 #define XT_OUT_X       112     // y el salto la deja a esta distancia fuera del borde
@@ -1057,6 +1192,7 @@ static u8  xtCheerDone;        // (17/11) bit k: la tortuga k ya termino su salt
 static void bossInit31(void) {
     yipSay = NULL;
     xtSt = XT_OFF; xtT = 0; xtDone = 0; xtCheerDone = 0;
+    xrRelease(); stageCamYForce = STAGE_CAMY_FREE;
     baxterInit(&baxter);
     baxterRatInitAll();
 }
@@ -1152,9 +1288,12 @@ static bool bossExit31(Player** pls, u8 nPl, s16 camX) {
                 all = FALSE;
             }
         }
-        if (all) { xtSt = XT_HOLD; xtT = 0; }
+        if (all) { xtSt = XT_RATS; xtT = 0; xrBegin(); }   // (03/12) las ratas y el Rey Rata antes de cortar
         break;
     }
+    case XT_RATS:
+        if (xrUpdate(camX)) { xtSt = XT_HOLD; xtT = 0; }
+        break;
     default:
         return xtT >= XT_HOLD_T;
     }
@@ -1179,6 +1318,8 @@ static bool bossDying31(void) {
 
 static void bossRelease31(void) {
     yipRelease();
+    xrRelease();
+    stageCamYForce = STAGE_CAMY_FREE;
     baxterRelease(&baxter);
 }
 
