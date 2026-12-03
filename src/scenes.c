@@ -1842,6 +1842,16 @@ u8 p2JoinPoll(u16 baseCol) {
 #define SEGA_WAVE_Y       90
 
 SceneId showSegaIntro() {
+    // (03/12) AUDIO COMO EN EL ARRANQUE. Reporte de un tester (v0.7.1a, MD2 PAL + Evergenesis V3): despues de terminar el juego
+    // (creditos -> game over / iniciales -> logo de SEGA -> ... -> titulo) en la partida nueva faltan las voces de Splinter y
+    // la musica de la cinematica (y la musica de la intro del callejon); solo pasa tras terminar el juego, no en el primer
+    // arranque. Todo ese tramo es PCM (XGM2_playPCMEx), asi que se sospecha del estado del driver del Z80 / los chips: en el
+    // primer arranque el driver se carga de cero con el primer XGM2_*, pero despues de una partida larga (temas con streams de
+    // PCM cortados con XGM2_stop, la SRAM de las iniciales con el Z80 frenado) queda el driver sucio y nada lo resetea
+    // (Z80_loadDriver(XGM2) no hace nada si ya esta cargado). Z80_unloadDriver descarga el driver (carga el NULL: resetea YM2612
+    // y PSG y limpia la RAM del Z80) y el primer XGM2_* de abajo lo vuelve a cargar de cero, como en el arranque. La causa NO
+    // esta confirmada (no reproducido): ver DEVLOG 215.
+    Z80_unloadDriver();
     Sprite *segaLogo   = SPR_addSprite(&sega_logo_spr,  104, 92, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
     // El logo de la ola se crea ahora (oculto) para conservar el orden de capas con Rocksteady
     // (si se creara al golpe quedaria por delante de el).
