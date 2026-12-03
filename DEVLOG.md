@@ -8000,3 +8000,11 @@ Pedido: al saltar las tortugas fuera del nivel, por el agua entran desde la dere
 - stage_level.c/.h: nueva stageCamYForce (STAGE_CAMY_FREE por defecto): si no es FREE, camYTarget devuelve ese valor. El final del Sewer la pone en 0 (si una tortuga terminaba arriba en la vereda la camara quedaba subida y el agua se salia de pantalla) y bossInit31/bossRelease31 la sueltan. Los demas niveles no cambian.
 - res/level3_1_far.h: agregada la linea extern de sewer_ratking (generado por rescomp; el build la regenera igual).
 - Verificado: gcc -fsyntax-only de level3_1.c y stage_level.c (sin warnings nuevos); ratking_pad.png 56x96 con la misma paleta. NO compilado con m68k ni visto en consola: a probar la altura de los carriles sobre el agua, la cantidad/velocidad de ratas (XR_*), el color del Rey Rata en PAL3 y que entre en VRAM.
+
+
+### 226 (03/12) Baxter (The Sewer): los Mousers no se retiran cuando la tortuga salta
+Sintoma: en la pelea con Baxter, cuando la tortuga salta los Mousers dejan de perseguirla y se quedan quietos; como la pelea pide saltar todo el tiempo, estaban casi siempre parados.
+Causa: la IA del arcade (ratArcadeMove) trata "tortuga que no se puede golpear" (saltando, invulnerable, especial) como `down`: la rata retrocede 32 cuadros y se sienta esperando. La excepcion para no retirarse solo existia para `fierce` (los del jefe Mouser). Ademas las ratas de la nave de Baxter reciclan los cupos de los Mousers de los huecos y heredan `arcade = 1` (ratSpawnFromShip no lo pone en 0), asi que corren esa misma IA sin la excepcion.
+- baxter.c/.h: nuevo baxterRatNoRetreat(bool) (global ratNoRetreat). Con el modo prendido `noRetreat = fierce || ratNoRetreat`: nunca hay `down` (no retroceden ni se sientan) y no inician la mordida cuando la tortuga no se puede golpear (igual que los fierce). Apagado por defecto: el resto de los niveles no cambia.
+- level3_1.c: bossStart31 lo prende; bossInit31 y bossRelease31 lo apagan.
+- Verificado: gcc -fsyntax-only (baxter.c, level3_1.c). NO compilado con m68k ni probado en consola. No toque level7_1 (misma IA, otro jefe): si pasa lo mismo ahi, basta llamar baxterRatNoRetreat(TRUE) en su inicio de jefe.

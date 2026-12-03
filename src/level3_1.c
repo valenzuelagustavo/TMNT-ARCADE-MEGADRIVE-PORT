@@ -1193,6 +1193,7 @@ static void bossInit31(void) {
     yipSay = NULL;
     xtSt = XT_OFF; xtT = 0; xtDone = 0; xtCheerDone = 0;
     xrRelease(); stageCamYForce = STAGE_CAMY_FREE;
+    baxterRatNoRetreat(FALSE);
     baxterInit(&baxter);
     baxterRatInitAll();
 }
@@ -1200,6 +1201,7 @@ static void bossInit31(void) {
 static void bossStart31(s16 camX, s16 levelW) {
     (void)levelW;
     swBoss = TRUE;
+    baxterRatNoRetreat(TRUE);   // (03/12) los Mousers siguen a la tortuga aunque salte
     baxterSpawn(&baxter, (s16)(camX + 16), (s16)(camX + SCREEN_W - 16), LVL31_WALK_MIN, 216);
     // (14/10) El "I'm invincible!" es de Krang, no de Baxter.
     // (27/10) Baxter si tiene voz propia: "Yippee-I-Ay!" (yeepi_a_yey.wav) con
@@ -1320,6 +1322,7 @@ static void bossRelease31(void) {
     yipRelease();
     xrRelease();
     stageCamYForce = STAGE_CAMY_FREE;
+    baxterRatNoRetreat(FALSE);
     baxterRelease(&baxter);
 }
 

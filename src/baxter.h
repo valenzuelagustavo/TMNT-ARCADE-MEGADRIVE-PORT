@@ -253,5 +253,8 @@ bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomD
 bool baxterRatSpawnLeap(const SpriteDefinition* def, const SpriteDefinition* boomDef,
                         s16 x, s16 landY, s16 z, s8 dir, u16 vxQ);   // (22/11) el salto del jefe Mouser
 void baxterRatSetArena(s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot);
+// (03/12) TRUE = pelea con Baxter: los Mousers (IA del arcade) NO se retiran ni se sientan cuando la tortuga
+// salta o no se puede golpear: siguen pegados a ella (la pelea pide saltar todo el tiempo). FALSE por defecto.
+void baxterRatNoRetreat(bool on);
 
 #endif

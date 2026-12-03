@@ -468,6 +468,9 @@ static void ratMoveTo(BaxterRat* r, s16 gx, s16 gy, u16 q) {
     ratWalk2Step(r);
 }
 
+static bool ratNoRetreat;                        // (03/12) ver baxterRatNoRetreat (baxter.h)
+void baxterRatNoRetreat(bool on) { ratNoRetreat = on; }
+
 static void ratArcadeMove(BaxterRat* r, Player* tgt) {
     const u16 qChase = r->fierce ? 352 : RA_CHASE_Q, qCreep = r->fierce ? 256 : RA_CREEP_Q;   // (22/11b)
     s16 px = (s16)(getPlayerWorldX(tgt) + PLAYER_SPRITE_W / 2), py = getPlayerY(tgt);
@@ -478,9 +481,10 @@ static void ratArcadeMove(BaxterRat* r, Player* tgt) {
     // invulnerabilidad, en un especial...) hacia que retrocedieran y se quedaran sentados mientras jugaba, que es
     // justo cuando mas hay que perseguirla. Ahora siguen pegados a ella y solo muerden cuando se puede.
     bool down = !canHit && !playerIsGrabbed(tgt);
-    if (r->fierce) down = FALSE;
+    const bool noRetreat = (bool)(r->fierce || ratNoRetreat);   // (03/12) con Baxter tampoco se retiran
+    if (noRetreat) down = FALSE;
     // Muerde: en su lane y a 0x30 o menos.
-    if (!down && (canHit || !r->fierce) && r->aiPh != RA_SIT && xabs(dY) <= RAT_ATK_DY + 1 && xabs(dX) <= RA_BITE_DX &&
+    if (!down && (canHit || !noRetreat) && r->aiPh != RA_SIT && xabs(dY) <= RAT_ATK_DY + 1 && xabs(dX) <= RA_BITE_DX &&
         !playerIsGrabbed(tgt)) {
         ratStartJump(r, (dX >= 0) ? 1 : -1);
         return;
