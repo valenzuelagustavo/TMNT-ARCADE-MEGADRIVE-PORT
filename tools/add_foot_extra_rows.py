@@ -9,6 +9,8 @@
 #   28 GETUP_BACK   5 cuadros  catalogo fila 5,  cols 11-15 (se levanta si cayo de espaldas)
 #   29 GETUP_FRONT  5 cuadros  catalogo fila 23, cols 9-13  (se levanta si cayo boca abajo)
 #   30 JUMP_ENTER   3 cuadros  catalogo fila 11, cols 2-4   (cruza una ventana de frente, sin patada)
+#   31 TUBE_HANG    2 cuadros  catalogo fila 22, cols 2-3   (colgado de las tuberias del sewer, avanzando; un solo
+#                              corrimiento vertical: los pies del cuadro mas bajo a y = 100, sin sombra)
 # ALINEACION: se borra el rotulo (y < 22);
 #   * VERTICAL: por cuadro, el pixel mas bajo (sombra) a y = FLOOR_Y (100); en JUMP_ENTER, UN solo corrimiento
 #     para toda la animacion (el salto conserva su altura relativa);
@@ -39,6 +41,7 @@ ANIMS = [
     (28, 'GETUP_BACK',  5, 11, 15, ('lie', 5, 1), False),
     (29, 'GETUP_FRONT', 23, 9, 13, ('lie', 23, 2), False),
     (30, 'JUMP_ENTER',  11, 2, 4,  'feet', True),
+    (31, 'TUBE_HANG',   22, 2, 3,  'feet', True),
 ]
 
 src = Image.open(os.path.join(SPR, 'foot_soldier_purple_13x13-sheet.png'))

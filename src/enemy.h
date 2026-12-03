@@ -151,6 +151,7 @@
 #define ENEMY_ANIM_GUARD_WALK   27   // camina con la guardia alta (3)
 #define ENEMY_ANIM_GETUP_BACK   28   // se levanta si cayo de espaldas (5, el 1ro es el de tirado)
 #define ENEMY_ANIM_GETUP_FRONT  29   // se levanta si cayo boca abajo (5)
+#define ENEMY_ANIM_TUBE_HANG    31   // colgado de las tuberias del sewer, avanzando (2 cuadros): ver initEnemyPipeHangSpawn
 #define ENEMY_ANIM_JUMP_ENTER   30   // cruza una ventana DE FRENTE sin patada (3): agachado, salto, brazos arriba
 #define ENEMY_GETUP_TICKS        6   // ticks por cuadro al levantarse
 #define ENEMY_ANIM_WALL       22   // contra la pared (2)
@@ -1188,6 +1189,10 @@ typedef struct {
     u8          knockPh;      // (13/11) thrown == 8 (derribo no letal): 0 volando, 1 tirado, 2 se levanta (02/12, solo el morado)
     u8          knockFD;      // (02/12) el derribo lo tiro boca abajo (miraba para el lado del golpe): se levanta con GETUP_FRONT
     u8          winFront;     // (02/12) entra por una ventana DE FRENTE (JUMP_ENTER, ver initEnemyFrontWindowSpawn)
+    u8          pipeHang;     // (02/12) entra COLGADO de una tuberia (sewer): 1 avanza, 2 cae, 3 aterriza (initEnemyPipeHangSpawn)
+    u8          pipeT;        // (02/12) cuadros colgado (alterna los 2 cuadros de TUBE_HANG)
+    u16         pipeAcc;      // (02/12) resto Q8 del avance en X
+    s16         pipeTgtX;     // (02/12) X de mundo del CENTRO donde se suelta
     s8          throwDir;     // hacia donde mira la tortuga (vuela al reves)
     Player*     thrower;      // la tortuga que lo agarro (se lleva el punto)
 } Enemy;
@@ -1247,6 +1252,10 @@ void initEnemyKickSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type
 // (02/12) TRUE mientras el morado se dibuja como sprite de la tortuga que lo sujeta (player.c heldFootFollow): los niveles
 // que reubican los sprites de los soldiers a mano (2-1, 8-1, stage_level) NO deben pisarle la posicion.
 bool enemyHeldFootDrawn(const Enemy* e);
+// (02/12) Sewer: entra COLGADO de las tuberias del primer plano (ENEMY_ANIM_TUBE_HANG), avanza en X (dir) hasta el centro
+// tgtX (X de mundo) a altura z sobre su lane y se SUELTA (cae y aterriza) para pasar a CHASE. Solo el morado (otro tipo: el
+// que llama usa initEnemyWalkInSpawn).
+void initEnemyPipeHangSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type, s16 z, s16 tgtX);
 void initEnemyFrontWindowSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
 // (13/11) Cae de un andamio desde 'z' px sobre su lane usando la fila del salto del tipo (agachado ->
 // aire -> aterrizaje). Si la hoja no la trae, entra con la patada de siempre.

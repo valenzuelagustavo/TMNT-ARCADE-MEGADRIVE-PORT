@@ -1802,6 +1802,7 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     e->knockPh  = 0;
     e->knockFD  = 0;
     e->winFront = 0;
+    e->pipeHang = 0; e->pipeT = 0; e->pipeAcc = 0; e->pipeTgtX = 0;
     e->throwT   = 0;
     e->throwDir = 1;
     e->thrower  = NULL;
@@ -1945,6 +1946,59 @@ static void winFrontStep(Enemy* e) {
     else                                              f = 1;
     if (e->jumpZq <= 0 && el >= ENEMY_WINFRONT_CROUCH && e->timer > 6) e->timer = 6;   // ya aterrizo: sigue
     if (e->sprite) SPR_setFrame(e->sprite, f);
+}
+
+// (02/12) SEWER: entra colgado de las tuberias del primer plano. Fase 1: TUBE_HANG (2 cuadros a mano, uno cada 8 ticks)
+// avanzando ENEMY_PIPE_SPEED_Q (Q8) px por cuadro hacia tgtX; fase 2: se suelta, cae con la gravedad de las ventanas
+// (JUMP_ENTER: brazos arriba y, cerca del piso, el cuadro de aterrizaje); fase 3: aterrizado, ENEMY_PIPE_LAND_T ticks y a CHASE.
+#define ENEMY_PIPE_SPEED_Q   384
+#define ENEMY_PIPE_LAND_T      8
+void initEnemyPipeHangSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type, s16 z, s16 tgtX) {
+    initEnemySpawn(e, spawnX, y, 0, palette, type);
+    e->state = ENEMY_STATE_SPAWNING;
+    e->dir   = dir;
+    e->timer = 60;
+    e->jumpZ = z; e->jumpZq = (s32)z << 8; e->jumpVel = 0;
+    if (!enemyPurpleHasRow(e, ENEMY_ANIM_TUBE_HANG)) {          // sin la fila: cae derecho como una patada de ventana
+        e->timer = ENEMY_KICK_TIME;
+        e->anim  = ENEMY_ANIM_KICK;
+        SPR_setAnimAndFrame(e->sprite, e->anim, 0);
+        SPR_setAnimationLoop(e->sprite, FALSE);
+        return;
+    }
+    e->pipeHang = 1; e->pipeT = 0; e->pipeAcc = 0; e->pipeTgtX = tgtX;
+    e->anim = ENEMY_ANIM_TUBE_HANG;
+    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_TUBE_HANG, 0);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+}
+
+static void pipeHangStep(Enemy* e) {
+    if (e->pipeHang == 1) {                                   // colgado, avanzando
+        e->timer = 60;
+        e->pipeAcc = (u16)(e->pipeAcc + ENEMY_PIPE_SPEED_Q);
+        e->x = (s16)(e->x + e->dir * (s16)(e->pipeAcc >> 8));
+        e->pipeAcc &= 0xFF;
+        e->pipeT++;
+        s16 cx = getEnemyCenterX(e);
+        if (e->dir > 0 ? (cx >= e->pipeTgtX) : (cx <= e->pipeTgtX)) { e->pipeHang = 2; e->jumpVel = 0; }
+        else if (e->sprite) SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_TUBE_HANG, (s16)((e->pipeT >> 3) & 1));
+    }
+    if (e->pipeHang == 2) {                                   // se suelta y cae
+        e->timer = 60;
+        e->jumpVel += ENEMY_WINDOW_FALL_GRAV_Q;
+        e->jumpZq  -= e->jumpVel;
+        if (e->jumpZq <= 0) {
+            e->jumpZq = 0; e->jumpVel = 0;
+            e->pipeHang = 3;
+            e->timer = ENEMY_PIPE_LAND_T;
+        }
+        e->jumpZ = (s16)(e->jumpZq >> 8);
+        if (e->sprite) SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_ENTER,
+                                           (s16)((e->pipeHang == 2 && e->jumpZ > ENEMY_WINFRONT_LAND_Z) ? 2 : 1));
+    } else if (e->pipeHang == 3) {                            // aterrizo: cuadro de aterrizaje hasta pasar a CHASE
+        e->jumpZ = 0;
+        if (e->sprite) SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_ENTER, 1);
+    }
 }
 
 // (13/11) Caida desde el ANDAMIO del cartel del 2-1 (ver ENEMY_SCAF_*). Antes entraban con la
@@ -3665,6 +3719,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         // mientras dura la patada. Las patadas de entrada comunes tienen
         // jumpZq = 0 y no pasan por aca.
         if (e->winFront) winFrontStep(e);
+        if (e->pipeHang) pipeHangStep(e);
         if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->anim == ENEMY_ANIM_KICK &&
             e->jumpZq > 0) {
             e->jumpVel += ENEMY_WINDOW_FALL_GRAV_Q;
@@ -3738,6 +3793,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
             e->jumpZq = 0; e->jumpVel = 0;      // (13/11) nada de altura que quede colgada al pasar a CHASE
             e->lidThrow = 0;
             e->winFront = 0;
+            e->pipeHang = 0;
             // La salida por alcantarilla corre con la animacion automatica
             // APAGADA (ver manholeStep): si no se vuelve a prender, el soldier
             // se queda congelado en el ultimo frame para el resto del nivel.

@@ -69,6 +69,15 @@
 // x[] separadas forman una "pared" delante del jugador.
 #define STAGE_FROM_BACK_DOWN 8
 #define STAGE_BACKDOWN_LANE_PCT 62
+// (02/12) STAGE_PIPE_L / STAGE_PIPE_R (sewer): el morado entra COLGADO de las tuberias del primer plano
+// (anim TUBE_HANG): STAGE_PIPE_L nace pasado el borde izquierdo y avanza a la derecha, STAGE_PIPE_R al reves;
+// al llegar a x[] (X de mundo del centro; 0 = a 1/3 de la pantalla del lado de donde vino) se suelta y cae a
+// un carril al azar del piso (initEnemyPipeHangSpawn). Los demas tipos entran caminando desde ese borde.
+#define STAGE_PIPE_L 9
+#define STAGE_PIPE_R 10
+#define STAGE_PIPE_LANE_MIN 114
+#define STAGE_PIPE_LANE_SPAN 25
+#define STAGE_PIPE_Z_OFF    96      // altura al colgar = y - 96 (las manos quedan a la altura de la tuberia)
 #define STAGE_TRUCK_DROP_Z  28
 // (12/10) type >= STAGE_SPECIAL en una oleada no es un soldier: es un ACTOR del
 // nivel (auto, motos, el del misil...). Lo arranca L->specialSpawn (FALSE =

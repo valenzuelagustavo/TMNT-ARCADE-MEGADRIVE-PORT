@@ -1023,6 +1023,21 @@ static void spawnWaveEnemy(Enemy* e, u8 type, s8 side, s16 camX, s16 atX) {
         setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
         return;
     }
+    if (side == STAGE_PIPE_L || side == STAGE_PIPE_R) {
+        // (02/12) Colgado de las tuberias del primer plano (sewer): ver stage_level.h.
+        s8  d  = (side == STAGE_PIPE_L) ? 1 : -1;
+        u8  pl = (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE || type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? PAL3 : PAL2;
+        s16 y  = ledgeSnap((s16)(STAGE_PIPE_LANE_MIN + (s16)(random() % STAGE_PIPE_LANE_SPAN)));
+        s16 startC = (d > 0) ? (s16)(camX - 24) : (s16)(camX + SCREEN_W + 24);
+        if (type == ENEMY_TYPE_FOOT_SOLDIER) {
+            s16 tgt = atX ? atX : (s16)(camX + SCREEN_W / 2 - d * 32);
+            initEnemyPipeHangSpawn(e, (s16)(startC - w / 2), y, d, pl, type, (s16)(y - STAGE_PIPE_Z_OFF), tgt);
+        } else {
+            initEnemyWalkInSpawn(e, (s16)(startC - w / 2), y, d, pl, type);
+        }
+        setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+        return;
+    }
     if (side == STAGE_FROM_BACK_DOWN) {
         // (18/11b) Sale de atras (fondo del piso) y baja derecho hasta una lane comun (ver stage_level.h).
         s16 y    = ledgeSnap((s16)(stageWalkTopAt(atX) + 4));
@@ -1109,7 +1124,8 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
         stageEnemyList[i].state = ENEMY_STATE_INACTIVE;
         return FALSE;
     }
-    if (side == STAGE_FROM_TRUCK || side == STAGE_FROM_BACK || side == STAGE_FROM_TRUCK_JUMP || side == STAGE_FROM_BACK_DOWN) {
+    if (side == STAGE_FROM_TRUCK || side == STAGE_FROM_BACK || side == STAGE_FROM_TRUCK_JUMP || side == STAGE_FROM_BACK_DOWN ||
+        side == STAGE_PIPE_L || side == STAGE_PIPE_R) {
         // (31/10) levelUpdate corre DESPUES del bucle de soldiers: sin esto el
         // sprite nuevo se veria un cuadro en su posicion cruda (de mundo, en el
         // piso) antes de que su primer update lo suba a la caja.

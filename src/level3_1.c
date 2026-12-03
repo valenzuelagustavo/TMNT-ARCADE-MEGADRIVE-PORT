@@ -84,7 +84,10 @@ static const StageWave waves31[] = {
     {  204,   32, 3, { H, KN, H }, { +1, -1, +1 }, { 0, 0, 0 } },
     {  332,  160, 3, { SWD, H, KN }, { +1, +1, -1 }, { 0, 0, 0 } },
     {  396,  224, 5, { H, H, KN, KN, MO }, { +1, +1, -1, -1, 4 }, { 0, 0, 0, 0, 0 } },
-    {  540,  368, 6, { P, P, P, P, P, MO }, { WA, WA, WA, +1, -1, 7 }, { 643, 599, 555, 0, 0, 1 } },
+    // (02/12) Los dos morados de los canos entran COLGADOS (STAGE_PIPE_R el 4to, STAGE_PIPE_L el 5to): uno por
+    // cada lado, avanzan hasta casi el centro y se sueltan. Camara trabada en 396 (antes 368) para que las
+    // tuberias del primer plano (x 385..721 de la imagen) cubran toda la pantalla.
+    {  568,  396, 6, { P, P, P, P, P, MO }, { WA, WA, WA, STAGE_PIPE_R, STAGE_PIPE_L, 7 }, { 643, 599, 555, 0, 0, 1 } },
     {  658,  486, 1, { MO }, { 6 }, { 2 } },
     {  748,  576, 3, { SWD, SWD, SWD }, { +1, +1, +1 }, { 0, 0, 0 } },
     {  844,  672, 4, { KN, KN, KN, MO }, { +1, +1, +1, 5 }, { 0, 0, 0, 3 } },
