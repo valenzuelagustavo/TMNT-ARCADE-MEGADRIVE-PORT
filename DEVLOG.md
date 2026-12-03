@@ -7904,3 +7904,6 @@ Pedido de Gustavo (para testear mas rapido, como el codigo de antes): en la pant
 - Salida del AGUA (STAGE_IN_WATER, ondulaciones del sewer): el morado ya no patea: initEnemyWaterJumpSpawn (enemy.c) usa el mismo arco que la patada (jumpZ/jumpVel del nivel) con JUMP_UP, avanza 16 ticks a 3 px como antes, y al tocar el piso muestra 8 ticks el cuadro agachado (JUMP_ENTER cuadro 1) y pasa a CHASE (el timer real lo pone el aterrizaje, no el de la patada). Los otros tipos de foot y las hojas sin la fila siguen igual. STAGE_FROM_BACK (garage) NO se tocó: sigue con la patada.
 - Verificado: gcc -fsyntax-only (enemy.c, stage_level.c, level3_1.c, level2_1.c) y rescomp de la hoja. NO compilado con el toolchain m68k ni probado en consola.
 - A probar en consola: que el cuadro se vea bien alineado en el aire y al salir del agua (altura/avance), y el aterrizaje agachado.
+
+### 213 (02/12) Version 0.7.3
+- GAME_VERSION (src/scenes.c) 0.7.2 -> 0.7.3: incluye las animaciones nuevas del foot purple (puntapie/guardia/levantarse/rodeo/sujetar, entrada colgado de las tuberias del sewer, cuadro JUMP_UP al saltar a plataformas y salir del agua), la ola del agua del sewer y la musica nueva (Enter Your Name, Continue). Sin compilar con el toolchain m68k.
