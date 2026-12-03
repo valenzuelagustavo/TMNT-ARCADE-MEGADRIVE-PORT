@@ -463,23 +463,9 @@ static void ledgeJumpStep(Enemy* e, u16 i) {
         }
     }
     eStepZ[i] = z;
-    bool inAir = (fr == 2);                         // (03/12) antes del remapeo de abajo (el blanco de 3 cuadros lo cambia)
-    // (09/11) El blanco de espada trae el salto en 3 cuadros (agachado, en el aire, agachado): el
-    // parado y el inicio usan el 1o, el vuelo el 2o y el aterrizaje el 3o.
-    if (e->sprite->definition->animations[ljAnim[i]]->numFrame == 3) {
-        static const u8 fr3[4] = { 0, 0, 1, 2 };
-        fr = fr3[fr];
-    }
-    SPR_setAutoAnimation(e->sprite, FALSE);
-    s16 airAnim; u8 airFrame;
-    if (inAir && enemyLedgeAirPose(e, &airAnim, &airFrame)) {   // (02/12, 03/12) en el aire: cuadro propio del tipo
-        SPR_setAnimAndFrame(e->sprite, airAnim, airFrame);
-        e->anim = (u8)airAnim;
-    } else {
-        SPR_setAnimAndFrame(e->sprite, ljAnim[i], fr);
-        e->anim = (u8)ljAnim[i];
-    }
-    e->manualAnim = 1;            // la proxima enemySetAnim vuelve a prender la auto-animacion
+    // (03/12) La pose (los 3 cuadros del blanco de espada, el cuadro de aire de cada tipo) vive en enemy.c: la
+    // comparte la trepada a la cornisa del 2-1 (enemyLedgeJumpPose).
+    enemyLedgeJumpPose(e, fr);
     if (++ljT[i] > LJ_N) { ljT[i] = 0; eStepZ[i] = 0; }
 }
 

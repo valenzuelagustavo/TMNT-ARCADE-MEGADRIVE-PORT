@@ -1813,12 +1813,15 @@ SceneId showScene21() {
     static bool eOnPlat[MAX_ENEMIES];
     static s8   eClimb[MAX_ENEMIES];
     static u8   eStuck[MAX_ENEMIES];     // (14/11) frames seguidos pegado a una pared (ver ANTI-TRABA)
+    static u8   eClimbT[MAX_ENEMIES];    // (03/12) cuadros de la trepada en curso
+    static u8   eClimbN[MAX_ENEMIES];    // (03/12) cuadros que dura (0 = sin calcular / sin trepada)
     for (u16 i = 0; i < MAX_ENEMIES; i++) {
         enemies[i].state  = ENEMY_STATE_INACTIVE;
         enemies[i].sprite = NULL;
         eOnPlat[i] = FALSE;
         eClimb[i]  = 0;
         eStuck[i]  = 0;
+        eClimbT[i] = 0; eClimbN[i] = 0;
     }
     u16 maxAlive = dosJugadores ? LVL21_MAX_ALIVE_2P : LVL21_MAX_ALIVE_1P;
     spawnCd = 0; spawnDmaWait = 0;                    // (11/11)
@@ -2208,7 +2211,7 @@ SceneId showScene21() {
         separateEnemies(enemies, MAX_ENEMIES);
         for (u16 i = 0; i < MAX_ENEMIES; i++) {
             Enemy* e = &enemies[i];
-            if (e->state == ENEMY_STATE_INACTIVE) { eStuck[i] = 0; continue; }
+            if (e->state == ENEMY_STATE_INACTIVE) { eStuck[i] = 0; eClimbN[i] = 0; continue; }
             s16 prevEX = e->x, prevEY = e->y;
             setEnemyCamera(e, cameraX);
             updateEnemyN(e, pls, nPl);
@@ -2249,12 +2252,21 @@ SceneId showScene21() {
                 }
             }
 
+            // (03/12) Arranca la trepada: cuantos cuadros dura (para repartir los cuadros del salto).
+            if (eClimb[i] != 0 && eClimbN[i] == 0) {
+                s16 dist = (eClimb[i] > 0) ? (s16)(e->y - LVL21_PLAT_Y1) : (s16)(walkTopAt(ecx) - e->y);
+                if (dist < 1) dist = 1;
+                eClimbN[i] = (u8)((dist + LVL21_CLIMB_SPEED - 1) / LVL21_CLIMB_SPEED);
+                eClimbT[i] = 0;
+            }
+
             if (eClimb[i] > 0) {                      // SUBIENDO
                 e->y -= LVL21_CLIMB_SPEED;
                 if (e->y <= LVL21_PLAT_Y1) {
                     e->y = LVL21_PLAT_Y1;
                     eOnPlat[i] = TRUE;
                     eClimb[i]  = 0;
+                    eClimbN[i] = 0;
                 }
             } else if (eClimb[i] < 0) {               // BAJANDO
                 s16 destino = walkTopAt(ecx);
@@ -2263,6 +2275,7 @@ SceneId showScene21() {
                     e->y = destino;
                     eOnPlat[i] = FALSE;
                     eClimb[i]  = 0;
+                    eClimbN[i] = 0;
                 }
             } else {
                 // Recorte normal contra la tabla. Estando en la cornisa se le
@@ -2296,6 +2309,18 @@ SceneId showScene21() {
                     eStuck[i] = 0;
                 }
                 (void)wantY;
+            }
+
+            // (03/12) Trepando o bajando: la animacion del SALTO del escalon (la misma del 1-1), no la caminata.
+            // Los primeros 2 cuadros el inicio (agachado), despues el cuadro de aire (el de "subiendo" de cada
+            // tipo) y los ultimos 3 el aterrizaje. Si esta atacando, golpeado, etc. (no camina), se lo deja como esta.
+            if (eClimb[i] != 0) {
+                if ((e->state == ENEMY_STATE_CHASE || e->state == ENEMY_STATE_PATROL) &&
+                    e->jumpZ == 0 && e->thrown == 0) {
+                    u8 ph = (eClimbT[i] < 2) ? 1 : ((eClimbT[i] + 3 >= eClimbN[i]) ? 3 : 2);
+                    enemyLedgeJumpPose(e, ph);
+                }
+                if (eClimbT[i] < 255) eClimbT[i]++;
             }
 
             // La Y de pantalla va corregida por el scroll vertical

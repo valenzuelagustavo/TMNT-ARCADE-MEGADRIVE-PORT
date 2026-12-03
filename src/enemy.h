@@ -1385,6 +1385,8 @@ bool enemyCanBeKilledByProp(const Enemy* e);
 #define ENEMY_LEDGE_ANIM_HAMMER    7    // (09/11) antes 6/7 apuntaba al cuadro de golpeado: ahora el salto del purple
 #define ENEMY_LEDGE_ANIM_SPEAR     8
 s16 enemyLedgeJumpAnim(const Enemy* e);
+// (03/12) Pone la pose del salto del escalon (phase 0 parado, 1 inicio, 2 aire, 3 aterrizaje); FALSE si el tipo no la tiene.
+bool enemyLedgeJumpPose(Enemy* e, u8 phase);
 s16  getEnemyCenterX(const Enemy* e);
 s16  getEnemyCenterY(const Enemy* e);
 
