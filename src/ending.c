@@ -236,23 +236,33 @@ static const CreditEntry crEntries[] = {
     { TXT_ROLE_ASSETS,       TXT_ROLE_GFX_ADAPT, "ROBSON RICARDO", NULL, FALSE },
     { TXT_ROLE_ASSETS,       TXT_ROLE_DEVELOPMENT, "RAY CASTELLO",   NULL, FALSE },
     { TXT_ROLE_TESTER,       NULL, "ROBOT-RANDOM",       "ZEROVOLT",   FALSE, { "SEGAJOHN99", NULL, NULL } },   // (01/11) (03/11) + ZeroVolt (24/11) + SegaJohn99
-    // (18/11) Special Thanks (la comunidad), 5 nombres por pantalla. Sin guion bajo: la fuente no lo tiene.
-    { TXT_ROLE_THANKS,     NULL, "BNTRUONG0325",       "KC170050-6312", FALSE, { "ATH2991", "HOYEBOYE", "PEGAFUN" } },
-    { TXT_ROLE_THANKS,     NULL, "KOJI9PR",            "THEBOSSOFTHENORTH", FALSE, { "LILTONY01", "AWMO", "MAMDOUH MADUAR" } },
-    { TXT_ROLE_THANKS,     NULL, "SHEATHX013",         "SEGAJOHN99", FALSE, { "JEREMYALESSI", "WELLWANGER", "COBRANIGHTVIPER" } },
-    { TXT_ROLE_THANKS,     NULL, "EMANUELE.LEONCILLI", "BLUEZ33",    FALSE, { "SUICIDALPARROT", "BAGOFWETMICE", "JLC12430" } },
-    { TXT_ROLE_THANKS,     NULL, "RICHARDHALSTED1984", "ROCCO.ARTWORK", FALSE, { "INFINICALENDAR", "KAKARICHOU1970", "AIBAER" } },
-    { TXT_ROLE_THANKS,     NULL, "DENZILLA",           "JOSUENOGALESPASCUAL", FALSE, { "MNEKO13", "SICNINJA911", "DANEVANSJACKSON" } },   // (03/12) + DanEvansJackson
-    { TXT_ROLE_THANKS,     NULL, "DAVID.MCGURK77",     "JCANCEKO",   FALSE, { "BARROWS", "URABAHN511", "MACROSSORC2002" } },
-    // (23/11) Mas nombres de la comunidad. Los guiones bajos van como espacio (la fuente no los tiene).
-    { TXT_ROLE_THANKS,     NULL, "PGRASS24",           "BRUCE LEE NUNCHAKUX2 01", FALSE, { "DVDBIRGER", "JOE NOVA 99", "EDITORANDYD" } },
-    // (29/11) Mas nombres de la comunidad (itch.io). SEGAJOHN99 ya estaba (tester y special thanks): no se repite.
-    { TXT_ROLE_THANKS,     NULL, "DCORDOBAA12345",     "ROMPKING",   FALSE, { "ROBF228", "SARTUZZO", "JUSTIN122122122" } },   // (03/12) + justin122122122
-    { TXT_ROLE_THANKS,     NULL, "WODAHSEHT",          "TREVOR.DELICATA", FALSE, { "THSALVO", "OMAR.FONSECA", "OTTERPOPDOTORG" } },   // (03/12) + otterpopdotorg
-    // (03/12) Mas nombres de la comunidad (itch.io). EDITORANDYD ya estaba. Los tres primeros llenaron los lugares libres de arriba.
-    { TXT_ROLE_THANKS,     NULL, "LUCASDOSANJOS",      "GWSAND3RS",  FALSE, { "HECTOR.LEN12", "GTBURNS48215", "ARLEY LAURINDO DE OLIVEIRA" } },
+    // (03/12) Los Special Thanks de la comunidad ya no son pantallas tipeadas: van en su propia escena con scroll
+    // vertical (crThanks, mas abajo). Antes eran 11 pantallas de 5 nombres.
 };
 #define CR_ENTRIES  ((u16)(sizeof(crEntries) / sizeof(crEntries[0])))
+
+// (03/12) ESCENA DE AGRADECIMIENTOS: despues del staff, "SPECIAL THANKS" y los nombres de la comunidad (itch.io)
+// subiendo en vertical, uno cada 2 filas. Para agregar uno: una linea mas aca (mayusculas, solo glifos de la fuente,
+// hasta 32 caracteres); el scroll se reparte solo y su duracion no cambia (CR_TH_SECS): lo unico que cambia es la
+// velocidad. Sin guion bajo: la fuente no lo tiene. EDITORANDYD y SEGAJOHN99 (tambien tester) una sola vez.
+static const char* const crThanks[] = {
+    "BNTRUONG0325", "KC170050-6312", "ATH2991", "HOYEBOYE", "PEGAFUN", "KOJI9PR", "THEBOSSOFTHENORTH", "LILTONY01",
+    "AWMO", "MAMDOUH MADUAR", "SHEATHX013", "SEGAJOHN99", "JEREMYALESSI", "WELLWANGER", "COBRANIGHTVIPER",
+    "EMANUELE.LEONCILLI", "BLUEZ33", "SUICIDALPARROT", "BAGOFWETMICE", "JLC12430", "RICHARDHALSTED1984",
+    "ROCCO.ARTWORK", "INFINICALENDAR", "KAKARICHOU1970", "AIBAER", "DENZILLA", "JOSUENOGALESPASCUAL", "MNEKO13",
+    "SICNINJA911", "DANEVANSJACKSON", "DAVID.MCGURK77", "JCANCEKO", "BARROWS", "URABAHN511", "MACROSSORC2002",
+    "PGRASS24", "BRUCE LEE NUNCHAKUX2 01", "DVDBIRGER", "JOE NOVA 99", "EDITORANDYD", "DCORDOBAA12345", "ROMPKING",
+    "ROBF228", "SARTUZZO", "JUSTIN122122122", "WODAHSEHT", "TREVOR.DELICATA", "THSALVO", "OMAR.FONSECA",
+    "OTTERPOPDOTORG", "LUCASDOSANJOS", "GWSAND3RS", "HECTOR.LEN12", "GTBURNS48215", "ARLEY LAURINDO DE OLIVEIRA",
+};
+#define CR_THANKS_N     ((u16)(sizeof(crThanks) / sizeof(crThanks[0])))
+#define CR_TH_SECS        30         // segundos que dura el scroll (las pantallas del staff se reparten el resto de la musica)
+#define CR_TH_HEADER      28         // linea virtual del titulo (justo debajo de la pantalla)
+#define CR_TH_FIRST       31         // linea virtual del primer nombre
+#define CR_TH_STEP         2         // filas entre nombres
+#define CR_TH_END_ROW     13         // fila de la pantalla donde queda el ultimo nombre
+#define CR_EXIT_SPEED      4         // px por cuadro con que las tortugas salen antes de los agradecimientos
+#define CR_EXIT_FRAMES    ((CR_PANEL_END + CR_EXIT_SPEED - 1) / CR_EXIT_SPEED)   // lo que tardan, como maximo
 
 // Cuadros que tarda en escribirse una pantalla (CR_CHAR_DELAY por caracter).
 static u16 crTypeFrames(const CreditEntry* ce) {
@@ -270,6 +280,7 @@ static s16 crScrollTbl[CR_PANEL_ROWS];
 static u16 crKonamiTile;
 static u16 crPanelTile;
 static u16 crTurtle;              // cuadro en pantalla (0..3)
+static bool crPanelOn;            // (03/12) FALSE una vez que las tortugas salieron (escena de agradecimientos)
 
 static const Image* const crTurtles[4] = {
     &credits_turtle_0, &credits_turtle_1, &credits_turtle_2, &credits_turtle_3,
@@ -283,6 +294,7 @@ static void crDrawTurtle(u16 k) {
 
 static void crStep(void) {
     endFrames++;                     // (30/10) cuadros desde el play de la musica
+    if (!crPanelOn) return;          // (03/12) sin tortugas (fundido final tras los agradecimientos)
     crScroll += CR_SCROLL_SPEED;
     if (crScroll >= CR_PANEL_END) {
         // Salio por la izquierda: la franja esta vacia, se dibuja la que
@@ -324,6 +336,77 @@ static bool crTypewriter(const char* t, u16 row, u16 pal) {
     return FALSE;
 }
 
+// (03/12) START (flanco) con la escena de agradecimientos en marcha.
+static bool crStartHit(void) {
+    u16 joy = JOY_readJoypad(JOY_1);
+    bool hit = (joy & BUTTON_START) && !(endPrevJoy & BUTTON_START);
+    endPrevJoy = joy;
+    return hit;
+}
+
+// Una linea virtual del scroll en su fila del plano (el plano es un anillo de VDP_getPlaneHeight() filas).
+static void crThLine(u16 line, u16 planeRows) {
+    u16 row = (u16)(line % planeRows);
+    VDP_clearTileMapRect(BG_A, 0, row, CR_COLS, 1);
+    const char* t = NULL;
+    u16 pal = PAL3;
+    if (line == CR_TH_HEADER) {
+        t = TXT_ROLE_THANKS; pal = PAL2;
+    } else if (line >= CR_TH_FIRST && ((line - CR_TH_FIRST) % CR_TH_STEP) == 0) {
+        u16 k = (u16)((line - CR_TH_FIRST) / CR_TH_STEP);
+        if (k < CR_THANKS_N) t = crThanks[k];
+    }
+    if (!t) return;
+    VDP_drawTextEx(BG_A, t, TILE_ATTR(pal, TRUE, FALSE, FALSE), (u16)((CR_COLS - strlen(t)) / 2), row, DMA);
+}
+
+// (03/12) Escena de agradecimientos: las tortugas salen corriendo, "SPECIAL THANKS" y los nombres suben en vertical
+// (scroll de plano de BG_A, con el plano usado como anillo de filas) y el ultimo queda en el medio hasta el fundido.
+// Dura CR_EXIT_FRAMES (como maximo) + CR_TH_SECS + hasta el final de la musica. TRUE si apretaron START.
+static bool crThanksScene(u16 fps) {
+    // 1) fuera el texto de la ultima pantalla y las tortugas salen aceleradas
+    VDP_clearTileMapRect(BG_A, 0, 0, 64, CR_TEXT_ROWS);
+    while (crScroll < CR_PANEL_END) {
+        if (crStartHit()) return TRUE;
+        crScroll = (u16)(crScroll + CR_EXIT_SPEED);
+        if (crScroll > CR_PANEL_END) crScroll = CR_PANEL_END;
+        s16 v = (s16)-(s16)crScroll;
+        for (u16 i = 0; i < CR_PANEL_ROWS; i++) crScrollTbl[i] = v;
+        VDP_setHorizontalScrollTile(BG_A, CR_PANEL_ROW, crScrollTbl, CR_PANEL_ROWS, DMA_QUEUE);
+        endFrames++;
+        SYS_doVBlankProcess();
+    }
+    // 2) el panel ya salio: plano limpio, scroll horizontal en cero y las primeras lineas escritas
+    crPanelOn = FALSE;
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_setScrollingMode(HSCROLL_PLANE, VSCROLL_PLANE);
+    VDP_setHorizontalScroll(BG_A, 0);
+    VDP_setVerticalScroll(BG_A, 0);
+    const u16 ph = VDP_getPlaneHeight();
+    u16 written = 0;
+    for (u16 l = 0; l <= 31; l++) { crThLine(l, ph); written = l; }
+    // 3) scroll: el ultimo nombre termina en la fila CR_TH_END_ROW. pos = recorrido * cuadro / total (suave y exacto)
+    const u16 lastLine = (u16)(CR_TH_FIRST + CR_TH_STEP * (CR_THANKS_N - 1));
+    const u32 travel = (u32)(lastLine - CR_TH_END_ROW) * 8;
+    const u32 total  = (u32)fps * CR_TH_SECS;
+    for (u32 i = 1; i <= total; i++) {
+        if (crStartHit()) return TRUE;
+        u32 pos = travel * i / total;
+        VDP_setVerticalScrollVSync(BG_A, (s16)pos);
+        u16 top = (u16)(pos >> 3);
+        while (written < (u16)(top + 30)) { written++; crThLine(written, ph); }
+        endFrames++;
+        SYS_doVBlankProcess();
+    }
+    // 4) queda quieto hasta el fin de la musica (menos el fundido)
+    while ((s32)endFrames < (s32)CR_MUSIC_LEN - CR_FADE_OUT) {
+        if (crStartHit()) return TRUE;
+        endFrames++;
+        SYS_doVBlankProcess();
+    }
+    return FALSE;
+}
+
 SceneId showStaffCredits() {
     END_TRACE("C0");
     clearScene();
@@ -356,6 +439,7 @@ SceneId showStaffCredits() {
         VDP_setHorizontalScrollTile(BG_B, 0, zero, 28, DMA);
     }
     crScroll = 0;
+    crPanelOn = TRUE;
 
     // Paletas: PAL0 ciudad, PAL1 cuadros/logo, PAL2 rol (amarillo, con
     // sombra naranja/roja como en el arcade), PAL3 nombre (verde). La fuente
@@ -403,7 +487,9 @@ SceneId showStaffCredits() {
         // La ultima se queda con todo lo que sobre: la escena termina con el vgm.
         // (23/11) Con mas nombres de la comunidad el tiempo por pantalla baja: se reparte con pesos y las
         // pantallas del staff del arcade (las primeras CR_ARCADE_SCREENS) se quedan 2/3 de lo que las otras.
-        s32 remain = (s32)CR_MUSIC_LEN - (s32)endFrames - CR_FADE_OUT;
+        // (03/12) menos lo que ocupa la escena de agradecimientos (salida de las tortugas, el scroll y CR_LAST_SECS de pausa).
+        s32 remain = (s32)CR_MUSIC_LEN - (s32)endFrames - CR_FADE_OUT
+                   - (s32)fps * (CR_TH_SECS + CR_LAST_SECS) - CR_EXIT_FRAMES;
         s32 hold;
         if (e + 1 == CR_ENTRIES) {
             hold = remain;
@@ -420,6 +506,7 @@ SceneId showStaffCredits() {
         if (hold < CR_HOLD_MIN) hold = CR_HOLD_MIN;
         skipped = crWait((u16)hold);
     }
+    if (!skipped) skipped = crThanksScene(fps);   // (03/12)
 
     // Salida: fundido y todo como lo esperan las demas escenas.
     PAL_fadeOutAll(CR_FADE_OUT, TRUE);
