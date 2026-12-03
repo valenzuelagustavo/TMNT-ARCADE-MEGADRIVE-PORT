@@ -1262,6 +1262,9 @@ bool enemyHeldFootDrawn(const Enemy* e);
 void initEnemyWaterJumpSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
 // (02/12) TRUE si este enemigo tiene el cuadro JUMP_UP (el morado con la hoja nueva).
 bool enemyJumpUpAvail(const Enemy* e);
+// (03/12) Cuadro del aire del salto del escalon al subir/bajar de plataforma (morado: JUMP_UP; blanco de espada y
+// cuchillo: 2o cuadro de su patada voladora). FALSE: usar el cuadro de aire de la fila del salto.
+bool enemyLedgeAirPose(const Enemy* e, s16* anim, u8* frame);
 void initEnemyPipeHangSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type, s16 z, s16 tgtX);
 void initEnemyFrontWindowSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
 // (13/11) Cae de un andamio desde 'z' px sobre su lane usando la fila del salto del tipo (agachado ->

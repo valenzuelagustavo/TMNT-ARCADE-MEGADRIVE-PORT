@@ -1924,6 +1924,24 @@ void initEnemyKickSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type
 #define ENEMY_WATERJUMP_LAND_T 8
 bool enemyJumpUpAvail(const Enemy* e) { return enemyPurpleHasRow(e, ENEMY_ANIM_JUMP_UP); }
 
+// (03/12) Cuadro del AIRE del salto del escalon (subir a una plataforma). Morado: su fila JUMP_UP. Blanco de espada y
+// del cuchillo: el 2o cuadro de su patada voladora (el cuerpo subiendo, sin patear; es el cuadro que marco Gustavo,
+// ya esta en las hojas arcade y mega). FALSE = otro tipo o la hoja no tiene esa fila: el cuadro de aire del salto.
+bool enemyLedgeAirPose(const Enemy* e, s16* anim, u8* frame) {
+    if (!e->sprite || !e->sprite->definition) return FALSE;
+    s16 a, f = 0;
+    switch (e->type) {
+        case ENEMY_TYPE_FOOT_SOLDIER:       a = ENEMY_ANIM_JUMP_UP;  break;
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE: a = WHITE_ANIM_KICK;     f = 1; break;
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE: a = KNIFE_ANIM_FLYKICK;  f = 1; break;
+        default: return FALSE;
+    }
+    if (a >= (s16)e->sprite->definition->numAnimation) return FALSE;
+    if (f >= (s16)e->sprite->definition->animations[a]->numFrame) return FALSE;
+    *anim = a; *frame = (u8)f;
+    return TRUE;
+}
+
 void initEnemyWaterJumpSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type) {
     initEnemyKickSpawn(e, spawnX, y, dir, palette, type);
     if (!e->sprite || !enemyPurpleHasRow(e, ENEMY_ANIM_JUMP_UP)) return;   // otro tipo o sin la fila: la patada
