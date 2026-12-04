@@ -2,7 +2,7 @@
 #include "cpu_ally.h"
 #include "difficulty.h"
 #include "boss_flash.h"
-#include "audio.h"           // baxter_hit_sfx, hit_turtles, mouser_hit_sfx
+#include "audio.h"           // boss_hit, hit_turtles, mouser_hit_sfx
 #include "enemy.h"           // sprVramFits
 #include "stage_level.h"     // stageCamY, stageWalkTopAt
 #include "sfx_mix.h"
@@ -83,6 +83,8 @@ static const u8 idlePat[4]   = { 0, 1, 2, 1 };
 #define SL_DIVE_DMG      2
 #define SL_DIVE_HIT_DX  38
 #define SL_DIVE_HIT_DY  18
+#define SL_DIVE_SHAKE_T 18      // temblor de camara al caer (cuadros)
+#define SL_DIVE_SHAKE_AMP 4     // px (stageShake normal: 3)
 #define SL_LAND_T       22      // queda tirado en el piso: se lo puede golpear
 // ---- granada ----
 #define SL_GREN_CD     110
@@ -459,7 +461,7 @@ static bool takeHits(Player** pls, u8 nPl, s16 camX) {
             }
             return FALSE;
         }
-        XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (04/12) el "Ow" de Bebop/Rocksteady
         s16 dmg = isPlayerSpecialAttack(p) ? 4 : (kick ? 2 : 1);
         S.hp = (s16)(S.hp - CHEAT_DMG(dmg));
         S.invuln = SL_INVULN;
@@ -727,6 +729,7 @@ void slUpdate(Player** pls, u8 nPl, s16 camX) {
         if (S.z <= 0) {
             S.z = 0;
             sfxBoom(15);
+            stageShakeAmp(SL_DIVE_SHAKE_T, SL_DIVE_SHAKE_AMP);   // (04/12) retumba la camara al clavarse
             for (u8 k = 0; k < nPl; k++) {              // onda de choque: derriba a los que estan en el piso
                 Player* p = pls[k];
                 if (isPlayerGameOver(p) || !playerCanBeHit(p)) continue;
