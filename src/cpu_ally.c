@@ -20,7 +20,7 @@ bool coopCpu = FALSE;
 #define LEAD_HIT_PEN     60
 #define HURT_PEN         30    // el que esta siendo golpeado (HURT) tambien
 #define STUCK_JUMP       24    // cuadros sin avanzar -> salta (y cada tanto repite)
-#define STUCK_JUMP_CD    50    // espera entre saltos del atasco
+#define STUCK_JUMP_CD    24    // espera entre saltos del atasco (= STUCK_JUMP: como en la primera version)
 #define STUCK_TELEPORT   120   // 2 s atascada -> teletransporte
 #define FAR_DX           220   // a esta distancia del P1 ...
 #define FAR_TELEPORT     180   // ... durante 3 s -> teletransporte
@@ -29,13 +29,13 @@ bool coopCpu = FALSE;
 #define TELE_BLINK       45
 #define JUMP_DX_MIN      58    // patada voladora contra un objetivo a esta distancia ...
 #define JUMP_DX_MAX      110   // ... hasta esta
-#define JUMP_CD          300   // cuadros (5 s) entre saltos de ataque
-#define JUMP_CHANCE      8     // 1 de cada tantas decisiones salta cuando se dan las condiciones
-#define ENGAGE_LEAD_R    120   // solo va por enemigos a esta distancia del P1 ...
+#define JUMP_CD          150   // cuadros (2,5 s) entre saltos de ataque
+#define JUMP_CHANCE      3     // 1 de cada tantas decisiones salta cuando se dan las condiciones
+#define ENGAGE_LEAD_R    30000 // (sin correa: va por cualquier enemigo en pantalla; antes 120) // solo va por enemigos a esta distancia del P1 ...
 #define ENGAGE_NEAR_R    50    // ... o que ya le caen encima (a esta distancia de ella)
-#define REACT_FRAMES     30    // pausa al ver un enemigo nuevo antes de moverse
+#define REACT_FRAMES     0     // (sin pausa; antes 30) // pausa al ver un enemigo nuevo antes de moverse
 #define COMBO_HITS       3     // golpes seguidos y despues descansa
-#define COMBO_REST       45    // cuadros de descanso entre combos
+#define COMBO_REST       0     // (B sin descanso; antes 45) // cuadros de descanso entre combos
 #define AIR_DX           14    // objetivo volador (nave de Baxter): se para debajo a esta distancia
 #define AIR_DY           10
 #define EAT_MAX_HEALTH   3     // la CPU solo agarra pizza con la barra en 3 o menos (de 10)

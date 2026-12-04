@@ -8132,3 +8132,11 @@ Pedido de Gustavo: cambio res/images/lvl_3_sewer/ratking.png por uno un poco mas
 - Chillidos (xrUpdate): antes cada 30..70 cuadros y solo mientras hubiera una rata en pantalla. Ahora el intervalo baja linealmente de 80 cuadros (xrT=0) a 10 (xrT=XR_SQ_CONST_T=380) con +/-3 de azar, y de ahi queda fijo en 10: el chillido (little_mouse.wav) dura ~9 cuadros, asi que suena encadenado. Ya no depende de que haya ratas a la vista: sigue hasta el corte (el rey entra ~240..326 y se queda 180 cuadros, la escena corta ~500: ~2 s de sonido continuo). Canal ocupado: reintenta a los 2 cuadros. Constantes XR_SQ_START/END/CONST_T/JIT al lado de las otras XR_*.
 - Ojo: las ratas dejan de salir en el cuadro 300 (XR_RATS_T) y las ultimas se van ~410; el sonido constante de 380 al corte coincide con el rey solo en pantalla. Si se quiere que sigan cruzando ratas hasta el final, subir XR_RATS_T.
 - Verificado: python3 tools/gen_sewer_ratking.py (80x96, 15 colores) y gcc -fsyntax-only de level3_1.c (sin errores; 7 warnings previos). NO compilado con m68k, NO rescomp, NO probado en consola: mirar que el rey entre sin cortarse, que no falte VRAM (ratas + rey) y que el crescendo se oiga bien.
+
+
+### 242 (04/12) Co-op CPU: agresividad como en la primera version
+Pedido de Gustavo: dejar la agresividad de la IA coop como estaba cuando se implemento.
+- Se deshacen los frenos agregados en 238, solo cambiando constantes de cpu_ally.c (la logica queda): ENGAGE_LEAD_R 120 -> 30000 (sin correa al P1: va por cualquier enemigo en pantalla), REACT_FRAMES 30 -> 0 (sin pausa al ver uno nuevo), COMBO_REST 45 -> 0 (B sin descanso entre combos), STUCK_JUMP_CD 50 -> 24 (el salto de destrabe se repite cada 24 cuadros), JUMP_CD 300 -> 150 y JUMP_CHANCE 8 -> 3 (la patada voladora vuelve a los valores de 234: 1 de cada 3 decisiones, cada ~2,5 s).
+- Se CONSERVAN las correcciones de bugs: relojes por cuadro tambien en el aire (238) y sin entrada vieja al aterrizar (239, la rafaga de 3 patadas era un bug, no agresividad), mantener C en la subida (235) y la patada voladora/objetivos de 234.
+- Para volver a frenarla: subir/bajar esas mismas constantes (valores de 238 entre parentesis en los comentarios de cada #define).
+- Verificado: gcc -fsyntax-only -Wall -Wextra (cpu_ally.c) sin errores ni warnings. NO compilado con m68k ni probado en consola.
