@@ -8194,3 +8194,10 @@ Pedido de Gustavo sobre la pelea de Slash (248).
 - slash_boss.c: al clavarse la bola que cae desde arriba (SL_DIVE_DOWN, z <= 0) suma `stageShakeAmp(18, 4)` (18 cuadros, 4 px; el stageShake normal es de 3 px) junto con la explosion y la onda de choque que ya tenia.
 - Al recibir un golpe (dano real, no el bloqueo) suena `boss_hit` ("Ow", el mismo de Bebop/Rocksteady) en vez de baxter_hit_sfx. El bloqueo sigue con mouser_hit_sfx.
 - Verificado: slash_boss.c compila con m68k-linux-gnu-gcc -O2 sin errores ni warnings. NO enlazado ni probado en consola: la amplitud y duracion del temblor son a ojo (SL_DIVE_SHAKE_T / SL_DIVE_SHAKE_AMP).
+
+
+### 250 (04/12) Sewer, escena final: con el Rey Rata en pantalla siguen saliendo ratitas
+Pedido de Gustavo: cuando sale el Ratking que sigan saliendo ratitas corriendo.
+- level3_1.c, xrUpdate: las ratas nuevas dejaban de salir a los XR_RATS_T (300) cuadros, antes de que el rey terminara de entrar (entra desde el 240 y llega a ~326) y mientras se queda flotando (180 cuadros mas). Ahora, si el rey esta cargado (xrKing), siguen saliendo hasta que corta la escena; el limite de 300 queda solo para el caso sin rey (no entro en VRAM), donde la escena termina cuando se fue la ultima rata.
+- Mismo ritmo de aparicion (XR_SPAWN_MIN/RAND) y mismo tope de 8 ratas en pantalla (XR_RAT_N); el chillido ya seguia sonando todo el tiempo.
+- Verificado: level3_1.c compila con m68k-linux-gnu-gcc -O2 sin errores ni warnings nuevos. NO enlazado ni probado en consola.

@@ -1060,7 +1060,7 @@ static void yipUpdate(s16 camX) {
 //     en VRAM la escena sigue solo con las ratas.
 #define XR_RAT_N        8
 #define XR_LANES        4
-#define XR_RATS_T     300      // cuadros en los que siguen saliendo ratas nuevas
+#define XR_RATS_T     300      // cuadros en los que siguen saliendo ratas nuevas (sin rey; con rey, hasta el final)
 #define XR_KING_AT    240      // cuadro en que entra el Rey Rata (todavia pasan ratas)
 #define XR_KING_W      80      // lienzo (el arte son 74 px + 6 vacios a la derecha)
 #define XR_KING_H      96
@@ -1115,7 +1115,7 @@ static bool xrUpdate(s16 camX) {
     xrT++;
     // Ratas nuevas.
     if (xrSpawnT) xrSpawnT--;
-    if (!xrSpawnT && xrT < XR_RATS_T) {
+    if (!xrSpawnT && (xrKing || xrT < XR_RATS_T)) {   // (04/12) con el rey siguen saliendo hasta que corta la escena
         for (u16 i = 0; i < XR_RAT_N; i++) {
             if (xrRat[i].on) continue;
             if (!xrRat[i].spr) {
