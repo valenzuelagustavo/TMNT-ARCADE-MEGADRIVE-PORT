@@ -232,6 +232,7 @@ static void clampWalk(s16* x, s16* y, s16 px, s16 py, s16 footDx) {
 // tiene que afectar la pelea del jefe). Se apaga al arrancar el jefe y vuelve
 // a prenderse en cada stageLevelRun.
 static bool ledgeOff;
+void stageLedgeOff(void) { ledgeOff = TRUE; }   // (03/12)
 static inline bool ledgeOn(void) {
     return cur && !ledgeOff && cur->ledgeBot > cur->ledgeTop;
 }
@@ -1790,7 +1791,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         if (!bossStarted && wavesDone && cameraX >= camMaxX &&
             leadFeetX >= L->bossFeetX) {
             bossStarted = TRUE;
-            ledgeOff    = TRUE;    // (29/09) con el jefe, sin escalon
+            if (!L->ledgeInBoss) ledgeOff = TRUE;    // (29/09) con el jefe, sin escalon (03/12: salvo ledgeInBoss, el Sewer)
             if (L->bossStart) {
                 // (01/10) Con bossMusicByVo el nivel arranca el tema el mismo,
                 // despues de la voz del jefe (bossVoStart).

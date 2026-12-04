@@ -8042,3 +8042,12 @@ Causa: la voltereta de pared del arcade (14/11) se engancha con jumpZ >= 64 empu
 Revisado el port de PC (tmnt-port-1.0.5, src/objects/turtles.c): turtle_jump_top evalua el enganche de la voltereta en el estado de salto, subiendo y tambien cayendo (rama turtle.falling), con altura >= 0x40 sobre el piso, empujando hacia la pared y con el bit de contacto del mapa del piso; no distingue si el salto vino del boton o de caer de un escalon. turtle_wall_jump no deja controlar (inputs en 0) y en el aire no se recibe dano. Lo que reporto el tester ("Spinning Effect", Sewer 1127-1187 y fabrica 1956-2001) es el comportamiento del arcade en las mismas zonas medidas de las capturas.
 - Revertido c1bc998 en res/player.c/.h (campo ledgeFall y su chequeo). Queda identico al arcade. Si hiciera falta acotarlo, la perilla es PLAYER_FLIP_MIN_Z.
 - Verificado: gcc -fsyntax-only (player.c). NO compilado con m68k.
+
+
+### 232 (03/12) Sewer: el escalon (piso de arriba seco / piso de abajo con agua) sigue durante la pelea con Baxter
+Reporte de tester (v0.7.1a): al empezar la pelea con Baxter los dos pisos se unen y la franja queda plana. Gustavo mando la captura del arcade (rotulada "top step" / "bottom step"): ahi los dos pisos siguen durante la pelea.
+Causa: stage_level apagaba el escalon (ledgeOff) al arrancar cualquier jefe (commit d4faaa4, 29/09, pedido de entonces: "el escalon no tiene que afectar la pelea del jefe").
+- stage_level.h/.c: nuevo StageLevel.ledgeInBoss (false por defecto: el resto de los niveles igual, incluida la fabrica) y stageLedgeOff() para apagarlo a mano.
+- level3_1.c: .ledgeInBoss = TRUE. Al caer Baxter (bossExit31, XT_OFF) se llama stageLedgeOff(): la escena de salida (caminar al borde izquierdo, salto, ratas y Rey Rata) va sobre una franja sola como antes.
+- Lo que cambia en la pelea: las tortugas vuelven a necesitar saltar/bajar el escalon para cambiar de piso (se baja caminando desde el borde, se sube saltando). Las ratas de la nave y Baxter siguen usando todo el rango de lanes (no usan la logica del escalon; las ratas de la nave pueden quedar en la cara del escalon, como ya pasaba con los Mousers de los huecos antes del jefe).
+- Verificado: gcc -fsyntax-only (stage_level.c, level3_1.c; solo los warnings ex/ey que ya estaban). NO compilado con m68k ni probado en consola: a mirar la pelea con Baxter en los dos pisos (ratas que aterrizan en la cara del escalon, sombra de la nave) y que la escena de salida arranque bien.

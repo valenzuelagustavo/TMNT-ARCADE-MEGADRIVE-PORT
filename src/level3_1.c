@@ -1227,6 +1227,7 @@ static bool bossExit31(Player** pls, u8 nPl, s16 camX) {
     xtT++;
     switch (xtSt) {
     case XT_OFF:
+        stageLedgeOff();                 // (03/12) Baxter cayo: la escena de salida va sobre una franja sola, como antes
         xtSt = XT_SETTLE; xtT = 0; xtDone = 0;
         break;
     case XT_SETTLE: {
@@ -1349,6 +1350,7 @@ static const StageLevel level31 = {
     .walkYMax     = 216,            // piso del canal
     .ledgeTop     = LVL31_LEDGE_TOP,
     .ledgeBot     = LVL31_LEDGE_BOT,
+    .ledgeInBoss  = TRUE,           // (03/12) como en el arcade: los dos pisos siguen durante la pelea con Baxter
     .waves        = waves31,
     .nWaves       = sizeof(waves31) / sizeof(waves31[0]),
     .bossFeetX    = 1000,

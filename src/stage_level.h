@@ -195,6 +195,10 @@ typedef struct {
     // ledgeBot = 0 -> sin escalon.
     s16           ledgeTop;
     s16           ledgeBot;
+    // (03/12) TRUE = el escalon SIGUE durante la pelea con el jefe (el Sewer, como en el arcade: Baxter vuela sobre los
+    // dos pisos). FALSE (por defecto) = al arrancar el jefe la franja vuelve a ser una sola (29/09). El nivel puede
+    // apagarlo despues con stageLedgeOff() (la escena de salida).
+    bool          ledgeInBoss;
     // (18/10, fabrica) Escalon de un TRAMO: la cara existe solo con los pies
     // en [ledgeX0, ledgeX1) (0,0 = todo el ancho, como el sewer). Ahi el tope
     // caminable es el de la plataforma; fuera del tramo la banda es piso
@@ -394,6 +398,8 @@ u16 stageMaxAlive(void);       // (11/11) tope de vivos en curso (3 en 1P, 2 en 
 extern u8 stageScriptMask;
 // (12/10) Avance del fondo en los niveles con autoScrollQ (px).
 s16 stageProgress(void);
+// (03/12) Apaga el escalon del nivel en curso (vuelve a prenderse en cada stageLevelRun). Ver StageLevel.ledgeInBoss.
+void stageLedgeOff(void);
 // (03/12) Camara vertical forzada: != STAGE_CAMY_FREE y la camara se acerca a ese valor en vez de seguir a
 // las tortugas (el final del Sewer la lleva a 0 para que se vea el agua). El nivel la suelta al salir.
 #define STAGE_CAMY_FREE 0x7FFF
