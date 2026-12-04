@@ -8074,3 +8074,11 @@ Pedido de Gustavo (la 233 anda bien): que la CPU no se limite a los foots y que 
 - Voladores (CPU_T_AIR): no pega en el suelo; se para debajo (a 14 px) y salta + patea cuando esta alineada con su sombra.
 - Los registros se agregan en 15 archivos con un bloque switch de 1 linea cada uno (bebop, rocksteady, krang, traag, granitor, tora, shogun, robot, mouser_boss, baxter_fly, baxter, shredder_boss, frosty, dojo_scorpion, dojo_tiger).
 - Verificado: gcc -fsyntax-only (cpu_ally.c y los 15 modulos) sin errores ni warnings nuevos. NO compilado con m68k ni probado en consola. A mirar: que la patada llegue a los jefes (distancia de salida 58..110 px es un estimado), que contra la nave de Baxter la altura del salto la alcance, y que no se "enamore" de un objetivo inalcanzable (el atasco la teletransporta a los 2 s).
+
+
+### 235 (03/12) Co-op CPU: los saltos salian cortos y sin patada (hay que mantener C durante la subida)
+Reporte de Gustavo (video): la CPU daba tres saltitos en el lugar y no pateaba.
+Causa: el salto del jugador es de altura variable (como el arcade): si C se suelta antes de PLAYER_AJ_RISE_F (14) cuadros, jumpCut corta la subida. La CPU apretaba C solo 4 cuadros (una decision) y en el aire devolvia solo direcciones: saltito de ~30 px que nunca llegaba a PLAYER_AJ_KICK_LOW_Z (56), la altura a la que aprieta B. Los tres saltos seguidos eran los saltos del detector de atasco (uno cada 24 cuadros hasta el teletransporte a los 120).
+- cpu_ally.c: en STATE_JUMPING la CPU mantiene C mientras jumpT < PLAYER_AJ_RISE_F (y no haya empezado la patada): salto completo (~80 px), que ademas sirve para subir escalones. Con el salto completo la patada (B a los 56 px de altura) ahora si llega.
+- El salto del atasco, si hay objetivo, termina en patada hacia el (s_airKick).
+- Verificado: gcc -fsyntax-only (cpu_ally.c). NO compilado con m68k ni probado en consola. Queda por ver por que se atasca (los tres saltos en el lugar indican que quiso moverse sin avanzar): si sigue pasando, hace falta saber contra que objetivo/enemigo.

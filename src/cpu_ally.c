@@ -188,7 +188,9 @@ static void think(Player* me) {
     if (s_jumpCd > AI_PERIOD) s_jumpCd = (u8)(s_jumpCd - AI_PERIOD); else s_jumpCd = 0;
 
     Tgt tg;
+    bool hasTgt = FALSE;
     if (pickTarget(me, mcx, &tg)) {
+        hasTgt = TRUE;
         s_tgt = tg;
         const bool air = (tg.flags & CPU_T_AIR) != 0;
         const s16 dx = (s16)(tg.cx - mcx);
@@ -245,6 +247,7 @@ static void think(Player* me) {
         s_noProg = (u16)(s_noProg + AI_PERIOD);
         if (s_noProg >= STUCK_JUMP && (s_noProg % STUCK_JUMP) == 0 && me->state != STATE_JUMPING) {
             j |= BUTTON_C;                                         // C = salto (TYPE A, sin remap)
+            s_airKick = hasTgt;                                    // si hay objetivo, el salto del atasco termina en patada hacia el
             if (goUp) j |= BUTTON_UP;                              // subir al piso de arriba
             if (goDir > 0) j |= BUTTON_RIGHT; else if (goDir < 0) j |= BUTTON_LEFT;
         }
@@ -284,6 +287,9 @@ u16 cpuAllyJoy(Player* p) {
         case STATE_JUMPING: {
             s_tick++;
             u16 j = (u16)(s_joy & (BUTTON_UP | BUTTON_DOWN | BUTTON_LEFT | BUTTON_RIGHT));   // en el aire solo direcciones
+            // El salto tiene altura variable (como el arcade): si C se suelta antes de PLAYER_AJ_RISE_F cuadros la subida
+            // se corta y queda un saltito. Hay que MANTENERLO durante la subida recta.
+            if (p->jumpT < PLAYER_AJ_RISE_F && !p->isJumpKicking) j |= BUTTON_C;
             if (s_airKick) {
                 // Salto de ataque: vuela hacia el objetivo y, al llegar a la altura de la patada media (la altura elige el
                 // golpe, ver PLAYER_AJ_KICK_*), aprieta B una sola vez (el cuadro anterior no tenia B: es un apretado nuevo).
