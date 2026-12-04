@@ -8241,3 +8241,10 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 ### 255 (04/12) Version 0.7.6
 - GAME_VERSION (src/scenes.c) 0.7.5 -> 0.7.6, pedido de Gustavo. Incluye desde la 0.7.5: pelea con Slash en The Sewer con su sombra, temblor de camara, granadas y sonido de golpe de jefe (248, 249, 252), ratitas con el Rey Rata (250), caida de escalon sin giro (251), continue gratis de la CPU en co-op (253) y camara del Sewer sin la reja (254).
 - Cambio de un literal; no compilado aparte.
+
+
+### 256 (04/12) Co-op CPU: el jugador elige la tortuga de la CPU + globo "CPU"
+- Seleccion de personaje (showCharSelect, scenes.c): en co-op con CPU el P1 elige primero su tortuga y, al confirmar con START, elige con el MISMO mando la de la CPU (cursor propio: arranca en la primera libre, no puede repetir la del P1, izquierda/derecha para moverse, START confirma, titila mientras elige). Ya no sale al azar (cpuAllyPickChar queda sin uso en la seleccion; la funcion sigue en cpu_ally.c). El START que confirma al P1 no cuenta para la CPU (prev[1] se inicializa al entrar).
+- Globo "CPU": nueva fila 5 (anim 4) en res/images/hud/char_select_badge.png (128x160, mismo globo y colores por tortuga, "CPU" con la tipografia de "UP"). Generada por tools/gen_badge_cpu.py (idempotente, parte de la fila 1UP; las 4 filas originales quedan identicas bit a bit). Se usa en el selector (la tortuga de la CPU) y en player_badge.c al empezar cada nivel: `p->cpu ? 4 : k`.
+- Si la CPU hace continue conserva su tortuga (no cambia con esto).
+- Verificado: scenes.c y player_badge.c pasan gcc -fsyntax-only (m68k) sin errores ni warnings nuevos; el PNG se revisó en una vista previa. NO enlazado ni probado en consola: rescomp debe generar 5 animaciones para char_select_badge (hasta compilar no se ve si el tamaño de la ROM/VRAM cambia algo; maxNumTile no cambia).

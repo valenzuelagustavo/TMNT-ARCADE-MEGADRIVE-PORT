@@ -3082,6 +3082,7 @@ SceneId showCharSelect() {
     const bool cpu2 = cpuAllyActive();   // (03/12) co-op CPU
     s8      sel[2]   = { 0, 2 };            // P2 arranca en Don
     bool    ready[2] = { FALSE, FALSE };
+    bool    cpuPicking = FALSE;      // co-op CPU: ya empezo la eleccion de la tortuga de la CPU
     u16     prev[2]  = { 0, 0 };
     Sprite* badge[2] = { NULL, NULL };
     for (u8 k = 0; k < nSel; k++) {
@@ -3104,20 +3105,39 @@ SceneId showCharSelect() {
     while (1) {
         tick++;
         for (u8 k = 0; k < nSel; k++) {
-            // (03/12) CO-OP CPU: el P1 elige libremente (la CPU no ocupa ninguna) y, cuando confirma, la CPU toma otra al azar.
+            // (04/12) CO-OP CPU: el P1 elige su tortuga y despues, con el mismo mando, la de la CPU
+            // (globo "CPU", fila 5 del badge). La CPU no puede repetir la del P1.
             if (cpu2 && k == 1) {
                 if (!ready[0]) {
                     if (badge[1]) SPR_setVisibility(badge[1], HIDDEN);
-                } else {
-                    if (!ready[1]) {
-                        sel[1]   = (s8)cpuAllyPickChar((u8)sel[0]);
-                        ready[1] = TRUE;
+                } else if (!ready[1]) {
+                    u16 v = JOY_readJoypad(playerJoy(0));
+                    if (!cpuPicking) {
+                        // Primer cuadro de la 2da eleccion: arranca en la primera libre; el START que
+                        // confirmo al P1 no cuenta como confirmacion de la CPU.
+                        cpuPicking = TRUE;
+                        sel[1]  = (s8)charFirstFree(sel[0]);
+                        prev[1] = v;
                         if (badge[1]) {
-                            SPR_setAnimAndFrame(badge[1], 1, sel[1]);
+                            SPR_setAnimAndFrame(badge[1], 4, sel[1]);
                             SPR_setPosition(badge[1], csBadgeX(sel[1]), CSEL_BADGE_Y);
                         }
                     }
-                    if (badge[1]) SPR_setVisibility(badge[1], VISIBLE);
+                    s8 before = sel[1];
+                    if (justPressedJoy(v, prev[1], BUTTON_RIGHT)) sel[1] = charMove(sel[1], sel[0], +1);
+                    if (justPressedJoy(v, prev[1], BUTTON_LEFT))  sel[1] = charMove(sel[1], sel[0], -1);
+                    if (sel[1] != before && badge[1]) {
+                        SPR_setAnimAndFrame(badge[1], 4, sel[1]);
+                        SPR_setPosition(badge[1], csBadgeX(sel[1]), CSEL_BADGE_Y);
+                    }
+                    if (justPressedJoy(v, prev[1], BUTTON_START)) ready[1] = TRUE;
+                    prev[1] = v;
+                    if (badge[1])
+                        SPR_setVisibility(badge[1],
+                            (ready[1] || (tick % CSEL_BADGE_BLINK) < (CSEL_BADGE_BLINK * 2 / 3))
+                                ? VISIBLE : HIDDEN);
+                } else if (badge[1]) {
+                    SPR_setVisibility(badge[1], VISIBLE);
                 }
                 continue;
             }

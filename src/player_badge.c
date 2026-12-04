@@ -35,7 +35,7 @@ void playerBadgeUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
             pbS[k] = SPR_addSprite(&char_select_badge, -64, -64, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (!pbS[k]) continue;
             SPR_setAutoAnimation(pbS[k], FALSE);
-            SPR_setAnimAndFrame(pbS[k], k, (u16)(p->charIndex & 3));   // fila = jugador, cuadro = tortuga
+            SPR_setAnimAndFrame(pbS[k], p->cpu ? 4 : k, (u16)(p->charIndex & 3));   // fila = jugador (la 5ta, "CPU", si la maneja la CPU), cuadro = tortuga
             SPR_setDepth(pbS[k], SPR_MIN_DEPTH);                        // por delante de todo
         }
     }
