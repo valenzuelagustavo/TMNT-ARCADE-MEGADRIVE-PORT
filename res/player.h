@@ -738,7 +738,6 @@ typedef struct {
     u8          heldFrame;   // Frame actual del loop manual de ANIM_HELD (0-2)
     u8          biteFlip;    // (03/11) la mordida del Mouser espejo el sprite: restaurar al soltar
     u8          flipPhase;   // (14/11) voltereta de pared: 0 no, 1 apoyada en la pared, 2 en el aire
-    u8          ledgeFall;   // (03/12) 1 = esta en el aire por un ESCALON (playerFallTo): sin voltereta de pared (la pide un salto)
     u8          flipT;       // (14/11) cuadros en la fase actual
     s8          flipSide;    // (14/11) +1 pared a la derecha, -1 a la izquierda
     u8          heldTimer;   // Ticks hasta el próximo paso del loop de HELD
