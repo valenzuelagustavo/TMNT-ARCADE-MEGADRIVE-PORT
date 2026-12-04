@@ -94,7 +94,11 @@ static const StageWave waves31[] = {
     {  658,  486, 1, { MO }, { 6 }, { 2 } },
     {  748,  576, 3, { SWD, SWD, SWD }, { +1, +1, +1 }, { 0, 0, 0 } },
     {  844,  672, 4, { KN, KN, KN, MO }, { +1, +1, +1, 5 }, { 0, 0, 0, 3 } },
-    {  972,  800, 7, { P, P, P, H, KN, KN, MO }, { WA, WA, WA, +1, -1, -1, 5 }, { 1100, 1074, 1048, 0, 0, 0, 4 } },
+    // (04/12) Camara trabada en 816 (antes 800): con 800 el ultimo poste (x 797..813, la reja) asomaba en el borde izquierdo de
+    // la pantalla; con 816 sale entero, se sueltan los postes (SW_POLE_CAM1) y se libera su VRAM. trigX = lockX + 172 (la camara
+    // sigue a los pies con 120 px de zona muerta y los pies estan 52 px a la derecha de x), como en las demas; los X de las que
+    // salen del agua corren los mismos 16 px para quedar en el mismo lugar de la pantalla.
+    {  988,  816, 7, { P, P, P, H, KN, KN, MO }, { WA, WA, WA, +1, -1, -1, 5 }, { 1116, 1090, 1064, 0, 0, 0, 4 } },
     { 1068,  896, 6, { P, P, P, KN, KN, KN }, { WA, WA, WA, -1, -1, -1 }, { 1196, 1170, 1144, 0, 0, 0 } },
 };
 #undef P
@@ -442,7 +446,8 @@ static void swGatorUpdate(Player** pls, u8 nPl, s16 camX) {
 #define SW_POLE_H        176        // alto del sprite (la punta es la ultima fila)
 #define SW_POLE_HALF       8
 #define SW_POLE_CAM0     410        // la camara los crea desde aca (x de pantalla del primero = 328)
-#define SW_POLE_CAM1     830        // y los suelta pasando esto (el ultimo ya salio por la izquierda)
+#define SW_POLE_CAM1     812        // y los suelta pasando esto (el ultimo, centro 805 + 8, ya salio por la izquierda: sus 44 tiles de VRAM quedan libres)
+                                    // (04/12) antes 830 y la camara se trababa en 800 con la reja (el ultimo poste) asomando en el borde izquierdo
 #define SW_POLE_UP_T     110        // frames arriba, esperando
 #define SW_POLE_GRAV_Q     5        // cuartos de px/f^2 de la caida (~14 frames desde arriba)
 #define SW_POLE_DOWN_T    70        // frames clavados en el piso
