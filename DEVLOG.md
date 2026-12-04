@@ -8140,3 +8140,7 @@ Pedido de Gustavo: dejar la agresividad de la IA coop como estaba cuando se impl
 - Se CONSERVAN las correcciones de bugs: relojes por cuadro tambien en el aire (238) y sin entrada vieja al aterrizar (239, la rafaga de 3 patadas era un bug, no agresividad), mantener C en la subida (235) y la patada voladora/objetivos de 234.
 - Para volver a frenarla: subir/bajar esas mismas constantes (valores de 238 entre parentesis en los comentarios de cada #define).
 - Verificado: gcc -fsyntax-only -Wall -Wextra (cpu_ally.c) sin errores ni warnings. NO compilado con m68k ni probado en consola.
+
+
+### 243 (04/12) Version 0.7.5
+- GAME_VERSION (src/scenes.c) 0.7.3 -> 0.7.5, pedido de Gustavo (se salta la 0.7.4). Incluye desde la 0.7.3: foot purple con animaciones nuevas y cinta de la fabrica (214-216), RUN en las opciones y creditos con escena de agradecimientos (217-219), saltos del escalon de los foot soldiers (220-221), Shredder con comportamiento del arcade (222-224), ratas y Rey Rata nuevo con chillidos que aceleran en el final de The Sewer (225, 241), Mousers que no se retiran (226), carteles de Central Park (227), Bebop/Rocksteady y sus soldiers (228-229), sin voltereta de pared al caer de un escalon (240), escalon del Sewer durante la pelea con Baxter (232), CO-OP CPU (233-235, 238-239, 242) y la musica nueva (236-237). Cambio de una constante, no se compilo aparte (el texto solo se dibuja en el menu).
