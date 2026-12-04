@@ -176,7 +176,9 @@ static void elevSfxPlay(void) {
 #define CAM_MAX_SPEED_X       4
 #define FOOT_DX  (PLAYER_SPRITE_W / 2)
 #define L8_MAX_ALIVE_1P       3
-#define L8_MAX_ALIVE_2P       2
+// (04/12) 2P 2 -> 3 (pedido de Gustavo); con 3-4 jugadores sigue en 2 (L8_MAX_ALIVE_4P).
+#define L8_MAX_ALIVE_2P       3
+#define L8_MAX_ALIVE_4P       2
 
 // (11/11) ESPACIAR LAS ENTRADAS (ver STAGE_SPAWN_GAP en stage_level.c): un soldier por vez y con
 // la cola de DMA del cuadro baja; si nunca baja, pasados SPAWN_FORCE cuadros entra igual.
@@ -706,7 +708,7 @@ SceneId showScene81() {
         enemies[i].state  = ENEMY_STATE_INACTIVE;
         enemies[i].sprite = NULL;
     }
-    u16 maxAlive = dosJugadores ? L8_MAX_ALIVE_2P : L8_MAX_ALIVE_1P;
+    u16 maxAlive = (nPl > 2) ? L8_MAX_ALIVE_4P : dosJugadores ? L8_MAX_ALIVE_2P : L8_MAX_ALIVE_1P;
     spawnCd = 0; spawnDmaWait = 0;                    // (11/11)
     static u16 offTime[MAX_ENEMIES];
     for (u16 i = 0; i < MAX_ENEMIES; i++) offTime[i] = 0;

@@ -8154,3 +8154,12 @@ Pedido de Gustavo: el viejo tema de intro seguia dentro del soundtrack (venia en
 - Queda sin definir music_intro_arcade: solo lo nombran las ramas #else de intro_arcade.c y cinematic_fire.c (INTRO_TITLE_PCM 0, apagadas). Para volver al vgm hay que reponer la linea en music_pack.txt (instrucciones en ese archivo).
 - Ahorro: sin medir (no hay build aca); el vgm pesa 13 KB y rescomp comparte las muestras PCM iguales entre temas, asi que el ahorro real es chico. Mirar el tamano de la ROM al compilar.
 - Verificado: gcc -fsyntax-only de scenes.c sin errores. NO compilado con m68k, NO rescomp, NO probado en consola: mirar el SOUND TEST (BGM00 -> BGM02, y que cada numero siga siendo su tema) y que la intro y la cinematica del 1-1 sigan cantando.
+
+
+### 245 (04/12) Con 2 jugadores, hasta 3 foot soldiers vivos a la vez (antes 2 en el 2-1, el Sewer y el Technodrome)
+Pedido de Gustavo: en el modo 2 jugadores subir el maximo de foot soldiers en camara a la vez a 3.
+- Los niveles de stage_level ya tenian 2P en 3 o 4 (3-2/4-1 garage 4, 5-1 3, 6-1 3, 7-1 4, dojo 4, nieve 3). Los que estaban por debajo: level2_1.c (LVL21_MAX_ALIVE_2P 2 -> 3), level8_1.c (Technodrome, L8_MAX_ALIVE_2P 2 -> 3) y el Sewer (level3_1.c no declaraba maxAlive2P y usaba el STAGE_MAX_ALIVE_2P = 2 de stage_level.c: ahora .maxAlive2P = 3).
+- Con 3-4 jugadores NO sube (sigue en 2: modo liviano, el limite ahi es el parpadeo por linea): en level2_1.c y level8_1.c nuevas LVL21_MAX_ALIVE_4P / L8_MAX_ALIVE_4P = 2 (maxAlive = nPl > 2 ? 4P : dos ? 2P : 1P); en el Sewer se dejo el default de maxAlive4P. NO toque STAGE_MAX_ALIVE_2P porque tambien es el tope por defecto de 3-4 jugadores de todos los niveles de stage_level.
+- Tambien vale para el CO-OP CPU (cuenta como 2 jugadores).
+- Ojo: el 2-1 bajo de 3 a 2 el 17/11 por ralentizacion con 2 jugadores (CPU/DMA, no VRAM; la VRAM alcanzaba: pico estimado ~490 de 572). Despues se recorto trabajo de CPU (85) y se midio mejor, pero no se probo con 3 vivos y 2 tortugas: mirar el 2-1 con 2 jugadores en las peleas grandes (ralentizacion, parpadeo de sprites). Si vuelve, la perilla es LVL21_MAX_ALIVE_2P.
+- Verificado: gcc -fsyntax-only (level2_1.c, level8_1.c, level3_1.c) sin errores. NO compilado con m68k ni probado en consola.

@@ -308,7 +308,10 @@ extern u8 cantidadJugadores;
 // jugadores y 3 soldiers: ~490 de 572.
 #define LVL21_MAX_ALIVE_1P     4
 // (17/11) 2P 3 -> 2: con 2 jugadores se sentian ralentizaciones (CPU/DMA, no VRAM: la VRAM alcanzaria).
-#define LVL21_MAX_ALIVE_2P     2
+// (04/12) 2P 2 -> 3 (pedido de Gustavo: 3 foots a la vez con 2 jugadores). Con 3-4 jugadores sigue en 2 (modo liviano: el
+// limite ahi es el parpadeo por linea, ver maxAlive4P en stage_level.h).
+#define LVL21_MAX_ALIVE_2P     3
+#define LVL21_MAX_ALIVE_4P     2
 
 // (11/11) ESPACIAR LAS ENTRADAS (ver STAGE_SPAWN_GAP en stage_level.c): un soldier por vez y con
 // la cola de DMA del cuadro baja; si nunca baja, pasados SPAWN_FORCE cuadros entra igual.
@@ -1824,7 +1827,7 @@ SceneId showScene21() {
         eStuck[i]  = 0;
         eClimbT[i] = 0; eClimbN[i] = 0;
     }
-    u16 maxAlive = dosJugadores ? LVL21_MAX_ALIVE_2P : LVL21_MAX_ALIVE_1P;
+    u16 maxAlive = (nPl > 2) ? LVL21_MAX_ALIVE_4P : dosJugadores ? LVL21_MAX_ALIVE_2P : LVL21_MAX_ALIVE_1P;
     spawnCd = 0; spawnDmaWait = 0;                    // (11/11)
 
     // Guion: bocas de tormenta + el tirador de dinamita. tntInit/lidInit dejan
