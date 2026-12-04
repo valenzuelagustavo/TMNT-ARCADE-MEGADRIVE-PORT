@@ -1047,7 +1047,7 @@ static void yipUpdate(s16 camX) {
 // Cuando las ultimas tortugas saltaron fuera de pantalla, por el AGUA del fondo (la franja violeta
 // de abajo) empiezan a cruzar de derecha a izquierda muchas ratas -las mismas sewer_rat de la
 // primera parte-, por 4 carriles superpuestos, a distintas velocidades. Al rato entra por la
-// derecha el REY RATA (sewer_ratking, 56x96, PAL3), avanza despacio y se queda en el lado derecho
+// derecha el REY RATA (sewer_ratking, 80x96 con el arte de 74x90, PAL3), avanza despacio y se queda en el lado derecho
 // subiendo y bajando unos pixeles, como si flotara en el agua. Despues se corta la escena como
 // siempre (XT_HOLD). Puramente estetico: nada choca ni se golpea.
 //   - La camara vertical se fuerza a 0 (stageCamYForce): sin eso, si una tortuga termino arriba
@@ -1059,19 +1059,24 @@ static void yipUpdate(s16 camX) {
 #define XR_LANES        4
 #define XR_RATS_T     300      // cuadros en los que siguen saliendo ratas nuevas
 #define XR_KING_AT    240      // cuadro en que entra el Rey Rata (todavia pasan ratas)
-#define XR_KING_W      56
+#define XR_KING_W      80      // lienzo (el arte son 74 px + 6 vacios a la derecha)
 #define XR_KING_H      96
 #define XR_KING_BOT   227      // borde de abajo del sprite (mundo): 3 px por debajo de la pantalla, asi el
                                // vaiven (hasta -3) nunca deja un hueco bajo el
-#define XR_KING_STOP   12      // queda a esta distancia del borde derecho
+#define XR_KING_STOP    6      // queda a esta distancia del borde derecho (+6 vacios: el arte a ~12 px)
 #define XR_KING_HOLD  180      // cuadros que se queda quieto (flotando) antes de cortar
 #define XR_SPAWN_MIN    8
 #define XR_SPAWN_RAND   9
 #define XR_SPD_MIN    640      // 2,5 px/f (8.8)
 #define XR_SPD_RAND   256      // hasta 3,5 px/f
 #define XR_ANIM_T       3
-#define XR_SQ_MIN      30
-#define XR_SQ_RAND     40
+// Chillidos del final (04/12): cada vez mas seguidos hasta quedar CONSTANTES. El intervalo (cuadros entre
+// disparos) baja linealmente de XR_SQ_START en xrT=0 a XR_SQ_END en xrT=XR_SQ_CONST_T y de ahi queda fijo
+// (el chillido dura ~9 cuadros: a 10 se encadenan uno tras otro). Suena hasta el corte, haya ratas o no.
+#define XR_SQ_START    80
+#define XR_SQ_END      10
+#define XR_SQ_CONST_T 380      // cuadro desde el que es constante (la escena corta ~500: ~2 s de sonido continuo)
+#define XR_SQ_JIT       3      // +/- de azar mientras acelera
 // Y de mundo del borde de abajo de la rata en cada carril (la pantalla llega a 223 con la camara en 0;
 // el agua empieza en la fila 214).
 static const s16 xrLaneBot[XR_LANES] = { 212, 216, 220, 224 };
@@ -1093,7 +1098,7 @@ static void xrRelease(void) {
 }
 
 static void xrBegin(void) {
-    xrT = 0; xrSpawnT = 0; xrSq = SW_RAT_SQ_FIRST; xrKingSt = 0; xrArriveT = 0;
+    xrT = 0; xrSpawnT = 0; xrSq = 0; xrKingSt = 0; xrArriveT = 0;
     stageCamYForce = 0;
     if (!xrKing && sprVramFits(sewer_ratking.maxNumTile)) {
         PAL_setPalette(PAL3, sewer_ratking.palette->data, DMA);     // Baxter ya no esta: PAL3 es libre
@@ -1152,14 +1157,19 @@ static bool xrUpdate(s16 camX) {
         SPR_setPosition(xrRat[i].spr, sx, (s16)(xrLaneBot[xrRat[i].lane] - 16 - stageCamY));
         anyRat = TRUE;
     }
-    // Chillidos mientras hay ratas.
-    if (anyRat) {
-        if (xrSq) xrSq--;
-        else if (XGM2_playPCMEx(little_mouse_sfx, sizeof(little_mouse_sfx), SOUND_PCM_CH2, SW_RAT_SQ_PRIO, TRUE, FALSE))
-            xrSq = (u16)(XR_SQ_MIN + (random() % XR_SQ_RAND));
-        else
-            xrSq = SW_RAT_SQ_RETRY;
-    }
+    // Chillidos: el intervalo se acorta con el tiempo hasta quedar constante (ver XR_SQ_*).
+    if (xrSq) xrSq--;
+    else if (XGM2_playPCMEx(little_mouse_sfx, sizeof(little_mouse_sfx), SOUND_PCM_CH2, SW_RAT_SQ_PRIO, TRUE, FALSE)) {
+        u16 t = (xrT < XR_SQ_CONST_T) ? xrT : XR_SQ_CONST_T;
+        u16 iv = (u16)(XR_SQ_START - (u16)(((u32)(XR_SQ_START - XR_SQ_END) * t) / XR_SQ_CONST_T));
+        if (xrT < XR_SQ_CONST_T) {
+            iv = (u16)(iv + (random() % (2 * XR_SQ_JIT + 1)));
+            iv = (iv > XR_SQ_JIT) ? (u16)(iv - XR_SQ_JIT) : 1;
+            if (iv < XR_SQ_END) iv = XR_SQ_END;
+        }
+        xrSq = iv;
+    } else
+        xrSq = 2;                                                   // canal ocupado: reintenta enseguida
     // El Rey Rata: entra a 1 px/f y se queda flotando.
     if (xrKing) {
         if (xrKingSt == 0 && xrT >= XR_KING_AT) { xrKingSt = 1; xrKingX = (s16)(camX + SCREEN_W); }
