@@ -58,6 +58,9 @@ LANG_ASSETS = [
     {'en': 'images/lvl_8_techno/cut_techno_bubble.png', 'es': 'images/lang/es/cut_techno_bubble.png', 'pt': 'images/lang/pt/cut_techno_bubble.png'},
     {'en': 'images/lvl_3_sewer/cut_rock_bubble.png', 'es': 'images/lang/es/cut_rock_bubble.png', 'pt': 'images/lang/pt/cut_rock_bubble.png'},
     {'en': 'images/lvl_4_garage/kiss/kiss_bubble.png', 'es': 'images/lang/es/kiss_bubble.png', 'pt': 'images/lang/pt/kiss_bubble.png'},
+    # --- voice over doblado (tools/gen_voice_es.py convierte res/audio/voice_over_es/*.wav). PT sigue con el ingles. ---
+    {'en': 'audio/6650/dinne_turtle.wav',  'es': 'audio/6650/es/cenare_tortuga.wav'},   # dinne_turtle_vo: "Tonight I dine on turtle soup" (2-1, tele)
+    {'en': 'audio/6650/i_owe_you_one.wav', 'es': 'audio/6650/es/tedebouna.wav'},        # i_owe_you_vo: "I owe you one" (April, beso)
 ]
 LANGS = ('en', 'es', 'pt')
 
@@ -70,7 +73,7 @@ def check():
             if not os.path.exists(os.path.join(RES, p)):
                 print('FALTA res/' + p + '  (' + lang + ')')
                 bad += 1
-    print('tabla: %d imagenes x 3 idiomas, faltan %d' % (len(LANG_ASSETS), bad))
+    print('tabla: %d imagenes/audios x 3 idiomas, faltan %d' % (len(LANG_ASSETS), bad))
     return bad
 
 

@@ -313,6 +313,7 @@ WAV who_put_light_vo "audio/6650/who_put_the_light_out.wav" XGM2 6650
 //   dinne_turtle            2,765s  pico 96,9%  rms 22,0%  30.479 B
 // La toma nueva sin procesar queda como dinne_turtle_orig.wav. La tele mide
 // la fase de Shredder con sizeof(), asi que se adapta sola al largo nuevo.
+// (04/12) ROM en espanol: gen_lang_res.py cambia esta ruta por audio/6650/es/cenare_tortuga.wav (tools/gen_voice_es.py).
 WAV dinne_turtle_vo "audio/6650/dinne_turtle.wav" XGM2 6650
 
 // --- Voice over del 2-1 (11/10) ----------------------------------------------
@@ -463,6 +464,7 @@ WAV baxter_insult_vo  "audio/6650/thats_final_insult_baxter.wav" XGM2 6650
 // (31/10) "I owe you one": April besa a la tortuga (cut_scenes.c, showCutKiss). Original 8 kHz,
 // ganancia x0,794 hasta rms 22% (el nivel de los otros VO).
 //   i_owe_you_vo           0,880s  pico 79%  rms 22,0%  5.852 B
+// (04/12) ROM en espanol: gen_lang_res.py cambia esta ruta por audio/6650/es/tedebouna.wav (tools/gen_voice_es.py).
 WAV i_owe_you_vo      "audio/6650/i_owe_you_one.wav" XGM2 6650
 // (27/11) Cutscene del Technodrome: Leo dice "There it is" cuando sale su globo (cut_scenes.c, showCutTechnodrome).
 // Llego MONO 16-bit 20000 Hz de 0,72 s (pico 63%, rms 20%): mismo tratamiento que shell_shock (tools/gen_there_is.py:
