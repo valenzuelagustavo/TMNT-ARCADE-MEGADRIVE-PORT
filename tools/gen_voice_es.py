@@ -9,8 +9,8 @@ Salida: res/audio/6650/es/<mismo nombre>.wav  (mono 16 bit 6650 Hz, el rate de X
 Mismo tratamiento que los otros voice over (ver res/audio.res, "dinne_turtle" y "i_owe_you_one"):
   1. puntas recortadas: 10 ms antes de la voz y 20 ms despues (voz = muestras > 2% del pico);
   2. a 6650 Hz con resample_poly (kaiser, pasa-bajos);
-  3. ganancia hasta rms 22% medido SOLO sobre la voz, con rodilla suave tanh desde el 80%
-     hasta un pico de 96,9% (el criterio de dinne_turtle);
+  3. ganancia hasta rms 27% (04/12: +~20% sobre el 22% del resto, a pedido) medido SOLO sobre la voz, con rodilla suave tanh desde el 75%
+     hasta un pico de 99%;
   4. fade de 5 ms al final.
 
 Que WAV reemplaza a cual en la ROM en espanol lo dice tools/gen_lang_res.py (LANG_ASSETS):
@@ -35,8 +35,8 @@ DST_DIR = os.path.join(ROOT, 'res', 'audio', '6650', 'es')
 OUT_RATE = 6650
 THRESH = 0.02
 PRE_MS, POST_MS = 10, 20
-TARGET_RMS = 0.22
-KNEE, PEAK = 0.80, 0.969
+TARGET_RMS = 0.27
+KNEE, PEAK = 0.75, 0.99
 FADE_MS = 5
 
 

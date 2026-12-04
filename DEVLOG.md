@@ -8262,3 +8262,8 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - res/audio/voice_over_es/ayuda_april.wav (MONO 8-bit 8000 Hz, 0,733 s, pico 25%) pasa por tools/gen_voice_es.py como los otros dos: 6650 Hz, rms 22% sobre la voz, pico 87,3%, 4.872 B en ROM (el ingles, help_me_april.wav, dura 1,28 s). Sale en res/audio/6650/es/ayuda_april.wav.
 - tools/gen_lang_res.py: linea nueva en LANG_ASSETS (help_me_april.wav -> es/ayuda_april.wav). help_me_april_vo es UN solo simbolo, asi que en la ROM en espanol cambia en sus dos usos: la tele del 2-1 (level2_1.c, fase 0, que mide la fase con sizeof y se adapta al largo) y el arranque de la sala de April de la 2da parte del 1-1 (scenes.c, "Help me!" al revelarse la sala).
 - Verificado: gen_voice_es.py corre; --check ok; es apunta al WAV nuevo y en lo devuelve byte a byte igual. NO compilado ni escuchado en consola.
+
+
+### 259 (04/12) Voice over en espanol: +1,8 dB
+- A pedido de Gustavo se subio un poco el volumen de los tres VO en espanol (cenare_tortuga, tedebouna, ayuda_april): tools/gen_voice_es.py pasa de rms 22% a 27% sobre la voz (+1,8 dB; los ingleses quedan en 22%) y la rodilla tanh baja del 80% al 75% con pico de 99%. Medido: rms(voz) 26,9-27,0%, pico 92,7-93,7%, 1% de las muestras sobre la rodilla, ninguna recortada. Mismos tamaños en ROM.
+- Si hace falta mas o menos: TARGET_RMS en tools/gen_voice_es.py y volver a correrlo (los WAV no se versionan: .gitignore excluye *.wav). NO escuchado en consola.
