@@ -7,7 +7,6 @@
 #include "stage_level.h"     // stageCamY, stageWalkTopAt
 #include "sfx_mix.h"
 #include "boss_vo.h"         // bossMusicDeath
-#include "chars.h"           // jump_shadow
 #include "scenes.h"          // playMusicVol
 #include "level3_1_far.h"    // slash_boss, slash_grenade, sewer_explosao
 
@@ -168,24 +167,28 @@ static void setAnim(u8 anim, u8 frame) {
     S.anim = anim; S.frame = frame;
 }
 
+// (04/12) UNA sola sombra: elipse negra con dithering total (slash_shadow, PAL3 indice 1), 4 tamanos que se achican con
+// la altura. Antes eran dos ovalos grises de jump_shadow que se veian como una sombra doble.
+#define SL_SH_W   64
+#define SL_SH_H   16
 static void shadowPlace(s16 camX, bool show) {
-    for (u8 q = 0; q < 2; q++) {
-        if (!show) { if (S.shSpr[q]) SPR_setVisibility(S.shSpr[q], HIDDEN); continue; }
-        if (!S.shSpr[q]) {
-            S.shSpr[q] = SPR_addSprite(&jump_shadow, -64, -64, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
-            if (!S.shSpr[q]) continue;
-            SPR_setAutoAnimation(S.shSpr[q], FALSE);
-            SPR_setFrame(S.shSpr[q], 0);
-        }
-        SPR_setVisibility(S.shSpr[q], VISIBLE);
-        s16 cx = (s16)(S.x - camX + (q ? 14 : -14));
-        SPR_setPosition(S.shSpr[q], (s16)(cx - 16), (s16)(S.gy - stageCamY - 4));
-        SPR_setDepth(S.shSpr[q], (s16)(-(S.gy) + 1));
+    if (!show) { if (S.shSpr[0]) SPR_setVisibility(S.shSpr[0], HIDDEN); return; }
+    if (!S.shSpr[0]) {
+        S.shSpr[0] = SPR_addSprite(&slash_shadow, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+        if (!S.shSpr[0]) return;
+        SPR_setAutoAnimation(S.shSpr[0], FALSE);
     }
+    s16 k = (s16)((S.z * 3) / SL_DIVE_TOP);
+    if (k < 0) k = 0;
+    if (k > 3) k = 3;
+    SPR_setFrame(S.shSpr[0], k);
+    SPR_setVisibility(S.shSpr[0], VISIBLE);
+    SPR_setPosition(S.shSpr[0], (s16)(S.x - camX - SL_SH_W / 2), (s16)(S.gy - stageCamY - SL_SH_H / 2));
+    SPR_setDepth(S.shSpr[0], (s16)(-(S.gy) + 1));
 }
 
 static void shadowFree(void) {
-    for (u8 q = 0; q < 2; q++) if (S.shSpr[q]) { SPR_releaseSprite(S.shSpr[q]); S.shSpr[q] = NULL; }
+    if (S.shSpr[0]) { SPR_releaseSprite(S.shSpr[0]); S.shSpr[0] = NULL; }
 }
 
 static void place(s16 camX, bool shadow) {

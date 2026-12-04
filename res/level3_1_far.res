@@ -65,3 +65,5 @@ SPRITE  sewer_pole "images/lvl_3_sewer/sewer_pole_pal3.png" 2 22 FAST 0
 // (04/12) Slash, jefe de la cloaca (src/slash_boss.c): la hoja de las 8 filas (la de players/, celdas de 104x104) y su granada (tools/gen_slash_boss.py)
 SPRITE  slash_boss "sprites/players/slash_new_13x13.png" 13 13 FAST 0
 SPRITE  slash_grenade "images/lvl_3_sewer/slash_grenade.png" 2 2 FAST 0
+// (04/12) sombra de Slash en picada: una elipse negra con dithering total, 4 tamanos (PAL3: indice 1 = negro)
+SPRITE  slash_shadow "images/lvl_3_sewer/slash_shadow.png" 8 2 FAST 0

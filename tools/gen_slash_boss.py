@@ -11,6 +11,9 @@
 # Si granade.png no existe se dibuja una granada de PRUEBA (una piña verde) para que el juego compile y se vea algo.
 # Salida: res/images/lvl_3_sewer/slash_grenade.png (64x16, 4 cuadros de 2x2 tiles; slash_grenade en level3_1_far.res).
 #
+# La SOMBRA (slash_shadow.png, 04/12): UNA elipse negra (indice 1 de la paleta de Slash) con dithering TOTAL
+# (tablero de ajedrez), en 4 tamanos que se achican con la altura (tira de 4 cuadros de 64x16 = 8x2 tiles).
+#
 # Uso: python3 tools/gen_slash_boss.py   (necesita Pillow)
 # =============================================================================
 import os
@@ -58,6 +61,24 @@ def from_art(path, pal):
     return out
 
 
+SH_W = 64
+SH_H = 16
+SH_SIZES = ((58, 12), (48, 10), (38, 8), (28, 6))     # (ancho, alto) de la elipse por cuadro: 0 = en el piso
+
+
+def shadow_strip(pal):
+    strip = Image.new('P', (SH_W * len(SH_SIZES), SH_H), 0)
+    strip.putpalette(pal)
+    for k, (w, h) in enumerate(SH_SIZES):
+        cx, cy = SH_W // 2 - 0.5, SH_H // 2 - 0.5
+        for y in range(SH_H):
+            for x in range(SH_W):
+                dx, dy = (x - cx) / (w / 2.0), (y - cy) / (h / 2.0)
+                if dx * dx + dy * dy <= 1.0 and (x + y) % 2 == 0:     # tablero: negro / transparente
+                    strip.putpixel((k * SH_W + x, y), 1)
+    return strip
+
+
 def main():
     sheet = Image.open(SHEET)
     assert sheet.mode == 'P'
@@ -73,6 +94,9 @@ def main():
         strip.paste(fr, (CELL * k, 0))
     strip.save(os.path.join(D, 'slash_grenade.png'), transparency=0)
     print('slash_grenade.png', strip.size)
+    sh = shadow_strip(pal)
+    sh.save(os.path.join(D, 'slash_shadow.png'), transparency=0)
+    print('slash_shadow.png', sh.size)
 
 
 if __name__ == '__main__':

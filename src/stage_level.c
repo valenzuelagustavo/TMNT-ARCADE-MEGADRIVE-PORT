@@ -277,9 +277,11 @@ static void ledgePlayer(Player* p, s16 prevX, s16 prevY, bool* wasAir, bool* fal
     if (!isPlayerJumping(p)) {
         *mount = FALSE;
         if (*wasAir) {                              // aterrizo este frame
+            bool wasFall = *fall;
             *fall = FALSE;
             if (at && inLedge(p->y)) {
-                if (p->y <= lt + LEDGE_SNAP) p->y = lt;
+                if (wasFall) p->y = lb;             // (04/12) venia cayendo del escalon y apreto ARRIBA justo al tocar: se queda abajo
+                else if (p->y <= lt + LEDGE_SNAP) p->y = lt;
                 else { playerFallTo(p, lb); *fall = TRUE; }
             }
         } else if (at && prevY <= lt && p->y > lt) {    // se paso del borde

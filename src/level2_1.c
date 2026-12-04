@@ -837,8 +837,13 @@ static void playerStepStreet(Player* p, u8 k, s16 prevX, s16 prevY,
         } else {
             *onPlat = FALSE;
             if (!onStreet(fx, p->y)) {      // aterrizo contra los portones
-                playerFallTo(p, walkTopAt(fx));
-                plFall[k] = TRUE;           // (12/11) cae a la calle sin volver a subir
+                if (plFall[k]) {            // (04/12) venia cayendo y apreto ARRIBA justo al tocar: queda en la calle (sin otro rebote)
+                    p->y = walkTopAt(fx);
+                    plFall[k] = FALSE;
+                } else {
+                    playerFallTo(p, walkTopAt(fx));
+                    plFall[k] = TRUE;       // (12/11) cae a la calle sin volver a subir
+                }
             } else {
                 plFall[k] = FALSE;          // piso la calle: se puede volver a intentar
             }

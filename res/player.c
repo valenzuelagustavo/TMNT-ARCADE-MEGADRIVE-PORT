@@ -2484,13 +2484,17 @@ void playerFallTo(Player* p, s16 newFeetY) {
         p->state         = STATE_JUMPING;
         p->isJumpKicking = JUMPKICK_NONE;
         p->airFrame      = 1;
-        p->dropHold      = 0;
         p->airTimer      = 0;
         p->jumpT         = PLAYER_AJ_LATE_T;
         SPR_setAutoAnimation(p->sprite, FALSE);
         SPR_setAnimationLoop(p->sprite, FALSE);
         SPR_setAnimAndFrame(p->sprite, ANIM_JUMP, 0);
     }
+    // (04/12) Caida de un escalon: SOLO el frame de aterrizar (el ultimo de ANIM_JUMP) hasta tocar el piso, sin la vuelta
+    // de poses (se veia como un giro). Es el mismo congelado de la entrada cayendo (dropHold, ver playerDropInHold).
+    p->dropHold = 1;
+    if (!p->isJumpKicking && p->sprite->animInd == ANIM_JUMP)
+        SPR_setFrame(p->sprite, (s16)(p->sprite->animation->numFrame - 1));
 }
 
 s8 getPlayerDir(const Player* p) {
