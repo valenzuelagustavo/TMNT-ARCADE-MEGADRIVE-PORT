@@ -1,3 +1,4 @@
+#include "cpu_ally.h"       // (03/12) co-op CPU
 #include "heap_guard.h"      // (26/11) repara el fin del heap si la pila lo piso
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
@@ -1497,7 +1498,9 @@ static void revivePlayer(Player* p, u8 ch, u16 joyId) {
     const s16 camOff = p->cameraOffsetX;
     if (p->sprite) SPR_releaseSprite(p->sprite);
     playerPersistClearOut(p);   // (01/10) si venia fuera del nivel anterior
+    const bool poolLive = enemyPoolLive();   // (03/12) initPlayer lo suelta (arranque de nivel): aca es a mitad de nivel
     initPlayer(p, ch, joyId, PAL1, x, p->y);
+    enemyPoolSetLive(poolLive);
     setPlayerLane(p, laneTop, laneBottom);
     setPlayerEndWall(p, wallTop, wallBottom);
     setPlayerLeftBound(p, bLeft);
@@ -1547,6 +1550,7 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
     contSolo = solo;          // (02/11) donde se dibuja la cuenta (ver contDrawText)
     // Vivo: nada que hacer (y limpiar si quedó texto de un continue previo).
     if (!isPlayerGameOver(p)) {
+        if (p->cpu) (void)cpuAllyContJoy(FALSE);   // (03/12) reinicia el reloj del START virtual
         if (c->state != CONT_NONE) {
             contDrawText(h, -1);
             if (conRetrato) hudPortraitHide(k);
@@ -1556,6 +1560,8 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
     }
 
     u16 joy = JOY_readJoypad(joyId);
+    // (03/12) CO-OP CPU: la CPU no tiene mando; si el P1 sigue en juego aprieta START sola (gasta un continue como una persona).
+    if (p->cpu) joy = cpuAllyContJoy(!solo);
 
     // (01/10) SIN continues (o si ya venia fuera del nivel anterior) no hay
     // cuenta: queda fuera directamente y no se muestra nada. Antes el
@@ -2171,8 +2177,10 @@ static void menuDraw4P(bool with4P) {
     // Borrar las dos variantes: al desbloquear en vivo hay que sacar la
     // version de 3 filas antes de dibujar la de 4.
     VDP_clearTileMapRect(BG_A, MENU_COL, MENU4_ROW, MENU_TEXT_W, MENU_ROWS_SPAN);
-    static const char* const labels3[3] = { TXT_MENU_1P, TXT_MENU_2P, TXT_MENU_OPTIONS };
-    static const char* const labels4[4] = { TXT_MENU_1P, TXT_MENU_2P, TXT_MENU_4P, TXT_MENU_OPTIONS };
+    // (03/12) "2 TURTLES" pasa a "CO-OP CPU" con DERECHA (ver showPlayerSelect).
+    const char* const l2p = coopCpu ? TXT_MENU_COOP : TXT_MENU_2P;
+    const char* const labels3[3] = { TXT_MENU_1P, l2p, TXT_MENU_OPTIONS };
+    const char* const labels4[4] = { TXT_MENU_1P, l2p, TXT_MENU_4P, TXT_MENU_OPTIONS };
     const u8 n = with4P ? 4 : 3;
     const u16 row0 = with4P ? MENU4_ROW : MENU_ROW;
     for (u8 i = 0; i < n; i++)
@@ -2357,6 +2365,12 @@ SceneId showPlayerSelect() {
         if (justPressedJoy(value, prev, BUTTON_DOWN)) selectedOption = (u8)((selectedOption + 1) % nOpts);
         if (selectedOption >= nOpts) selectedOption = 0;
 
+        // (03/12) Sobre "2 TURTLES": DERECHA -> "CO-OP CPU" (la segunda tortuga la maneja la consola), IZQUIERDA -> vuelve.
+        if (selectedOption == 1) {
+            if (justPressedJoy(value, prev, BUTTON_RIGHT) && !coopCpu) { coopCpu = TRUE;  menuDraw4P(secret4P); }
+            else if (justPressedJoy(value, prev, BUTTON_LEFT) && coopCpu) { coopCpu = FALSE; menuDraw4P(secret4P); }
+        }
+
         SPR_setPosition(cursor, MENU_CURSOR_X,
                         MENU_Y0(secret4P) + selectedOption * MENU_ITEM_STEP + MENU_CURSOR_DY);
 
@@ -2380,6 +2394,7 @@ SceneId showPlayerSelect() {
     u8 optOptions = secret4P ? 3 : 2;
     if (selectedOption < optOptions) {
         cantidadJugadores = (selectedOption == 2) ? 4 : (u8)(selectedOption + 1);
+        if (selectedOption != 1) coopCpu = FALSE;   // (03/12) CO-OP CPU solo vale confirmando la opcion de 2 jugadores
         slashMode = FALSE;   // (27/11) truco de SLASH desactivado
         if (cantidadJugadores == 4) {
             // El multitap ya se declaro al arrancar (ver main.c): los 4 mandos
@@ -3058,6 +3073,7 @@ SceneId showCharSelect() {
 
     // Jugadores: 1 o 2 (con 4 esta pantalla se saltea, ver showPlayerSelect).
     const u8 nSel = (cantidadJugadores >= 2) ? 2 : 1;
+    const bool cpu2 = cpuAllyActive();   // (03/12) co-op CPU
     s8      sel[2]   = { 0, 2 };            // P2 arranca en Don
     bool    ready[2] = { FALSE, FALSE };
     u16     prev[2]  = { 0, 0 };
@@ -3082,9 +3098,26 @@ SceneId showCharSelect() {
     while (1) {
         tick++;
         for (u8 k = 0; k < nSel; k++) {
+            // (03/12) CO-OP CPU: el P1 elige libremente (la CPU no ocupa ninguna) y, cuando confirma, la CPU toma otra al azar.
+            if (cpu2 && k == 1) {
+                if (!ready[0]) {
+                    if (badge[1]) SPR_setVisibility(badge[1], HIDDEN);
+                } else {
+                    if (!ready[1]) {
+                        sel[1]   = (s8)cpuAllyPickChar((u8)sel[0]);
+                        ready[1] = TRUE;
+                        if (badge[1]) {
+                            SPR_setAnimAndFrame(badge[1], 1, sel[1]);
+                            SPR_setPosition(badge[1], csBadgeX(sel[1]), CSEL_BADGE_Y);
+                        }
+                    }
+                    if (badge[1]) SPR_setVisibility(badge[1], VISIBLE);
+                }
+                continue;
+            }
             u16 v = JOY_readJoypad(playerJoy(k));
             if (!ready[k]) {
-                s8 other = (nSel == 2) ? sel[k ^ 1] : -1;
+                s8 other = (nSel == 2 && !cpu2) ? sel[k ^ 1] : -1;
                 s8 before = sel[k];
                 if (justPressedJoy(v, prev[k], BUTTON_RIGHT)) sel[k] = charMove(sel[k], other, +1);
                 if (justPressedJoy(v, prev[k], BUTTON_LEFT))  sel[k] = charMove(sel[k], other, -1);

@@ -1641,5 +1641,9 @@ void lidReleaseAll(void);
 // Antes cada nivel tenia su 'static Enemy enemies[MAX_ENEMIES]' (5 x 1136 B de BSS
 // permanente = heap que se le restaba a MEM_alloc). Devuelve el pool puesto en cero.
 Enemy* enemyPoolAcquire(void);
+// (03/12) El mismo pool para LEER (NULL si el nivel en curso no lo pidio). enemyPoolLive/SetLive: ver cpu_ally.c / revivePlayer.
+Enemy* enemyPool(void);
+bool   enemyPoolLive(void);
+void   enemyPoolSetLive(bool on);
 
 #endif

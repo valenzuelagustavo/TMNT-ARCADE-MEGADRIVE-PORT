@@ -42,6 +42,7 @@
 #include "menus.h"          // hs_portraits
 #include "audio.h"          // music_profiles (iniciales), music_charselect (tabla)
 #include "hiscore.h"
+#include "cpu_ally.h"       // (03/12) la CPU no carga iniciales
 #include "hiscore_gfx.h"
 #include "text.h"          // (29/11) textos en ingles / espanol / portugues
 
@@ -494,6 +495,7 @@ SceneId showHiscoreEntry(void) {
     u16 sc[MAX_PLAYERS];
     u8 chs[MAX_PLAYERS];
     for (u8 k = 0; k < MAX_PLAYERS; k++) {
+        if (cpuAllyActive() && k == 1) continue;   // (03/12) co-op CPU: el puntaje de la CPU no entra en la tabla
         if (!playerFinalPeek(k, &sc[k], &chs[k])) continue;
         u8 i = n++;
         while (i > 0 && sc[order[i - 1]] < sc[k]) { order[i] = order[i - 1]; i--; }

@@ -804,6 +804,7 @@ typedef struct {
     // --- Sombra del salto (13/11) ---
     Sprite*     jumpShSpr;   // ovalo gris en el piso mientras salta (jumpShadowUpdate), o NULL
     u16         throwCd;     // (13/11) frames que faltan para poder volver a hacer la llave
+    u8          cpu;         // (03/12) 1 = la tortuga la maneja la CPU (co-op CPU, ver cpu_ally.h)
 } Player;
 
 // ---------------------------------------------------------------------------
@@ -813,6 +814,8 @@ typedef struct {
 // Inicializa una instancia: crea el sprite del personaje (0-3), lo asocia al
 // joystick joyId (JOY_1/JOY_2) usando la paleta 'palette', en (startX, startY).
 void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 startX, s16 startY);
+// (03/12) Co-op CPU (cpu_ally.h): FALSE = la CPU no agarra la pizza (barra alta). Las personas siempre TRUE.
+bool cpuAllyMayEat(const Player* p);
 
 // Lógica de input + física + render de la instancia, llamar una vez por frame
 void updatePlayer(Player* p);

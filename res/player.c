@@ -2,6 +2,8 @@
 #include "player_hitbox.h"   // playerAtkReach: alcance por frame medido sobre el arte
 #include "player_offsets.h"  // playerFrameDXTab: desplazamiento en X de cada frame
 #include "audio.h"
+#include "cpu_ally.h"       // (03/12) co-op CPU: la IA es un joypad virtual
+#include "hud.h"            // playerJoy
 #include "scenes.h"        // (28/11) victoryMusicStart: la musica de victoria arranca con el Cowabunga
 
 extern bool scaleThrowForce;   // (23/11) enemy.c: la llave siempre va hacia la pantalla (pantalla de control de Baxter)
@@ -241,6 +243,9 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->flipT         = 0;
     p->flipSide      = 0;
     p->joyId         = joyId;
+    // (03/12) Co-op CPU: el P2 (joyId = playerJoy(1)) lo maneja la IA en una partida de 2.
+    p->cpu           = (u8)((cpuAllyActive() && joyId == playerJoy(1)) ? 1 : 0);
+    cpuAllyRegister(p);
     p->dmgCarry      = 0;
     p->prevJoy       = 0;
     p->dir           = 1;
@@ -1257,7 +1262,8 @@ void updatePlayer(Player* p) {
     if (p->tapTimer) p->tapTimer--;
     if (p->heldFootT) { if (--p->heldFootT == 0) p->heldFoot = NULL; }   // (02/12) el enemigo lo refresca cada cuadro
 
-    u16 joy = playerRemapJoy(JOY_readJoypad(p->joyId));   // (10/10) CONTROL PAD de opciones
+    // (03/12) La CPU devuelve botones LOGICOS (TYPE A): no pasa por el remapeo del control pad.
+    u16 joy = p->cpu ? cpuAllyJoy(p) : playerRemapJoy(JOY_readJoypad(p->joyId));   // (10/10) CONTROL PAD de opciones
 
     // Límite derecho EFECTIVO de este frame: el menor entre el borde de
     // pantalla (dinámico, dado por la cámara) y la pared diagonal del

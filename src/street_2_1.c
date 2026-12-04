@@ -485,6 +485,7 @@ static void pizzaUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
             if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+            if (!cpuAllyMayEat(p)) continue;   // (03/12) co-op CPU: solo con la barra baja
             s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
             if (fx < PIZZA_BOX_X0 - PIZZA_PICK_DX || fx > PIZZA_BOX_X1 + PIZZA_PICK_DX) continue;
             if (abs(p->y - (PIZZA_FEET + 6)) > PIZZA_PICK_DY) continue;

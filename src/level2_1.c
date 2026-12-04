@@ -99,6 +99,7 @@
 
 #include <genesis.h>
 #include "difficulty.h"  // (20/10) foot soldiers extra por evento
+#include "cpu_ally.h"    // (03/12) co-op CPU (cpuAllyHeld)
 #include "heap_guard.h"   // (30/11) heapGuardFix cada cuadro
 #include "scene_players.h"   // (01/12) pool compartido de Player (fuera de la pila)
 #include "scenes.h"
@@ -768,7 +769,7 @@ static void playerStepStreet(Player* p, u8 k, s16 prevX, s16 prevY,
     }
 
     // SUBIRSE: el tiron extra de los ultimos px, mientras se pide arriba.
-    if (air && !plFall[k] && inPlatX(fx) && (JOY_readJoypad(p->joyId) & BUTTON_UP) &&
+    if (air && !plFall[k] && inPlatX(fx) && ((p->cpu ? cpuAllyHeld(p) : JOY_readJoypad(p->joyId)) & BUTTON_UP) &&
         p->y > LVL21_PLAT_Y1 && p->y <= LVL21_PLAT_Y1 + LVL21_LEDGE_ASSIST) {
         p->y -= LVL21_LEDGE_PULL;
         if (p->y < LVL21_PLAT_Y1) p->y = LVL21_PLAT_Y1;

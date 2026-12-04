@@ -4913,7 +4913,14 @@ s16 enemyLedgeJumpAnim(const Enemy* e) {
 
 // (25/11) Ver enemy.h: un solo pool para los 5 niveles (ahorra ~4.5 KB de heap).
 static Enemy gEnemyPool[MAX_ENEMIES];
+// (03/12) TRUE desde que un nivel lo pide hasta que el siguiente inicializa a sus jugadores sin pedirlo (los niveles que no lo
+// usan lo dejarian con soldiers del nivel anterior). Solo lo lee la IA del co-op CPU (enemyPool).
+static bool gEnemyPoolLive = FALSE;
 Enemy* enemyPoolAcquire(void) {
     memset(gEnemyPool, 0, sizeof(gEnemyPool));
+    gEnemyPoolLive = TRUE;
     return gEnemyPool;
 }
+Enemy* enemyPool(void) { return gEnemyPoolLive ? gEnemyPool : NULL; }
+bool enemyPoolLive(void) { return gEnemyPoolLive; }
+void enemyPoolSetLive(bool on) { gEnemyPoolLive = on; }

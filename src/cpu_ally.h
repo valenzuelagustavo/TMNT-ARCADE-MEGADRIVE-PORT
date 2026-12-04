@@ -1,0 +1,40 @@
+#ifndef _CPU_ALLY_H_
+#define _CPU_ALLY_H_
+
+#include <genesis.h>
+#include "player.h"
+
+// ===========================================================================
+// CO-OP CPU (03/12) -- la tortuga del jugador 2 la maneja la consola
+// ===========================================================================
+// Se elige en el menu de cantidad de jugadores: sobre "2 TURTLES", DERECHA cambia el texto a
+// "CO-OP CPU" (IZQUIERDA lo vuelve). La partida es de 2 jugadores de punta a punta (HUD,
+// vidas, puntaje, enemigos con 2 objetivos): lo unico distinto es DE DONDE sale la entrada
+// del P2. La IA es un JOYPAD VIRTUAL: devuelve una mascara BUTTON_* (ya en los botones LOGICOS
+// del TYPE A, o sea sin pasar por playerRemapJoy) y updatePlayer la lee en lugar del mando.
+// Asi la caminata, el combo, el salto, el escalon y la voltereta de pared son exactamente los
+// mismos que con una persona.
+//
+// Que hace (por ahora solo contra soldiers y oleadas: los jefes no tienen logica propia, la
+// CPU se queda cerca del P1 y le pega a los soldiers que haya):
+//   - SEGUIR: sin enemigos a la vista se mantiene a 56..90 px del P1 y a su altura de carril.
+//   - ADQUIRIR: elige el soldier mas cercano (penaliza los que el P1 esta golpeando) y se
+//     acomoda en su carril.
+//   - ATACAR: a distancia de golpe, lo mira y apreta B (suelta entre golpes: combo).
+//   - Atrapada por un soldier: machaca B para zafarse.
+//   - Atascada (sin avanzar): salta (con ARRIBA si el P1 esta en el piso de arriba) y, a los 2 s,
+//     se TELETRANSPORTA junto al P1 (parpadeando e intocable unos cuadros).
+//   - Pizza: solo la agarra con la barra en 3 o menos (cpuAllyMayEat).
+//   - Continue: si el P1 sigue en juego, vuelve sola (gasta un continue como cualquiera).
+//   - No carga iniciales en la tabla de puntajes.
+extern bool coopCpu;                 // elegido en el menu (showPlayerSelect)
+
+bool cpuAllyActive(void);            // coopCpu y partida de 2 jugadores
+void cpuAllyRegister(Player* p);     // initPlayer: anota quien es la CPU y quien el P1
+u16  cpuAllyJoy(Player* p);          // la "entrada" de la CPU para este cuadro (0 si 'p' no es la CPU). UNA vez por cuadro (updatePlayer)
+u16  cpuAllyHeld(const Player* p);   // la ultima entrada, SIN avanzar la IA (para leerla desde otro lado, ej. level2_1)
+bool cpuAllyMayEat(const Player* p); // FALSE: la CPU no agarra la pizza (barra alta); las personas siempre TRUE
+u16  cpuAllyContJoy(bool humanIn);   // START virtual para el continue de la CPU (humanIn = el P1 sigue en juego)
+u8   cpuAllyPickChar(u8 taken);      // tortuga que elige sola (distinta de 'taken')
+
+#endif

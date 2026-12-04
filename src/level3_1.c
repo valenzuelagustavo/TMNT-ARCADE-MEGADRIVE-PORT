@@ -648,6 +648,7 @@ static void swPizzaUpdate(Player** pls, u8 nPl, s16 camX) {
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
             if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+            if (!cpuAllyMayEat(p)) continue;   // (03/12) co-op CPU: solo con la barra baja
             s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
             if (fx < SW_PZ_X + SW_PZ_BOX_X0 - SW_PZ_PICK_DX || fx > SW_PZ_X + SW_PZ_BOX_X1 + SW_PZ_PICK_DX) continue;
             s16 dy = (s16)(p->y - SW_PZ_FEET); if (dy < 0) dy = (s16)-dy;
