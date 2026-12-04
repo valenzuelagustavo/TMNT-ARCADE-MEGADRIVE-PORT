@@ -8118,3 +8118,9 @@ Reporte de Gustavo: seguia dando tres saltos con patada seguidos cada cierto tie
 Causa: la IA guarda la entrada decidida (s_joy, con C + direccion para el salto) y la mantiene entre decisiones, pero think() solo corre con la tortuga en el suelo; en el aire no se actualiza. Al aterrizar, hasta la proxima decision (0..3 cuadros) cpuAllyJoy devolvia el s_joy viejo con C: salto nuevo; y como s_airKick seguia prendido, tambien con patada. Ese aterrizaje volvia a dejar el s_joy viejo: cadena hasta que una decision (1 de cada 4 cuadros) caia justo en el suelo.
 - cpu_ally.c: en STATE_JUMPING s_joy se reduce a las direcciones (sin C ni B) y s_tick = 0, asi la primera decision corre en el primer cuadro de suelo y no hay entrada vieja.
 - Verificado: gcc -fsyntax-only (cpu_ally.c). NO compilado con m68k ni probado en consola.
+
+
+### 240 (03/12) Se repone 230: sin voltereta de pared al caer de un escalon (Gustavo no pudo reproducirla en el arcade)
+Gustavo fue a comprobar en el arcade la caida con giro apretando arriba (que la tortuga quede girando) y no pudo reproducirla, asi que se vuelve a la version de 230 (antes de la reversion de 231).
+- res/player.h/.c: otra vez el campo ledgeFall: playerFallTo lo pone en 1 (caida de un escalon), los dos arranques de salto y el reset lo ponen en 0, y el enganche de la voltereta de pared exige !ledgeFall. La voltereta con saltos hechos con C queda igual. Es el contrario exacto de 192bd16 (git apply -R de ese parche sobre res/player.c y res/player.h; DEVLOG sin tocar).
+- Verificado: gcc -fsyntax-only (player.c). NO compilado con m68k ni probado en consola.
