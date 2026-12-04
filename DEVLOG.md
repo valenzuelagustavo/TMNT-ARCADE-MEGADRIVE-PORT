@@ -8236,3 +8236,8 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - **VRAM:** SW_POLE_CAM1 830 -> 812: los postes se sueltan en cuanto el ultimo sale entero por la izquierda (camara >= 813), o sea YA durante la oleada del lock 816, en vez de seguir cargados hasta pasar 830. Se liberan los tiles de sewer_pole (44, compartidos por los 6) y 6 sprites durante esa pelea y el resto del nivel (oleada 1068, Baxter, Slash, escena final); swBoss ya impedia recrearlos. La pared de postes de la caminata se apaga en la liberacion (swPoleRelease -> swPoleWall(FALSE)): ya no hay nadie a la izquierda de la camara, que es el limite izquierdo de las tortugas.
 - Ojo: el fondo (bg_sewer, bgSlots) NO cambia: la reja era sprite y el cache de columnas sigue midiendo el peor caso como antes. No toque bgSlots; si se quiere bajarlo hay que re-medirlo con tools/gen_level3_1_bg.py.
 - Verificado: level3_1.c compila con m68k -O2 sin errores ni warnings nuevos. NO enlazado ni probado en consola: mirar que la camara llegue a 816 al disparar la oleada (si queda un escalon de 1-2 px en el borde izquierdo, subir el trigX), que no se vea ningun poste y que los nacidos del agua salgan donde antes.
+
+
+### 255 (04/12) Version 0.7.6
+- GAME_VERSION (src/scenes.c) 0.7.5 -> 0.7.6, pedido de Gustavo. Incluye desde la 0.7.5: pelea con Slash en The Sewer con su sombra, temblor de camara, granadas y sonido de golpe de jefe (248, 249, 252), ratitas con el Rey Rata (250), caida de escalon sin giro (251), continue gratis de la CPU en co-op (253) y camara del Sewer sin la reja (254).
+- Cambio de un literal; no compilado aparte.
