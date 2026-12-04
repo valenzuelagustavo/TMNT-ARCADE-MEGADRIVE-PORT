@@ -21,5 +21,7 @@ extern const SpriteDefinition sewer_rat;
 extern const SpriteDefinition sewer_ratking;
 extern const SpriteDefinition sewer_gator;
 extern const SpriteDefinition sewer_pole;
+extern const SpriteDefinition slash_boss;      // (04/12)
+extern const SpriteDefinition slash_grenade;
 
 #endif // _RES_LEVEL3_1_FAR_H_

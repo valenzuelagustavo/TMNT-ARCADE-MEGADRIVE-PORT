@@ -61,3 +61,7 @@ SPRITE  sewer_gator "images/lvl_3_sewer/sewer_gator_pal0.png" 16 4 FAST 0
 // (2x22 tiles). PAL3 (la del foot blanco, la unica con blancos; en PAL0 salian grises azulados).
 // Los 6 postes comparten los mismos tiles. tools/gen_sewer_poles.py. time 0.
 SPRITE  sewer_pole "images/lvl_3_sewer/sewer_pole_pal3.png" 2 22 FAST 0
+
+// (04/12) Slash, jefe de la cloaca (src/slash_boss.c): la hoja de las 8 filas (la de players/, celdas de 104x104) y su granada (tools/gen_slash_boss.py)
+SPRITE  slash_boss "sprites/players/slash_new_13x13.png" 13 13 FAST 0
+SPRITE  slash_grenade "images/lvl_3_sewer/slash_grenade.png" 2 2 FAST 0

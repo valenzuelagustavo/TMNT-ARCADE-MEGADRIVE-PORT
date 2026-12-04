@@ -22,8 +22,10 @@
 // ledgeTop/ledgeBot en stage_level.h).
 //
 // JEFE: BAXTER STOCKMAN (baxter.c). Con las oleadas limpias y la camara en el
-// fondo entra volando por la izquierda; el nivel se gana cuando su nave
-// explota y no quedan ratas. PAL3 es suya.
+// fondo entra volando por la izquierda; cuando su nave explota y no quedan ratas
+// (04/12) sale SLASH (slash_boss.c: entra nadando por la derecha, salta a la
+// plataforma y pelea solo ahi) y, al hundirse, empieza la escena final.
+// PAL3 es del jefe de turno.
 // Musica: music_level3 (res/audio.res), el tema del sewer; en Mega Mode music_level3_mega (03/12).
 // ===========================================================================
 
@@ -36,6 +38,7 @@
 #include "stage_level.h"
 #include "enemy.h"             // ENEMY_TYPE_*
 #include "baxter.h"
+#include "slash_boss.h"      // (04/12) Slash: la pelea entre Baxter y la escena final
 #include "props_2_1.h"        // (03/11) pizza_time_bubble
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "boss_vo.h"           // (01/10)
@@ -1199,10 +1202,18 @@ static u8  xtSt;
 static u16 xtT;
 static u8  xtDone;             // bit k: la tortuga k ya salio
 static u8  xtCheerDone;        // (17/11) bit k: la tortuga k ya termino su salto de alegria
+// (04/12) Fases del jefe: 0 Baxter (y sus Mousers), 1 esperando VRAM para Slash, 2 Slash, 3 escena final (bossExit31)
+static u8  slPhase;
+static u16 slWaitT;
+#define SL31_PLAT_L       972      // hasta donde camina Slash (X de mundo): la camara del jefe esta en 928 y la plataforma
+#define SL31_PLAT_R      1128      //   llena hasta ~1130; despues viene la diagonal (el tope sube a 192 desde x 1184)
+#define SL31_WATER_LANE   204      // carril por donde nada Slash al entrar (el canal: 190..216)
+#define SL31_WAIT_MAX     240      // sin VRAM despues de esto: se salta la pelea (no se cuelga el nivel)
 
 static void bossInit31(void) {
     yipSay = NULL;
     xtSt = XT_OFF; xtT = 0; xtDone = 0; xtCheerDone = 0;
+    slPhase = 0; slWaitT = 0; slInit();
     xrRelease(); stageCamYForce = STAGE_CAMY_FREE;
     baxterRatNoRetreat(FALSE);
     baxterInit(&baxter);
@@ -1322,16 +1333,38 @@ static bool bossUpdate31(Player** pls, u8 nPl, s16 camX) {
     if (baxterPlayerHits(&baxter, pls, nPl, &killer) && killer >= 0)
         addPlayerScore(pls[(u8)killer], 5);
     baxterRatPlayerHits(pls, nPl);
-    if (!(baxterIsGone(&baxter) && baxterRatBusyCount() == 0)) return FALSE;
+    if (slPhase == 0) {
+        if (!(baxterIsGone(&baxter) && baxterRatBusyCount() == 0)) return FALSE;
+        slPhase = 1; slWaitT = 0;
+    }
+    // (04/12) Baxter cayo: una sombra entra nadando desde la derecha, emerge y salta a la plataforma: Slash.
+    if (slPhase == 1) {
+        if (slVramFits()) {
+            slSpawn(camX, LVL31_WALK_MIN, LVL31_LEDGE_TOP, SL31_PLAT_L, SL31_PLAT_R, SL31_WATER_LANE, LVL31_LEDGE_BOT, music_boss, 80);
+            slPhase = 2;
+        } else if (++slWaitT > SL31_WAIT_MAX) {
+            slPhase = 3;
+        }
+        return FALSE;
+    }
+    if (slPhase == 2) {
+        slUpdate(pls, nPl, camX);
+        if (slIsGone()) slPhase = 3;
+        return FALSE;
+    }
+    slUpdate(pls, nPl, camX);        // las ultimas explosiones del agua
     return bossExit31(pls, nPl, camX);
 }
 
 static bool bossDying31(void) {
-    return baxter.state == BAXTER_DEAD || baxter.state == BAXTER_GONE;
+    if (slPhase == 0) return baxter.state == BAXTER_DEAD || baxter.state == BAXTER_GONE;
+    if (slPhase == 2) return slIsDying();      // (04/12) peleando con Slash los continues andan; muriendo, no
+    return slPhase == 3;
 }
 
 static void bossRelease31(void) {
     yipRelease();
+    slRelease();
     xrRelease();
     stageCamYForce = STAGE_CAMY_FREE;
     baxterRatNoRetreat(FALSE);
