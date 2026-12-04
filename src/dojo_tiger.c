@@ -1,4 +1,5 @@
 #include "dojo_tiger.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "level_dojo.h"        // pal_dojo (rescomp)
 #include "level_dojo_far.h"    // dojo_tdoor, dojo_tsil, dojo_tiger, dojo_tshadow, dojo_tflame
 #include "level_dojo_bg.h"     // LVLDOJO_WALK_Y_MIN / MAX
@@ -514,6 +515,7 @@ void dojoTigerUpdate(Player** pls, u8 nPl, s16 camX) {
     for (u8 i = 0; i < TG_N; i++) {
         if (tg[i].st == TS_GONE) continue;
         tigerUpdate(&tg[i], i, pls, nPl, camX);
+        switch (tg[i].st) { case TS_CROUCH: case TS_RUN: case TS_POUNCE: cpuAllyTarget(tg[i].x, tg[i].lane, 0); break; default: break; }   // (03/12) co-op CPU
         if (tg[i].st != TS_GONE && tg[i].flash) flashing = TRUE;
     }
     flashPalUpdate(flashing);

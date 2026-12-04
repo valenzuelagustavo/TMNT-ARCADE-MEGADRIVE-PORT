@@ -1,4 +1,5 @@
 #include "krang.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // hit_turtles, boss_hit, electric_shock_sfx, ...
 #include "enemy.h"    // sprDefragLock (las explosiones comparten tiles)
@@ -694,6 +695,7 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     k->camY = camY;
     s16 x = (s16)(k->xq >> 2);
     s16 y = (s16)(k->yq >> 2);
+    switch (k->state) { case KRANG_IDLE: case KRANG_WALK: case KRANG_KICK: case KRANG_LASER: case KRANG_ARM: case KRANG_TAUNT: case KRANG_HURT: cpuAllyTarget(x, y, 0); break; default: break; }   // (03/12) co-op CPU
 
     // La cabeza: flota hablando y se escapa por arriba.
     if (k->state == KRANG_HEAD) {

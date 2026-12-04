@@ -15,8 +15,8 @@
 // Asi la caminata, el combo, el salto, el escalon y la voltereta de pared son exactamente los
 // mismos que con una persona.
 //
-// Que hace (por ahora solo contra soldiers y oleadas: los jefes no tienen logica propia, la
-// CPU se queda cerca del P1 y le pega a los soldiers que haya):
+// Que hace (contra soldiers del pool y todo lo que los modulos registren con cpuAllyTarget: jefes, Mousers, ...):
+//   - PATADA VOLADORA: a 58..110 px y alineada salta hacia el objetivo y patea (una de cada ~3 veces, cada 2,5 s).
 //   - SEGUIR: sin enemigos a la vista se mantiene a 56..90 px del P1 y a su altura de carril.
 //   - ADQUIRIR: elige el soldier mas cercano (penaliza los que el P1 esta golpeando) y se
 //     acomoda en su carril.
@@ -28,6 +28,11 @@
 //   - Continue: si el P1 sigue en juego, vuelve sola (gasta un continue como cualquiera).
 //   - No carga iniciales en la tabla de puntajes.
 extern bool coopCpu;                 // elegido en el menu (showPlayerSelect)
+
+// Objetivos que no son soldiers del pool (jefes, Mousers, ...): cada modulo llama a esto desde su update, una vez por
+// cuadro por cada uno que este vivo y se pueda golpear. cx = centro (mundo), feetY = carril (pies).
+#define CPU_T_AIR   1   // volador (nave de Baxter): no se le pega en el suelo, se salta debajo y se patea
+void cpuAllyTarget(s16 cx, s16 feetY, u8 flags);
 
 bool cpuAllyActive(void);            // coopCpu y partida de 2 jugadores
 void cpuAllyRegister(Player* p);     // initPlayer: anota quien es la CPU y quien el P1

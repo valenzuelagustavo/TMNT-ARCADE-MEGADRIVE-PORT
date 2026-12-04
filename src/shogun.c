@@ -1,4 +1,5 @@
 #include "shogun.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "boss_vo.h"
 #include "difficulty.h"    // diffBossHp / diffBossTrack
 #include "audio.h"         // boss_hit, hit_turtles, boss_scream_rocksteady_vo
@@ -491,6 +492,7 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
     if (!s->sprite) return;
     s->camX = camX;
     s16 x = (s16)(s->xq >> 2), y = (s16)(s->yq >> 2);
+    switch (s->state) { case SHOGUN_CHASE: case SHOGUN_ATTACK: case SHOGUN_HURT: cpuAllyTarget(x, y, 0); break; default: break; }   // (03/12) co-op CPU
     Player* tgt = shogunNearest(pls, nPl, x);
     s16 px = getPlayerHurtCX(tgt);
     s16 py = getPlayerY(tgt);

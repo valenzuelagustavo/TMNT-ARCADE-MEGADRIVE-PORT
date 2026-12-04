@@ -1,4 +1,5 @@
 #include "shredder_boss.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // boss_hit, hit_turtles, shredder_laugh_sfx, shredder_death_vo, ...
 
@@ -521,6 +522,7 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
     s->camX = camX;
     s->camY = camY;
     helmetUpdate(s);
+    switch (s->state) { case SHRED_STANCE: case SHRED_WAIT: case SHRED_WALK: case SHRED_ATTACK: case SHRED_RAY: case SHRED_HURT: case SHRED_BLOCK: cpuAllyTarget((s16)(s->xq >> 2), (s16)(s->yq >> 2), 0); break; default: break; }   // (03/12) co-op CPU
 
     if (s->state == SHRED_GONE) {
         // La copia vuelve a los 6 s (con casco y media vida), mas abajo.

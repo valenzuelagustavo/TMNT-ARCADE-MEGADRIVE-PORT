@@ -8064,3 +8064,13 @@ Pedido de Gustavo (con consejos de Gemini): poder jugar cooperativo con un solo 
 - enemy.c: enemyPool() (NULL si el nivel en curso no pidio el pool: los niveles sin soldiers no dejan fantasmas del anterior; initPlayer lo suelta, enemyPoolAcquire lo reactiva, revivePlayer lo conserva).
 - No incluido (a proposito): inmunidad a trampas (la CPU las recibe), logica contra jefes (se queda cerca del P1 y no pega), que vaya a buscar la pizza, especial (A).
 - Verificado: gcc -fsyntax-only (cpu_ally.c, player.c, enemy.c, hiscore.c, scenes.c, level2_1/3_1/4_1/5_1/7_1/8_1.c, street_2_1.c) sin errores ni warnings nuevos. NO compilado con m68k ni probado en consola: los numeros (36 px de alcance, 30 de parada, 56/90 de seguimiento, 2 s de atasco) son estimados y hay que afinarlos jugando.
+
+
+### 234 (03/12) Co-op CPU: ataca a todo (jefes, Mousers, voladores) y hace patadas voladoras
+Pedido de Gustavo (la 233 anda bien): que la CPU no se limite a los foots y que salte y patee.
+- Registro de objetivos (cpu_ally.h/.c): cpuAllyTarget(cx, feetY, flags), que cada modulo llama desde su update, un cuadro por cada uno vivo y golpeable (vale 3 cuadros). La IA elige entre los soldiers del pool y lo registrado con el mismo costo (distancia + 2 x carril, penaliza lo que el P1 esta golpeando). Un modulo que no llama simplemente no es objetivo.
+- Registrados (solo estados en que se los puede golpear): Bebop, Rocksteady, Krang, Traag, Granitor, Tora, Shogun, Shredder, Robot (latigo), Mouser Boss, Baxter volador (BaxterFly), ratas/Mousers (baxter.c), Frosty, Scorpions y Tigres del dojo. La nave de Baxter y Baxter volador en el aire entran con CPU_T_AIR.
+- Patada voladora: con un objetivo alineado de carril a 58..110 px, 1 de cada ~3 decisiones (y con 2,5 s de espera entre saltos) salta hacia el (C + direccion); en el aire vuela hacia el y aprieta B una vez al llegar a la altura de la patada media (PLAYER_AJ_KICK_LOW_Z). El salto es el del jugador (misma funcion): en el aire no recibe dano.
+- Voladores (CPU_T_AIR): no pega en el suelo; se para debajo (a 14 px) y salta + patea cuando esta alineada con su sombra.
+- Los registros se agregan en 15 archivos con un bloque switch de 1 linea cada uno (bebop, rocksteady, krang, traag, granitor, tora, shogun, robot, mouser_boss, baxter_fly, baxter, shredder_boss, frosty, dojo_scorpion, dojo_tiger).
+- Verificado: gcc -fsyntax-only (cpu_ally.c y los 15 modulos) sin errores ni warnings nuevos. NO compilado con m68k ni probado en consola. A mirar: que la patada llegue a los jefes (distancia de salida 58..110 px es un estimado), que contra la nave de Baxter la altura del salto la alcance, y que no se "enamore" de un objetivo inalcanzable (el atasco la teletransporta a los 2 s).

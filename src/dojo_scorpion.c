@@ -1,4 +1,5 @@
 #include "dojo_scorpion.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "level_dojo.h"        // pal_scorpion (rescomp)
 #include "level_dojo_far.h"    // dojo_scorpion, dojo_scbullet, dojo_scboom, dojo_tflame
 #include "level_dojo_bg.h"     // LVLDOJO_WALK_Y_MIN / MAX
@@ -490,6 +491,8 @@ void dojoScorpionUpdate(Player** pls, u8 nPl, s16 camX) {
 
     for (u8 i = 0; i < SC_SLOTS; i++)
         if (sc[i].st != SS_FREE) scUpdate(&sc[i], pls, nPl, camX);
+    for (u8 i = 0; i < SC_SLOTS; i++)
+        switch (sc[i].st) { case SS_WALK: case SS_WHIP: case SS_SHOOT: cpuAllyTarget(sc[i].x, sc[i].lane, 0); break; default: break; }   // (03/12) co-op CPU
     bulletsUpdate(pls, nPl, camX);
 
     // Terminada la pelea (murieron todos y ya se fueron) se devuelve la paleta.

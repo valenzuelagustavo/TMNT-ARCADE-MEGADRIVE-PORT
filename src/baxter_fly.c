@@ -1,4 +1,5 @@
 #include "baxter_fly.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "baxter_fly_art.h"
 #include "difficulty.h"
 #include "boss_flash.h"   // (20/11) parpadeo rojo con poca vida
@@ -483,6 +484,8 @@ void bxfUpdate(BaxterFly* b, Player** pls, u8 nPl, s16 camX) {
     if (b->invuln) { b->invuln--; b->blink = (u8)((b->invuln & 2) ? 2 : 0); } else b->blink = 0;
     b->timer++;
     Player* t = targetPlayer(b, pls, nPl);
+    switch (b->state) { case BXF_WALK: case BXF_BEAM_GND: case BXF_HURT: case BXF_LAND: cpuAllyTarget(b->x, b->gy, 0); break; default: break; }   // (03/12) co-op CPU
+    switch (b->state) { case BXF_FLY: case BXF_APPROACH: case BXF_BURST: case BXF_DIVE: case BXF_BEAM_AIR: cpuAllyTarget(b->x, b->gy, CPU_T_AIR); break; default: break; }   // (03/12) co-op CPU
 
     takeHits(b, pls, nPl);
 

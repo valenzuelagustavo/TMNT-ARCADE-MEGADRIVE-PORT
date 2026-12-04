@@ -4,6 +4,7 @@
 // Ver frosty.h.
 #include <genesis.h>
 #include "frosty.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "frosty_art.h"       // medidas de las hojas (generado)
 #include "level_snow_far.h"   // frosty_* (rescomp)
 #include "audio.h"            // baxter_hit_sfx, foot_soldier_explode
@@ -527,6 +528,7 @@ static u16 randNoseCd(void) { return (u16)(FR_NOSE_CD_MIN + random() % FR_NOSE_C
 
 static void frUpdate(Frosty* f, Player** pls, u8 nPl) {
     if (f->st == FS_OFF) return;
+    switch (f->st) { case FS_IDLE: case FS_HOP: case FS_HURT: cpuAllyTarget(f->x, f->lane, 0); break; default: break; }   // (03/12) co-op CPU
     if (f->hitCd) f->hitCd--;
     f->t++;
     s16 arc = 0;

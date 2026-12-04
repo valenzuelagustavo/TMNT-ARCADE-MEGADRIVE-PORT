@@ -26,7 +26,14 @@ bool coopCpu = FALSE;
 #define TELE_BEHIND_DX   40    // aparece detras del P1
 #define TELE_IFRAMES     60
 #define TELE_BLINK       45
+#define JUMP_DX_MIN      58    // patada voladora contra un objetivo a esta distancia ...
+#define JUMP_DX_MAX      110   // ... hasta esta
+#define JUMP_CD          150   // cuadros entre saltos de ataque
+#define AIR_DX           14    // objetivo volador (nave de Baxter): se para debajo a esta distancia
+#define AIR_DY           10
 #define EAT_MAX_HEALTH   3     // la CPU solo agarra pizza con la barra en 3 o menos (de 10)
+
+typedef struct { s16 cx, y; u8 flags; } Tgt;   // objetivo elegido (centro X, carril, CPU_T_*)
 
 static Player* s_me   = NULL;   // la CPU
 static Player* s_lead = NULL;   // el jugador 1 (persona)
@@ -39,8 +46,31 @@ static s16  s_lx, s_ly;    // donde estaba en la decision anterior
 static u16  s_noProg;      // cuadros queriendo moverse sin avanzar
 static u16  s_far;         // cuadros lejos del P1
 static u8   s_contT;       // reloj del START virtual del continue
+static u8   s_jumpCd;      // espera para el proximo salto de ataque
+static bool s_airKick;     // el salto en curso es de ataque (patada voladora)
+static Tgt  s_tgt;         // el objetivo de la ultima decision (para la patada en el aire)
 
 static inline s16 iabs(s16 v) { return (v < 0) ? (s16)-v : v; }
+
+// --- Registro de objetivos que NO son soldiers del pool (jefes, Mousers, ...) -----------------
+// Cada modulo llama a cpuAllyTarget() desde su update, una vez por cuadro por cada uno que este vivo y se pueda
+// golpear. La entrada vale TGT_FRESH cuadros (si el modulo deja de llamar, sale sola).
+#define TGT_MAX    10
+#define TGT_FRESH  3
+typedef struct { s16 cx, y; u8 flags; u32 stamp; } TgtReg;
+static TgtReg s_reg[TGT_MAX];
+static u8     s_regN;
+void cpuAllyTarget(s16 cx, s16 feetY, u8 flags) {
+    if (!coopCpu) return;
+    const u32 now = vtimer;
+    u8 slot = TGT_MAX;
+    for (u8 i = 0; i < s_regN; i++) {
+        if ((u32)(now - s_reg[i].stamp) > TGT_FRESH) { slot = i; break; }   // reusar una vencida
+    }
+    if (slot == TGT_MAX) { if (s_regN >= TGT_MAX) return; slot = s_regN++; }
+    s_reg[slot].cx = cx; s_reg[slot].y = feetY; s_reg[slot].flags = flags; s_reg[slot].stamp = now;
+}
+
 
 bool cpuAllyActive(void) {
     return coopCpu && numJugadores() == 2;
@@ -51,6 +81,7 @@ void cpuAllyRegister(Player* p) {
         s_me = p;
         s_tick = 0; s_joy = 0; s_bHeld = FALSE; s_follow = FALSE;
         s_lx = p->x; s_ly = p->y; s_noProg = 0; s_far = 0;
+        s_jumpCd = 0; s_airKick = FALSE; s_regN = 0;
     } else {
         s_lead = p;
         if (coopCpu) enemyPoolSetLive(FALSE);   // arranque de nivel: lo reactiva enemyPoolAcquire (revivePlayer lo restituye)
@@ -92,27 +123,44 @@ static inline bool enemyLive(const Enemy* e) {
     }
 }
 
-// Soldier al que ir: el de menor "costo" (distancia + 2 x carril + penalidades), entre los que
-// estan en pantalla.
-static Enemy* pickTarget(const Player* me, s16 mcx) {
-    Enemy* pool = enemyPool();
-    if (!pool) return NULL;
+// Objetivo al que ir: el de menor "costo" (distancia + 2 x carril + penalidades), entre los que estan en
+// pantalla: soldiers del pool y todo lo registrado con cpuAllyTarget (jefes, Mousers, ...).
+static bool pickTarget(const Player* me, s16 mcx, Tgt* out) {
     const bool leadHits = (s_lead && !isPlayerGameOver(s_lead) && isPlayerAttackActive(s_lead));
     const s16 lcx = s_lead ? (s16)(s_lead->x + PLAYER_SPRITE_W / 2) : 0;
-    Enemy* best = NULL;
+    bool found = FALSE;
     s16 bestCost = 0x7FFF;
-    for (u8 i = 0; i < MAX_ENEMIES; i++) {
-        Enemy* e = &pool[i];
-        if (!enemyLive(e)) continue;
-        s16 ecx = (s16)(e->x + e->w / 2);
-        if (ecx < me->boundLeft - TARGET_MARGIN || ecx > me->boundLeft + SCREEN_W + TARGET_MARGIN) continue;
-        s16 cost = (s16)(iabs((s16)(ecx - mcx)) + 2 * iabs((s16)(e->y - me->y)));
-        if (e->state == ENEMY_STATE_HURT) cost = (s16)(cost + HURT_PEN);
-        if (leadHits && iabs((s16)(ecx - lcx)) < LEAD_HIT_DX && iabs((s16)(e->y - s_lead->y)) < 10)
-            cost = (s16)(cost + LEAD_HIT_PEN);
-        if (cost < bestCost) { bestCost = cost; best = e; }
+
+    Enemy* pool = enemyPool();
+    if (pool) {
+        for (u8 i = 0; i < MAX_ENEMIES; i++) {
+            Enemy* e = &pool[i];
+            if (!enemyLive(e)) continue;
+            s16 ecx = (s16)(e->x + e->w / 2);
+            if (ecx < me->boundLeft - TARGET_MARGIN || ecx > me->boundLeft + SCREEN_W + TARGET_MARGIN) continue;
+            s16 cost = (s16)(iabs((s16)(ecx - mcx)) + 2 * iabs((s16)(e->y - me->y)));
+            if (e->state == ENEMY_STATE_HURT) cost = (s16)(cost + HURT_PEN);
+            if (leadHits && iabs((s16)(ecx - lcx)) < LEAD_HIT_DX && iabs((s16)(e->y - s_lead->y)) < 10)
+                cost = (s16)(cost + LEAD_HIT_PEN);
+            if (cost < bestCost) { bestCost = cost; out->cx = ecx; out->y = e->y; out->flags = 0; found = TRUE; }
+        }
     }
-    return best;
+    const u32 now = vtimer;
+    for (u8 i = 0; i < s_regN; i++) {
+        const TgtReg* r = &s_reg[i];
+        if ((u32)(now - r->stamp) > TGT_FRESH) continue;
+        if (r->cx < me->boundLeft - TARGET_MARGIN || r->cx > me->boundLeft + SCREEN_W + TARGET_MARGIN) continue;
+        s16 dy = (r->flags & CPU_T_AIR) ? 0 : (s16)(r->y - me->y);        // el volador no obliga a cambiar de carril
+        s16 cost = (s16)(iabs((s16)(r->cx - mcx)) + 2 * iabs(dy));
+        if (leadHits && iabs((s16)(r->cx - lcx)) < LEAD_HIT_DX && iabs((s16)(r->y - s_lead->y)) < 10)
+            cost = (s16)(cost + LEAD_HIT_PEN);
+        if (cost < bestCost) {
+            bestCost = cost; out->cx = r->cx;
+            out->y = (r->flags & CPU_T_AIR) ? me->y : r->y;
+            out->flags = r->flags; found = TRUE;
+        }
+    }
+    return found;
 }
 
 static void teleportToLead(Player* me) {
@@ -136,17 +184,31 @@ static void think(Player* me) {
     s8   goDir = 0;        // hacia donde quiere ir (para el salto del atasco)
     bool goUp  = FALSE;    // el destino esta en un carril mas arriba
 
-    Enemy* tg = pickTarget(me, mcx);
-    if (tg) {
-        const s16 dx = (s16)((tg->x + tg->w / 2) - mcx);
-        const s16 dy = (s16)(tg->y - me->y);
+    s_airKick = FALSE;
+    if (s_jumpCd > AI_PERIOD) s_jumpCd = (u8)(s_jumpCd - AI_PERIOD); else s_jumpCd = 0;
+
+    Tgt tg;
+    if (pickTarget(me, mcx, &tg)) {
+        s_tgt = tg;
+        const bool air = (tg.flags & CPU_T_AIR) != 0;
+        const s16 dx = (s16)(tg.cx - mcx);
+        const s16 dy = (s16)(tg.y - me->y);
         const s16 adx = iabs(dx), ady = iabs(dy);
         const s8  side = (dx >= 0) ? 1 : -1;
-        if (ady > LANE_DY) { j |= (dy > 0) ? BUTTON_DOWN : BUTTON_UP; wantMove = TRUE; goUp = (dy < 0); }
-        if (adx > STAND_DX) { j |= (side > 0) ? BUTTON_RIGHT : BUTTON_LEFT; wantMove = TRUE; goDir = side; }
-        if (adx <= ATK_DX && ady <= ATK_DY) {
+        const s16 standDx = air ? AIR_DX : STAND_DX;
+        const s16 laneTol = air ? AIR_DY : LANE_DY;
+        if (ady > laneTol) { j |= (dy > 0) ? BUTTON_DOWN : BUTTON_UP; wantMove = TRUE; goUp = (dy < 0); }
+        if (adx > standDx) { j |= (side > 0) ? BUTTON_RIGHT : BUTTON_LEFT; wantMove = TRUE; goDir = side; }
+        const bool grounded = (me->state == STATE_IDLE || me->state == STATE_WALKING);
+        if (air) {
+            // Volador: nada de golpes en el suelo; debajo de el, salta y patea (la altura del salto lo alcanza).
+            s_bHeld = FALSE;
+            if (grounded && !s_jumpCd && adx <= AIR_DX + 6 && ady <= AIR_DY) {
+                j = BUTTON_C; s_airKick = TRUE; s_jumpCd = JUMP_CD; wantMove = FALSE;
+            }
+        } else if (adx <= ATK_DX && ady <= ATK_DY) {
             if (me->dir != side) {
-                j |= (side > 0) ? BUTTON_RIGHT : BUTTON_LEFT;      // se da vuelta hacia el soldier
+                j |= (side > 0) ? BUTTON_RIGHT : BUTTON_LEFT;      // se da vuelta hacia el objetivo
             } else if (s_bHeld) {
                 s_bHeld = FALSE;                                   // suelta: el siguiente apretado es otro golpe
             } else {
@@ -155,6 +217,12 @@ static void think(Player* me) {
             }
         } else {
             s_bHeld = FALSE;
+            // Patada voladora: alineada y a media distancia, de vez en cuando salta hacia el.
+            if (grounded && !s_jumpCd && adx >= JUMP_DX_MIN && adx <= JUMP_DX_MAX && ady <= ATK_DY &&
+                (random() % 3) == 0) {
+                j = BUTTON_C | ((side > 0) ? BUTTON_RIGHT : BUTTON_LEFT);
+                s_airKick = TRUE; s_jumpCd = JUMP_CD; wantMove = FALSE;
+            }
         }
         s_follow = FALSE;
     } else if (leadOk) {
@@ -213,9 +281,19 @@ u16 cpuAllyJoy(Player* p) {
         case STATE_ATTACKING:
             if ((s_tick++ % AI_PERIOD) == 0) think(p);
             return s_joy;
-        case STATE_JUMPING:
+        case STATE_JUMPING: {
             s_tick++;
-            return (u16)(s_joy & (BUTTON_UP | BUTTON_DOWN | BUTTON_LEFT | BUTTON_RIGHT));   // en el aire solo direcciones
+            u16 j = (u16)(s_joy & (BUTTON_UP | BUTTON_DOWN | BUTTON_LEFT | BUTTON_RIGHT));   // en el aire solo direcciones
+            if (s_airKick) {
+                // Salto de ataque: vuela hacia el objetivo y, al llegar a la altura de la patada media (la altura elige el
+                // golpe, ver PLAYER_AJ_KICK_*), aprieta B una sola vez (el cuadro anterior no tenia B: es un apretado nuevo).
+                const s16 dx = (s16)(s_tgt.cx - (p->x + PLAYER_SPRITE_W / 2));
+                j &= (u16)~(BUTTON_LEFT | BUTTON_RIGHT);
+                if (iabs(dx) > AIR_DX) j |= (dx > 0) ? BUTTON_RIGHT : BUTTON_LEFT;
+                if (!p->isJumpKicking && p->jumpZ >= PLAYER_AJ_KICK_LOW_Z) j |= BUTTON_B;
+            }
+            return j;
+        }
         default:
             s_tick++;
             s_bHeld = FALSE;

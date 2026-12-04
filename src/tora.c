@@ -1,4 +1,5 @@
 #include "tora.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "difficulty.h"    // diffBossHp / diffBossTrack
 #include "audio.h"         // mouser_hit_sfx, boss_hit, hit_turtles, window_broken_sfx
 #include "boss_flash.h"
@@ -431,6 +432,7 @@ void toraUpdate(Tora* t, Player** pls, u8 nPl, s16 camX) {
     if (t->state == TORA_INACTIVE || t->state == TORA_GONE || !t->sprite) return;
     t->camX = camX;
     s16 x = (s16)(t->xq >> 2), y = (s16)(t->yq >> 2);
+    switch (t->state) { case TORA_TAUNT: case TORA_CHASE: case TORA_PUNCH: case TORA_DASH: case TORA_HURT: cpuAllyTarget(x, y, 0); break; default: break; }   // (03/12) co-op CPU
     Player* tgt = toraNearest(pls, nPl, x);
     s16 px = getPlayerHurtCX(tgt);
     s16 py = getPlayerY(tgt);

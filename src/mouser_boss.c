@@ -1,4 +1,5 @@
 #include "mouser_boss.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "difficulty.h"
 #include "boss_flash.h"
 #include "audio.h"           // baxter_hit_sfx, hit_turtles, boss_scream_rocksteady_vo
@@ -352,6 +353,7 @@ void mbUpdate(MouserBoss* b, Player** pls, u8 nPl, s16 camX) {
     if (b->state == MB_INACTIVE || b->state == MB_GONE) return;
     if (b->invuln) { b->invuln--; b->blink = (u8)((b->invuln & 2) ? 2 : 0); } else b->blink = 0;
     if (b->hitT) b->hitT--;
+    switch (b->state) { case MB_WALK: case MB_FIRE: case MB_SPAWN: case MB_LEAP: case MB_HURT: cpuAllyTarget(b->x, b->gy, 0); break; default: break; }   // (03/12) co-op CPU
     b->timer++;
     if (!b->spr && b->state != MB_DEAD && sprVramFits(mouser_boss.maxNumTile)) {    // no habia VRAM al salir: reintenta
         b->spr = SPR_addSprite(&mouser_boss, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));

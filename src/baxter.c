@@ -1,4 +1,5 @@
 #include "baxter.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // hit_turtles, foot_soldier_explode, mouser_hit_sfx
@@ -525,6 +526,7 @@ void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
         BaxterRat* r = &rats[i];
         if (r->state == RAT_INACTIVE) continue;
         r->timer++;
+    switch (r->state) { case RAT_WALK: case RAT_PAUSE: case RAT_JUMP: case RAT_LATCH: case RAT_HURT: cpuAllyTarget(r->x, r->y, 0); break; default: break; }   // (03/12) co-op CPU
 
         switch (r->state) {
 
@@ -1135,6 +1137,7 @@ void baxterUpdate(Baxter* b, Player** pls, u8 nPl, s16 camX) {
     b->timer++;
     if (b->hurtFlash) b->hurtFlash--;
     if (b->invuln)    b->invuln--;
+    switch (b->state) { case BAXTER_FLY: cpuAllyTarget(b->x, b->gy, CPU_T_AIR); break; default: break; }   // (03/12) co-op CPU
 
     switch (b->state) {
 

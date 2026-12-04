@@ -1,4 +1,5 @@
 #include "robot.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "audio.h"   // electric_shock_sfx (electrocución del látigo)
 #include "sfx_mix.h"
 
@@ -342,6 +343,7 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
     r->cameraOffsetX = cameraX;
     r->timer++;
     if (r->invuln) r->invuln--;
+    switch (r->state) { case ROBOT_FLEE: case ROBOT_BRAKE: case ROBOT_WINDUP: case ROBOT_THROW: case ROBOT_RETRACT: case ROBOT_LASER: case ROBOT_HURT: cpuAllyTarget(r->x, r->y, 0); break; default: break; }   // (03/12) co-op CPU
 
     // Jugador objetivo: el MAS CERCANO en X, entre los que haya (1..4). Los
     // que estan sin vidas no cuentan (salvo que no quede nadie).

@@ -1,4 +1,5 @@
 #include "traag.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // boss_hit, hit_turtles, mouser_hit_sfx
@@ -661,6 +662,7 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
         return;
     }
     if (g->state == TRAAG_INACTIVE || g->state == TRAAG_GONE || !g->sprite) return;
+    switch (g->state) { case TRAAG_STAND: case TRAAG_WALK: case TRAAG_WALK_ON: case TRAAG_TAUNT: case TRAAG_FIRE: case TRAAG_BLOW: case TRAAG_STRUCK: cpuAllyTarget((s16)(g->xq >> 2), (s16)(g->yq >> 2), 0); break; default: break; }   // (03/12) co-op CPU
 
     g->camX = camX;
     g->camY = camY;

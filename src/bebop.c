@@ -1,4 +1,5 @@
 #include "bebop.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "level2_1_limits.h"   // lvl21WalkTop/Bot: la calle real del tramo final
@@ -571,6 +572,7 @@ void bebopUpdate(Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) {
     bebopShotUpdate(pls, nPl, camX, camY);
 
     if (b->state == BEBOP_INACTIVE || b->state == BEBOP_GONE) return;
+    switch (b->state) { case BEBOP_IDLE: case BEBOP_WALK: case BEBOP_WINDUP: case BEBOP_CHARGE: case BEBOP_UPPER: case BEBOP_SHOOT: case BEBOP_HURT: case BEBOP_DUO_MOVE: case BEBOP_DUO_WAIT: cpuAllyTarget((s16)(b->x + BEBOP_FRAME_W / 2), b->y, 0); break; default: break; }   // (03/12) co-op CPU
 
     if (b->armorTimer > 0) b->armorTimer--;
     if (b->state != BEBOP_DEAD) bebopFlashUpdate(b);
