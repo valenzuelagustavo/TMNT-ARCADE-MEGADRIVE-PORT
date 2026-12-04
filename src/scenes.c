@@ -1563,10 +1563,13 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
     // (03/12) CO-OP CPU: la CPU no tiene mando; si el P1 sigue en juego aprieta START sola (gasta un continue como una persona).
     if (p->cpu) joy = cpuAllyContJoy(!solo);
 
+    // (04/12) CO-OP CPU: el continue de la CPU es GRATIS (no resta de los del jugador ni lo frena que no queden) mientras
+    // el P1 siga en juego. Si el P1 tambien esta fuera ('solo') rigen las reglas de siempre (game over).
+    const bool cpuFree = (bool)(p->cpu && !solo);
     // (01/10) SIN continues (o si ya venia fuera del nivel anterior) no hay
     // cuenta: queda fuera directamente y no se muestra nada. Antes el
     // "CONTINUE?" aparecia igual aunque no quedara ningun continue.
-    if (c->state == CONT_NONE && (continuesLeft == 0 || p->outCarried)) {
+    if (c->state == CONT_NONE && !cpuFree && (continuesLeft == 0 || p->outCarried)) {
         if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
         c->state   = CONT_OUT;
         c->prevJoy = joy;
@@ -1586,8 +1589,8 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
 
     if (c->state == CONT_OUT) {
         // Fuera de juego y sin sprite. START con continues lo vuelve a meter.
-        if (continuesLeft > 0 && justPressedJoy(joy, c->prevJoy, BUTTON_START)) {
-            continuesLeft--;
+        if ((cpuFree || continuesLeft > 0) && justPressedJoy(joy, c->prevJoy, BUTTON_START)) {
+            if (!cpuFree) continuesLeft--;      // (04/12) la CPU no gasta
             c->state   = CONT_SELECTING;
             c->sel     = *charSel;
             c->prevJoy = joy;
@@ -1601,7 +1604,7 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
     if (c->state == CONT_COUNTING) {
         // (01/10) El companero gasto el ultimo continue mientras este contaba:
         // se corta la cuenta y queda fuera.
-        if (continuesLeft == 0) {
+        if (continuesLeft == 0 && !cpuFree) {
             contDrawText(h, -1);
             if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
             c->state   = CONT_OUT;
@@ -1609,8 +1612,9 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
             return TRUE;
         }
         // START del joystick del muerto + continues disponibles -> selección.
-        if (continuesLeft > 0 && justPressedJoy(joy, c->prevJoy, BUTTON_START)) {
-            continuesLeft--;
+        if ((cpuFree || continuesLeft > 0) && justPressedJoy(joy, c->prevJoy, BUTTON_START)) {
+            if (!cpuFree) continuesLeft--;      // (04/12) la CPU no gasta
+
             c->state   = CONT_SELECTING;
             c->sel     = *charSel;
             c->prevJoy = joy;

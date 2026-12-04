@@ -8219,3 +8219,11 @@ Pedido de Gustavo: agregarle al spritesheet de Slash una sombra negra con dither
 - rescomp: los cuadros mas grandes suben/bajan unos tiles segun como parte las sombras en sprites (max 59 tiles por cuadro, antes 75; los cuadros con sombra de 1/3/5/6/7 suben 6-12 tiles).
 - El commit incluye la hoja `slash_new_13x13.png` entera, o sea tambien las modificaciones que Gustavo le hizo antes (el ROM la necesita igual: el jefe lee sus 8 filas).
 - Verificado: el script corrio en la PC y la vista previa (tools/_slash_shadow_prev.png, fondo azul x2) se ve bien en los 15 cuadros; rescomp OK; slash_boss.c compila con m68k -O2 sin warnings. NO probado en consola.
+
+
+### 253 (04/12) Co-op CPU: el continue de la CPU no gasta de los continues del jugador
+Pedido de Gustavo: si el segundo jugador lo maneja la CPU y pierde todas las vidas, al continuar no debe restarse de los continues que tenga el jugador.
+- scenes.c, continuePoll: nueva `cpuFree = p->cpu && !solo` (la CPU vuelve gratis mientras el P1 siga en juego). Con cpuFree: el START virtual de la CPU (cpuAllyContJoy) ya no hace `continuesLeft--` (ni en CONT_COUNTING ni en CONT_OUT), y tampoco la frenan los continues en 0 (antes, con 0 la CPU quedaba fuera sin cuenta y el P1 seguia solo) ni el outCarried (si terminaba un nivel caida, ahora vuelve en el siguiente en vez de empezarlo fuera).
+- Sin cambios si el P1 tambien esta fuera ('solo'): rigen las reglas de siempre, sin continues es GAME OVER inmediato (la CPU no puede apretar START sola en ese caso). El P1 sigue gastando su continue normalmente.
+- Ojo: el HUD de continues no muestra la cuenta de la CPU distinta (cuenta chica de 10 s, la CPU confirma y elige sola a los ~1,5 s, como antes).
+- Verificado: scenes.c gcc -fsyntax-only sin errores (warnings que ya estaban). NO compilado con m68k ni probado en consola: probar 2P con CPU, dejar morir a la CPU con 0 continues del P1 (tiene que volver) y verificar que el contador del P1 no baje.
