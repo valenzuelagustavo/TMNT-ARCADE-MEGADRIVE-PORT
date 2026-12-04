@@ -8168,3 +8168,7 @@ Pedido de Gustavo: en el modo 2 jugadores subir el maximo de foot soldiers en ca
 ### 246 (04/12) Fabrica (7-1): maximo 3 foot soldiers vivos con 2 jugadores
 Pedido de Gustavo: con 4 vivos y 2 jugadores la fabrica tiene algo de ralentizacion.
 - level7_1.c: .maxAlive2P 4 -> 3 (con 1 jugador sigue en 4; con 3-4 el default del modo liviano). Cambio de una constante en un campo de StageLevel; no compilado aparte. Si sigue lenta con 2 jugadores, el cuello no es la cantidad de foots (mirar lasers/tubos/cinta de la fabrica o bajar a 2).
+
+
+### 247 (04/12) Opciones: el modo de color "IDW" pasa a llamarse "COMIC"
+Pedido de Gustavo. scenes.c: el valor de COLOR MODE se dibuja como "COMIC" (antes "IDW"; entra de sobra en OPT_VALUE_W = 11) y se actualizaron los comentarios. Los identificadores internos (COLOR_MODE_IDW, IDW_RED_LIGHT en player.c/.h) NO se renombraron: son solo nombres de codigo y no cambian nada de lo que se ve. Solo cambio de texto, no compilado aparte.
