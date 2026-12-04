@@ -171,14 +171,14 @@ static void setAnim(u8 anim, u8 frame) {
 // la altura. Antes eran dos ovalos grises de jump_shadow que se veian como una sombra doble.
 #define SL_SH_W   64
 #define SL_SH_H   16
-static void shadowPlace(s16 camX, bool show) {
+static void shadowPlace(s16 camX, bool show, s8 fixedK) {
     if (!show) { if (S.shSpr[0]) SPR_setVisibility(S.shSpr[0], HIDDEN); return; }
     if (!S.shSpr[0]) {
         S.shSpr[0] = SPR_addSprite(&slash_shadow, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
         if (!S.shSpr[0]) return;
         SPR_setAutoAnimation(S.shSpr[0], FALSE);
     }
-    s16 k = (s16)((S.z * 3) / SL_DIVE_TOP);
+    s16 k = (fixedK >= 0) ? fixedK : (s16)((S.z * 3) / SL_DIVE_TOP);
     if (k < 0) k = 0;
     if (k > 3) k = 3;
     SPR_setFrame(S.shSpr[0], k);
@@ -191,7 +191,7 @@ static void shadowFree(void) {
     if (S.shSpr[0]) { SPR_releaseSprite(S.shSpr[0]); S.shSpr[0] = NULL; }
 }
 
-static void place(s16 camX, bool shadow) {
+static void place(s16 camX, bool shadow, s8 shK) {
     if (S.spr) {
         SPR_setHFlip(S.spr, S.dir < 0);                       // la hoja mira a la derecha
         SPR_setPosition(S.spr, (s16)(S.x - camX - SL_CX), (s16)(S.gy - S.z - stageCamY - SL_FEET[S.anim & 7]));
@@ -199,7 +199,7 @@ static void place(s16 camX, bool shadow) {
         bool hide = (S.blink & 2) || (S.state == SL_DIVE_WAIT) || (S.state == SL_DIVE_UP && S.z > 130);
         SPR_setVisibility(S.spr, hide ? HIDDEN : VISIBLE);
     }
-    shadowPlace(camX, shadow);
+    shadowPlace(camX, shadow, shK);
 }
 
 // ---------------------------------------------------------------------------
@@ -535,7 +535,7 @@ void slSpawn(s16 camX, s16 laneMin, s16 laneMax, s16 platL, s16 platR, s16 water
     S.gCd = 80;
     setState(SL_SWIM);
     setAnim(SL_ANIM_EMERGE, 0);
-    place(camX, FALSE);
+    place(camX, FALSE, -1);
     if (music && !slMusicDone) {
         slMusicDone = TRUE;
         XGM2_setLoopNumber(-1);
@@ -580,6 +580,7 @@ void slUpdate(Player** pls, u8 nPl, s16 camX) {
     explUpdate(camX);
 
     bool shadow = FALSE;
+    s8 shK = -1;                 // tamano fijo de la sombra aparte (-1: segun la altura)
     switch (S.state) {
     case SL_SWIM: {
         S.x = (s16)(S.x - SL_SWIM_SPEED);
@@ -669,6 +670,7 @@ void slUpdate(Player** pls, u8 nPl, s16 camX) {
     }
     case SL_ROLL_WIND: {
         setAnim(SL_ANIM_BALL, (u8)((S.timer >> 2) & 3));
+        shadow = TRUE; shK = 2;
         if (S.phase == 0) {                              // se alinea con el carril de la tortuga
             s16 dy = (s16)(S.tgy - S.gy);
             if (dy > 2) S.gy = (s16)(S.gy + 2); else if (dy < -2) S.gy = (s16)(S.gy - 2);
@@ -679,6 +681,7 @@ void slUpdate(Player** pls, u8 nPl, s16 camX) {
     }
     case SL_ROLL: {
         setAnim(SL_ANIM_BALL, (u8)((S.timer >> 1) & 3));
+        shadow = TRUE; shK = 2;                          // rodando por el piso
         S.x = (s16)(S.x + S.dir * SL_ROLL_SPEED);
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
@@ -747,6 +750,7 @@ void slUpdate(Player** pls, u8 nPl, s16 camX) {
     }
     case SL_LAND:
         setAnim(SL_ANIM_BALL, 0);
+        shadow = TRUE; shK = 2;
         if (S.timer >= SL_LAND_T) startWalk(30);
         break;
     case SL_BLOCK:
@@ -802,5 +806,5 @@ void slUpdate(Player** pls, u8 nPl, s16 camX) {
         if (bossFlashStep(&slFlash, S.hp, S.maxHp))
             PAL_setPalette(PAL3, slFlash.on ? slPalBurn : slash_boss.palette->data, DMA_QUEUE);
     }
-    place(camX, shadow);
+    place(camX, shadow, shK);
 }
