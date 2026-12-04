@@ -60,6 +60,7 @@ LANG_ASSETS = [
     {'en': 'images/lvl_4_garage/kiss/kiss_bubble.png', 'es': 'images/lang/es/kiss_bubble.png', 'pt': 'images/lang/pt/kiss_bubble.png'},
     # --- voice over doblado (tools/gen_voice_es.py convierte res/audio/voice_over_es/*.wav). PT sigue con el ingles. ---
     {'en': 'audio/6650/dinne_turtle.wav',  'es': 'audio/6650/es/cenare_tortuga.wav'},   # dinne_turtle_vo: "Tonight I dine on turtle soup" (2-1, tele)
+    {'en': 'audio/6650/help_me_april.wav', 'es': 'audio/6650/es/ayuda_april.wav'},      # help_me_april_vo: "Help me!" (2-1 tele y arranque de la sala de April)
     {'en': 'audio/6650/i_owe_you_one.wav', 'es': 'audio/6650/es/tedebouna.wav'},        # i_owe_you_vo: "I owe you one" (April, beso)
 ]
 LANGS = ('en', 'es', 'pt')

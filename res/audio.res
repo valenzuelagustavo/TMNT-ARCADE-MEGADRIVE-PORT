@@ -246,6 +246,7 @@ WAV shredder_death_vo  "audio/6650/shredder_death.wav" XGM2 6650
 WAV fire_vo "audio/6650/fire.wav" XGM2 6650
 WAV hang_on_april_vo "audio/6650/hang_on_april.wav" XGM2 6650
 WAV robot_twip_sfx "audio/6650/robot_twip.wav" XGM2 6650
+// (04/12) ROM en espanol: gen_lang_res.py cambia esta ruta por audio/6650/es/ayuda_april.wav (tools/gen_voice_es.py).
 WAV help_me_april_vo "audio/6650/help_me_april.wav" XGM2 6650
 
 // --- Tanda del 14/09 -------------------------------------------------------

@@ -8256,3 +8256,9 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - tools/gen_lang_res.py: dos lineas nuevas en LANG_ASSETS (dinne_turtle.wav -> es/cenare_tortuga.wav, i_owe_you_one.wav -> es/tedebouna.wav). Solo cambia la ROM en espanol; en y pt siguen con el ingles. Los .res del repo siguen en ingles (res/audio.res solo gano dos comentarios). Verificado: --check ok; es -> audio.res apunta a los WAV nuevos, pt/en lo devuelven y queda byte a byte igual.
 - El codigo no cambia: la tele mide la fase de Shredder con sizeof(dinne_turtle_vo) y el beso reproduce i_owe_you_vo (0,567 s entra de sobra en el globo de ~1 s). Para sumar mas VO: ponerlo en voice_over_es/, agregarlo a la lista de gen_voice_es.py y una linea en LANG_ASSETS.
 - NO compilado ni probado en consola: falta armar la ROM en espanol (tools/mapper/build_rom_lang.bat) y escuchar los dos para ajustar volumen si hace falta.
+
+
+### 258 (04/12) Voice over en espanol: ayuda_april ("Help me!")
+- res/audio/voice_over_es/ayuda_april.wav (MONO 8-bit 8000 Hz, 0,733 s, pico 25%) pasa por tools/gen_voice_es.py como los otros dos: 6650 Hz, rms 22% sobre la voz, pico 87,3%, 4.872 B en ROM (el ingles, help_me_april.wav, dura 1,28 s). Sale en res/audio/6650/es/ayuda_april.wav.
+- tools/gen_lang_res.py: linea nueva en LANG_ASSETS (help_me_april.wav -> es/ayuda_april.wav). help_me_april_vo es UN solo simbolo, asi que en la ROM en espanol cambia en sus dos usos: la tele del 2-1 (level2_1.c, fase 0, que mide la fase con sizeof y se adapta al largo) y el arranque de la sala de April de la 2da parte del 1-1 (scenes.c, "Help me!" al revelarse la sala).
+- Verificado: gen_voice_es.py corre; --check ok; es apunta al WAV nuevo y en lo devuelve byte a byte igual. NO compilado ni escuchado en consola.

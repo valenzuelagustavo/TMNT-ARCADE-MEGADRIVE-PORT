@@ -16,6 +16,7 @@ Mismo tratamiento que los otros voice over (ver res/audio.res, "dinne_turtle" y 
 Que WAV reemplaza a cual en la ROM en espanol lo dice tools/gen_lang_res.py (LANG_ASSETS):
   cenare_tortuga.wav -> dinne_turtle_vo  ("Tonight I dine on turtle soup", 2-1, la tele)
   tedebouna.wav      -> i_owe_you_vo     ("I owe you one", April en la cutscene del beso)
+  ayuda_april.wav    -> help_me_april_vo ("Help me!" de April: la tele del 2-1 y el arranque de la 2da parte del 1-1)
 Agregar un VO nuevo: ponerlo en voice_over_es/, sumarlo a la lista de abajo, correr este script y
 agregar su linea en LANG_ASSETS.
 
@@ -96,5 +97,5 @@ def convert(name):
 
 
 if __name__ == '__main__':
-    for nm in ('cenare_tortuga.wav', 'tedebouna.wav'):
+    for nm in ('cenare_tortuga.wav', 'tedebouna.wav', 'ayuda_april.wav'):
         convert(nm)
