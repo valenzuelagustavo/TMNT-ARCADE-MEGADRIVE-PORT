@@ -323,6 +323,10 @@ u16 cpuAllyJoy(Player* p) {
                 if (iabs(dx) > AIR_DX) j |= (dx > 0) ? BUTTON_RIGHT : BUTTON_LEFT;
                 if (!p->isJumpKicking && p->jumpZ >= PLAYER_AJ_KICK_LOW_Z) j |= BUTTON_B;
             }
+            // La entrada mantenida NO conserva C ni B del despegue: think() no corre en el aire, y al aterrizar esos botones
+            // viejos daban un salto nuevo (con patada, s_airKick seguia prendido) hasta que una decision los pisaba: la rafaga de 3.
+            s_joy  = (u16)(j & (BUTTON_UP | BUTTON_DOWN | BUTTON_LEFT | BUTTON_RIGHT));
+            s_tick = 0;      // al aterrizar decide en el primer cuadro
             return j;
         }
         default:

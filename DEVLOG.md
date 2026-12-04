@@ -8111,3 +8111,10 @@ Causas probables: (1) el enfriamiento del salto (150) bajaba 4 por DECISION y la
 - Ritmo de golpes: combos de 3 B y descansa 45 cuadros (antes B sin parar).
 - Ajustes en cpu_ally.c (JUMP_CD, JUMP_CHANCE, ENGAGE_LEAD_R, ENGAGE_NEAR_R, REACT_FRAMES, COMBO_HITS, COMBO_REST).
 - Verificado: gcc -fsyntax-only (cpu_ally.c) sin errores ni warnings. NO compilado con m68k ni probado en consola. Valores estimados: si queda floja o pasiva, subir ENGAGE_LEAD_R / bajar REACT_FRAMES y COMBO_REST.
+
+
+### 239 (03/12) Co-op CPU: la rafaga de tres patadas voladoras era el C del despegue que quedaba "apretado" al aterrizar
+Reporte de Gustavo: seguia dando tres saltos con patada seguidos cada cierto tiempo (aun con el enfriamiento de 5 s: o sea que no eran decisiones nuevas).
+Causa: la IA guarda la entrada decidida (s_joy, con C + direccion para el salto) y la mantiene entre decisiones, pero think() solo corre con la tortuga en el suelo; en el aire no se actualiza. Al aterrizar, hasta la proxima decision (0..3 cuadros) cpuAllyJoy devolvia el s_joy viejo con C: salto nuevo; y como s_airKick seguia prendido, tambien con patada. Ese aterrizaje volvia a dejar el s_joy viejo: cadena hasta que una decision (1 de cada 4 cuadros) caia justo en el suelo.
+- cpu_ally.c: en STATE_JUMPING s_joy se reduce a las direcciones (sin C ni B) y s_tick = 0, asi la primera decision corre en el primer cuadro de suelo y no hay entrada vieja.
+- Verificado: gcc -fsyntax-only (cpu_ally.c). NO compilado con m68k ni probado en consola.
