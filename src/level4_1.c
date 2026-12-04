@@ -1089,6 +1089,8 @@ static u8   doorState;
 static u16  doorTimer;
 static u16  doorStep;
 static bool bebopOut;
+static u16  bebopClear;          // (03/12) cuadros esperando que no quede ningun soldier antes de que salga Bebop
+#define BEBOP_CLEAR_GIVEUP 1800
 static bool rockOut;
 static u16  rockWait;
 
@@ -1719,6 +1721,7 @@ static void bossInit41(void) {
     doorState = DOOR_CLOSED;
     doorTimer = doorStep = 0;
     bebopOut = rockOut = FALSE;
+    bebopClear = 0;
     rockWait = 0;
     aprilSpr = NULL;
     aprHidden41 = FALSE;
@@ -1849,6 +1852,14 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
         bxfSpawn(&bxfly, camX, (s16)(LVL41_WALK_Y_MIN + 4), LVL41_WALK_Y_MAX);
     }
     if (doorState == DOOR_OPEN && !flyMode && !bebopOut) {
+        // (03/12) Bebop carga su paleta "quemada" en PAL2, la de los foot soldiers: con soldiers vivos al salir el jefe
+        // quedaban con los colores cambiados (tester: "Clown Foot Soldiers"; volvian a la normalidad al caer los
+        // jefes). Espera en la puerta abierta a que no quede ninguno (ya no entran mas). Red de seguridad: a los
+        // BEBOP_CLEAR_GIVEUP cuadros los que sobren se sacan sin explosion para no trabar el nivel.
+        if (stageAliveEnemies() > 0) {
+            if (++bebopClear < BEBOP_CLEAR_GIVEUP) goto bebopWaitSoldiers;
+            stageDismissEnemies();
+        }
         bebopOut = TRUE;
         // (01/10) Grito completo y con prioridad; el tema del jefe entra
         // cuando termina (boss_vo.h). Hasta ahi sigue el del garage.
@@ -1860,6 +1871,7 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
         // parpadeo de vida baja de los dos jefes.
         bossFlashLoadLine(PAL2, bebop_boss.palette->data);
     }
+bebopWaitSoldiers:
 
     // --- Rocksteady: cuando Bebop ya salto del ascensor Y hay VRAM ---
     if (!flyMode && bebopOut && !rockOut) {

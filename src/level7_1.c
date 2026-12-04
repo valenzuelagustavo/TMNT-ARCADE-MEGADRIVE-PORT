@@ -394,6 +394,7 @@ static void rod71Release(void) {
 // - La arena sale de la camara en el momento de abrirse la puerta (la camara ya esta clavada).
 #define SB71_ROCK_AFTER       70     // cuadros despues de Bebop (ya salto de la capsula)
 #define SB71_VRAM_RESERVE     24     // aire para las balas y el disparo de Bebop
+#define SB71_CLEAR_GIVEUP   1800     // (03/12) 30 s esperando a que mueran soldiers/Mousers/Rodney antes de que entren los jefes
 #define SB71_VRAM_GIVEUP     900     // sin lugar para Bebop tanto tiempo: se sigue sin sub-jefes
 #define SB71_DOOR_Y          (CAP_BASE_Y + 2)   // pies de quien sale por la puerta (donde salian las abejas)
 #define SB71_BEBOP_DROP       6      // px que Bebop aparece mas abajo que la puerta (si no, asoma por detras de la capsula)
@@ -421,7 +422,7 @@ static Rocksteady  sb71R;
 static BebopArena      sb71BA;
 static RocksteadyArena sb71RA;
 static bool        sb71BOut, sb71ROut;
-static u16         sb71RWait, sb71Wait;
+static u16         sb71RWait, sb71Wait, sb71Clear;   // (03/12) sb71Clear: cuadros esperando que no quede nadie con PAL2/PAL3
 static s16         sb71Cam;            // camara de la pelea (clavada)
 static u8          sb71DuoSt;
 static u16         sb71DuoT, sb71DuoNext;
@@ -433,7 +434,7 @@ static void sb71Init(void) {
     sb71Mega = (bool)(dificultad != DIFICULTAD_ARCADE);
     sb71St = SB_OFF;
     sb71BOut = sb71ROut = FALSE;
-    sb71RWait = sb71Wait = 0;
+    sb71RWait = sb71Wait = sb71Clear = 0;
     sb71DuoSt = SBD_IDLE; sb71DuoT = 0; sb71DuoNext = SB71_DUO_FIRST_T;
     bebopInit(&sb71B);
     rocksteadyInit(&sb71R);
@@ -591,6 +592,17 @@ static void sb71Update(Player** pls, u8 nPl, s16 camX) {
     if (sb71St == SB_OFF || sb71St == SB_DONE) return;
     if (sb71St == SB_WAIT) {
         if (!ffxCapsuleOpened()) return;
+        // (03/12) Bebop y Rocksteady pisan PAL3 (la del foot blanco, tambien de los Mousers y los Rodney) y PAL2 (la de los
+        // soldiers purpura/naranja): con soldiers vivos al entrar los jefes quedaban con los colores cambiados (tester:
+        // "Clown Foot Soldiers"; en Arcade no pasa porque no hay sub-jefes). Los jefes esperan en la puerta abierta a que
+        // no quede nadie con esas paletas (la oleada no avanza: waveBusy71). Red de seguridad: pasados SB71_CLEAR_GIVEUP
+        // cuadros los que sobren se sacan sin explosion (stageDismissEnemies) para no trabar el nivel.
+        if (stageAliveEnemies() + baxterRatAliveCount() + rod71Active() > 0) {
+            if (++sb71Clear < SB71_CLEAR_GIVEUP) return;
+            stageDismissEnemies();
+            baxterRatReleaseAll();
+            rod71Release();
+        }
         // La puerta ya se abrio: Bebop sale apenas haya VRAM.
         if (!sprVramFits((u16)(bebop_boss.maxNumTile + SB71_VRAM_RESERVE)) ||
             SPR_getFreeVRAM() < bebop_boss.maxNumTile + SB71_VRAM_RESERVE) {
@@ -635,7 +647,7 @@ static bool special71(u8 type, s8 side, s16 x, s16 camX) {
         // (26/11) Mega Mode: la capsula sale sin abejas y de ahi salen Bebop y Rocksteady (sb71*).
         if (sb71Mega) {
             if (!ffxCapsuleStart(x, CAP_BASE_Y, 0)) return FALSE;
-            sb71St = SB_WAIT; sb71Wait = 0;
+            sb71St = SB_WAIT; sb71Wait = 0; sb71Clear = 0;
             return TRUE;
         }
         return ffxCapsuleStart(x, CAP_BASE_Y, CAP_BEES);
