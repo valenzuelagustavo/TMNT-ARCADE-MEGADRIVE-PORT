@@ -24,7 +24,7 @@
 // JEFE: BAXTER STOCKMAN (baxter.c). Con las oleadas limpias y la camara en el
 // fondo entra volando por la izquierda; el nivel se gana cuando su nave
 // explota y no quedan ratas. PAL3 es suya.
-// Musica: music_level3 (res/audio.res), el tema del sewer.
+// Musica: music_level3 (res/audio.res), el tema del sewer; en Mega Mode music_level3_mega (03/12).
 // ===========================================================================
 
 #include <genesis.h>
@@ -1355,7 +1355,8 @@ static const StageLevel level31 = {
     .waves        = waves31,
     .nWaves       = sizeof(waves31) / sizeof(waves31[0]),
     .bossFeetX    = 1000,
-    .music        = music_level3,
+    .music        = music_level3,        // Arcade Mode: "10 - The Sewers"
+    .musicMega    = music_level3_mega,   // (03/12) Mega Mode: "30 - The Sewers (Mega Mode)"
     .musicVol     = 80,
     .bossMusic    = music_boss,
     .bossMusicVol = 80,

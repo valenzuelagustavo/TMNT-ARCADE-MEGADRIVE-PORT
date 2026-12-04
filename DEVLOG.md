@@ -8082,3 +8082,13 @@ Causa: el salto del jugador es de altura variable (como el arcade): si C se suel
 - cpu_ally.c: en STATE_JUMPING la CPU mantiene C mientras jumpT < PLAYER_AJ_RISE_F (y no haya empezado la patada): salto completo (~80 px), que ademas sirve para subir escalones. Con el salto completo la patada (B a los 56 px de altura) ahora si llega.
 - El salto del atasco, si hay objetivo, termina en patada hacia el (s_airKick).
 - Verificado: gcc -fsyntax-only (cpu_ally.c). NO compilado con m68k ni probado en consola. Queda por ver por que se atasca (los tres saltos en el lugar indican que quiso moverse sin avanzar): si sigue pasando, hace falta saber contra que objetivo/enemigo.
+
+
+### 236 (03/12) The Sewers: tema propio de Mega Mode ("10 - The Sewers (Scene 2-2) (Mega Mode)")
+Pedido de Gustavo: el tema nuevo del musico suena solo en el Sewer y solo en Mega Mode (Arcade Mode sigue con "10 - The Sewers").
+- res/music/30 - The Sewers (Mega Mode).vgm (copia de res/music/nuevas/..., 59 KB, VGM 1.60 YM2612+SN76489 con el mismo flujo DAC que el resto: va por la misma tuberia). Numero 30 = BGM30 del SOUND TEST (los vgm estan en .gitignore: no entra al repo).
+- tools/music_pack.txt: music_level3_mega|music/30 - The Sewers (Mega Mode).vgm (pista 30, al final: no cambia el indice de ninguna otra); regenerados res/audio.res (bloque MUSIC_PACK) y res/music_ids.h con tools/gen_music_pack.py (31 pistas).
+- stage_level.h/.c: StageLevel.musicMega (opcional) y levelMusic(): si el nivel lo tiene y gameMode == GAME_MODE_MEGA se usa ese tema, tanto al arrancar como en stageResumeMusic (despues de cutscenes/jefe). Los demas niveles no lo definen: igual que antes.
+- level3_1.c: .musicMega = music_level3_mega. scenes.c: SOUND TEST suma BGM30.
+- Revision pedida por el musico ("no se escuchan los arreglos nuevos"): comparados byte a byte los 28 temas de res/music/nuevas contra res/music: son IDENTICOS a los del paquete (ninguno quedo sin pasar). Lo que no hay en nuevas: "Fight!" (el tema de jefe, music_boss; su numeracion salta del 05 al 07), ni arreglos nuevos de Parking Garage/Factory ni de Highway: los de nuevas son los mismos archivos que ya suenan. Hay que pedirle esos archivos nuevos.
+- Verificado: gcc -fsyntax-only (stage_level.c, level3_1.c, scenes.c). NO compilado con m68k ni convertido con rescomp/xgm2tool: el pack se reconstruye al compilar (ROM sube por las muestras PCM nuevas que no compartan con las demas). A mirar: tamano de ROM y que suene en el Sewer en Mega Mode y no en Arcade.

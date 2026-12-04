@@ -223,6 +223,7 @@ typedef struct {
     // --- Audio ---
     const u8*     music;
     u16           musicVol;
+    const u8*     musicMega;       // (03/12) tema propio de Mega Mode (NULL = el mismo en los dos modos)
     const u8*     bossMusic;
     u16           bossMusicVol;
     // (01/10) TRUE = el jefe tiene voice over de entrada: stage_level NO

@@ -2757,6 +2757,7 @@ static const u8* const soundTracks[] = {
     music_continue,         // 27 Continue
     music_gameover,         // 28 Game Over
     music_hiscore,          // 29 Enter Your Name (02/12)
+    music_level3_mega,      // 30 The Sewers (Mega Mode) (03/12)
 };
 #define SOUND_TRACK_COUNT  (sizeof(soundTracks) / sizeof(soundTracks[0]))
 
