@@ -1370,7 +1370,7 @@ static const StageLevel level71 = {
     .extraTiles   = TH_VRAM_TILES,     // (18/10) columnas con laser (techno_hazards)
     .bgSlots      = 384,            // >= 358, el peor caso medido
     .maxAlive1P   = 4,               // (18/11) 5 -> 4 (se llenaba de enemigos); (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
-    .maxAlive2P   = 4,
+    .maxAlive2P   = 3,               // (04/12) 4 -> 3 (Gustavo: con 4 vivos y 2 jugadores hay ralentizacion)
     .levelW       = LVL71_W,
     .flipSpans    = lvl71FlipSpans,    // (14/11) voltereta: la diagonal del final de la fabrica
     .flipN        = 1,

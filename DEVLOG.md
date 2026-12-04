@@ -8163,3 +8163,8 @@ Pedido de Gustavo: en el modo 2 jugadores subir el maximo de foot soldiers en ca
 - Tambien vale para el CO-OP CPU (cuenta como 2 jugadores).
 - Ojo: el 2-1 bajo de 3 a 2 el 17/11 por ralentizacion con 2 jugadores (CPU/DMA, no VRAM; la VRAM alcanzaba: pico estimado ~490 de 572). Despues se recorto trabajo de CPU (85) y se midio mejor, pero no se probo con 3 vivos y 2 tortugas: mirar el 2-1 con 2 jugadores en las peleas grandes (ralentizacion, parpadeo de sprites). Si vuelve, la perilla es LVL21_MAX_ALIVE_2P.
 - Verificado: gcc -fsyntax-only (level2_1.c, level8_1.c, level3_1.c) sin errores. NO compilado con m68k ni probado en consola.
+
+
+### 246 (04/12) Fabrica (7-1): maximo 3 foot soldiers vivos con 2 jugadores
+Pedido de Gustavo: con 4 vivos y 2 jugadores la fabrica tiene algo de ralentizacion.
+- level7_1.c: .maxAlive2P 4 -> 3 (con 1 jugador sigue en 4; con 3-4 el default del modo liviano). Cambio de una constante en un campo de StageLevel; no compilado aparte. Si sigue lenta con 2 jugadores, el cuello no es la cantidad de foots (mirar lasers/tubos/cinta de la fabrica o bajar a 2).
