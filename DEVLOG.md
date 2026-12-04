@@ -8099,3 +8099,15 @@ El musico mando "06 - Fight! (Boss Fight).vgm" (carpeta res/music/nuevas, bajada
 - res/music/06 - Fight!.vgm = el nuevo (md5 igual al de nuevas). El anterior queda en res/music/_sin_usar/06 - Fight! (anterior).vgm. Sin cambios de codigo ni de music_pack.txt: music_boss ya apuntaba a ese nombre. Suena en todas las peleas de jefe que usan music_boss (Bebop/Rocksteady 2-1/4-1/7-1, Baxter, Tora, Shogun, Traag...); Krang y Shredder siguen con los suyos.
 - Los VGM estan en .gitignore: este asiento y el DEVLOG son el unico rastro.
 - NO compilado ni convertido con rescomp. A mirar: ROM (mas PCM propio) y volumen: music_boss se toca a 80 (VOL_MUSIC_BOSS) y el tema nuevo lleva mucha mas bateria PCM; si satura o tapa los efectos, bajar ese volumen.
+
+
+### 238 (03/12) Co-op CPU: menos agresiva y sin rafagas de patadas voladoras
+Reporte de Gustavo: tira tres patadas voladoras seguidas y busca al enemigo con demasiada agresividad.
+Causas probables: (1) el enfriamiento del salto (150) bajaba 4 por DECISION y las decisiones solo corren en el suelo, asi que en el aire no descontaba y el tiempo real era otro; (2) el salto del detector de atasco terminaba en patada y se repetia cada 24 cuadros; (3) iba por cualquier enemigo de la pantalla.
+- Relojes por CUADRO (tambien en el aire): enfriamiento del salto de ataque 300 cuadros (5 s), y solo 1 de cada 8 decisiones salta cuando se dan las condiciones (alineada, 58..110 px).
+- El salto del atasco es solo para destrabarse (sin patada), con 50 cuadros de espera entre uno y otro (comparte el reloj con el de ataque).
+- Correa: solo va por enemigos a menos de 120 px del P1 o que ya le caen encima (a menos de 50 px de ella); el resto lo ignora y sigue al P1. Vale para soldiers y para los registrados (jefes, Mousers...). Con el P1 fuera de juego no hay correa.
+- Reaccion: al ver un enemigo nuevo se queda quieta 30 cuadros antes de moverse.
+- Ritmo de golpes: combos de 3 B y descansa 45 cuadros (antes B sin parar).
+- Ajustes en cpu_ally.c (JUMP_CD, JUMP_CHANCE, ENGAGE_LEAD_R, ENGAGE_NEAR_R, REACT_FRAMES, COMBO_HITS, COMBO_REST).
+- Verificado: gcc -fsyntax-only (cpu_ally.c) sin errores ni warnings. NO compilado con m68k ni probado en consola. Valores estimados: si queda floja o pasiva, subir ENGAGE_LEAD_R / bajar REACT_FRAMES y COMBO_REST.

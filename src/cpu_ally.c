@@ -20,6 +20,7 @@ bool coopCpu = FALSE;
 #define LEAD_HIT_PEN     60
 #define HURT_PEN         30    // el que esta siendo golpeado (HURT) tambien
 #define STUCK_JUMP       24    // cuadros sin avanzar -> salta (y cada tanto repite)
+#define STUCK_JUMP_CD    50    // espera entre saltos del atasco
 #define STUCK_TELEPORT   120   // 2 s atascada -> teletransporte
 #define FAR_DX           220   // a esta distancia del P1 ...
 #define FAR_TELEPORT     180   // ... durante 3 s -> teletransporte
@@ -28,7 +29,13 @@ bool coopCpu = FALSE;
 #define TELE_BLINK       45
 #define JUMP_DX_MIN      58    // patada voladora contra un objetivo a esta distancia ...
 #define JUMP_DX_MAX      110   // ... hasta esta
-#define JUMP_CD          150   // cuadros entre saltos de ataque
+#define JUMP_CD          300   // cuadros (5 s) entre saltos de ataque
+#define JUMP_CHANCE      8     // 1 de cada tantas decisiones salta cuando se dan las condiciones
+#define ENGAGE_LEAD_R    120   // solo va por enemigos a esta distancia del P1 ...
+#define ENGAGE_NEAR_R    50    // ... o que ya le caen encima (a esta distancia de ella)
+#define REACT_FRAMES     30    // pausa al ver un enemigo nuevo antes de moverse
+#define COMBO_HITS       3     // golpes seguidos y despues descansa
+#define COMBO_REST       45    // cuadros de descanso entre combos
 #define AIR_DX           14    // objetivo volador (nave de Baxter): se para debajo a esta distancia
 #define AIR_DY           10
 #define EAT_MAX_HEALTH   3     // la CPU solo agarra pizza con la barra en 3 o menos (de 10)
@@ -46,7 +53,11 @@ static s16  s_lx, s_ly;    // donde estaba en la decision anterior
 static u16  s_noProg;      // cuadros queriendo moverse sin avanzar
 static u16  s_far;         // cuadros lejos del P1
 static u8   s_contT;       // reloj del START virtual del continue
-static u8   s_jumpCd;      // espera para el proximo salto de ataque
+static u16  s_jumpCd;      // espera (cuadros) para el proximo salto de ataque / del atasco
+static u8   s_react;       // cuadros que le quedan de "reaccion" ante un enemigo nuevo
+static u8   s_rest;        // cuadros de descanso entre combos
+static u8   s_hits;        // golpes del combo en curso
+static bool s_hadTgt;      // la decision anterior tenia objetivo
 static bool s_airKick;     // el salto en curso es de ataque (patada voladora)
 static Tgt  s_tgt;         // el objetivo de la ultima decision (para la patada en el aire)
 
@@ -82,6 +93,7 @@ void cpuAllyRegister(Player* p) {
         s_tick = 0; s_joy = 0; s_bHeld = FALSE; s_follow = FALSE;
         s_lx = p->x; s_ly = p->y; s_noProg = 0; s_far = 0;
         s_jumpCd = 0; s_airKick = FALSE; s_regN = 0;
+        s_react = 0; s_rest = 0; s_hits = 0; s_hadTgt = FALSE;
     } else {
         s_lead = p;
         if (coopCpu) enemyPoolSetLive(FALSE);   // arranque de nivel: lo reactiva enemyPoolAcquire (revivePlayer lo restituye)
@@ -126,7 +138,8 @@ static inline bool enemyLive(const Enemy* e) {
 // Objetivo al que ir: el de menor "costo" (distancia + 2 x carril + penalidades), entre los que estan en
 // pantalla: soldiers del pool y todo lo registrado con cpuAllyTarget (jefes, Mousers, ...).
 static bool pickTarget(const Player* me, s16 mcx, Tgt* out) {
-    const bool leadHits = (s_lead && !isPlayerGameOver(s_lead) && isPlayerAttackActive(s_lead));
+    const bool leadOk   = (s_lead && !isPlayerGameOver(s_lead));
+    const bool leadHits = (leadOk && isPlayerAttackActive(s_lead));
     const s16 lcx = s_lead ? (s16)(s_lead->x + PLAYER_SPRITE_W / 2) : 0;
     bool found = FALSE;
     s16 bestCost = 0x7FFF;
@@ -138,6 +151,7 @@ static bool pickTarget(const Player* me, s16 mcx, Tgt* out) {
             if (!enemyLive(e)) continue;
             s16 ecx = (s16)(e->x + e->w / 2);
             if (ecx < me->boundLeft - TARGET_MARGIN || ecx > me->boundLeft + SCREEN_W + TARGET_MARGIN) continue;
+            if (leadOk && iabs((s16)(ecx - lcx)) > ENGAGE_LEAD_R && iabs((s16)(ecx - mcx)) > ENGAGE_NEAR_R) continue;   // no se aleja del P1 a buscarlo
             s16 cost = (s16)(iabs((s16)(ecx - mcx)) + 2 * iabs((s16)(e->y - me->y)));
             if (e->state == ENEMY_STATE_HURT) cost = (s16)(cost + HURT_PEN);
             if (leadHits && iabs((s16)(ecx - lcx)) < LEAD_HIT_DX && iabs((s16)(e->y - s_lead->y)) < 10)
@@ -150,6 +164,7 @@ static bool pickTarget(const Player* me, s16 mcx, Tgt* out) {
         const TgtReg* r = &s_reg[i];
         if ((u32)(now - r->stamp) > TGT_FRESH) continue;
         if (r->cx < me->boundLeft - TARGET_MARGIN || r->cx > me->boundLeft + SCREEN_W + TARGET_MARGIN) continue;
+        if (leadOk && iabs((s16)(r->cx - lcx)) > ENGAGE_LEAD_R && iabs((s16)(r->cx - mcx)) > ENGAGE_NEAR_R) continue;
         s16 dy = (r->flags & CPU_T_AIR) ? 0 : (s16)(r->y - me->y);        // el volador no obliga a cambiar de carril
         s16 cost = (s16)(iabs((s16)(r->cx - mcx)) + 2 * iabs(dy));
         if (leadHits && iabs((s16)(r->cx - lcx)) < LEAD_HIT_DX && iabs((s16)(r->y - s_lead->y)) < 10)
@@ -185,7 +200,6 @@ static void think(Player* me) {
     bool goUp  = FALSE;    // el destino esta en un carril mas arriba
 
     s_airKick = FALSE;
-    if (s_jumpCd > AI_PERIOD) s_jumpCd = (u8)(s_jumpCd - AI_PERIOD); else s_jumpCd = 0;
 
     Tgt tg;
     bool hasTgt = FALSE;
@@ -213,21 +227,23 @@ static void think(Player* me) {
                 j |= (side > 0) ? BUTTON_RIGHT : BUTTON_LEFT;      // se da vuelta hacia el objetivo
             } else if (s_bHeld) {
                 s_bHeld = FALSE;                                   // suelta: el siguiente apretado es otro golpe
-            } else {
+            } else if (!s_rest) {
                 j |= BUTTON_B;
                 s_bHeld = TRUE;
+                if (++s_hits >= COMBO_HITS) { s_hits = 0; s_rest = COMBO_REST; }   // combo de 3 y descansa
             }
         } else {
             s_bHeld = FALSE;
             // Patada voladora: alineada y a media distancia, de vez en cuando salta hacia el.
             if (grounded && !s_jumpCd && adx >= JUMP_DX_MIN && adx <= JUMP_DX_MAX && ady <= ATK_DY &&
-                (random() % 3) == 0) {
+                (random() % JUMP_CHANCE) == 0) {
                 j = BUTTON_C | ((side > 0) ? BUTTON_RIGHT : BUTTON_LEFT);
                 s_airKick = TRUE; s_jumpCd = JUMP_CD; wantMove = FALSE;
             }
         }
         s_follow = FALSE;
     } else if (leadOk) {
+        s_hits = 0;
         const s16 dx = (s16)((s_lead->x + PLAYER_SPRITE_W / 2) - mcx);
         const s16 dy = (s16)(s_lead->y - me->y);
         const s16 adx = iabs(dx);
@@ -242,12 +258,17 @@ static void think(Player* me) {
         s_bHeld = FALSE;
     }
 
+    // Enemigo recien visto: se queda un instante (no sale disparada).
+    if (hasTgt && !s_hadTgt) s_react = REACT_FRAMES;
+    s_hadTgt = hasTgt;
+    if (hasTgt && s_react) { j = 0; wantMove = FALSE; s_bHeld = FALSE; s_airKick = FALSE; }
+
     // --- Atasco: sin avanzar mientras queria moverse ---
     if (wantMove && me->x == s_lx && me->y == s_ly && me->state != STATE_ATTACKING) {
         s_noProg = (u16)(s_noProg + AI_PERIOD);
-        if (s_noProg >= STUCK_JUMP && (s_noProg % STUCK_JUMP) == 0 && me->state != STATE_JUMPING) {
-            j |= BUTTON_C;                                         // C = salto (TYPE A, sin remap)
-            s_airKick = hasTgt;                                    // si hay objetivo, el salto del atasco termina en patada hacia el
+        if (s_noProg >= STUCK_JUMP && !s_jumpCd && me->state != STATE_JUMPING) {
+            j |= BUTTON_C;                                         // C = salto (TYPE A, sin remap): solo para destrabarse, sin patada
+            s_jumpCd = STUCK_JUMP_CD;
             if (goUp) j |= BUTTON_UP;                              // subir al piso de arriba
             if (goDir > 0) j |= BUTTON_RIGHT; else if (goDir < 0) j |= BUTTON_LEFT;
         }
@@ -274,6 +295,10 @@ u16 cpuAllyHeld(const Player* p) {
 
 u16 cpuAllyJoy(Player* p) {
     if (p != s_me) return 0;
+    // Los relojes corren por CUADRO, tambien en el aire.
+    if (s_jumpCd) s_jumpCd--;
+    if (s_react)  s_react--;
+    if (s_rest)   s_rest--;
     switch (p->state) {
         case STATE_GRABBED:
             // Agarrada por un soldier: machacar un boton (alterna cada cuadro).
