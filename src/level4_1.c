@@ -1089,8 +1089,12 @@ static u8   doorState;
 static u16  doorTimer;
 static u16  doorStep;
 static bool bebopOut;
-static u16  bebopClear;          // (03/12) cuadros esperando que no quede ningun soldier antes de que salga Bebop
-#define BEBOP_CLEAR_GIVEUP 1800
+// (03/12) El ascensor NO se abre hasta que no quede ningun soldier vivo: Bebop carga su paleta "quemada" en PAL2, la de
+// los foot soldiers, y los que seguian vivos quedaban con los colores cambiados (tester: "Clown Foot Soldiers"). Red de
+// seguridad: a los DOOR_CLEAR_GIVEUP cuadros (30 s) los que sobren se sacan sin explosion para no trabar el nivel.
+static bool doorPending;
+static u16  doorClear;
+#define DOOR_CLEAR_GIVEUP 1800
 static bool rockOut;
 static u16  rockWait;
 
@@ -1721,7 +1725,7 @@ static void bossInit41(void) {
     doorState = DOOR_CLOSED;
     doorTimer = doorStep = 0;
     bebopOut = rockOut = FALSE;
-    bebopClear = 0;
+    doorPending = FALSE; doorClear = 0;
     rockWait = 0;
     aprilSpr = NULL;
     aprHidden41 = FALSE;
@@ -1784,9 +1788,8 @@ static void bossStart41(s16 camX, s16 levelW) {
         bxcSt = BXC_FLASH_IN; bxcT = 0;
         return;
     }
-    doorState = DOOR_OPENING;              // primero se abre la persiana
-    doorTimer = 0;
-    doorStep  = 0;
+    doorPending = TRUE;                    // (03/12) la persiana se abre cuando no quede ningun soldier (ver bossUpdate41)
+    doorClear = 0;
 }
 
 static void bebopHits(Player** pls, u8 nPl) {
@@ -1834,6 +1837,17 @@ static void rockHits(Player** pls, u8 nPl) {
 static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
     // (21/11) pantalla de control: el ascensor sigue cerrado hasta que termina
     if (flyMode && bxcSt != BXC_OFF && bxcSt != BXC_DONE) { bxcUpdate(pls, nPl, camX); return FALSE; }
+    // (03/12) Primero los soldiers; recien sin ninguno vivo se abre la persiana (ya no entran mas).
+    if (doorPending) {
+        if (stageAliveEnemies() > 0) {
+            if (++doorClear < DOOR_CLEAR_GIVEUP) return FALSE;
+            stageDismissEnemies();
+        }
+        doorPending = FALSE;
+        doorState = DOOR_OPENING;          // primero se abre la persiana
+        doorTimer = 0;
+        doorStep  = 0;
+    }
     // --- La persiana: sube de a 8 px (variantes 1..N de la region) ---
     if (doorState == DOOR_OPENING) {
         if (++doorTimer >= DOOR_STEP_TICKS) {
@@ -1852,14 +1866,6 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
         bxfSpawn(&bxfly, camX, (s16)(LVL41_WALK_Y_MIN + 4), LVL41_WALK_Y_MAX);
     }
     if (doorState == DOOR_OPEN && !flyMode && !bebopOut) {
-        // (03/12) Bebop carga su paleta "quemada" en PAL2, la de los foot soldiers: con soldiers vivos al salir el jefe
-        // quedaban con los colores cambiados (tester: "Clown Foot Soldiers"; volvian a la normalidad al caer los
-        // jefes). Espera en la puerta abierta a que no quede ninguno (ya no entran mas). Red de seguridad: a los
-        // BEBOP_CLEAR_GIVEUP cuadros los que sobren se sacan sin explosion para no trabar el nivel.
-        if (stageAliveEnemies() > 0) {
-            if (++bebopClear < BEBOP_CLEAR_GIVEUP) goto bebopWaitSoldiers;
-            stageDismissEnemies();
-        }
         bebopOut = TRUE;
         // (01/10) Grito completo y con prioridad; el tema del jefe entra
         // cuando termina (boss_vo.h). Hasta ahi sigue el del garage.
@@ -1871,7 +1877,6 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
         // parpadeo de vida baja de los dos jefes.
         bossFlashLoadLine(PAL2, bebop_boss.palette->data);
     }
-bebopWaitSoldiers:
 
     // --- Rocksteady: cuando Bebop ya salto del ascensor Y hay VRAM ---
     if (!flyMode && bebopOut && !rockOut) {

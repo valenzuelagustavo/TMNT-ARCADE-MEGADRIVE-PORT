@@ -592,11 +592,9 @@ static void sb71Update(Player** pls, u8 nPl, s16 camX) {
     if (sb71St == SB_OFF || sb71St == SB_DONE) return;
     if (sb71St == SB_WAIT) {
         if (!ffxCapsuleOpened()) return;
-        // (03/12) Bebop y Rocksteady pisan PAL3 (la del foot blanco, tambien de los Mousers y los Rodney) y PAL2 (la de los
-        // soldiers purpura/naranja): con soldiers vivos al entrar los jefes quedaban con los colores cambiados (tester:
-        // "Clown Foot Soldiers"; en Arcade no pasa porque no hay sub-jefes). Los jefes esperan en la puerta abierta a que
-        // no quede nadie con esas paletas (la oleada no avanza: waveBusy71). Red de seguridad: pasados SB71_CLEAR_GIVEUP
-        // cuadros los que sobren se sacan sin explosion (stageDismissEnemies) para no trabar el nivel.
+        // (03/12) Soldiers: ya no hay (la capsula no sale con ninguno vivo, ver special71). Quedan por si acaso los Mousers de
+        // los huecos y los Rodney, que tambien usan PAL3 (la que pisa Bebop): los jefes esperan en la puerta abierta a que
+        // mueran. Red de seguridad: pasados SB71_CLEAR_GIVEUP cuadros los que sobren se sacan sin explosion.
         if (stageAliveEnemies() + baxterRatAliveCount() + rod71Active() > 0) {
             if (++sb71Clear < SB71_CLEAR_GIVEUP) return;
             stageDismissEnemies();
@@ -646,6 +644,9 @@ static bool special71(u8 type, s8 side, s16 x, s16 camX) {
     case SP_CAPSULE:
         // (26/11) Mega Mode: la capsula sale sin abejas y de ahi salen Bebop y Rocksteady (sb71*).
         if (sb71Mega) {
+            // (03/12) La capsula no sale mientras queden soldiers vivos (la oleada se queda esperando: el escenario reintenta):
+            // Bebop pisa PAL2/PAL3 y los soldiers vivos quedaban con los colores del jefe (tester: "Clown Foot Soldiers").
+            if (stageAliveEnemies() > 0) return FALSE;
             if (!ffxCapsuleStart(x, CAP_BASE_Y, 0)) return FALSE;
             sb71St = SB_WAIT; sb71Wait = 0; sb71Clear = 0;
             return TRUE;

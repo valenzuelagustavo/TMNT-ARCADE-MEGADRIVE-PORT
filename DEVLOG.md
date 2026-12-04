@@ -8022,3 +8022,10 @@ Causa: al salir Bebop se carga la paleta del jefe "quemada" (parpadeo de vida ba
 - level4_1.c: Bebop espera en la puerta abierta del ascensor hasta que stageAliveEnemies() == 0 (la oleada ya no avanza; la camara sigue clavada); red de seguridad BEBOP_CLEAR_GIVEUP=1800 cuadros (30 s): los que sobren se sacan sin explosion (stageDismissEnemies) para no trabar el nivel.
 - level7_1.c: igual en sb71Update (SB_WAIT): espera a que no queden soldiers + Mousers (baxterRatAliveCount) + Rodney (rod71Active) antes de entrar Bebop; waveBusy71 ya frena las oleadas mientras sb71Busy. SB71_CLEAR_GIVEUP=1800 -> stageDismissEnemies + baxterRatReleaseAll + rod71Release.
 - Verificado: gcc -fsyntax-only (level4_1.c, level7_1.c; el unico warning, hudHealSoon, ya estaba). NO compilado con m68k ni probado en consola. Efecto de juego a mirar: los jefes ya no entran con soldiers en pantalla (hay que matarlos primero, o pasan 30 s).
+
+
+### 229 (03/12) Bebop/Rocksteady: en vez de esperar con la puerta abierta, el ascensor / la capsula no salen hasta matar a los soldiers
+Mejora de 228 (idea de Gustavo): la causa se corta antes, en el disparador, y no queda la puerta abierta sin nadie.
+- level4_1.c: bossStart41 ya no abre la persiana: marca doorPending y bossUpdate41 la abre (DOOR_OPENING) cuando stageAliveEnemies() == 0; red de seguridad DOOR_CLEAR_GIVEUP = 1800 cuadros -> stageDismissEnemies. Se saco la espera de Bebop de 228.
+- level7_1.c: special71 / SP_CAPSULE (Mega Mode) devuelve FALSE mientras haya soldiers vivos: stage_level reintenta (con alive > 0 espera sin limite, no entra en el salteo por VRAM). En sb71Update queda la espera de 228 solo como respaldo para Mousers de los huecos y Rodney (PAL3), sin la parte de soldiers.
+- Verificado: gcc -fsyntax-only (level4_1.c, level7_1.c; solo el warning hudHealSoon que ya estaba). NO compilado con m68k ni probado en consola.
