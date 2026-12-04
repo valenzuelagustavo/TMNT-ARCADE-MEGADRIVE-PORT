@@ -8008,3 +8008,9 @@ Causa: la IA del arcade (ratArcadeMove) trata "tortuga que no se puede golpear" 
 - baxter.c/.h: nuevo baxterRatNoRetreat(bool) (global ratNoRetreat). Con el modo prendido `noRetreat = fierce || ratNoRetreat`: nunca hay `down` (no retroceden ni se sientan) y no inician la mordida cuando la tortuga no se puede golpear (igual que los fierce). Apagado por defecto: el resto de los niveles no cambia.
 - level3_1.c: bossStart31 lo prende; bossInit31 y bossRelease31 lo apagan.
 - Verificado: gcc -fsyntax-only (baxter.c, level3_1.c). NO compilado con m68k ni probado en consola. No toque level7_1 (misma IA, otro jefe): si pasa lo mismo ahi, basta llamar baxterRatNoRetreat(TRUE) en su inicio de jefe.
+
+
+### 227 (03/12) Central Park (nieve): los dos carteles de Pizza Hut pasan a "pizza hut white.png"
+- tools/gen_level_snow.py: PIZZA = [('pizza hut white.png', 1100), ('pizza hut white.png', 2440)] (antes el dorado y el blanco, los dos "com neve"). Misma posicion, misma paleta (el PNG nuevo, 100x100, usa los mismos 10 indices; sin nieve sobre el marco). Regenerados bg_snow_md.png / bg_snow_map.bin / bg_snow_tiles.bin / bg_snow_preview.png y src/level_snow_bg.h (LVLSNOW_BG_TILES 1250 -> 1230; peor caso 376 igual).
+- Las patas de los carteles llegan a y 128 (>= OBST_Y0 126) y el generador las contaba como obstaculo (pared hasta 156 en 3 columnas por cartel). El header commiteado no las tenia; ahora una mascara (pizzaMask) las excluye de la deteccion: lvlSnowWalkTop queda identico al de HEAD.
+- Verificado: el generador corre sin asserts y el fondo se inspecciono a mano (ambos carteles, nuevos). NO compilado con m68k ni visto en consola.
