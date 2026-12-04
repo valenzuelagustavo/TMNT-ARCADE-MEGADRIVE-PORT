@@ -8144,3 +8144,13 @@ Pedido de Gustavo: dejar la agresividad de la IA coop como estaba cuando se impl
 
 ### 243 (04/12) Version 0.7.5
 - GAME_VERSION (src/scenes.c) 0.7.3 -> 0.7.5, pedido de Gustavo (se salta la 0.7.4). Incluye desde la 0.7.3: foot purple con animaciones nuevas y cinta de la fabrica (214-216), RUN en las opciones y creditos con escena de agradecimientos (217-219), saltos del escalon de los foot soldiers (220-221), Shredder con comportamiento del arcade (222-224), ratas y Rey Rata nuevo con chillidos que aceleran en el final de The Sewer (225, 241), Mousers que no se retiran (226), carteles de Central Park (227), Bebop/Rocksteady y sus soldiers (228-229), sin voltereta de pared al caer de un escalon (240), escalon del Sewer durante la pelea con Baxter (232), CO-OP CPU (233-235, 238-239, 242) y la musica nueva (236-237). Cambio de una constante, no se compilo aparte (el texto solo se dibuja en el menu).
+
+
+### 244 (04/12) Se saca el tema viejo de la intro ("01 - Opening Demo") de la ROM
+Pedido de Gustavo: el viejo tema de intro seguia dentro del soundtrack (venia en la carpeta de vgm del musico); sacarlo para ganar espacio.
+- Ya no se usaba para jugar: la intro y la cinematica antes del 1-1 cantan con intro_title_pcm (INTRO_TITLE_PCM 1). Solo quedaba en el paquete XGM2 y en el SOUND TEST.
+- tools/music_pack.txt: sale music_intro_arcade (era la pista 8); gen_music_pack.py regenero res/audio.res (el paquete pasa de 31 a 30 pistas) y res/music_ids.h (MUSIC_PACK_COUNT 30; las pistas siguientes bajan un indice, nadie usa los indices a mano: todo va por music_<nombre>). El vgm se movio a res/music/_sin_usar (los *.vgm estan en .gitignore, no es parte del commit).
+- scenes.c: sale de soundTracks[]; para que BGM mantenga el numero del archivo (los tester citan BGM16, etc.) optDrawSound suma 1 desde la 2da pista: el sound test salta de BGM00 a BGM02 y el resto conserva su numero (ahora llega a BGM30 con 30 pistas). Comentarios actualizados.
+- Queda sin definir music_intro_arcade: solo lo nombran las ramas #else de intro_arcade.c y cinematic_fire.c (INTRO_TITLE_PCM 0, apagadas). Para volver al vgm hay que reponer la linea en music_pack.txt (instrucciones en ese archivo).
+- Ahorro: sin medir (no hay build aca); el vgm pesa 13 KB y rescomp comparte las muestras PCM iguales entre temas, asi que el ahorro real es chico. Mirar el tamano de la ROM al compilar.
+- Verificado: gcc -fsyntax-only de scenes.c sin errores. NO compilado con m68k, NO rescomp, NO probado en consola: mirar el SOUND TEST (BGM00 -> BGM02, y que cada numero siga siendo su tema) y que la intro y la cinematica del 1-1 sigan cantando.

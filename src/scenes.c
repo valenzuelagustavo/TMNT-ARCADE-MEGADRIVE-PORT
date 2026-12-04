@@ -2679,7 +2679,7 @@ SceneId gameModeSkip(SceneId s) {
 //   CONTINUE      00..09                 -> continuesIniciales
 //   CONTROL PAD   TYPE A / B / C / D     -> controlTipo     (player.c)
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
-//   SOUND TEST    BGM00..BGM28           -> A o C = play/stop (todas las pistas, sin codigos)
+//   SOUND TEST    BGM00..BGM30 (sin la 01) -> A o C = play/stop (todas las pistas, sin codigos)
 //   MUSIC         ON / OFF               -> bgmEnabled (24/11; izquierda/derecha o A/C)
 //   COLOR MODE    NORMAL / IDW           -> colorMode (29/11; ver playerSheetPalette en player.c)
 //   EXIT          START (o B en cualquier fila) vuelve a players
@@ -2722,13 +2722,14 @@ static const s16 optHeadX[4] = { 45, 73, 227, 255 };
 // Sound test: TODOS los VGM de musica del juego (29/11: sin codigo secreto ni
 // pistas bloqueadas). El numero BGMnn es el del archivo de res/music ("NN - Titulo.vgm",
 // nombres estandarizados y correlativos, ver tools/music_rename_map.txt), asi que el
-// INDICE de soundTracks coincide con el numero: BGM00 = soundTracks[0].
+// numero es el del archivo (optDrawSound lo calcula del indice de soundTracks).
+// (04/12) Sin la 01 "Opening Demo": la intro cantada va como PCM (INTRO_TITLE_PCM) y el vgm viejo salio de la ROM; el
+// sound test salta de BGM00 a BGM02 y el resto conserva su numero.
 // Solo queda afuera la variante tecnica "01b - Opening Demo (FM6 libre)" (es el 01 con
 // FM6 libre para la voz de la intro) y el jingle del logo de SEGA (musica_intro.vgm,
 // que no es del paquete XGM2 multi-pista y no se toca con playMusicRaw).
 static const u8* const soundTracks[] = {
     music_credits,          // 00 SanSenpai Credit
-    music_intro_arcade,     // 01 Opening Demo
     music_profiles,         // 02 Character Profiles
     music_charselect,       // 03 Choose Your Turtle
     music_level1,           // 04 Fire
@@ -2792,8 +2793,8 @@ static void optDrawPad(void) {
 
 static void optDrawSound(u8 trackIdx, bool playing) {
     char buf[9] = "BGM01   ";
-    // El numero es el del archivo de res/music = el indice de soundTracks.
-    u8 n = trackIdx;
+    // El numero es el del archivo de res/music: el indice de soundTracks, +1 desde la 2da pista (falta la 01).
+    u8 n = (u8)(trackIdx + ((trackIdx >= 1) ? 1 : 0));
     buf[3] = (char)('0' + n / 10);
     buf[4] = (char)('0' + n % 10);
     if (playing) { buf[6] = 'O'; buf[7] = 'N'; }

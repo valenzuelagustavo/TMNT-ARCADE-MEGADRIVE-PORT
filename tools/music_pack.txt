@@ -10,7 +10,9 @@ music_credits|music/00 - SanSenpai Credit.vgm
 music_gameover|music/28 - Game Over.vgm
 music_continue|music/27 - Continue.vgm
 music_ending|music/07 - April is Kidnapped.vgm
-music_intro_arcade|music/01 - Opening Demo.vgm
+# (04/12) "01 - Opening Demo" (music_intro_arcade) SALIO del paquete: la intro y la cinematica cantan con intro_title_pcm (INTRO_TITLE_PCM 1) y
+# ya no usan el vgm. El archivo quedo en res/music/_sin_usar. Para volver al vgm: devolverlo a res/music, agregar aca la linea
+# music_intro_arcade|music/01 - Opening Demo.vgm (en el mismo lugar: indice 8), correr gen_music_pack.py y poner INTRO_TITLE_PCM 0.
 music_level3|music/10 - The Sewers.vgm
 music_garage|music/11 - Parking Garage - The Factory.vgm
 music_freeway|music/14 - Highway Blockade.vgm
