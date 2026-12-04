@@ -238,6 +238,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->isJumpKicking = FALSE;
     p->kickCarry     = 0;
     p->flipPhase     = 0;            // (14/11)
+    p->ledgeFall     = 0;            // (03/12)
     p->flipT         = 0;
     p->flipSide      = 0;
     p->joyId         = joyId;
@@ -1417,6 +1418,7 @@ void updatePlayer(Player* p) {
                 p->jumpZ     = 0;
                 p->jumpT     = 0;
                 p->jumpCut   = 0;
+                p->ledgeFall = 0;           // (03/12) salto de verdad: puede enganchar la pared
                 if (PLAYER_ARCADE_CONTROL) {
                     // (09/10) Salto del arcade: ver PLAYER_AJ_* en player.h
                     p->jumpVq = -PLAYER_AJ_V_Q;
@@ -1551,7 +1553,7 @@ void updatePlayer(Player* p) {
                 wallFlipStep(p, effRight);
                 break;
             }
-            if (flipProbe && playerHasFlipAnim(p) && !p->isSlash && !p->isJumpKicking &&
+            if (flipProbe && playerHasFlipAnim(p) && !p->isSlash && !p->isJumpKicking && !p->ledgeFall &&
                 p->jumpZ >= PLAYER_FLIP_MIN_Z) {
                 s8 wside = flipProbe(p, (s16)(p->x + PLAYER_SPRITE_W / 2));
                 if ((wside > 0 && (joy & BUTTON_RIGHT)) || (wside < 0 && (joy & BUTTON_LEFT))) {
@@ -2465,6 +2467,7 @@ void playerFallTo(Player* p, s16 newFeetY) {
     s16 drop = newFeetY - p->y;
     if (drop <= 0) { p->y = newFeetY; return; }
     p->y      = newFeetY;
+    p->ledgeFall = 1;   // (03/12) cayendo de un escalon: sin voltereta de pared hasta el proximo salto
     p->jumpZ  += drop;
     p->jumpZq  = (s32)p->jumpZ << PLAYER_JUMP_Q;
     // (29/09) Parado: se baja con un SALTITO (PLAYER_DROP_HOP_Q hacia arriba)
@@ -3604,6 +3607,7 @@ void playerJumpIn(Player* p) {
     p->jumpZ     = 0;
     p->jumpT     = 0;
     p->jumpCut   = 0;
+    p->ledgeFall = 0;               // (03/12)
     if (PLAYER_ARCADE_CONTROL) {
         p->jumpVq = -PLAYER_AJ_V_Q;
         p->jumpZq = (s32)PLAYER_AJ_POP << PLAYER_JUMP_Q;
