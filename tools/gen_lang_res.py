@@ -62,6 +62,7 @@ LANG_ASSETS = [
     {'en': 'audio/6650/dinne_turtle.wav',  'es': 'audio/6650/es/cenare_tortuga.wav'},   # dinne_turtle_vo: "Tonight I dine on turtle soup" (2-1, tele)
     {'en': 'audio/6650/help_me_april.wav', 'es': 'audio/6650/es/ayuda_april.wav'},      # help_me_april_vo: "Help me!" (2-1 tele y arranque de la sala de April)
     {'en': 'audio/6650/i_owe_you_one.wav', 'es': 'audio/6650/es/tedebouna.wav'},        # i_owe_you_vo: "I owe you one" (April, beso)
+    {'en': 'audio/6650/say_your_p.wav',     'es': 'audio/6650/es/recen_su_plegaria.wav'},  # say_your_p_sfx: "Say your prayers!" (Rocksteady, 1-2)
 ]
 LANGS = ('en', 'es', 'pt')
 

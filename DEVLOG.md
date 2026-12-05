@@ -8286,3 +8286,10 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - tools/gen_player_p2_sheets.py: genera la hoja del jugador 2 de cada tortuga intercambiando los indices 12<->14 y 13<->15 (reversible, verificado). Supuesto "opcion 2": el artista pinta solo la version P1 y quedan 8 hojas en la ROM (+~130-140 KB por hoja extra como maximo); falta que Gustavo lo confirme frente a cambiar la paleta en pleno juego (opcion 1).
 - Pendiente (fase 2, no hecha): auditar otros assets que comparten PAL1 (hud_1p/hud_2p, turtle_portrait, badges, sprites de cutscenes), repintar efectos de las filas 18, 19, 20, 26, 28, 29, 30 con indices 1-11, y la parte de codigo (playerSheetPalette, SpriteDefinitions P1/P2).
 - Verificado: guia_indices.png y parejas_mega.png revisados a ojo, intercambio P1<->P2 probado. Nada compilado contra el juego ni probado en consola (no hay cambios en src/).
+
+
+### 262 (04/12) Voice over en espanol: "Say your prayers!" de Rocksteady (1-2)
+- Gustavo agrego res/audio/voice_over_es/recen_su_plegaria.wav (8 bit 8 kHz, 2,43 s). Reemplaza a say_your_p_sfx ("SAY YOUR PRAYERS!", al abrirse la capsula del 1-2) solo en la ROM en espanol: tools/gen_lang_res.py (LANG_ASSETS) cambia la ruta a audio/6650/es/recen_su_plegaria.wav; res/audio.res solo suma el comentario (el .res sigue en ingles).
+- tools/gen_voice_es.py: mismo tratamiento que los otros VO (puntas recortadas, 6650 Hz, rms 27% sobre la voz con rodilla suave, fade 5 ms). Salida 2,40 s / 15.941 B (el ingles dura 1,76 s / ~11,8 KB: ~+4 KB en la ROM ES).
+- Tiempos: bossVoStart usa sizeof(say_your_p_sfx), asi que el tema del jefe espera la voz mas larga sin tocar codigo; el globo (BOSS_BUBBLE_SOLID_F 120 + BLINK 45 = 165 f) y el taunt (bossTimer 170 f ~2,8 s) siguen cubriendo los ~144 f de la voz. Si el globo "Digan sus oraciones" tiene que irse junto con la voz, ajustar BOSS_BUBBLE_*.
+- Los WAV no se versionan (.gitignore). NO escuchado ni probado en consola; solo se corrio el conversor y la tabla de gen_lang_res.py (36 entradas x 3 idiomas, sin faltantes).
