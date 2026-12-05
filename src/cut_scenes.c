@@ -346,7 +346,9 @@ SceneId showCutSplinter(void) {
     while (PAL_isDoingFade()) SYS_doVBlankProcess();
 
     const u16 fps = IS_PAL_SYSTEM ? 50 : 60;
-    const u16 talk = IS_PAL_SYSTEM ? SPL_TALK_PAL : SPL_TALK_NTSC;
+    // (05/12) la boca dura lo que dura la voz (sizeof / 6650 Hz): el doblaje al espanol es mas largo que el ingles.
+    // En ingles da lo mismo que antes (8248 B -> 74 cuadros NTSC / 62 PAL = SPL_TALK_*).
+    const u16 talk = (u16)(((u32)sizeof(thank_you_vo) * fps) / 6650);
     u16 prev = 0xFFFF;
     bool skip = FALSE;
 

@@ -431,6 +431,7 @@ WAV tora_vo "audio/6650/tora.wav" XGM2 6650
 // (27/10) Cutscene de Splinter despues de la fabrica (SCENE_CUT_SPLINTER): "Thank you, my turtles!".
 // WAV mono 8-bit a 8000 Hz (1,24 s): rescomp lo resamplea al rate de XGM2 como a los de 11025 Hz,
 // la duracion no cambia. Ver cut_scenes.c.
+// (05/12) ROM en espanol: gen_lang_res.py cambia la ruta de thank_you_vo por audio/6650/es/gracias_tortugas.wav (tools/gen_voice_es.py).
 WAV thank_you_vo "audio/6650/thank_you_my_turtles.wav" XGM2 6650
 // (27/10) Baxter al aparecer: "Yippee-I-Ay!". WAV mono 8-bit a 8000 Hz (1,2 s).
 WAV yippee_vo "audio/6650/yeepi_a_yey.wav" XGM2 6650
