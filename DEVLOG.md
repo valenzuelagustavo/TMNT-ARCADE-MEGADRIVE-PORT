@@ -8315,3 +8315,10 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - src/cut_scenes.c (SCENE_CUT_SPLINTER): la duracion de la boca era fija (SPL_TALK_NTSC 74 / PAL 62, "la voz dura 1,24 s") y con el doblaje mas largo la boca se habria cerrado antes que la voz. Ahora talk = sizeof(thank_you_vo) * fps / 6650: en ingles da lo mismo que antes (74 / 62 cuadros), en espanol ~94 NTSC / ~78 PAL. SPL_TALK_NTSC/PAL quedan definidos pero sin uso (referencia).
 - El tema music_splinter_thanks (2,6 s, solo Mega Mode) y la pausa final (SPL_POST_SECS) no cambian; la voz mas larga sigue entrando en el tema.
 - Verificado: conversor + tabla de gen_lang_res.py (38 entradas x 3 idiomas, sin faltantes) y cut_scenes.c con gcc m68k -O2 -Wall (solo los 2 warnings de char como indice que ya estaban, linea ~695). NO linkeado ni escuchado en consola.
+
+
+### 266 (05/12) Voice over en espanol: la tortuga cae en un hueco de la cloaca ("who put the light out")
+- Gustavo paso un FLAC de ComfyUI (24 kHz estereo, 1,6 s); se paso a WAV mono 16 bit y quedo como res/audio/voice_over_es/caida_hueco.wav (no se versiona: *.wav ignorado). Reemplaza a who_put_light_vo (who_put_the_light_out.wav, 1,30 s) solo en la ROM en espanol: tools/gen_lang_res.py (LANG_ASSETS) -> audio/6650/es/caida_hueco.wav; res/audio.res solo suma el comentario. El globo ya tenia version en espanol (light_out_baloon.png).
+- tools/gen_voice_es.py: mismo tratamiento (puntas recortadas, 6650 Hz, rms 27%, fade 5 ms). Salida 1,42 s / 9.459 B (el ingles son 14.340 B: ~-4,9 KB en la ROM ES).
+- Tiempos: suena cuando el globo aparece (fase 2 del pozo, dojo_props.c / level2_1.c / level_snow.c) y esa fase dura PLAYER_MH_HOLD_TICKS = 96 cuadros (1,6 s NTSC / 1,9 s PAL), asi que 1,42 s entra entera. No hay que tocar codigo.
+- No se pudo comprobar QUE dice la frase (sin reconocimiento de voz en el entorno): se asumio que es la de este VO por lo que pidio Gustavo. Verificado: conversor + tabla de gen_lang_res.py (39 entradas x 3 idiomas, sin faltantes). NO escuchado ni probado en consola.

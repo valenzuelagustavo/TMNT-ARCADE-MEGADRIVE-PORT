@@ -65,6 +65,7 @@ LANG_ASSETS = [
     {'en': 'audio/6650/say_your_p.wav',     'es': 'audio/6650/es/recen_su_plegaria.wav'},  # say_your_p_sfx: "Say your prayers!" (Rocksteady, 1-2)
     {'en': 'audio/6650/come_and_get_them.wav', 'es': 'audio/6650/es/ven_por_ella.wav'},  # come_get_vo: "Come and get her" (Rocksteady, cutscene post-Sewer)
     {'en': 'audio/6650/thank_you_my_turtles.wav', 'es': 'audio/6650/es/gracias_tortugas.wav'},  # thank_you_vo: "Thank you, my turtles!" (Splinter, cutscene post-fabrica)
+    {'en': 'audio/6650/who_put_the_light_out.wav', 'es': 'audio/6650/es/caida_hueco.wav'},  # who_put_light_vo: "Duuuh, who put the light out" (la tortuga en el hueco)
 ]
 LANGS = ('en', 'es', 'pt')
 

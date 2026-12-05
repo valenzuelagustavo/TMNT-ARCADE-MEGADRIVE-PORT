@@ -292,6 +292,7 @@ WAV boss_scream_bebop_vo "audio/6650/boss_scream_bebop.wav" XGM2 6650
 // El RMS cae justo en la banda de voz (20-24%), asi que se mezcla igual que
 // el resto de los voice over (mismo criterio de mezcla).
 // El original de 48k queda al lado como who_put_the_light_out_orig48k.wav.
+// (05/12) ROM en espanol: gen_lang_res.py cambia la ruta de who_put_light_vo por audio/6650/es/caida_hueco.wav (tools/gen_voice_es.py).
 WAV who_put_light_vo "audio/6650/who_put_the_light_out.wav" XGM2 6650
 
 // --- TV de la vidriera (2-1, 27/09) ----------------------------------------
