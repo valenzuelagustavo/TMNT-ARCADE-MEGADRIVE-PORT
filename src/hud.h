@@ -135,26 +135,7 @@ void contResetAll(ContPlayer* conts);
 bool continueStepAll(ContPlayer* conts, Player** pls, HudPlayer* huds,
                      u8 nPl, u16 fps);
 
-// --- Modo 4 jugadores (14/09, reescrito el 16/09) --------------------------
-// Primera version: cuatro bloques pelados de 10 columnas, sin marco, para
-// ahorrar sprites. Ahora van los CUATRO MARCOS, como el arcade.
-//
-// Medido sobre la captura del arcade (320x224): los bordes inferiores de los
-// cuatro marcos caen en x = 17..86 / 89..159 / 161..231 / 233..303, o sea
-// paso de 72px EXACTOS (= el ancho de nuestro marco, 9 tiles) y el conjunto
-// centrado en pantalla. Redondeando a columna de tile (el CONTENIDO del HUD
-// son tiles de BG_A y tiene que caer alineado) queda x = 16/88/160/232, o
-// sea columnas 2/11/20/29: los cuatro bloques se tocan sin solaparse y
-// sobran 2 columnas de cada lado. Y = 0, como en el arcade.
-//
-// Sin retratos: en el arcade tampoco los hay con 4 jugadores y no queda hueco.
-#define HUD4_X0            16                      // x del marco del jugador 0
-#define HUD4_BASECOL0      (HUD4_X0 / 8)           // 2
-#define HUD4_BLOCK_COLS    HUD_TILE_W              // 9 columnas: marcos pegados
-#define HUD4_LABEL_DX      8                       // (06/10) cartel "1UP" dentro del marco
-#define HUD4_LABEL_COL     1                       // (legacy) etiqueta dentro del bloque
-
-// Columna de tile donde arranca el HUD del jugador k (0..3), segun el modo.
+// Columna de tile donde arranca el HUD del jugador k (0..1).
 u16 hudPlayerCol(u8 k);
 
 // Joystick / personaje / cantidad de jugadores (implementados en scenes.c).

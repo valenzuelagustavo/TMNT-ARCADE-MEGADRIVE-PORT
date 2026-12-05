@@ -308,10 +308,8 @@ extern u8 cantidadJugadores;
 // jugadores y 3 soldiers: ~490 de 572.
 #define LVL21_MAX_ALIVE_1P     4
 // (17/11) 2P 3 -> 2: con 2 jugadores se sentian ralentizaciones (CPU/DMA, no VRAM: la VRAM alcanzaria).
-// (04/12) 2P 2 -> 3 (pedido de Gustavo: 3 foots a la vez con 2 jugadores). Con 3-4 jugadores sigue en 2 (modo liviano: el
-// limite ahi es el parpadeo por linea, ver maxAlive4P en stage_level.h).
+// (04/12) 2P 2 -> 3 (pedido de Gustavo: 3 foots a la vez con 2 jugadores).
 #define LVL21_MAX_ALIVE_2P     3
-#define LVL21_MAX_ALIVE_4P     2
 
 // (11/11) ESPACIAR LAS ENTRADAS (ver STAGE_SPAWN_GAP en stage_level.c): un soldier por vez y con
 // la cola de DMA del cuadro baja; si nunca baja, pasados SPAWN_FORCE cuadros entra igual.
@@ -412,8 +410,6 @@ static void spawnDone(void) { spawnCd = SPAWN_GAP; spawnDmaWait = 0; }
 #define START_P1_X        40
 #define START_P1_Y       210
 #define START_P2_Y       232     // un poco mas abajo que el P1
-#define START_P3_Y       188
-#define START_P4_Y       248
 
 // (17/09) El P2 nacia fuera de la franja muerta de la camara
 // (CAM_DEAD_ZONE_RIGHT = 120) y el nivel arrancaba con un scroll involuntario.
@@ -1736,8 +1732,7 @@ SceneId showScene21() {
     // (128) + retratos (32) + 3 soldiers (168) + los props de una pantalla (~160).
     // Antes estaba en 768 de ring / 636 de sprites con las cuentas viejas (169
     // por tortuga, 80 por morado).
-    const u16 hudTiles = (u16)(((numJugadores() > 2) ? MAX_PLAYERS : 2)
-                               * HUD_VRAM_PER_PLAYER);
+    const u16 hudTiles = (u16)(2 * HUD_VRAM_PER_PLAYER);
     SPR_initEx((u16)(TILE_FONT_INDEX - (TILE_USER_INDEX + hudTiles
                                         + LVL21_RING_TILES)));
 
@@ -1760,7 +1755,7 @@ SceneId showScene21() {
     u16 hudVram = TILE_USER_INDEX;
     // Un bloque de barra POR JUGADOR (minimo 2, para que con 1-2 jugadores el
     // fondo arranque exactamente donde arrancaba antes).
-    u16 barBlocks = (u16)((nPl > 2) ? MAX_PLAYERS : 2) * HUD_VRAM_PER_PLAYER;
+    u16 barBlocks = (u16)2 * HUD_VRAM_PER_PLAYER;
     u16 bgVram  = TILE_USER_INDEX + barBlocks;
     lvl21BgInit(bgVram, cameraX, cameraY);
 
@@ -1768,11 +1763,11 @@ SceneId showScene21() {
 
     // (01/12) Pool compartido en RAM fija, no en la pila (ver scene_players.h): 672 B menos de pila.
     memset(scenePlayers, 0, sizeof(scenePlayers));
-    Player* pls[MAX_PLAYERS] = { &scenePlayers[0], &scenePlayers[1], &scenePlayers[2], &scenePlayers[3] };
+    Player* pls[MAX_PLAYERS] = { &scenePlayers[0], &scenePlayers[1] };
     // Estado de la cornisa por jugador: si esta parado arriba y si venia del
     // aire (para detectar el frame del aterrizaje).
-    bool plOnPlat[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
-    bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
+    bool plOnPlat[MAX_PLAYERS] = { FALSE, FALSE };
+    bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE };
     for (u8 k = 0; k < MAX_PLAYERS; k++) { plFall[k] = FALSE; plMount[k] = FALSE; }   // (12/11)
     for (u8 k = 0; k < nPl; k++) {
         // La calle no es un pasillo recto: al motor se le da la franja de
@@ -1780,7 +1775,7 @@ SceneId showScene21() {
         // clampToWalk() contra la tabla de limites. Todos nacen en la misma
         // X y en distinta lane (ver START_P*_Y).
         static const s16 startY[MAX_PLAYERS] = {
-            START_P1_Y, START_P2_Y, START_P3_Y, START_P4_Y };
+            START_P1_Y, START_P2_Y };
         initPlayer(pls[k], playerChar(k), playerJoy(k), PAL1,
                    START_P1_X, startY[k]);
         setPlayerLane(pls[k], LVL21_WALK_Y_MIN, LVL21_WALK_Y_MAX);
@@ -1832,7 +1827,7 @@ SceneId showScene21() {
         eStuck[i]  = 0;
         eClimbT[i] = 0; eClimbN[i] = 0;
     }
-    u16 maxAlive = (nPl > 2) ? LVL21_MAX_ALIVE_4P : dosJugadores ? LVL21_MAX_ALIVE_2P : LVL21_MAX_ALIVE_1P;
+    u16 maxAlive = dosJugadores ? LVL21_MAX_ALIVE_2P : LVL21_MAX_ALIVE_1P;
     spawnCd = 0; spawnDmaWait = 0;                    // (11/11)
 
     // Guion: bocas de tormenta + el tirador de dinamita. tntInit/lidInit dejan

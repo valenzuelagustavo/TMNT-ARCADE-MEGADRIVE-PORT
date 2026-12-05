@@ -58,7 +58,7 @@ typedef struct { char name[HS_NAME]; u16 score; u8 ch; } HsEntry;
 
 static HsEntry hsTable[HS_N];
 static bool    hsLoaded = FALSE;
-static s8      hsNew[MAX_PLAYERS] = { -1, -1, -1, -1 };   // puesto recien cargado por cada jugador
+static s8      hsNew[MAX_PLAYERS] = { -1, -1 };   // puesto recien cargado por cada jugador
 
 // Tabla de fabrica: los personajes del juego. (23/10) Mas alta: el 1ro con
 // 290 y de a 30 hacia abajo (antes 100..10).

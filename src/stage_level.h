@@ -298,7 +298,7 @@ typedef struct {
     // camara clavada las tortugas llegan caminando al trigX de la que sigue.
     bool (*waveBusy)(void);
     // (26/11) Opcional: tope de vivos PROPIO de la oleada waveIdx (0 = el del nivel). Solo puede BAJAR el tope
-    // (maxAlive1P/2P/4P): los que sobran esperan y entra uno cada vez que cae uno. Lo usa la nieve (3-1) para
+    // (maxAlive1P/2P): los que sobran esperan y entra uno cada vez que cae uno. Lo usa la nieve (3-1) para
     // la oleada de antes del jefe.
     u16  (*waveAliveCap)(s16 waveIdx);
     // --- Salida ---
@@ -321,10 +321,6 @@ typedef struct {
     // por linea (parpadeo) y la CPU (slowdown): afinarlo probando.
     u16           maxAlive1P;
     u16           maxAlive2P;
-    // (15/11) Idem con 3-4 jugadores (modo liviano). 0 = STAGE_MAX_ALIVE_2P (2):
-    // con 4 tortugas en pantalla el parpadeo por linea ya es el limite, asi que
-    // los topes nuevos de 1P/2P NO se aplican ahi.
-    u16           maxAlive4P;
     // (22/10) PARALLAX: con bands != NULL el fondo streameado (bgRaw/bg) va en
     // BG_A como FRENTE (lo vacio, indice 0, deja ver BG_B), BG_B lleva las
     // bandas y el HUD pasa a WINDOW. Sin primer plano ni capa lejana (fg/far

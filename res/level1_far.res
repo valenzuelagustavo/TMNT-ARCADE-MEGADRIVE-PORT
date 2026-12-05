@@ -11,19 +11,7 @@
 // indexado sobre la paleta de las tortugas (PAL1), se dibuja con TILE_ATTR(PAL1,...).
 SPRITE iron_ball "sprites/iron_ball.png" 4 4 FAST 6
 // (30/11) Desde res/level1.res: solo los carga SPR_addSprite (FAST); ninguno sube sus tiles a mano.
-// (16/09) Marcos 3UP/4UP para el modo de 4 jugadores. Generados a partir de
-// hud_2p.png repintando SOLO la caja del digito (x 8..15, y 0..13 de cada
-// fila) con el fondo local del marco (filas 9-10 = borde claro, fila 11 =
-// sombra) y dibujando el glifo nuevo con el color de la tortuga + sombra.
-// Misma paleta y mismas 4 filas de color -> NO llevan PALETTE propia.
-// (16/10) SACADOS (sin uso: el HUD de 3-4 jugadores es el compartido):
-// SPRITE hud_3p "images/hud/hud_3p.png" 9 4 NONE 0
-// SPRITE hud_4p "images/hud/hud_4p.png" 9 4 NONE 0
-// (06/10) HUD de 3-4 jugadores: el contorno compartido y los carteles
-// "1UP".."4UP" (tools/gen_hud4_shared.py). El contorno va optimizado por
-// TILES (28 en vez de 35): los cuatro marcos usan esos mismos tiles.
-SPRITE hud4_outline "images/hud/hud4_outline.png" 9 4 FAST 0 NONE TILE MAX
-SPRITE hud4_label   "images/hud/hud4_label.png"   3 2 FAST 0
+// (04/12) Aca estaban hud4_outline / hud4_label (HUD de 3-4 jugadores): se sacaron con el multitap.
 // (09/10) "PRESS START" (14/10; antes "PUSH START") del marco vacio del P2
 // (en 1 jugador), con las letras
 // del "INSERT COIN(S)" del HUD del arcade (tools/gen_push_start.py). Una

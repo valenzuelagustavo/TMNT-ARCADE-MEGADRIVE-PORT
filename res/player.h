@@ -123,11 +123,9 @@ typedef enum {
 // ---------------------------------------------------------------------------
 // Constantes de movimiento y física
 // ---------------------------------------------------------------------------
-// (14/09) Tope de jugadores simultaneos. 2 es el modo normal; 4 es el modo
-// secreto que se habilita con el codigo de la pantalla de cantidad de players
-// (necesita multitap). Vive aca y no en hud.h porque el estado persistente
-// entre niveles (vidas/puntaje/barra) tambien se dimensiona con esto.
-#define MAX_PLAYERS         4
+// Tope de jugadores simultaneos: 2. (04/12) Se saco el modo secreto de 4 con multitap. Vive aca y no en
+// hud.h porque el estado persistente entre niveles (vidas/puntaje/barra) tambien se dimensiona con esto.
+#define MAX_PLAYERS         2
 
 #define PLAYER_SPEED        2       // Píxeles por frame
 // --- Salto (28/09: PUNTO FIJO) ---------------------------------------------

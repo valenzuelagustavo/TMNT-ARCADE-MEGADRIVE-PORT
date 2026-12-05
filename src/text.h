@@ -57,7 +57,6 @@
 #define TXT_MENU_1P         L3("1 TURTLE",   "1 TORTUGA",   "1 TARTARUGA")
 #define TXT_MENU_2P         L3("2 TURTLES",  "2 TORTUGAS",  "2 TARTARUGAS")
 #define TXT_MENU_COOP       L3("CO-OP CPU",  "CO-OP CPU",   "CO-OP CPU")   // (03/12) 2 tortugas con la companera de la CONSOLA
-#define TXT_MENU_4P         L3("4 TURTLES",  "4 TORTUGAS",  "4 TARTARUGAS")
 #define TXT_MENU_OPTIONS    L3("OPTIONS",    "OPCIONES",    "OP" C_CED O_TIL "ES")
 
 // Version del juego (abajo a la derecha del menu de jugadores).

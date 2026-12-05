@@ -138,13 +138,8 @@
 #define ROBOT_SPAWN_Y        150   // lane de pies al aparecer (1 jugador / robot #1)
 #define ROBOT_SPAWN_Y2       195   // lane de pies del 2do robot (modo 2 jugadores),
                                    // mismo eje X que el #1 pero distinto Y
-// Modo 4 jugadores: CUATRO robots, mismo eje X, repartidos en las cuatro
-// lanes utiles (BOUND_LANE_TOP 142 .. BOUND_LANE_BOTTOM 200).
-#define LEVEL1_MAX_ROBOTS      4
-#define ROBOT_SPAWN_Y_4P_0   142
-#define ROBOT_SPAWN_Y_4P_1   161
-#define ROBOT_SPAWN_Y_4P_2   180
-#define ROBOT_SPAWN_Y_4P_3   199
+// Un robot por jugador (1-2), mismo eje X.
+#define LEVEL1_MAX_ROBOTS      2
 
 // ---------------------------------------------------------------------------
 // Ataques

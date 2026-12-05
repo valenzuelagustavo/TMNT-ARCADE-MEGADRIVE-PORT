@@ -336,40 +336,21 @@ static Sprite* sparksAddSprite(const SpriteDefinition* sizeDef, u16 vramInd,
 bool slashMode = FALSE;     // (26/10) personaje secreto SLASH en esta partida (1 jugador)
 u8 personajeSeleccionado  = 0;  // P1: 0=Leo 1=Mike 2=Don 3=Raph (columnas de pantalla)
 u8 personaje2Seleccionado = 2;  // P2: 0=Leo 1=Mike 2=Don 3=Raph (columnas de pantalla)
-// (14/09) Modo secreto de CUATRO tortugas: cantidadJugadores puede valer 1..4.
-// Con 4 no se pasa por la seleccion de personaje -- cada joystick tiene su
-// tortuga fija (P1 Leo, P2 Mike, P3 Don, P4 Raph, ver showPlayerSelect).
-u8 cantidadJugadores      = 1;  // 1..4 jugadores
+// (04/12) Se saco el modo de 4 jugadores (multitap): cantidadJugadores vale 1 o 2.
+u8 cantidadJugadores      = 1;  // 1..2 jugadores
 // (03/11) Modo de juego elegido en showModeSelect (GAME_MODE_MEGA / GAME_MODE_ARCADE, scenes.h).
 u8 gameMode               = GAME_MODE_MEGA;
-u8 personaje3Seleccionado = 2;  // P3: Don  (fijo, solo se usa en modo 4P)
-u8 personaje4Seleccionado = 3;  // P4: Raph (fijo, solo se usa en modo 4P)
 
 // ---------------------------------------------------------------------------
-// Joystick de cada jugador (indice 0..3)
+// Joystick de cada jugador (indice 0..1)
 // ---------------------------------------------------------------------------
-// (15/09) ACA ESTABA EL BUG del modo de 4: el jugador 2 no se movia.
-// Con un MULTITAP, SGDK **NO** numera los mandos JOY_1..JOY_4. Su tabla de
-// traduccion (xlt_all en src/joy.c de SGDK v2.11, y la misma en
-// readEa4WayPlay) es:
-//
-//     multitap en el PUERTO 1 -> JOY_1, JOY_3, JOY_4, JOY_5
-//     multitap en el PUERTO 2 -> JOY_2, JOY_6, JOY_7, JOY_8
-//
-// JOY_2 queda RESERVADO para el mando directo del puerto 2. O sea que con el
-// tap en el puerto 1 y el mapeo ingenuo JOY_1..JOY_4 pasaba exactamente lo que
-// pasaba en las pruebas: el jugador 2 (JOY_2) no respondia NUNCA, y los jugadores 3 y
-// 4 en realidad estaban leyendo los pads 2 y 3 del tap -- el pad 4 (JOY_5) no
-// lo leia nadie. Tres se movian y uno no.
-//
-// Vale igual para el Sega Tap / TeamPlayer (PORT_TYPE_TEAMPLAYER) y para el EA
-// 4-Way Play (PORT_TYPE_EA4WAYPLAY): los dos usan la misma tabla.
+// (04/12) Sin multitap: los candidatos son JOY_1 y JOY_2, y los jugadores caen sobre los mandos que
+// realmente hay, en orden (con un solo pad en el puerto 2, el P1 es JOY_2).
 static u16 playerJoyCompute(u8 k);
 
 // (26/11) CACHE POR CUADRO. playerJoy se llama varias veces por cuadro (continuacion, pausa, entrada del P2,
-// ...) y cada llamada arma las listas de mandos y consulta el tipo de puerto/mando (JOY_getPortType x2 +
-// JOY_getJoypadType por candidato): ~3% del CPU en el 2-1. Lo detectado solo cambia en JOY_update (una vez por
-// cuadro), asi que el resultado vale para todo el cuadro. Se recalcula una vez por cuadro y por jugador.
+// ...) y cada llamada consulta el tipo de mando (JOY_getJoypadType): lo detectado solo cambia en JOY_update (una
+// vez por cuadro), asi que el resultado vale para todo el cuadro. Se recalcula una vez por cuadro y por jugador.
 u16 playerJoy(u8 k) {
     static u32 stamp[MAX_PLAYERS];
     static u16 val[MAX_PLAYERS];
@@ -385,55 +366,24 @@ u16 playerJoy(u8 k) {
 }
 
 static u16 playerJoyCompute(u8 k) {
-    static const u16 tap1[MAX_PLAYERS] = { JOY_1, JOY_3, JOY_4, JOY_5 };
-    static const u16 tap2[MAX_PLAYERS] = { JOY_2, JOY_6, JOY_7, JOY_8 };
-    static const u16 pads[MAX_PLAYERS] = { JOY_1, JOY_2, JOY_7, JOY_8 };
-
+    static const u16 cand[MAX_PLAYERS] = { JOY_1, JOY_2 };
     if (k >= MAX_PLAYERS) k = MAX_PLAYERS - 1;
 
-    // (17/09) Ya no se elige UNA tabla y listo: se arma la lista de indices que
-    // PUEDEN tener mando y despues se descartan los que no lo tienen. Asi da
-    // igual si quedo un multitap enchufado de cuando se probo el modo de 4:
-    // los jugadores caen sobre los mandos que hay, en orden.
-    u16 cand[8];
-    u8  nc = 0;
-    u8  t1 = JOY_getPortType(PORT_1);
-    u8  t2 = JOY_getPortType(PORT_2);
-
-    if (t1 == PORT_TYPE_TEAMPLAYER || t1 == PORT_TYPE_EA4WAYPLAY)
-        for (u8 i = 0; i < MAX_PLAYERS; i++) cand[nc++] = tap1[i];
-    else
-        cand[nc++] = JOY_1;
-
-    // El EA 4-Way Play ocupa LOS DOS puertos: no hay un "puerto 2" aparte.
-    if (t1 != PORT_TYPE_EA4WAYPLAY) {
-        if (t2 == PORT_TYPE_TEAMPLAYER)
-            for (u8 i = 0; i < MAX_PLAYERS; i++) cand[nc++] = tap2[i];
-        else
-            cand[nc++] = JOY_2;
-    }
-
-    u16 vivos[8];
+    u16 vivos[MAX_PLAYERS];
     u8  n = 0;
-    for (u8 i = 0; i < nc; i++) {
+    for (u8 i = 0; i < MAX_PLAYERS; i++) {
         u8 tp = JOY_getJoypadType(cand[i]);
         if (tp == JOY_TYPE_PAD3 || tp == JOY_TYPE_PAD6) vivos[n++] = cand[i];
     }
 
-    if (k < n)  return vivos[k];   // caso normal: mandos realmente enchufados
-    if (k < nc) return cand[k];    // red de seguridad, por si la deteccion falla
-    return pads[k];
+    if (k < n) return vivos[k];   // caso normal: mandos realmente enchufados
+    return cand[k];               // red de seguridad, por si la deteccion falla
 }
 
-// Personaje de cada jugador (indice 0..3).
+// Personaje de cada jugador (indice 0..1).
 u8 playerChar(u8 k) {
     if (slashMode && k == 0) return PLAYER_CHAR_SLASH;   // (26/10)
-    switch (k) {
-        case 1:  return personaje2Seleccionado;
-        case 2:  return personaje3Seleccionado;
-        case 3:  return personaje4Seleccionado;
-        default: return personajeSeleccionado;
-    }
+    return (k == 1) ? personaje2Seleccionado : personajeSeleccionado;
 }
 
 // Cantidad de jugadores CLAMPEADA al maximo soportado.
@@ -1014,14 +964,6 @@ static Sprite* hudSprite1    = NULL;
 static Sprite* hudSprite2    = NULL;
 static Sprite* portraitSpr1  = NULL;
 static Sprite* portraitSpr2  = NULL;
-// Modo 4 jugadores: cuatro marcos, sin retratos (ver hud.h).
-// (06/10) El marco es UN contorno compartido (hud4_outline: los cuatro
-// sprites apuntan a los mismos tiles) mas el cartel "1UP".."4UP" de cada uno
-// (hud4_label). Antes eran cuatro sprites enteros de 35 tiles cada uno: con
-// 4 jugadores no quedaba VRAM para los foot soldiers en la cloaca y la camara
-// se quedaba clavada esperando la primera oleada. Ahora son 28 + 4 x 6.
-static Sprite* hud4Spr[MAX_PLAYERS] = { NULL, NULL, NULL, NULL };
-static Sprite* hud4Lbl[MAX_PLAYERS] = { NULL, NULL, NULL, NULL };
 // (09/10) Cartel "PUSH START" del marco vacio del P2 (ver p2JoinPoll).
 static Sprite* p2jSpr = NULL;
 // Fila del spritesheet de los marcos para cada tortuga. (09/10) Los marcos
@@ -1049,7 +991,6 @@ static void hudForgetSprites(void) {
     hudSprite2   = NULL;
     portraitSpr1 = NULL;
     portraitSpr2 = NULL;
-    for (u8 k = 0; k < MAX_PLAYERS; k++) { hud4Spr[k] = NULL; hud4Lbl[k] = NULL; }
     p2jSpr       = NULL;
 }
 
@@ -1057,10 +998,8 @@ static void hudForgetSprites(void) {
 // nivel. En 1 jugador solo se crean los de P1. No consume VRAM de planos
 // (los tiles viven en el area de sprites del motor, SPR_initEx). Los sprites
 // se liberan solos en clearScene (SPR_reset) al terminar la escena.
-// Columna de tile donde arranca el HUD del jugador k. Con 1-2 jugadores son
-// las de siempre (los marcos); con 3-4, cuatro bloques pelados de 10 columnas.
+// Columna de tile donde arranca el HUD del jugador k (los marcos).
 u16 hudPlayerCol(u8 k) {
-    if (numJugadores() > 2) return (u16)(HUD4_BASECOL0 + k * HUD4_BLOCK_COLS);
     return (k == 0) ? HUD_P1_BASECOL : HUD_P2_BASECOL;
 }
 
@@ -1072,35 +1011,6 @@ static void hudCreateSprites(void) {
     // sobre la grilla de tiles -- ver la nota larga en hud.h -- y los RETRATOS
     // ya no se crean: el HUD de partida va limpio, como el arcade. Vuelven a
     // aparecer solo mientras alguien elige tortuga (continue o entrada del P2).
-    //
-    // MODO 4P (16/09): los cuatro marcos, pegados y centrados (x = 16/88/
-    // 160/232). La fila de color la elige el personaje (hudAnimForChar:
-    // 0=Leo 1=Mike 2=Don 3=Raph -> filas 0/3/2/1 del PNG).
-    if (numJugadores() > 2) {
-        static const u8 hudAnimForChar4[] = { 0, 1, 2, 3 };
-        for (u8 k = 0; k < MAX_PLAYERS; k++) {
-            s16 x = (s16)(HUD4_X0 + k * (HUD_TILE_W * 8));
-            // El contorno: el primero reserva y sube los tiles; los otros
-            // tres apuntan ahi (hudSharedSync los sigue si se mueven).
-            if (k == 0)
-                hud4Spr[0] = SPR_addSprite(&hud4_outline, x, HUD_FRAME_Y,
-                                           TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-            else if (hud4Spr[0])
-                hud4Spr[k] = SPR_addSpriteEx(&hud4_outline, x, HUD_FRAME_Y,
-                                             TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE,
-                                                 hud4Spr[0]->attribut & TILE_INDEX_MASK),
-                                             SPR_FLAG_AUTO_VISIBILITY);
-            // El cartel: fila = jugador, frame = color de la tortuga.
-            hud4Lbl[k] = SPR_addSprite(&hud4_label, (s16)(x + HUD4_LABEL_DX), HUD_FRAME_Y,
-                                       TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-            if (hud4Lbl[k]) {
-                SPR_setAutoAnimation(hud4Lbl[k], FALSE);
-                SPR_setAnimAndFrame(hud4Lbl[k], k, hudAnimForChar4[playerChar(k) & 3]);
-            }
-        }
-        return;
-    }
-
     hudSprite1 = SPR_addSprite(&hud_1p, HUD_P1_X, HUD_FRAME_Y,
                                TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (hudSprite1)
@@ -1141,14 +1051,12 @@ static void sprRequestUpload(Sprite* s) {
 #define HUD_HEAL_PERIOD  64    // frames entre pedidos periodicos
 static u32 hudTickT   = 0xFFFFFFFFUL;   // vtimer del ultimo tick (una vez por frame)
 static u16 hudTickN   = 0;              // frames desde hudInit
-static u16 hudIdx[3]  = { 0xFFFF, 0xFFFF, 0xFFFF };   // tile base visto: marco 1, marco 2, contorno 4P
+static u16 hudIdx[2]  = { 0xFFFF, 0xFFFF };   // tile base visto: marco 1, marco 2
 static u8  hudMovedT  = 0xFF;           // frames desde el ultimo cambio (0xFF = nada pendiente)
 
 static void hudRefreshTiles(void) {
     sprRequestUpload(hudSprite1);
     sprRequestUpload(hudSprite2);
-    sprRequestUpload(hud4Spr[0]);          // los otros tres comparten sus tiles
-    for (u8 k = 0; k < MAX_PLAYERS; k++) sprRequestUpload(hud4Lbl[k]);
 }
 
 void hudHealSoon(void) {
@@ -1160,8 +1068,8 @@ static void hudHealTick(void) {
     hudTickT = vtimer;
     hudTickN++;
 
-    Sprite* watch[3] = { hudSprite1, hudSprite2, hud4Spr[0] };
-    for (u8 i = 0; i < 3; i++) {
+    Sprite* watch[2] = { hudSprite1, hudSprite2 };
+    for (u8 i = 0; i < 2; i++) {
         if (!watch[i]) continue;
         u16 idx = (u16)(watch[i]->attribut & TILE_INDEX_MASK);
         if (idx != hudIdx[i]) { hudIdx[i] = idx; hudMovedT = 0; }
@@ -1179,7 +1087,7 @@ void hudInit(void) {
     hudTickN  = 0;
     hudTickT  = 0xFFFFFFFFUL;
     hudMovedT = 0xFF;
-    for (u8 i = 0; i < 3; i++) hudIdx[i] = 0xFFFF;   // el primer tick lo toma como "recien puesto"
+    for (u8 i = 0; i < 2; i++) hudIdx[i] = 0xFFFF;   // el primer tick lo toma como "recien puesto"
     SPR_update();                  // los tiles de los marcos suben ahora, solos en la cola
     SYS_doVBlankProcess();
 }
@@ -1203,10 +1111,8 @@ static Sprite* hudPortraitShow(u8 k, u8 ch) {
 
 void hudFramesToFront(void) {
     hudFront = TRUE;
-    Sprite* s[] = { hudSprite1, hudSprite2, portraitSpr1, portraitSpr2,
-                    hud4Spr[0], hud4Spr[1], hud4Spr[2], hud4Spr[3],
-                    hud4Lbl[0], hud4Lbl[1], hud4Lbl[2], hud4Lbl[3] };
-    for (u8 i = 0; i < 12; i++)
+    Sprite* s[] = { hudSprite1, hudSprite2, portraitSpr1, portraitSpr2 };
+    for (u8 i = 0; i < 4; i++)
         if (s[i]) SPR_setDepth(s[i], SPR_MIN_DEPTH);
 }
 static void hudPortraitHide(u8 k) {
@@ -1336,19 +1242,7 @@ void hudPlayerInit(HudPlayer* h, Player* pl, u16 baseCol, u16 barVram) {
 }
 
 // Redibuja SOLO los elementos que cambiaron. Llamar una vez por frame.
-// (06/10) Los contornos 1..3 del HUD de 4 jugadores usan los tiles del 0.
-// Si el motor de sprites desfragmenta la VRAM (SPR_defragVRAM, tambien
-// adentro de SPR_addSpriteSafe) el del 0 puede mudarse: se los sigue.
-static void hudSharedSync(void) {
-    if (!hud4Spr[0]) return;
-    u16 idx = hud4Spr[0]->attribut & TILE_INDEX_MASK;
-    for (u8 k = 1; k < MAX_PLAYERS; k++)
-        if (hud4Spr[k] && (hud4Spr[k]->attribut & TILE_INDEX_MASK) != idx)
-            SPR_setVRAMTileIndex(hud4Spr[k], idx);
-}
-
 void hudPlayerUpdate(HudPlayer* h) {
-    hudSharedSync();
     hudHealTick();
     s16 hp    = getPlayerHealth(h->pl);
     s16 lives = (s16)getPlayerLives(h->pl);
@@ -1518,20 +1412,12 @@ static void revivePlayer(Player* p, u8 ch, u16 joyId) {
 // al global del personaje de este jugador (se actualiza al confirmar);
 // 'otherChar' es el personaje del OTRO jugador (se saltea al seleccionar; en
 // 1P pasar 0xFF para no saltar ninguno). 'fps' da el ritmo de la cuenta.
-// Helpers del continue por jugador (14/09, para soportar 1..4).
-// Con 3-4 jugadores NO hay marcos ni retratos (ver hudInit): se pasan NULL, y
-// continuePoll ya los tiene guardados contra NULL.
+// Helpers del continue por jugador (1..2).
 static Sprite* contFrameSpr(u8 k) {
-    if (numJugadores() > 2) return NULL;
     return (k == 0) ? hudSprite1 : hudSprite2;
 }
 static u8* contCharSel(u8 k) {
-    switch (k) {
-        case 1:  return &personaje2Seleccionado;
-        case 2:  return &personaje3Seleccionado;
-        case 3:  return &personaje4Seleccionado;
-        default: return &personajeSeleccionado;
-    }
+    return (k == 1) ? &personaje2Seleccionado : &personajeSeleccionado;
 }
 // Personaje que NO se puede elegir al continuar (el del companero). Con mas de
 // dos jugadores no tiene sentido bloquear uno solo, asi que no se bloquea
@@ -1781,10 +1667,8 @@ static void p2InviteShow(u16 baseCol) {
     // manda despues de todos los de profundidad minima, y al volver a la
     // minima se quedan ahi (SGDK no reordena entre iguales).
     if (hudFront) {
-        Sprite* f[] = { hudSprite1, hudSprite2, hud4Spr[0], hud4Spr[1],
-                        hud4Spr[2], hud4Spr[3], hud4Lbl[0], hud4Lbl[1],
-                        hud4Lbl[2], hud4Lbl[3] };
-        for (u8 i = 0; i < 10; i++)
+        Sprite* f[] = { hudSprite1, hudSprite2 };
+        for (u8 i = 0; i < 2; i++)
             if (f[i]) { SPR_setDepth(f[i], SPR_MIN_DEPTH + 1); SPR_setDepth(f[i], SPR_MIN_DEPTH); }
     }
 }
@@ -2105,24 +1989,7 @@ static void titleBgLoad(void) {
 // = 73 frames NTSC / 61 PAL; se toman 78 para dejar cola.
 #define COWABUNGA_HOLD_FRAMES     78
 
-// ---------------------------------------------------------------------------
-// CODIGO SECRETO: modo de CUATRO tortugas (14/09)
-// ---------------------------------------------------------------------------
-// IZQ ABAJO IZQ DER ABAJO DER IZQ IZQ DER DER en la pantalla de cantidad de
-// jugadores. Al acertarlo suena el "COWABUNGA!" y aparece la opcion "4
-// TURTLES". El menu pasa de 3 a 4 filas, asi que se sube una fila (la de mas
-// abajo ya estaba en la 26, la ultima de la pantalla de 28).
-// OJO: ABAJO tambien mueve el cursor mientras se tipea el codigo. Es a
-// proposito: asi funciona cualquier codigo de arcade, y no molesta porque al
-// final se elige la opcion igual.
-// El desbloqueo es STATIC: sobrevive a entrar y salir de OPCIONES o del modo
-// atracto dentro de la misma partida encendida.
-#define SECRET_LEN  10
-static const u16 secretSeq[SECRET_LEN] = {
-    BUTTON_LEFT, BUTTON_DOWN, BUTTON_LEFT,  BUTTON_RIGHT, BUTTON_DOWN,
-    BUTTON_RIGHT, BUTTON_LEFT, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_RIGHT
-};
-static bool secret4P = FALSE;
+// (04/12) Aca estaba el codigo secreto del modo de CUATRO tortugas (multitap): se saco.
 
 // (27/09) CODIGO KONAMI: prende el selector de niveles de la pausa (ver
 // pause_menu.h). Arriba y abajo tambien mueven el cursor del menu, no
@@ -2145,50 +2012,28 @@ static const u16 godSeq[GOD_LEN] = {
 // (23/11) El menu de cantidad de jugadores ahora es TEXTO con title_font (la
 // misma fuente arcade que usa todo el resto del juego), en vez de la imagen
 // con las letras del arte (title_menu3/4, sacadas de ROM). Renglones cada 16 px
-// (2 filas de tiles): filas 18, 20 y 22 (y = 144, 160, 176). Con el secreto de
-// 4 jugadores "4 TURTLES" entra en el tercer renglon y todo sube una fila
-// (filas 16..22), porque el "(C) KONAMI 1989" y el logo de Konami quedan en
-// y = 198 (ver 14/10).
+// (2 filas de tiles): filas 18, 20 y 22 (y = 144, 160, 176). (04/12) Ya no hay
+// opcion de 4 jugadores: siempre son 3 renglones.
 #define MENU_COL         17   // texto desde x = 136 (la cabecita termina en x = 126)
 #define MENU_ROW         18   // primer renglon con 3 opciones (y = 144)
-#if TMNT_LANG == TMNT_LANG_EN
-#define MENU4_ROW        16   // primer renglon con 4 opciones (y = 128)
-#else
-// (29/11) ES/PT: el logo "TURTLES MD" (lang/md/title_menu_bg.png) baja hasta y = 138 (el de Genesis llega a y = 120) y
-// tapaba "1 TORTUGA"/"2 TORTUGAS" del menu de 4: ahi el menu arranca en la misma fila que el de 3 (y = 144) y el 4o
-// renglon (y = 192..198) queda 5 px arriba del "(C) KONAMI 1989" (y >= 204; el logo de Konami en y = 198 esta en x < 83).
-#define MENU4_ROW        18   // primer renglon con 4 opciones (y = 144)
-#endif
-#if TMNT_LANG == TMNT_LANG_EN
-#define MENU_ROWS_SPAN    8   // filas de tiles que ocupa el menu (para limpiar)
-#else
-// (29/11) ES/PT: el menu arranca en la fila 18 (ver MENU4_ROW) y el ultimo renglon del de 4 opciones es la fila 24: limpiar 8
-// filas borraba tambien la 25 del plano A, o sea la mitad de arriba del "(C) KONAMI 1989" del arte (y = 200..207).
-#define MENU_ROWS_SPAN    7
-#endif
+// (04/12) 3 renglones desde la fila MENU_ROW (18, 20, 22): se limpian 6 filas de tiles y no se toca la 25 del plano A (la
+// mitad de arriba del "(C) KONAMI 1989" del arte, y = 200..207).
+#define MENU_ROWS_SPAN    6
 #define MENU_TEXT_W      12   // ancho a limpiar, en tiles
 #define MENU_ITEM_Y0    (MENU_ROW * 8)
-#define MENU4_ITEM_Y0   (MENU4_ROW * 8)
-#define MENU_Y0(f4)     ((f4) ? MENU4_ITEM_Y0 : MENU_ITEM_Y0)
 #define MENU_ITEM_STEP   16
 #define MENU_CURSOR_X   104   // la cabecita, como en el arte
 #define MENU_CURSOR_DY   -6   // la cabecita (16 px) centrada en el renglon de texto
 
-// Dibuja el menu de cantidad de jugadores. Con el secreto desbloqueado son 4
-// filas (y arrancan una fila mas arriba, porque la ultima ya estaba al borde).
+// Dibuja el menu de cantidad de jugadores (3 renglones).
 // La fuente es title_font con PAL2 (cargada en showPlayerSelect).
-static void menuDraw4P(bool with4P) {
-    // Borrar las dos variantes: al desbloquear en vivo hay que sacar la
-    // version de 3 filas antes de dibujar la de 4.
-    VDP_clearTileMapRect(BG_A, MENU_COL, MENU4_ROW, MENU_TEXT_W, MENU_ROWS_SPAN);
+static void menuDraw(void) {
+    VDP_clearTileMapRect(BG_A, MENU_COL, MENU_ROW, MENU_TEXT_W, MENU_ROWS_SPAN);
     // (03/12) "2 TURTLES" pasa a "CO-OP CPU" con DERECHA (ver showPlayerSelect).
     const char* const l2p = coopCpu ? TXT_MENU_COOP : TXT_MENU_2P;
-    const char* const labels3[3] = { TXT_MENU_1P, l2p, TXT_MENU_OPTIONS };
-    const char* const labels4[4] = { TXT_MENU_1P, l2p, TXT_MENU_4P, TXT_MENU_OPTIONS };
-    const u8 n = with4P ? 4 : 3;
-    const u16 row0 = with4P ? MENU4_ROW : MENU_ROW;
-    for (u8 i = 0; i < n; i++)
-        VDP_drawText(with4P ? labels4[i] : labels3[i], MENU_COL, (u16)(row0 + i * 2));
+    const char* const labels[3] = { TXT_MENU_1P, l2p, TXT_MENU_OPTIONS };
+    for (u8 i = 0; i < 3; i++)
+        VDP_drawText(labels[i], MENU_COL, (u16)(MENU_ROW + i * 2));
 }
 
 // (26/10) Version del juego + fecha de compilacion en el menu de titulo, para
@@ -2252,18 +2097,17 @@ SceneId showPlayerSelect() {
     PAL_setPalette(PAL2, title_font_pal.data, CPU);
     VDP_setTextPalette(PAL2);
 
-    // Menu (3 filas, o 4 con el secreto de 4 jugadores desbloqueado).
-    menuDraw4P(secret4P);
+    // Menu (3 filas).
+    menuDraw();
 
     buildVersionDraw();   // (26/10) version del build, abajo a la derecha
 
     Sprite *cursor = SPR_addSprite(&title_cursor, MENU_CURSOR_X,
-                                   MENU_Y0(secret4P) + MENU_CURSOR_DY,
+                                   MENU_ITEM_Y0 + MENU_CURSOR_DY,
                                    TILE_ATTR(PAL0, TRUE, FALSE, FALSE));
 
     u8  selectedOption = 0;
     u16 prev = 0;
-    u8  secretStep = 0;   // progreso dentro de secretSeq
     u16 konamiLast[KONAMI_LEN] = { 0 };   // ultimas entradas (la mas nueva al final)
     u16 godLast[GOD_LEN] = { 0 };         // (30/11) idem para el codigo de prueba (A B A C A B B)
 
@@ -2281,37 +2125,13 @@ SceneId showPlayerSelect() {
 #if PLAYER_SELECT_ANIM_BG
         animBgStep();       // (25/11) fondo animado (justo despues del VBlank)
 #endif
-        // (17/09) por playerJoy(), no JOY_1 a mano: con un multitap enchufado
-        // el mando del jugador 1 NO es JOY_1 (ver playerJoy).
+        // (17/09) por playerJoy(), no JOY_1 a mano: si solo hay un pad en el puerto 2
+        // el mando del jugador 1 es JOY_2 (ver playerJoy).
         u16 value = JOY_readJoypad(playerJoy(0));
 
         // Cualquier boton de cualquiera de los dos joysticks resetea la cuenta
         if (value | JOY_readJoypad(playerJoy(1))) idleTicks = 0;
         else if (++idleTicks >= PLAYER_SELECT_IDLE_TICKS) { goToProfiles = TRUE; break; }
-
-        // --- Codigo secreto de 4 jugadores ---
-        // Se mira UNA direccion por frame (la que se acaba de presionar). Si
-        // no es la esperada, el progreso se reinicia -- pero se vuelve a
-        // probar contra el PRIMER paso, para que tipear el codigo dos veces
-        // seguidas funcione sin tener que soltar nada.
-        if (!secret4P) {
-            u16 dir = 0;
-            if      (justPressedJoy(value, prev, BUTTON_LEFT))  dir = BUTTON_LEFT;
-            else if (justPressedJoy(value, prev, BUTTON_RIGHT)) dir = BUTTON_RIGHT;
-            else if (justPressedJoy(value, prev, BUTTON_UP))    dir = BUTTON_UP;
-            else if (justPressedJoy(value, prev, BUTTON_DOWN))  dir = BUTTON_DOWN;
-            if (dir) {
-                if (dir == secretSeq[secretStep]) secretStep++;
-                else                              secretStep = (dir == secretSeq[0]) ? 1 : 0;
-                if (secretStep >= SECRET_LEN) {
-                    secret4P   = TRUE;
-                    secretStep = 0;
-                    XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo),
-                                   SOUND_PCM_CH2, 15, TRUE, FALSE);
-                    menuDraw4P(TRUE);
-                }
-            }
-        }
 
         // --- Codigo Konami: selector de niveles en la pausa ---
         // Una entrada por frame; se guardan las ultimas 10 y se comparan con
@@ -2364,19 +2184,19 @@ SceneId showPlayerSelect() {
             }
         }
 
-        u8 nOpts = secret4P ? 4 : 3;
+        const u8 nOpts = 3;
         if (justPressedJoy(value, prev, BUTTON_UP))   selectedOption = (u8)((selectedOption + nOpts - 1) % nOpts);
         if (justPressedJoy(value, prev, BUTTON_DOWN)) selectedOption = (u8)((selectedOption + 1) % nOpts);
         if (selectedOption >= nOpts) selectedOption = 0;
 
         // (03/12) Sobre "2 TURTLES": DERECHA -> "CO-OP CPU" (la segunda tortuga la maneja la consola), IZQUIERDA -> vuelve.
         if (selectedOption == 1) {
-            if (justPressedJoy(value, prev, BUTTON_RIGHT) && !coopCpu) { coopCpu = TRUE;  menuDraw4P(secret4P); }
-            else if (justPressedJoy(value, prev, BUTTON_LEFT) && coopCpu) { coopCpu = FALSE; menuDraw4P(secret4P); }
+            if (justPressedJoy(value, prev, BUTTON_RIGHT) && !coopCpu) { coopCpu = TRUE;  menuDraw(); }
+            else if (justPressedJoy(value, prev, BUTTON_LEFT) && coopCpu) { coopCpu = FALSE; menuDraw(); }
         }
 
         SPR_setPosition(cursor, MENU_CURSOR_X,
-                        MENU_Y0(secret4P) + selectedOption * MENU_ITEM_STEP + MENU_CURSOR_DY);
+                        MENU_ITEM_Y0 + selectedOption * MENU_ITEM_STEP + MENU_CURSOR_DY);
 
         if (value & BUTTON_START) break;
 
@@ -2392,24 +2212,13 @@ SceneId showPlayerSelect() {
         return SCENE_PROFILES;
     }
 
-    // Sin el secreto: 0 -> 1 jugador | 1 -> 2 jugadores | 2 -> OPCIONES.
-    // Con el secreto:  0 -> 1 | 1 -> 2 | 2 -> 4 jugadores | 3 -> OPCIONES.
+    // 0 -> 1 jugador | 1 -> 2 jugadores | 2 -> OPCIONES.
     // (OPCIONES no toca cantidadJugadores: vuelve acá al salir.)
-    u8 optOptions = secret4P ? 3 : 2;
+    const u8 optOptions = 2;
     if (selectedOption < optOptions) {
-        cantidadJugadores = (selectedOption == 2) ? 4 : (u8)(selectedOption + 1);
+        cantidadJugadores = (u8)(selectedOption + 1);
         if (selectedOption != 1) coopCpu = FALSE;   // (03/12) CO-OP CPU solo vale confirmando la opcion de 2 jugadores
         slashMode = FALSE;   // (27/11) truco de SLASH desactivado
-        if (cantidadJugadores == 4) {
-            // El multitap ya se declaro al arrancar (ver main.c): los 4 mandos
-            // salen del TeamPlayer del puerto 1 y se leen como JOY_1..JOY_4.
-            // Tortuga fija por jugador: no se pasa por la seleccion de
-            // personaje.
-            personajeSeleccionado  = 0;   // Leo
-            personaje2Seleccionado = 1;   // Mike
-            personaje3Seleccionado = 2;   // Don
-            personaje4Seleccionado = 3;   // Raph
-        }
         // "COWABUNGA!" al confirmar la cantidad de jugadores (14/09).
         // Se sostiene la pantalla lo que dura el wav ANTES de irse a
         // la seleccion de personaje: la escena siguiente arranca su propia
@@ -2432,8 +2241,7 @@ SceneId showPlayerSelect() {
     SPR_end();
     SPR_initEx(752);
 
-    // En 4 jugadores se SALTEA la seleccion de tortuga: cada joystick ya tiene
-    // la suya. OPCIONES es siempre la ultima fila.
+    // OPCIONES es siempre la ultima fila.
     if (selectedOption == optOptions) return SCENE_OPTIONS;
     // (03/11) Despues de la cantidad de jugadores se elige el MODO (MEGA / ARCADE).
     // De ahi sale a la seleccion de personaje, o directo a la cinematica con Slash o
@@ -2643,11 +2451,6 @@ SceneId showModeSelect() {
     // seleccion de personaje (partida nueva, igual que al confirmar showCharSelect).
     if (slashMode) {
         personajeSeleccionado = 0;
-        playerPersistReset();
-        continuesLeft = continuesIniciales;
-        return SCENE_CINEMATIC_FIRE;
-    }
-    if (cantidadJugadores == 4) {
         playerPersistReset();
         continuesLeft = continuesIniciales;
         return SCENE_CINEMATIC_FIRE;
@@ -4074,8 +3877,7 @@ SceneId showScene11() {
     const bool sparksFullOn = (nPlSetup <= 2);   // 4P apaga puertas y piso
     const u16  bgUserTiles  = TILE_USER_INDEX + bg_level1.tileset->numTile
                               + FIRE_CELL_TILES;
-    const u16  barTiles     = (u16)((nPlSetup > 2) ? MAX_PLAYERS : 2)
-                              * HUD_VRAM_PER_PLAYER;
+    const u16  barTiles     = (u16)2 * HUD_VRAM_PER_PLAYER;
     // (16/09) Con 4 jugadores NO va ningun spark: ni puertas, ni piso, ni
     // ascensor. Sus tres bloques de VRAM de fondo (16+13+35 = 64 tiles) se los
     // queda entero el motor de sprites.
@@ -4138,24 +3940,17 @@ SceneId showScene11() {
     // (26/11) STATIC: 4 Player en el stack = 672 B de los 2,5 KB (STACK_SIZE 0xA00) del stack de SGDK. Con eso la pila
     // se pasaba ~56 B del limite, pisaba el fin del heap (0xFFF5FE) y MEM_pack (SPR_initEx / SPR_releaseSprite de la cutscene
     // de Shredder) quedaba en bucle infinito. Los inicializa initPlayer justo abajo, como antes.
-    static Player p1, p2, p3, p4;
-    Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
+    static Player p1, p2;
+    Player* pls[MAX_PLAYERS] = { &p1, &p2 };
     initPlayer(&p1, playerChar(0), JOY_1, PAL1, 40, 182);   // 5 tiles desde el borde izq
     setPlayerRightBound(&p1, SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
     playerSetWallProbe(playerEndWallProbe);   // (14/11) voltereta contra la pared diagonal del 1-1
 
-    // Jugadores 2..4: se reparten en X para no nacer uno encima del otro.
-    // (17/09) Nacian en 160 / 200 / 240, o sea FUERA de la franja muerta de la
-    // camara (CAM_DEAD_ZONE_RIGHT = 120). Como la camara sigue al que mas
-    // avanzo, el nivel arrancaba solo: 40px de scroll involuntario con 2
-    // jugadores y 120px con 4. Ahora nacen pegados al P1 y todos adentro.
-    {
-        const s16 spreadX = (nPl > 2) ? 26 : 64;   // 104 / 66-92-118
-        for (u8 k = 1; k < nPl; k++) {
-            initPlayer(pls[k], playerChar(k), playerJoy(k), PAL1,
-                       (s16)(40 + k * spreadX), 182);
-            setPlayerRightBound(pls[k], SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
-        }
+    // Jugador 2: nace pegado al P1, adentro de la franja muerta de la camara (CAM_DEAD_ZONE_RIGHT = 120) para que
+    // el nivel no arranque solo con scroll involuntario (17/09).
+    if (nPl >= 2) {
+        initPlayer(pls[1], playerChar(1), playerJoy(1), PAL1, 104, 182);
+        setPlayerRightBound(pls[1], SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
     }
 
     // --- Bola de hierro (obstáculo que cae rebotando) ---
@@ -4194,7 +3989,7 @@ SceneId showScene11() {
     // (15/09) Y con 4 jugadores los bloques de las puertas y del piso NI SE
     // RESERVAN: el ascensor arranca directo, y esos 56 tiles se los queda el
     // motor de sprites (ver el calculo del presupuesto arriba).
-    u16 barBlocks = (u16)((nPl > 2) ? MAX_PLAYERS : 2) * HUD_VRAM_PER_PLAYER;
+    u16 barBlocks = (u16)2 * HUD_VRAM_PER_PLAYER;
     if (sparksFullOn)
         sparksStreamInit(hudVramFree + barBlocks,
                          hudVramFree + barBlocks + SPARKS_TILES,
@@ -4247,13 +4042,11 @@ SceneId showScene11() {
     }
 
     // --- Robot(es) del látigo (mini-jefe del final del nivel) ---
-    // 1 jugador -> 1 robot · 2 jugadores -> 2 (mismo X, distinto lane) ·
-    // 4 jugadores -> CUATRO, uno por lane (pedido del 16/09: "quiero ver como
-    // lo maneja la consola y si el parpadeo inevitable es tolerable").
+    // 1 jugador -> 1 robot · 2 jugadores -> 2 (mismo X, distinto lane).
     // Los que no se spawnean quedan ROBOT_INACTIVE, y robotUpdateN /
     // robotCanBeHit son no-op en ese estado.
     // nRobots: cuantos salen de verdad en esta partida.
-    const u8 nRobots = (nPlSetup > 2) ? LEVEL1_MAX_ROBOTS : nPlSetup;
+    const u8 nRobots = nPlSetup;
     static Robot robots[LEVEL1_MAX_ROBOTS];
     for (u8 r = 0; r < LEVEL1_MAX_ROBOTS; r++) robotInit(&robots[r]);
 
@@ -4784,8 +4577,6 @@ SceneId showScene11() {
                 // el que pide VRAM de sprites primero se la queda.
                 // Robot(es): todos en el mismo eje X, cada uno en su lane.
                 //   1 jugador  -> 1 robot   · 2 jugadores -> 2
-                //   4 jugadores-> 4 (16/09, pedido explicito para medir el
-                //                    parpadeo real de la consola)
                 // OJO VRAM: cada robot son 73 tiles de sprite en su frame
                 // pico. Si el presupuesto (SPR_initEx) se agota, SPR_addSprite
                 // devuelve NULL y un robot sin sprite NO ACTUA (robotUpdate
@@ -4795,21 +4586,12 @@ SceneId showScene11() {
                 // espera.
                 {
                     static const s16 robotLane2[LEVEL1_MAX_ROBOTS] = {
-                        ROBOT_SPAWN_Y, ROBOT_SPAWN_Y2, ROBOT_SPAWN_Y, ROBOT_SPAWN_Y2
+                        ROBOT_SPAWN_Y, ROBOT_SPAWN_Y2
                     };
-                    static const s16 robotLane4[LEVEL1_MAX_ROBOTS] = {
-                        ROBOT_SPAWN_Y_4P_0, ROBOT_SPAWN_Y_4P_1,
-                        ROBOT_SPAWN_Y_4P_2, ROBOT_SPAWN_Y_4P_3
-                    };
-                    // Con cuatro, las lanes quedan a 19px una de otra: si
-                    // ademas compartieran el eje X se verian como UN solo
-                    // robot apilado. Se los separa en zigzag (+-56px).
-                    static const s16 robotDx4[LEVEL1_MAX_ROBOTS] = { -56, 56, -56, 56 };
-                    const s16* lane = (nPl > 2) ? robotLane4 : robotLane2;
+                    const s16* lane = robotLane2;
                     for (u8 r = 0; r < nRobots; r++) {
                         if (robots[r].state != ROBOT_INACTIVE) continue;
-                        s16 rx = ROBOT_SPAWN_CENTER + ((nPl > 2) ? robotDx4[r] : 0);
-                        robotSpawn(&robots[r], rx, lane[r]);
+                        robotSpawn(&robots[r], ROBOT_SPAWN_CENTER, lane[r]);
                     }
                 }
 
@@ -5548,7 +5330,7 @@ SceneId showScene12() {
     // sprite). Con cuatro tortugas de 64 el pico se pasa del presupuesto en
     // los momentos cargados y el motor deja de dibujar algun sprite -- es un
     // modo de PRUEBA y se acepto asi (parpadeo tolerable).
-    SPR_initEx((numJugadores() > 2) ? 760 : 768);
+    SPR_initEx(768);
 
     // --- Fondo (sala de 440px): dibujo completo + scroll (sin streaming) ---
     // Mapa de paletas (igual que el nivel 1):
@@ -5588,25 +5370,18 @@ SceneId showScene12() {
     // (26/11) STATIC: 4 Player en el stack = 672 B de los 2,5 KB (STACK_SIZE 0xA00) del stack de SGDK. Con eso la pila
     // se pasaba ~56 B del limite, pisaba el fin del heap (0xFFF5FE) y MEM_pack (SPR_initEx / SPR_releaseSprite de la cutscene
     // de Shredder) quedaba en bucle infinito. Los inicializa initPlayer justo abajo, como antes.
-    static Player p1, p2, p3, p4;
-    Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
+    static Player p1, p2;
+    Player* pls[MAX_PLAYERS] = { &p1, &p2 };
     initPlayer(&p1, playerChar(0), JOY_1, PAL1, 40, 182);
     setPlayerRightBound(&p1, SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
     playerSetWallProbe(scene12WallProbe);   // (14/11) voltereta contra la pared derecha del 1-2
     enemySetWallProbe(scene12EnemyWall);    // (14/11) y los soldiers contra esa pared
 
-    // Jugadores 2..4: se reparten en X para no nacer uno encima del otro.
-    // (17/09) Nacian en 160 / 200 / 240, o sea FUERA de la franja muerta de la
-    // camara (CAM_DEAD_ZONE_RIGHT = 120). Como la camara sigue al que mas
-    // avanzo, el nivel arrancaba solo: 40px de scroll involuntario con 2
-    // jugadores y 120px con 4. Ahora nacen pegados al P1 y todos adentro.
-    {
-        const s16 spreadX = (nPl > 2) ? 26 : 64;   // 104 / 66-92-118
-        for (u8 k = 1; k < nPl; k++) {
-            initPlayer(pls[k], playerChar(k), playerJoy(k), PAL1,
-                       (s16)(40 + k * spreadX), 182);
-            setPlayerRightBound(pls[k], SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
-        }
+    // Jugador 2: nace pegado al P1, adentro de la franja muerta de la camara (CAM_DEAD_ZONE_RIGHT = 120) para que
+    // el nivel no arranque solo con scroll involuntario (17/09).
+    if (nPl >= 2) {
+        initPlayer(pls[1], playerChar(1), playerJoy(1), PAL1, 104, 182);
+        setPlayerRightBound(pls[1], SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
     }
 
     // --- April (rehén) atada al fondo de la sala ---
@@ -6623,10 +6398,6 @@ SceneId showEnding() {
         u8 n = 0;
         chars[n++] = personajeSeleccionado & 3;
         if (cantidadJugadores >= 2) chars[n++] = personaje2Seleccionado & 3;
-        if (cantidadJugadores >= 4) {
-            chars[n++] = personaje3Seleccionado & 3;
-            chars[n++] = personaje4Seleccionado & 3;
-        }
         u8 shown = 0;   // mascara de tortugas ya puestas
         for (u8 i = 0; i < n; i++) {
             u8 c = chars[i];

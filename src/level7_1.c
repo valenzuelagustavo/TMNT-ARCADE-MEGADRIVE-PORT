@@ -776,7 +776,6 @@ static void vanRelease71(void) {
 
 static void vanUpdate71(s16 camX) {
     if (camX >= VAN_W) { vanRelease71(); return; }   // ya salio de pantalla
-    if (numJugadores() > 2) return;
     if (!vanRoof)   vanRoof   = vanMake(&van_roof);
     if (!vanBumper) vanBumper = vanMake(&van_bumper);
     if (vanRoof)   SPR_setPosition(vanRoof,   (s16)(VAN_ROOF_X - camX),   VAN_ROOF_Y);

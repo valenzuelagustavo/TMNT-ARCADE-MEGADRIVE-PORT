@@ -155,10 +155,8 @@ static bool spawnGate(void) {
 static void spawnDone(void) { stageSpawnCd = STAGE_SPAWN_GAP; stageSpawnWait = 0; }
 
 // (21/10) Tope de vivos del nivel en curso (ver maxAlive1P/2P en stage_level.h).
-static bool stageLite;              // (15/11) declaracion adelantada (ver mas abajo)
 static u16 aliveCap(bool dos) {
-    u16 v = stageLite ? (cur->maxAlive4P ? cur->maxAlive4P : STAGE_MAX_ALIVE_2P)
-          : dos ? (cur->maxAlive2P ? cur->maxAlive2P : STAGE_MAX_ALIVE_2P)
+    u16 v = dos ? (cur->maxAlive2P ? cur->maxAlive2P : STAGE_MAX_ALIVE_2P)
                 : (cur->maxAlive1P ? cur->maxAlive1P : STAGE_MAX_ALIVE_1P);
     return (v > MAX_ENEMIES) ? MAX_ENEMIES : v;
 }
@@ -481,12 +479,8 @@ static void ledgeJumpStep(Enemy* e, u16 i) {
 // Primer plano (BG_A, prioridad alta, sin las filas del HUD)
 // ---------------------------------------------------------------------------
 static u16 fgVram;
-// (18/10) MODO LIVIANO con 3-4 jugadores: sin primer plano (los caños de la
-// cloaca, las columnas de la fabrica), sin sus tramos en la franja del HUD
-// (fgTop) y sin capa lejana (el skyline de la autopista y del skate). Toda
-// esa VRAM pasa a los sprites: con cuatro tortugas en pantalla no alcanzaba
-// para los enemigos y actores (el auto de la autopista no entraba nunca).
-static bool stageLite;
+// (04/12) Aca estaba el MODO LIVIANO de 3-4 jugadores (sin primer plano, sin fgTop y sin capa lejana):
+// se fue con el multitap.
 static s16 fgColRight, fgColLeft;
 static u16 fgBuf[32];
 
@@ -568,7 +562,7 @@ void stageOverlaySetPal(u16 pal) {
 
 static void fgDrawCol(s16 col) {
     // (18/10) Sin primer plano (o en modo liviano) solo se dibuja el overlay.
-    const TileMap* tm = (cur->fg && !stageLite) ? cur->fg->tilemap : NULL;
+    const TileMap* tm = cur->fg ? cur->fg->tilemap : NULL;
     // Con camara vertical el HUD va en WINDOW: se dibujan TODAS las filas.
     const u16 r0 = camYOn() ? 0 : STAGE_HUD_ROWS;
     const u16 r1 = camYOn() ? 32 : STAGE_ROWS;
@@ -611,7 +605,7 @@ static void fgDrawCol(s16 col) {
 }
 
 static void fgUpdate(s16 camX) {
-    if ((!cur->fg || stageLite) && !cur->ovW) return;
+    if (!cur->fg && !cur->ovW) return;
     s16 wantL = (s16)(camX >> 3);
     s16 wantR = (s16)(wantL + SBG_WIN_COLS - 1);
     while (fgColRight < wantR) fgDrawCol(++fgColRight);
@@ -652,7 +646,7 @@ static u16 fgTopSharedTiles(const StageLevel* L) {
 
 static void fgTopInit(u16 sharedVram) {
     for (u16 i = 0; i < STAGE_FGTOP_MAX; i++) fgTopSpr[i] = NULL;
-    if (!cur->fgTop || stageLite) return;
+    if (!cur->fgTop) return;
     const u16 tpf = fgTopTilesPerFrame();
     if (cur->fgTopF) {
         // Cada frame DISTINTO se carga una sola vez; los sprites apuntan ahi.
@@ -1240,13 +1234,11 @@ SceneId stageLevelRun(const StageLevel* L) {
     clearScene();
 
     const u8  nPlSetup  = numJugadores();
-    const u16 barBlocks = (u16)((nPlSetup > 2) ? MAX_PLAYERS : 2) * HUD_VRAM_PER_PLAYER;
-    stageLite = (nPlSetup > 2);         // (18/10) ver stageLite
+    const u16 barBlocks = (u16)2 * HUD_VRAM_PER_PLAYER;
     // En la variante con capa lejana, su tileset ocupa el lugar del primer plano.
-    // (18/10) En modo liviano no se carga ninguno de los dos.
-    const Image* extra  = stageLite ? NULL : (L->far ? L->far : L->fg);
+    const Image* extra  = L->far ? L->far : L->fg;
     const u16 fgTiles   = extra ? extra->tileset->numTile : 0;
-    const u16 topTiles  = stageLite ? 0 : fgTopSharedTiles(L);
+    const u16 topTiles  = fgTopSharedTiles(L);
     const bool camV = (L->camYMin < 0 || L->camYMax > 0);
     const VDPPlane hudPl = L->far ? BG_B : ((camV || L->bands) ? WINDOW : BG_A);
     // (22/10) parallax: VRAM de las bandas (enteras o el cache)
@@ -1291,7 +1283,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     ovPalNow = L->ovPal ? L->ovPal : PAL1;     // (23/11)
     extraVram = (u16)(ovVram + ovTiles);       // (18/10)
     if (extra) VDP_loadTileSet(extra->tileset, fgVram, DMA);
-    if (L->far && !stageLite) farDraw(fgVram);
+    if (L->far) farDraw(fgVram);
     // (12/10) Fondo que corre solo: la imagen se repite en X.
     stageProg = 0; stageProgAcc = 0; stageScroll = 0; stageVisAcc = 0;
     farAccX = 0; farRem = 0; farLast = 0;      // (09/11) ver applyScroll
@@ -1322,13 +1314,13 @@ SceneId stageLevelRun(const StageLevel* L) {
     // que se superpone con la pila (crash "Line 1111" en la autopista Mega, MiSTer; mismo sindrome que el de los
     // creditos del 23/11). Cuesta ~700 bytes menos de heap, pero stageLevelRun no es reentrante y initPlayer
     // reinicializa a cada tortuga en uso.
-    static Player p1, p2, p3, p4;
-    Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
+    static Player p1, p2;
+    Player* pls[MAX_PLAYERS] = { &p1, &p2 };
     for (u8 k = 0; k < nPl; k++) {
         // Lanes repartidas en la franja (arriba de todo nadie queda comodo).
         s16 top = stageWalkTopAt(STAGE_START_X + FOOT_DX);
         s16 span = (s16)(L->walkYMax - top);
-        static const u8 frac[MAX_PLAYERS] = { 40, 65, 20, 85 };   // % de la franja
+        static const u8 frac[MAX_PLAYERS] = { 40, 65 };   // % de la franja
         s16 y = ledgeSnap((s16)(top + (span * frac[k]) / 100));
         initPlayer(pls[k], playerChar(k), playerJoy(k), PAL1, STAGE_START_X, y);
         setPlayerLane(pls[k], L->walkYMin, L->walkYMax);
@@ -1366,9 +1358,9 @@ SceneId stageLevelRun(const StageLevel* L) {
         enemies[i].sprite = NULL;
         eStepZ[i] = 0; ljT[i] = 0;
     }
-    bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
-    bool plMount[MAX_PLAYERS]  = { FALSE, FALSE, FALSE, FALSE };   // (19/11) ver ledgePlayer
-    bool plFall[MAX_PLAYERS]   = { FALSE, FALSE, FALSE, FALSE };   // (12/11) ver ledgePlayer
+    bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE };
+    bool plMount[MAX_PLAYERS]  = { FALSE, FALSE };   // (19/11) ver ledgePlayer
+    bool plFall[MAX_PLAYERS]   = { FALSE, FALSE };   // (12/11) ver ledgePlayer
     u16 maxAlive = aliveCap(dosJugadores);
     stageMaxAliveV = maxAlive;
 
@@ -1446,8 +1438,8 @@ SceneId stageLevelRun(const StageLevel* L) {
     // hasta que aterrizan (la marca esta a la izquierda del borde normal de la pantalla).
     bool enterActive = FALSE;
     if (L->enterJump && !L->introStep) {
-        static const s8 offX[MAX_PLAYERS] = { 0, 12, 24, 36 };
-        static const s8 offY[MAX_PLAYERS] = { 0, -12, 12, -24 };
+        static const s8 offX[MAX_PLAYERS] = { 0, 12 };
+        static const s8 offY[MAX_PLAYERS] = { 0, -12 };
         for (u8 k = 0; k < nPl; k++) {
             s16 fy = (s16)(L->enterFeetY + offY[k]);
             if (fy < L->walkYMin) fy = L->walkYMin;

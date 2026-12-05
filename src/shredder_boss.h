@@ -95,11 +95,6 @@
 #define SHRED_WALK_Q       384     // 1,5 px/f (03/12: antes 288 = 1,125; el arcade usa 0x180)
 #define SHRED_WALK_FRAME     5
 #define SHRED_SIDE_DX       50     // se para a esta distancia de la tortuga
-// (21/10) Modo 4 jugadores: el verdadero saca una SEGUNDA copia (3 Shredders a
-// la vez). La primera sale al empezar, la segunda cuando la primera termino de
-// separarse. La 2da copia va por la segunda tortuga mas cercana y se para a su
-// derecha (la primera, por la mas cercana y a la izquierda).
-#define SHRED_CLONES_4P      2
 #define SHRED_TURN_DZ       15
 #define SHRED_ALIGN_DY       3
 #define SHRED_NEAR_DX       57
