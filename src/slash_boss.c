@@ -67,11 +67,14 @@ static const u8 idlePat[4]   = { 0, 1, 2, 1 };
 #define SL_ARM_BACK     20
 #define SL_ARM_DMG       1
 // ---- bola rodante ----
-#define SL_ROLL_WIND_T  22
+#define SL_ROLL_WIND_T  48      // (05/12) antes 22: gira un buen rato EN EL LUGAR (mas rapido a la mitad) antes de salir
 #define SL_ROLL_SPEED    5
 #define SL_ROLL_DMG      2
 #define SL_ROLL_HIT_DX  30
 #define SL_ROLL_HIT_DY  16
+#define SL_ROLL_W_SEGS   4      // (05/12) rodada en W: 4 tramos diagonales (baja, sube, baja, sube) hasta el otro borde
+#define SL_ROLL_W_MINDIST 120   // si queda menos plataforma por recorrer, sale en linea recta
+#define SL_ROLL_W_MINH  24      // y si el carril es mas bajo que esto tampoco hay W
 // ---- bola desde arriba ----
 #define SL_DIVE_UP_T    22
 #define SL_DIVE_UP_V     7
@@ -117,6 +120,8 @@ static struct {
     s16  tx, tgy, x0, gy0;
     u16  timer, atkT, gCd, blockCd;
     u8   phase, hitMask, kickLock, invuln, hitT, blink, lastAtk, wRot;
+    u8   rollNext, rollW;          // (05/12) rodada: la proxima es en W / esta rodada es en W
+    s16  rollX0, rollSeg, rollTop, rollH;
     u8   anim, frame;
     s16  laneMin, laneMax, waterLane, waterTop, midX, platLane, platL, platR, startX;
     bool silhouette;
@@ -383,14 +388,34 @@ static void startThrow(Player** pls, u8 nPl) {
     S.gCd = diffCooldown(SL_GREN_CD);
 }
 
+// los bordes de la plataforma por donde se mueve (los mismos que usa slUpdate)
+static void arenaBounds(s16 camX, s16* l, s16* r) {
+    *l = (s16)(camX + SL_ARENA_PAD); *r = (s16)(camX + SL_SCR_W - SL_ARENA_PAD);
+    if (*l < S.platL) *l = S.platL;
+    if (*r > S.platR) *r = S.platR;
+}
+
 static void startRoll(Player* t, bool away, s16 camX) {
     setState(SL_ROLL_WIND);
+    S.rollW = 0;
     if (away) {                                          // huye hacia el lado mas lejano de la plataforma
         S.dir = (S.x < S.midX) ? 1 : -1;
         S.phase = 1;                                     // sin aviso
     } else if (t) {
         faceTo(t);
         S.tgy = getPlayerY(t);
+        // (05/12) alterna recta / W. La W arranca arriba del carril: mientras gira en el lugar sube a ese borde.
+        if (S.rollNext) {
+            s16 aL, aR;
+            arenaBounds(camX, &aL, &aR);
+            s16 dist = (S.dir > 0) ? (s16)(aR - S.x) : (s16)(S.x - aL);
+            s16 top = laneMinAt(S.x);
+            if (dist >= SL_ROLL_W_MINDIST && (s16)(S.laneMax - top) >= SL_ROLL_W_MINH) {
+                S.rollW = 1; S.rollNext = 0; S.tgy = top;
+            }
+        } else {
+            S.rollNext = 1;
+        }
     }
 }
 
@@ -669,20 +694,40 @@ void slUpdate(Player** pls, u8 nPl, s16 camX) {
         break;
     }
     case SL_ROLL_WIND: {
-        setAnim(SL_ANIM_BALL, (u8)((S.timer >> 2) & 3));
+        setAnim(SL_ANIM_BALL, (u8)((S.timer >> ((S.timer < 24) ? 2 : 1)) & 3));   // (05/12) acelera el giro
         shadow = TRUE; shK = 2;
         if (S.phase == 0) {                              // se alinea con el carril de la tortuga
             s16 dy = (s16)(S.tgy - S.gy);
             if (dy > 2) S.gy = (s16)(S.gy + 2); else if (dy < -2) S.gy = (s16)(S.gy - 2);
             S.gy = xclamp(S.gy, laneMinAt(S.x), S.laneMax);
         }
-        if (S.timer >= ((S.phase == 0) ? SL_ROLL_WIND_T : 4)) { setState(SL_ROLL); }
+        if (S.timer >= ((S.phase == 0) ? SL_ROLL_WIND_T : 4)) {
+            if (S.rollW) {                               // la W reparte lo que queda de plataforma en 4 tramos
+                s16 dist = (S.dir > 0) ? (s16)(arenaR - S.x) : (s16)(S.x - arenaL);
+                S.rollX0 = S.x;
+                S.rollTop = laneMinAt(S.x);
+                S.rollH = (s16)(S.laneMax - S.rollTop);
+                S.rollSeg = (s16)(dist / SL_ROLL_W_SEGS);
+                if (S.rollSeg < 8 || S.rollH < SL_ROLL_W_MINH) S.rollW = 0;   // no entra: recta
+                else S.gy = S.rollTop;
+            }
+            setState(SL_ROLL);
+        }
         break;
     }
     case SL_ROLL: {
         setAnim(SL_ANIM_BALL, (u8)((S.timer >> 1) & 3));
         shadow = TRUE; shK = 2;                          // rodando por el piso
         S.x = (s16)(S.x + S.dir * SL_ROLL_SPEED);
+        if (S.rollW) {                                   // (05/12) W: baja, sube, baja, sube (rebota arriba y abajo del carril)
+            s16 pr = xabs((s16)(S.x - S.rollX0));
+            s16 sg = (s16)(pr / S.rollSeg);
+            s16 f  = (s16)(pr - sg * S.rollSeg);
+            if (sg >= SL_ROLL_W_SEGS) { sg = SL_ROLL_W_SEGS - 1; f = S.rollSeg; }
+            s16 off = (s16)(((s32)S.rollH * f) / S.rollSeg);
+            if (sg & 1) off = (s16)(S.rollH - off);
+            S.gy = xclamp((s16)(S.rollTop + off), laneMinAt(S.x), S.laneMax);
+        }
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
             if (S.hitMask & (1 << k)) continue;

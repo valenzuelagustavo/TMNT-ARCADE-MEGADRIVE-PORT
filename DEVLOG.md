@@ -8300,3 +8300,11 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - tools/gen_voice_es.py: mismo tratamiento de siempre (6650 Hz, rms 27%, fade 5 ms). Salida 1,71 s / 11.358 B (el ingles son ~6,7 KB: ~+4,6 KB en la ROM ES).
 - Tiempos: la boca (swrTalk) y la pausa se calculan con sizeof(come_get_vo) / SWR_VO_RATE, asi que se adaptan solos a la duracion nueva. shell_brain_vo ("shell-brain") sigue en INGLES hasta que haya su version en espanol (la frase en ingles son dos tomas; en espanol queda una sola, revisar si el globo cut_rock_bubble.png lo acompana).
 - Asumido: la cutscene de Rocksteady despues de The Sewer es la de showCutSewer*/cut_scenes.c con come_get_vo (SCENE_S3_TITLE al terminar). NO escuchado ni probado en consola; solo conversor y tabla de gen_lang_res.py (37 entradas x 3 idiomas, sin faltantes).
+
+
+### 264 (05/12) Slash: la rodada gira un rato en el lugar y alterna recta / W
+- Pedido de Gustavo. src/slash_boss.c, ataque "rodando" (SL_ROLL_WIND / SL_ROLL). El ataque desde arriba (SL_DIVE_*) no se toca.
+- Giro en el lugar: SL_ROLL_WIND_T 22 -> 48 cuadros (~0,8 s). Gira lento los primeros 24 y mas rapido el resto (antes un solo ritmo). La rodada de huida tras un combo (phase 1, sin aviso) queda con sus 4 cuadros.
+- Rodada en W: las rodadas normales alternan recta / W (S.rollNext; la primera es recta y la de huida siempre es recta). En la W, mientras gira en el lugar Slash sube al borde de arriba del carril (laneMinAt) y despues recorre lo que queda de plataforma hasta el borde en 4 tramos diagonales (baja, sube, baja, sube): gy = rollTop + onda triangular de altura rollH = laneMax - rollTop, siempre clampeado a laneMinAt(x) (la diagonal de la derecha). La sombra y el golpe siguen a gy, asi que se puede esquivar cambiando de carril como en la recta.
+- Cuando la W no entra (quedan < SL_ROLL_W_MINDIST=120 px de plataforma o el carril mide < SL_ROLL_W_MINH=24 px) sale en recta y vuelve a intentar la W en la siguiente. Ajustables: SL_ROLL_W_SEGS (4 tramos), SL_ROLL_SPEED, SL_ROLL_WIND_T.
+- Verificado: gcc m68k -O2 -Wall -Wextra -S sin errores ni warnings. NO linkeado ni probado en consola: falta ver la W en el 3-1 (alto real del carril, que no se salga de la plataforma, que el tiempo de giro no se sienta eterno).
