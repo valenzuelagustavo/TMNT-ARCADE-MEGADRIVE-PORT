@@ -18,6 +18,7 @@ Que WAV reemplaza a cual en la ROM en espanol lo dice tools/gen_lang_res.py (LAN
   tedebouna.wav      -> i_owe_you_vo     ("I owe you one", April en la cutscene del beso)
   ayuda_april.wav    -> help_me_april_vo ("Help me!" de April: la tele del 2-1 y el arranque de la 2da parte del 1-1)
   recen_su_plegaria.wav -> say_your_p_sfx ("Say your prayers!" de Rocksteady al abrirse la capsula del 1-2)
+  technodrome_vo.wav -> there_is_vo      ("There it is": globo de la cutscene antes del Technodrome; 16 bit 24 kHz, de ComfyUI)
   caida_hueco.wav    -> who_put_light_vo ("Duuuh, who put the light out": la tortuga al caer en un hueco de la cloaca; 16 bit 24 kHz, de ComfyUI)
   gracias_tortugas.wav -> thank_you_vo   ("Thank you, my turtles!" de Splinter, cutscene despues de la fabrica)
   ven_por_ella.wav   -> come_get_vo      ("Come and get her" de Rocksteady, cutscene despues de The Sewer; shell_brain_vo sigue en ingles)
@@ -101,5 +102,5 @@ def convert(name):
 
 
 if __name__ == '__main__':
-    for nm in ('cenare_tortuga.wav', 'tedebouna.wav', 'ayuda_april.wav', 'recen_su_plegaria.wav', 'ven_por_ella.wav', 'gracias_tortugas.wav', 'caida_hueco.wav'):
+    for nm in ('cenare_tortuga.wav', 'tedebouna.wav', 'ayuda_april.wav', 'recen_su_plegaria.wav', 'ven_por_ella.wav', 'gracias_tortugas.wav', 'caida_hueco.wav', 'technodrome_vo.wav'):
         convert(nm)

@@ -476,4 +476,5 @@ WAV i_owe_you_vo      "audio/6650/i_owe_you_one.wav" XGM2 6650
 // puntas recortadas, 6650 Hz, rms ~21% sobre la voz, rodilla tanh desde el 60% hasta pico 78%). El original queda en
 // res/audio/there_is.wav.
 //   there_is_vo            0,577s  pico 64%  rms 21,0%  3.840 B en ROM (27/11: recortado 26 ms de cola muda por espacio; antes 4.096)
+// (05/12) ROM en espanol: gen_lang_res.py cambia la ruta de there_is_vo por audio/6650/es/technodrome_vo.wav (tools/gen_voice_es.py).
 WAV there_is_vo       "audio/6650/there_is.wav" XGM2 6650

@@ -8322,3 +8322,9 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - tools/gen_voice_es.py: mismo tratamiento (puntas recortadas, 6650 Hz, rms 27%, fade 5 ms). Salida 1,42 s / 9.459 B (el ingles son 14.340 B: ~-4,9 KB en la ROM ES).
 - Tiempos: suena cuando el globo aparece (fase 2 del pozo, dojo_props.c / level2_1.c / level_snow.c) y esa fase dura PLAYER_MH_HOLD_TICKS = 96 cuadros (1,6 s NTSC / 1,9 s PAL), asi que 1,42 s entra entera. No hay que tocar codigo.
 - No se pudo comprobar QUE dice la frase (sin reconocimiento de voz en el entorno): se asumio que es la de este VO por lo que pidio Gustavo. Verificado: conversor + tabla de gen_lang_res.py (39 entradas x 3 idiomas, sin faltantes). NO escuchado ni probado en consola.
+
+
+### 267 (05/12) Voice over en espanol: cutscene antes del Technodrome ("There it is")
+- Gustavo paso un FLAC de ComfyUI (24 kHz estereo, 0,67 s): WAV mono 16 bit en res/audio/voice_over_es/technodrome_vo.wav (no se versiona). Reemplaza a there_is_vo (there_is.wav, 0,58 s) solo en la ROM en espanol: tools/gen_lang_res.py -> audio/6650/es/technodrome_vo.wav; res/audio.res solo suma el comentario.
+- tools/gen_voice_es.py: mismo tratamiento (6650 Hz, rms 27%). Tiempos: suena con el globo a los 2 s (TCH_BUBBLE_SECS) y la escena dura 10 s (TCH_TOTAL_SECS): entra de sobra, sin tocar codigo.
+- No se pudo comprobar QUE dice (sin reconocimiento de voz); se asumio que es la de esa cutscene por lo que pidio Gustavo. Verificado: conversor + tabla de gen_lang_res.py. NO escuchado ni probado en consola.
