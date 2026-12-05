@@ -8293,3 +8293,10 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - tools/gen_voice_es.py: mismo tratamiento que los otros VO (puntas recortadas, 6650 Hz, rms 27% sobre la voz con rodilla suave, fade 5 ms). Salida 2,40 s / 15.941 B (el ingles dura 1,76 s / ~11,8 KB: ~+4 KB en la ROM ES).
 - Tiempos: bossVoStart usa sizeof(say_your_p_sfx), asi que el tema del jefe espera la voz mas larga sin tocar codigo; el globo (BOSS_BUBBLE_SOLID_F 120 + BLINK 45 = 165 f) y el taunt (bossTimer 170 f ~2,8 s) siguen cubriendo los ~144 f de la voz. Si el globo "Digan sus oraciones" tiene que irse junto con la voz, ajustar BOSS_BUBBLE_*.
 - Los WAV no se versionan (.gitignore). NO escuchado ni probado en consola; solo se corrio el conversor y la tabla de gen_lang_res.py (36 entradas x 3 idiomas, sin faltantes).
+
+
+### 263 (05/12) Voice over en espanol: "Come and get her" de Rocksteady (cutscene despues de The Sewer)
+- Gustavo agrego res/audio/voice_over_es/ven_por_ella.wav (8 bit 8 kHz, 1,80 s). Reemplaza a come_get_vo (come_and_get_them.wav, 0,76 s) solo en la ROM en espanol: tools/gen_lang_res.py (LANG_ASSETS) apunta a audio/6650/es/ven_por_ella.wav; res/audio.res solo suma el comentario.
+- tools/gen_voice_es.py: mismo tratamiento de siempre (6650 Hz, rms 27%, fade 5 ms). Salida 1,71 s / 11.358 B (el ingles son ~6,7 KB: ~+4,6 KB en la ROM ES).
+- Tiempos: la boca (swrTalk) y la pausa se calculan con sizeof(come_get_vo) / SWR_VO_RATE, asi que se adaptan solos a la duracion nueva. shell_brain_vo ("shell-brain") sigue en INGLES hasta que haya su version en espanol (la frase en ingles son dos tomas; en espanol queda una sola, revisar si el globo cut_rock_bubble.png lo acompana).
+- Asumido: la cutscene de Rocksteady despues de The Sewer es la de showCutSewer*/cut_scenes.c con come_get_vo (SCENE_S3_TITLE al terminar). NO escuchado ni probado en consola; solo conversor y tabla de gen_lang_res.py (37 entradas x 3 idiomas, sin faltantes).

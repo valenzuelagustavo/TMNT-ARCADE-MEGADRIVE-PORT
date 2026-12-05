@@ -63,6 +63,7 @@ LANG_ASSETS = [
     {'en': 'audio/6650/help_me_april.wav', 'es': 'audio/6650/es/ayuda_april.wav'},      # help_me_april_vo: "Help me!" (2-1 tele y arranque de la sala de April)
     {'en': 'audio/6650/i_owe_you_one.wav', 'es': 'audio/6650/es/tedebouna.wav'},        # i_owe_you_vo: "I owe you one" (April, beso)
     {'en': 'audio/6650/say_your_p.wav',     'es': 'audio/6650/es/recen_su_plegaria.wav'},  # say_your_p_sfx: "Say your prayers!" (Rocksteady, 1-2)
+    {'en': 'audio/6650/come_and_get_them.wav', 'es': 'audio/6650/es/ven_por_ella.wav'},  # come_get_vo: "Come and get her" (Rocksteady, cutscene post-Sewer)
 ]
 LANGS = ('en', 'es', 'pt')
 

@@ -18,6 +18,7 @@ Que WAV reemplaza a cual en la ROM en espanol lo dice tools/gen_lang_res.py (LAN
   tedebouna.wav      -> i_owe_you_vo     ("I owe you one", April en la cutscene del beso)
   ayuda_april.wav    -> help_me_april_vo ("Help me!" de April: la tele del 2-1 y el arranque de la 2da parte del 1-1)
   recen_su_plegaria.wav -> say_your_p_sfx ("Say your prayers!" de Rocksteady al abrirse la capsula del 1-2)
+  ven_por_ella.wav   -> come_get_vo      ("Come and get her" de Rocksteady, cutscene despues de The Sewer; shell_brain_vo sigue en ingles)
 Agregar un VO nuevo: ponerlo en voice_over_es/, sumarlo a la lista de abajo, correr este script y
 agregar su linea en LANG_ASSETS.
 
@@ -98,5 +99,5 @@ def convert(name):
 
 
 if __name__ == '__main__':
-    for nm in ('cenare_tortuga.wav', 'tedebouna.wav', 'ayuda_april.wav', 'recen_su_plegaria.wav'):
+    for nm in ('cenare_tortuga.wav', 'tedebouna.wav', 'ayuda_april.wav', 'recen_su_plegaria.wav', 'ven_por_ella.wav'):
         convert(nm)

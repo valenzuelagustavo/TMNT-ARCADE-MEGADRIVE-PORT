@@ -436,6 +436,7 @@ WAV thank_you_vo "audio/6650/thank_you_my_turtles.wav" XGM2 6650
 WAV yippee_vo "audio/6650/yeepi_a_yey.wav" XGM2 6650
 // (28/10) Cutscene despues de The Sewer (Rocksteady): "Come and get'em" y "shell-brain".
 // WAV mono 8-bit a 8000 Hz (0,76 s y 0,80 s). Ver cut_scenes.c.
+// (05/12) ROM en espanol: gen_lang_res.py cambia la ruta de come_get_vo por audio/6650/es/ven_por_ella.wav (tools/gen_voice_es.py).
 WAV come_get_vo   "audio/6650/come_and_get_them.wav" XGM2 6650
 WAV shell_brain_vo "audio/6650/shell_brain.wav" XGM2 6650
 
