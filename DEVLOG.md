@@ -8328,3 +8328,7 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - Gustavo paso un FLAC de ComfyUI (24 kHz estereo, 0,67 s): WAV mono 16 bit en res/audio/voice_over_es/technodrome_vo.wav (no se versiona). Reemplaza a there_is_vo (there_is.wav, 0,58 s) solo en la ROM en espanol: tools/gen_lang_res.py -> audio/6650/es/technodrome_vo.wav; res/audio.res solo suma el comentario.
 - tools/gen_voice_es.py: mismo tratamiento (6650 Hz, rms 27%). Tiempos: suena con el globo a los 2 s (TCH_BUBBLE_SECS) y la escena dura 10 s (TCH_TOTAL_SECS): entra de sobra, sin tocar codigo.
 - No se pudo comprobar QUE dice (sin reconocimiento de voz); se asumio que es la de esa cutscene por lo que pidio Gustavo. Verificado: conversor + tabla de gen_lang_res.py. NO escuchado ni probado en consola.
+
+
+### 268 (05/12) Version 0.7.8
+- GAME_VERSION (src/scenes.c, el "VERSION ..." del menu de titulo) 0.7.6 -> 0.7.8 a pedido de Gustavo (no hubo 0.7.7 publicada desde este repo). tools/mapper/check_edition.py lee la version de ahi, no hay otra copia que tocar. No compilado.
