@@ -1,0 +1,20 @@
+GIMP Palette
+Name: ARCADE DON+RAPH
+Columns: 4
+#
+  0   0   0	indice 0
+  0   0   0	indice 1
+  0 109   0	indice 2
+109  73   0	indice 3
+ 73  73  73	indice 4
+109 182   0	indice 5
+182 109   0	indice 6
+255 219   0	indice 7
+182 219   0	indice 8
+255 255 255	indice 9
+146 146 146	indice 10
+  0 182 255	indice 11
+146  36 219	indice 12
+ 73   0 146	indice 13
+255  73   0	indice 14
+219   0   0	indice 15
