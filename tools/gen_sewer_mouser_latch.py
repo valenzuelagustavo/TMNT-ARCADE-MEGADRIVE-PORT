@@ -8,6 +8,12 @@ en la paleta de sewer_mouser.png (PAL3 en la cloaca). El Mouser se recorta de
 cada captura (componente conexa mas grande de colores "de Mouser") y se escribe
 con su origen = esquina del recuadro. LATCH_OX/OY (coordenadas de la celda de
 104x104 de la tortuga, sin espejar) los lee baxter.c.
+
+(06/12) Segunda salida: res/sprites/baxter_rat_latch.png, el MISMO dibujo en la paleta de baxter_rat.png (el Mouser de la
+nave de Baxter: bolas rojas en vez de azules, paleta propia en PAL3). Antes esos Mousers mordian con la pose del salto y no
+se alineaban con el brazo de la tortuga (los de la cloaca si). La tabla BAXTER_IDX sale de comparar pixel a pixel
+sewer_mouser.png con baxter_rat.png (misma geometria): 11 -> 15, 12 -> 3, 13 y 14 -> 14, 15 -> 1, 4 -> 4 y los dos que se
+reparten segun el lugar (el 3: 1183 px al 5 marron y 327 al 4 rojo; el 10: 85 al 9 azul y 69 al 4) van al mayoritario.
 """
 import sys, os
 import numpy as np
@@ -19,6 +25,10 @@ REF  = [os.path.join(ROOT, 'tools', 'latch_ref', 'ref%d.png' % i) for i in range
 OFF  = [(29, 2), (36, 1), (33, 2)]          # captura = celda + OFF
 OUT  = os.path.join(ROOT, 'res', 'sprites', 'sewer_mouser_latch.png')
 PAL_SRC = os.path.join(ROOT, 'res', 'sprites', 'sewer_mouser.png')
+OUT_BAX = os.path.join(ROOT, 'res', 'sprites', 'baxter_rat_latch.png')
+PAL_BAX = os.path.join(ROOT, 'res', 'sprites', 'baxter_rat.png')
+# indice de sewer_mouser.png -> indice de baxter_rat.png
+BAXTER_IDX = {3: 5, 4: 4, 5: 5, 10: 9, 11: 15, 12: 3, 13: 14, 14: 14, 15: 1}
 CW, CH = 48, 40
 
 # color de la captura -> color de la paleta de sewer_mouser
@@ -87,6 +97,14 @@ def main():
         # esquina del recuadro en la celda de la tortuga
         ox_list.append((x0 - OFF[f][0], y0 - OFF[f][1]))
     out.save(OUT)
+    # (06/12) la misma hoja en la paleta del Mouser de Baxter
+    pal_bax = Image.open(PAL_BAX).getpalette()
+    lut = np.zeros(256, np.uint8)
+    for a_, b_ in BAXTER_IDX.items():
+        lut[a_] = b_
+    ob = Image.fromarray(lut[np.array(out)], 'P')
+    ob.putpalette(pal_bax)
+    ob.save(OUT_BAX)
     print('LATCH_OX/OY', ox_list)
 
 main()

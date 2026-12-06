@@ -25,6 +25,9 @@ SPRITE baxter_boss "sprites/baxter_boss.png" 8 9 FAST 0
 // (tools/gen_robot_enemies.py), pasado a la paleta de Baxter. 9 filas (la 8,
 // salir del hueco, solo la usan los azules).
 SPRITE baxter_rat  "sprites/baxter_rat.png"  5 5 FAST 5
+// (06/12) El Mouser prendido del brazo (3 frames de 48x40, los mismos de sewer_mouser_latch de la cloaca) en ESTA paleta:
+// los Mousers de la nave de Baxter ya no muerden con la pose del salto. tools/gen_sewer_mouser_latch.py. baxter.c los elige.
+SPRITE baxter_rat_latch "sprites/baxter_rat_latch.png" 6 5 FAST 0
 SPRITE baxter_boom "sprites/baxter_boom_gen.png" 8 8 FAST 0
 SPRITE rat_boom    "sprites/rat_boom.png"    4 4 FAST 0
 // (27/10) El globo "Yippee-I-Ay!" de Baxter al aparecer (tools/gen_yippee.py):

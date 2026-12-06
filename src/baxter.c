@@ -205,7 +205,7 @@ static void ratStartBoom(BaxterRat* r, s16 camX) {
 
 // (03/11) MOUSER PRENDIDO DEL BRAZO, como el arcade (3 capturas): la tortuga
 // muestra ANIM_MOUSER_BITE (frame = heldFrame, avanza con el mash) y el Mouser
-// es un sprite aparte (sewer_mouser_latch, 48x40, 3 frames) pegado a la celda
+// es un sprite aparte (sewer_mouser_latch / baxter_rat_latch, 48x40, 3 frames) pegado a la celda
 // de la tortuga. LATCH_OX/OY = esquina del Mouser en la celda de 104x104 sin
 // espejar (de tools/gen_sewer_mouser_latch.py, medidas sobre Mike); CHAR_DX =
 // cuanto se corre el arte de la mordida en cada hoja (Leo y Don lo dibujan
@@ -314,7 +314,7 @@ static void ratSpawnFromShip(s16 x, s16 shipTop, s16 groundY) {
         if (!r->sprite) return;
         r->state = RAT_FALL;
         r->boomDef = &rat_boom;
-        r->latchDef = NULL; r->latchSprite = NULL;     // (03/11) las de la nave: pose del salto
+        r->latchDef = &baxter_rat_latch; r->latchSprite = NULL;   // (06/12) las de la nave: ahora mordida alineada (antes (03/11) pose del salto)
         r->x     = x;
         // (14/10) Sale de la PORTEZUELA (la panza de la nave) y cae derecho a
         // una lane por debajo de ella: antes la lane era al azar en toda la
