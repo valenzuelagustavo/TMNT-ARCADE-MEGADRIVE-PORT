@@ -51,6 +51,7 @@
 #include "scene_players.h"   // (01/12) pool compartido de Player (fuera de la pila)
 #include "difficulty.h"  // (20/10) foot soldiers extra por oleada
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "hurry.h"           // (06/12) cartel HURRY UP! (todos los niveles)
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level8_1.h"          // pal_techno, techno_tiles/map, techno_elevator
 #include "level1.h"            // hud_font
@@ -778,6 +779,7 @@ SceneId showScene81() {
     u16  endT = 0;
     pauseReset();
     idleMissileReset();
+    hurryReset();
     playerBadgeReset();   // (12/11)
     while (running) {
         jump = pausePoll(pls, nPl);
@@ -960,6 +962,8 @@ SceneId showScene81() {
             }
         }
         for (u8 k = 0; k < nPl; k++) setPlayerCamera(pls[k], cameraX);
+        // (06/12) "HURRY UP!": no en el viaje del ascensor, ni con Traag, ni en la salida final.
+        hurryUpdate(cameraX, cameraY, phase != PH_RIDE && !bossStarted && !endWalk && !win);
 
         // --- P2 que se suma en plena partida (no durante el viaje) ------------
         if (nPl == 1 && phase != PH_RIDE) {
@@ -1381,6 +1385,7 @@ SceneId showScene81() {
     VDP_setTextPriority(0);
     VDP_setTextPalette(PAL0);
     VDP_setTextPlane(BG_A);
+    hurryRelease();
     clearScene();          // tambien vuelve el scroll a modo plano
     if (jump != PAUSE_NO_JUMP) return jump;
     if (win && !allOut) return SCENE_9_1;   // (18/10) 6-1 -> 6-2, sin titulo

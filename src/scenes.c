@@ -6,6 +6,7 @@
 #include "build_config.h"   // (01/11) TMNT_FULL / TMNT_LITE
 #include "text.h"           // (29/11) textos en ingles / espanol / portugues (TMNT_LANG)
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "hurry.h"           // (06/12) cartel HURRY UP! (todos los niveles)
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "intro.h"   // sega_logo_spr, sega_logo_wave_spr (27/11: Rocksteady ahora es rocksteady_boss, de level2_far.h)
 #include "menus.h"   // title_menu_bg, title_cursor, char_select_bg/badge/head
@@ -4157,14 +4158,7 @@ SceneId showScene11() {
 
     bool win = FALSE;     // TRUE al matar al robot y limpiar enemigos (fin del nivel)
 
-    // --- "HURRY UP!": aparece si la camara no avanza durante N segundos ---
-    #define HURRY_CAM_STILL_SECS  6
-    #define HURRY_X               256
-    #define HURRY_Y               40
-    Sprite* hurrySpr = NULL;
-    u16     hurryTimer = 0;
-    s16     hurryLastCamX = -1;
-    const u16 hurryStillFrames = fps * HURRY_CAM_STILL_SECS;
+    // (06/12) "HURRY UP!" ahora vive en hurry.c (lo usan todos los niveles).
 
     // --- Zonas de combate ---
     s16  cameraLockX = -1;    // -1 = sin bloqueo; >=0 = cameraX no puede superar este valor
@@ -4182,6 +4176,7 @@ SceneId showScene11() {
     SceneId jump = PAUSE_NO_JUMP;   // (26/09) nivel elegido en el menu de pausa
     pauseReset();
     idleMissileReset();
+    hurryReset();
     playerBadgeReset();   // (12/11)
     while (1) {
         // 0. Pausa (START del control 1). Va ANTES de los continues: el START
@@ -4219,22 +4214,9 @@ SceneId showScene11() {
             if (newCam > cameraX) cameraX = newCam;   // nunca retrocede
         }
 
-        // 2b. "HURRY UP!": si la camara NO se movio durante 6 segundos,
-        //     mostrar el aviso en la esquina superior derecha (debajo del HUD).
-        //     Desaparece en cuanto la camara vuelve a avanzar.
-        if (cameraX != hurryLastCamX) {
-            hurryTimer = 0;
-            if (hurrySpr) { SPR_releaseSprite(hurrySpr); hurrySpr = NULL; }
-        } else {
-            if (++hurryTimer >= hurryStillFrames) {
-                if (!hurrySpr) {
-                    hurrySpr = SPR_addSprite(&hurry_sheet, HURRY_X, HURRY_Y,
-                                             TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-                    if (hurrySpr) SPR_setDepth(hurrySpr, SPR_MIN_DEPTH);
-                }
-            }
-        }
-        hurryLastCamX = cameraX;
+        // 2b. "HURRY UP!": si la camara NO se movio durante 6 segundos, el aviso
+        //     en la esquina superior derecha (debajo del HUD). Ver hurry.c.
+        hurryUpdate(cameraX, 0, !win);
 
         // 3. Notificar a cada jugador la cámara y los bordes de movimiento.
         //    - Izquierdo: nadie sale de pantalla por la izquierda (= cameraX).
@@ -4886,7 +4868,7 @@ SceneId showScene11() {
     }
     for (u16 ff = 0; ff < FLOOR_FIRE_COUNT; ff++)
         if (floorFireSpr[ff]) { SPR_releaseSprite(floorFireSpr[ff]); floorFireSpr[ff] = NULL; }
-    if (hurrySpr)   { SPR_releaseSprite(hurrySpr);   hurrySpr   = NULL; }
+    hurryRelease();
 
     // Restaurar atributos de texto por defecto para el resto de las escenas
     // (el HUD los dejó en prioridad alta / PAL3).
@@ -5534,6 +5516,7 @@ SceneId showScene12() {
     SceneId jump = PAUSE_NO_JUMP;   // (26/09) nivel elegido en el menu de pausa
     pauseReset();
     idleMissileReset();
+    hurryReset();
     playerBadgeReset();   // (12/11)
     bossVoReset();
     while (1) {
@@ -5592,6 +5575,9 @@ SceneId showScene12() {
             if (newCam < 0) newCam = 0;
             if (newCam < cameraX) cameraX = newCam;   // retroceder en la sala
         }
+
+        // (06/12) "HURRY UP!": no en la pelea contra Rocksteady (fase 3) ni en la cutscene del final.
+        hurryUpdate(cameraX, 0, phase != 3 && cutScene == 0 && !win);
 
         // 3. Notificar a cada jugador la cámara y los bordes de movimiento.
         s16 rightBound = cameraX + SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W;
@@ -6323,10 +6309,12 @@ SceneId showScene12() {
             while (PAL_isDoingFade()) SYS_doVBlankProcess();
         }
 
+        hurryRelease();
         clearSceneEx(TRUE);
         return SCENE_ENDING;
     }
 
+    hurryRelease();
     clearScene();
     return (jump != PAUSE_NO_JUMP) ? jump : SCENE_GAME_OVER;
 }

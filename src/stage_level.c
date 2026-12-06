@@ -8,6 +8,7 @@
 #include <genesis.h>
 #include "stage_level.h"
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "hurry.h"           // (06/12) cartel HURRY UP! (todos los niveles)
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level1.h"            // hud_font
 #include "enemies.h"           // foot_soldier (paleta)
@@ -1460,6 +1461,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     SceneId jump = PAUSE_NO_JUMP;
     pauseReset();
     idleMissileReset();
+    hurryReset();
     playerBadgeReset();   // (12/11)
     bossVoReset();
     while (running) {
@@ -1525,6 +1527,8 @@ SceneId stageLevelRun(const StageLevel* L) {
             else if (stageCamY > t) stageCamY = (s16)((stageCamY - t > STAGE_CAMY_SPEED) ? stageCamY - STAGE_CAMY_SPEED : t);
             camYApply(FALSE);
         }
+        // (06/12) "HURRY UP!": no con el jefe, ni en los scripts del nivel, ni en el skate (el fondo corre solo).
+        hurryUpdate(cameraX, stageCamY, !bossStarted && !stageScriptMask && !L->autoScrollQ);
         for (u8 k = 0; k < nPl; k++) {
             setPlayerCamera(pls[k], cameraX);
             setPlayerLeftBound(pls[k], enterActive ? (s16)(cameraX - STAGE_ENTER_LEFT) : cameraX);
@@ -1843,6 +1847,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     }
 
     stageScriptMask = 0;
+    hurryRelease();
     shurikenReleaseAll();
     boomerangReleaseAll();
     splashRelease();

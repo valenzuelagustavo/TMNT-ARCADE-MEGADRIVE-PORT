@@ -105,6 +105,7 @@
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "hurry.h"           // (06/12) cartel HURRY UP! (todos los niveles)
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level2_1.h"        // lvl21_pal, lvl21_sec00..10 (generado por rescomp)
 #include "level2_1_map.h"    // lvl21Map, tablas de secciones y de camara
@@ -1903,6 +1904,7 @@ SceneId showScene21() {
     SceneId jump = PAUSE_NO_JUMP;   // (26/09) nivel elegido en el menu de pausa
     pauseReset();
     idleMissileReset();
+    hurryReset();
     playerBadgeReset();   // (12/11)
     bossVoReset();
     while (running) {
@@ -2009,6 +2011,7 @@ SceneId showScene21() {
             newCamX = l21HoldX;
         if (newCamX < cameraX) newCamX = cameraX;      // nunca retrocede
         cameraX = newCamX;
+        hurryUpdate(cameraX, cameraY, !bossStarted && !outro);   // (06/12) "HURRY UP!": no con el jefe ni en la salida
 
         // --- Limites del jugador contra la camara -------------------------
         s16 rightBound = cameraX + SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W;
@@ -2687,6 +2690,7 @@ SceneId showScene21() {
     if (won)
         for (u8 k = 0; k < nPl; k++) playerPersistSave(pls[k]);
 
+    hurryRelease();
     clearScene();
     DMA_setMaxQueueSizeToDefault();
     if (jump != PAUSE_NO_JUMP) return jump;
