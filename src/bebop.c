@@ -740,8 +740,11 @@ void bebopUpdate(Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) {
         u8 f = (u8)((b->timer * 5) / (BEBOP_UPPER_T + 1));
         if (f > 4) f = 4;
         if (f != b->frame) bebopManual(b, BEBOP_ANIM_UPPER, f);
-        if (f >= BEBOP_UPPER_FR_HIT)
-            bebopContact(b, pls, nPl, BEBOP_UPPER_FWD, BEBOP_UPPER_BACK, FALSE);
+        // (05/12) Al conectar suena el golpe a las tortugas (hit_turtles, el mismo que Rocksteady y Slash). bebopContact devuelve
+        // TRUE solo en el cuadro en que alguien recibe el golpe (despues no puede ser golpeado: sale volando), asi que suena una vez.
+        if (f >= BEBOP_UPPER_FR_HIT &&
+            bebopContact(b, pls, nPl, BEBOP_UPPER_FWD, BEBOP_UPPER_BACK, FALSE))
+            XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
         if (b->timer < BEBOP_UPPER_T) break;
         b->combo = 0;
         if (alNear) bebopToWalk(b);
