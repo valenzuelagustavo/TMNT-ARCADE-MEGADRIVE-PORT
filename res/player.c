@@ -2420,28 +2420,30 @@ static const u16 turtleArcadePal[16] = {
 // el HUD que usan esos indices en PAL1.
 u8 colorMode = COLOR_MODE_NORMAL;
 
-// (06/12) COLOR MODE = COMICS (antes TOYS): los colores de MODELO toy.png (tools/gen_player_toy_sheets.py, GAME_SLOT) en los indices de PAL1
-// de siempre: 1 negro, 2 verde oscuro, 3 oliva, 5 verde medio (tambien la piel de Raph), 6 marron, 7 arena (plastron),
-// 9 azul (Leo), 10 gris, 11 violeta (Don), 13 blanco, 14 rojo (Raph), 15 naranja (Mike). Las otras tres pieles caen en los
-// indices que sobraban: 4 Mike, 8 Don, 12 Leo. OJO: el HUD y otros dibujos de PAL1 que usaban 4 (gris oscuro) o 12 (violeta
-// claro de Don) los ven con esos colores de piel; el 12 antes era el violeta claro de Don (ahora el violeta es uno solo, 11).
+// (06/12) COLOR MODE = COMICS: paleta del artista para Don (COMIC_DON.act, 16 colores) en PAL1. Reemplaza la anterior
+// (MODELO toy.png con 4 pieles + rojo y naranja). SOLO la hoja de Don (don_toys_13x13.png = don_new_13x13_COMIC.png, la
+// del artista) esta pintada con ella. Las de Leo, Raph y Mike siguen con los indices de la paleta vieja, asi que hasta
+// que el artista las pase a esta se ven mal: la piel de Mike (4) queda en el negro de la sombra, la de Leo (12) en
+// violeta, y el rojo de Raph (14) y el naranja de Mike (15) en blanco y negro. Indices: 1 contorno, 2 verde oscuro,
+// 3 oliva, 4 sombra/negro, 5 verde medio, 6 marron, 7 arena (plastron), 8 piel de Don, 9 azul, 10 gris, 11 y 12 violeta
+// (mascara de Don, dos tonos iguales para que el artista los separe), 13 y 14 blanco, 15 negro.
 static const u16 turtleToysPal[16] = {
     RGB24_TO_VDPCOLOR(0x000000),
     RGB24_TO_VDPCOLOR(0x000000),   // 1  contorno
-    RGB24_TO_VDPCOLOR(0x244924),   // 2  verde oscuro (36,73,36)
-    RGB24_TO_VDPCOLOR(0x494924),   // 3  oliva (73,73,36)
-    RGB24_TO_VDPCOLOR(0x6DB649),   // 4  piel de Mike (109,182,73)
-    RGB24_TO_VDPCOLOR(0x496D24),   // 5  verde medio / piel de Raph (73,109,36)
-    RGB24_TO_VDPCOLOR(0x6D4924),   // 6  marron (109,73,36)
-    RGB24_TO_VDPCOLOR(0xDBB66D),   // 7  arena, plastron (219,182,109)
-    RGB24_TO_VDPCOLOR(0x92B649),   // 8  piel de Don (146,182,73)
-    RGB24_TO_VDPCOLOR(0x0049B6),   // 9  azul, Leo (0,73,182)
+    RGB24_TO_VDPCOLOR(0x244924),   // 2  verde oscuro
+    RGB24_TO_VDPCOLOR(0x4C4D25),   // 3  oliva
+    RGB24_TO_VDPCOLOR(0x010101),   // 4  sombra / negro
+    RGB24_TO_VDPCOLOR(0x496D24),   // 5  verde medio
+    RGB24_TO_VDPCOLOR(0x80552A),   // 6  marron
+    RGB24_TO_VDPCOLOR(0xDBB66D),   // 7  arena, plastron
+    RGB24_TO_VDPCOLOR(0x92B649),   // 8  piel de Don
+    RGB24_TO_VDPCOLOR(0x0049B6),   // 9  azul
     RGB24_TO_VDPCOLOR(0x929292),   // 10 gris
-    RGB24_TO_VDPCOLOR(0x490092),   // 11 violeta, Don (73,0,146)
-    RGB24_TO_VDPCOLOR(0x6D9267),   // 12 piel de Leo (109,146,103)
+    RGB24_TO_VDPCOLOR(0x490092),   // 11 violeta
+    RGB24_TO_VDPCOLOR(0x490092),   // 12 violeta
     RGB24_TO_VDPCOLOR(0xFFFFFF),   // 13 blanco
-    RGB24_TO_VDPCOLOR(0xDB2424),   // 14 rojo, Raph (219,36,36)
-    RGB24_TO_VDPCOLOR(0xFF9200),   // 15 naranja, Mike (255,146,0)
+    RGB24_TO_VDPCOLOR(0xFFFFFF),   // 14 blanco
+    RGB24_TO_VDPCOLOR(0x000000)    // 15 negro
 };
 
 const SpriteDefinition* playerSheetDef(u8 ch) {
