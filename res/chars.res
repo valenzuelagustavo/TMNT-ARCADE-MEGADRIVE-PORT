@@ -54,8 +54,8 @@ SPRITE raph_player "/sprites/players/raph_new_13x13.png" 13 13 FAST 10
 // (10/11) RESTAURADO: player.c lo usa (PLAYER_CHAR_SLASH, playerSheetPalette).
 // (27/11) slash_player QUITADO del ROM (se desactivo el truco de SLASH). El PNG queda en res/sprites/players/.
 SPRITE don_player  "/sprites/players/don_new_13x13.png"  13 13 FAST 10
-// (06/12) COLOR MODE = TOYS: las MISMAS hojas con la paleta de prueba del artista (MODELO toy.png), recoloreadas por
-// tools/gen_player_toy_sheets.py a los indices de PAL1 del juego (turtleToysPal en player.c; sombra con tramado total).
+// (06/12) COLOR MODE = COMICS: las hojas del artista (Don, Raph, Mike; Leo la arma tools/gen_leo_comic_sheet.py) reindexadas
+// por tools/gen_comic_sheets.py a UNA paleta para las cuatro (turtleToysPal en player.c). Nombres *_toys_* por historia.
 // player.c / cut_scenes.c / cinematic_fire.c las eligen con playerSheetDef(); solo se leen con colorMode = TOYS.
 SPRITE leo_player_toys  "/sprites/players/leo_toys_13x13.png"  13 13 FAST 10
 SPRITE mike_player_toys "/sprites/players/mike_toys_13x13.png" 13 13 FAST 10

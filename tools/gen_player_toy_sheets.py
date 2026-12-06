@@ -195,8 +195,7 @@ def main():
         im.putpalette(flat)
         dst = os.path.join(DIR, '%s_toy_13x13.png' % who)
         im.save(dst, transparency=0)
-        if who != 'don':   # (06/12) la hoja de juego de Don es la del artista (don_new_13x13_COMIC.png), no se pisa
-            save_p(to_game(D), game_palette(pal), os.path.join(DIR, '%s_toys_13x13.png' % who))
+        # (06/12) Ya NO se escribe la hoja de juego *_toys_13x13.png: ahora salen de tools/gen_comic_sheets.py (colores del artista).
         if who == 'mike':
             jump_shadow_toys(game_palette(pal))
         print(who, im.size, 'indices usados:', sorted(int(v) for v in np.unique(D) if v))
