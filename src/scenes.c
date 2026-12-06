@@ -759,7 +759,7 @@ static void fireUpdate(s16 cameraX) {
 // ===========================================================================
 // BOLA DE HIERRO — obstáculo que cae rebotando por las escaleras
 // ===========================================================================
-// Una esfera de metal de 32x32 (2 frames girando, paleta de las tortugas PAL1)
+// Una esfera de metal de 32x32 (2 frames girando, paleta de los foot soldiers PAL2)
 // aparece cada IRON_BALL_PERIOD frames en lo alto de la ESCALERA del nivel (X de
 // mundo fija) y BAJA rebotando en DIAGONAL hacia el frente-derecha, cruzando las
 // lanes hasta salir por abajo (como en el arcade). Si toca a un jugador le
@@ -837,11 +837,11 @@ static void ironBallGraceTick(const Enemy* en) {
     }
 }
 
-// Crea el sprite (oculto) UNA vez al iniciar el nivel. Usa PAL1 (tortugas), que
-// ya cargó initPlayer -> llamar DESPUÉS de initPlayer, una vez por bola.
+// Crea el sprite (oculto) UNA vez al iniciar el nivel. (06/12) Usa PAL2 (foot soldiers,
+// la carga levelFadeIn): asi los modos de color de las tortugas no le tocan los grises.
 static void ironBallInit(IronBall* b, u16 period) {
     b->sprite = SPR_addSprite(&iron_ball, -IRON_BALL_SIZE, -IRON_BALL_SIZE,
-                              TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+                              TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (b->sprite) {
         SPR_setAnim(b->sprite, 0);            // 2 frames girando (auto-anim)
         SPR_setVisibility(b->sprite, HIDDEN);

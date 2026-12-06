@@ -144,8 +144,8 @@ TILESET hud_font "images/font/font_tmnt_arcade_2.png" NONE NONE
 // --- Bola de hierro (obstaculo que cae rebotando por las escaleras) ---
 // 64x32px = spritesheet de 2 frames de 32x32 (4x4 tiles) -> giro de la esfera.
 // time 6 -> alterna los 2 frames cada 6 ticks (~10fps). NO lleva PALETTE propia:
-// el PNG esta indexado sobre la MISMA paleta de las tortugas (PAL1), igual que
-// attack_bubble/hp_bar, asi que se dibuja con TILE_ATTR(PAL1,...) sin gastar
+// el PNG esta indexado sobre la paleta de los foot soldiers (PAL2; 06/12, antes
+// la de las tortugas PAL1), asi que se dibuja con TILE_ATTR(PAL2,...) sin gastar
 // una linea de paleta. Solo 2 frames x 16 tiles = 32 tiles en ROM.
 // (27/11) iron_ball -> res/level1_far.res (FAR): lo NEAR paso de 3 MB (check_mapper)
 

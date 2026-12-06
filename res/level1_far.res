@@ -8,7 +8,7 @@
 // =============================================================================
 // La bola de hierro del ascensor/escalera del 1-1 (scenes.c): 64x32px = 2 frames de 32x32 (4x4 tiles)
 // -> giro de la esfera; time 6 = alterna los 2 frames cada 6 ticks. NO lleva paleta propia: el PNG esta
-// indexado sobre la paleta de las tortugas (PAL1), se dibuja con TILE_ATTR(PAL1,...).
+// indexado sobre la paleta de los foot soldiers (PAL2, grises 12/13/15 y brillo 4), se dibuja con TILE_ATTR(PAL2,...). (06/12) Antes PAL1: los modos de color de las tortugas le cambiaban los grises. Lo genera tools/gen_iron_ball_pal2.py.
 SPRITE iron_ball "sprites/iron_ball.png" 4 4 FAST 6
 // (30/11) Desde res/level1.res: solo los carga SPR_addSprite (FAST); ninguno sube sus tiles a mano.
 // (04/12) Aca estaban hud4_outline / hud4_label (HUD de 3-4 jugadores): se sacaron con el multitap.
