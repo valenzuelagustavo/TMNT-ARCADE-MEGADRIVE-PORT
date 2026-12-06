@@ -8354,3 +8354,13 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - Suena una vez por tortuga golpeada: bebopContact salta a quien ya no puede ser golpeado (sale volando). Con 2 jugadores, si la segunda tortuga entra en el area en un cuadro posterior del mismo uppercut suena otra vez (aceptable).
 - NO tocado: la embestida (BEBOP_CHARGE) tambien llama a bebopContact y tampoco tiene sonido al conectar; si se quiere el mismo golpe ahi es el mismo cambio en la linea ~722.
 - Verificado: bebop.c compila con gcc m68k -O2 -Wall (solo el warning de BebopArena de la linea 45, que ya estaba). NO linkeado ni escuchado en consola.
+
+### 272 (05/12) Nivel 6-1 (skate): helicopteros, fin de nivel y tope de enemigos como en el arcade
+- Pedido de Gustavo tras la comparacion con el port de PC (puntos 2 a 5; el 1, SFX del rotor, queda para cuando haya sonido). src/level6_1.c.
+- Violeta: rafaga de 3 misiles UNO CADA 7 CUADROS (arcade helicopter_drop_missiles, timer 7), sin la condicion de alcance de 90 px (antes 100+random cuadros entre misiles y solo con la tortuga cerca). Rosa: rafaga de 4 balas cada 5 cuadros (helicopter_fire_bullets; antes 3 cada 8).
+- Espera entre rafagas = helicopter_random_wait de la ROM: tabla[random(4)] - (difficulty_setting << 3). Rosa 0x40/0x30/0x20/0x18 (helicopter_waits 0x013150), violeta 0x70/0x60/0x40/0x30 (helicopter_waits_2 0x013154). Piso de 8 cuadros (la ROM resta en u8 y daria la vuelta). Vale tambien para la primera espera al entrar. Se sacaron COP_FIRE_*, COP_BOMB_*, COP_MIS_RANGE/RND.
+- SUPUESTO: difficulty_setting (DIP, 0..3) = 1 en NORMAL y 2 en ARCADE (resta 8 / 16 cuadros). El DIP por defecto del arcade no esta verificado.
+- Fin de nivel: antes forceEndX 28000 cortaba todo (los enemigos explotaban). Ahora el final arranca con bossFeetX 28500 Y sin nadie vivo (soldiers + helicopteros), como check_cleared_skateboard. Un helicoptero que se va cuenta hasta que sale por la izquierda (1 px/f, ~400 cuadros como mucho), asi que no cuelga. forceEndX quedo en 32000 (tope del avance, ~12 s despues de bossFeetX) SOLO como red de seguridad.
+- Tope de enemigos: waveAliveCap = enemy_limits[6*8 + difficulty] (ROM 0x02F67C: 2,2,2,3,3,4,4,4) con difficulty = diffTier + 2 (jugadores + setting: 1P NORMAL 2, 2P NORMAL 3, 3P 3, 4P/ARCADE 4). Solo BAJA el tope de maxAlive1P/2P. Efecto: 1 jugador NORMAL pasa de 4 a 2 vivos a la vez (incluye helicopteros).
+- No tocado: COP_LIFE (480) y su comentario viejo (dice 900); sigue sin SFX del rotor.
+- Verificado: level6_1.c compila con gcc m68k -Os -Wall sin warnings. NO linkeado ni probado en consola (balance de rafagas/esperas y fin de nivel sin jugar).

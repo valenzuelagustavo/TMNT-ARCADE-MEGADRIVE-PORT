@@ -39,6 +39,8 @@
 #include "stage_level.h"
 #include "stage_bg.h"            // (09/11) sbgSetWrapCols / sbgCurveArm: la curva del final
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits, enemySkateMode
+#include "difficulty.h"        // (05/12) diffTier (tope de enemigos del arcade)
+#include "player.h"            // (05/12) dificultad, DIFICULTAD_ARCADE (esperas del helicoptero)
 #include "hud.h"               // (22/11) hudHealSoon (vanMakeRoom)
 #include "enemies.h"           // explosion_sprite
 #include "audio.h"
@@ -367,8 +369,6 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 #define COP_HIT_DX      44
 #define COP_HIT_DY      16
 #define COP_HIT_JZ      24      // hay que estar saltando al menos esto
-#define COP_FIRE_MIN    90
-#define COP_FIRE_RND    60
 #define COP_ROTOR_T      2      // frames por posicion del rotor
 #define COP_CYCLE      240      // cada 4 s...
 #define COP_DIVE        90      // ...1,5 s encima de la tortuga
@@ -377,14 +377,17 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 // cuadros (antes 120..180), y se sueltan al pasar COP_BOMBER_OUT_X (el cuadro
 // espejado termina en x + 64: ya no se ve).
 #define COP_BOMBER_OUT_X  (-72)   // (20/11) x donde el helicoptero (cualquier color) ya salio por la izquierda
-#define COP_BOMB_RND       30
-#define COP_BOMB_FIRST     30     // el primer misil: apenas esta en posicion
 // (20/11) ARCADE: el VIOLETA ya no cruza bombardeando: se queda delante de la tortuga como el rosa y suelta
 // 3 misiles (helicopter_drop_missiles) que caen al piso. Ajustes:
-#define COP_MIS_N           3     // misiles por helicoptero
-#define COP_MIS_GAP       100     // cuadros entre uno y el siguiente (+ random COP_MIS_RND): los 3 entran en COP_LIFE 480
-#define COP_MIS_RND        40
-#define COP_MIS_RANGE      90     // solo suelta si la tortuga esta a esta distancia en X
+#define COP_MIS_N           3     // misiles por rafaga (arcade: helicopter_drop_missiles, shots_left 3)
+// (05/12) Rafagas y esperas del ARCADE (air_attacks.c, ROM): el violeta suelta 3 misiles UNO CADA 7 CUADROS (antes 100 +
+// random, y solo con la tortuga a <90 px); el rosa 4 balas cada 5 (antes 3 cada 8). Entre rafaga y rafaga espera
+// helicopter_random_wait: la tabla de la ROM (helicopter_waits 0x013150 rosa, helicopter_waits_2 0x013154 violeta) al azar
+// (random_below(4)) menos difficulty_setting << 3. El helicoptero ya no tiene limite de rafagas por vida: se queda COP_LIFE.
+#define COP_MIS_GAP         7     // cuadros entre un misil y el siguiente de la rafaga
+#define COP_BURST_PINK      4     // balas por rafaga del rosa (helicopter_hover: shots_left 4)
+#define COP_BURST_PINK_GAP  5     // cuadros entre bala y bala (helicopter_fire_bullets: timer 5)
+#define COP_WAIT_MIN        8     // piso de la espera (la ROM resta en u8 y puede dar la vuelta con dificultad alta)
 #define COP_PURPLE_SIDE    44     // a que distancia de la tortuga se queda (el rosa: 100)
 #define COP_PURPLE_DIVE    12     // ... y en el pasaje rasante (el rosa: 28)
 #define MIS_MAX             3     // misiles en el aire a la vez (cada uno son ~20 tiles de VRAM)
@@ -404,6 +407,16 @@ static Sprite* copBase[3];      // cuerpo, rotor A, rotor B: reservan la VRAM (o
 static u16 copTile[3];          // el indice de tiles de cada uno
 static u8  copPurple;           // los que vuelan son violetas
 static u16 copLastSpawn;
+
+// (05/12) helicopter_random_wait del arcade. difficulty_setting (0..3, DIP) se toma como NORMAL 1 / ARCADE 2 (supuesto: el
+// DIP por defecto no esta verificado); la espera del arcade es tabla[random(4)] - (setting << 3).
+static const u8 copWaitPink[4]   = { 0x40, 0x30, 0x20, 0x18 };   // helicopter_waits   (ROM 0x013150)
+static const u8 copWaitPurple[4] = { 0x70, 0x60, 0x40, 0x30 };   // helicopter_waits_2 (ROM 0x013154)
+static u16 copWait(bool purple) {
+    s16 w = (s16)(purple ? copWaitPurple[random() & 3] : copWaitPink[random() & 3]);
+    w = (s16)(w - (((dificultad == DIFICULTAD_ARCADE) ? 2 : 1) << 3));
+    return (u16)((w < COP_WAIT_MIN) ? COP_WAIT_MIN : w);
+}
 
 static u16 copActive(void) {
     u16 n = 0;
@@ -483,8 +496,7 @@ static bool copStart(bool purple) {
     cop[i].st = COP_FLY; cop[i].x = SCREEN_W + 100; cop[i].alt = COP_ALT + 24;
     cop[i].lane = (s16)(LVL61_WALK_Y_MIN + 10 + (s16)(random() % 40));
     cop[i].dir = -1; cop[i].hp = purple ? COP_HP_PURPLE : COP_HP_PINK; cop[i].cd = 0;
-    cop[i].slot = (u8)i; cop[i].fire = (u16)(COP_FIRE_MIN + (random() % COP_FIRE_RND));
-    if (purple) cop[i].fire = (u16)(COP_BOMB_FIRST + (random() % COP_BOMB_RND));
+    cop[i].slot = (u8)i; cop[i].fire = copWait(purple);   // (05/12) helicopter_start -> helicopter_random_wait
     cop[i].t = 0; cop[i].accX = cop[i].accY = 0; cop[i].shots = 0;
     copLastSpawn = fr61;
     return TRUE;
@@ -734,25 +746,24 @@ static void copUpdate(Player** pls, u8 nPl) {
             if (cop[i].lane < ty) cop[i].lane = (s16)(cop[i].lane + v);
             else if (cop[i].lane > ty) cop[i].lane = (s16)(cop[i].lane - v);
             cop[i].dir = (px < cop[i].x) ? -1 : 1;
-            // Dispara (los rosas: rafaga de 3 balas; los violetas: una bomba).
+            // Dispara (los rosas: rafaga de 4 balas; los violetas: rafaga de 3 misiles).
             if (cop[i].fire) cop[i].fire--;
             else if (a16((s16)(px - cop[i].x)) < 220 && cop[i].x < SCREEN_W - 8) {
                 if (copPurple) {
-                    // (20/11) misil: cae en el carril de la tortuga, en la X del helicoptero (3 por heli)
-                    if (cop[i].shots < COP_MIS_N && a16((s16)(px - cop[i].x)) < COP_MIS_RANGE) {
-                        if (shotFire(cop[i].x, py, (s16)(cop[i].alt + 20), cop[i].dir, TRUE)) {
-                            cop[i].shots++;
-                            cop[i].fire = (u16)(COP_MIS_GAP + (random() % COP_MIS_RND));
-                        } else cop[i].fire = 10;
-                    }
+                    // (20/11) misil: cae en el carril de la tortuga, en la X del helicoptero.
+                    // (05/12) arcade: rafaga de 3, uno cada 7 cuadros, sin condicion de alcance; despues, espera de la ROM.
+                    if (shotFire(cop[i].x, py, (s16)(cop[i].alt + 20), cop[i].dir, TRUE)) {
+                        if (++cop[i].shots >= COP_MIS_N) { cop[i].shots = 0; cop[i].fire = copWait(TRUE); }
+                        else cop[i].fire = (u16)(COP_MIS_GAP - 1);
+                    } else cop[i].fire = 2;      // sin lugar para otro misil: se reintenta enseguida
                 } else {
-                    if (cop[i].shots == 0) sfxMachinegun(12);   // (14/11) una vez por rafaga de 3 balas
+                    if (cop[i].shots == 0) sfxMachinegun(12);   // (14/11) una vez por rafaga
                     shotFire((s16)(cop[i].x + cop[i].dir * COP_MUZZLE_X), cop[i].lane,
                              cop[i].alt, cop[i].dir, FALSE);
-                    if (++cop[i].shots >= 3) {
+                    if (++cop[i].shots >= COP_BURST_PINK) {      // (05/12) arcade: 4 balas cada 5 cuadros (antes 3 cada 8)
                         cop[i].shots = 0;
-                        cop[i].fire = (u16)(COP_FIRE_MIN + (random() % COP_FIRE_RND));
-                    } else cop[i].fire = 8;
+                        cop[i].fire = copWait(FALSE);
+                    } else cop[i].fire = (u16)(COP_BURST_PINK_GAP - 1);
                 }
             }
         }
@@ -1151,6 +1162,17 @@ static bool lvl61Special(u8 type, s8 side, s16 x, s16 camX) {
 
 static u16 lvl61SpecialAlive(void) { return copActive(); }
 
+// (05/12) Tope de enemigos a la vez del ARCADE: enemy_limits[stage * 8 + difficulty] (ROM 0x02F67C, fila del area 6) con
+// difficulty = difficulty_setting + jugadores (+ tiempo sin caer, no se usa). Aca el nivel de dificultad (diffTier = jugadores - 1
+// + ARCADE) equivale a difficulty - 2 (NORMAL = setting 1: supuesto). Solo BAJA el tope de maxAlive1P/2P (VRAM). Ver waveAliveCap.
+static const u8 arcadeLimit61[8] = { 2, 2, 2, 3, 3, 4, 4, 4 };
+static u16 lvl61WaveAliveCap(s16 waveIdx) {
+    (void)waveIdx;
+    u8 d = (u8)(diffTier + 2);
+    if (d > 7) d = 7;
+    return arcadeLimit61[d];
+}
+
 // (09/11) Tope de avance (StageLevel.forceEndX): se retira lo que quede del nivel.
 // (20/11) Cada soldier que se retira a la vista explota (chica: son varios a la vez).
 static void lvl61EnemyBoom(s16 cx, s16 feetY) { boomAt(cx, feetY); }
@@ -1295,6 +1317,7 @@ static const StageLevel level61 = {
     .bgSlots      = 448,            // >= 415, el peor caso medido
     .maxAlive1P   = 4,               // (20/11) 5 -> 4 (menos foots a la vez); (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
     .maxAlive2P   = 3,               // (20/11) 4 -> 3
+    .waveAliveCap = lvl61WaveAliveCap,   // (05/12) tope del arcade por dificultad (2..4)
     .levelW       = SCREEN_W,       // (12/10) la camara no se mueve: corre el fondo
     .walkTop      = NULL,
     .walkCols     = 0,
@@ -1303,7 +1326,11 @@ static const StageLevel level61 = {
     .waves        = waves61,
     .nWaves       = sizeof(waves61) / sizeof(waves61[0]),
     .bossFeetX    = 28500,          // (09/11) avance al que arranca el final
-    .forceEndX    = 28000,          // (09/11) a este avance se corta todo (ver StageLevel.forceEndX)
+    // (05/12) Arcade (check_cleared_skateboard): el final arranca cuando NO QUEDA NINGUN enemigo en pantalla (helicopteros
+    // incluidos: el que se va por la izquierda cuenta hasta que sale, ~400 cuadros como mucho). Antes se cortaba todo y
+    // explotaba al avance 28000. Ahora el final espera a bossFeetX Y a que no quede nadie vivo; forceEndX queda SOLO de red de
+    // seguridad (tope del avance: ~12 s despues de bossFeetX) por si algun enemigo quedara inalcanzable.
+    .forceEndX    = 32000,
     .noClearMusic = TRUE,           // (09/11) sin el tema de nivel completo: directo a la cutscene
     .levelDismiss = lvl61Dismiss,
     .levelEnemyBoom = lvl61EnemyBoom,
