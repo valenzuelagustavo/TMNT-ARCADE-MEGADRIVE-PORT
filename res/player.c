@@ -2465,7 +2465,9 @@ const SpriteDefinition* playerSheetDef(u8 ch) {
 }
 
 const SpriteDefinition* jumpShadowDef(void) {
-    return (colorMode == COLOR_MODE_COMICS) ? &jump_shadow_toys : &jump_shadow;
+    // (06/12) La sombra negra tramada va en COMICS y tambien en GAME LEVEL = ARCADE (como la sombra del piso de las hojas
+    // nuevas del artista); en NORMAL sigue el ovalo gris (indice 4 de PAL1).
+    return (colorMode == COLOR_MODE_COMICS || dificultad == DIFICULTAD_ARCADE) ? &jump_shadow_toys : &jump_shadow;
 }
 
 #define IDW_RED_LIGHT  RGB24_TO_VDPCOLOR(0xE61800)
