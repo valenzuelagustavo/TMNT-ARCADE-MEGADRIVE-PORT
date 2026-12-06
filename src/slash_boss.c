@@ -73,7 +73,8 @@ static const u8 idlePat[4]   = { 0, 1, 2, 1 };
 #define SL_ROLL_HIT_DX  30
 #define SL_ROLL_HIT_DY  16
 #define SL_ROLL_W_SEGS   4      // (05/12) rodada en W: 4 tramos diagonales (baja, sube, baja, sube) hasta el otro borde
-#define SL_ROLL_W_MINDIST 120   // si queda menos plataforma por recorrer, sale en linea recta
+#define SL_ROLL_W_MINDIST  72   // (06/12) antes 120: la plataforma mide 156 y la W casi nunca entraba; con 72 cada tramo mide >= 18 px
+#define SL_ROLL_W_PRIO     75   // (06/12) % de veces que, si le toca la W y entra, la elige en vez de otro ataque (fuera del alcance de la espada)
 #define SL_ROLL_W_MINH  24      // y si el carril es mas bajo que esto tampoco hay W
 // ---- bola desde arriba ----
 #define SL_DIVE_UP_T    22
@@ -395,6 +396,14 @@ static void arenaBounds(s16 camX, s16* l, s16* r) {
     if (*r > S.platR) *r = S.platR;
 }
 
+// (06/12) hay lugar para la W yendo hacia dir desde la X actual?
+static bool wFits(s8 dir, s16 camX) {
+    s16 aL, aR;
+    arenaBounds(camX, &aL, &aR);
+    s16 dist = (dir > 0) ? (s16)(aR - S.x) : (s16)(S.x - aL);
+    return dist >= SL_ROLL_W_MINDIST && (s16)(S.laneMax - laneMinAt(S.x)) >= SL_ROLL_W_MINH;
+}
+
 static void startRoll(Player* t, bool away, s16 camX) {
     setState(SL_ROLL_WIND);
     S.rollW = 0;
@@ -406,12 +415,8 @@ static void startRoll(Player* t, bool away, s16 camX) {
         S.tgy = getPlayerY(t);
         // (05/12) alterna recta / W. La W arranca arriba del carril: mientras gira en el lugar sube a ese borde.
         if (S.rollNext) {
-            s16 aL, aR;
-            arenaBounds(camX, &aL, &aR);
-            s16 dist = (S.dir > 0) ? (s16)(aR - S.x) : (s16)(S.x - aL);
-            s16 top = laneMinAt(S.x);
-            if (dist >= SL_ROLL_W_MINDIST && (s16)(S.laneMax - top) >= SL_ROLL_W_MINH) {
-                S.rollW = 1; S.rollNext = 0; S.tgy = top;
+            if (wFits(S.dir, camX)) {
+                S.rollW = 1; S.rollNext = 0; S.tgy = laneMinAt(S.x);
             }
         } else {
             S.rollNext = 1;
@@ -426,7 +431,10 @@ static void chooseAttack(Player* t, s16 camX) {
     if (dx <= SL_SWORD_REACH - 10 && dy <= 14) atk = (dx < 54 && r < 45) ? 1 : 0;
     else if (dx > 140)                         atk = (r < 55) ? 2 : 3;
     else                                       atk = (r < 40) ? 2 : ((r < 70) ? 3 : 4);
-    if (atk == S.lastAtk && atk <= 3) atk = (u8)((atk + 1) % 4);
+    // (06/12) si le toca la rodada en W y hay lugar, que la haga seguido (si no, en esta plataforma tan corta casi nunca salia)
+    if (S.rollNext && atk != 2 && dx > 60 && wFits((getPlayerHurtCX(t) >= S.x) ? 1 : -1, camX) && (u8)(random() % 100) < SL_ROLL_W_PRIO)
+        atk = 2;
+    if (atk == S.lastAtk && atk <= 3 && !(atk == 2 && S.rollNext)) atk = (u8)((atk + 1) % 4);
     S.lastAtk = atk;
     faceTo(t);
     switch (atk) {
