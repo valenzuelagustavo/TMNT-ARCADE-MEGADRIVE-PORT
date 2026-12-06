@@ -533,8 +533,6 @@ SceneId showCutShredderApril(void) {
 #define TCH_GAP_A_LEN      128
 #define TCH_GAP_B         1976    // 0xF700 / 32
 #define TCH_GAP_B_LEN       72
-static const SpriteDefinition* const tchDefs[4] = {
-    &leo_player, &mike_player, &don_player, &raph_player };   // orden = playerChar()
 // Centros (x) de las tortugas segun cuantos juegan, de izquierda a derecha (jugador 1 primero).
 static const s16 tchCX[4][4] = {
     { 160,   0,   0,   0 },
@@ -570,7 +568,7 @@ SceneId showCutTechnodrome(void) {
     static const u16 segLen[2]  = { TCH_GAP_A_LEN, TCH_GAP_B_LEN };
     s16 firstCX = tchCX[n - 1][0];
     for (u8 k = 0; k < n; k++) {
-        const SpriteDefinition* def = tchDefs[playerChar(k) & 3];
+        const SpriteDefinition* def = playerSheetDef((u8)(playerChar(k) & 3));   // (06/12) segun COLOR MODE
         if (ANIM_WALK_BACK >= def->numAnimation) continue;
         const u16 need = def->animations[ANIM_WALK_BACK]->frames[0]->tileset->numTile;
         u8 seg = 0;

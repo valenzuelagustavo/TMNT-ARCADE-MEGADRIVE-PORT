@@ -23,6 +23,16 @@ Tabla sacada comparando, pixel a pixel, la pose del modelo con el cuadro de la h
     tiene algun 15 es acento -> naranja; si no, es plastron -> arena.
 Don: el modelo lo pinta de AZUL (indices 9), pero la paleta trae el violeta (11): se usa el VIOLETA (DON_ACCENT abajo).
 
+SOMBRA (06/12): tramado TOTAL (tablero de ajedrez, un pixel negro y uno transparente), como la de los foot soldiers y la de
+Slash. Antes de este cambio era una mancha negra solida.
+
+SEGUNDA SALIDA = LAS HOJAS DEL JUEGO (modo de color TOYS): res/sprites/players/{leo,raph,don,mike}_toys_13x13.png, los MISMOS
+dibujos pero con los colores en los indices de PAL1 del juego en vez de los de la franja del modelo. PAL1 lo comparten el HUD, los
+efectos, el skate, etc., que usan estos indices con el color de cada tortuga (9 azul, 11/12 violeta de Don, 14 rojo, 15 naranja,
+7 amarillo, 10 gris, 13 blanco): se dejo cada color en su indice de siempre y las tres pieles distintas caen en los tres
+indices que sobraban (4, 8, 12). Ver GAME_SLOT (misma tabla en res/player.c, turtleToysPal). Tambien deja
+res/sprites/jump_shadow_toys.png (la sombra del salto: el gris del indice 4 ahora es una piel, asi que va negra tramada).
+
 Uso (desde la raiz):  python tools/gen_player_toy_sheets.py
 """
 import os
@@ -119,7 +129,7 @@ def recolor_cell(cell, who):
         is_shadow = len(comp) >= 60 or (len(comp) >= 25 and h <= 10) or (len(comp) >= 6 and max(ys) >= low_all - 1 and h <= 5)
         for y, x in comp:
             if is_shadow:
-                out[y, x] = BLACK
+                out[y, x] = BLACK if (x + y) % 2 == 0 else 0     # tramado total (tablero de ajedrez)
             elif near(cell, y, x, acc_old):
                 out[y, x] = ACCENT_NEW[who]
             else:
@@ -132,6 +142,40 @@ def recolor_cell(cell, who):
             if cell[y, x] == 7:
                 out[y, x] = ORANGE if has15 else TAN
     return out
+
+
+# indice de la franja del modelo (1..15) -> indice de PAL1 del juego
+GAME_SLOT = {1: 12, 2: 5, 3: 8, 4: 4, 5: 2, 6: 6, 7: 3, 8: 7, 9: 9, 10: 14, 11: 11, 12: 15, 13: 10, 14: 13, 15: 1}
+
+
+def game_palette(pal):
+    out = [(0, 0, 0)] * 16
+    for sw, slot in GAME_SLOT.items():
+        out[slot] = pal[sw]
+    return out
+
+
+def to_game(D):
+    lut = np.zeros(256, np.uint8)
+    for sw, slot in GAME_SLOT.items():
+        lut[sw] = slot
+    return lut[D]
+
+
+def save_p(arr, pal16, path):
+    im = Image.fromarray(arr, 'P')
+    im.putpalette([c for rgb in pal16 for c in rgb] + [0] * (768 - 48))
+    im.save(path, transparency=0)
+
+
+def jump_shadow_toys(gpal):
+    # la sombra del salto (jump_shadow.png, indice 4 de PAL1) -> negro (indice 1) tramado
+    src = np.array(Image.open(os.path.join(ROOT, 'res', 'sprites', 'jump_shadow.png')))
+    out = np.zeros_like(src)
+    for y, x in zip(*np.where(src == 4)):
+        if (x + y) % 2 == 0:
+            out[y, x] = 1
+    save_p(out, gpal, os.path.join(ROOT, 'res', 'sprites', 'jump_shadow_toys.png'))
 
 
 def main():
@@ -151,6 +195,9 @@ def main():
         im.putpalette(flat)
         dst = os.path.join(DIR, '%s_toy_13x13.png' % who)
         im.save(dst, transparency=0)
+        save_p(to_game(D), game_palette(pal), os.path.join(DIR, '%s_toys_13x13.png' % who))
+        if who == 'mike':
+            jump_shadow_toys(game_palette(pal))
         print(who, im.size, 'indices usados:', sorted(int(v) for v in np.unique(D) if v))
 
 

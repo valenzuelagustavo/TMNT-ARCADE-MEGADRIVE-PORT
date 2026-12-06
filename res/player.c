@@ -195,15 +195,11 @@ static void heldFootFollow(Player* p, s16 sx, s16 sy) {
 // FUNCIÓN DE INICIALIZACIÓN
 // ---------------------------------------------------------------------------
 void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 startX, s16 startY) {
-    const SpriteDefinition* spriteDef = &leo_player;
+    const SpriteDefinition* spriteDef = playerSheetDef(0);
 
-    switch(selectedCharacter) {
-        case 0: spriteDef = &leo_player;  break;
-        case 1: spriteDef = &mike_player; break;
-        case 2: spriteDef = &don_player;  break;
-        case 3: spriteDef = &raph_player; break;
-        // (27/11) SLASH sin arte (se saco slash_player para ganar ROM)
-    }
+    // (06/12) por playerSheetDef: segun colorMode (NORMAL / COMIC: las hojas de siempre; TOYS: las recoloreadas).
+    // (27/11) SLASH sin arte (se saco slash_player para ganar ROM): cae en Leo
+    if (selectedCharacter < 4) spriteDef = playerSheetDef(selectedCharacter);
     p->isSlash    = (selectedCharacter == PLAYER_CHAR_SLASH);
     p->slashGuard = 0;
     // Indexa playerAtkReach (el alcance por frame medido sobre el arte).
@@ -1111,7 +1107,7 @@ static void wallFlipStep(Player* p, s16 effRight) {
 static void jumpShadowUpdate(Player* p) {
     if (p->state != STATE_JUMPING || playerSkateLift != 0) { jumpShadowRelease(p); return; }
     if (!p->jumpShSpr) {
-        p->jumpShSpr = SPR_addSprite(&jump_shadow, -128, -128,
+        p->jumpShSpr = SPR_addSprite(jumpShadowDef(), -128, -128,
                                      TILE_ATTR(p->palIdx, FALSE, FALSE, FALSE));
         if (!p->jumpShSpr) return;          // sin VRAM: sin sombra, el salto sigue igual
         SPR_setAutoAnimation(p->jumpShSpr, FALSE);
@@ -2424,10 +2420,56 @@ static const u16 turtleArcadePal[16] = {
 // el HUD que usan esos indices en PAL1.
 u8 colorMode = COLOR_MODE_NORMAL;
 
+// (06/12) COLOR MODE = TOYS: los colores de MODELO toy.png (tools/gen_player_toy_sheets.py, GAME_SLOT) en los indices de PAL1
+// de siempre: 1 negro, 2 verde oscuro, 3 oliva, 5 verde medio (tambien la piel de Raph), 6 marron, 7 arena (plastron),
+// 9 azul (Leo), 10 gris, 11 violeta (Don), 13 blanco, 14 rojo (Raph), 15 naranja (Mike). Las otras tres pieles caen en los
+// indices que sobraban: 4 Mike, 8 Don, 12 Leo. OJO: el HUD y otros dibujos de PAL1 que usaban 4 (gris oscuro) o 12 (violeta
+// claro de Don) los ven con esos colores de piel; el 12 antes era el violeta claro de Don (ahora el violeta es uno solo, 11).
+static const u16 turtleToysPal[16] = {
+    RGB24_TO_VDPCOLOR(0x000000),
+    RGB24_TO_VDPCOLOR(0x000000),   // 1  contorno
+    RGB24_TO_VDPCOLOR(0x244924),   // 2  verde oscuro (36,73,36)
+    RGB24_TO_VDPCOLOR(0x494924),   // 3  oliva (73,73,36)
+    RGB24_TO_VDPCOLOR(0x6DB649),   // 4  piel de Mike (109,182,73)
+    RGB24_TO_VDPCOLOR(0x496D24),   // 5  verde medio / piel de Raph (73,109,36)
+    RGB24_TO_VDPCOLOR(0x6D4924),   // 6  marron (109,73,36)
+    RGB24_TO_VDPCOLOR(0xDBB66D),   // 7  arena, plastron (219,182,109)
+    RGB24_TO_VDPCOLOR(0x92B649),   // 8  piel de Don (146,182,73)
+    RGB24_TO_VDPCOLOR(0x0049B6),   // 9  azul, Leo (0,73,182)
+    RGB24_TO_VDPCOLOR(0x929292),   // 10 gris
+    RGB24_TO_VDPCOLOR(0x490092),   // 11 violeta, Don (73,0,146)
+    RGB24_TO_VDPCOLOR(0x6D9267),   // 12 piel de Leo (109,146,103)
+    RGB24_TO_VDPCOLOR(0xFFFFFF),   // 13 blanco
+    RGB24_TO_VDPCOLOR(0xDB2424),   // 14 rojo, Raph (219,36,36)
+    RGB24_TO_VDPCOLOR(0xFF9200),   // 15 naranja, Mike (255,146,0)
+};
+
+const SpriteDefinition* playerSheetDef(u8 ch) {
+    if (colorMode == COLOR_MODE_TOYS) {
+        switch (ch & 3) {
+            case 0:  return &leo_player_toys;
+            case 1:  return &mike_player_toys;
+            case 2:  return &don_player_toys;
+            default: return &raph_player_toys;
+        }
+    }
+    switch (ch & 3) {
+        case 0:  return &leo_player;
+        case 1:  return &mike_player;
+        case 2:  return &don_player;
+        default: return &raph_player;
+    }
+}
+
+const SpriteDefinition* jumpShadowDef(void) {
+    return (colorMode == COLOR_MODE_TOYS) ? &jump_shadow_toys : &jump_shadow;
+}
+
 #define IDW_RED_LIGHT  RGB24_TO_VDPCOLOR(0xE61800)
 static u16 idwPal[16];
 
 const u16* playerSheetPalette(void) {
+    if (colorMode == COLOR_MODE_TOYS) return turtleToysPal;      // (06/12) manda sobre ARCADE
     const u16* base = (dificultad == DIFICULTAD_ARCADE) ? turtleArcadePal : leo_player.palette->data;
     if (colorMode != COLOR_MODE_IDW) return base;
     for (u16 i = 0; i < 16; i++) idwPal[i] = base[i];

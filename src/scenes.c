@@ -2488,7 +2488,7 @@ SceneId gameModeSkip(SceneId s) {
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
 //   SOUND TEST    BGM00..BGM30 (sin la 01) -> A o C = play/stop (todas las pistas, sin codigos)
 //   MUSIC         ON / OFF               -> bgmEnabled (24/11; izquierda/derecha o A/C)
-//   COLOR MODE    NORMAL / COMIC         -> colorMode (29/11; ver playerSheetPalette en player.c)
+//   COLOR MODE    NORMAL / COMIC / TOYS  -> colorMode (29/11; ver playerSheetPalette en player.c)
 //   EXIT          START (o B en cualquier fila) vuelve a players
 // Los textos en pantalla van en INGLES, como el resto del juego.
 //
@@ -2503,7 +2503,7 @@ SceneId gameModeSkip(SceneId s) {
 #define OPT_ROW_PAD        2
 #define OPT_ROW_SOUNDTEST  3
 #define OPT_ROW_MUSIC      4    // (24/11) MUSIC ON / OFF (bgmEnabled)
-#define OPT_ROW_COLOR      5    // (29/11) COLOR MODE NORMAL / COMIC (colorMode; antes se llamaba IDW)
+#define OPT_ROW_COLOR      5    // (29/11) COLOR MODE NORMAL / COMIC / TOYS (colorMode; antes se llamaba IDW)
 #define OPT_ROW_SALIR      6
 #define OPT_ROW_COUNT      7
 
@@ -2613,7 +2613,7 @@ static void optDrawMusic(void) {
 }
 
 static void optDrawColor(void) {
-    optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "COMIC" : "NORMAL");
+    optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "COMIC" : (colorMode == COLOR_MODE_TOYS) ? "TOYS" : "NORMAL");
 }
 
 // Suma 'dir' a un valor en [lo, hi] dando la vuelta en los extremos.
@@ -2755,7 +2755,8 @@ SceneId showOptions() {
                 break;
             case OPT_ROW_COLOR:
                 if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
-                    colorMode = (u8)((colorMode == COLOR_MODE_IDW) ? COLOR_MODE_NORMAL : COLOR_MODE_IDW);
+                    // (06/12) NORMAL -> COMIC -> TOYS (izquierda: al reves)
+                    colorMode = optWrap(colorMode, (dir < 0) ? -1 : 1, COLOR_MODE_NORMAL, COLOR_MODE_TOYS);
                     optDrawColor();
                 }
                 break;

@@ -957,7 +957,14 @@ const u16* playerSheetPalette(void);
 // guarda al apagar (igual que las demas opciones).
 #define COLOR_MODE_NORMAL  0
 #define COLOR_MODE_IDW     1
+// (06/12) TOYS: la paleta de prueba del artista (MODELO toy.png): hojas propias (leo_player_toys...) con los colores en los
+// indices de PAL1 de siempre (turtleToysPal en player.c); cada tortuga tiene su piel. Ver tools/gen_player_toy_sheets.py.
+#define COLOR_MODE_TOYS    2
 extern u8 colorMode;
+// (06/12) La hoja de la tortuga 'ch' (0 Leo, 1 Mike, 2 Don, 3 Raph = playerChar()) segun colorMode (TOYS: la recoloreada).
+const SpriteDefinition* playerSheetDef(u8 ch);
+// (06/12) La sombra del salto (jump_shadow); con TOYS la negra tramada (el indice 4 de PAL1 ahi es una piel).
+const SpriteDefinition* jumpShadowDef(void);
 // Golpe contra un objetivo EN EL AIRE, sin lane (ver player.c).
 bool playerAttackHitsFlying(const Player* p, s16 targetCX, s16 top, s16 bot,
                             s16 targetHalfW);

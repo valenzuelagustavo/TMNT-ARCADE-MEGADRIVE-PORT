@@ -54,6 +54,13 @@ SPRITE raph_player "/sprites/players/raph_new_13x13.png" 13 13 FAST 10
 // (10/11) RESTAURADO: player.c lo usa (PLAYER_CHAR_SLASH, playerSheetPalette).
 // (27/11) slash_player QUITADO del ROM (se desactivo el truco de SLASH). El PNG queda en res/sprites/players/.
 SPRITE don_player  "/sprites/players/don_new_13x13.png"  13 13 FAST 10
+// (06/12) COLOR MODE = TOYS: las MISMAS hojas con la paleta de prueba del artista (MODELO toy.png), recoloreadas por
+// tools/gen_player_toy_sheets.py a los indices de PAL1 del juego (turtleToysPal en player.c; sombra con tramado total).
+// player.c / cut_scenes.c / cinematic_fire.c las eligen con playerSheetDef(); solo se leen con colorMode = TOYS.
+SPRITE leo_player_toys  "/sprites/players/leo_toys_13x13.png"  13 13 FAST 10
+SPRITE mike_player_toys "/sprites/players/mike_toys_13x13.png" 13 13 FAST 10
+SPRITE raph_player_toys "/sprites/players/raph_toys_13x13.png" 13 13 FAST 10
+SPRITE don_player_toys  "/sprites/players/don_toys_13x13.png"  13 13 FAST 10
 
 // (18/10) Cartel "HIT BUTTONS" arriba de la tortuga cuando un foot soldier la
 // agarra por la espalda (player.c, hitButtonsUpdate). 2 frames de 80x32 que
@@ -65,6 +72,8 @@ SPRITE hit_buttons "/sprites/hit_buttons.png" 10 4 FAST 0
 // (ovalo alargado, el gris de la sombra horneada = indice 4 de PAL1), el frame se elige por altura.
 // Usa la paleta de las tortugas (PAL1): no lleva PALETTE.
 SPRITE jump_shadow "/sprites/jump_shadow.png" 4 1 FAST 0
+// (06/12) TOYS: la misma sombra en negro tramado (el indice 4 de la paleta TOYS es una piel, no un gris).
+SPRITE jump_shadow_toys "/sprites/jump_shadow_toys.png" 4 1 FAST 0
 
 // (17/11) Globo "COWABUNGA!" del salto de alegria (player.c, playerCheerStart/Step). 104x48 = 13x6 tiles; el arte
 // de Gustavo (cowabunga_baloon.png, 104x42) pasado por tools/gen_cowabunga_baloon.py a los INDICES de la paleta de las

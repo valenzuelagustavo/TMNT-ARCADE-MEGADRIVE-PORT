@@ -395,9 +395,7 @@ static Sprite *roofSpr[C_ARRIVALS];   // Escena C: uno por LLEGADA (no por
                                       // del juego (169 tiles c/u) en VRAM.
 
 // Hojas del juego indexadas como personajeSeleccionado: 0=Leo 1=Mike 2=Don 3=Raph
-static const SpriteDefinition* const charSheet[4] = {
-    &leo_player, &mike_player, &don_player, &raph_player
-};
+// (06/12) la elige playerSheetDef() (COLOR MODE TOYS: hojas recoloreadas)
 
 static u16 roofPal[64];         // CRAM completa de la escena en curso
 static const u16 roofBlack[64] = { 0 };
@@ -1011,7 +1009,7 @@ static bool roofSceneCBody(void) {
                 continue;
             }
             if (!roofSpr[i]) {
-                roofSpr[i] = SPR_addSprite(charSheet[arriveChar[i]], 0, 0,
+                roofSpr[i] = SPR_addSprite(playerSheetDef((u8)arriveChar[i]), 0, 0,
                                  TILE_ATTR(PAL1, FALSE, FALSE, C_WALK_FLIP));
                 if (!roofSpr[i]) continue;
                 // Control MANUAL de frame durante toda la llegada (caida

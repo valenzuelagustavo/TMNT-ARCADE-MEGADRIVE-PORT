@@ -8,8 +8,13 @@ extern const SpriteDefinition leo_player;
 extern const SpriteDefinition mike_player;
 extern const SpriteDefinition raph_player;
 extern const SpriteDefinition don_player;
+extern const SpriteDefinition leo_player_toys;
+extern const SpriteDefinition mike_player_toys;
+extern const SpriteDefinition raph_player_toys;
+extern const SpriteDefinition don_player_toys;
 extern const SpriteDefinition hit_buttons;
 extern const SpriteDefinition jump_shadow;
+extern const SpriteDefinition jump_shadow_toys;
 extern const SpriteDefinition cowabunga_bubble;
 
 #endif // _RES_CHARS_H_
