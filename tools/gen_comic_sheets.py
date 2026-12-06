@@ -2,10 +2,14 @@
 # (06/12) Hojas del modo COLOR MODE = COMICS: las cuatro tortugas con los colores del artista en UNA sola paleta.
 #
 # Entrada (cada tortuga con SU paleta del artista, 16 colores, y su hoja indexada):
-#   Don : res/sprites/players/orig/comic_artista/don_new_13x13_COMIC.png   + paleta_jugadores/COMIC_DON.act
-#   Raph: res/sprites/players/orig/comic_artista/raph_new_13x13_COMIC.png  + COMIC_RAPH.act
-#   Mike: res/sprites/players/orig/comic_artista/mike_new_13x13_COMIC.png  + COMIC_MIKE.act
-#   Leo : res/sprites/players/leo_comic_13x13.png (tools/gen_leo_comic_sheet.py, bandana en el indice 11) + COMIC_LEO.act
+# (06/12, noche) Hojas nuevas del artista CON SOMBRA (negro tramado, indice 4 = 010101 que va al negro de la paleta unica):
+#   Don : res/sprites/players/orig/comic_artista/don_new_13x13_COMIC_SOMBRA.png   + paleta_jugadores/COMIC_DON.act
+#   Raph: res/sprites/players/orig/comic_artista/raph_new_13x13_COMIC_SOMBRA.png  + COMIC_RAPH.act
+#   Mike: res/sprites/players/orig/comic_artista/mike_new_13x13_COMIC_SOMBRA.png  + COMIC_MIKE.act
+#   Leo : res/sprites/players/orig/comic_artista/leo_new_13x13_COMIC_SOMBRA.png   + COMIC_LEO.act
+#   (la hoja de Leo ya viene del artista en el formato del juego: reemplaza a leo_comic_13x13.png de gen_leo_comic_sheet.py,
+#   que queda sin uso. OJO: la paleta EMBEBIDA del PNG de Don trae en el indice 8 el 6D9267 (la piel de Leo); la buena es
+#   la del .act (92B649), por eso se usa siempre el .act y no la del PNG.)
 # Cada una usa los MISMOS indices que las demas con colores distintos (la piel es el 8 en las cuatro, pero verde claro
 # en Don, oscuro en Raph, ...). En el juego todas comparten PAL1, asi que no se puede cambiar la paleta por tortuga.
 #
@@ -47,10 +51,10 @@ for i, c in enumerate(GLOBAL):
 SLOT.update(ALIAS)
 
 SRC = {
-    'don':  (os.path.join(P, 'orig', 'comic_artista', 'don_new_13x13_COMIC.png'),  'COMIC_DON.act'),
-    'raph': (os.path.join(P, 'orig', 'comic_artista', 'raph_new_13x13_COMIC.png'), 'COMIC_RAPH.act'),
-    'mike': (os.path.join(P, 'orig', 'comic_artista', 'mike_new_13x13_COMIC.png'), 'COMIC_MIKE.act'),
-    'leo':  (os.path.join(P, 'leo_comic_13x13.png'),                               'COMIC_LEO.act'),
+    'don':  (os.path.join(P, 'orig', 'comic_artista', 'don_new_13x13_COMIC_SOMBRA.png'),  'COMIC_DON.act'),
+    'raph': (os.path.join(P, 'orig', 'comic_artista', 'raph_new_13x13_COMIC_SOMBRA.png'), 'COMIC_RAPH.act'),
+    'mike': (os.path.join(P, 'orig', 'comic_artista', 'mike_new_13x13_COMIC_SOMBRA.png'), 'COMIC_MIKE.act'),
+    'leo':  (os.path.join(P, 'orig', 'comic_artista', 'leo_new_13x13_COMIC_SOMBRA.png'),  'COMIC_LEO.act'),
 }
 
 def read_act(path):
