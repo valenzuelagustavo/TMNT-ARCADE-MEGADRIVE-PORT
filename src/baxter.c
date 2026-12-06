@@ -1066,7 +1066,7 @@ static void bxShadowRelease(Baxter* b) {
 static void bxShadowPlace(Baxter* b, s16 camX) {
     for (u8 q = 0; q < 2; q++) {
         if (!b->shSpr[q]) {
-            b->shSpr[q] = SPR_addSprite(jumpShadowDef(), -64, -64, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));   // (06/12) TOYS: la negra tramada
+            b->shSpr[q] = SPR_addSprite(jumpShadowDef(), -64, -64, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));   // (06/12) COMICS: la negra tramada
             if (!b->shSpr[q]) continue;
             SPR_setAutoAnimation(b->shSpr[q], FALSE);
             SPR_setFrame(b->shSpr[q], 0);

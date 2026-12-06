@@ -395,7 +395,7 @@ static Sprite *roofSpr[C_ARRIVALS];   // Escena C: uno por LLEGADA (no por
                                       // del juego (169 tiles c/u) en VRAM.
 
 // Hojas del juego indexadas como personajeSeleccionado: 0=Leo 1=Mike 2=Don 3=Raph
-// (06/12) la elige playerSheetDef() (COLOR MODE TOYS: hojas recoloreadas)
+// (06/12) la elige playerSheetDef() (COLOR MODE COMICS: hojas recoloreadas)
 
 static u16 roofPal[64];         // CRAM completa de la escena en curso
 static const u16 roofBlack[64] = { 0 };
