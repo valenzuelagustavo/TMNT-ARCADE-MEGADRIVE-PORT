@@ -8332,3 +8332,11 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 
 ### 268 (05/12) Version 0.7.8
 - GAME_VERSION (src/scenes.c, el "VERSION ..." del menu de titulo) 0.7.6 -> 0.7.8 a pedido de Gustavo (no hubo 0.7.7 publicada desde este repo). tools/mapper/check_edition.py lee la version de ahi, no hay otra copia que tocar. No compilado.
+
+
+### 269 (05/12) Foot soldier MORADO: hoja nueva del artista ("new paleta")
+- El artista paso foot_soldier_purple_13x13 new paleta.png (en G:\TMNT MEGADRIVE\TMNT_MEGADRIVE_PORT\res\sprites\footsoldiers, la otra copia del proyecto; el original queda en res/sprites/orig/foot_soldier_purple_13x13_new_paleta_artista.png). Es el CATALOGO con rotulos (2704x2511): trae una franja de 15 px arriba con la paleta, asi que todo queda corrido 15 px, y tiene los 16 colores en OTRO ORDEN de indices (1<->3 y 7<->8; los colores son los mismos).
+- Que cambia de verdad en el arte: la sombra pintada en el piso pasa de gris liso (64,64,64) a negro tramado (dithering). Siluetas y poses iguales. Ademas el artista dejo VACIA la celda fila 13 col 1 (el cuadro de JUMP_UP, fila 32): se conservo el de la hoja actual.
+- Implementacion: catalogo nuevo = sin la franja de 15 px, indices REMAPEADOS al orden actual (la paleta del morado es la UNICA de enemigos: el naranja, el fuego y scale_throw dependen de sus indices, ver enemies.res) -> res/sprites/foot_soldier_purple_13x13-sheet.png (2704x2496, igual que antes). Despues se regeneraron las filas derivadas con tools/add_foot_circle_up_rows.py y tools/add_foot_extra_rows.py (probado antes: con el catalogo viejo reproducen la hoja actual sin diferencias). tools/add_foot_held_row.py no se corrio (esa fila no cambio y el script solo sirve la primera vez).
+- Hoja jugable res/sprites/foot_soldier_purple_13x13.png (2704x3432, mismas dimensiones y paleta): cambian 3.107 px en las filas 4 (WALK_UP), 25 (CIRCLE), 26 (MISSILE), 27 (GUARD_WALK), 28 (GETUP_BACK) y 29 (GETUP_FRONT). Las filas 0-3, 5-23 (arcade, tools/gen_foot_purple_md.py) y 24, 30-32 no cambian: el artista no las toco o no salen del catalogo.
+- Pendiente de Gustavo: decidir si la sombra tramada negra es lo que queria (el resto de enemigos tiene sombra propia del juego?) y si borro a proposito el cuadro de JUMP_UP. NO compilado con rescomp ni probado en consola.
