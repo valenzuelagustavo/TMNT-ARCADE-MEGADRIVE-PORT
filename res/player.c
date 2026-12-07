@@ -2165,6 +2165,14 @@ bool isPlayerAttackActive(const Player* p) {
     return FALSE;
 }
 
+// (07/12) Borde cercano de la caja del golpe (px desde el centro, hacia adelante; ver PLAYER_ATK_NEAR en player.h): un objetivo con
+// cuerpo tiene que llegar hasta el frente de la tortuga; uno puntual (shuriken, bala) y la bola de pinches de Slash en el salto
+// (lastima a todo lo que toca, tambien atras) conservan la tolerancia de antes.
+static inline s16 atkNearEdge(const Player* p, s16 targetHalfW) {
+    if (targetHalfW <= 0 || (p->isSlash && p->state == STATE_JUMPING)) return (s16)(-PLAYER_ATK_BACK);
+    return PLAYER_ATK_NEAR;
+}
+
 bool playerAttackHits(const Player* p, s16 targetCX, s16 targetFeetY) {
     // Objetivo PUNTUAL (shuriken en vuelo, bala del jefe): sin cuerpo ni
     // altura, alcanza con el maximo del frame.
@@ -2331,7 +2339,7 @@ static bool hitsBandTol(const Player* p, s16 targetCX, s16 targetFeetY,
     // hurtbox del objetivo [dx-halfW, dx+halfW]: el golpe conecta si toca el
     // CUERPO, no sólo si el centro entra en alcance (objetivo puntual con
     // halfW = 0: shurikens, balas del jefe).
-    if (dx + targetHalfW < -PLAYER_ATK_BACK)
+    if (dx + targetHalfW < atkNearEdge(p, targetHalfW))
         return FALSE;
 
     // Alcance de ESTE frame a la ALTURA de ESTE objetivo. PHB_NONE = el arte
@@ -2366,7 +2374,7 @@ bool playerAttackHitsFlying(const Player* p, s16 targetCX, s16 top, s16 bot,
     s16 dx  = (p->dir >= 0) ? (targetCX - pcx) : (pcx - targetCX);
     if (dx - targetHalfW > reach)
         return FALSE;
-    if (dx + targetHalfW < -PLAYER_ATK_BACK)
+    if (dx + targetHalfW < atkNearEdge(p, targetHalfW))
         return FALSE;
     playerAttackLanded((Player*)p, NULL);
     return TRUE;

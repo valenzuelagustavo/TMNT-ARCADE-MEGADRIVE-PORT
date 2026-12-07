@@ -469,7 +469,13 @@ typedef enum {
 // por altura y el golpe usa el maximo del frame (objetivos puntuales: shuriken,
 // balas).
 #define PLAYER_TARGET_BODY_H  60
-#define PLAYER_ATK_BACK     12  // Tolerancia hacia atrás (enemigo encimado)
+// (07/12) El golpe ya NO sale del centro de la tortuga. Antes la caja iba de -12 (detras del centro) al alcance y, como cuenta el CUERPO
+// del enemigo (media anchura 13-20), pegaba a enemigos hasta 25-32 px detras o pegados al cuerpo. Ahora el borde cercano de la caja
+// esta PLAYER_ATK_NEAR px DELANTE del centro (el frente del cuerpo): el cuerpo del enemigo tiene que llegar hasta ahi.
+// Los objetivos PUNTUALES (shurikens, balas: media anchura 0) mantienen la tolerancia de antes (PLAYER_ATK_BACK).
+// Si se siente raro: bajar PLAYER_ATK_NEAR (0 = desde el centro) o pasar a una caja con borde cercano por ventana (opcion 2).
+#define PLAYER_ATK_NEAR     16  // px delante del centro donde empieza la caja del golpe (objetivos con cuerpo)
+#define PLAYER_ATK_BACK     12  // Tolerancia hacia atrás de los objetivos puntuales (enemigo encimado)
 #define PLAYER_ATK_TOL_Y    20  // |dy| máximo en profundidad (pies)
 #define PLAYER_SPECIAL_TOL_Y 12 // (29/11) idem para el ESPECIAL: arcade +-8 (attack_depth 4 + depth 4 del foot soldier); a pedido, +-12
 #define PLAYER_COMBO_TOL_Y   12 // (29/11) idem para el combo del arcade (golpes 1-3, patada incluida): arcade +-8, a pedido +-12
