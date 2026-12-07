@@ -931,7 +931,7 @@ static void splashAt(s16 x, s16 y) {
         if (!s) return;                        // sin VRAM: sale igual, sin salpicon
         // Los colores del agua estan en la paleta del blanco (PAL3, que hasta
         // el jefe es de los blancos; con capa lejana no hay agua).
-        if (!cur->far) PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+        if (!cur->far) PAL_setPalette(PAL3, foot_soldier_white_mega.palette->data, DMA_QUEUE);
         SPR_setAutoAnimation(s, FALSE);
         SPR_setFrame(s, 0);
         splash[i].spr = s; splash[i].x = x; splash[i].y = y;

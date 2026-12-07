@@ -4118,7 +4118,7 @@ SceneId showScene11() {
     levelFadeIn(bg_level1.palette->data,
                 playerSheetPalette(),
                 enemySheetPalette(),
-                foot_soldier_white.palette->data);
+                foot_soldier_white_mega.palette->data);
 
     // --- Intro scriptada: se dispara YA, apenas arranca el nivel ---
     // Globo + voice over + primer foot soldier, sin esperar nada. El globo va en
@@ -5490,7 +5490,7 @@ SceneId showScene12() {
     levelFadeIn(bg_test.palette->data,
                 playerSheetPalette(),
                 enemySheetPalette(),
-                foot_soldier_white.palette->data);
+                foot_soldier_white_mega.palette->data);
 
     // "Help me!" de April apenas se revela la sala (2da parte del nivel 1).
     // CH2 (no CH4: SOUND_PCM_CH4 no existe de verdad en el driver XGM2 de

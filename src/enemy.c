@@ -1708,12 +1708,12 @@ const u16* enemySheetPalette(void) {
 const SpriteDefinition* enemySheetDef(u8 type) {
     switch (type) {
         case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return &foot_soldier_orange;
-        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return (dificultad == DIFICULTAD_ARCADE) ? &foot_soldier_white : &foot_soldier_white_mega;
-        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return (dificultad == DIFICULTAD_ARCADE) ? &foot_soldier_knife : &foot_soldier_knife_mega;
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return &foot_soldier_white_mega;       // (07/12) una sola hoja: en ARCADE cambia la paleta (footArcadePal)
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return &foot_soldier_knife_mega;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return &foot_soldier_yellow;
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return &foot_gun;
         case ENEMY_TYPE_FOOT_SOLDIER_FAN:    return &foot_fan;      // (09/11)
-        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return (dificultad == DIFICULTAD_ARCADE) ? &foot_hammer : &foot_hammer_mega;
+        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return &foot_hammer_mega;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return &foot_spear;
         default:                             return &foot_soldier;
     }
@@ -1871,7 +1871,7 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     const SpriteDefinition* palDef =
         (type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW || enemyHasWeapon(type))
         ? &foot_soldier
-        : (type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? &foot_soldier_white : sheetDef;
+        : (type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? &foot_soldier_white_mega : sheetDef;
     PAL_setPalette(palette, palDef->palette->data, DMA);
 
     if (type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) {

@@ -117,7 +117,7 @@ SPRITE foot_soldier_orange "sprites/Foot_Soldier_Orange_new.png" 13 13 FAST 4
 // 219,36,0) y quedaba como un charco; pasa al indice 10 (146,109,146), lo mas
 // parecido al marron de la sombra del morado que hay en PAL3. Si se
 // actualiza el sheet, hay que volver a correr el generador.
-SPRITE foot_soldier_white "sprites/foot_soldier_white_gen.png" 19 12 FAST 8
+// SPRITE foot_soldier_white "sprites/foot_soldier_white_gen.png" 19 12 FAST 8   // (07/12) HOJA UNICA (ahorra ~100 KB para la edicion LITE): la hoja del ARCADE MODE ya no se linkea; el ARCADE usa la del MEGA MODE y el color del arcade lo da la paleta (footArcadePal, enemy.c). Para volver a la hoja del arcade: descomentar esta linea y el '? &...' de enemySheetDef (enemy.c).
 // (08/11) MEGA MODE: misma grilla recoloreada (tools/gen_foot_mega_recolor.py); la de arriba es la del ARCADE MODE.
 SPRITE foot_soldier_white_mega "sprites/foot_soldier_white_mega.png" 19 12 FAST 8
 
@@ -132,7 +132,7 @@ SPRITE foot_soldier_white_mega "sprites/foot_soldier_white_mega.png" 19 12 FAST 
 // [7] muerte (la de la espada, 4f). time 5: el caminar del arcade va a 4-6
 // cuadros por pose.
 // (09/11) Celda 96x104 (era 80x80), 13 filas y 9 columnas: salto, pared y caida boca abajo (tools/foot_weapons_purple_rows.py). Idem mega, yellow, gun, fan y naranja.
-SPRITE foot_soldier_knife "sprites/foot_soldier_knife_gen.png" 12 13 FAST 5
+// SPRITE foot_soldier_knife "sprites/foot_soldier_knife_gen.png" 12 13 FAST 5   // (07/12) HOJA UNICA (ahorra ~100 KB para la edicion LITE): la hoja del ARCADE MODE ya no se linkea; el ARCADE usa la del MEGA MODE y el color del arcade lo da la paleta (footArcadePal, enemy.c). Para volver a la hoja del arcade: descomentar esta linea y el '? &...' de enemySheetDef (enemy.c).
 // (08/11) MEGA MODE (ver foot_soldier_white_mega).
 SPRITE foot_soldier_knife_mega "sprites/foot_soldier_knife_mega.png" 12 13 FAST 5
 
@@ -183,7 +183,7 @@ SPRITE boomerang_sprite "sprites/boomerang.png" 4 4 FAST 4
 //                        [4] tira la lanza 6f [5] golpe [6] cae 4f
 SPRITE foot_gun "sprites/foot_gun_gen.png" 18 13 FAST 6
 // (09/11) Celda 112x104 (era 112x96) y 10 filas: se sumaron salto del escalon, pared y caida boca abajo (tools/foot_weapons_purple_rows.py).
-SPRITE foot_hammer "sprites/foot_hammer_gen.png" 14 13 FAST 6
+// SPRITE foot_hammer "sprites/foot_hammer_gen.png" 14 13 FAST 6   // (07/12) HOJA UNICA (ahorra ~100 KB para la edicion LITE): la hoja del ARCADE MODE ya no se linkea; el ARCADE usa la del MEGA MODE y el color del arcade lo da la paleta (footArcadePal, enemy.c). Para volver a la hoja del arcade: descomentar esta linea y el '? &...' de enemySheetDef (enemy.c). (El martillo del ARCADE era naranja; con la hoja unica queda en la gama del morado.)
 // (08/11) MEGA MODE: martillo en la gama del Purple (el de arriba, naranja, es del ARCADE MODE).
 SPRITE foot_hammer_mega "sprites/foot_hammer_mega.png" 14 13 FAST 6
 // (09/11) Celda 144x104 (era 144x72) y 11 filas: idem martillo (tools/foot_weapons_purple_rows.py).

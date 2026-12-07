@@ -755,7 +755,7 @@ SceneId showScene81() {
         target[i]      = pal_techno.data[i];
         target[16 + i] = playerSheetPalette()[i];
         target[32 + i] = enemySheetPalette()[i];
-        target[48 + i] = foot_soldier_white.palette->data[i];
+        target[48 + i] = foot_soldier_white_mega.palette->data[i];
     }
     for (u8 k = 0; k < nPl; k++) updatePlayer(pls[k]);
     drawPlayers(pls, nPl, cameraX, cameraY);

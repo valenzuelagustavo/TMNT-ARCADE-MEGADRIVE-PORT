@@ -582,7 +582,7 @@ static void sb71Hits(Player** pls, u8 nPl) {
 // suena el tema del nivel otra vez (bossMusicDeath lo habia cortado con la muerte del segundo).
 static void sb71Finish(bool resumeMusic) {
     sb71Release();
-    PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+    PAL_setPalette(PAL3, foot_soldier_white_mega.palette->data, DMA_QUEUE);
     PAL_setPalette(PAL2, enemySheetPalette(), DMA_QUEUE);
     sb71St = SB_DONE;
     if (resumeMusic) stageResumeMusic();
@@ -719,7 +719,7 @@ static void intro71Begin(u16* target) {
 static bool intro71Step(s16 camX) {
     (void)camX;
     if (!introSpr) {                             // sin VRAM: sin intro
-        PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+        PAL_setPalette(PAL3, foot_soldier_white_mega.palette->data, DMA_QUEUE);
         return FALSE;
     }
     if (introWait) { introWait--; return TRUE; }
@@ -736,7 +736,7 @@ static bool intro71Step(s16 camX) {
         introSpr = NULL;
         // (18/10) PAL3 pasa a ser la del blanco: Mousers, abejas, blancos
         // del cuchillo y columnas (Granitor la pisa al entrar).
-        PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+        PAL_setPalette(PAL3, foot_soldier_white_mega.palette->data, DMA_QUEUE);
         return FALSE;
     }
     SPR_setPosition(introSpr, introX, (s16)(INTRO_FEET - 64));

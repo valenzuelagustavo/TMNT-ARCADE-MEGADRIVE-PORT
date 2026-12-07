@@ -512,7 +512,7 @@ static void swPoleUpdate(Player** pls, u8 nPl, s16 camX) {
         SPR_setAutoAnimation(s, FALSE);
         SPR_setVisibility(s, VISIBLE);              // siempre: sube los tiles ya
         // PAL3 = foot blanco (como el salpicon de stage_level.c): sin Baxter en pantalla es suya.
-        PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+        PAL_setPalette(PAL3, foot_soldier_white_mega.palette->data, DMA_QUEUE);
         swPole[0] = s;
         swPoleS.st = POLE_UP; swPoleS.offq = swPoleUpQ(); swPoleS.vq = 0; swPoleS.t = 0; swPoleS.hitMask = 0;
     }
