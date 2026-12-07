@@ -1,3 +1,6 @@
+#include <genesis.h>
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 #include "dojo_props.h"
 #include "level_dojo.h"        // dojo_candle, dojo_cane, dojo_hole (rescomp)
 #include "level_dojo_bg.h"     // LVLDOJO_WALK_Y_MAX
@@ -709,3 +712,4 @@ void dojoPropsRelease(void) {
     dojoTigerRelease();
     dojoScorpionRelease();
 }
+#endif // TMNT_FULL

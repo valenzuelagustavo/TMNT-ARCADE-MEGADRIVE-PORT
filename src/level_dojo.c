@@ -1,3 +1,6 @@
+#include <genesis.h>
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 // ===========================================================================
 // level_dojo.c - Scene 5-2: THE DOJO (nivel exclusivo de NES) (04/11, fondo final 05/11)
 // ===========================================================================
@@ -415,3 +418,8 @@ static const StageLevel levelDojo = {
 SceneId showSceneDojo() {
     return stageLevelRun(&levelDojo);
 }
+#else   // TMNT_LITE
+#include "scenes.h"
+// (07/12) LITE: sin dojo; el recorrido sigue en la cutscene del Technodrome
+SceneId showSceneDojo() { return SCENE_CUT_TECHNODROME; }
+#endif // TMNT_FULL

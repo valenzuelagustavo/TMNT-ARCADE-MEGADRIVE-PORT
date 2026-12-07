@@ -22,6 +22,10 @@ Que hace 'lite' (el codigo lo acompana con `#if TMNT_LITE` / `#if TMNT_FULL`; ve
      pasan a un VGM vacio (res/music/lite/silence.vgm). Los indices del paquete no cambian.
   4. Activa `music_intro_arcade` ("Opening Demo", instrumental) para la intro: con INTRO_TITLE_PCM = 0 (res/scenes.h) la intro
      suena con el vgm en lugar del PCM cantado.
+  5. (07/12) Sin los niveles 3-1 (nieve) ni 5-2 (dojo): level_snow*.res y level_dojo*.res enteros, sus musicas (Winter's Here, Shogun)
+     a vgm vacio y el codigo de esos niveles fuera con `#if TMNT_FULL` (el recorrido salta con gameModeSkip).
+  6. (07/12) Jefes, explosiones grandes, capsulas y sprites de un nivel: compresion FAST -> APLIB (APLIB_SPRITES): ~76 KB menos,
+     pero APLIB descomprime mas lento. TMNT_LITE_APLIB=0 en el entorno lo desactiva.
 Los originales se guardan en tools/.lite_orig/ (no se sube al repositorio) y 'full' los vuelve a copiar encima.
 Los silence.wav / silence.vgm los crea este script (el repo ignora *.wav y *.vgm).
 Orden en los .bat: gen_lang_res <idioma> -> gen_lite_res lite -> make -> gen_lite_res full -> gen_lang_res en.
@@ -38,7 +42,8 @@ STUB_VGM = 'music/lite/silence.vgm'
 MARK = '//LITE '
 
 # --- 1. Entradas que se sacan -------------------------------------------------------------------
-DROP_FILES = ['cut_city.res', 'cut_city_far.res', 'cut_skate_far.res', 'profiles.res']   # todo el archivo
+DROP_FILES = ['cut_city.res', 'cut_city_far.res', 'cut_skate_far.res', 'profiles.res',      # todo el archivo
+              'level_snow.res', 'level_snow_far.res', 'level_dojo.res', 'level_dojo_far.res']   # (07/12) sin 3-1 (nieve) ni 5-2 (dojo)
 DROP_NAMES = {                                                                          # solo estas entradas
     'chars.res': ['leo_player_toys', 'mike_player_toys', 'don_player_toys', 'raph_player_toys'],
     'menus.res': ['sansenpai_logo', 'skeleton_music'],
@@ -67,13 +72,43 @@ STUB_TRACKS = [
     'music/21 - Thank You My Turtles (Cutscene).vgm',    # temas propios de las cutscenes (cutThemeStart no los toca en LITE)
     'music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm',
     "music/18 - It's Technodrome (Cutscene).vgm",
+    "music/13 - Winter's Here (Scene 3-1).vgm",           # (07/12) musica del nivel de la nieve (3-1), que LITE no lleva
+    'music/24 - Shogun.vgm',                             # (07/12) musica del dojo (5-2), que LITE no lleva
 ]
+
+# --- 3b. Sprites que pasan de FAST (LZ4W) a APLIB (-10 a -15 % de ROM; descomprime mas lento) --------------------
+# Solo jefes, explosiones grandes, capsulas y sprites de un nivel (casi nunca coinciden varios en pantalla).
+# NO se tocan los jugadores ni los foot soldiers (chars.res / enemies.res): cambian de cuadro todo el tiempo.
+APLIB_SPRITES = {                                   # archivo -> sprites (los que ganan >= 300 bytes; medido con rescomp, 07/12)
+    'baxter_res.res': ['baxter_boom', 'baxter_rat', 'rat_boom'],
+    'cutscenes.res': ['cut_sewer_april', 'kiss_back2'],
+    'final_bosses.res': ['krang_boom', 'krang_boss', 'shredder_boss'],
+    'granitor_res.res': ['granitor_boom', 'granitor_boss', 'granitor_flame'],
+    'intro.res': ['sega_logo_spr', 'sega_logo_wave_spr', 'sgdk_logo_shine_spr'],
+    'intro_tmnt_far.res': ['intro_turtles'],
+    'level1_far.res': ['final_turtles', 'turtle_portrait'],
+    'level2_far.res': ['shredder_lvl1'],
+    'level3_1_far.res': ['sewer_explosao', 'sewer_mis_splash', 'sewer_mouser', 'sewer_ratking'],
+    'level4_1_far.res': ['baxter_fly', 'baxter_fly_beam_h', 'garage_boom_big', 'garage_capsule', 'garage_car_l', 'garage_car_r'],
+    'level5_1_far.res': ['fw_bomb_boom', 'fw_moto_alone', 'fw_thr_body', 'fw_tire_pile', 'fw_valla', 'mouser_boom', 'mouser_boss'],
+    'level6_1.res': ['sk_van_body'],
+    'level7_1.res': ['mousers_splinter'],
+    'level7_1_far.res': ['factory_bee', 'splinter_free'],
+    'level8_1_far.res': ['techno_bolt', 'techno_spray'],
+    'menus.res': ['hs_portraits'],
+    'props_2_1_far.res': ['l21_bill_flat', 'l21_bill_front', 'l21_hydrant_spray'],
+    'roof_april_far.res': ['roof_climb', 'roof_climb_far', 'roof_far', 'roof_near', 'roof_tiny'],
+    'traag_res.res': ['traag_boss'],
+}
 
 # --- 4. Lineas que LITE descomenta --------------------------------------------------------------
 ENABLE_LINES = [
     '// XGM2 music_intro_arcade "music/01b - Opening Demo (FM6 libre).vgm"',
 ]
 
+NAPLIB = [0]
+# TMNT_LITE_APLIB=0 en el entorno desactiva el paso a APLIB (si en consola los jefes se ven lentos al cambiar de cuadro)
+APLIB_ON = os.environ.get('TMNT_LITE_APLIB', '1') != '0'
 ENTRY = re.compile(r'^\s*([A-Za-z0-9_]+)\s+(\w+)\s+"')
 
 
@@ -140,12 +175,17 @@ def transform(fname, text):
     if fname == 'audio.res':
         drop |= set(SFX_ALIAS)
     vos = vo_names(text) if fname == 'audio.res' else set()
+    apl = set(APLIB_SPRITES.get(fname, [])) if APLIB_ON else set()
     for l in text.split('\n'):
         m = ENTRY.match(l)
         if m and (drop_all or m.group(2) in drop):
             l = MARK + l
         elif m and m.group(2) in vos:
             l = re.sub(r'"[^"]+"', '"%s"' % STUB_WAV, l, count=1)
+        elif m and m.group(2) in apl:
+            l = re.sub(r'\bFAST\b', 'APLIB', l, count=1)
+            if 'APLIB' not in l: sys.exit('ERROR: %s/%s no tiene FAST para pasar a APLIB' % (fname, m.group(2)))
+            NAPLIB[0] += 1
         elif fname == 'audio.res':
             for e in ENABLE_LINES:
                 if l.strip() == e:
@@ -172,7 +212,7 @@ def lite():
     os.makedirs(BAK, exist_ok=True)
     make_stubs()
     touched = []
-    files = sorted(set(DROP_FILES) | set(DROP_NAMES) | {'audio.res'})
+    files = sorted(set(DROP_FILES) | set(DROP_NAMES) | set(APLIB_SPRITES) | {'audio.res'})
     for fname in files:
         p = os.path.join(RES, fname)
         if not os.path.isfile(p):
@@ -190,7 +230,10 @@ def lite():
     a = read(os.path.join(RES, 'audio.res'))
     nstub = a.count('"%s"' % STUB_WAV)
     ntrk = a.count('"%s"' % STUB_VGM)
-    print('LITE: %d voice over -> silencio, %d pistas XGM2 -> vgm vacio' % (nstub, ntrk))
+    print('LITE: %d voice over -> silencio, %d pistas XGM2 -> vgm vacio, %d sprites FAST -> APLIB' % (nstub, ntrk, NAPLIB[0]))
+    want = sum(len(v) for v in APLIB_SPRITES.values()) if APLIB_ON else 0
+    if NAPLIB[0] != want:
+        sys.exit('ERROR: se esperaban %d sprites APLIB y se cambiaron %d' % (want, NAPLIB[0]))
     if ntrk != len(STUB_TRACKS):
         sys.exit('ERROR: se esperaban %d pistas del paquete y se cambiaron %d (cambio el nombre de algun vgm en audio.res?)'
                  % (len(STUB_TRACKS), ntrk))

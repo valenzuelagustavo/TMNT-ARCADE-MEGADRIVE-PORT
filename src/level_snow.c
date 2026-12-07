@@ -1,3 +1,6 @@
+#include <genesis.h>
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 // ===========================================================================
 // level_snow.c - Scene 3-1: CENTRAL PARK con nieve (del port de NES) (21/10)
 // ===========================================================================
@@ -1227,3 +1230,8 @@ static const StageLevel levelSnow = {
 SceneId showSceneSnow() {
     return stageLevelRun(&levelSnow);
 }
+#else   // TMNT_LITE
+#include "scenes.h"
+// (07/12) LITE: sin Central Park con nieve; el recorrido sigue en el garage (gameModeSkip tambien lo hace)
+SceneId showSceneSnow() { return SCENE_4_1; }
+#endif // TMNT_FULL

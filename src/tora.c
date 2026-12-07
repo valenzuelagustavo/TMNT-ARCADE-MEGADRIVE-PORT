@@ -1,3 +1,6 @@
+#include <genesis.h>
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 #include "tora.h"
 #include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "difficulty.h"    // diffBossHp / diffBossTrack
@@ -611,3 +614,4 @@ void toraRelease(Tora* t) {
     t->ball = -1;
     toraIceReleaseAll();
 }
+#endif // TMNT_FULL

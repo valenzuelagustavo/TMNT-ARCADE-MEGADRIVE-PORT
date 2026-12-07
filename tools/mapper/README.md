@@ -8,6 +8,10 @@
 > unificados (src/audio.h). Los recursos los saca `tools/gen_lite_res.py` (lo corren los .bat de LITE; deja los .res como estaban al
 > terminar) y el codigo lo acompana con `#if TMNT_LITE` / `#if TMNT_FULL`. **Un `make` pelado ya no sirve para LITE** (falta
 > `music_intro_arcade`): hay que usar `build_rom_plain.bat`, `build_rom_lang.bat <idioma> lite` o `build_rom_tester.bat lite`.
+> (07/12) Tambien sin los niveles 3-1 (Central Park con nieve) y 5-2 (el dojo): el recorrido de LITE va 2-2 -> 3-2 (garage) y 5-1 -> Splinter -> Technodrome
+> (`gameModeSkip`; ese codigo y sus .res quedan fuera). Y los jefes, explosiones grandes, capsulas y sprites de un nivel usan compresion APLIB en
+> lugar de FAST (~76 KB menos; descomprime mas lento: si en consola un jefe se ve lento al cambiar de cuadro, `set TMNT_LITE_APLIB=0` antes de
+> compilar lo desactiva). Jugadores y foot soldiers siguen en FAST.
 
 **Una sola base de codigo (rama `main`), dos ediciones** (01/11; antes eran dos ramas, `main` y `mapper`):
 

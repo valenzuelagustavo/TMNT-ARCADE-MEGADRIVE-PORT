@@ -25,7 +25,9 @@
 #include "level2_far.h"    // (15/11) rocksteady_boss (silueta del titulo)
 #include "enemies.h"        // (15/11) bebop_boss
 #include "granitor_res.h"   // (15/11) granitor_boss
+#if TMNT_FULL
 #include "level_snow_far.h" // (15/11) snow_tora
+#endif
 #include "level1_far.h"    // (27/11) iron_ball (FAR)
 #include "final_bosses.h"   // (15/11) shredder_boss
 #include "rocksteady.h"  // jefe final del nivel 2 (cápsula del taladro; rocksteady_boss, boss_bullet)
@@ -2486,8 +2488,11 @@ SceneId showModeSelect() {
 // (03/11) Recorrido del modo ARCADE: en lugar de Central Park (y de la cutscene de la ciudad,
 // que todavia no existe) se va al garage, y en lugar del dojo (5-2, tampoco existe), a la
 // cutscene del Technodrome. En MEGA no cambia nada.
+// (07/12) LITE tampoco los lleva (no estan en la ROM): el recorrido salta siempre, sea cual sea el modo.
 SceneId gameModeSkip(SceneId s) {
+#if TMNT_FULL
     if (gameMode != GAME_MODE_ARCADE) return s;
+#endif
     switch (s) {
         case SCENE_SNOW:
         case SCENE_CUT_CITY: return SCENE_4_1;
@@ -3117,7 +3122,11 @@ typedef struct { const SpriteDefinition* def; u8 anim; s16 cx; s16 bottom; } Tit
 static const TitleSil titleSils[6] = {
     { &rocksteady_boss, 1,  48, 104 },   // SCENE 1: Rocksteady (caminar = fila 1)
     { &bebop_boss,      2,  67, 120 },   // SCENE 2: Bebop
+#if TMNT_FULL
     { &snow_tora,       0,  50, 104 },   // SCENE 3: Tora
+#else
+    { &rocksteady_boss, 1,  48, 104 },   // SCENE 3: (07/12) LITE no tiene Central Park: el titulo no se muestra, relleno
+#endif
     { &granitor_boss,   2,  90, 143 },   // SCENE 4: Granitor
     { &granitor_boss,   2,  90, 143 },   // SCENE 5: Granitor
     { &shredder_boss,   1,  82,  95 },   // SCENE 6: Shredder
@@ -3674,7 +3683,11 @@ static SceneId showStageTitle(const char* line1, const char* line2, SceneId next
 SceneId showSceneS3Title() {
     // (03/11) En modo ARCADE no hay Central Park: el titulo ("LET'S MELT THE SNOW...") se saltea
     // y se sigue al garage (gameModeSkip).
+#if TMNT_LITE
+    return gameModeSkip(SCENE_SNOW);   // (07/12) LITE: sin Central Park
+#else
     if (gameMode == GAME_MODE_ARCADE) return gameModeSkip(SCENE_SNOW);
+#endif
     return showStageTitle(TXT_SCENE_3, SCENE_S3_LINE2, SCENE_SNOW);
 }
 SceneId showSceneS4Title() { return showStageTitle(TXT_SCENE_4, SCENE_S4_LINE2, SCENE_5_1); }

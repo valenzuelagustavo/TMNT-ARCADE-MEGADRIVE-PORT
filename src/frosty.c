@@ -1,3 +1,6 @@
+#include <genesis.h>
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 // ===========================================================================
 // frosty.c - FROSTY, el muneco de nieve robot de CENTRAL PARK (27/10)
 // ===========================================================================
@@ -741,3 +744,4 @@ void frostyRelease(void) {
     pendN = 0;
     waveOn = FALSE;
 }
+#endif // TMNT_FULL

@@ -1,3 +1,6 @@
+#include <genesis.h>
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 #include "shogun.h"
 #include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "boss_vo.h"
@@ -641,3 +644,4 @@ void shogunRelease(Shogun* s) {
     s->headState = HEAD_NONE;
     s->state = SHOGUN_INACTIVE;
 }
+#endif // TMNT_FULL

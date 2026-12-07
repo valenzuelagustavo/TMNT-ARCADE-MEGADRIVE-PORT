@@ -1,3 +1,6 @@
+#include <genesis.h>
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 #include "dojo_scorpion.h"
 #include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "level_dojo.h"        // pal_scorpion (rescomp)
@@ -506,3 +509,4 @@ void dojoScorpionUpdate(Player** pls, u8 nPl, s16 camX) {
         }
     }
 }
+#endif // TMNT_FULL
