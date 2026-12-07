@@ -395,6 +395,7 @@
 #define WHITE_JUMP_BAND_Q      408   // por debajo de 1,59 px/frame: apice/caida
 #define WHITE_FALL_GRAV_Q       96   // (15/10) 0,375 px/frame2, antes 128: cae
                                      // mas lento (40 frames en el aire, ~95 px)
+#define ENEMY_HURT_AIR_GRAV_Q  192   // (07/12) 0,75 px/frame2: caida del blanco golpeado en el aire (~17 cuadros desde 107 px)
 #define WHITE_JUMP_SAFETY       88   // frames: tope de seguridad del arco
 #define WHITE_JUMP_SPEED         3   // px/frame de avance horizontal en el aire
 // Avance horizontal MIENTRAS CAE: mas lento que el de subida para que el
@@ -1194,6 +1195,7 @@ typedef struct {
     u8          pipeT;        // (02/12) cuadros colgado (alterna los 2 cuadros de TUBE_HANG)
     u16         pipeAcc;      // (02/12) resto Q8 del avance en X
     u8          jumpPose;     // (02/12) salida del agua con JUMP_UP: 1 en el aire, 2 aterrizando (ver initEnemyWaterJumpSpawn)
+    u8          hurtAir;      // (07/12) blanco golpeado EN EL AIRE (salto con espadazo): 1 = cae en HURT desde su altura (ver damageEnemy)
     s16         pipeTgtX;     // (02/12) X de mundo del CENTRO donde se suelta
     s8          throwDir;     // hacia donde mira la tortuga (vuela al reves)
     Player*     thrower;      // la tortuga que lo agarro (se lleva el punto)

@@ -1803,6 +1803,7 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     e->knockFD  = 0;
     e->winFront = 0;
     e->jumpPose = 0; e->pipeHang = 0; e->pipeT = 0; e->pipeAcc = 0; e->pipeTgtX = 0;
+    e->hurtAir  = 0;
     e->throwT   = 0;
     e->throwDir = 1;
     e->thrower  = NULL;
@@ -2399,6 +2400,11 @@ bool damageEnemy(Enemy* e, s16 dmg) {
     // (16/10) Y el sprite vibra unos frames (ver enemyShakeX).
     e->shake = ENEMY_SHAKE_TICKS;
 
+    // (07/12) El blanco golpeado en pleno salto con espadazo conserva la altura (antes se lo bajaba al piso de una y
+    // parecia un golpe en el suelo): sigue el golpe/la muerte en el aire y cae.
+    const bool airSlash = (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE && e->state == ENEMY_STATE_ATTACK &&
+                           e->attackType == ENEMY_ATTACK_JUMP && e->jumpZ > 0);
+
     // Si estaba AGARRANDO a un jugador, el golpe lo libera (el otro jugador
     // le pega al soldier para rescatar al agarrado).
     if (e->state == ENEMY_STATE_GRAB && e->grabbed) {
@@ -2422,7 +2428,12 @@ bool damageEnemy(Enemy* e, s16 dmg) {
     // saca al enemigo de los dos. (Bug del 13/09: "uno
     // salta y queda desfasado, como si su piso estuviera a la altura de la
     // cabeza de April".)
-    whiteJumpStop(e);
+    // (07/12) Excepcion: el espadazo en el aire (airSlash) NO se baja de una: HURT lo hace caer (hurtAir) y, si el
+    // golpe mata, enemyDeathPush arranca el vuelo desde esa altura; si nadie lo empuja, la red de seguridad de
+    // updateEnemy lo baja.
+    e->hurtAir = 0;
+    if (!airSlash) whiteJumpStop(e);
+    else { e->jumpVel = 0; e->jumpZq = (s32)e->jumpZ << 8; }
 
     e->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba: de un golpe
     if (e->hp <= 0) {
@@ -2440,6 +2451,7 @@ bool damageEnemy(Enemy* e, s16 dmg) {
     // Golpe NO fatal: estado HURT sin retroceso (el enemigo no se mueve en X).
     e->state = ENEMY_STATE_HURT;
     e->timer = ENEMY_HURT_TICKS;
+    e->hurtAir = airSlash ? 1 : 0;      // (07/12) cae desde su altura mientras muestra el golpe (ver ENEMY_STATE_HURT)
     e->invincible = ENEMY_INVINCIBLE;
     enemyRestartAnim(e, enemyAnimHit(e), FALSE);
     // (15/10) El blanco (espada y cuchillo) tiene 4 poses de golpe: van a
@@ -3700,6 +3712,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     // imposible que un enemigo quede "desfasado del piso" por esta via.
     if (e->jumpZ != 0 && !e->thrown &&
         !(e->state == ENEMY_STATE_SPAWNING) &&
+        !(e->state == ENEMY_STATE_HURT && e->hurtAir) &&      // (07/12) golpeado en el aire: cae en HURT
         !(e->state == ENEMY_STATE_ATTACK && e->attackType == ENEMY_ATTACK_JUMP)) {
         whiteJumpStop(e);
     }
@@ -4626,7 +4639,17 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                 u8 f = (e->timer <= ENEMY_HURT_RECOVER_TICKS) ? 2 : e->hurtPose;
                 if (e->sprite->frameInd != (s16)f) SPR_setFrame(e->sprite, f);
             }
-            if (e->timer > 0) {
+            // (07/12) Golpeado EN EL AIRE (espadazo en salto): cae desde su altura con el golpe puesto; el
+            // temporizador del HURT no corre hasta que toca el piso.
+            if (e->hurtAir) {
+                e->jumpVel += ENEMY_HURT_AIR_GRAV_Q;
+                e->jumpZq  -= e->jumpVel;
+                if (e->jumpZq <= 0) { e->jumpZq = 0; e->jumpVel = 0; e->hurtAir = 0; }
+                e->jumpZ = (s16)(e->jumpZq >> 8);
+            }
+            if (e->hurtAir) {
+                // sigue en el aire: sin descontar el timer
+            } else if (e->timer > 0) {
                 e->timer--;
             } else {
                 newState = ENEMY_STATE_CHASE;
