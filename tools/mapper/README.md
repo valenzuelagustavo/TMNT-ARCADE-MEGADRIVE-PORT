@@ -43,8 +43,8 @@ Lo que NO puede ir mas alla de los 3 MB (va en archivos `.res` con `NEAR`):
 
 | Archivo | Reparto | Por que |
 | --- | --- | --- |
-| audio, level1, level2, level2_1, level3_1, level4_1, level5_1, level6_1, level7_1, level8_1, level9_1, level_snow, level_dojo, props_2_1, intro_tmnt, roof_april, cut_kiss_near | NEAR | lectura directa / Z80 |
-| chars, enemies, final_bosses, granitor_res, traag_res, baxter_res, profiles, intro, menus, credits, cutscenes, idle_missile_res, roof_april_far, level_snow_far, level_dojo_far, level4_1_far, level5_1_far, level6_1_far, level7_1_far, level8_1_far, props_2_1_far | FAR | solo funciones de SGDK, sprites comprimidos; (30/11) los tiles de fondo streameados (`*_tiles` de stage_bg) tambien: stage_bg los lee con FAR_SAFE |
+| audio, level1, level2, level2_1, level3_1, level4_1, level5_1, level6_1, level7_1, level8_1, level9_1, level_snow, level_dojo, props_2_1, intro_tmnt, roof_april, cut_kiss_near, cut_city | NEAR | lectura directa / Z80 |
+| chars, enemies, final_bosses, granitor_res, traag_res, baxter_res, profiles, intro, menus, credits, cutscenes, idle_missile_res, roof_april_far, level_snow_far, level_dojo_far, level4_1_far, level5_1_far, level6_1_far, level7_1_far, level8_1_far, props_2_1_far, cut_city_far | FAR | solo funciones de SGDK, sprites comprimidos; (30/11) los tiles de fondo streameados (`*_tiles` de stage_bg) tambien: stage_bg los lee con FAR_SAFE |
 
 Sprites que quedan SIN comprimir a proposito (el codigo sube sus tiles a mano
 o con `DMA_QUEUE`): `factory_capsule`, `taladro_capsula`, `sparks`,

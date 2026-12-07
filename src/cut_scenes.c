@@ -23,11 +23,16 @@
 // del arcade en dos planos (la tortuga en BG_B, April en BG_A); la BANDANA (y las munequeras) se
 // repinta con el color de la tortuga que juega, o con la del jugador de mas puntos si juegan varios.
 // START la saltea. Arte: tools/gen_cut_kiss.py.
+//
+// SCENE_CUT_CITY (07/12, despues de la nieve): la ciudad congelada se descongela (fundido por tiles entre 3 imagenes) y la tortuga
+// del jugador 1 entra caminando y dice "Spring is here!". Arte provisorio: tools/gen_city_thaw.py.
 // ===========================================================================
 #include <genesis.h>
 #include "scenes.h"
 #include "cutscenes.h"   // cut_accident, cut_splinter_* (rescomp)
 #include "cut_kiss_near.h"  // (05/11) kiss_tiles / kiss_map / kiss_delta (NEAR: se leen crudos)
+#include "cut_city.h"       // (07/12) city_pal (NEAR)
+#include "cut_city_far.h"   // (07/12) city_0/1/2 (tiles crudos, FAR) + cut_city_bubble
 #include "audio.h"       // thank_you_vo, come_get_vo, shell_brain_vo, there_is_vo
 #include "build_config.h" // (06/12) TMNT_LANG
 #include "cut_techno_pal.h"  // (29/10) animacion por paleta del fondo del Technodrome (generado)
@@ -642,6 +647,136 @@ SceneId showCutTechnodrome(void) {
     VDP_fillTileData(0, TCH_GAP_B, TCH_GAP_B_LEN, TRUE);
     SPR_initEx(752);                  // lo que esperan las demas escenas
     return SCENE_S6_TITLE;
+}
+
+// ---------------------------------------------------------------------------
+// SCENE_CUT_CITY (07/12, despues del nivel de nieve de Central Park): la ciudad vuelve a la normalidad
+// ---------------------------------------------------------------------------
+// Tres imagenes de 320x224 (PLACEHOLDERS de res/images/lvl_central_park/0{1,2,3}_snow.png: ciudad congelada, intermedia y
+// descongelada; las arma tools/gen_city_thaw.py -> cut_city.res / cut_city_far.res): se muestra la congelada con el tema
+// "Spring is Here" (una pasada) y se pasa a la intermedia y a la descongelada con un FUNDIDO POR TILES (en orden disperso,
+// CTY_PER_FRAME tiles por cuadro). Despues la tortuga del jugador 1 entra caminando desde la izquierda hasta la mitad de la pantalla
+// y dice "Spring is here!" (globo, sin voz). START la saltea.
+// Los 1120 tiles (40x28) de la imagen viven en BG_B, un tile por slot sin deduplicar: cada tile nuevo se sube al mismo slot y su
+// celda cambia de paleta (PAL0/PAL1/PAL2 = las tres imagenes; PAL3 = tortuga + globo). Los tiles estan en la zona FAR: se leen con
+// FAR_SAFE y van directo al puerto del VDP (como tileCpu de stage_bg.c). La tortuga va con VRAM manual en el hueco de la ventana
+// (igual que showCutTechnodrome) y el globo con el motor de sprites.
+#define CTY_COLS          40
+#define CTY_ROWS          28
+#define CTY_TILES       1120      // CTY_COLS * CTY_ROWS
+#define CTY_PER_FRAME     28      // tiles que cambian por cuadro: CTY_DIS_FRAMES cuadros por fundido
+#define CTY_DIS_FRAMES    40      // CTY_TILES / CTY_PER_FRAME
+#define CTY_STRIDE       523      // primo con 1120: recorre los tiles en orden disperso
+#define CTY_HOLD0         50      // la congelada, quieta
+#define CTY_HOLD1         30      // la intermedia, quieta
+#define CTY_HOLD2         10      // la descongelada, quieta, antes de que entre la tortuga
+#define CTY_WALK_TICKS   142      // 3 px cada 2 cuadros: de afuera de la pantalla al centro
+#define CTY_END_HOLD     170      // con el globo
+#define CTY_TURTLE_CX    160      // centro del cuerpo al detenerse (la mitad de la pantalla)
+#define CTY_TURTLE_FOOT  212      // y de los pies (el suelo de la imagen: la calle)
+#define CTY_TURTLE_BODY   52      // centro del cuerpo dentro del cuadro de 104x104
+#define CTY_BUBBLE_DX    -36      // el globo de 64x32 sobre la cabeza (la cola cae a ~36 px de su borde izquierdo)
+#define CTY_BUBBLE_Y     116      // cabeza en y(pies - 96 + 34) = 150; el globo termina justo arriba
+
+static const u8* const ctyImg[3] = { city_0, city_1, city_2 };
+
+// Sube el tile 't' de la imagen 'img' al slot de VRAM 'slot' (directo al puerto: el slot ya esta en el plano, pero la celda
+// que lo mira se cambia enseguida, en ctyCell).
+static void ctyTile(u8 img, u16 t, u16 slot) {
+    const u32* src = (const u32*)(ctyImg[img] + ((u32)t << 5));
+    if ((u32)src + 32 > 0x300000UL) src = (const u32*) FAR_SAFE(src, 32);
+    vu32* const dp = (vu32*)VDP_DATA_PORT;
+    VDP_setAutoInc(2);                  // la cola de DMA puede haberlo dejado en otro valor
+    *(vu32*)VDP_CTRL_PORT = VDP_WRITE_VRAM_ADDR((u32)slot << 5);
+    *dp = src[0]; *dp = src[1]; *dp = src[2]; *dp = src[3];
+    *dp = src[4]; *dp = src[5]; *dp = src[6]; *dp = src[7];
+}
+
+// Pasa 'n' tiles (desde el numero de orden 'k0') a la imagen 'img' (su tile + su paleta).
+static void ctyDissolve(u8 img, u16 k0, u16 n, u16 base) {
+    const u16 pal = (u16)(img << 13);   // PAL0 / PAL1 / PAL2
+    for (u16 k = k0; k < (u16)(k0 + n); k++) {
+        const u16 t = (u16)(((u32)k * CTY_STRIDE) % CTY_TILES);
+        ctyTile(img, t, (u16)(base + t));
+        VDP_setTileMapXY(BG_B, (u16)(pal | (base + t)), (u16)(t % CTY_COLS), (u16)(t / CTY_COLS));
+    }
+}
+
+SceneId showCutCity(void) {
+    clearScene();
+    while ((JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)) & BUTTON_START)
+        SYS_doVBlankProcess();
+
+    VDP_setScreenWidth320();
+    SPR_end();
+    VDP_setPlaneSize(64, 32, TRUE);   // ~1440 tiles de usuario: la imagen son 1120
+    VDP_setWindowAddress(0xE000);     // la ventana no se usa: libera 0xD000-0xDFFF para los tiles de la tortuga
+    VDP_setBackgroundColor(0);
+    SPR_initEx(TCH_BUBBLE_TILES + 4); // solo el globo; la tortuga va con VRAM manual
+
+    // La imagen congelada completa (la pantalla sigue en negro: el fundido de paleta viene despues)
+    const u16 base = TILE_USER_INDEX;
+    for (u16 t = 0; t < CTY_TILES; t++) ctyTile(0, t, (u16)(base + t));
+    for (u16 y = 0; y < CTY_ROWS; y++)
+        for (u16 x = 0; x < CTY_COLS; x++)
+            VDP_setTileMapXY(BG_B, (u16)(base + y * CTY_COLS + x), x, y);   // PAL0
+
+    // La tortuga del jugador 1, caminando hacia la derecha desde afuera de la pantalla por la izquierda
+    Sprite* turtle = NULL;
+    const SpriteDefinition* def = playerSheetDef((u8)(playerChar(0) & 3));   // segun COLOR MODE
+    if (ANIM_WALK_FRONT < def->numAnimation) {
+        turtle = SPR_addSpriteEx(def, (s16)(-104), (s16)(CTY_TURTLE_FOOT - PLAYER_FOOT_OFFSET),
+                                 TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, TCH_GAP_A),
+                                 SPR_FLAG_AUTO_TILE_UPLOAD);
+        if (turtle) SPR_setAnim(turtle, ANIM_WALK_FRONT);
+    }
+    Sprite* bubble = SPR_addSprite(&cut_city_bubble, (s16)(CTY_TURTLE_CX + CTY_BUBBLE_DX), CTY_BUBBLE_Y,
+                                   TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+    if (bubble) { SPR_setAutoAnimation(bubble, FALSE); SPR_setVisibility(bubble, HIDDEN); }
+    SPR_update();
+
+    u16 pal[64];
+    memcpy(pal, city_pal, 48 * sizeof(u16));                     // PAL0..PAL2: las tres imagenes
+    memcpy(pal + 48, playerSheetPalette(), 16 * sizeof(u16));    // PAL3: tortuga + globo
+    pal[0] = 0;                       // el backdrop (indice 0 de PAL0) en negro
+    SYS_doVBlankProcess();
+
+    cutThemeStart(music_spring);      // "Spring is Here": una pasada (6,9 s)
+    PAL_fadeIn(0, 63, pal, CUT_FADE_TICKS, FALSE);
+    while (PAL_isDoingFade()) { SPR_update(); SYS_doVBlankProcess(); }
+
+    const u16 tD1 = CTY_HOLD0;                                   // fundido congelada -> intermedia
+    const u16 tD2 = (u16)(tD1 + CTY_DIS_FRAMES + CTY_HOLD1);     // intermedia -> descongelada
+    const u16 tW  = (u16)(tD2 + CTY_DIS_FRAMES + CTY_HOLD2);     // entra la tortuga
+    const u16 tB  = (u16)(tW + CTY_WALK_TICKS);                  // se detiene: globo
+    const u16 tEnd = (u16)(tB + CTY_END_HOLD);
+    const s16 x0 = (s16)(-104);                                  // fuera de la pantalla (cuadro de 104 de ancho)
+    const s16 x1 = (s16)(CTY_TURTLE_CX - CTY_TURTLE_BODY);
+    const s16 dist = (s16)(x1 - x0);
+    u16 prev = 0xFFFF;
+    bool skip = FALSE;
+    for (u16 t = 0; t < tEnd && !skip; t++) {
+        skip = splStart(&prev);
+        if (t >= tD1 && t < tD1 + CTY_DIS_FRAMES) ctyDissolve(1, (u16)((t - tD1) * CTY_PER_FRAME), CTY_PER_FRAME, base);
+        if (t >= tD2 && t < tD2 + CTY_DIS_FRAMES) ctyDissolve(2, (u16)((t - tD2) * CTY_PER_FRAME), CTY_PER_FRAME, base);
+        if (turtle && t >= tW && t < tB) {
+            s16 x = (s16)(x0 + (s16)((u32)(t - tW + 1) * dist / CTY_WALK_TICKS));
+            SPR_setPosition(turtle, x, (s16)(CTY_TURTLE_FOOT - PLAYER_FOOT_OFFSET));
+        }
+        if (t == tB) {
+            if (turtle) { SPR_setPosition(turtle, x1, (s16)(CTY_TURTLE_FOOT - PLAYER_FOOT_OFFSET)); SPR_setAnim(turtle, ANIM_IDLE); }
+            if (bubble) SPR_setVisibility(bubble, VISIBLE);
+        }
+        SPR_update();
+        SYS_doVBlankProcess();
+    }
+
+    cutThemeEnd();                    // fundido a negro (y corta la musica si seguia)
+    SPR_end();
+    VDP_setWindowAddress(0xD000);     // como lo deja VDP_setPlaneSize(64x32)
+    VDP_fillTileData(0, TCH_GAP_A, TCH_GAP_A_LEN, TRUE);
+    SPR_initEx(752);                  // lo que esperan las demas escenas
+    return SCENE_4_1;
 }
 
 // ---------------------------------------------------------------------------

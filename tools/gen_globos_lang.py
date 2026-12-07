@@ -222,6 +222,8 @@ SPEC.update({
                          'pt': [('Venham pegar,', 'l'), ('cabeça-oca!', 'r')]},
     'kiss_bubble':      {'es': [('¡Te debo una!', 'c')], 'pt': [('Te devo uma', 'c')]},
 })
+SPEC['spring_is_here'] = {'es': [('¡Llegó la', 'l'), ('primavera!', 'r')],
+                          'pt': [('Chegou a', 'l'), ('primavera!', 'r')]}
 SPEC['we_got_to_save_splinter'] = {'es': [('¡Salvemos a', 'l'), ('Splinter!', 'r')],
                                    'pt': [('Vamos salvar', 'l'), ('o Splinter!', 'r')]}
 TWO_LINE_BASES = (12, 22)
@@ -241,7 +243,9 @@ EXTRA = {
 
 # --- plantilla inglesa de "We gotta save Splinter" (30/11): no existe en el arcade como PNG, el usuario paso una captura 3,2x de un
 # globo 64x32. Se rehace con la forma de hang_on_guys (mismo contorno/cola) y la fuente de arriba, 2 lineas (bases 12 y 22).
-EN_TEMPLATES = {'we_got_to_save_splinter': ('hang_on_guys', [('We gotta', 'l'), ('save Splinter', 'r')])}
+EN_TEMPLATES = {'we_got_to_save_splinter': ('hang_on_guys', [('We gotta', 'l'), ('save Splinter', 'r')]),
+                 # (07/12) cutscene de la primavera (SCENE_CUT_CITY): la tortuga dice "Spring is here!" (sin voz)
+                 'spring_is_here': ('hang_on_guys', [('Spring', 'l'), ('is here!', 'r')])}
 
 
 def make_en_templates():

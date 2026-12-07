@@ -145,8 +145,8 @@ int main()
         // Pantallas intermedias y niveles que todavia no tienen arte: una
         // pantalla provisoria con texto (scenes.c, showPendingScene). Cuando
         // llegue el arte, cada una pasa a tener su propio case.
-        case SCENE_CUT_CITY:
-            currentScene = showPendingScene(currentScene);
+        case SCENE_CUT_CITY:                // (07/12) la ciudad se descongela: Spring is here
+            currentScene = showCutCity();
             break;
         case SCENE_DOJO:                    // 5-2 (NES) (04/11) solo el fondo, sin enemigos
             currentScene = showSceneDojo();

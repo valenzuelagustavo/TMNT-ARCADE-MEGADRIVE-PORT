@@ -3672,7 +3672,7 @@ typedef struct {
 static const PendingScene pendingScenes[] = {
     // (28/10) SCENE_CUT_SHREDDER_APRIL ya tiene su imagen: showCutShredderApril (cut_scenes.c).
     { SCENE_SNOW,               "SCENE 3-1: SNOW IN N.Y.",       "(LEVEL COMING SOON)",    SCENE_CUT_CITY },
-    { SCENE_CUT_CITY,           "THE CITY IS BACK TO NORMAL",    "(CUTSCENE COMING SOON)", SCENE_4_1 },
+    // (07/12) SCENE_CUT_CITY ya tiene su cutscene: showCutCity (cut_scenes.c; imagenes provisorias).
     // (23/10) SCENE_CUT_VAN ya tiene su imagen: showCutVan (cut_scenes.c).
     { SCENE_CUT_SPLINTER,       "SPLINTER HAS SOMETHING TO SAY", "(CUTSCENE COMING SOON)", SCENE_DOJO },
     // (04/11) SCENE_DOJO ya tiene su fondo: showSceneDojo (level_dojo.c).
