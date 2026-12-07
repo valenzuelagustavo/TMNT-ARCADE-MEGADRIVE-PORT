@@ -29,6 +29,7 @@
 #include "cutscenes.h"   // cut_accident, cut_splinter_* (rescomp)
 #include "cut_kiss_near.h"  // (05/11) kiss_tiles / kiss_map / kiss_delta (NEAR: se leen crudos)
 #include "audio.h"       // thank_you_vo, come_get_vo, shell_brain_vo, there_is_vo
+#include "build_config.h" // (06/12) TMNT_LANG
 #include "cut_techno_pal.h"  // (29/10) animacion por paleta del fondo del Technodrome (generado)
 #include "cut_kiss.h"        // (30/10) medidas de la cutscene del beso (generado)
 #include "hud.h"         // numJugadores, playerChar
@@ -482,11 +483,14 @@ SceneId showCutShredderApril(void) {
         XGM2_playPCMEx(come_get_vo, sizeof(come_get_vo), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
         skip = swrTalk(mouth, (u16)(((u32)sizeof(come_get_vo) * fps) / SWR_VO_RATE), &prev);
     }
+#if TMNT_LANG != TMNT_LANG_ES
+    // (06/12) En espanol la voz (ven_por_ella.wav) es una sola toma: el "shell-brain" en ingles no suena despues.
     if (!skip) skip = swrWait(SWR_GAP_TICKS, &prev);
     if (!skip) {
         XGM2_playPCMEx(shell_brain_vo, sizeof(shell_brain_vo), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
         skip = swrTalk(mouth, (u16)(((u32)sizeof(shell_brain_vo) * fps) / SWR_VO_RATE), &prev);
     }
+#endif
     if (bubble) SPR_setVisibility(bubble, HIDDEN);
     // (03/11) Despues del dialogo de Rocksteady, la risa de Shredder (2,4 s: entra
     // entera en el instante de la boca + los SWR_POST_SECS finales).

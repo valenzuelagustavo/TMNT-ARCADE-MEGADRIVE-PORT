@@ -8474,3 +8474,9 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - Conversion de siempre (6650 Hz, rms 27%, fade 5 ms): 1,33 s / 8.867 B (el ingles 15.031 B: ROM ES ~ -6 KB); fuente baja (pico 21%), ganancia x5,4. `gen_lang_res.py --check`: 43 entradas x 3 idiomas, sin faltantes.
 - Tiempos: la frase dura 80 cuadros y el globo de la tortuga 95 (`show`), asi que entra entera; la siguiente frase de Bebop arranca 17 cuadros despues de la voz (dlgUpdate, 286). El globo ya decia "¡Y no se ponen mas bonitos!" (gen_globos_lang.py): coincide con la voz.
 - Verificado: conversor y tabla. No hay cambios de codigo. NO escuchado ni probado en consola.
+
+### 289 (06/12) ES: en la cutscene de Rocksteady ya no suena el "shell-brain" en ingles
+- Reporte de Gustavo: en la cutscene despues de The Sewer (showCutShredderApril, cut_scenes.c) la ROM en espanol reproduce "Ven por ella" y despues se oye el "shell-brain" final en ingles. Causa: la escena reproduce DOS tomas seguidas, come_get_vo (que en ES es ven_por_ella.wav, 263) y shell_brain_vo (shell_brain.wav), y esta ultima sigue siendo la inglesa (ya lo avisaba la 263).
+- src/cut_scenes.c: con `TMNT_LANG == TMNT_LANG_ES` se saltea la pausa y la segunda toma (el bloque va dentro de `#if TMNT_LANG != TMNT_LANG_ES`); el globo, la risa de Shredder y la espera final no cambian. Ingles y portugues igual que antes. Se suma `#include "build_config.h"` para TMNT_LANG.
+- Pendiente de ver: el globo ES (images/lang/es/cut_rock_bubble.png) dice "¡Vengan por ellos, cabezota!", y la voz es "ven por ella": no se toco el texto. shell_brain_vo sigue linkeada en la ROM ES sin usarse (~22 KB menos si se saca de audio.res para ES).
+- Verificado: cambio de 4 lineas; cut_scenes.c NO compilado con las cabeceras actuales ni probado en consola.
