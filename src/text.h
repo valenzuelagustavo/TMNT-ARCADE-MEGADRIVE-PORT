@@ -155,6 +155,11 @@
 #define TXT_PAUSE_RESUME    L3("START: RESUME", "START: SEGUIR",  "START: VOLTAR")
 #define TXT_PAUSE_ITEM_RES  L3("RESUME",        "SEGUIR",         "VOLTAR")
 #define TXT_PAUSE_FINAL     L3("FINAL",         "FINAL",          "FINAL")
+// (07/12) Mega Mode, The Sewer: elegir el tema (el de Mega Mode o el del Arcade) desde la pausa. Sin tildes: la fuente de la pausa no las tiene.
+#define TXT_PAUSE_MUSIC     L3("MUSIC",         "MUSICA",         "MUSICA")
+#define TXT_PAUSE_MUS_MEGA  L3("MEGA",          "MEGA",           "MEGA")
+#define TXT_PAUSE_MUS_ARC   L3("ARCADE",        "ARCADE",         "ARCADE")
+#define TXT_PAUSE_MUS_HINT  L3("A: CHANGE MUSIC", "A: CAMBIAR MUSICA", "A: TROCAR MUSICA")
 
 // ===========================================================================
 // hiscore.c (la pantalla de puntajes usa su propio alfabeto: solo A-Z y 0-9)

@@ -1175,9 +1175,19 @@ bool stageSpawnManhole(s16 holeX, s16 holeY, s8 dir) {
 // inicia (initEnemy*Spawn) y llama a stageClaimDone. NULL = ahora no (se reintenta).
 // (09/11) Vuelve a arrancar la musica del nivel (la capsula del taladro la corta).
 // (03/12) El tema del nivel: musicMega si el nivel lo tiene y se juega en Mega Mode; si no, music.
+// (07/12) Eleccion de la PAUSA (ver pause_menu.c): FALSE = el tema de Mega Mode (el de siempre en Mega), TRUE = el del ARCADE.
+static bool musicArcadeChoice = FALSE;
 static const u8* levelMusic(const StageLevel* L) {
-    return (L->musicMega && gameMode == GAME_MODE_MEGA) ? L->musicMega : L->music;
+    return (L->musicMega && gameMode == GAME_MODE_MEGA && !musicArcadeChoice) ? L->musicMega : L->music;
 }
+bool stageMusicChoiceAvail(void) {
+    if (!cur || !cur->musicMega || gameMode != GAME_MODE_MEGA || !bgmEnabled) return FALSE;
+    const u8* t = musicLastTrack();
+    return (bool)(t == cur->music || t == cur->musicMega);      // suena el tema del nivel (no el del jefe ni otro)
+}
+bool stageMusicChoiceArcade(void) { return musicArcadeChoice; }
+void stageMusicChoiceToggle(void) { musicArcadeChoice = (bool)!musicArcadeChoice; }
+void stageMusicChoiceApply(void) { if (cur && cur->music) playMusicVol(levelMusic(cur), cur->musicVol); }
 void stageResumeMusic(void) { if (cur && cur->music) playMusicVol(levelMusic(cur), cur->musicVol); }
 
 Enemy* stageClaimEnemy(u8 type) {

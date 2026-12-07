@@ -365,6 +365,12 @@ bool stageClaimDone(Enemy* e);
 // prendido / apagado, y el corrimiento de este frame (para los sprites pegados al fondo).
 void stageDrillShake(bool on);
 void stageResumeMusic(void);
+// (07/12) MEGA MODE: en los niveles con tema propio (musicMega, hoy The Sewer) la pausa deja elegir entre ese tema y el del
+// ARCADE MODE. Avail = hay nivel con musicMega, se juega en Mega Mode y suena el tema del nivel (no el del jefe).
+bool stageMusicChoiceAvail(void);
+bool stageMusicChoiceArcade(void);          // TRUE = elegido el tema del ARCADE
+void stageMusicChoiceToggle(void);
+void stageMusicChoiceApply(void);           // arranca el tema elegido (al salir de la pausa, si cambio)
 s16 stageShakeNow(void);
 // (18/10) Carga los ovW*ovH tiles de un frame del overlay (ver ovW).
 void stageOverlayFrame(const u32* tiles);

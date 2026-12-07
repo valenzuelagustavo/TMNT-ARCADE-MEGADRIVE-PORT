@@ -3,6 +3,7 @@
 #include "level1.h"    // hud_font: la fuente que cargan los tres niveles
 #include "audio.h"     // pause_sfx
 #include "text.h"      // (29/11) textos en ingles / espanol / portugues
+#include "stage_level.h" // (07/12) stageMusicChoice*: elegir el tema (Mega / Arcade) desde la pausa
 
 // ===========================================================================
 // PAUSA + SELECTOR DE NIVELES — ver pause_menu.h
@@ -219,6 +220,19 @@ static void boxTextCentered(const char* s, u16 relY) {
     boxText(s, (u16)((PAUSE_BOX_W - textLen(s)) / 2), relY);
 }
 
+// (07/12) Linea "MUSIC: MEGA" / "MUSIC: ARCADE" (solo en los niveles con tema propio de Mega Mode, ver stageMusicChoiceAvail).
+static void drawMusicLine(u16 relY) {
+    char buf[PAUSE_BOX_W];
+    u16 n = 0;
+    for (const char* a = TXT_PAUSE_MUSIC; *a && n < 12; a++) buf[n++] = *a;
+    buf[n++] = ':';
+    buf[n++] = ' ';
+    for (const char* b = stageMusicChoiceArcade() ? TXT_PAUSE_MUS_ARC : TXT_PAUSE_MUS_MEGA; *b && n < PAUSE_BOX_W - 1; b++) buf[n++] = *b;
+    buf[n] = 0;
+    boxClear(0, relY, PAUSE_BOX_W);
+    boxTextCentered(buf, relY);
+}
+
 static u16 selItem;     // 0 = SEGUIR, 1.. = fila de levelRows
 static u8  selSub;
 static u16 firstItem;   // primer item visible (scroll)
@@ -295,17 +309,30 @@ SceneId pausePoll(Player** pls, u8 nPl) {
     SceneId result = PAUSE_NO_JUMP;
 
     const bool withSelect = levelSelectOn;
+    // (07/12) Mega Mode + tema propio (The Sewer): la pausa deja elegir entre el tema de Mega y el del Arcade (A, o izquierda /
+    // derecha en la pausa simple). El tema nuevo arranca al salir de la pausa. Fila de la linea: 1 con el selector, 3 sin el.
+    const bool musicOpt = stageMusicChoiceAvail();
+    const bool startArcade = stageMusicChoiceArcade();
+    const u16 musicRow = withSelect ? 1 : 3;
     if (withSelect) {
         boxTextCentered(TXT_PAUSE, ROW_TITLE);
         boxTextCentered(TXT_PAUSE_SELECT, ROW_HINT);
+        if (musicOpt) { drawMusicLine(musicRow); boxTextCentered(TXT_PAUSE_MUS_HINT, 6); }
         // Arranca siempre en RESUME (SEGUIR): START, START sale de la pausa.
         selItem = 0;
         selSub = 0;
         firstItem = 0;
         drawItems(FALSE);
     } else {
-        boxTextCentered(TXT_PAUSE, 2);
-        boxTextCentered(TXT_PAUSE_RESUME, 5);
+        if (musicOpt) {
+            boxTextCentered(TXT_PAUSE, 1);
+            drawMusicLine(musicRow);
+            boxTextCentered(TXT_PAUSE_RESUME, 5);
+            boxTextCentered(TXT_PAUSE_MUS_HINT, 6);
+        } else {
+            boxTextCentered(TXT_PAUSE, 2);
+            boxTextCentered(TXT_PAUSE_RESUME, 5);
+        }
     }
 
     u16 blink = 0;
@@ -322,6 +349,10 @@ SceneId pausePoll(Player** pls, u8 nPl) {
         u16 hit = (u16)(joy & ~prevJoy);
         prevJoy = joy;
 
+        if (musicOpt && ((hit & BUTTON_A) || (!withSelect && (hit & (BUTTON_LEFT | BUTTON_RIGHT))))) {
+            stageMusicChoiceToggle();
+            drawMusicLine(musicRow);
+        }
         if (!withSelect) {
             if (hit & BUTTON_START) break;
             continue;
@@ -354,7 +385,9 @@ SceneId pausePoll(Player** pls, u8 nPl) {
     // --- Cerrar --------------------------------------------------------------
     restoreUnderBox();
     if (result == PAUSE_NO_JUMP) {
-        XGM2_resume();
+        // (07/12) Si se cambio de tema, el nuevo arranca de cero (XGM2_playTrack limpia la pausa); si no, se sigue donde estaba.
+        if (musicOpt && stageMusicChoiceArcade() != startArcade) stageMusicChoiceApply();
+        else XGM2_resume();
         return PAUSE_NO_JUMP;
     }
 

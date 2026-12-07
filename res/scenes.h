@@ -136,6 +136,7 @@ SceneId showGameOver();
 // Arranca una pista con el volumen dado (XGM2 permite regular volumen en vivo).
 // Vive en scenes.c y la usan tambien los modulos de escena sueltos.
 void playMusicVol(const u8* track, u16 vol);
+const u8* musicLastTrack(void);          // (07/12) el ultimo tema pedido con playMusicVol
 
 // (28/11) Arranca un tema SIN tocar volumen ni bgmEnabled: si es del paquete (music_pack) hace XGM2_load + XGM2_playTrack(indice),
 // si no, XGM2_play. Usar esto (o playMusicVol) en vez de XGM2_play(music_xxx), que con los temas del paquete NO funciona.

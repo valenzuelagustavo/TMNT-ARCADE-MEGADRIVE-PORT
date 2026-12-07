@@ -494,6 +494,9 @@ static void playMusicRaw(const u8* track, u16 vol) {
     musicPlayTrack(track);
 }
 
+// (07/12) Ultimo tema pedido con playMusicVol (la pausa del nivel lo usa para saber si suena el tema del nivel).
+const u8* musicLastTrack(void) { return lastMusic; }
+
 void playMusicVol(const u8* track, u16 vol) {
     lastMusic = track;
     lastMusicVol = vol;
