@@ -195,6 +195,11 @@ SceneId showCutVan(void) {
 // fuga (SKT_X0/Y0), cada una un rato despues de la anterior (SKT_STAGGER), creciendo y yendo a su lugar con un
 // frenado al final; asi las cuatro "encajan" como en la imagen. La capa: Mike por delante de Raph y Raph por delante de Don (se agregan en ese orden). Con el ejemplo calzado a escala 1.0: las posiciones son la esquina de la caja de cada tortuga.
 // START la saltea. En Arcade no existe: pasa de largo al 4-2.
+#if TMNT_LITE
+// (07/12) LITE: sin la cutscene de las patinetas (cut_skate_far.res no esta en la ROM, tools/gen_lite_res.py): de la autopista se
+// pasa directo al 4-2, como en Arcade.
+SceneId showCutSkate(void) { return SCENE_6_1; }
+#else
 #define SKT_FRAMES        10     // cuadros por hoja (gen_cut_skate.py: SCALES)
 #define SKT_STEP_TICKS     4     // cuantos cuadros de pantalla dura cada tamano
 #define SKT_STAGGER       13     // entre una tortuga y la siguiente (primos con el paso: nunca dos subidas a la vez)
@@ -290,6 +295,7 @@ SceneId showCutSkate(void) {
     SPR_initEx(752);                  // lo que esperan las demas escenas
     return SCENE_6_1;
 }
+#endif // TMNT_LITE (cutscene del skate)
 
 // ---------------------------------------------------------------------------
 // SCENE_CUT_SPLINTER
@@ -319,7 +325,11 @@ static void cutThemeStart(const u8* track) {
     victoryMusicWait(5);
     victoryMusicEnd();
     XGM2_setLoopNumber(0);
+#if TMNT_FULL
     playMusicVol(track, CUT_THEME_VOL);
+#else
+    (void)track;   // (07/12) LITE: sin la musica propia de las cutscenes (sus pistas son vgm vacios, tools/gen_lite_res.py)
+#endif
 }
 static void cutThemeEnd(void) {
     if (XGM2_isPlaying()) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // si sigue sonando, se va con el fundido
@@ -612,7 +622,9 @@ SceneId showCutTechnodrome(void) {
     // Musica: una sola pasada. setLoopNumber va SIEMPRE antes del play (el
     // driver lo latchea en ese instante); se restaura al salir.
     XGM2_setLoopNumber(0);
+#if TMNT_FULL   // (07/12) LITE: sin la musica de la cutscene
     playMusicVol(music_techno_cutscene, TCH_MUSIC_VOL);
+#endif
 
     PAL_fadeIn(0, 63, pal, CUT_FADE_TICKS, FALSE);
     while (PAL_isDoingFade()) { SPR_update(); SYS_doVBlankProcess(); }

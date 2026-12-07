@@ -12,7 +12,7 @@ al terminar (los .res que se suben al repositorio son los de FULL).
   python tools/gen_lite_res.py --list   muestra que se saca y cuanto pesa cada cosa en out/symbol.txt (si existe)
 
 Que hace 'lite' (el codigo lo acompana con `#if TMNT_LITE` / `#if TMNT_FULL`; ver DEVLOG 294):
-  1. Saca ENTRADAS (se comentan con "//LITE "): cut_city*.res (cutscene de la ciudad), los paneles de mode_select.res (MEGA / ARCADE),
+  1. Saca ENTRADAS (se comentan con "//LITE "): cut_city*.res (cutscene de la ciudad), cut_skate_far.res (cutscene de las patinetas), los paneles de mode_select.res (MEGA / ARCADE),
      profiles.res (perfiles), las 4 hojas COMICS de las tortugas (*_player_toys), el logo y el esqueleto del credito de
      SanSenpai (menus.res) y intro_title_pcm (la intro cantada).
   2b. SFX unificados (SFX_ALIAS): elevator_door = capsule_door, iron_ball = foot_soldier_explode, hydrant = hydrant_water (src/audio.h).
@@ -38,7 +38,7 @@ STUB_VGM = 'music/lite/silence.vgm'
 MARK = '//LITE '
 
 # --- 1. Entradas que se sacan -------------------------------------------------------------------
-DROP_FILES = ['cut_city.res', 'cut_city_far.res', 'profiles.res']                      # todo el archivo
+DROP_FILES = ['cut_city.res', 'cut_city_far.res', 'cut_skate_far.res', 'profiles.res']   # todo el archivo
 DROP_NAMES = {                                                                          # solo estas entradas
     'chars.res': ['leo_player_toys', 'mike_player_toys', 'don_player_toys', 'raph_player_toys'],
     'menus.res': ['sansenpai_logo', 'skeleton_music'],
@@ -64,6 +64,9 @@ STUB_TRACKS = [
     'music/02 - Character Profiles.vgm',                 # perfiles
     'music/15 - Spring is Here (Cutscene).vgm',          # cutscene de la ciudad
     'music/29 - Enter Your Name.vgm',                    # carga de iniciales
+    'music/21 - Thank You My Turtles (Cutscene).vgm',    # temas propios de las cutscenes (cutThemeStart no los toca en LITE)
+    'music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm',
+    "music/18 - It's Technodrome (Cutscene).vgm",
 ]
 
 # --- 4. Lineas que LITE descomenta --------------------------------------------------------------
