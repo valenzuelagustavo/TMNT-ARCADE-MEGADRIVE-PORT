@@ -52,8 +52,8 @@ DROP_NAMES = {                                                                  
 }
 
 # --- 2. Voice over -> silencio ------------------------------------------------------------------
-# Los *_vo mas tres frases que se llaman *_sfx (Say your prayers, la risa de Shredder, el grito de April).
-EXTRA_VO = {'scream_april', 'say_your_p_sfx', 'shredder_laugh_sfx'}
+# Los *_vo mas cuatro frases que se llaman *_sfx (Say your prayers, la risa de Shredder, el grito de April, "Do not resist us").
+EXTRA_VO = {'scream_april', 'say_your_p_sfx', 'shredder_laugh_sfx', 'robot_twip_sfx'}   # robot_twip_sfx = "Do not resist us" del robot del latigo (07/12)
 
 # --- 2b. SFX unificados: la entrada (alias) se saca y el codigo usa la de 'destino' (macro en src/audio.h) -------
 SFX_ALIAS = {
