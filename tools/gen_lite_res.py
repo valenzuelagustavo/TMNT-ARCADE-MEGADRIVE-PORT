@@ -52,8 +52,9 @@ DROP_NAMES = {                                                                  
 }
 
 # --- 2. Voice over -> silencio ------------------------------------------------------------------
-# Los *_vo mas cuatro frases que se llaman *_sfx (Say your prayers, la risa de Shredder, el grito de April, "Do not resist us").
-EXTRA_VO = {'scream_april', 'say_your_p_sfx', 'shredder_laugh_sfx', 'robot_twip_sfx'}   # robot_twip_sfx = "Do not resist us" del robot del latigo (07/12)
+# Los *_vo mas tres frases que se llaman *_sfx (Say your prayers, la risa de Shredder, "Do not resist us").
+# (07/12) scream_april (el grito de April, suena 3 veces en el juego) SI se queda en LITE: 4,5 KB.
+EXTRA_VO = {'say_your_p_sfx', 'shredder_laugh_sfx', 'robot_twip_sfx'}   # robot_twip_sfx = "Do not resist us" del robot del latigo (07/12)
 
 # --- 2b. SFX unificados: la entrada (alias) se saca y el codigo usa la de 'destino' (macro en src/audio.h) -------
 SFX_ALIAS = {

@@ -8541,3 +8541,7 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - Reporte de Gustavo (prueba de la ROM LITE de 4.194.304 B, datos hasta 4.094,98 KiB): todavia sonaba la frase del robot del latigo. La muestra se llama `robot_twip_sfx` (res/audio.res, src/robot.c robotSpawn), asi que la regla `*_vo` de gen_lite_res.py no la tomaba.
 - tools/gen_lite_res.py: `robot_twip_sfx` se agrega a EXTRA_VO (ahora 36 voice over -> silencio de 256 B). Libera ~7 KB de ROM (7.424 -> 256 B). Se revisaron las demas muestras que no terminan en `_vo` (rocksteady_charge, special_attack, baxter_hit, rodney_*, krang_drop, hit_*, mouser_hit...): son efectos, no frases.
 - Verificado: gen_lite_res lite / full corre y deja audio.res como estaba. No se recompilo la ROM: el tamano nuevo es ~8 KB menos que el medido (estimado).
+
+### 298 (07/12) LITE: vuelve el grito de April (scream_april)
+- Pedido de Gustavo: el grito de April suena 3 veces en el juego (scenes.c x2, street_2_1.c) y se queda en LITE. tools/gen_lite_res.py: `scream_april` sale de EXTRA_VO (ahora 35 voice over -> silencio). Cuesta 4.608 B (4.352 B netos contra la muestra de silencio de 256 B). Sigue en silencio `robot_twip_sfx` (DEVLOG 297).
+- Estimacion del tamano: la ROM medida (datos hasta 4.094,98 KiB) menos ~7 KB de robot_twip mas ~4,3 KB de scream_april = ~4.092 KiB, ~4 KiB libres. No se recompilo la ROM.
