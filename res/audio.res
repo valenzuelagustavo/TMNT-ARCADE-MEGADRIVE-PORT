@@ -329,7 +329,7 @@ WAV dinne_turtle_vo "audio/6650/dinne_turtle.wav" XGM2 6650
 //   shut_your_mouth         2,034s  pico 96,9%  rms 22,0%  22.421 B  (Bebop)
 // Van en CH3 con prioridad 15 (como la tele): en CH2 los cortarian los golpes.
 // (06/12) ROM en espanol: gen_lang_res.py cambia youre_dead_vo por audio/6650/es/estas_muerto.wav y shut_your_mouth_vo por
-// audio/6650/es/cuida_tu_boca_baboso.wav (tools/gen_voice_es.py). level2_1.c (dlgUpdate) deja el globo hasta que termina la voz.
+// audio/6650/es/cuida_tu_boca_baboso.wav y any_prettier_vo por audio/6650/es/y_no_se_ponen.wav (tools/gen_voice_es.py). level2_1.c (dlgUpdate) deja el globo hasta que termina la voz.
 WAV pizza_time_vo      "audio/6650/pizza_time.wav" XGM2 6650
 WAV youre_dead_vo      "audio/6650/youre_dead_shell_brain.wav" XGM2 6650
 WAV any_prettier_vo    "audio/6650/any_prettier.wav" XGM2 6650

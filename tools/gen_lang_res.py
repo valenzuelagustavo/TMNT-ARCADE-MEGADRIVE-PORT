@@ -68,6 +68,7 @@ LANG_ASSETS = [
     {'en': 'audio/6650/who_put_the_light_out.wav', 'es': 'audio/6650/es/caida_hueco.wav'},  # who_put_light_vo: "Duuuh, who put the light out" (la tortuga en el hueco)
     {'en': 'audio/6650/there_is.wav', 'es': 'audio/6650/es/technodrome_vo.wav'},  # there_is_vo: "There it is" (cutscene antes del Technodrome)
     {'en': 'audio/6650/youre_dead_shell_brain.wav', 'es': 'audio/6650/es/estas_muerto.wav'},  # youre_dead_vo: Bebop en el 2-1, "You're dead, shell-brain"
+    {'en': 'audio/6650/any_prettier.wav', 'es': 'audio/6650/es/y_no_se_ponen.wav'},  # any_prettier_vo: la tortuga en el 2-1, "They ain't getting any prettier!"
     {'en': 'audio/6650/shut_your_mouth.wav', 'es': 'audio/6650/es/cuida_tu_boca_baboso.wav'},  # shut_your_mouth_vo: Bebop en el 2-1, "Watch your mouth, slime ball"
 ]
 LANGS = ('en', 'es', 'pt')

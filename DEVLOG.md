@@ -8468,3 +8468,9 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 ### 287 (06/12) Globos en espanol de Bebop: el texto coincide con las voces nuevas
 - Pedido de Gustavo (despues de 286). tools/gen_globos_lang.py (SPEC): youre_dead "¡Muerto, cabezota!" -> "¡Estás muerto!" (dos renglones: "¡Estás" / "muerto!") y watch_mouth "¡Cuida esa boca, baboso!" -> "¡Cuida tu boca, baboso!". Regenerados res/images/lang/es/youre_dead_baloon.png y watch_mouth_baloon.png (los demas globos salen identicos; sin avisos de ancho). Portugues sin cambios (su voz sigue en ingles).
 - Verificado: el script y una vista previa de los dos globos. NO compilada la ROM ni probado en consola.
+
+### 288 (06/12) Voice over en espanol: la tortuga en la pelea con Bebop del 2-1 ("¡Y no se ponen mas bonitos!")
+- Gustavo agrego res/audio/voice_over_es/y_no_se_ponen.wav (8 bit 8 kHz, 1,33 s). Reemplaza a any_prettier_vo (any_prettier.wav, 1,36 s: "They ain't getting any prettier!") solo en la ROM en espanol: tools/gen_lang_res.py (LANG_ASSETS) -> audio/6650/es/y_no_se_ponen.wav; tools/gen_voice_es.py suma el archivo a la lista; res/audio.res solo suma el comentario. (WAV no versionado, *.wav ignorado.)
+- Conversion de siempre (6650 Hz, rms 27%, fade 5 ms): 1,33 s / 8.867 B (el ingles 15.031 B: ROM ES ~ -6 KB); fuente baja (pico 21%), ganancia x5,4. `gen_lang_res.py --check`: 43 entradas x 3 idiomas, sin faltantes.
+- Tiempos: la frase dura 80 cuadros y el globo de la tortuga 95 (`show`), asi que entra entera; la siguiente frase de Bebop arranca 17 cuadros despues de la voz (dlgUpdate, 286). El globo ya decia "¡Y no se ponen mas bonitos!" (gen_globos_lang.py): coincide con la voz.
+- Verificado: conversor y tabla. No hay cambios de codigo. NO escuchado ni probado en consola.
