@@ -31,6 +31,11 @@
 #include "rocksteady.h"  // jefe final del nivel 2 (cápsula del taladro; rocksteady_boss, boss_bullet)
 #include "sfx_mix.h"
 #include "stage_level.h"   // (14/11) stageShakeStep/Clear: vibracion de la llave contra la pantalla
+#if TMNT_LITE
+#define OPT_COLOR_MAX COLOR_MODE_IDW      // (07/12) LITE: sin las hojas COMICS de las tortugas (COLOR MODE = NORMAL / MIRAGE)
+#else
+#define OPT_COLOR_MAX COLOR_MODE_COMICS
+#endif
 
 // Compatibilidad entre versiones de SGDK (el macro cambió de nombre)
 #ifndef IS_PAL_SYSTEM
@@ -2278,6 +2283,21 @@ SceneId showPlayerSelect() {
 //            OPCIONES se saco, ahora la fija el modo).
 // Textos en INGLES, como el resto del juego.
 // ---------------------------------------------------------------------------
+#if TMNT_LITE
+// (07/12) LITE: no hay seleccion de modo (siempre MEGA MODE, dificultad NORMAL): se pasa de largo a la seleccion de personaje.
+// Las imagenes del selector (ms2_banner / ms2_mega / ms2_arcade) no estan en la ROM LITE (tools/gen_lite_res.py).
+SceneId showModeSelect() {
+    gameMode   = GAME_MODE_MEGA;
+    dificultad = DIFICULTAD_NORMAL;
+    if (slashMode) {
+        personajeSeleccionado = 0;
+        playerPersistReset();
+        continuesLeft = continuesIniciales;
+        return SCENE_CINEMATIC_FIRE;
+    }
+    return SCENE_CHAR_SELECT;
+}
+#else
 #define MS_BANNER_COL    7      // banner de 26x4 tiles (208x32, con 6 px de margen a la izquierda)
 #define MS_BANNER_ROW    2
 #define MS_PANEL_ROW     7      // paneles de 17x18 tiles (136x144, con margen para caer en la grilla)
@@ -2461,6 +2481,7 @@ SceneId showModeSelect() {
     }
     return SCENE_CHAR_SELECT;
 }
+#endif // TMNT_LITE (seleccion de modo)
 
 // (03/11) Recorrido del modo ARCADE: en lugar de Central Park (y de la cutscene de la ciudad,
 // que todavia no existe) se va al garage, y en lugar del dojo (5-2, tampoco existe), a la
@@ -2760,7 +2781,7 @@ SceneId showOptions() {
             case OPT_ROW_COLOR:
                 if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
                     // (06/12) NORMAL -> MIRAGE -> COMICS (izquierda: al reves; antes COMIC / TOYS)
-                    colorMode = optWrap(colorMode, (dir < 0) ? -1 : 1, COLOR_MODE_NORMAL, COLOR_MODE_COMICS);
+                    colorMode = optWrap(colorMode, (dir < 0) ? -1 : 1, COLOR_MODE_NORMAL, OPT_COLOR_MAX);
                     optDrawColor();
                 }
                 break;
@@ -3414,6 +3435,10 @@ SceneId showSGDKIntro() {
 #define CREDITS_SKEL_Y  100
 #define CREDITS_HOLD_SECS  3   // (02/12) el jingle nuevo dura 2,98 s (antes 2,8 con 2 s de pausa: se cortaba)
 
+#if TMNT_LITE
+// (07/12) LITE: sin el credito de SanSenpai35 (ni su logo, ni el esqueleto, ni el jingle: tools/gen_lite_res.py).
+SceneId showCredits() { return SCENE_INTRO_ARCADE; }
+#else
 SceneId showCredits() {
     clearScene();
 
@@ -3471,6 +3496,7 @@ SceneId showCredits() {
     clearScene();
     return SCENE_INTRO_ARCADE;
 }
+#endif // TMNT_LITE (credito de SanSenpai35)
 
 static bool title11MusicOff;
 static void title11StopMusic(void) {

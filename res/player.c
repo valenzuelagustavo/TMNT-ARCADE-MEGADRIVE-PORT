@@ -2456,6 +2456,7 @@ static const u16 turtleToysPal[16] = {
 };
 
 const SpriteDefinition* playerSheetDef(u8 ch) {
+#if TMNT_FULL   // (07/12) LITE: sin las hojas COMICS (*_player_toys no estan en la ROM, tools/gen_lite_res.py)
     if (colorMode == COLOR_MODE_COMICS) {
         switch (ch & 3) {
             case 0:  return &leo_player_toys;
@@ -2464,6 +2465,7 @@ const SpriteDefinition* playerSheetDef(u8 ch) {
             default: return &raph_player_toys;
         }
     }
+#endif
     switch (ch & 3) {
         case 0:  return &leo_player;
         case 1:  return &mike_player;

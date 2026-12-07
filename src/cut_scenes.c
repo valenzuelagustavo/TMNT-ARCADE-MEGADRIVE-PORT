@@ -649,6 +649,11 @@ SceneId showCutTechnodrome(void) {
     return SCENE_S6_TITLE;
 }
 
+#if TMNT_LITE
+// (07/12) LITE: sin la cutscene de la ciudad (cut_city*.res no estan en la ROM, tools/gen_lite_res.py): del nivel de nieve
+// se pasa directo al garage.
+SceneId showCutCity(void) { return SCENE_4_1; }
+#else
 // ---------------------------------------------------------------------------
 // SCENE_CUT_CITY (07/12, despues del nivel de nieve de Central Park): la ciudad vuelve a la normalidad
 // ---------------------------------------------------------------------------
@@ -778,6 +783,7 @@ SceneId showCutCity(void) {
     SPR_initEx(752);                  // lo que esperan las demas escenas
     return SCENE_4_1;
 }
+#endif // TMNT_LITE (cutscene de la ciudad)
 
 // ---------------------------------------------------------------------------
 // SCENE_CUT_KISS (30/10, despues del garage)

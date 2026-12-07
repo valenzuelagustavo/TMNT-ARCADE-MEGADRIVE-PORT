@@ -1181,6 +1181,9 @@ static const u8* levelMusic(const StageLevel* L) {
     return (L->musicMega && gameMode == GAME_MODE_MEGA && !musicArcadeChoice) ? L->musicMega : L->music;
 }
 bool stageMusicChoiceAvail(void) {
+#if TMNT_LITE
+    return FALSE;   // (07/12) LITE: el tema del Arcade (The Sewers) no esta en la ROM, solo el de Mega Mode (tools/gen_lite_res.py)
+#endif
     if (!cur || !cur->musicMega || gameMode != GAME_MODE_MEGA || !bgmEnabled) return FALSE;
     const u8* t = musicLastTrack();
     return (bool)(t == cur->music || t == cur->musicMega);      // suena el tema del nivel (no el del jefe ni otro)

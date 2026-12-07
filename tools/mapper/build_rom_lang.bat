@@ -71,6 +71,9 @@ if "%ERR%"=="0" set ERR=%ERRORLEVEL%
 goto CHECK
 
 :BUILD_LITE
+rem (07/12) LITE: sin voice over / intro cantada / varias pantallas (ver tools\gen_lite_res.py). Se deshace en :FIN.
+python tools\gen_lite_res.py lite
+if errorlevel 1 goto FIN_ERR
 make -f "%GDK_WIN%\makefile.gen" "EXTRA_FLAGS=%LANGFLAGS%" release
 set ERR=%ERRORLEVEL%
 
@@ -83,7 +86,8 @@ goto FIN
 set ERR=1
 
 :FIN
-rem Siempre: los .res vuelven a ingles (son los que van al repositorio)
+rem Siempre: los .res vuelven a ser los de FULL (LITE) y despues a ingles (son los que van al repositorio)
+python tools\gen_lite_res.py full
 python tools\gen_lang_res.py en
 popd
 echo.

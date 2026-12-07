@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""gen_lite_res.py (07/12) -- deja los res/*.res listos para la edicion LITE (o los devuelve a FULL).
+
+LITE (sin mapper, tiene que entrar en 4 MB; ver tools/mapper/README.md) es el juego en MEGA MODE solo, sin voice over,
+sin la intro cantada y sin varias pantallas. rescomp no tiene preprocesador, asi que lo que LITE no lleva se saca igual que
+hace gen_lang_res.py con los idiomas: este script reescribe los .res antes de compilar y los vuelve a dejar como estaban
+al terminar (los .res que se suben al repositorio son los de FULL).
+
+  python tools/gen_lite_res.py lite     aplica LITE (si ya estaba aplicado, primero vuelve a FULL: es idempotente)
+  python tools/gen_lite_res.py full     restaura los .res originales (no hace nada si LITE no esta aplicado)
+  python tools/gen_lite_res.py --list   muestra que se saca y cuanto pesa cada cosa en out/symbol.txt (si existe)
+
+Que hace 'lite' (el codigo lo acompana con `#if TMNT_LITE` / `#if TMNT_FULL`; ver DEVLOG 294):
+  1. Saca ENTRADAS (se comentan con "//LITE "): cut_city*.res (cutscene de la ciudad), los paneles de mode_select.res (MEGA / ARCADE),
+     profiles.res (perfiles), las 4 hojas COMICS de las tortugas (*_player_toys), el logo y el esqueleto del credito de
+     SanSenpai (menus.res) y intro_title_pcm (la intro cantada).
+  2b. SFX unificados (SFX_ALIAS): elevator_door = capsule_door, iron_ball = foot_soldier_explode, hydrant = hydrant_water (src/audio.h).
+  2. Los VOICE OVER (WAV) pasan a UNA muestra de silencio de 256 bytes (res/audio/lite/silence.wav): el codigo sigue
+     existiendo y llamandolos, no suenan y no pesan.
+  3. Pistas del paquete XGM2 que LITE no usa (The Sewers del arcade, SanSenpai, perfiles, Spring is Here, Enter Your Name)
+     pasan a un VGM vacio (res/music/lite/silence.vgm). Los indices del paquete no cambian.
+  4. Activa `music_intro_arcade` ("Opening Demo", instrumental) para la intro: con INTRO_TITLE_PCM = 0 (res/scenes.h) la intro
+     suena con el vgm en lugar del PCM cantado.
+Los originales se guardan en tools/.lite_orig/ (no se sube al repositorio) y 'full' los vuelve a copiar encima.
+Los silence.wav / silence.vgm los crea este script (el repo ignora *.wav y *.vgm).
+Orden en los .bat: gen_lang_res <idioma> -> gen_lite_res lite -> make -> gen_lite_res full -> gen_lang_res en.
+"""
+import os, re, shutil, struct, sys, wave
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+RES = os.path.join(ROOT, 'res')
+BAK = os.path.join(ROOT, 'tools', '.lite_orig')
+ACTIVE = os.path.join(BAK, 'ACTIVE')
+
+STUB_WAV = 'audio/lite/silence.wav'
+STUB_VGM = 'music/lite/silence.vgm'
+MARK = '//LITE '
+
+# --- 1. Entradas que se sacan -------------------------------------------------------------------
+DROP_FILES = ['cut_city.res', 'cut_city_far.res', 'profiles.res']                      # todo el archivo
+DROP_NAMES = {                                                                          # solo estas entradas
+    'chars.res': ['leo_player_toys', 'mike_player_toys', 'don_player_toys', 'raph_player_toys'],
+    'menus.res': ['sansenpai_logo', 'skeleton_music'],
+    'mode_select.res': ['ms2_banner', 'ms2_mega', 'ms2_arcade'],   # ms2_bg se queda: es el fondo animado de la seleccion de jugadores
+    'audio.res': ['intro_title_pcm'],          # (+ los alias de SFX_ALIAS, ver abajo)
+}
+
+# --- 2. Voice over -> silencio ------------------------------------------------------------------
+# Los *_vo mas tres frases que se llaman *_sfx (Say your prayers, la risa de Shredder, el grito de April).
+EXTRA_VO = {'scream_april', 'say_your_p_sfx', 'shredder_laugh_sfx'}
+
+# --- 2b. SFX unificados: la entrada (alias) se saca y el codigo usa la de 'destino' (macro en src/audio.h) -------
+SFX_ALIAS = {
+    'elevator_door_sfx': 'capsule_door_sfx',
+    'iron_ball_sfx': 'foot_soldier_explode',
+    'hydrant_sfx': 'hydrant_water_sfx',
+}
+
+# --- 3. Pistas del paquete XGM2 que LITE no usa -> VGM vacio --------------------------------------
+STUB_TRACKS = [
+    'music/10 - The Sewers.vgm',                         # el del ARCADE (LITE solo tiene el de Mega Mode, el 30)
+    'music/00 - SanSenpai Credit.vgm',                   # credito de SanSenpai35
+    'music/02 - Character Profiles.vgm',                 # perfiles
+    'music/15 - Spring is Here (Cutscene).vgm',          # cutscene de la ciudad
+    'music/29 - Enter Your Name.vgm',                    # carga de iniciales
+]
+
+# --- 4. Lineas que LITE descomenta --------------------------------------------------------------
+ENABLE_LINES = [
+    '// XGM2 music_intro_arcade "music/01b - Opening Demo (FM6 libre).vgm"',
+]
+
+ENTRY = re.compile(r'^\s*([A-Za-z0-9_]+)\s+(\w+)\s+"')
+
+
+def read(path):
+    with open(path, 'r', encoding='latin1', newline='') as f:
+        return f.read()
+
+
+def write(path, text):
+    with open(path, 'w', encoding='latin1', newline='') as f:
+        f.write(text)
+
+
+def make_stubs():
+    p = os.path.join(RES, STUB_WAV)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    w = wave.open(p, 'wb')
+    w.setnchannels(1); w.setsampwidth(1); w.setframerate(6650)
+    w.writeframes(bytes([128]) * 256)          # 8 bit sin signo: 128 = silencio
+    w.close()
+    p = os.path.join(RES, STUB_VGM)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    h = bytearray(0x40)
+    h[0:4] = b'Vgm '
+    struct.pack_into('<I', h, 0x08, 0x150)     # version 1.50
+    struct.pack_into('<I', h, 0x34, 0x0C)      # offset de los datos (relativo a 0x34): justo despues de la cabecera
+    data = bytearray(h) + b'\x66'              # 0x66 = fin
+    struct.pack_into('<I', data, 0x04, len(data) - 4)
+    with open(p, 'wb') as f:
+        f.write(bytes(data))
+
+
+def is_active():
+    try:
+        return open(ACTIVE).read().startswith('LITE')
+    except OSError:
+        return False
+
+
+def restore():
+    if not is_active():
+        return False
+    for n in os.listdir(BAK):
+        if n.endswith('.res'):
+            shutil.copyfile(os.path.join(BAK, n), os.path.join(RES, n))
+    with open(ACTIVE, 'w') as f:
+        f.write('FULL\n')        # (no se borra: hay entornos donde no se puede)
+    return True
+
+
+def vo_names(audio_text):
+    names = set()
+    for l in audio_text.split('\n'):
+        m = re.match(r'^\s*WAV\s+(\w+)\s+"', l)
+        if m and (m.group(1).endswith('_vo') or m.group(1) in EXTRA_VO):
+            names.add(m.group(1))
+    return names
+
+
+def transform(fname, text):
+    out = []
+    drop_all = fname in DROP_FILES
+    drop = set(DROP_NAMES.get(fname, []))
+    if fname == 'audio.res':
+        drop |= set(SFX_ALIAS)
+    vos = vo_names(text) if fname == 'audio.res' else set()
+    for l in text.split('\n'):
+        m = ENTRY.match(l)
+        if m and (drop_all or m.group(2) in drop):
+            l = MARK + l
+        elif m and m.group(2) in vos:
+            l = re.sub(r'"[^"]+"', '"%s"' % STUB_WAV, l, count=1)
+        elif fname == 'audio.res':
+            for e in ENABLE_LINES:
+                if l.strip() == e:
+                    l = l.replace('// XGM2', 'XGM2', 1)
+            if m and m.group(2) == 'music_pack':
+                for t in STUB_TRACKS:
+                    l = l.replace('"%s"' % t, '"%s"' % STUB_VGM)
+        out.append(l)
+    return '\n'.join(out)
+
+
+def check_aliases():
+    """src/audio.h tiene que definir exactamente los alias de SFX_ALIAS (si no, el codigo no compila o suena otra cosa)."""
+    t = read(os.path.join(ROOT, 'src', 'audio.h'))
+    found = dict(re.findall(r'^#define\s+(\w+)\s+(\w+)', t, re.M))
+    found.pop('TMNT_AUDIO_WRAP_H', None)
+    if found != SFX_ALIAS:
+        sys.exit('ERROR: los alias de src/audio.h no coinciden con SFX_ALIAS (%s vs %s)' % (found, SFX_ALIAS))
+
+
+def lite():
+    check_aliases()
+    restore()
+    os.makedirs(BAK, exist_ok=True)
+    make_stubs()
+    touched = []
+    files = sorted(set(DROP_FILES) | set(DROP_NAMES) | {'audio.res'})
+    for fname in files:
+        p = os.path.join(RES, fname)
+        if not os.path.isfile(p):
+            sys.exit('falta ' + p)
+        text = read(p)
+        shutil.copyfile(p, os.path.join(BAK, fname))
+        new = transform(fname, text)
+        if new != text:
+            write(p, new)
+            touched.append(fname)
+    with open(ACTIVE, 'w') as f:
+        f.write('LITE aplicado\n')
+    print('LITE: .res modificados: ' + ', '.join(touched))
+    # control: lo que quedo sin aplicar
+    a = read(os.path.join(RES, 'audio.res'))
+    nstub = a.count('"%s"' % STUB_WAV)
+    ntrk = a.count('"%s"' % STUB_VGM)
+    print('LITE: %d voice over -> silencio, %d pistas XGM2 -> vgm vacio' % (nstub, ntrk))
+    if ntrk != len(STUB_TRACKS):
+        sys.exit('ERROR: se esperaban %d pistas del paquete y se cambiaron %d (cambio el nombre de algun vgm en audio.res?)'
+                 % (len(STUB_TRACKS), ntrk))
+    if not re.search(r'^XGM2\s+music_intro_arcade\s+"', a, re.M):
+        sys.exit('ERROR: no se pudo activar music_intro_arcade en audio.res (cambio esa linea?)')
+    if re.search(r'^WAV\s+intro_title_pcm', a, re.M):
+        sys.exit('ERROR: intro_title_pcm sigue en audio.res')
+
+
+def full():
+    if restore():
+        print('FULL: .res restaurados')
+    else:
+        print('FULL: LITE no estaba aplicado (nada que restaurar)')
+
+
+def listing():
+    sym = os.path.join(ROOT, 'out', 'symbol.txt')
+    sizes = {}
+    if os.path.isfile(sym):
+        rows = []
+        for l in open(sym, encoding='latin1'):
+            p = l.split()
+            if len(p) == 3 and p[1] not in 'aA':
+                rows.append((int(p[0], 16), p[2]))
+        rows.sort()
+        for i, (a, n) in enumerate(rows):
+            j = i + 1
+            while j < len(rows) and rows[j][0] == a:
+                j += 1
+            if j < len(rows):
+                sizes[n] = max(sizes.get(n, 0), min(rows[j][0] - a, 0x100000))
+    tot = 0
+    for fname in sorted(set(DROP_FILES) | set(DROP_NAMES)):
+        text = read(os.path.join(RES, fname))
+        for l in text.split('\n'):
+            m = ENTRY.match(l)
+            if m and (fname in DROP_FILES or m.group(2) in DROP_NAMES.get(fname, [])):
+                s = sizes.get(m.group(2), 0)
+                tot += s
+                print('%-18s %-28s %8d' % (fname, m.group(2), s))
+    print('total (sin VO ni pistas): %d bytes' % tot)
+
+
+if __name__ == '__main__':
+    arg = sys.argv[1] if len(sys.argv) == 2 else ''
+    if arg == 'lite':
+        lite()
+    elif arg == 'full':
+        full()
+    elif arg == '--list':
+        listing()
+    else:
+        sys.exit(__doc__)

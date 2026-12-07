@@ -518,6 +518,22 @@ SceneId showHiscoreEntry(void) {
         m++;
     }
     HS_TRACE("H2", n, m);
+#if TMNT_LITE
+    // (07/12) LITE: sin la pantalla de iniciales ni su musica. Cada puntaje entra a la tabla con las iniciales de la tortuga que lo
+    // hizo (LEO / MIK / DON / RAF) y se guarda igual.
+    if (m) {
+        static const char turtleName[4][3] = { { 'L', 'E', 'O' }, { 'M', 'I', 'K' }, { 'D', 'O', 'N' }, { 'R', 'A', 'F' } };
+        for (u8 i = 0; i < m; i++) {
+            HsEntry* e = &hsTable[in[i].rank];
+            const char* nm = turtleName[in[i].ch & 3];
+            e->name[0] = nm[0];
+            e->name[1] = nm[1];
+            e->name[2] = nm[2];
+            hsNew[in[i].k] = (s8)in[i].rank;
+        }
+        hsSramSave();
+    }
+#else
     if (m) {
         // (02/12) "Enter Your Name" (el tema del musico para la carga de iniciales; loop de 17 s) en loop:
         // setLoopNumber(-1) antes del play. (20/10 - 02/12: antes "02 - Character Profiles".)
@@ -537,6 +553,7 @@ SceneId showHiscoreEntry(void) {
         hsSramSave();
         HS_TRACE("H5", -1, -1);
     }
+#endif
     return SCENE_HISCORE_BOARD;
 }
 

@@ -3,6 +3,7 @@
 
 #include <genesis.h>
 #include "resources.h"
+#include "build_config.h"  // (07/12) TMNT_LITE / TMNT_FULL (INTRO_TITLE_PCM, escenas que LITE saltea)
 #include "music_ids.h"      // (28/11) music_<tema>: punteros dentro del paquete XGM2 music_pack (tools/gen_music_pack.py)
 
 // Definición de ID de cada escena para la máquina de estados
@@ -83,7 +84,11 @@ SceneId gameModeSkip(SceneId s);
 // en sus DOS lugares: la intro (intro_arcade.c, CH2) y la cinematica "Fire!!" + titulo de
 // la Scene 1 (cinematic_fire.c / showScene11Title, CH3 porque CH2 lleva las voces).
 // 0 = el vgm de siempre.
+#if TMNT_LITE
+#define INTRO_TITLE_PCM 0   // (07/12) LITE: sin la intro cantada; suena el vgm "Opening Demo" (music_intro_arcade, ver tools/gen_lite_res.py)
+#else
 #define INTRO_TITLE_PCM 1   // (29/11) PRUEBA 3: activo, ahora a 6650 Hz (halfRate). 0 = vgm + voces sueltas (INTRO_VOICE en intro_arcade.c)
+#endif
 #define INTRO_TITLE_PCM_CINE_CH  SOUND_PCM_CH3
 
 // Prototipos de las funciones de cada escena

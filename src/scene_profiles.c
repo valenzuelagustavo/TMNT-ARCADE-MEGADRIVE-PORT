@@ -34,6 +34,18 @@
 #include "hiscore.h"    // (22/10) hiscoreBoardAttract: despues de los perfiles, la tabla
 #include "text.h"       // (29/11) textos en ingles / espanol / portugues
 
+#if TMNT_LITE
+// (07/12) LITE: sin la pantalla de perfiles (profile_* y el tema "Character Profiles" no estan en la ROM, tools/gen_lite_res.py).
+// Cuando se agota el tiempo de la seleccion de jugadores se pasa directo a la tabla de puntajes (modo atracto), como al terminar
+// los perfiles solos: la tabla vuelve a la seleccion de jugadores.
+SceneId showProfiles(void) {
+    FONT_DEFAULT_LOAD();
+    clearScene();
+    hiscoreBoardAttract = TRUE;
+    return SCENE_HISCORE_BOARD;
+}
+#else
+
 // ---------------------------------------------------------------------------
 // Volumen y tiempos
 // ---------------------------------------------------------------------------
@@ -286,3 +298,4 @@ SceneId showProfiles(void) {
     }
     return SCENE_PLAYER_SELECT;
 }
+#endif // TMNT_LITE (perfiles)
