@@ -104,6 +104,7 @@
 #include "scene_players.h"   // (01/12) pool compartido de Player (fuera de la pila)
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
+#include "build_config.h"  // (06/12) TMNT_LANG (voces de Bebop en espanol, dlgUpdate)
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
 #include "hurry.h"           // (06/12) cartel HURRY UP! (todos los niveles)
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
@@ -1555,7 +1556,12 @@ static void dlgUpdate(const Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) 
     }
     const L21Line* L = &lines[dlgLine];
     dlgT++;
-    if (dlgBub && dlgT >= L->show) dlgBubOff();
+    u16 show = L->show;
+#if TMNT_LANG == TMNT_LANG_ES
+    // (06/12) Voces en espanol de Bebop (estas_muerto / cuida_tu_boca_baboso): el globo no se va antes de que termine la voz.
+    { u16 vf = tvVoFrames(L->len); if (show < vf) show = vf; }
+#endif
+    if (dlgBub && dlgT >= show) dlgBubOff();
     if (dlgT >= tvVoFrames(L->len) + L21_DLG_GAP) {      // termino la voz + pausa
         dlgBubOff();
         dlgOn = FALSE;

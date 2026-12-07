@@ -22,6 +22,8 @@ Que WAV reemplaza a cual en la ROM en espanol lo dice tools/gen_lang_res.py (LAN
   caida_hueco.wav    -> who_put_light_vo ("Duuuh, who put the light out": la tortuga al caer en un hueco de la cloaca; 16 bit 24 kHz, de ComfyUI)
   gracias_tortugas.wav -> thank_you_vo   ("Thank you, my turtles!" de Splinter, cutscene despues de la fabrica)
   ven_por_ella.wav   -> come_get_vo      ("Come and get her" de Rocksteady, cutscene despues de The Sewer; shell_brain_vo sigue en ingles)
+  estas_muerto.wav   -> youre_dead_vo    (Bebop en la pelea del 2-1: "You're dead, shell-brain")
+  cuida_tu_boca_baboso.wav -> shut_your_mouth_vo (Bebop en la pelea del 2-1: "Watch your mouth, slime ball")
 Agregar un VO nuevo: ponerlo en voice_over_es/, sumarlo a la lista de abajo, correr este script y
 agregar su linea en LANG_ASSETS.
 
@@ -102,5 +104,5 @@ def convert(name):
 
 
 if __name__ == '__main__':
-    for nm in ('cenare_tortuga.wav', 'tedebouna.wav', 'ayuda_april.wav', 'recen_su_plegaria.wav', 'ven_por_ella.wav', 'gracias_tortugas.wav', 'caida_hueco.wav', 'technodrome_vo.wav'):
+    for nm in ('cenare_tortuga.wav', 'tedebouna.wav', 'ayuda_april.wav', 'recen_su_plegaria.wav', 'ven_por_ella.wav', 'gracias_tortugas.wav', 'caida_hueco.wav', 'technodrome_vo.wav', 'estas_muerto.wav', 'cuida_tu_boca_baboso.wav'):
         convert(nm)
