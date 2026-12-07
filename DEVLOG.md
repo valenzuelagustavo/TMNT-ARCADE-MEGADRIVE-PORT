@@ -8464,3 +8464,7 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - Tiempos (src/level2_1.c, dlgUpdate): cada frase arranca 17 cuadros despues de que termina la voz anterior (tvVoFrames(len), se adapta sola al largo nuevo). El globo dura `show` cuadros (63 / 95 / 61, del video); la voz nueva de "cuida tu boca" dura 74 cuadros, mas que el globo (61): en la ROM ES el globo ahora dura max(show, voz). La primera (46 cuadros) entra en sus 63. El ingles no cambia.
 - Ojo, el TEXTO de los globos en espanol (images/lang/es/youre_dead_baloon.png / watch_mouth_baloon.png) dice "¡Muerto, cabezota!" y "¡Cuida esa boca, baboso!": no coincide palabra por palabra con las voces ("estas muerto", "cuida tu boca baboso"). No se tocaron.
 - Verificado: conversor y tabla. level2_1.c NO se compilo con las cabeceras actuales (cambio chico: bloque #if TMNT_LANG == TMNT_LANG_ES + #include de build_config.h) y NO se probo en consola.
+
+### 287 (06/12) Globos en espanol de Bebop: el texto coincide con las voces nuevas
+- Pedido de Gustavo (despues de 286). tools/gen_globos_lang.py (SPEC): youre_dead "¡Muerto, cabezota!" -> "¡Estás muerto!" (dos renglones: "¡Estás" / "muerto!") y watch_mouth "¡Cuida esa boca, baboso!" -> "¡Cuida tu boca, baboso!". Regenerados res/images/lang/es/youre_dead_baloon.png y watch_mouth_baloon.png (los demas globos salen identicos; sin avisos de ancho). Portugues sin cambios (su voz sigue en ingles).
+- Verificado: el script y una vista previa de los dos globos. NO compilada la ROM ni probado en consola.

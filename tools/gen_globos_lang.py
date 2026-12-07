@@ -194,7 +194,7 @@ SPEC = {
                         'pt': [('Esse é o insulto', 'l'), ('final!', 'r')]},
     'any_prettier':    {'es': [('¡Y no se ponen', 'l'), ('más bonitos!', 'r')],
                         'pt': [('E eles não ficam', 'l'), ('mais bonitos!', 'r')]},
-    'watch_mouth':     {'es': [('¡Cuida esa boca,', 'l'), ('baboso!', 'r')],
+    'watch_mouth':     {'es': [('¡Cuida tu boca,', 'l'), ('baboso!', 'r')],      # (06/12) como la voz nueva: cuida_tu_boca_baboso.wav
                         'pt': [('Olha essa boca,', 'l'), ('seu nojento!', 'r')]},
     'cork_screw':      {'es': [('¡Oh no, otra vez ese', 'l'), ('sacacorchos gigante!', 'r')],
                         'pt': [('Ah não, de novo esse', 'l'), ('saca-rolhas gigante!', 'r')]},
@@ -206,7 +206,7 @@ SPEC = {
     'lets_move':       {'es': [('¡Vámonos!', 'c')], 'pt': [('Vamos nessa!', 'c')]},
     'hang_on_guys':    {'es': [('¡Sujétense!', 'c')], 'pt': [('Segurem aí!', 'c')]},
     'pizza_time':      {'es': [('¡Hora de', 'c'), ('pizza!', 'c')], 'pt': [('Hora da', 'c'), ('pizza!', 'c')]},
-    'youre_dead':      {'es': [('¡Muerto,', 'l'), ('cabezota!', 'r')],
+    'youre_dead':      {'es': [('¡Estás', 'l'), ('muerto!', 'r')],      # (06/12) como la voz nueva: estas_muerto.wav
                         'pt': [('Tá morto,', 'l'), ('cabeça-oca!', 'r')]},
     'do_not_resist':   {'es': [('¡No se', 'l'), ('resistan!', 'r')],
                         'pt': [('Não resista', 'l'), ('a nós!', 'r')]},
