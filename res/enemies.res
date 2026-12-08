@@ -122,7 +122,9 @@ SPRITE foot_soldier_orange "sprites/rt/Foot_Soldier_Orange_new_sombra.png" 13 13
 // actualiza el sheet, hay que volver a correr el generador.
 // SPRITE foot_soldier_white "sprites/foot_soldier_white_gen.png" 19 12 FAST 8   // (07/12) HOJA UNICA (ahorra ~100 KB para la edicion LITE): la hoja del ARCADE MODE ya no se linkea; el ARCADE usa la del MEGA MODE y el color del arcade lo da la paleta (footArcadePal, enemy.c). Para volver a la hoja del arcade: descomentar esta linea y el '? &...' de enemySheetDef (enemy.c).
 // (08/11) MEGA MODE: misma grilla recoloreada (tools/gen_foot_mega_recolor.py); la de arriba es la del ARCADE MODE.
-SPRITE foot_soldier_white_mega "sprites/foot_soldier_white_mega.png" 19 12 FAST 8
+// (08/12) white, knife, yellow, gun, fan, hammer y spear: la fila de MUERTE sale de res/sprites/rt/ con los 11 cuadros del morado/naranja
+// (0 volando, 1 tirado, 2-10 explosion; tools/gen_foot_death_rows.py). Las hojas de Gustavo en res/sprites no se tocan.
+SPRITE foot_soldier_white_mega "sprites/rt/foot_soldier_white_mega.png" 19 12 FAST 8
 
 // (10/10) Foot Soldier BLANCO DEL CUCHILLO. El rip (foot_soldier_white_sword.png)
 // trae debajo de la espada las poses del cuchillo SUELTAS (sin grilla);
@@ -137,7 +139,7 @@ SPRITE foot_soldier_white_mega "sprites/foot_soldier_white_mega.png" 19 12 FAST 
 // (09/11) Celda 96x104 (era 80x80), 13 filas y 9 columnas: salto, pared y caida boca abajo (tools/foot_weapons_purple_rows.py). Idem mega, yellow, gun, fan y naranja.
 // SPRITE foot_soldier_knife "sprites/foot_soldier_knife_gen.png" 12 13 FAST 5   // (07/12) HOJA UNICA (ahorra ~100 KB para la edicion LITE): la hoja del ARCADE MODE ya no se linkea; el ARCADE usa la del MEGA MODE y el color del arcade lo da la paleta (footArcadePal, enemy.c). Para volver a la hoja del arcade: descomentar esta linea y el '? &...' de enemySheetDef (enemy.c).
 // (08/11) MEGA MODE (ver foot_soldier_white_mega).
-SPRITE foot_soldier_knife_mega "sprites/foot_soldier_knife_mega.png" 12 13 FAST 5
+SPRITE foot_soldier_knife_mega "sprites/rt/foot_soldier_knife_mega.png" 12 13 FAST 5
 
 // (10/10) Cuchillo tirado por el blanco del cuchillo: 3 frames de 40x24
 // (5x3 tiles), sin auto-animacion: [0] en vuelo, [1] chispazo, [2] pedazos.
@@ -190,7 +192,7 @@ SPRITE foot_gun "sprites/rt/foot_gun_gen_sombra.png" 18 13 FAST 6
 // (08/11) MEGA MODE: martillo en la gama del Purple (el de arriba, naranja, es del ARCADE MODE).
 SPRITE foot_hammer_mega "sprites/rt/foot_hammer_mega.png" 14 13 FAST 6
 // (09/11) Celda 144x104 (era 144x72) y 11 filas: idem martillo (tools/foot_weapons_purple_rows.py).
-SPRITE foot_spear "sprites/foot_spear_gen.png" 18 13 FAST 6
+SPRITE foot_spear "sprites/rt/foot_spear_gen.png" 18 13 FAST 6
 // Proyectiles: la bala del fusil ([0] en vuelo, [1] chispas en el piso, 6f)
 // en celdas de 16x24, y la lanza tirada (96x8).
 SPRITE foot_gun_fx "sprites/foot_gun_fx.png" 2 4 FAST 3

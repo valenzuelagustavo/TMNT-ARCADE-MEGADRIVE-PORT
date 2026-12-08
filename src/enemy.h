@@ -209,7 +209,7 @@
 #define WHITE_ANIM_JUMP         6   // Salto: despegue + giro tipo bolita (5f)
 #define WHITE_ANIM_AIR_SLASH    7   // Espadazo cayendo desde el aire (2f)
 #define WHITE_ANIM_HIT          8   // Golpe recibido (2f)
-#define WHITE_ANIM_EXPLODE      9   // Muerte: cae al piso y explota (6f; 09/11: 2 explosiones mas)
+#define WHITE_ANIM_EXPLODE      9   // Muerte: cae al piso y explota (11f desde el 08/12: 0 volando, 1 tirado, 2-10 explosion)
 #define WHITE_ANIM_KICK        10   // (15/10) Patada voladora (4f: despegue,
                                     // sube, patada, baja; frames a mano)
 // (09/11) Fila 12 (la ultima de la hoja; la 11 es el salto del escalon): el blanco
@@ -238,7 +238,7 @@
 #define KNIFE_ANIM_STAB         4
 #define KNIFE_ANIM_KICK         5
 #define KNIFE_ANIM_HIT          6
-#define KNIFE_ANIM_EXPLODE      7
+#define KNIFE_ANIM_EXPLODE      7   // 11f (08/12), como WHITE_ANIM_EXPLODE
 #define KNIFE_ANIM_FLYKICK      8   // (15/10) Patada voladora (4f, a mano)
 // (09/11) Filas 10-12 (copiadas del purple en la gama del blanco: tools/foot_weapons_purple_rows.py): 10 = salto del
 // escalon (ENEMY_LEDGE_ANIM_KNIFE), 11 = contra la pared (2f), 12 = baja (0-1) y cae boca abajo y explota (2-8).
@@ -276,7 +276,7 @@
                                     // boomerang
 #define YELLOW_ANIM_WALK        3   // Caminar de frente (5f)
 #define YELLOW_ANIM_WALK_UP     4   // Caminar hacia arriba (4f)
-#define YELLOW_ANIM_EXPLODE     5   // Muerte (6f)
+#define YELLOW_ANIM_EXPLODE     5   // Muerte (11f desde el 08/12, como WHITE_ANIM_EXPLODE)
 #define YELLOW_ANIM_HIT_1       6   // (29/09) Golpe recibido, 1f cada una: se
 #define YELLOW_ANIM_HIT_2       7   // alternan 6/7/8 en cada golpe, igual que
 #define YELLOW_ANIM_HIT_3       8   // las tres del morado (hitToggle)
@@ -302,7 +302,7 @@
 // 9 frames duraban 1,2 s).
 #define YELLOW_TICKS             6
 #define YELLOW_THROW_TIME       54   // 9 frames x 6
-#define YELLOW_EXPLODE_TIME     24   // (13/11) 6 frames x 4 (a mano, FW_DEATH_TICKS): a 6 ticks por cuadro se veia lenta
+#define YELLOW_EXPLODE_TIME     FW_DEATH_BACK_TIME   // (08/12) 11 cuadros x 4 (a mano, FW_DEATH_TICKS), como el morado
 // El boomerang se ve en la mano en los frames 2..5 y ya no esta en el 6 (el
 // brazo estirado hacia adelante): sale al EMPEZAR el frame 6. Con el timer
 // contando hacia atras: 54 - 6x6 = 18.
@@ -353,8 +353,8 @@
 // --- Tiempos (el sheet va a FAST 8: 8 ticks por frame) ---
 #define WHITE_SLASH_TIME       24   // 3 frames x 8 (vale para las 3 anims 3/4/5)
 #define WHITE_AIR_SLASH_TIME   16   // 2 frames x 8
-#define WHITE_EXPLODE_TIME     48   // (09/11) 6 frames x 8 (eran 4: se sumaron 2 explosiones)
-#define KNIFE_EXPLODE_TIME     32   // 4 frames x 8 (el blanco del cuchillo conserva su hoja)
+#define WHITE_EXPLODE_TIME     FW_DEATH_BACK_TIME   // (08/12) 11 cuadros x 4 (a mano), como el morado (antes 6 x 8: se veia lenta)
+#define KNIFE_EXPLODE_TIME     FW_DEATH_BACK_TIME   // (08/12) idem (antes 4 x 8)
 #define WHITE_HIT_TIME         16   // 2 frames x 8
 
 // --- Ventanas de hitbox, en valores del timer que cuenta HACIA ATRAS ---
@@ -508,7 +508,7 @@
 #define GUN_ANIM_SHOOT           3    // 6f: apunta, fogonazos, apunta
 #define GUN_ANIM_BUTT            4    // 5f: culatazo (pega en el 4to)
 #define GUN_ANIM_HIT             5    // 1f
-#define GUN_ANIM_EXPLODE         6    // 5f: (22/10) la muerte del naranja de los
+#define GUN_ANIM_EXPLODE         6    // 11f (08/12; antes 5f): (22/10) la muerte del naranja de los
                                       // shurikens: vuela, cae, se prende, explota
                                       // (tools/gun_orange_death.py)
 #define GUN_ANIM_TAUNT           7    // 6f: para el fusil
@@ -524,7 +524,7 @@
 #define HAMMER_ANIM_WALK_UP      2    // 8f
 #define HAMMER_ANIM_SWING        3    // 6f: sube, baja, golpea el piso (4to y 5to)
 #define HAMMER_ANIM_HIT          4    // 3f
-#define HAMMER_ANIM_EXPLODE      5    // 9f (08/11, a mano: FW_DEATH_TICKS): (31/10) la muerte del purple (6 frames,
+#define HAMMER_ANIM_EXPLODE      5    // 11f (08/12; antes 9f) (08/11, a mano: FW_DEATH_TICKS): (31/10) la muerte del purple (6 frames,
                                       // repartidos en 8 casillas de 6 ticks; ver
                                       // tools/hammer_purple_death.py)
 // (09/11) Filas 7-9: copiadas del purple (tools/foot_weapons_purple_rows.py). La 6 es un golpeado sin uso.
@@ -539,7 +539,7 @@
 #define SPEAR_ANIM_THRUST        3    // 5f: estocada (pega en el 3ro y 4to)
 #define SPEAR_ANIM_THROW         4    // 6f: la lanza sale al empezar el 4to
 #define SPEAR_ANIM_HIT           5    // 1f
-#define SPEAR_ANIM_EXPLODE       6    // 9f (08/11, a mano: FW_DEATH_TICKS): (29/10) la muerte del purple (6 frames,
+#define SPEAR_ANIM_EXPLODE       6    // 11f (08/12; antes 9f) (08/11, a mano: FW_DEATH_TICKS): (29/10) la muerte del purple (6 frames,
                                       // repartidos en 8 casillas de 6 ticks; ver
                                       // tools/spear_purple_death.py)
 // (09/11) Filas 8-10: idem martillo. La 7 es un golpeado sin uso.
@@ -588,16 +588,22 @@
 // Muerte: la caida de la hoja y despues parpadea hasta desaparecer.
 #define FW_EXPLODE_TIME         48
 // (08/11) Muerte del martillo y la lanza: 9 cuadros del arcade x 4 ticks (la ROM: 0x54DBA).
+// (08/12) Ahora TODOS los foot soldiers menos el morado y el naranja (white, knife, yellow, gun, fan, hammer, spear) llevan la
+// fila de muerte de ESPALDAS completa, de 11 cuadros (0 volando, 1 tirado, 2-10 explosion; tools/gen_foot_death_rows.py), y
+// la cuentan a mano a 4 ticks por cuadro (enemyDeathManual): FW_DEATH_BACK_FRAMES x FW_DEATH_TICKS = FW_DEATH_BACK_TIME,
+// igual que el morado (11 cuadros a 4 ticks de la hoja). La de boca abajo (FW_DEATH_FRAMES, cuadros 2..8) sigue con 9.
 #define FW_DEATH_FRAMES          9
 #define FW_DEATH_TICKS           4
-#define FW_DEATH_TIME           36
+#define FW_DEATH_BACK_FRAMES    11
+#define FW_DEATH_BACK_TIME      44
+#define FW_DEATH_TIME           FW_DEATH_BACK_TIME
 #define FW_FACEDOWN_TIME        28   // (09/11) caida boca abajo: cuadros 2..8 (7) x FW_DEATH_TICKS
 #define FW_BLINK_TIME           24
 // (22/10) El del FUSIL muere con la muerte del naranja (vuela, cae y EXPLOTA):
 // 5 frames x FW_TICKS, sin parpadeo (la explosion lo termina). El cuerpo
 // tirado baja mas que los pies y en la celda de 72 px va GUN_DEATH_DROP px mas
 // arriba: mientras muere, el sprite se dibuja esos px mas abajo.
-#define GUN_EXPLODE_TIME        30
+#define GUN_EXPLODE_TIME        FW_DEATH_BACK_TIME   // (08/12) 11 cuadros x 4, a mano (antes 5 x 6)
 #define GUN_DEATH_DROP           0    // (08/11) la muerte del arcade ya va en la misma celda
 
 // Distancias de decision (centro a centro, px)

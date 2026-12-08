@@ -16,6 +16,8 @@
 #                            Gustavo solo redibujo con sombra en trama el naranja (foot_hammer_gen.png, que no se
 #                            linkea): se lo pasa a la gama del morado (c70000->480091, ff7300->9124da, f79c00->b66dff)
 #                            y los 20 px que en la hoja morada vieja eran f79c00 de verdad se respetan.
+# (08/12) DESPUES de este script hay que correr tools/gen_foot_death_rows.py: reemplaza la fila de muerte (11 cuadros) en las hojas
+#   rt de yellow, gun, fan y hammer (que este script regenera sin ella) y crea rt/ de white, knife y spear.
 # Uso:  python3 tools/gen_foot_rt_sheets.py        (--check solo verifica, sin escribir)
 import os, sys
 import numpy as np

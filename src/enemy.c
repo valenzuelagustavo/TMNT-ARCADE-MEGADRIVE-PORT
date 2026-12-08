@@ -233,14 +233,20 @@ static u16 enemyExplodeTime(const Enemy* e) {
 // (08/11) Los de martillo y lanza llevan sus cuadros de la muerte a mano (9 x 4 ticks): la
 // hoja va a 6 ticks por cuadro y se veia lenta y se cortaba antes del ultimo cuadro.
 // (13/11) Tambien el amarillo (boomerang): su explosion tiene 6 cuadros, no 9.
+// (08/12) Y todos los demas foot soldiers menos el morado y el naranja (que van con la auto-animacion de su hoja a 4 ticks):
+// white, knife, gun y fan tambien, para que dure lo mismo (antes iban a 5-8 ticks por cuadro y se veian lentos).
 static bool enemyDeathManual(const Enemy* e) {
     return e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER || e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR ||
-           e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW;
+           e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW || e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE ||
+           e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE  || e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN   ||
+           e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN;
 }
 
 // Cuadros de la fila de explosion normal (la de boca abajo siempre tiene 9: FW_DEATH_FRAMES).
+// (08/12) Todas de 11 cuadros (antes el amarillo 6, el martillo y la lanza 9).
 static u16 enemyDeathFrames(const Enemy* e) {
-    return (e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) ? 6 : FW_DEATH_FRAMES;
+    (void)e;
+    return FW_DEATH_BACK_FRAMES;
 }
 
 // Ticks que le quedan a la muerte despues de la caida (se retoma desde el cuadro tirado, el 1).
@@ -2699,11 +2705,12 @@ static s16 enemyFaceDownAnim(const Enemy* e) {
 // Cuanto dura la caida boca abajo + explosion (cuadros 2..) de cada tipo, en ticks.
 static u16 enemyFaceDownTime(const Enemy* e) {
     switch (e->type) {
-        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_FACEDOWN_TIME;
-        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return KNIFE_FACEDOWN_TIME;
-        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_FACEDOWN_TIME;
+        // (08/12) white, knife, yellow, gun y fan: a mano, 4 ticks por cuadro (cuadros 2..8), como el morado (enemyDeathManual).
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:
+        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW:
         case ENEMY_TYPE_FOOT_SOLDIER_FAN:
-        case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_FACEDOWN_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return FW_FACEDOWN_TIME;
         case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return ORANGE_FACEDOWN_TIME;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER:
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return FW_FACEDOWN_TIME;     // a mano: 4 ticks por cuadro
