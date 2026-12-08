@@ -2465,6 +2465,9 @@ SceneId showModeSelect() {
     gameMode  = sel;
     dificultad = (sel == GAME_MODE_ARCADE) ? DIFICULTAD_ARCADE : DIFICULTAD_NORMAL;
 
+    // (08/12) Al confirmar MEGA / ARCADE suena el mismo SFX que al poner pausa en el juego (pause_sfx).
+    XGM2_playPCMEx(pause_sfx, sizeof(pause_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+
     // Parpadeo del panel elegido (blanco y normal) y a la partida.
     for (u8 i = 0; i < MS_BLINKS; i++) {
         msApply(sel, pal, MS_DIM_STEPS, (i & 1) ? 0 : MS_FLASH_MAX);
