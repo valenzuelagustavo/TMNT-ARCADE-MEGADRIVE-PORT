@@ -49,6 +49,10 @@ SFX = [
     # (18/10) Llegaron MONO 8-bit 16000 Hz y bajos (pico 25% / 9%).
     ("car_highway.wav",                      "car_highway.wav"),
     ("elevator_tecnodrome.wav",              "elevator_tecnodrome.wav"),
+    # (08/12) El choque de la camioneta del final del skate (comando de sonido 0x1A del arcade, que area_exits.c del port de PC
+    # manda al mostrar el dibujo "van crashing through the wall"). No es una grabacion: la renderiza tools/arcade_sfx/snd.c con la
+    # placa de sonido emulada del port de PC (Z80 + YM2151), 16 bits mono a 55930 Hz.
+    ("van_crash.wav",                        "van_crash.wav"),
 ]
 
 
