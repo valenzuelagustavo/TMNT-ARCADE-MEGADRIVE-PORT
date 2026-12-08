@@ -72,6 +72,24 @@ static const HsEntry hsDefault[HS_N] = {
 // ---------------------------------------------------------------------------
 // SRAM
 // ---------------------------------------------------------------------------
+// (30/11) DEPURACION (builds TMNT_TESTER = 1): marca de 2 caracteres (+ hasta 2 digitos) arriba a la izquierda (fila 0,
+// la fuente del sistema, paleta PAL3 con el color 63 en blanco) en cada paso de la carga de iniciales. Si el juego se
+// cuelga tras creditos / game over, la marca que queda dice el ultimo paso. Con TMNT_TESTER = 0 desaparece.
+#if TMNT_TESTER
+static void hsTrace(const char* code, s16 a, s16 b) {
+    char buf[8]; u16 n = 0;
+    buf[n++] = code[0]; buf[n++] = code[1];
+    if (a >= 0) { buf[n++] = ' '; buf[n++] = (char)('0' + a % 10); }
+    if (b >= 0) { buf[n++] = ' '; buf[n++] = (char)('0' + b % 10); }
+    buf[n] = 0;
+    PAL_setColor(63, 0x0EEE);
+    VDP_drawTextEx(BG_A, buf, TILE_ATTR(PAL3, TRUE, FALSE, FALSE), 0, 0, CPU);   // (08/12) CPU: se ve aunque despues se cuelgue
+}
+#define HS_TRACE(c, a, b) hsTrace(c, a, b)
+#else
+#define HS_TRACE(c, a, b) ((void)0)
+#endif
+
 static u8 hsBuf[HS_SRAM_SIZE];
 // (30/11) Modo de SRAM (ver arriba): 0 = todavia sin determinar, 1 = clasica, 2 = extendida de la Everdrive.
 static u8 hsSramMode = 0;
@@ -198,16 +216,21 @@ static void hsSramSave(void) {
 void hiscoreLoad(void) {
     if (hsLoaded) return;
     hsLoaded = TRUE;
+    HS_TRACE("L0", -1, -1);
     hsSramIO(FALSE);
+    HS_TRACE("L1", -1, -1);
     bool ok = hsBufValid();
     if (ok) hsSramMode = 1;
 #if TMNT_FULL
     if (!ok) {                        // (30/11) cabecera SSF: BlastEm / Everdrive X / Pro
+        HS_TRACE("L2", -1, -1);
         hsMedIO(FALSE);
+        HS_TRACE("L3", -1, -1);
         ok = hsBufValid();
         if (ok) hsSramMode = 2;
     }
 #endif
+    HS_TRACE("L4", ok, -1);
     if (ok) {
         for (u16 k = 0; k < HS_N; k++) {
             const u8* r = &hsBuf[5 + k * HS_REC];
@@ -219,7 +242,9 @@ void hiscoreLoad(void) {
         }
     } else {
         for (u16 k = 0; k < HS_N; k++) hsTable[k] = hsDefault[k];
+        HS_TRACE("L5", -1, -1);
         hsSramSave();                 // deja la SRAM formateada
+        HS_TRACE("L6", -1, -1);
     }
 }
 
@@ -244,23 +269,6 @@ static void hsInsert(u8 rank, const char* name, u16 score, u8 ch) {
 // ---------------------------------------------------------------------------
 static u16 hsFontBase, hsFrameBase, hsGradBase;
 
-// (30/11) DEPURACION (builds TMNT_TESTER = 1): marca de 2 caracteres (+ hasta 2 digitos) arriba a la izquierda (fila 0,
-// la fuente del sistema, paleta PAL3 con el color 63 en blanco) en cada paso de la carga de iniciales. Si el juego se
-// cuelga tras creditos / game over, la marca que queda dice el ultimo paso. Con TMNT_TESTER = 0 desaparece.
-#if TMNT_TESTER
-static void hsTrace(const char* code, s16 a, s16 b) {
-    char buf[8]; u16 n = 0;
-    buf[n++] = code[0]; buf[n++] = code[1];
-    if (a >= 0) { buf[n++] = ' '; buf[n++] = (char)('0' + a % 10); }
-    if (b >= 0) { buf[n++] = ' '; buf[n++] = (char)('0' + b % 10); }
-    buf[n] = 0;
-    PAL_setColor(63, 0x0EEE);
-    VDP_drawTextEx(BG_A, buf, TILE_ATTR(PAL3, TRUE, FALSE, FALSE), 0, 0, DMA);
-}
-#define HS_TRACE(c, a, b) hsTrace(c, a, b)
-#else
-#define HS_TRACE(c, a, b) ((void)0)
-#endif
 
 static void hsLoadGfx(const u32* gradTiles) {
     hsFontBase  = TILE_USER_INDEX;
@@ -487,6 +495,7 @@ SceneId showHiscoreEntry(void) {
     HS_TRACE("H0", -1, -1);
     // La SRAM se lee con el sonido callado (ver hsSramIO).
     XGM2_stop();
+    HS_TRACE("S0", -1, -1);
     hiscoreLoad();
     HS_TRACE("H1", -1, -1);
 
