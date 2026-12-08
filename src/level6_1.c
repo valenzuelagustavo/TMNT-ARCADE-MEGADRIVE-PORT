@@ -42,6 +42,7 @@
 #include "difficulty.h"        // (05/12) diffTier (tope de enemigos del arcade)
 #include "player.h"            // (05/12) dificultad, DIFICULTAD_ARCADE (esperas del helicoptero)
 #include "hud.h"               // (22/11) hudHealSoon (vanMakeRoom)
+#include "build_config.h"       // (08/12) TMNT_TESTER (marca de VRAM si no entra la camioneta)
 #include "enemies.h"           // explosion_sprite
 #include "audio.h"
 #include "sfx_mix.h"
@@ -976,6 +977,26 @@ static bool vanBoardStep(Player** pls, u8 nPl, bool jumps) {
     return allGone;
 }
 
+#if TMNT_TESTER
+// (08/12) DEPURACION (builds TMNT_TESTER = 1): mientras la camioneta espera VRAM, escribe en la fila 1 (debajo del medidor de
+// CPU) "VAN K0 N172 L0123 F0456 P2": K = que sprite de la camioneta (0-2 tiras, 3 puerta), N = tiles que pide, L = el bloque
+// libre mas grande de la VRAM de sprites, F = el total libre, P = jugadores. Con eso se ve si falta VRAM (F < N) o si
+// esta fragmentada (F >= N pero L < N). Con TMNT_TESTER = 0 desaparece.
+static void vanDbgVram(u16 k, u16 need, u8 nPl) {
+    if (vanT & 7) return;
+    char b[40], n[8];
+    u16 i = 0;
+    b[i++] = 'V'; b[i++] = 'A'; b[i++] = 'N'; b[i++] = ' ';
+    b[i++] = 'K'; b[i++] = (char)('0' + (k & 7));
+    b[i++] = ' '; b[i++] = 'N'; uintToStr(need, n, 3);                                     for (u16 q = 0; n[q]; q++) b[i++] = n[q];
+    b[i++] = ' '; b[i++] = 'L'; uintToStr(SPR_getLargestFreeVRAMBlock(), n, 4);             for (u16 q = 0; n[q]; q++) b[i++] = n[q];
+    b[i++] = ' '; b[i++] = 'F'; uintToStr(SPR_getFreeVRAM(), n, 4);                         for (u16 q = 0; n[q]; q++) b[i++] = n[q];
+    b[i++] = ' '; b[i++] = 'P'; b[i++] = (char)('0' + (nPl & 7));
+    b[i] = 0;
+    VDP_drawText(b, 0, 1);
+}
+#endif
+
 static void bossInit61(void) {
     vanSt = VS_OFF; vanT = 0; vanDoor = 0; vanX = vanEnterX[0];
     for (u16 k = 0; k < 4; k++) vanSpr[k] = NULL;
@@ -1023,6 +1044,9 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
         }
         const SpriteDefinition* d = (k < 3) ? &sk_van_body : &sk_van_door;
         if (!sprVramFits(d->maxNumTile)) {
+#if TMNT_TESTER
+            vanDbgVram(k, d->maxNumTile, nPl);
+#endif
             if (++vanT >= VAN_VRAM_T) { vanRelease(); vanSt = VS_DONE; }   // sin lugar: sin camioneta
             break;
         }
