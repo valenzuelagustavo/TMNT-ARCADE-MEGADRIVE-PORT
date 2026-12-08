@@ -109,6 +109,18 @@ static void cutFallStep(u16 t) {
     }
 }
 
+// (08/12) SONIDO DEL CHOQUE de la camioneta (solo con fall = TRUE: showCutVan). Arcade: comando 0x1A al mostrar el dibujo (efecto FM del
+// Z80, renderizado en van_crash_sfx). FULL: esa muestra, una vez, al empezar la imagen. LITE no la lleva (21 KB de ROM): encadena
+// TRES explosiones de foot soldiers (foot_soldier_explode, 1,2 s) a los 0, 16 y 34 cuadros, alternando CH2 y CH3 para que se superpongan.
+static void cutCrashSfx(u16 held) {
+#if TMNT_FULL
+    if (held == 0) XGM2_playPCMEx(van_crash_sfx, sizeof(van_crash_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+#else
+    if (held == 0 || held == 34) XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode), SOUND_PCM_CH2, 15, TRUE, FALSE);
+    else if (held == 16)         XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode), SOUND_PCM_CH3, 15, TRUE, FALSE);
+#endif
+}
+
 // (27/10) ovl: sprite opcional sobre la imagen (la tortuga del choque), con su
 // paleta en PAL1; se funde junto con el fondo.
 // (20/11) keepMusic: el tema que viene del nivel (stage clear del skate, tocado UNA vez desde el choque) no se
@@ -158,7 +170,7 @@ static SceneId cutImage(const Image* img, const SpriteDefinition* ovl, s16 ovlX,
     u16 held = 0;
     while (timer > 0) {
         timer--;
-        if (fall) cutFallStep(held++);
+        if (fall) { cutCrashSfx(held); cutFallStep(held++); }
         u16 v = JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2);
         if ((v & ~prev & BUTTON_START) && prev != 0xFFFF) break;
         prev = v;

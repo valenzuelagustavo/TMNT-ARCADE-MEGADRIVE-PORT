@@ -414,6 +414,10 @@ WAV car_highway_sfx         "audio/6650/gen/car_highway.wav" XGM2 6650
 // 6650 Hz. Suena una vez por tanda de motos, cuando entra la primera (level5_1.c, CH2 prio 13). Reportes de testers: las
 // motos no tenian ningun sonido. Se puede reemplazar por una muestra real con el mismo nombre de archivo.
 WAV motorcycle_sfx          "audio/6650/gen/motorcycle.wav" XGM2 6650
+// (08/12) El choque de la camioneta del final del skate (cut_scenes.c, showCutVan): el comando 0x1A del arcade (efecto FM del Z80),
+// renderizado con tools/arcade_sfx/snd.c desde la placa de sonido del port de PC; tools/gen_sfx_arcade.py -> audio/gen/van_crash.wav
+// y de ahi a 6650 Hz (gen_wav_6650.convert). 3,14 s, 21 KB. LITE no lo lleva (gen_lite_res.py): encadena 3 explosiones de foot soldiers.
+WAV van_crash_sfx           "audio/6650/gen/van_crash.wav" XGM2 6650
 // (18/10) A MEDIA FRECUENCIA (6650 Hz, se toca con halfRate en level8_1.c):
 // son 8 s en loop y a 13300 ocupaban 106 KB; con eso la ROM pasaba los 4 MB.
 // (18/10) LOOP CORTO: 4 ciclos (1,617 s) de elevator_tecnodrome.wav con volumen

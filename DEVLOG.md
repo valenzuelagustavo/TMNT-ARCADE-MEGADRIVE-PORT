@@ -8642,3 +8642,12 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - res/audio/van_crash.wav (fuente, 16 bits mono 55930 Hz; los .wav estan en .gitignore) y, por tools/gen_sfx_arcade.py (entrada nueva), res/audio/gen/van_crash.wav en la convencion de la casa: mono 8 bits 11025 Hz, 3,14 s, 34.608 bytes, pico 96,9 %.
 - NO esta en res/audio.res ni suena todavia en el juego: FULL ya pasa de 4 MB (+21 KB) y 34 KB de ROM es mucho; antes hay que decidir el largo (la cola de 1 s final casi no se oye) o recortar en otro lado. Cablearlo = declarar el WAV en audio.res y llamar XGM2_playPCMEx al empezar SCENE_CUT_VAN.
 - Verificado: el comando entra (1 IRQ del Z80), el audio sale y su espectro es ruido de banda ancha que decae. NO se escucho por parte de Claude (el WAV esta para que Gustavo lo escuche) y no esta probado en consola.
+
+### 313 (08/12) El choque de la camioneta suena: FULL con el SFX del arcade, LITE con 3 explosiones encadenadas
+- Pedido de Gustavo: en LITE no usar el SFX del choque (DEVLOG 312) y encadenar dos o tres explosiones de foot soldiers.
+- cut_scenes.c: cutCrashSfx(held) se llama en el bucle de la imagen del choque (solo con fall = TRUE: showCutVan), al empezar la imagen (held = 0, ya hecho el fundido de entrada; en el arcade suena al mostrar el dibujo).
+  - FULL (TMNT_FULL): van_crash_sfx una vez (CH3, prioridad 15).
+  - LITE: foot_soldier_explode a los 0, 16 y 34 cuadros (CH2, CH3, CH2; prioridad 15), alternando canal para que se superpongan (la explosion dura ~1,2 s).
+- res/audio.res: WAV van_crash_sfx (audio/6650/gen/van_crash.wav, XGM2 6650, 3,14 s, 21.000 bytes con rescomp). El .wav de 6650 Hz sale de audio/gen/van_crash.wav con gen_wav_6650.convert (los .wav no se suben: hay que regenerarlo igual si falta). tools/gen_lite_res.py: van_crash_sfx en DROP_NAMES de audio.res, asi LITE no lo lleva ni pesa.
+- ROM: FULL +21 KB (ya pasaba de 4 MB: sigue dentro del mapper de 5 MB); LITE sin cambio.
+- Verificado: rescomp compila la entrada (extern const u8 van_crash_sfx[20992]); gcc -fsyntax-only de cut_scenes.c en FULL (con la declaracion) y en LITE (sin ella); el regex de gen_lite_res.py reconoce la entrada. NO compilado con el toolchain m68k ni escuchado en consola: falta oir el choque en FULL y la cadena en LITE (si las 3 explosiones suenan muy juntas o muy separadas, se cambian 16 / 34).
