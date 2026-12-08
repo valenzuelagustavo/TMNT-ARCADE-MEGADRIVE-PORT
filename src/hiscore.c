@@ -113,10 +113,17 @@ static void hsTraceZ(void) {
 #define HS_TRACE(c, a, b) hsTrace(c, a, b)
 #define HS_TRACEC(a, b, v) hsTraceC(a, b, v)
 #define HS_TRACEZ() hsTraceZ()
+// (08/12) Marcas DIRECTAS al VDP para la ventana de la SRAM (fila 3, columna k: un '#'): no llaman a ninguna funcion de SGDK (que
+// podria leer constantes / tablas de salto de la ROM alta, tapada por la SRAM). HS_MK_DECL() va ANTES de habilitar la SRAM.
+#define HS_MK_DECL() u16 mkAdr = (u16)(VDP_getBGAAddress() + 2 * (3 * VDP_getPlaneWidth())); \
+                     const u16 mkTile = (u16)TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, TILE_FONT_INDEX + ('#' - 32));
+#define HS_MK(k) do { *(vu32*)VDP_CTRL_PORT = VDP_WRITE_VRAM_ADDR(mkAdr + 2 * (k)); *(vu16*)VDP_DATA_PORT = mkTile; } while (0)
 #else
 #define HS_TRACE(c, a, b) ((void)0)
 #define HS_TRACEC(a, b, v) ((void)0)
 #define HS_TRACEZ() ((void)0)
+#define HS_MK_DECL()
+#define HS_MK(k) ((void)0)
 #endif
 
 static u8 hsBuf[HS_SRAM_SIZE];
@@ -135,8 +142,9 @@ static bool hsSramIO(bool write) {
     Z80_requestBus(TRUE);
     HS_TRACEC('M', '1', write);        // el 68k tiene el bus del Z80
     HS_TRACEZ();
+    HS_MK_DECL()
     SRAM_enable();
-    HS_TRACEC('M', '2', write);        // SRAM habilitada
+    HS_MK(0);                          // SRAM habilitada (columna 0 de la fila 3)
     if (write) {
         for (u16 tries = 0; tries < 3; tries++) {
             for (u16 i = 0; i < HS_SRAM_SIZE; i++) SRAM_writeByte(i, hsBuf[i]);
@@ -146,10 +154,13 @@ static bool hsSramIO(bool write) {
             if (ok) break;
         }
     } else {
-        for (u16 i = 0; i < HS_SRAM_SIZE; i++) hsBuf[i] = SRAM_readByte(i);
+        hsBuf[0] = SRAM_readByte(0);
+        HS_MK(1);                      // primer byte leido
+        for (u16 i = 1; i < HS_SRAM_SIZE; i++) hsBuf[i] = SRAM_readByte(i);
     }
-    HS_TRACEC('M', '3', write);        // lectura / escritura hecha
+    HS_MK(2);                          // lectura / escritura hecha
     SRAM_disable();
+    HS_MK(3);                          // SRAM deshabilitada, todavia con el bus del Z80
     HS_TRACEC('M', '4', write);        // SRAM deshabilitada
     Z80_releaseBus();
     SYS_enableInts();
