@@ -8663,3 +8663,7 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - Pedido de Gustavo: al elegir finalmente entre Arcade Mode y Mega Mode tiene que sonar el mismo SFX que al poner pausa en el juego.
 - scenes.c showModeSelect: al confirmar (START / A / C, no con B) se reproduce pause_sfx (CH3, prioridad 15, igual que pausePoll en pause_menu.c), justo antes del parpadeo del panel elegido. LITE no tiene esta pantalla (pasa de largo a la seleccion de personaje), sin cambio.
 - Verificado: solo se compara con el uso de pause_sfx en pausePoll; NO compilado ni escuchado en consola.
+
+### 316 (08/12) Foot soldier del cuchillo: ajuste de color de Gustavo en la hoja de muerte (rt/)
+- Gustavo ajusto a mano los colores de la muerte del cuchillo directamente en res/sprites/rt/foot_soldier_knife_mega.png (1256 pixeles, filas 4 a 8 de la hoja, misma paleta y mismo tamano 1056x1456). Se commitea tal cual.
+- OJO: tools/gen_foot_death_rows.py reescribe la fila de muerte (fila 7) de esa hoja desde res/sprites/foot_soldier_knife_mega.png: si se vuelve a correr, pisa este ajuste. El build no lo corre solo.
