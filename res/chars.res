@@ -69,11 +69,10 @@ SPRITE don_player_toys  "/sprites/players/don_toys_13x13.png"  13 13 FAST 10
 SPRITE hit_buttons "/sprites/hit_buttons.png" 10 4 FAST 0
 
 // (13/11) Sombra de la tortuga mientras salta (player.c, jumpShadowUpdate): 2 frames de 32x8
-// (ovalo alargado, el gris de la sombra horneada = indice 4 de PAL1), el frame se elige por altura.
-// Usa la paleta de las tortugas (PAL1): no lleva PALETTE.
-SPRITE jump_shadow "/sprites/jump_shadow.png" 4 1 FAST 0
-// (06/12) TOYS: la misma sombra en negro tramado (el indice 4 de la paleta TOYS es una piel, no un gris).
-// (07/12) Ahora es la sombra del salto en TODOS los modos (jumpShadowDef); jump_shadow (gris) ya no se usa.
+// (ovalo alargado), el frame se elige por altura. Usa la paleta de las tortugas (PAL1): no lleva PALETTE.
+// (07/12) Una sola: la negra con tramado (indice 1 de PAL1, negro en todas las paletas), en TODOS los modos (jumpShadowDef).
+// El ovalo gris que habia (sprite jump_shadow, indice 4) se saco de la ROM: su PNG (sprites/jump_shadow.png) queda porque
+// tools/gen_player_toy_sheets.py genera jump_shadow_toys.png a partir de el.
 SPRITE jump_shadow_toys "/sprites/jump_shadow_toys.png" 4 1 FAST 0
 
 // (17/11) Globo "COWABUNGA!" del salto de alegria (player.c, playerCheerStart/Step). 104x48 = 13x6 tiles; el arte
