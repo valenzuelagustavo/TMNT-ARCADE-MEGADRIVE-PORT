@@ -1181,8 +1181,8 @@ SceneId showScene81() {
         // --- (18/10) Lanzas, balas y cuchillos ----------------------------------
         shurikenUpdate(cameraX);
         for (u8 k = 0; k < nPl; k++)
-            if (shurikenBreakByPlayerAttack(pls[k]))
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
+            if (shurikenBreakByPlayerAttack(pls[k]))   // (08/12) romper en el aire: el golpe de los robots del latigo
+                XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx),
                                SOUND_PCM_CH3, 15, TRUE, FALSE);
         {
             s16 hitX = 0;

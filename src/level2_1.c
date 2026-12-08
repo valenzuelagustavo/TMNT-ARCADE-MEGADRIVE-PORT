@@ -2403,7 +2403,12 @@ SceneId showScene21() {
         // --- Boomerangs de los amarillos (29/09) ----------------------------
         // Despues de updateEnemyN (los lanza ahi) y de los golpes: el que
         // vuelve a la mano dispara la atrapada del soldier.
-        if (boomerangStep(pls, nPl, cameraX, cameraY))
+        // (08/12) Roto en el aire por un golpe: el de los robots del latigo; si le pega a una tortuga, el golpe comun.
+        u8 boomEv = boomerangStep(pls, nPl, cameraX, cameraY);
+        if (boomEv & BOOM_EV_BROKE)
+            XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx),
+                           SOUND_PCM_CH3, 15, TRUE, FALSE);
+        else if (boomEv)
             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
                            SOUND_PCM_CH3, 15, TRUE, FALSE);
 

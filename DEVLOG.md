@@ -8613,3 +8613,8 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - Codigo: enemyDeathManual incluye ahora white, knife, gun y fan (con yellow, hammer y spear): el cuadro sale de los ticks transcurridos, 4 por cuadro. FW_DEATH_BACK_FRAMES 11 / FW_DEATH_BACK_TIME 44 (= 11 x 4, como el morado); WHITE/KNIFE/YELLOW/GUN_EXPLODE_TIME y FW_DEATH_TIME valen 44. Quedan 25 ticks tirado + 40 de explosion (cuadros 1 a 10), igual que el morado. La caida boca abajo de white, knife, yellow, gun y fan pasa a FW_FACEDOWN_TIME (28 = cuadros 2..8 a 4 ticks; antes 48/40/28/48).
 - ROM: rescomp sobre las 7 hojas, de 246.346 a 262.078 bytes (+15,4 KB). LITE ya estaba justa (DEVLOG 299-305: ~4 KiB sobre el limite sin reconstruir): hay que reconstruir y recortar en LITE si pasa.
 - Verificado: rescomp compila las 7 hojas; las filas se miraron en una imagen (11 cuadros por tipo, colores de cada traje); gcc -fsyntax-only (enemy.c, level4_1.c, level5_1.c). NO compilado con el toolchain m68k ni probado en consola.
+
+### 309 (08/12) Romper un cuchillo, shuriken o boomerang en el aire suena como el golpe a los robots del latigo
+- Antes: al cortar un proyectil con un golpe cuerpo a cuerpo (shurikenBreakByPlayerAttack, boomerangStep con BOOM_EV_BROKE) sonaba hit_turtles. Ahora suena baxter_hit_sfx (el de robot.c), con los mismos parametros (SOUND_PCM_CH3, prioridad 15).
+- Cambiado en stage_level.c, level8_1.c, scenes.c (2 sitios) y level2_1.c. El boomerang que le pega a una tortuga (BOOM_EV_HIT) y los proyectiles que pegan a una tortuga siguen con el golpe comun.
+- Verificado: gcc -fsyntax-only de los 4 archivos. NO compilado con el toolchain m68k ni probado en consola.

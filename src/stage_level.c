@@ -1782,8 +1782,8 @@ SceneId stageLevelRun(const StageLevel* L) {
         // Shurikens del naranja.
         shurikenUpdate(cameraX);
         for (u8 k = 0; k < nPl; k++)
-            if (shurikenBreakByPlayerAttack(pls[k]))
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
+            if (shurikenBreakByPlayerAttack(pls[k]))   // (08/12) romper en el aire: el golpe de los robots del latigo
+                XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx),
                                SOUND_PCM_CH3, 15, TRUE, FALSE);
         {
             s16 hitX = 0;
@@ -1799,7 +1799,12 @@ SceneId stageLevelRun(const StageLevel* L) {
         }
 
         // Boomerangs del amarillo (29/09).
-        if (boomerangStep(pls, nPl, cameraX, stageCamY))
+        // (08/12) Roto en el aire por un golpe: el de los robots del latigo; si le pega a una tortuga, el golpe comun.
+        u8 boomEv = boomerangStep(pls, nPl, cameraX, stageCamY);
+        if (boomEv & BOOM_EV_BROKE)
+            XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx),
+                           SOUND_PCM_CH3, 15, TRUE, FALSE);
+        else if (boomEv)
             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
                            SOUND_PCM_CH3, 15, TRUE, FALSE);
 
