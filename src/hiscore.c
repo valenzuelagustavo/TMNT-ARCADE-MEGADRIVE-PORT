@@ -85,9 +85,38 @@ static void hsTrace(const char* code, s16 a, s16 b) {
     PAL_setColor(63, 0x0EEE);
     VDP_drawTextEx(BG_A, buf, TILE_ATTR(PAL3, TRUE, FALSE, FALSE), 0, 0, CPU);   // (08/12) CPU: se ve aunque despues se cuelgue
 }
+// (08/12) Variantes para usar DENTRO de hsSramIO / hsMedIO: sin cadenas literales (con la SRAM habilitada la ROM de 0x200000 en
+// adelante no se ve y un literal podria leerse de la SRAM): los caracteres entran como valores inmediatos del codigo.
+static void hsTraceC(char a, char b, s16 v) {
+    char buf[8]; u16 n = 0;
+    buf[n++] = a; buf[n++] = b;
+    if (v >= 0) { buf[n++] = ' '; buf[n++] = (char)('0' + v % 10); }
+    buf[n] = 0;
+    PAL_setColor(63, 0x0EEE);
+    VDP_drawTextEx(BG_A, buf, TILE_ATTR(PAL3, TRUE, FALSE, FALSE), 0, 0, CPU);
+}
+// Fila 1: puerto del bus del Z80 (0xA11100: bit 8 = 0 -> el 68k ya tiene el bus) y del reset (0xA11200: bit 8 = 1 -> corriendo), en hex.
+static void hsTraceZ(void) {
+    char buf[12];
+    u16 w[2] = { *(vu16*)0xA11100, *(vu16*)0xA11200 };
+    u16 n = 0;
+    for (u16 k = 0; k < 2; k++) {
+        for (s16 sh = 12; sh >= 0; sh -= 4) {
+            u16 d = (u16)((w[k] >> sh) & 15);
+            buf[n++] = (char)(d < 10 ? '0' + d : 'A' + d - 10);
+        }
+        if (k == 0) buf[n++] = ' ';
+    }
+    buf[n] = 0;
+    VDP_drawTextEx(BG_A, buf, TILE_ATTR(PAL3, TRUE, FALSE, FALSE), 0, 1, CPU);
+}
 #define HS_TRACE(c, a, b) hsTrace(c, a, b)
+#define HS_TRACEC(a, b, v) hsTraceC(a, b, v)
+#define HS_TRACEZ() hsTraceZ()
 #else
 #define HS_TRACE(c, a, b) ((void)0)
+#define HS_TRACEC(a, b, v) ((void)0)
+#define HS_TRACEZ() ((void)0)
 #endif
 
 static u8 hsBuf[HS_SRAM_SIZE];
@@ -101,8 +130,13 @@ static u8 hsSramMode = 0;
 static bool hsSramIO(bool write) {
     bool ok = TRUE;
     SYS_disableInts();
+    HS_TRACEC('M', '0', write);        // (08/12) ints apagadas; fila 1: bus / reset del Z80 antes de pedirlo
+    HS_TRACEZ();
     Z80_requestBus(TRUE);
+    HS_TRACEC('M', '1', write);        // el 68k tiene el bus del Z80
+    HS_TRACEZ();
     SRAM_enable();
+    HS_TRACEC('M', '2', write);        // SRAM habilitada
     if (write) {
         for (u16 tries = 0; tries < 3; tries++) {
             for (u16 i = 0; i < HS_SRAM_SIZE; i++) SRAM_writeByte(i, hsBuf[i]);
@@ -114,9 +148,12 @@ static bool hsSramIO(bool write) {
     } else {
         for (u16 i = 0; i < HS_SRAM_SIZE; i++) hsBuf[i] = SRAM_readByte(i);
     }
+    HS_TRACEC('M', '3', write);        // lectura / escritura hecha
     SRAM_disable();
+    HS_TRACEC('M', '4', write);        // SRAM deshabilitada
     Z80_releaseBus();
     SYS_enableInts();
+    HS_TRACEC('M', '5', write);        // todo devuelto
     // (30/11) En FULL, si todavia no se sabe el modo, la clasica puede fallar sin que sea un error (queda la extendida)
     if (!ok && (TMNT_LITE || hsSramMode == 1)) KLog("hiscore: la SRAM no guardo los datos (no esta mapeada?)");
     return ok;
