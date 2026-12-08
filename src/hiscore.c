@@ -156,6 +156,21 @@ static void hsTraceSys(const char* code) {
 #endif
 
 static u8 hsBuf[HS_SRAM_SIZE];
+
+// (08/12) HIPOTESIS (DEVLOG 324): en FULL, habilitar y deshabilitar la SRAM (0xA130F1) puede dejar las ventanas de bank switch
+// 6 y 7 (0x300000 / 0x380000, donde SGDK mapea los datos FAR) apuntando a otro banco que el que SGDK cree que tiene (banks[] en
+// mapper.c): en Genesis Plus GX el registro 0xA130F1 es del mapper SSF y al apagar la SRAM el emulador parece devolver 0x200000-0x3FFFFF a la
+// ROM "plana". Sintomas de TODO el rastro: tras leer la SRAM se ve texto roto o ausente (fuentes en los bancos FAR), tiles equivocados,
+// audio muerto y, a veces, cuelgue / cierre del emulador. Se reescriben las dos ventanas con el valor que SGDK tiene anotado (en hardware
+// eso es escribir lo mismo que ya habia). Se llama con la SRAM ya deshabilitada y las interrupciones todavia apagadas.
+#if TMNT_FULL
+static void hsRestoreBanks(void) {
+    SYS_setBank(6, SYS_getBank(6));
+    SYS_setBank(7, SYS_getBank(7));
+}
+#else
+#define hsRestoreBanks() ((void)0)
+#endif
 // (30/11) Modo de SRAM (ver arriba): 0 = todavia sin determinar, 1 = clasica, 2 = extendida de la Everdrive.
 static u8 hsSramMode = 0;
 
@@ -197,6 +212,7 @@ static bool hsSramIO(bool write) {
     }
     HS_MK(2);                          // lectura / escritura hecha
     SRAM_disable();
+    hsRestoreBanks();                  // (08/12) ver arriba
     HS_MK(3);                          // SRAM deshabilitada, todavia con el bus del Z80
     HS_TRACEC('M', '4', write);        // SRAM deshabilitada
     Z80_releaseBus();
@@ -257,6 +273,7 @@ static bool hsMedIO(bool write) {
         }
     }
     *HS_MED_REG6 = keep;                             // la region 6 vuelve a lo que tenia (datos FAR)
+    hsRestoreBanks();                                // (08/12) y la 7 tambien (ver hsRestoreBanks)
     Z80_releaseBus();
     SYS_enableInts();
     if (!ok) KLog("hiscore: la SRAM extendida (Everdrive, banco 31) no guardo los datos");
