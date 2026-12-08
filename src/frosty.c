@@ -24,10 +24,10 @@
 #define FR_SCORE          1          // puntos al destruirlo
 
 // Salto (cuadros a 60 Hz)
-#define FR_HOP_T         22
+#define FR_HOP_T         24
 #define FR_HOP_DX        20          // tope de lo que avanza por salto
 #define FR_HOP_DL          6          // y de profundidad
-#define FR_HOP_ARC         3          // px extra de arco (el arte ya trae el vuelo)
+#define FR_HOP_ARC        16          // px extra de arco (el arte ya trae el vuelo). (07/12) 3 -> 16: saltan mas alto (y 22 -> 24 cuadros)
 #define FR_HOVER         13          // altura de los cuadros "saltando" (golpes)
 #define FR_WAIT_MIN      12
 #define FR_WAIT_RND      22
@@ -94,7 +94,7 @@
 
 enum { D_SNOW, D_BREAK, D_BOT, D_NONE = 0xFF };
 // cuadros
-enum { SF_GROUND = 0, SF_JUMP = 1 };
+enum { SF_GROUND = 0, SF_JUMP = 1, SF_NONOSE = 2, SF_REGEN = 3 };   // (07/12) 2-3: el muneco tambien tira la nariz
 enum { BF_GROUND = 0, BF_JUMP_A = 1, BF_JUMP_B = 2, BF_HIT = 3, BF_DEAD = 4,
        BF_NONOSE = 5, BF_REGEN = 6 };
 
@@ -482,7 +482,7 @@ static bool spawnOne(void) {
     f->t     = 0;
     f->wait  = 4;
     f->kb    = 0;
-    f->noseCd = 0;
+    f->noseCd = (u16)(FR_NOSE_FIRST + random() % 40);   // (07/12) el muneco tambien dispara: que no salgan todos juntos
     f->vis   = FALSE;
     pendIdx++;
     pendN--;
@@ -542,13 +542,14 @@ static void frUpdate(Frosty* f, Player** pls, u8 nPl) {
     switch (f->st) {
     case FS_IDLE:
         frame = f->robot ? BF_GROUND : SF_GROUND;
-        if (f->robot && f->noseCd) f->noseCd--;
+        if (f->noseCd) f->noseCd--;       // (07/12) el muneco tambien dispara
         if (f->t >= f->wait) {
             s8 n = nearestPlayer(pls, nPl, f->x);
-            if (f->robot && !f->noseCd && n >= 0 && f->entered) {
-                // lanza la nariz
+            if (!f->noseCd && n >= 0 && f->entered) {
+                // lanza la nariz (el muneco tambien: 07/12)
                 f->face = (s8)(getPlayerHurtCX(pls[n]) >= f->x ? 1 : -1);
                 misLaunch(f, (u8)n);
+                f->noseCd = randNoseCd();      // tambien si lo golpean en el medio: no repite al volver
                 f->st = FS_NOSE; f->t = 0;
             } else {
                 frStartHop(f, pls, nPl);
@@ -561,7 +562,7 @@ static void frUpdate(Frosty* f, Player** pls, u8 nPl) {
         f->x    = (s16)(f->x0 + (s16)(((s32)f->dx * f->t) / dur));
         f->lane = (s16)(f->l0 + (s16)(((s32)f->dl * f->t) / dur));
         arc = (s16)((4 * FR_HOP_ARC * (s32)f->t * (dur - f->t)) / ((s32)dur * dur));
-        if (f->t <= 3 || f->t + 3 >= dur) frame = f->robot ? BF_GROUND : SF_GROUND;
+        if (f->t <= 2 || f->t + 2 >= dur) frame = f->robot ? BF_GROUND : SF_GROUND;   // (07/12) con el arco alto, menos cuadros pegados al piso
         else frame = f->robot ? (f->t < dur / 2 ? BF_JUMP_A : BF_JUMP_B) : SF_JUMP;
         if (f->t >= dur) {
             f->st = FS_IDLE; f->t = 0;
@@ -607,7 +608,8 @@ static void frUpdate(Frosty* f, Player** pls, u8 nPl) {
     }
 
     case FS_NOSE:
-        frame = (f->t < FR_NOSE_GONE) ? BF_NONOSE : BF_REGEN;
+        if (f->robot) frame = (f->t < FR_NOSE_GONE) ? BF_NONOSE : BF_REGEN;
+        else          frame = (f->t < FR_NOSE_GONE) ? SF_NONOSE : SF_REGEN;
         if (f->t >= FR_NOSE_GONE + FR_NOSE_REGEN) {
             f->st = FS_IDLE; f->t = 0; f->wait = 14;
             f->noseCd = randNoseCd();
@@ -641,7 +643,8 @@ static void frUpdate(Frosty* f, Player** pls, u8 nPl) {
                     (f->st == FS_IDLE || f->st == FS_HOP || f->st == FS_NOSE);
     if (hittable) {
         s16 hw  = f->robot ? FR_HALF_W_BOT : FR_HALF_W_SNOW;
-        s16 air = (f->st == FS_HOP && frame != SF_GROUND && frame != BF_GROUND) ? (s16)(FR_HOVER + arc) : 0;
+        // (07/12) el cuadro 'pegado al piso' tambien se dibuja arc px mas arriba: la caja lo sigue
+        s16 air = (f->st != FS_HOP) ? 0 : (s16)((frame != SF_GROUND && frame != BF_GROUND) ? FR_HOVER + arc : arc);
         for (u8 k = 0; k < nPl; k++) {
             if (!playerAlive(pls[k])) continue;
             if (!playerAttackHitsBand(pls[k], f->x, f->lane, hw,

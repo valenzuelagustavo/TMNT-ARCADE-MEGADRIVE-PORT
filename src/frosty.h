@@ -8,8 +8,9 @@
 // que mueren todos. Con 1 jugador entran 2, los dos por la derecha; con mas
 // de uno entran 3: dos por la derecha y uno por la izquierda.
 //
-//  1) MUNECO DE NIEVE: no ataca, solo salta (acercandose a las tortugas).
-//     Aguanta 2 golpes (cada uno lo tira un poco hacia atras).
+//  1) MUNECO DE NIEVE: salta (acercandose a las tortugas) y, cada tanto, tambien lanza su
+//     NARIZ como misil (07/12; mismo misil y misma espera que el robot, con los cuadros
+//     sin nariz / regenerandola del muneco). Aguanta 2 golpes (cada uno lo tira un poco hacia atras).
 //  2) Al segundo golpe se rompe el disfraz (3 cuadros) y queda el ROBOT.
 //     Aguanta 2 golpes mas; el segundo lo deja tirado y explota (la explosion
 //     de Baxter).

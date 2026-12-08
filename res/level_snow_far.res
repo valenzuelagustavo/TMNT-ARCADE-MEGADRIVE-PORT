@@ -32,7 +32,7 @@ SPRITE  tora_ice_bubble "sprites/tora_ice_baloon.png" 12 4 FAST 0
 // (27/10) FROSTY, el muneco de nieve robot (tools/gen_frosty.py, desde
 // frosty-sheet.png). Todo comparte UNA paleta (PAL3, la carga frosty.c). Hojas
 // de una fila; el codigo elige el cuadro (medidas en src/frosty_art.h):
-//   frosty_snow    40x64: 0 en el piso, 1 saltando
+//   frosty_snow    40x64: 0 en el piso, 1 saltando, 2 sin nariz, 3 regenerandola (07/12: el muneco tambien dispara)
 //   frosty_break   64x64: 0-2 se rompe el disfraz
 //   frosty_bot     40x64: 0 piso, 1-2 salto, 3 golpeado, 4 muerto, 5 sin nariz, 6 regenera
 //   frosty_missile 80x200: la nariz rotada, 5 filas = angulos 0/22,5/45/67,5/90 (nariz arriba-derecha), 2 cuadros por fila (sin fuego / con fuego); se espeja H/V
