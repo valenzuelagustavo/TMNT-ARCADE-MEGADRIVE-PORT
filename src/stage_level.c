@@ -867,12 +867,14 @@ static void applyScroll(s16 camX, TransferMethod tm) {
     }
     // (02/12) Oleaje: primera fila de PANTALLA que ya es agua (la imagen se ve corrida vs = stageCamY - camYMin;
     // se toleran 4 px de la orilla). Sin oleaje: waveR0 fuera de pantalla.
-    s16 waveR0 = STAGE_ROWS;
-    if (cur->waveAmp && !cur->far && !cur->bands) {
+    // (07/12) Tambien con bandas (el rio del 3-1): waveRows limita las filas que ondulan.
+    s16 waveR0 = STAGE_ROWS, waveR1 = STAGE_ROWS;
+    if (cur->waveAmp && !cur->far) {
         waveT++;
         s16 vsw = (s16)(stageCamY - cur->camYMin);
         s16 r0 = (s16)((cur->waveBgY - 4 - vsw + 7) >> 3);
         waveR0 = (r0 < STAGE_HUD_ROWS) ? STAGE_HUD_ROWS : r0;
+        if (cur->waveRows) waveR1 = (s16)(waveR0 + cur->waveRows);
     }
     s16 sh = stageShakeNow();
     if (drillShakeOn) drillShakeT++;
@@ -884,12 +886,17 @@ static void applyScroll(s16 camX, TransferMethod tm) {
             // va en WINDOW (tapa las filas 0-3 de BG_A).
             scrA[r] = (s16)(-camX + rs);
             scrB[r] = (s16)(bandRowScr[r] + rs);
+            if ((s16)r >= waveR0 && (s16)r < waveR1) {      // (07/12) oleaje del rio (ver arriba)
+                s16 w = waveTab[(u16)(((waveT >> 1) + (u16)((r >> 1) * 3)) & 31)];
+                w = (s16)(w * cur->waveAmp / 2);
+                scrB[r] = (s16)(scrB[r] + ((r & 1) ? w : (s16)-w));
+            }
         } else if (cur->far) {
             scrA[r] = (s16)(-camX + rs);
             scrB[r] = (r < STAGE_HUD_ROWS) ? 0 : (s16)(farX + rs);
         } else {
             scrB[r] = (s16)(-camX + rs);
-            if ((s16)r >= waveR0) {
+            if ((s16)r >= waveR0 && (s16)r < waveR1) {
                 // filas pares a un lado, impares al otro; las parejas desfasadas para que no se vea una rejilla
                 s16 w = waveTab[(u16)(((waveT >> 1) + (u16)((r >> 1) * 3)) & 31)];
                 w = (s16)(w * cur->waveAmp / 2);

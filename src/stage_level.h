@@ -167,9 +167,12 @@ typedef struct {
     s16           camYMax;
     // (02/12) OLEAJE del agua (sewer): scroll horizontal por fila de tile de BG_B desde la fila de la imagen waveBgY
     // hacia abajo, con corrimientos de +-waveAmp px (1..2) que van y vienen, de sentidos alternados fila por medio.
-    // waveAmp 0 = sin oleaje (todos los demas niveles). Solo con el fondo normal (sin far ni bandas).
+    // waveAmp 0 = sin oleaje (todos los demas niveles). Con el fondo normal o con bandas de parallax (no con far).
+    // (07/12) waveRows: cuantas filas de tile de agua (0 = hasta el final de la pantalla). El 3-1 (nieve) lo usa para
+    // mover solo la banda del rio (6 filas) y no el resto de BG_B.
     s16           waveBgY;
     u8            waveAmp;
+    u8            waveRows;
     // (01/10) Regiones del fondo con variantes (ver SbgRegion en stage_bg.h).
     const SbgRegion* bgRegions;
     u16           nBgRegions;
