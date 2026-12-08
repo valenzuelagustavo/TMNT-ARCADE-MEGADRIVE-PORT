@@ -810,7 +810,7 @@ static void copUpdate(Player** pls, u8 nPl) {
 // y su puerta (41) entran por la izquierda y frenan junto a las tortugas, que se acomodan y saltan
 // adentro; la puerta se cierra y la camioneta acelera y se va por la derecha (en el arcade "dobla en
 // la curva" del ultimo tramo de ruta y la pantalla se limpia); sigue SCENE_CUT_VAN (el choque).
-// Sprites (tools/gen_skate_van.py): el cuerpo en 3 tiras de 80x144 (cuadros 0-2 de sk_van_body) y el
+// Sprites (tools/gen_skate_van.py): el cuerpo en 3 tiras de 80x144 (sk_van_b0/b1/b2, un cuadro cada una) y el
 // panel de la puerta (sk_van_door), en PAL3 (ya no hay helicopteros). Se crean de a uno (la DMA) y se
 // muestran solo si entran en el SAT (vanBudget). Sin VRAM, se saltea.
 // ===========================================================================
@@ -1042,7 +1042,10 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
             vanSt = VS_SETTLE; vanT = 0;
             break;
         }
-        const SpriteDefinition* d = (k < 3) ? &sk_van_body : &sk_van_door;
+        // (08/12) Cada tira es su propia definicion de UN cuadro: la VRAM se reserva por el maximo de la definicion, y con
+        // 3 x sk_van_body (172 cada una) faltaban 2 tiles para la puerta con 2 jugadores.
+        static const SpriteDefinition* const vanDef[4] = { &sk_van_b0, &sk_van_b1, &sk_van_b2, &sk_van_door };
+        const SpriteDefinition* d = vanDef[k];
         if (!sprVramFits(d->maxNumTile)) {
 #if TMNT_TESTER
             vanDbgVram(k, d->maxNumTile, nPl);
@@ -1050,11 +1053,10 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
             if (++vanT >= VAN_VRAM_T) { vanRelease(); vanSt = VS_DONE; }   // sin lugar: sin camioneta
             break;
         }
-        if (k == 0) PAL_setPalette(PAL3, sk_van_body.palette->data, DMA);
+        if (k == 0) PAL_setPalette(PAL3, sk_van_b0.palette->data, DMA);
         vanSpr[k] = SPR_addSprite(d, -256, -256, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
         if (!vanSpr[k]) break;
         SPR_setAutoAnimation(vanSpr[k], FALSE);
-        if (k < 3) SPR_setFrame(vanSpr[k], (s16)k);
         SPR_setDepth(vanSpr[k], (s16)(k < 3 ? VAN_DEPTH : VAN_DEPTH - 1));
         vanX = vanEnterX[0];
         break;

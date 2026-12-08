@@ -56,7 +56,11 @@ SPRITE  sk_shadow        "images/lvl_6_skate/sk_shadow.png"       6 3  FAST 0
 // (09/11) FINAL: la camioneta de las tortugas (tools/gen_skate_van.py, desde TURTLE_VAN.png del garage)
 // como los objetos 40 y 41 del arcade: el cuerpo (dibujo abierto, 3 tiras de 80 px = 3 cuadros) y la puerta.
 // Paleta propia (PAL3: al final ya no hay helicopteros).
-SPRITE  sk_van_body      "images/lvl_6_skate/sk_van_body.png"    10 18 FAST 0
+// (08/12) El cuerpo de la camioneta son 3 sprites de UN cuadro (antes sk_van_body: 3 cuadros). SGDK reserva en la VRAM el maximo de
+// tiles de todos los cuadros por Sprite (3 x 172); asi cada tira reserva solo los suyos (165 + 163 + 138). tools/gen_skate_van.py.
+SPRITE  sk_van_b0        "images/lvl_6_skate/sk_van_b0.png"      10 18 FAST 0
+SPRITE  sk_van_b1        "images/lvl_6_skate/sk_van_b1.png"      10 18 FAST 0
+SPRITE  sk_van_b2        "images/lvl_6_skate/sk_van_b2.png"      10 18 FAST 0
 SPRITE  sk_van_door      "images/lvl_6_skate/sk_van_door.png"     9 8  FAST 0
 // (20/11) Globo "Hang on, guys!" sobre la camioneta (tools/gen_globos.py), con la paleta de las tortugas (PAL1).
 SPRITE  hang_on_guys_bubble "sprites/hang_on_guys_baloon.png" 8 4 FAST 0
