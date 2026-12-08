@@ -158,6 +158,10 @@ static u8 hsSramMode = 0;
 // algun byte no quedo: en el log de BlastEm/Gens KMod queda si la SRAM no
 // responde (cabecera mal leida por el emulador, SRAM no mapeada).
 static bool hsSramIO(bool write) {
+#if TMNT_HS_NOSRAM
+    (void)write;
+    return FALSE;                     // (08/12) diagnostico: ni SRAM ni bus del Z80 (build_config.h)
+#endif
     bool ok = TRUE;
     SYS_disableInts();
     HS_TRACEC('M', '0', write);        // (08/12) ints apagadas; fila 1: bus / reset del Z80 antes de pedirlo
@@ -206,6 +210,10 @@ static bool hsSramIO(bool write) {
 #define HS_SRAM_WORDS    ((HS_SRAM_SIZE + 1) / 2)
 
 static bool hsMedIO(bool write) {
+#if TMNT_HS_NOSRAM
+    (void)write;
+    return FALSE;                     // (08/12) diagnostico (build_config.h)
+#endif
     bool ok = TRUE;
     const u8 keep = (u8)SYS_getBank(6);
     SYS_disableInts();

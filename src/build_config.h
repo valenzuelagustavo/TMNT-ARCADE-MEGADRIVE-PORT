@@ -47,6 +47,13 @@
 #define TMNT_TESTER 0
 #endif
 
+// (08/12) DIAGNOSTICO del cuelgue tras el game over (DEVLOG 321). 1 = hiscore.c NO toca la SRAM ni el bus del Z80 (hsSramIO y hsMedIO
+// salen de una): la tabla queda siempre la de fabrica y no se guarda nada. Por defecto vale 1 SOLO en los builds TESTER; los
+// builds normales no cambian. Cuando se resuelva, ponerlo en 0.
+#ifndef TMNT_HS_NOSRAM
+#define TMNT_HS_NOSRAM (TMNT_TESTER)
+#endif
+
 // (29/11) IDIOMA de los textos (src/text.h): se elige al compilar con -DTMNT_LANG=1 (espanol) o 2
 // (portugues); sin el flag es ingles, como siempre. Las ROM ES/PT tambien cambian las fuentes (acentos)
 // y algunas imagenes (tools/gen_lang_res.py arma res/lang_assets.res segun el idioma).
