@@ -32,8 +32,8 @@
 // lo escrito). Un dato valido en una de las dos fija el modo, asi no se pisa una tabla que ya estaba.
 // SIN PROBAR en BlastEm ni en una X7 (el protocolo sale de la documentacion de la Everdrive y del codigo de BlastEm).
 //
-// (08/12) La tabla se LEE UNA SOLA VEZ, al arrancar (main.c llama a hiscoreLoad antes de la primera escena, con la consola recien
-// iniciada y sin sonido): el resto del juego trabaja con la copia en RAM (hsTable). Antes la primera lectura caia justo al terminar
+// (08/12) La tabla se LEE UNA SOLA VEZ, al llegar al primer menu (main.c llama a hiscoreLoad en SCENE_PLAYER_SELECT, sin partida de por
+// medio y sin sonido de juego; en main() antes de la primera escena dejo la pantalla en blanco, DEVLOG 323): el resto del juego trabaja con la copia en RAM (hsTable). Antes la primera lectura caia justo al terminar
 // una partida larga (despues de los creditos / GAME OVER) y en RetroArch (Genesis Plus GX) la consola se colgaba ahi de forma
 // aleatoria; con la SRAM apagada (TMNT_HS_NOSRAM) 5 de 5 pasadas sin cuelgue, con la SRAM 3 de 4 colgadas (DEVLOG 317-322).
 // La escritura sigue igual (solo cuando un puntaje entra en la tabla), ahora con la cola de DMA vaciada antes de habilitar la SRAM.
@@ -587,7 +587,7 @@ static void hsEntryAll(HsInput* in, u8 n) {
 SceneId showHiscoreEntry(void) {
     for (u8 k = 0; k < MAX_PLAYERS; k++) hsNew[k] = -1;
     HS_TRACES("H0");
-    // (08/12) La tabla ya se cargo al arrancar (main.c): aca hiscoreLoad no toca la SRAM (DEVLOG 322).
+    // (08/12) La tabla ya se cargo en el primer menu (main.c): aca hiscoreLoad no toca la SRAM (DEVLOG 322).
     // La SRAM se lee con el sonido callado (ver hsSramIO).
     XGM2_stop();
     HS_TRACE("S0", -1, -1);

@@ -31,10 +31,7 @@ int main()
     // desde aca (el JOY_init de SGDK ya sondea los puertos); probado el 14/09 que revienta la consola en el
     // arranque ("LINE 1010 EMULATOR").
 
-    // (08/12) La tabla de puntajes se lee de la SRAM ACA, una sola vez, con la consola recien iniciada y sin sonido (DEVLOG 322):
-    // leerla recien al terminar una partida colgaba la consola en RetroArch. Despues el juego usa la copia en RAM.
-    hiscoreLoad();
-
+    bool hsBootLoaded = FALSE;         // (08/12) ver el while de abajo
     SceneId currentScene = SCENE_SEGA; // Empezamos por Sega
 #if TMNT_SH_TEST
     showShTest();                      // (04/11) prueba; START sigue al arranque normal
@@ -43,6 +40,10 @@ int main()
     while (1)
     {
         heapGuardFix();                 // (24/11) en cada cambio de escena, ver heap_guard.h
+        // (08/12) La tabla de puntajes se lee de la SRAM UNA SOLA VEZ, al llegar al primer menu (DEVLOG 322 / 323): con la consola ya
+        // andando y sin partida de por medio; antes la primera lectura caia al terminar una partida y se colgaba en RetroArch.
+        // (Leerla en main() antes de la primera escena puso la pantalla en blanco en RetroArch: DEVLOG 323.)
+        if (!hsBootLoaded && currentScene == SCENE_PLAYER_SELECT) { hsBootLoaded = TRUE; hiscoreLoad(); }
         switch (currentScene)
         {
         case SCENE_SEGA:
