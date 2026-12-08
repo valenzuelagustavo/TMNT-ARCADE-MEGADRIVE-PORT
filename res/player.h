@@ -958,15 +958,21 @@ extern bool slashMode;
 // los acomoda para que el HUD, dibujado con los indices de las tortugas, se
 // parezca). Reemplaza a leo_player.palette->data en los niveles.
 const u16* playerSheetPalette(void);
-// (29/11) COLOR MODE (OPTIONS): NORMAL = bandanas de cada tortuga; IDW = bandanas y cintas de las cuatro en el
-// rojo de Raph (solo cambia la paleta de PAL1: playerSheetPalette() devuelve otra). Se elige en OPTIONS, no se
-// guarda al apagar (igual que las demas opciones).
-#define COLOR_MODE_NORMAL  0
-#define COLOR_MODE_IDW     1
+// (29/11) COLOR MODE (OPTIONS): MEGA = bandanas de cada tortuga (los colores del Mega Drive, el de siempre; antes NORMAL);
+// IDW = bandanas y cintas de las cuatro en el rojo de Raph (solo cambia la paleta de PAL1: playerSheetPalette()
+// devuelve otra). Se elige en OPTIONS, no se guarda al apagar (igual que las demas opciones).
+// (08/12) ARCADE = las paletas del arcade (turtleArcadePal / footArcadePal) tambien eligiendose a mano, en cualquier modo
+// de juego y en LITE; el modo de juego ARCADE (dificultad) las sigue poniendo solo. Los valores se renumeraron
+// (MEGA 0, ARCADE 1, IDW 2, COMICS 3) para que el selector de LITE (que corta en IDW) siga ofreciendo ARCADE.
+#define COLOR_MODE_MEGA    0
+#define COLOR_MODE_ARCADE  1
+#define COLOR_MODE_IDW     2
 // (06/12) COMICS (antes TOYS; el IDW de bandanas rojas se llama MIRAGE en el menu): la paleta de prueba del artista (MODELO toy.png): hojas propias (leo_player_toys...) con los colores en los
 // indices de PAL1 de siempre (turtleToysPal en player.c); cada tortuga tiene su piel. Ver tools/gen_player_toy_sheets.py.
-#define COLOR_MODE_COMICS    2
+#define COLOR_MODE_COMICS    3
 extern u8 colorMode;
+// (08/12) TRUE si las tortugas y los foot soldiers llevan los colores del arcade: COLOR MODE = ARCADE o el modo de juego ARCADE.
+#define ARCADE_COLORS()  (colorMode == COLOR_MODE_ARCADE || dificultad == DIFICULTAD_ARCADE)
 // (06/12) La hoja de la tortuga 'ch' (0 Leo, 1 Mike, 2 Don, 3 Raph = playerChar()) segun colorMode (COMICS: la recoloreada).
 const SpriteDefinition* playerSheetDef(u8 ch);
 // (06/12) La sombra del salto (jump_shadow); con COMICS la negra tramada (el indice 4 de PAL1 ahi es una piel).

@@ -1707,7 +1707,7 @@ static const u16 footArcadePal[16] = {
 };
 
 const u16* enemySheetPalette(void) {
-    return (dificultad == DIFICULTAD_ARCADE) ? footArcadePal : foot_soldier.palette->data;
+    return ARCADE_COLORS() ? footArcadePal : foot_soldier.palette->data;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
 }
 
 // (06/10) Hoja y ancho de celda de cada tipo.

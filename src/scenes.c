@@ -34,7 +34,7 @@
 #include "sfx_mix.h"
 #include "stage_level.h"   // (14/11) stageShakeStep/Clear: vibracion de la llave contra la pantalla
 #if TMNT_LITE
-#define OPT_COLOR_MAX COLOR_MODE_IDW      // (07/12) LITE: sin las hojas COMICS de las tortugas (COLOR MODE = NORMAL / MIRAGE)
+#define OPT_COLOR_MAX COLOR_MODE_IDW      // (07/12) LITE: sin las hojas COMICS de las tortugas (COLOR MODE = MEGA / ARCADE / MIRAGE)
 #else
 #define OPT_COLOR_MAX COLOR_MODE_COMICS
 #endif
@@ -2521,7 +2521,7 @@ SceneId gameModeSkip(SceneId s) {
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
 //   SOUND TEST    BGM00..BGM30 (sin la 01) -> A o C = play/stop (todas las pistas, sin codigos)
 //   MUSIC         ON / OFF               -> bgmEnabled (24/11; izquierda/derecha o A/C)
-//   COLOR MODE    NORMAL / MIRAGE / COMICS -> colorMode (29/11; ver playerSheetPalette en player.c)
+//   COLOR MODE    MEGA / ARCADE / MIRAGE / COMICS -> colorMode (29/11; ver playerSheetPalette en player.c)
 //   EXIT          START (o B en cualquier fila) vuelve a players
 // Los textos en pantalla van en INGLES, como el resto del juego.
 //
@@ -2536,7 +2536,7 @@ SceneId gameModeSkip(SceneId s) {
 #define OPT_ROW_PAD        2
 #define OPT_ROW_SOUNDTEST  3
 #define OPT_ROW_MUSIC      4    // (24/11) MUSIC ON / OFF (bgmEnabled)
-#define OPT_ROW_COLOR      5    // (29/11) COLOR MODE NORMAL / MIRAGE (IDW) / COMICS (colorMode; antes se llamaba IDW)
+#define OPT_ROW_COLOR      5    // (29/11) COLOR MODE MEGA / ARCADE / MIRAGE (IDW) / COMICS (colorMode; antes se llamaba IDW)
 #define OPT_ROW_SALIR      6
 #define OPT_ROW_COUNT      7
 
@@ -2646,7 +2646,9 @@ static void optDrawMusic(void) {
 }
 
 static void optDrawColor(void) {
-    optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "MIRAGE" : (colorMode == COLOR_MODE_COMICS) ? "COMICS" : "NORMAL");
+    // (08/12) NORMAL se llama MEGA (default) y se suma ARCADE
+    optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "MIRAGE" : (colorMode == COLOR_MODE_COMICS) ? "COMICS"
+                              : (colorMode == COLOR_MODE_ARCADE) ? "ARCADE" : "MEGA");
 }
 
 // Suma 'dir' a un valor en [lo, hi] dando la vuelta en los extremos.
@@ -2788,8 +2790,8 @@ SceneId showOptions() {
                 break;
             case OPT_ROW_COLOR:
                 if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
-                    // (06/12) NORMAL -> MIRAGE -> COMICS (izquierda: al reves; antes COMIC / TOYS)
-                    colorMode = optWrap(colorMode, (dir < 0) ? -1 : 1, COLOR_MODE_NORMAL, OPT_COLOR_MAX);
+                    // (06/12) MEGA -> ARCADE -> MIRAGE -> COMICS (izquierda: al reves; 08/12 NORMAL pasa a MEGA y entra ARCADE)
+                    colorMode = optWrap(colorMode, (dir < 0) ? -1 : 1, COLOR_MODE_MEGA, OPT_COLOR_MAX);
                     optDrawColor();
                 }
                 break;

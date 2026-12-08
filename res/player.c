@@ -202,7 +202,7 @@ static void heldFootFollow(Player* p, s16 sx, s16 sy) {
 void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 startX, s16 startY) {
     const SpriteDefinition* spriteDef = playerSheetDef(0);
 
-    // (06/12) por playerSheetDef: segun colorMode (NORMAL / MIRAGE: las hojas de siempre; COMICS: las recoloreadas).
+    // (06/12) por playerSheetDef: segun colorMode (MEGA / ARCADE / MIRAGE: las hojas de siempre; COMICS: las recoloreadas).
     // (27/11) SLASH sin arte (se saco slash_player para ganar ROM): cae en Leo
     if (selectedCharacter < 4) spriteDef = playerSheetDef(selectedCharacter);
     p->isSlash    = (selectedCharacter == PLAYER_CHAR_SLASH);
@@ -2404,7 +2404,7 @@ bool isPlayerJumpKicking(const Player* p) {
 
 // (08/11) Paleta de las tortugas y el HUD en GAME LEVEL = ARCADE (la de Ray,
 // tools/gen_turtles_arcade.py). Las hojas usan los mismos indices en los dos
-// modos; en NORMAL va la paleta embebida en las hojas.
+// modos; en MEGA va la paleta embebida en las hojas.
 static const u16 turtleArcadePal[16] = {
     RGB24_TO_VDPCOLOR(0x000000),
     RGB24_TO_VDPCOLOR(0x000000),
@@ -2431,7 +2431,7 @@ static const u16 turtleArcadePal[16] = {
 // de Mike, el 12 el claro de Don). Limite: el amarillo de las cintas de Mike es el indice 7, el mismo del
 // plastron de todas, asi que a Mike le quedan esas partes amarillas. Tambien cambian los cuadros de efectos y
 // el HUD que usan esos indices en PAL1.
-u8 colorMode = COLOR_MODE_NORMAL;
+u8 colorMode = COLOR_MODE_MEGA;      // (08/12) default MEGA (antes NORMAL)
 
 // (06/12) COLOR MODE = COMICS: los colores del artista para las CUATRO tortugas en una sola paleta (PAL1). Cada una
 // tiene su paleta (COMIC_DON/RAPH/MIKE/LEO.act) con los mismos indices pero colores distintos (la piel); como en el
@@ -2491,7 +2491,7 @@ static u16 idwPal[16];
 
 const u16* playerSheetPalette(void) {
     if (colorMode == COLOR_MODE_COMICS) return turtleToysPal;      // (06/12) manda sobre ARCADE
-    const u16* base = (dificultad == DIFICULTAD_ARCADE) ? turtleArcadePal : leo_player.palette->data;
+    const u16* base = ARCADE_COLORS() ? turtleArcadePal : leo_player.palette->data;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
     if (colorMode != COLOR_MODE_IDW) return base;
     for (u16 i = 0; i < 16; i++) idwPal[i] = base[i];
     idwPal[9]  = base[14];
