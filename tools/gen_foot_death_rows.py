@@ -139,6 +139,38 @@ def color_map(tgt, tpal, cw, ch, fdrow):
     return cm
 
 
+# (08/12, 2) BLANCO: el mapa de la caida boca abajo no sirve para el cuerpo tirado (la espalda del naranja muestra otras partes del traje y
+# quedaba gris / con manchas azules donde el blanco lleva blanco). Para el CUERPO (el cuadro 0 entero y, en los demas, los pixeles que
+# son iguales a los del cuadro 1 "tirado" corrido unos pixeles) se usa un mapa por significado del traje, sacado de comparar el cuadro de pie del naranja con
+# el del blanco (misma pose, IoU 0.88): capucha y pantalon (naranja 7 / 9) -> BLANCO 11, con el borde sombreado (9 pegado al rojo) -> 12;
+# rojo 10 -> gris 12, rojo oscuro 11 -> 13; torso y brazos gris oscuro 14 -> azul marino 3; 13 -> 14; 12 -> 13; negro 15 -> 15;
+# piel 5/6 -> 6; marron 8 -> 5. Lo que no es cuerpo (chispa, destello, anillo, humo, bola) sigue con el mapa por colores de siempre.
+WHITE_BODY = ('foot_soldier_white_mega.png',)
+BODY_MAP = {5: 6, 6: 6, 7: 11, 8: 5, 9: 11, 10: 12, 11: 13, 12: 13, 13: 14, 14: 3, 15: 15}
+
+
+def white_body(f, ref, lut):
+    out = lut[f].copy()
+    if ref is None:
+        body = np.ones(f.shape, bool)
+    else:    # el cuerpo tirado de los cuadros 2..10 es el del cuadro 1 corrido unos pixeles (rigido): se busca el corrimiento
+        cand = [(int(((f == np.roll(np.roll(ref, dy, 0), dx, 1)) & (f > 0)).sum()), dy, dx) for dy in range(-4, 5) for dx in range(-4, 5)]
+        _, dy, dx = max(cand)
+        body = (f == np.roll(np.roll(ref, dy, 0), dx, 1)) & (f > 0)
+    near_red = np.zeros(f.shape, bool)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        sh = np.roll(np.roll(f, dy, 0), dx, 1)
+        near_red |= (sh == 10) | (sh == 11)
+    m = np.zeros(256, np.uint8)
+    for k, v in BODY_MAP.items():
+        m[k] = v
+    b = m[f]
+    b[(f == 9) & near_red] = 12
+    sel = body & (f > 0) & np.isin(f, list(BODY_MAP))
+    out[sel] = b[sel]
+    return out
+
+
 for name, origin, (cw, ch), drow, fdrow, donor in JOBS:
     im, a = load_p(os.path.join(SPR if origin == 'spr' else RT, name))
     tpal = pal_rgb(im)
@@ -163,7 +195,10 @@ for name, origin, (cw, ch), drow, fdrow, donor in JOBS:
         lut = np.zeros(256, np.uint8)
         for k, v in cm.items():
             lut[k] = v
-        frames = [lut[f] for f in frames]
+        if name in WHITE_BODY:
+            frames = [white_body(f, frames[1] if k else None, lut) for k, f in enumerate(frames)]
+        else:
+            frames = [lut[f] for f in frames]
     elif donor == 'orange_same':
         o = frames[9]
         sy, sx = np.nonzero(o > 0)
