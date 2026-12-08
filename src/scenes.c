@@ -973,10 +973,10 @@ static void ironBallEnd(IronBall* b) {
 
 static Sprite* hudSprite1    = NULL;
 static Sprite* hudSprite2    = NULL;
+static Sprite* hudSpriteTop  = NULL;   // (08/12) marco TOP (puntaje mas alto)
 static Sprite* portraitSpr1  = NULL;
 static Sprite* portraitSpr2  = NULL;
-// (09/10) Cartel "PUSH START" del marco vacio del P2 (ver p2JoinPoll).
-static Sprite* p2jSpr = NULL;
+// (08/12) El cartel "PRESS START" del marco vacio del P2 ya viene dibujado en el propio marco (anims 4..7 de hud_2p).
 // Fila del spritesheet de los marcos para cada tortuga. (09/10) Los marcos
 // nuevos (tools/gen_hud_select.py) ya vienen en orden de personaje.
 static const u8 hudAnimForChar[] = { 0, 1, 2, 3 };
@@ -995,14 +995,17 @@ static const u8 hudAnimForChar[] = { 0, 1, 2, 3 };
 // otro y SPR_update terminaba saltando a un onFrameChange basura.
 // Regla: todo Sprite* static se olvida (NULL) cuando se resetea el motor.
 static bool hudFront = FALSE;       // ver hudFramesToFront
+// (08/12) Los dos jugadores del HUD (para el TOP: el puntaje mas alto). hudPlayerInit los anota.
+static Player* hudPl[2] = { NULL, NULL };
 
 static void hudForgetSprites(void) {
     hudFront     = FALSE;
     hudSprite1   = NULL;
     hudSprite2   = NULL;
+    hudSpriteTop = NULL;
     portraitSpr1 = NULL;
     portraitSpr2 = NULL;
-    p2jSpr       = NULL;
+    hudPl[0] = hudPl[1] = NULL;     // (08/12) los jugadores del TOP los vuelve a dar hudPlayerInit
 }
 
 // Crea los marcos del HUD y los retratos de tortuga como sprites de alto
@@ -1012,6 +1015,14 @@ static void hudForgetSprites(void) {
 // Columna de tile donde arranca el HUD del jugador k (los marcos).
 u16 hudPlayerCol(u8 k) {
     return (k == 0) ? HUD_P1_BASECOL : HUD_P2_BASECOL;
+}
+
+// (08/12) Anim del marco del P2 mientras esta VACIO: las anims 4..7 de hud_2p (marco con la cabecita y el "PRESS START"
+// de una tortuga). Muestra la tortuga que el P2 tendria por defecto (la primera libre despues de la del P1). Con
+// Slash no entra un segundo jugador (p2JoinReset): queda el marco pelado (anim 0).
+static u8 hudInviteAnim(void) {
+    if (slashMode) return 0;
+    return (u8)(4 + (charFirstFree((s8)personajeSeleccionado) & 3));
 }
 
 static void hudCreateSprites(void) {
@@ -1028,12 +1039,19 @@ static void hudCreateSprites(void) {
         SPR_setAnim(hudSprite1, hudAnimForChar[personajeSeleccionado & 3]);
 
     // El marco del P2 se crea SIEMPRE (17/09): con dos jugadores es el suyo, y
-    // con uno queda vacio para invitarlo a entrar ("PUSH START", ver
-    // p2JoinPoll). Son 36 tiles de sprite que en 1-2 jugadores sobran.
+    // con uno queda vacio para invitarlo a entrar ("PRESS START", ver
+    // p2JoinPoll). (08/12) Anims 0..3 = marco con la tortuga, 4..7 = marco vacio con cabecita y cartel.
     hudSprite2 = SPR_addSprite(&hud_2p, HUD_P2_X, HUD_FRAME_Y,
                                TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (hudSprite2)
-        SPR_setAnim(hudSprite2, (cantidadJugadores == 2) ? hudAnimForChar[personaje2Seleccionado & 3] : 0);
+        SPR_setAnim(hudSprite2, (cantidadJugadores == 2) ? hudAnimForChar[personaje2Seleccionado & 3]
+                                                         : hudInviteAnim());
+
+    // (08/12) Marco TOP: el cartel en el color de la tortuga que va ganando (hudTopUpdate lo cambia).
+    hudSpriteTop = SPR_addSprite(&hud_top, HUD_TOP_X, HUD_FRAME_Y,
+                                 TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    if (hudSpriteTop)
+        SPR_setAnim(hudSpriteTop, hudAnimForChar[personajeSeleccionado & 3]);
 }
 
 // (30/10) TILES PERDIDOS DEL HUD ("PRESS START" con basura, sin borde). SGDK sube los tiles
@@ -1062,12 +1080,13 @@ static void sprRequestUpload(Sprite* s) {
 #define HUD_HEAL_PERIOD  64    // frames entre pedidos periodicos
 static u32 hudTickT   = 0xFFFFFFFFUL;   // vtimer del ultimo tick (una vez por frame)
 static u16 hudTickN   = 0;              // frames desde hudInit
-static u16 hudIdx[2]  = { 0xFFFF, 0xFFFF };   // tile base visto: marco 1, marco 2
+static u16 hudIdx[3]  = { 0xFFFF, 0xFFFF, 0xFFFF };   // tile base visto: marco 1, marco 2, TOP
 static u8  hudMovedT  = 0xFF;           // frames desde el ultimo cambio (0xFF = nada pendiente)
 
 static void hudRefreshTiles(void) {
     sprRequestUpload(hudSprite1);
     sprRequestUpload(hudSprite2);
+    sprRequestUpload(hudSpriteTop);
 }
 
 void hudHealSoon(void) {
@@ -1079,8 +1098,8 @@ static void hudHealTick(void) {
     hudTickT = vtimer;
     hudTickN++;
 
-    Sprite* watch[2] = { hudSprite1, hudSprite2 };
-    for (u8 i = 0; i < 2; i++) {
+    Sprite* watch[3] = { hudSprite1, hudSprite2, hudSpriteTop };
+    for (u8 i = 0; i < 3; i++) {
         if (!watch[i]) continue;
         u16 idx = (u16)(watch[i]->attribut & TILE_INDEX_MASK);
         if (idx != hudIdx[i]) { hudIdx[i] = idx; hudMovedT = 0; }
@@ -1098,7 +1117,7 @@ void hudInit(void) {
     hudTickN  = 0;
     hudTickT  = 0xFFFFFFFFUL;
     hudMovedT = 0xFF;
-    for (u8 i = 0; i < 2; i++) hudIdx[i] = 0xFFFF;   // el primer tick lo toma como "recien puesto"
+    for (u8 i = 0; i < 3; i++) hudIdx[i] = 0xFFFF;   // el primer tick lo toma como "recien puesto"
     SPR_update();                  // los tiles de los marcos suben ahora, solos en la cola
     SYS_doVBlankProcess();
 }
@@ -1122,8 +1141,8 @@ static Sprite* hudPortraitShow(u8 k, u8 ch) {
 
 void hudFramesToFront(void) {
     hudFront = TRUE;
-    Sprite* s[] = { hudSprite1, hudSprite2, portraitSpr1, portraitSpr2 };
-    for (u8 i = 0; i < 4; i++)
+    Sprite* s[] = { hudSprite1, hudSprite2, hudSpriteTop, portraitSpr1, portraitSpr2 };
+    for (u8 i = 0; i < 5; i++)
         if (s[i]) SPR_setDepth(s[i], SPR_MIN_DEPTH);
 }
 static void hudPortraitHide(u8 k) {
@@ -1159,15 +1178,24 @@ void hudInitPortraits(void) {
 // fuente está indexada sobre esa misma paleta (indices 11/13 -> lavanda/gris).
 // ---------------------------------------------------------------------------
 // Posiciones (en tiles) RELATIVAS a la columna donde arranca el marco.
-// El interior útil es cols 1..7 (col 0 y col 8 son borde del marco).
-#define HUD_SCORE_ROW   1   // fila superior; el puntaje se alinea a la derecha
-#define HUD_SCORE_LEFT  5   // (09/10) marco nuevo: el puntaje va donde el arte tiene el
-                            // nombre (cols 5..7, 3 digitos)
-#define HUD_SCORE_RIGHT 8   // borde derecho (col 8); el puntaje termina en col 7
-#define HUD_LIVES_COL   3   // (17/09) pegado a la barra, como el arcade
+// (08/12) HUD NUEVO (marcos de 78 px que arrancan en x = 37 y 205, o sea 5 px adentro de su columna base;
+// geometria completa en tools/gen_hud_new.py):
+//   vidas: DOS digitos (decenas y unidades) en las cols 3 y 4, filas 2-3;
+//   barra: bloque de 4x2 tiles desde la col 5, filas 2-3 (la barra arranca 3 px adentro del bloque);
+//   continues: un digito de 1 tile, col 8, fila 1.
+// El puntaje ya no va en el marco de cada jugador: esta en el TOP (hudTopUpdate).
+#define HUD_LIVES_COL   3   // decenas; las unidades, en la col 4
 #define HUD_LIVES_ROW   2   // el dígito es de 2 filas: ocupa 2 y 3
-#define HUD_BAR_COL     4
+#define HUD_BAR_COL     5
 #define HUD_BAR_ROW     2   // la barra es de 2 filas: ocupa 2 y 3
+#define HUD_CONT_COL    8
+#define HUD_CONT_ROW    1
+// TOP (marco de 85 px desde x = 118): el puntaje, 4 digitos con la fuente del HUD, en las cols 20..23 de la pantalla.
+#define HUD_TOP_COL     20
+#define HUD_TOP_ROW     1
+#define HUD_TOP_DIGITS  4
+// Fila de texto bajo el TOP (MEGA MODE / ARCADE / CONTINUE? n).
+#define HUD_MSG_ROW     3
 
 // Convierte un u16 a decimal sin ceros a la izquierda. Devuelve la longitud.
 static u16 uintToDec(u16 v, char* out) {
@@ -1213,28 +1241,96 @@ static void hpBarInit(u16 barVram, u16 baseCol, u8 ch) {
                            HPBAR_FRAME_TILES_W, HPBAR_FRAME_TILES_H);
 }
 
-// Vidas: dígito de 8x16, mismo streaming que la barra. (26/09) En el color
-// de la bandana de cada tortuga (lives_digits_turtles, ver level1.res).
-static const u32* hudLivesTiles(u8 ch, u8 d) {
+// Vidas: (08/12) DOS digitos verdes de 8x16 (hud_lives), mismo streaming que la barra. Las vidas pasan de 9
+// pero el tope de OPCIONES es 9: se muestran "00".."99".
+static const u32* hudLivesTiles(u8 d) {
     if (d > 9) d = 9;
-    if (ch > 3) return lives_digits.tiles + (u32)d * HUDLIVES_TILES * 8;
-    return lives_digits_turtles.tiles + (u32)(ch * 10 + d) * HUDLIVES_TILES * 8;
+    return hud_lives.tiles + (u32)d * HUDLIVES_TILES * 8;
 }
-static void hudLivesSetDigit(u16 vram, u8 ch, u8 d) {
-    VDP_loadTileData(hudLivesTiles(ch, d), vram, HUDLIVES_TILES, DMA_QUEUE);
+static void hudLivesSet(u16 vram, s16 lives) {
+    if (lives < 0)  lives = 0;
+    if (lives > 99) lives = 99;
+    VDP_loadTileData(hudLivesTiles((u8)(lives / 10)), vram,                  HUDLIVES_TILES, DMA_QUEUE);
+    VDP_loadTileData(hudLivesTiles((u8)(lives % 10)), (u16)(vram + HUDLIVES_TILES), HUDLIVES_TILES, DMA_QUEUE);
 }
-static void hudLivesInit(u16 vram, u16 baseCol, u8 ch) {
-    VDP_loadTileData(hudLivesTiles(ch, 0), vram, HUDLIVES_TILES, DMA);
-    VDP_fillTileMapRectInc(hudPlane,
-                           TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE, vram),
-                           baseCol + HUD_LIVES_COL, HUD_LIVES_ROW,
-                           HUDLIVES_TILES_W, HUDLIVES_TILES_H);
+static void hudLivesInit(u16 vram, u16 baseCol) {
+    VDP_loadTileData(hudLivesTiles(0), vram,                       HUDLIVES_TILES, DMA);
+    VDP_loadTileData(hudLivesTiles(0), (u16)(vram + HUDLIVES_TILES), HUDLIVES_TILES, DMA);
+    for (u8 i = 0; i < 2; i++)
+        VDP_fillTileMapRectInc(hudPlane,
+                               TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE, (u16)(vram + i * HUDLIVES_TILES)),
+                               baseCol + HUD_LIVES_COL + i, HUD_LIVES_ROW,
+                               HUDLIVES_TILES_W, HUDLIVES_TILES_H);
 }
 
-// Borra el contenido dinámico del HUD de un bloque (barra + vidas + puntaje).
-// Lo usa el marco vacío del P2 en 1 jugador.
+// (08/12) Continues que quedan (el numerito de arriba a la derecha del marco): 1 tile en el color de la tortuga
+// (hud_cont: tortuga ch, digito d -> tile ch * 10 + d). Es el mismo numero en los dos marcos (los continues se comparten).
+static s16 hudContValue(u8 ch) {
+    u8 d = continuesLeft;
+    if (d > 9) d = 9;
+    return (s16)((ch & 3) * 10 + d);
+}
+static void hudContSet(u16 vram, s16 v) {
+    VDP_loadTileData(hud_cont.tiles + (u32)v * HUDCONT_TILES * 8, vram, HUDCONT_TILES, DMA_QUEUE);
+}
+static void hudContInit(u16 vram, u16 baseCol, s16 v) {
+    VDP_loadTileData(hud_cont.tiles + (u32)v * HUDCONT_TILES * 8, vram, HUDCONT_TILES, DMA);
+    VDP_setTileMapXY(hudPlane, TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE, vram),
+                     baseCol + HUD_CONT_COL, HUD_CONT_ROW);
+}
+
+// Borra el contenido dinámico del HUD de un bloque (barra + vidas + continues).
+// Lo usa el marco vacío del P2 en 1 jugador. (08/12) cols base + 3 .. base + 10, filas 1..3.
 static void hudClearBlock(u16 baseCol) {
-    VDP_clearTileMapRect(hudPlane, baseCol + 1, HUD_SCORE_ROW, HUD_TILE_W - 2, 3);
+    VDP_clearTileMapRect(hudPlane, baseCol + HUD_LIVES_COL, HUD_CONT_ROW, HUD_TILE_W - HUD_LIVES_COL, 3);
+}
+
+// ---------------------------------------------------------------------------
+// (08/12) TOP: el puntaje mas alto de los jugadores en juego, en el marco del centro. El cartel "TOP" va en el
+// color de la tortuga que va ganando (si empatan, la del P1); los 4 digitos son TEXTO con la fuente del HUD
+// (hud_font, PAL1), sin tiles propios; el puntaje de OPCIONES cuenta enemigos y no pasa de 9999.
+// Se redibuja solo cuando cambia el puntaje o quien gana. Lo llama hudPlayerUpdate del P1.
+// Debajo (fila 3) va el texto del modo: MEGA MODE / ARCADE (lo pisa CONTINUE? mientras alguien cuenta).
+// ---------------------------------------------------------------------------
+static s32 hudTopScore = -1;    // ultimo puntaje dibujado (-1 = forzar)
+static s8  hudTopChar  = -1;    // ultima tortuga del cartel
+
+static void hudTopUpdate(void) {
+    s32  best = 0;
+    u8   leader = 0;
+    bool have = FALSE;
+    for (u8 k = 0; k < 2; k++) {
+        if (!hudPl[k]) continue;
+        s32 sc = (s32)getPlayerScore(hudPl[k]);
+        if (!have || sc > best) { best = sc; leader = k; have = TRUE; }   // empate: el primero (P1)
+    }
+    if (best > 9999) best = 9999;
+    u8 ch = hudPl[leader] ? (u8)(hudPl[leader]->charIndex & 3) : 0;
+    if (ch != (u8)hudTopChar) {
+        if (hudSpriteTop) SPR_setAnim(hudSpriteTop, hudAnimForChar[ch]);
+        hudTopChar = (s8)ch;
+    }
+    if (best != hudTopScore) {
+        char buf[HUD_TOP_DIGITS + 1];
+        s32 v = best;
+        for (s8 i = HUD_TOP_DIGITS - 1; i >= 0; i--) { buf[i] = (char)('0' + (v % 10)); v /= 10; }
+        buf[HUD_TOP_DIGITS] = 0;
+        VDP_drawText(buf, HUD_TOP_COL, HUD_TOP_ROW);
+        hudTopScore = best;
+    }
+}
+
+// Texto del modo de juego bajo el TOP, centrado entre los dos marcos (cols 15..24). En LITE no hay seleccion de modo
+// (siempre MEGA MODE). Lo dibuja hudPlayerInit del P1 y lo vuelve a poner contDrawText al terminar un continue.
+#define HUD_MODE_COL_MIN  15
+#define HUD_MODE_COL_MAX  24
+static void hudModeLabel(void) {
+    const char* txt = (gameMode == GAME_MODE_ARCADE) ? TXT_HUD_MODE_ARCADE : TXT_HUD_MODE_MEGA;
+    u16 len = 0;
+    while (txt[len]) len++;
+    u16 col = (u16)(HUD_MODE_COL_MIN + ((HUD_MODE_COL_MAX - HUD_MODE_COL_MIN + 1) - len) / 2);
+    VDP_clearText(HUD_MODE_COL_MIN, HUD_MSG_ROW, HUD_MODE_COL_MAX - HUD_MODE_COL_MIN + 1);
+    VDP_drawText(txt, col, HUD_MSG_ROW);
 }
 
 // Prepara el HUD de un jugador. Llamar DESPUÉS de initPlayer (PAL1 cargada) y
@@ -1244,12 +1340,21 @@ void hudPlayerInit(HudPlayer* h, Player* pl, u16 baseCol, u16 barVram) {
     h->baseCol    = baseCol;
     h->barVram    = barVram;
     h->livesVram  = (u16)(barVram + HPBAR_FRAME_TILES);
+    h->contVram   = (u16)(h->livesVram + 2 * HUDLIVES_TILES);
     h->lastHealth = -1;   // -1 = fuerza el primer redibujo
     h->lastLives  = -1;
-    h->lastScore  = -1;
+    h->lastCont   = -1;
     hudClearBlock(baseCol);
     hpBarInit(barVram, baseCol, pl->charIndex);
-    hudLivesInit(h->livesVram, baseCol, pl->charIndex);
+    hudLivesInit(h->livesVram, baseCol);
+    hudContInit(h->contVram, baseCol, hudContValue(pl->charIndex));
+    h->lastCont   = hudContValue(pl->charIndex);
+    // (08/12) TOP: se anota el jugador de este marco y se fuerza el redibujo del puntaje y del cartel.
+    const u8 k = (baseCol == HUD_P1_BASECOL) ? 0 : 1;
+    hudPl[k]    = pl;
+    hudTopScore = -1;
+    hudTopChar  = -1;
+    if (k == 0) hudModeLabel();
 }
 
 // Redibuja SOLO los elementos que cambiaron. Llamar una vez por frame.
@@ -1257,7 +1362,6 @@ void hudPlayerUpdate(HudPlayer* h) {
     hudHealTick();
     s16 hp    = getPlayerHealth(h->pl);
     s16 lives = (s16)getPlayerLives(h->pl);
-    s32 score = (s32)getPlayerScore(h->pl);
 
     if (hp != h->lastHealth) {
         s16 frame = PLAYER_MAX_HEALTH - hp;
@@ -1267,28 +1371,21 @@ void hudPlayerUpdate(HudPlayer* h) {
         h->lastHealth = hp;
     }
 
-    // (17/09) Las vidas son un DÍGITO pegado a la barra, como el arcade
-    // (antes era un "x3" con la fuente del HUD). El tope de OPCIONES es 7, así
-    // que un dígito alcanza y sobra.
+    // (08/12) Las vidas son DOS digitos verdes a la izquierda de la barra ("03").
     if (lives != h->lastLives) {
-        hudLivesSetDigit(h->livesVram, h->pl->charIndex,
-                         (u8)((lives < 0) ? 0 : lives));
+        hudLivesSet(h->livesVram, lives);
         h->lastLives = lives;
     }
 
-    if (score != h->lastScore) {
-        char buf[6];
-        u16  len = uintToDec((u16)score, buf);   // 1..5 dígitos
-        u16  field = HUD_SCORE_RIGHT - HUD_SCORE_LEFT;   // 3 tiles (cols 5..7)
-        // No invadir el contorno: se ven los ultimos 3 digitos (el puntaje
-        // cuenta enemigos, como el arcade, y no pasa de 999).
-        const char* shown = buf;
-        if (len > field) { shown = buf + (len - field); len = field; }
-        // Alinear a la derecha: el último dígito queda en la col 7.
-        VDP_clearText(h->baseCol + HUD_SCORE_LEFT, HUD_SCORE_ROW, field);
-        VDP_drawText(shown, h->baseCol + HUD_SCORE_RIGHT - len, HUD_SCORE_ROW);
-        h->lastScore = score;
+    // (08/12) Numerito de arriba a la derecha: continues que quedan, en el color de la tortuga.
+    s16 cv = hudContValue(h->pl->charIndex);
+    if (cv != h->lastCont) {
+        hudContSet(h->contVram, cv);
+        h->lastCont = cv;
     }
+
+    // (08/12) El TOP lo atiende el P1 (el unico HUD que siempre existe).
+    if (h->baseCol == HUD_P1_BASECOL) hudTopUpdate();
 }
 
 // ===========================================================================
@@ -1313,7 +1410,7 @@ void hudPlayerUpdate(HudPlayer* h) {
 // El texto del continue se dibuja CENTRADO en el hueco entre los dos marcos
 // del HUD (pantalla de 40 columnas; los marcos ocupan 5..13 y 26..34, el
 // centro queda ~20): "CONTINUE?" (9 chars) + el dígito de la cuenta van
-// juntos desde la columna 15, en la fila 1 (HUD_SCORE_ROW). Ambos jugadores
+// juntos desde la columna 15, en la fila 3 (HUD_MSG_ROW, bajo el TOP). Ambos jugadores
 // usan la misma posición central.
 #define CONT_MSG_COL        15  // Columna inicial del mensaje centrado
 #define CONT_MSG_TOTAL_W    11  // "CONTINUE?" (9) + hasta 2 dígitos (cols 15..25; los marcos arrancan en la 26)
@@ -1351,8 +1448,8 @@ static void contMusic(bool on) {
 
 static void contDrawText(HudPlayer* h, s8 seconds) {
     (void)h;
-    VDP_clearText(CONT_MSG_COL, HUD_SCORE_ROW, CONT_MSG_TOTAL_W);
-    if (seconds < 0) { contBigHide(); contMusic(FALSE); contBigFail = 0; return; }
+    VDP_clearText(CONT_MSG_COL, HUD_MSG_ROW, CONT_MSG_TOTAL_W);
+    if (seconds < 0) { contBigHide(); contMusic(FALSE); contBigFail = 0; hudModeLabel(); return; }   // (08/12) vuelve MEGA MODE / ARCADE
     if (contSolo) {
         // (04/11) Un solo jugador: SOLO la cuenta grande, nunca la chica del
         // HUD. Si no hay VRAM de sprites todavia (nivel lleno), no se dibuja
@@ -1366,7 +1463,7 @@ static void contDrawText(HudPlayer* h, s8 seconds) {
     }
     contBigHide();
     if (!contSolo) contMusic(FALSE);
-    VDP_drawText(TXT_CONTINUE_Q, CONT_MSG_COL, HUD_SCORE_ROW);
+    VDP_drawText(TXT_CONTINUE_Q, CONT_MSG_COL, HUD_MSG_ROW);
     // (02/11) hasta 2 digitos: la cuenta del continue grande arranca en 34 y
     // puede pasar al HUD si el companero vuelve a entrar.
     char buf[3];
@@ -1378,7 +1475,7 @@ static void contDrawText(HudPlayer* h, s8 seconds) {
         buf[0] = (char)('0' + seconds);
         buf[1] = 0;
     }
-    VDP_drawText(buf, CONT_MSG_COL + (sizeof(TXT_CONTINUE_Q) - 1), HUD_SCORE_ROW);   // (29/11) EN: 9
+    VDP_drawText(buf, CONT_MSG_COL + (sizeof(TXT_CONTINUE_Q) - 1), HUD_MSG_ROW);   // (29/11) EN: 9
 }
 
 // Revive al jugador con una tortuga nueva (continue): libera el sprite KO,
@@ -1644,14 +1741,9 @@ bool continueStepAll(ContPlayer* conts, Player** pls, HudPlayer* huds,
 // cada nivel tiene sus propios limites; p2JoinPoll solo devuelve el personaje
 // elegido el frame en que se confirma.
 // ---------------------------------------------------------------------------
-// (09/10) La invitacion es un SPRITE con las letras del "INSERT COIN(S)" del
-// arcade (push_start, level1.res): 2 frames, verde y blanco, que el motor
-// alterna solo cada 32 frames. Va adelante del marco (SPR_MIN_DEPTH) porque
-// pisa los bordes, como en el arcade. Se crea al mostrar la invitacion y se
-// suelta cuando el P2 entra a elegir.
-#define P2J_TEXT_DX   5    // x del marco dentro de su celda de 72 px
-#define P2J_TEXT_DY  14    // el texto (y 2..13 del frame) cae en las filas 16..27 del marco
-
+// (08/12) La invitacion es el propio marco del P2 en su version VACIA (anims 4..7 de hud_2p): cabecita de la tortuga
+// y el cartel "PRESS START" en su color, dibujados por el artista (el cartel queda en ingles en todos los idiomas).
+// Reemplaza al sprite push_start de antes (verde / blanco alternado).
 typedef enum { P2J_INVITE, P2J_SELECTING, P2J_DONE } P2JoinState;
 
 static P2JoinState p2jState;
@@ -1665,39 +1757,21 @@ void p2JoinReset(void) {
     p2jPrevJoy = 0;
 }
 
-static void p2InviteShow(u16 baseCol) {
-    if (p2jSpr) return;
-    p2jSpr = SPR_addSprite(&push_start, (s16)(baseCol * 8 + P2J_TEXT_DX),
-                           HUD_FRAME_Y + P2J_TEXT_DY, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-    if (!p2jSpr) return;
-    SPR_setDepth(p2jSpr, SPR_MIN_DEPTH);
-    // (15/10) Con los marcos tambien en SPR_MIN_DEPTH (hudFramesToFront, los
-    // niveles de stage_level: cloaca, garage...) el empate lo gana el que esta
-    // antes en la lista del motor, y el texto, recien creado, quedaba atras
-    // del marco. Se reordenan los marcos detras del texto: pasarlos a +1 los
-    // manda despues de todos los de profundidad minima, y al volver a la
-    // minima se quedan ahi (SGDK no reordena entre iguales).
-    if (hudFront) {
-        Sprite* f[] = { hudSprite1, hudSprite2 };
-        for (u8 i = 0; i < 2; i++)
-            if (f[i]) { SPR_setDepth(f[i], SPR_MIN_DEPTH + 1); SPR_setDepth(f[i], SPR_MIN_DEPTH); }
-    }
-}
-
-static void p2InviteHide(void) {
-    if (p2jSpr) { SPR_releaseSprite(p2jSpr); p2jSpr = NULL; }
+// Muestra la invitacion: el marco vacio con la cabecita de la primera tortuga libre.
+static void p2InviteShow(void) {
+    if (hudSprite2) SPR_setAnim(hudSprite2, hudInviteAnim());
 }
 
 u8 p2JoinPoll(u16 baseCol) {
     u16 joy = JOY_readJoypad(playerJoy(1));
 
+    (void)baseCol;
     if (p2jState == P2J_INVITE) {
-        p2InviteShow(baseCol);
+        p2InviteShow();
         if (justPressedJoy(joy, p2jPrevJoy, BUTTON_START)) {
             // Arranca en la primera tortuga libre (la del P1 no se puede).
             p2jSel    = charFirstFree((s8)personajeSeleccionado);
             p2jState  = P2J_SELECTING;
-            p2InviteHide();
             hudPortraitShow(1, p2jSel);
             if (hudSprite2) SPR_setAnim(hudSprite2, hudAnimForChar[p2jSel & 3]);
         }

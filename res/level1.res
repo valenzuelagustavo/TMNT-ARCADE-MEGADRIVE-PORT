@@ -78,8 +78,13 @@ TILESET fire_tiles "sprites/fire_strip_new.png" NONE NONE
 // nivel en la franja superior de 32px (siempre por encima de los planos, sin
 // gastar VRAM de tiles de fondo). Comparten la paleta de las tortugas (PAL1):
 // NO llevan PALETTE propia.
-SPRITE hud_1p "images/hud/hud_1p.png" 9 4 FAST 0
-SPRITE hud_2p "images/hud/hud_2p.png" 9 4 FAST 0
+// (08/12) HUD NUEVO del artista (tools/gen_hud_new.py, desde "new hud.png"): marcos de 80 px (10 tiles).
+//   hud_1p: 10x4 tiles, 4 anims (una por tortuga); hud_2p: 10x6 tiles, 8 anims (0..3 = marco con la tortuga,
+//   4..7 = marco VACIO con cabecita y "PRESS START" de esa tortuga: la invitacion del P2); hud_top: 11x3 tiles,
+//   4 anims (el cartel "TOP" en el color de la tortuga que va ganando).
+SPRITE hud_1p  "images/hud/hud_1p.png"  10 4 FAST 0
+SPRITE hud_2p  "images/hud/hud_2p.png"  10 6 FAST 0
+SPRITE hud_top "images/hud/hud_top.png" 11 3 FAST 0
 // (30/11) Mudados a level1_far.res (zona FAR): hud4_outline, hud4_label, push_start, turtle_portrait, attack_bubble, light_out_bubble, robot_resist_bubble, hurry_sheet, door_lvl_1, floor_fire, ascensor_door, robot_whip, whip_waves, final_turtles.
 
 
@@ -100,18 +105,15 @@ SPRITE hud_2p "images/hud/hud_2p.png" 9 4 FAST 0
 // (PAL1): NO lleva PALETTE propia (los indices del PNG coinciden con esa paleta).
 TILESET hp_bar "sprites/hp_bar.png" NONE NONE
 
-// --- Vidas: un digito grande en verde, como el arcade (10 de 8x16) ---
-// lives_digits.png (8x160), generado por tools/gen_hud_bar.py estirando el
-// glifo de hud_font. Mismo streaming que la barra: 2 tiles de VRAM por
-// jugador y un DMA cuando cambia el numero. digito N -> tiles [N*2 .. N*2+1].
-TILESET lives_digits "images/hud/lives_digits.png" NONE NONE
-
-// (26/09) Los digitos de vidas ahora van en el COLOR DE CADA TORTUGA (arte del
-// proyecto del companero, tools/gen_lives_digits_turtles.py): 4 x 10 digitos
-// de 8x16 apilados en orden de charIndex (Leo, Mike, Don, Raph), en PAL1.
-// Digito d de la tortuga t -> tiles [(t*10 + d) * 2 .. +1]. lives_digits (el
-// verde) queda para el caso de un charIndex fuera de rango.
-TILESET lives_digits_turtles "images/hud/lives_digits_turtles.png" NONE NONE
+// --- Vidas, continues y TOP: digitos del HUD nuevo (08/12, tools/gen_hud_new.py) ---
+// hud_lives (8x160): 10 digitos verdes de 8x16 (1x2 tiles); las vidas son DOS (decenas y unidades), streaming
+//   igual que la barra. Digito N -> tiles [N*2 .. N*2+1].
+// hud_cont (8x320): el numerito chico de arriba a la derecha de cada marco (los continues que quedan), 4 tortugas
+//   x 10 digitos de 8x8 (1 tile). Digito d de la tortuga t -> tile (t*10 + d).
+// (el puntaje TOP va con la fuente del HUD, hud_font, como texto: sin tiles propios)
+// NONE NONE como la barra (tiles contiguos, sin deduplicar). Comparten PAL1: sin PALETTE propia.
+TILESET hud_lives       "images/hud/hud_lives.png"       NONE NONE
+TILESET hud_cont        "images/hud/hud_cont.png"        NONE NONE
 
 // --- Fuente arcade para el titulo del nivel (solo ASCII en este bloque) ---
 // 95 tiles de 8x8 en orden ASCII (32..126) -> compatible con VDP_loadFont.

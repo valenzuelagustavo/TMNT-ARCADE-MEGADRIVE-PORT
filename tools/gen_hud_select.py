@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # =============================================================================
 # gen_hud_select.py -- HUD del nivel con el arte de la seleccion (09/10)
+# (08/12) OJO: hud_1p.png / hud_2p.png / hp_bar.png de la PARTIDA ahora los genera tools/gen_hud_new.py (HUD nuevo del
+# artista). Correr este script los pisaria con el marco viejo; sirve solo como referencia del marco anterior.
 # =============================================================================
 # FUENTE: res/images/hud/select player_15 CORES.png (arte de Gustavo, misma
 # paleta que las tortugas: PAL1). Arriba tiene los cuatro marcos 1UP..4UP de

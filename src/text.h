@@ -52,6 +52,9 @@
 // "CONTINUE?" del HUD (cuando no hay VRAM para el cartel grande). Maximo 9 caracteres: despues
 // van hasta 2 digitos y a la derecha empiezan los marcos del HUD (CONT_MSG_TOTAL_W).
 #define TXT_CONTINUE_Q      L3("CONTINUE?", Q_INV "SEGUIR?", "CONTINUA?")
+// (08/12) Texto bajo el TOP del HUD (maximo 10 caracteres: entre los dos marcos caben las columnas 15..24).
+#define TXT_HUD_MODE_MEGA   L3("MEGA MODE", "MODO MEGA", "MODO MEGA")
+#define TXT_HUD_MODE_ARCADE L3("ARCADE",    "ARCADE",    "ARCADE")
 
 // Menu de cantidad de jugadores (maximo 12 caracteres: MENU_TEXT_W).
 #define TXT_MENU_1P         L3("1 TURTLE",   "1 TORTUGA",   "1 TARTARUGA")

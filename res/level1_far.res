@@ -12,12 +12,7 @@
 SPRITE iron_ball "sprites/iron_ball.png" 4 4 FAST 6
 // (30/11) Desde res/level1.res: solo los carga SPR_addSprite (FAST); ninguno sube sus tiles a mano.
 // (04/12) Aca estaban hud4_outline / hud4_label (HUD de 3-4 jugadores): se sacaron con el multitap.
-// (09/10) "PRESS START" (14/10; antes "PUSH START") del marco vacio del P2
-// (en 1 jugador), con las letras
-// del "INSERT COIN(S)" del HUD del arcade (tools/gen_push_start.py). Una
-// animacion de 2 frames de 72x16: letras verdes / blancas, que se alternan
-// solas cada 32 frames (~0,5 s). Paleta de las tortugas (PAL1).
-SPRITE push_start   "images/hud/push_start.png"   9 2 FAST 32
+// (08/12) push_start (el cartel "PRESS START" del marco vacio del P2) se SACO: ahora viene dibujado en el propio marco (hud_2p, anims 4..7).
 // --- Retrato de la tortuga elegida (32x32, 4 filas en ORDEN DE PERSONAJE) ---
 // frames_hud.png (32x128): fila 0=Leo 1=Mike 2=Don 3=Raph. time 0 -> sin
 // auto-animacion: scenes.c elige la fila con SPR_setAnim(sprite, personaje).
