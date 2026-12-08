@@ -121,6 +121,7 @@ static struct {
     s16  tx, tgy, x0, gy0;
     u16  timer, atkT, gCd, blockCd;
     u8   phase, hitMask, kickLock, invuln, hitT, blink, lastAtk, wRot;
+    u8   invNoBlink;       // (07/12) la invulnerabilidad corta del BLOQUEO no hace parpadear el sprite (solo la de un golpe)
     u8   rollNext, rollW;          // (05/12) rodada: la proxima es en W / esta rodada es en W
     s16  rollX0, rollSeg, rollTop, rollH;
     u8   anim, frame;
@@ -490,6 +491,7 @@ static bool takeHits(Player** pls, u8 nPl, s16 camX) {
         if (S.state == SL_BLOCK || (S.blockCd == 0 && (random() % 100) < SL_BLOCK_PCT && S.state != SL_HURT)) {
             XGM2_playPCMEx(mouser_hit_sfx, sizeof(mouser_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
             S.invuln = 6;
+            S.invNoBlink = 1;                   // (07/12) bloquear no hace parpadear: eso es solo cuando recibe un golpe
             if (S.state != SL_BLOCK) {
                 S.dir = (getPlayerHurtCX(p) >= S.x) ? 1 : -1;
                 grenFree();
@@ -501,6 +503,7 @@ static bool takeHits(Player** pls, u8 nPl, s16 camX) {
         s16 dmg = isPlayerSpecialAttack(p) ? 4 : (kick ? 2 : 1);
         S.hp = (s16)(S.hp - CHEAT_DMG(dmg));
         S.invuln = SL_INVULN;
+        S.invNoBlink = 0;
         if (S.hp <= 0) {
             S.hp = 0;
             addPlayerScore(p, 5);
@@ -589,7 +592,7 @@ void slRelease(void) {
 
 void slUpdate(Player** pls, u8 nPl, s16 camX) {
     if (S.state == SL_INACTIVE || S.state == SL_GONE) { explUpdate(camX); return; }
-    if (S.invuln) { S.invuln--; S.blink = (u8)((S.invuln & 2) ? 2 : 0); } else S.blink = 0;
+    if (S.invuln) { S.invuln--; S.blink = (u8)((!S.invNoBlink && (S.invuln & 2)) ? 2 : 0); } else { S.blink = 0; S.invNoBlink = 0; }
     if (S.hitT) S.hitT--;
     if (S.gCd) S.gCd--;
     if (S.blockCd) S.blockCd--;

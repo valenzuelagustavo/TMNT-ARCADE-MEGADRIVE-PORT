@@ -8588,3 +8588,8 @@ Pedido de Gustavo (captura con la camara trabada y la reja asomando en el borde 
 - El PNG res/sprites/jump_shadow.png NO se borra: tools/gen_player_toy_sheets.py lo lee para generar jump_shadow_toys.png.
 - Ahorro en ROM: ~150 B (la hoja de 2 cuadros de 32x8 con su paleta y metadatos).
 - Verificado: gcc -fsyntax-only (player.c, baxter.c, baxter_fly.c, mouser_boss.c). NO compilado con el toolchain m68k (rescomp regenera chars.h en el build).
+
+### 305 (07/12) Slash: al bloquear un golpe ya no parpadea (solo cuando recibe uno)
+- Pedido de Gustavo: el sprite de Slash parpadeaba al bloquear. Causa (src/slash_boss.c): el bloqueo ponia S.invuln = 6 (para no contar el mismo golpe varias veces) y el parpadeo sale de ese mismo contador (S.blink = invuln & 2 -> sprite oculto), asi que tambien titilaba unos 6 cuadros.
+- Campo nuevo S.invNoBlink: el bloqueo lo pone en 1 (la invulnerabilidad de 6 cuadros sigue igual) y el parpadeo solo corre con invNoBlink == 0; un golpe real (S.invuln = SL_INVULN) lo pone en 0 y se limpia al terminar la invulnerabilidad. El parpadeo de la muerte (SL_DYING) y el de la paleta con poca vida no cambian; no cambia ninguna mecanica (el bloqueo sigue sin dano, con su sonido y su cooldown).
+- Verificado: gcc -fsyntax-only (slash_boss.c). NO compilado con el toolchain m68k ni probado en consola.
