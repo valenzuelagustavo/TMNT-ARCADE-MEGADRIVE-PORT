@@ -15,7 +15,7 @@ Que hace 'lite' (el codigo lo acompana con `#if TMNT_LITE` / `#if TMNT_FULL`; ve
   1. Saca ENTRADAS (se comentan con "//LITE "): cut_city*.res (cutscene de la ciudad), cut_skate_far.res (cutscene de las patinetas), los paneles de mode_select.res (MEGA / ARCADE),
      profiles.res (perfiles), las 4 hojas COMICS de las tortugas (*_player_toys), el logo y el esqueleto del credito de
      SanSenpai (menus.res) y intro_title_pcm (la intro cantada).
-  2b. SFX unificados (SFX_ALIAS): elevator_door = capsule_door, iron_ball = foot_soldier_explode, hydrant = hydrant_water (src/audio.h).
+  2b. SFX unificados (SFX_ALIAS): elevator_door = capsule_door, iron_ball = foot_soldier_explode, hydrant = hydrant_water, drill = elevator_tecnodrome, boss_hit = boss_hit_v2 (src/audio.h).
   2. Los VOICE OVER (WAV) pasan a UNA muestra de silencio de 256 bytes (res/audio/lite/silence.wav): el codigo sigue
      existiendo y llamandolos, no suenan y no pesan.
   3. Pistas del paquete XGM2 que LITE no usa (The Sewers del arcade, SanSenpai, perfiles, Spring is Here, Enter Your Name)
@@ -61,6 +61,8 @@ SFX_ALIAS = {
     'elevator_door_sfx': 'capsule_door_sfx',
     'iron_ball_sfx': 'foot_soldier_explode',
     'hydrant_sfx': 'hydrant_water_sfx',
+    'drill_sfx': 'elevator_tecnodrome_sfx',   # (08/12) 15.360 B
+    'boss_hit': 'boss_hit_v2_sfx',            # (08/12) 1.280 B (res/player.c lo define a mano: no ve src/audio.h)
 }
 
 # --- 3. Pistas del paquete XGM2 que LITE no usa -> VGM vacio --------------------------------------

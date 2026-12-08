@@ -2,9 +2,14 @@
 #include "player_hitbox.h"   // playerAtkReach: alcance por frame medido sobre el arte
 #include "player_offsets.h"  // playerFrameDXTab: desplazamiento en X de cada frame
 #include "audio.h"
+#include "build_config.h"   // (08/12) TMNT_LITE
 #include "cpu_ally.h"       // (03/12) co-op CPU: la IA es un joypad virtual
 #include "hud.h"            // playerJoy
 #include "scenes.h"        // (28/11) victoryMusicStart: la musica de victoria arranca con el Cowabunga
+
+#if TMNT_LITE
+#define boss_hit boss_hit_v2_sfx   // (08/12) LITE: SFX unificado (mismo alias que src/audio.h: este archivo incluye el audio.h de res/, que no lo trae)
+#endif
 
 extern bool scaleThrowForce;   // (23/11) enemy.c: la llave siempre va hacia la pantalla (pantalla de control de Baxter)
 

@@ -4,7 +4,7 @@
 > sin voice over (35 WAV -> una muestra de silencio), sin la intro cantada (la intro suena con el vgm "Opening Demo"), sin las hojas
 > COMICS de las tortugas (COLOR MODE = NORMAL / MIRAGE), sin el selector MEGA / ARCADE, sin el tema de The Sewers del Arcade (ni la
 > eleccion de tema en la pausa), sin la cutscene de la ciudad (tras la nieve), sin el credito de SanSenpai35, sin los perfiles (el
-> atracto va directo a la tabla de puntajes), sin la pantalla de iniciales (los puntajes entran con LEO / MIK / DON / RAF) y con 3 SFX
+> atracto va directo a la tabla de puntajes), sin la pantalla de iniciales (los puntajes entran con LEO / MIK / DON / RAF) y con 5 SFX
 > unificados (src/audio.h). Los recursos los saca `tools/gen_lite_res.py` (lo corren los .bat de LITE; deja los .res como estaban al
 > terminar) y el codigo lo acompana con `#if TMNT_LITE` / `#if TMNT_FULL`. **Un `make` pelado ya no sirve para LITE** (falta
 > `music_intro_arcade`): hay que usar `build_rom_plain.bat`, `build_rom_lang.bat <idioma> lite` o `build_rom_tester.bat lite`.
