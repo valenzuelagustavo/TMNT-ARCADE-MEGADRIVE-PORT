@@ -42,6 +42,7 @@
 #include "menus.h"          // hs_portraits
 #include "audio.h"          // music_profiles (iniciales), music_charselect (tabla)
 #include "hiscore.h"
+#include "heap_guard.h"   // (08/12) heapGuardHits (marcas TESTER)
 #include "cpu_ally.h"       // (03/12) la CPU no carga iniciales
 #include "hiscore_gfx.h"
 #include "text.h"          // (29/11) textos en ingles / espanol / portugues
@@ -110,6 +111,27 @@ static void hsTraceZ(void) {
     buf[n] = 0;
     VDP_drawTextEx(BG_A, buf, TILE_ATTR(PAL3, TRUE, FALSE, FALSE), 0, 1, CPU);
 }
+// (08/12) Marca + fila 2 con el estado del sistema: I = nivel de la mascara de interrupciones del 68k (7 = apagadas: nunca llega el VBlank),
+// T = intTrace de SGDK (distinto de 0 = "dentro de una interrupcion"), S = parte baja de la direccion de la pila, G = cuantas veces
+// heapGuardFix encontro pisado el centinela del heap.
+extern vu16 intTrace;
+static void hsTraceSys(const char* code) {
+    char b[28]; u16 n = 0;
+    volatile u8 probe;
+    u16 sp = (u16)(u32)&probe;
+    u16 ti = (u16)intTrace;
+    b[n++] = 'I'; b[n++] = (char)('0' + (SYS_getInterruptMaskLevel() & 7));
+    b[n++] = ' '; b[n++] = 'T';
+    for (s16 sh = 12; sh >= 0; sh -= 4) { u16 d = (u16)((ti >> sh) & 15); b[n++] = (char)(d < 10 ? '0' + d : 'A' + d - 10); }
+    b[n++] = ' '; b[n++] = 'S';
+    for (s16 sh = 12; sh >= 0; sh -= 4) { u16 d = (u16)((sp >> sh) & 15); b[n++] = (char)(d < 10 ? '0' + d : 'A' + d - 10); }
+    b[n++] = ' '; b[n++] = 'G';
+    b[n++] = (char)('0' + (heapGuardHits / 10) % 10); b[n++] = (char)('0' + heapGuardHits % 10);
+    b[n] = 0;
+    hsTrace(code, -1, -1);
+    VDP_drawTextEx(BG_A, b, TILE_ATTR(PAL3, TRUE, FALSE, FALSE), 0, 2, CPU);
+}
+#define HS_TRACES(c) hsTraceSys(c)
 #define HS_TRACE(c, a, b) hsTrace(c, a, b)
 #define HS_TRACEC(a, b, v) hsTraceC(a, b, v)
 #define HS_TRACEZ() hsTraceZ()
@@ -119,6 +141,7 @@ static void hsTraceZ(void) {
                      const u16 mkTile = (u16)TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, TILE_FONT_INDEX + ('#' - 32));
 #define HS_MK(k) do { *(vu32*)VDP_CTRL_PORT = VDP_WRITE_VRAM_ADDR(mkAdr + 2 * (k)); *(vu16*)VDP_DATA_PORT = mkTile; } while (0)
 #else
+#define HS_TRACES(c) ((void)0)
 #define HS_TRACE(c, a, b) ((void)0)
 #define HS_TRACEC(a, b, v) ((void)0)
 #define HS_TRACEZ() ((void)0)
@@ -386,8 +409,11 @@ static Sprite* hsPortrait(u8 ch, s16 x, s16 y, u16 pal) {
 }
 
 static void hsSceneBegin(void) {
+    HS_TRACES("B1");
     clearSceneEx(TRUE);               // la musica sigue de una pantalla a la otra
+    HS_TRACES("B2");
     SPR_initEx(4 * 128 + 16);         // 4 retratos de 128 tiles
+    HS_TRACES("B3");
     VDP_setScreenWidth320();
     VDP_setBackgroundColor(0);
 }
@@ -540,7 +566,7 @@ static void hsEntryAll(HsInput* in, u8 n) {
 
 SceneId showHiscoreEntry(void) {
     for (u8 k = 0; k < MAX_PLAYERS; k++) hsNew[k] = -1;
-    HS_TRACE("H0", -1, -1);
+    HS_TRACES("H0");
     // La SRAM se lee con el sonido callado (ver hsSramIO).
     XGM2_stop();
     HS_TRACE("S0", -1, -1);
@@ -611,6 +637,7 @@ SceneId showHiscoreEntry(void) {
         HS_TRACE("H5", -1, -1);
     }
 #endif
+    HS_TRACES("E9");                  // (08/12) la carga de iniciales termino: sigue la tabla
     return SCENE_HISCORE_BOARD;
 }
 
@@ -649,6 +676,7 @@ bool hiscoreBoardAttract = FALSE;
 SceneId showHiscoreBoard(void) {
     bool attract = hiscoreBoardAttract;   // (22/10) viene de los perfiles
     hiscoreBoardAttract = FALSE;
+    HS_TRACES("B0");
     hiscoreLoad();
     hsSceneBegin();
     hsLoadGfx(hsGradBoardTiles);
