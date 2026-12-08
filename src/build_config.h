@@ -47,11 +47,12 @@
 #define TMNT_TESTER 0
 #endif
 
-// (08/12) DIAGNOSTICO del cuelgue tras el game over (DEVLOG 321). 1 = hiscore.c NO toca la SRAM ni el bus del Z80 (hsSramIO y hsMedIO
-// salen de una): la tabla queda siempre la de fabrica y no se guarda nada. Por defecto vale 1 SOLO en los builds TESTER; los
-// builds normales no cambian. Cuando se resuelva, ponerlo en 0.
+// (08/12) DIAGNOSTICO del cuelgue tras el game over (DEVLOG 321-322). 1 = hiscore.c NO toca la SRAM ni el bus del Z80 (hsSramIO y
+// hsMedIO salen de una): la tabla queda siempre la de fabrica y no se guarda nada. Con 1 el cuelgue no se repitio en 5 pasadas
+// (con la SRAM se colgaba 3 de 4), asi que la lectura paso al arranque. Por defecto 0 en todos los builds; compilar con
+// -DTMNT_HS_NOSRAM=1 solo para repetir la prueba.
 #ifndef TMNT_HS_NOSRAM
-#define TMNT_HS_NOSRAM (TMNT_TESTER)
+#define TMNT_HS_NOSRAM 0
 #endif
 
 // (29/11) IDIOMA de los textos (src/text.h): se elige al compilar con -DTMNT_LANG=1 (espanol) o 2
