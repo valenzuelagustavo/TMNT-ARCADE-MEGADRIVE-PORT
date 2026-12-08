@@ -62,16 +62,19 @@ SPRITE foot_soldier "sprites/foot_soldier_purple_13x13.png" 13 13 FAST 4
 
 // (13/11) La llave hacia la pantalla: 3 cuadros de 112x128 (14x16 tiles) del morado "lanzado hacia
 // la camara", la misma paleta que el morado (PAL2). Sin animacion propia: enemy.c pasa los cuadros a mano.
-SPRITE foot_scale_throw "sprites/foot_scale_throw.png" 14 16 FAST 0
+// (07/12) Hojas nuevas de Gustavo (sombra en trama + cuadros nuevos de la llave): se linkean las de sprites/rt/, que genera
+// tools/gen_foot_rt_sheets.py repintando CADA COLOR a su indice en la paleta del juego (PAL2 = hoja del morado, PAL3 = la del blanco);
+// las originales traen 7/8 (y 1/3) cruzados y saldrian con los colores trocados. foot_scale_purple.png reemplaza a foot_scale_throw.png.
+SPRITE foot_scale_throw "sprites/rt/foot_scale_purple.png" 14 16 FAST 0
 // (13/11) Lo mismo para el NARANJA: los mismos cuadros y la misma paleta (PAL2); solo cambian dos indices
 // (2 -> 10 y 3 -> 9: los del traje morado por los del naranja). ~2,4 KB en ROM.
-SPRITE foot_scale_throw_orange "sprites/foot_scale_throw_orange.png" 14 16 FAST 0
+SPRITE foot_scale_throw_orange "sprites/rt/foot_scale_throw_orange.png" 14 16 FAST 0
 // (13/11) Y para el BLANCO y el del CUCHILLO (van en PAL3, con la paleta del blanco): los mismos cuadros con los
 // indices de esa paleta (tools/gen_scale_throw_recolor.py).
 SPRITE foot_scale_throw_white "sprites/foot_scale_throw_white.png" 14 16 FAST 0
 // (13/11) Y para el AMARILLO (PAL2, la paleta del morado; tools/gen_scale_throw_recolor.py). El de la pistola y el del
 // abanico usan el del naranja.
-SPRITE foot_scale_throw_yellow "sprites/foot_scale_throw_yellow.png" 14 16 FAST 0
+SPRITE foot_scale_throw_yellow "sprites/rt/foot_scale_throw_yellow.png" 14 16 FAST 0
 
 // Foot Soldier Naranja: sheet de 416x936 = grilla 4x9 de frames de 104x104px.
 // Misma grilla que las tortugas/regular. Usa PAL2 (la paleta unica de enemigos).
@@ -87,7 +90,7 @@ SPRITE foot_scale_throw_yellow "sprites/foot_scale_throw_yellow.png" 14 16 FAST 
 // ROM (rip_arcade_foot.py + gen_foot_sheet_arcade.py --pal, ver DEVLOG), misma grilla
 // de 104x104 y la misma paleta; 18 filas (ORANGE_ANIM_* en enemy.h). Lo de arriba
 // describe la hoja vieja. Los ataques van con frames a mano (tiempos del arcade).
-SPRITE foot_soldier_orange "sprites/Foot_Soldier_Orange_new.png" 13 13 FAST 4
+SPRITE foot_soldier_orange "sprites/rt/Foot_Soldier_Orange_new_sombra.png" 13 13 FAST 4
 
 // Foot Soldier BLANCO (espada larga): sheet de 832x1040 = grilla 8x10 de
 // frames de 104x104px. Misma grilla que el naranja y las tortugas.
@@ -161,7 +164,7 @@ SPRITE shuriken_sprite "sprites/shuriken_anim.png" 2 2 FAST 4
 //   [5] Muerte (6f)
 //   [6] [7] [8] Golpe recibido (1f cada una, se alternan en cada golpe)
 // Va a 6 ticks por frame (ver YELLOW_TICKS en enemy.h).
-SPRITE foot_soldier_yellow "sprites/Foot_Soldier_Yellow_boomerang.png" 12 13 FAST 6
+SPRITE foot_soldier_yellow "sprites/rt/Foot_Soldier_Yellow_boomerang_sombra.png" 12 13 FAST 6
 
 // El boomerang: 32x32 = 4x4 tiles, PAL2. [0] girando (8f, en loop)
 // [1] le pega a una tortuga (2f) | [2] roto por un golpe de tortuga (3f).
@@ -181,11 +184,11 @@ SPRITE boomerang_sprite "sprites/boomerang.png" 4 4 FAST 4
 //                        [3] martillazo 6f [4] golpe 3f [5] cae 4f
 //   foot_spear   136x104 [0] idle [1] walk 8f [2] walk up 8f [3] estocada 5f
 //                        [4] tira la lanza 6f [5] golpe [6] cae 4f
-SPRITE foot_gun "sprites/foot_gun_gen.png" 18 13 FAST 6
+SPRITE foot_gun "sprites/rt/foot_gun_gen_sombra.png" 18 13 FAST 6
 // (09/11) Celda 112x104 (era 112x96) y 10 filas: se sumaron salto del escalon, pared y caida boca abajo (tools/foot_weapons_purple_rows.py).
 // SPRITE foot_hammer "sprites/foot_hammer_gen.png" 14 13 FAST 6   // (07/12) HOJA UNICA (ahorra ~100 KB para la edicion LITE): la hoja del ARCADE MODE ya no se linkea; el ARCADE usa la del MEGA MODE y el color del arcade lo da la paleta (footArcadePal, enemy.c). Para volver a la hoja del arcade: descomentar esta linea y el '? &...' de enemySheetDef (enemy.c). (El martillo del ARCADE era naranja; con la hoja unica queda en la gama del morado.)
 // (08/11) MEGA MODE: martillo en la gama del Purple (el de arriba, naranja, es del ARCADE MODE).
-SPRITE foot_hammer_mega "sprites/foot_hammer_mega.png" 14 13 FAST 6
+SPRITE foot_hammer_mega "sprites/rt/foot_hammer_mega.png" 14 13 FAST 6
 // (09/11) Celda 144x104 (era 144x72) y 11 filas: idem martillo (tools/foot_weapons_purple_rows.py).
 SPRITE foot_spear "sprites/foot_spear_gen.png" 18 13 FAST 6
 // Proyectiles: la bala del fusil ([0] en vuelo, [1] chispas en el piso, 6f)
@@ -194,7 +197,7 @@ SPRITE foot_gun_fx "sprites/foot_gun_fx.png" 2 4 FAST 3
 // (09/11) El foot soldier del ABANICO (kind 07 del arcade; en la ROM figura como 'axe'): tools/gen_foot_weapons_md.py fan,
 // celda 72x72, pies (36,64), las mismas filas que foot_gun (FAN_ANIM_* = GUN_ANIM_*): [3] tira las ondas
 // (6f), [4] patada alta (5f). Su onda (kind 08): tools/gen_foot_fan_fx.py, 16x32, 4 cuadros (gira), origen (8,24).
-SPRITE foot_fan "sprites/foot_fan_gen.png" 12 13 FAST 6
+SPRITE foot_fan "sprites/rt/foot_fan_gen_sombra.png" 12 13 FAST 6
 SPRITE foot_fan_fx "sprites/foot_fan_fx.png" 2 4 FAST 4
 SPRITE foot_spear_fx "sprites/foot_spear_fx.png" 12 5 FAST 0
 
