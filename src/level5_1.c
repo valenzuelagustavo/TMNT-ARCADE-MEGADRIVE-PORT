@@ -610,23 +610,26 @@ static s16 pileTake(void) {
 #define THR_MAX          2
 // (02/12) El cuerpo ya no es fw_thr_body (rip del arcade, con otra combinacion de colores): es el foot soldier
 // MORADO de la hoja comun (foot_soldier, fila ENEMY_ANIM_MISSILE = bomba sobre la cabeza), en su misma paleta.
-// Celda de 104 (pies en la fila 96, como los enemigos). Mira a la DERECHA (se espeja con dir < 0); el objeto sigue
-// siendo el sprite aparte (fw_thr_rocket / fw_thr_tire, arte mirando a la izquierda).
+// Celda de 104 (pies en la fila 96, como los enemigos). A diferencia del resto de la hoja, la fila MISSILE mira a la
+// IZQUIERDA (igual que el cuerpo del arcade): se espeja con dir > 0 (08/12: antes estaba al reves). El objeto es el sprite
+// aparte (fw_thr_rocket / fw_thr_tire, arte mirando a la izquierda) y va apoyado en las manos del soldado.
 #define THR_BW         104     // celda del cuerpo (pies en la fila THR_BFEET)
 #define THR_BFEET       96
-// Mano de la tortuga-foot en cada cuadro de MISSILE (0-2 marcha, 3 apunta): X respecto de los pies espejada a "mira a
-// la izquierda" (como el arte del objeto) y alto sobre los pies (tools: centro del dorado mas alto de cada cuadro).
-static const s8 thrHandXL[4] = { -5, -13, -11, 3 };
+// Mano (el guante dorado, el mas alto) de la tortuga-foot en cada cuadro de MISSILE (0-2 marcha, 3 apunta): X respecto
+// de los pies con el arte tal cual (mira a la izquierda, como el del objeto) y alto sobre los pies.
+static const s8 thrHandXL[4] = { 5, 13, 11, -3 };
 static const u8 thrHandUp[4] = { 65,  63,  64, 69 };
 // Objeto respecto de la mano (los mismos corrimientos que tenia con el cuerpo del arcade): misil en marcha / apuntando, goma ídem.
-#define THR_ROCKET_DX   (-19)
-#define THR_ROCKET_DY     28
-#define THR_ROCKET_AIM_DX (-27)
-#define THR_ROCKET_AIM_DY  36
-#define THR_TIRE_DX     (-19)
-#define THR_TIRE_DY       52
-#define THR_TIRE_AIM_DX (-35)
-#define THR_TIRE_AIM_DY   56
+// (08/12) El misil ya no trae brazos (tools/strip_rocket_arms.py): su borde de abajo apoya en las dos manos del soldado
+// (la dorada y la oscura, ~16 px a su izquierda), centrado entre ellas.
+#define THR_ROCKET_DX   (-41)
+#define THR_ROCKET_DY     13
+#define THR_ROCKET_AIM_DX (-37)
+#define THR_ROCKET_AIM_DY  16
+#define THR_TIRE_DX     (-43)
+#define THR_TIRE_DY       47
+#define THR_TIRE_AIM_DX (-39)
+#define THR_TIRE_AIM_DY   51
 // Objeto en la mano, mirando a la izquierda (ROM): borde izquierdo (ox) y borde de
 // ARRIBA (oy sobre los pies) de su celda (misil 64x32, goma 64x64).
 #define THR_OBJ_W       64
@@ -979,7 +982,7 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
                 continue;
             }
         }
-        SPR_setHFlip(thr[i].s, thr[i].dir < 0);   // (02/12) el arte del foot mira a la derecha (el del objeto, a la izquierda)
+        SPR_setHFlip(thr[i].s, thr[i].dir > 0);   // (08/12) la fila MISSILE mira a la izquierda, como el objeto
         SPR_setPosition(thr[i].s, (s16)(thr[i].x - THR_BW / 2 - camX), (s16)(thr[i].y - THR_BFEET - stageCamY));
         SPR_setDepth(thr[i].s, (s16)-thr[i].y);
         if (thr[i].o) {
