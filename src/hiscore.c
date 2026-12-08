@@ -141,79 +141,58 @@ static void hsTraceSys(const char* code) {
 #define HS_TRACE(c, a, b) hsTrace(c, a, b)
 #define HS_TRACEC(a, b, v) hsTraceC(a, b, v)
 #define HS_TRACEZ() hsTraceZ()
-// (08/12) Marcas DIRECTAS al VDP para la ventana de la SRAM (fila 3, columna k: un '#'): no llaman a ninguna funcion de SGDK (que
-// podria leer constantes / tablas de salto de la ROM alta, tapada por la SRAM). HS_MK_DECL() va ANTES de habilitar la SRAM.
-#define HS_MK_DECL() u16 mkAdr = (u16)(VDP_getBGAAddress() + 2 * (3 * VDP_getPlaneWidth())); \
-                     const u16 mkTile = (u16)TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, TILE_FONT_INDEX + ('#' - 32));
-#define HS_MK(k) do { *(vu32*)VDP_CTRL_PORT = VDP_WRITE_VRAM_ADDR(mkAdr + 2 * (k)); *(vu16*)VDP_DATA_PORT = mkTile; } while (0)
 #else
 #define HS_TRACES(c) ((void)0)
 #define HS_TRACE(c, a, b) ((void)0)
 #define HS_TRACEC(a, b, v) ((void)0)
 #define HS_TRACEZ() ((void)0)
-#define HS_MK_DECL()
-#define HS_MK(k) ((void)0)
 #endif
 
 static u8 hsBuf[HS_SRAM_SIZE];
 
-// (08/12) HIPOTESIS (DEVLOG 324): en FULL, habilitar y deshabilitar la SRAM (0xA130F1) puede dejar las ventanas de bank switch
-// 6 y 7 (0x300000 / 0x380000, donde SGDK mapea los datos FAR) apuntando a otro banco que el que SGDK cree que tiene (banks[] en
-// mapper.c): en Genesis Plus GX el registro 0xA130F1 es del mapper SSF y al apagar la SRAM el emulador parece devolver 0x200000-0x3FFFFF a la
-// ROM "plana". Sintomas de TODO el rastro: tras leer la SRAM se ve texto roto o ausente (fuentes en los bancos FAR), tiles equivocados,
-// audio muerto y, a veces, cuelgue / cierre del emulador. Se reescriben las dos ventanas con el valor que SGDK tiene anotado (en hardware
-// eso es escribir lo mismo que ya habia). Se llama con la SRAM ya deshabilitada y las interrupciones todavia apagadas.
-#if TMNT_FULL
-static void hsRestoreBanks(void) {
-    SYS_setBank(6, SYS_getBank(6));
-    SYS_setBank(7, SYS_getBank(7));
-}
-#else
-#define hsRestoreBanks() ((void)0)
-#endif
 // (30/11) Modo de SRAM (ver arriba): 0 = todavia sin determinar, 1 = clasica, 2 = extendida de la Everdrive.
 static u8 hsSramMode = 0;
 
-// Copia SRAM <-> hsBuf. Sin datos constantes adentro (la ROM alta no se ve).
-// (23/10) Al escribir, se relee lo escrito y se reintenta (hasta 3 veces) si
-// algun byte no quedo: en el log de BlastEm/Gens KMod queda si la SRAM no
-// responde (cabecera mal leida por el emulador, SRAM no mapeada).
+// (08/12) CAUSA DEL CUELGUE TRAS EL GAME OVER (DEVLOG 325). En una ROM con cabecera "SEGA SSF" (la edicion FULL), Genesis Plus GX trata
+// el registro 0xA130F1 como parte del mapper SSF: al escribirle 1 (SRAM_enable) la region 0 (0x000000-0x07FFFF, donde esta el CODIGO
+// de hsSramIO, la tabla de saltos de SGDK, etc.) pasa a mostrar OTRA pagina de la ROM, y el 68k sigue ejecutando lo que haya ahi
+// (basura): cuelgue o cierre del emulador, distinto segun lo que caiga. Se reprodujo en el core de GPGX (RetroArch): con la ventana
+// de SRAM abierta la CPU se queda parada; duplicando el codigo en la pagina siguiente (+0x80000) deja de colgarse; ejecutandolo
+// desde la RAM, tampoco. Por eso lo unico que corre con la SRAM habilitada es esta rutina, copiada a la pila y ejecutada ahi.
+// hsRamCode = rutina de 68000 ya ensamblada (tools/hs_sram_ram.s es la fuente), llamada como
+//   u32 f(u8* buf, u32 write, u32 size): SRAM_enable; escribe (con verificacion y hasta 3 intentos) o lee size bytes
+//   (los impares desde 0x200001); SRAM_disable; devuelve 1 si anduvo. No toca nada mas (guarda y devuelve d2-d5 / a2).
+#define HS_RAMFN_WORDS 63
+static const u16 hsRamCode[HS_RAMFN_WORDS] = {
+    0x48E7, 0x3C20, 0x246F, 0x0018, 0x282F, 0x001C, 0x2A2F, 0x0020,
+    0x5385, 0x13FC, 0x0001, 0x00A1, 0x30F1, 0x4A84, 0x6700, 0x003E,
+    0x7602, 0x204A, 0x43F9, 0x0020, 0x0001, 0x3405, 0x1298, 0x5489,
+    0x51CA, 0xFFFA, 0x204A, 0x43F9, 0x0020, 0x0001, 0x3405, 0x1011,
+    0xB018, 0x6600, 0x000E, 0x5489, 0x51CA, 0xFFF4, 0x7001, 0x6000,
+    0x0020, 0x51CB, 0xFFCE, 0x7000, 0x6000, 0x0016, 0x204A, 0x43F9,
+    0x0020, 0x0001, 0x3405, 0x10D1, 0x5489, 0x51CA, 0xFFFA, 0x7001,
+    0x13FC, 0x0000, 0x00A1, 0x30F1, 0x4CDF, 0x043C, 0x4E75,
+};
+typedef u32 (*HsRamFn)(u8* buf, u32 write, u32 size);
+
+// Copia SRAM <-> hsBuf. Las interrupciones apagadas y el Z80 frenado (el driver de sonido lee de la ROM); con la SRAM habilitada la
+// ROM de 0x200000 en adelante no se ve (por eso todo va de una, a un buffer en RAM).
+// (23/10) Al escribir, se relee lo escrito y se reintenta (hasta 3 veces) si algun byte no quedo: en el log de BlastEm/Gens KMod
+// queda si la SRAM no responde (cabecera mal leida por el emulador, SRAM no mapeada).
 static bool hsSramIO(bool write) {
 #if TMNT_HS_NOSRAM
     (void)write;
     return FALSE;                     // (08/12) diagnostico: ni SRAM ni bus del Z80 (build_config.h)
 #endif
-    bool ok = TRUE;
-    // (08/12) Con la SRAM habilitada la ROM de 0x200000 en adelante desaparece: que no quede un DMA con origen en la ROM
-    // pendiente en la cola ni en curso (DEVLOG 322).
-    DMA_flushQueue();
-    DMA_waitCompletion();
+    u16 code[HS_RAMFN_WORDS];         // la rutina corre desde la pila (RAM): ver arriba
+    for (u16 i = 0; i < HS_RAMFN_WORDS; i++) code[i] = hsRamCode[i];
     SYS_disableInts();
     HS_TRACEC('M', '0', write);        // (08/12) ints apagadas; fila 1: bus / reset del Z80 antes de pedirlo
     HS_TRACEZ();
     Z80_requestBus(TRUE);
     HS_TRACEC('M', '1', write);        // el 68k tiene el bus del Z80
     HS_TRACEZ();
-    HS_MK_DECL()
-    SRAM_enable();
-    HS_MK(0);                          // SRAM habilitada (columna 0 de la fila 3)
-    if (write) {
-        for (u16 tries = 0; tries < 3; tries++) {
-            for (u16 i = 0; i < HS_SRAM_SIZE; i++) SRAM_writeByte(i, hsBuf[i]);
-            ok = TRUE;
-            for (u16 i = 0; i < HS_SRAM_SIZE; i++)
-                if (SRAM_readByte(i) != hsBuf[i]) { ok = FALSE; break; }
-            if (ok) break;
-        }
-    } else {
-        hsBuf[0] = SRAM_readByte(0);
-        HS_MK(1);                      // primer byte leido
-        for (u16 i = 1; i < HS_SRAM_SIZE; i++) hsBuf[i] = SRAM_readByte(i);
-    }
-    HS_MK(2);                          // lectura / escritura hecha
-    SRAM_disable();
-    hsRestoreBanks();                  // (08/12) ver arriba
-    HS_MK(3);                          // SRAM deshabilitada, todavia con el bus del Z80
+    bool ok = ((HsRamFn)(void*)code)(hsBuf, write ? 1 : 0, HS_SRAM_SIZE) != 0;   // SRAM habilitada SOLO adentro de esta llamada
     HS_TRACEC('M', '4', write);        // SRAM deshabilitada
     Z80_releaseBus();
     SYS_enableInts();
@@ -242,8 +221,6 @@ static bool hsMedIO(bool write) {
 #endif
     bool ok = TRUE;
     const u8 keep = (u8)SYS_getBank(6);
-    DMA_flushQueue();                 // (08/12) igual que en hsSramIO: sin DMA de la ROM mientras se cambia la region 6
-    DMA_waitCompletion();
     SYS_disableInts();
     Z80_requestBus(TRUE);
     *HS_MED_CTRL0 = HS_MED_P;
@@ -273,7 +250,6 @@ static bool hsMedIO(bool write) {
         }
     }
     *HS_MED_REG6 = keep;                             // la region 6 vuelve a lo que tenia (datos FAR)
-    hsRestoreBanks();                                // (08/12) y la 7 tambien (ver hsRestoreBanks)
     Z80_releaseBus();
     SYS_enableInts();
     if (!ok) KLog("hiscore: la SRAM extendida (Everdrive, banco 31) no guardo los datos");
