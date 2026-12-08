@@ -2475,9 +2475,10 @@ const SpriteDefinition* playerSheetDef(u8 ch) {
 }
 
 const SpriteDefinition* jumpShadowDef(void) {
-    // (06/12) La sombra negra tramada va en COMICS y tambien en GAME LEVEL = ARCADE (como la sombra del piso de las hojas
-    // nuevas del artista); en NORMAL sigue el ovalo gris (indice 4 de PAL1).
-    return (colorMode == COLOR_MODE_COMICS || dificultad == DIFICULTAD_ARCADE) ? &jump_shadow_toys : &jump_shadow;
+    // (06/12) La sombra negra tramada iba en COMICS y en GAME LEVEL = ARCADE (como la sombra del piso de las hojas nuevas
+    // del artista); (07/12) ahora en TODOS los modos: elipse negra con tramado (indice 1 de PAL1, negro en todas las
+    // paletas de las tortugas). El ovalo gris (jump_shadow, indice 4) ya no se usa.
+    return &jump_shadow_toys;
 }
 
 #define IDW_RED_LIGHT  RGB24_TO_VDPCOLOR(0xE61800)

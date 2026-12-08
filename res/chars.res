@@ -73,6 +73,7 @@ SPRITE hit_buttons "/sprites/hit_buttons.png" 10 4 FAST 0
 // Usa la paleta de las tortugas (PAL1): no lleva PALETTE.
 SPRITE jump_shadow "/sprites/jump_shadow.png" 4 1 FAST 0
 // (06/12) TOYS: la misma sombra en negro tramado (el indice 4 de la paleta TOYS es una piel, no un gris).
+// (07/12) Ahora es la sombra del salto en TODOS los modos (jumpShadowDef); jump_shadow (gris) ya no se usa.
 SPRITE jump_shadow_toys "/sprites/jump_shadow_toys.png" 4 1 FAST 0
 
 // (17/11) Globo "COWABUNGA!" del salto de alegria (player.c, playerCheerStart/Step). 104x48 = 13x6 tiles; el arte

@@ -970,6 +970,7 @@ extern u8 colorMode;
 // (06/12) La hoja de la tortuga 'ch' (0 Leo, 1 Mike, 2 Don, 3 Raph = playerChar()) segun colorMode (COMICS: la recoloreada).
 const SpriteDefinition* playerSheetDef(u8 ch);
 // (06/12) La sombra del salto (jump_shadow); con COMICS la negra tramada (el indice 4 de PAL1 ahi es una piel).
+// (07/12) Siempre la negra tramada (jump_shadow_toys), como la de las hojas nuevas de los enemigos.
 const SpriteDefinition* jumpShadowDef(void);
 // Golpe contra un objetivo EN EL AIRE, sin lane (ver player.c).
 bool playerAttackHitsFlying(const Player* p, s16 targetCX, s16 top, s16 bot,
