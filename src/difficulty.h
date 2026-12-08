@@ -40,6 +40,9 @@ void difficultySetPlayers(u8 numPlayers);
 u8   diffWaveExtra(u8 n);
 // Espera entre ataques escalada.
 u16  diffCooldown(u16 base);
+// (08/12) TRUE: diffCooldown devuelve la base (sin el 80/70/60 % de 2 jugadores / ARCADE). Lo prende lvl61Init en el 6-1 con
+// 2 jugadores (CPU) y lo apaga lvl61Release y difficultySetPlayers.
+void diffCooldownFlat(bool on);
 // Vida de un jefe escalada.
 s16  diffBossHp(s16 base);
 // (14/11) Vida de los jefes DEL ARCADE (Granitor, Traag, Krang): golpes = base + 'perPlayer' por jugador en

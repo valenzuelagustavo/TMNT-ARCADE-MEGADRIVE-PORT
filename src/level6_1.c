@@ -43,6 +43,7 @@
 #include "player.h"            // (05/12) dificultad, DIFICULTAD_ARCADE (esperas del helicoptero)
 #include "hud.h"               // (22/11) hudHealSoon (vanMakeRoom)
 #include "build_config.h"       // (08/12) TMNT_TESTER (marca de VRAM si no entra la camioneta)
+#include "cpu_meter.h"        // (08/12) CPU_METER_COL (la marca de la camioneta va debajo del medidor)
 #include "enemies.h"           // explosion_sprite
 #include "audio.h"
 #include "sfx_mix.h"
@@ -78,11 +79,19 @@ static void sfxHit(void) {
 #define BOOM_T      42
 static struct { Sprite* s; s16 x, y; u16 t; } boom[BOOM_MAX];
 
+// (08/12) CPU con 2 jugadores (medido en un video del nivel completo: 13 defragmentaciones de VRAM en 2,5 min, cada una con
+// 6600 bytes de DMA y 1-2 cuadros perdidos, casi todas al explotar un helicoptero): las explosiones (cosmeticas) NO
+// desfragmentan en 2P; si no entran sin mover nada, se pone la chica o ninguna. Con 1 jugador queda como antes.
+static bool boomRoom(u16 need) {
+    if (numJugadores() >= 2) return (bool)(SPR_getLargestFreeVRAMBlock() >= need);
+    return sprVramFits(need);
+}
+
 static void boomAt(s16 cx, s16 y) {
     sfxBoom(15);
     for (u16 i = 0; i < BOOM_MAX; i++) {
         if (boom[i].s) continue;
-        if (!sprVramFits(explosion_sprite.maxNumTile)) return;
+        if (!boomRoom(explosion_sprite.maxNumTile)) return;
         boom[i].s = SPR_addSprite(&explosion_sprite, -64, -64, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
         if (!boom[i].s) return;
         boom[i].x = (s16)(cx - 32); boom[i].y = (s16)(y - 56); boom[i].t = 0;
@@ -131,7 +140,7 @@ static Sprite* bigBoomMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
 
 static void bigBoomAt(s16 cx, s16 cy) {
     const u16 T = fw_bomb_boom.maxNumTile;
-    if (bigBoom.s[0] || !sprVramFits(T)) { boomAt(cx, (s16)(cy + 24)); return; }
+    if (bigBoom.s[0] || !boomRoom(T)) { boomAt(cx, (s16)(cy + 24)); return; }
     sfxBoom(15);
     Sprite** sp = bigBoom.s;
     sp[0] = bigBoomMaster(0);
@@ -161,7 +170,7 @@ static void bigBoomAt(s16 cx, s16 cy) {
 // abajo. (cx, lane) = el punto del piso; el borde plano de abajo queda ahi. Comparte la estructura de la
 // grande (una a la vez): si hay otra en curso o no entra en la VRAM, la chica.
 static void halfBoomAt(s16 cx, s16 lane) {
-    if (bigBoom.s[0] || !sprVramFits(fw_bomb_boom.maxNumTile)) { boomAt(cx, lane); return; }
+    if (bigBoom.s[0] || !boomRoom(fw_bomb_boom.maxNumTile)) { boomAt(cx, lane); return; }
     Sprite** sp = bigBoom.s;
     sp[0] = bigBoomMaster(0);
     if (!sp[0]) { boomAt(cx, lane); return; }
@@ -478,6 +487,8 @@ static void copRelease(u16 i) {
 }
 
 static bool copStart(bool purple) {
+    // (08/12) Con 2 jugadores UN helicoptero a la vez (CPU y VRAM: cuerpo, 2 rotores, sombra y misiles de cada uno).
+    if (numJugadores() >= 2 && copActive()) return FALSE;
     if (copActive() && (bool)copPurple != purple) return FALSE;   // un color a la vez (PAL3)
     if (copActive() && (u16)(fr61 - copLastSpawn) < COP_SPAWN_GAP) return FALSE;
     u16 i;
@@ -519,7 +530,15 @@ static bool copStart(bool purple) {
 static struct { u8 on, bomb; s16 x, lane, z; s8 dir; u8 acc; Sprite* s; } shot[SHOT_MAX];
 static struct { u8 on; s16 x, lane; u16 t; u8 hitMask; Sprite* s; } flame[FLAME_MAX];
 
+// (08/12) Con 2 jugadores, como mucho 4 balas/misiles y 4 llamas a la vez (los arreglos siguen de 6).
+#define SHOT_CAP_2P   4
+#define FLAME_CAP_2P  4
 static void flameAt(s16 x, s16 lane) {
+    if (numJugadores() >= 2) {
+        u16 n = 0;
+        for (u16 i = 0; i < FLAME_MAX; i++) if (flame[i].on) n++;
+        if (n >= FLAME_CAP_2P) return;
+    }
     for (u16 i = 0; i < FLAME_MAX; i++) {
         if (flame[i].on) continue;
         if (!sprVramFits(sk_flame.maxNumTile)) return;
@@ -534,6 +553,11 @@ static void flameAt(s16 x, s16 lane) {
 // (20/11) bomb = TRUE: MISIL del violeta (sk_missile = el misil de Traag, 80x16, punta a la izquierda, PAL2). Devuelve
 // FALSE si no pudo (VRAM, tope de misiles o lugar): el que llama reintenta mas tarde.
 static bool shotFire(s16 x, s16 lane, s16 z, s8 dir, bool bomb) {
+    if (numJugadores() >= 2) {
+        u16 n = 0;
+        for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].on) n++;
+        if (n >= SHOT_CAP_2P) return FALSE;
+    }
     if (bomb) {
         u16 nm = 0;
         for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].on && shot[i].bomb) nm++;
@@ -978,22 +1002,37 @@ static bool vanBoardStep(Player** pls, u8 nPl, bool jumps) {
 }
 
 #if TMNT_TESTER
-// (08/12) DEPURACION (builds TMNT_TESTER = 1): mientras la camioneta espera VRAM, escribe en la fila 1 (debajo del medidor de
-// CPU) "VAN K0 N172 L0123 F0456 P2": K = que sprite de la camioneta (0-2 tiras, 3 puerta), N = tiles que pide, L = el bloque
-// libre mas grande de la VRAM de sprites, F = el total libre, P = jugadores. Con eso se ve si falta VRAM (F < N) o si
-// esta fragmentada (F >= N pero L < N). Con TMNT_TESTER = 0 desaparece.
+// (08/12) DEPURACION (builds TMNT_TESTER = 1): mientras la camioneta espera VRAM, escribe en el hueco entre los dos HUD (columnas
+// 14-25, filas 2-4, debajo del medidor de CPU de cpu_meter.c) tres renglones de <= 12 caracteres:
+//     "VAN K3 P2"      K = que sprite de la camioneta (0-2 tiras, 3 puerta), P = jugadores
+//     "N072 L0070"     N = tiles que pide, L = el bloque libre mas grande de la VRAM de sprites
+//     "F0070"          F = el total libre
+// Con eso se ve si falta VRAM (F < N) o si esta fragmentada (F >= N pero L < N). Se borra al crearse la camioneta.
+// Con TMNT_TESTER = 0 desaparece.
+static bool vanDbgOn;
+static void vanDbgClear(void) {
+    if (!vanDbgOn) return;
+    vanDbgOn = FALSE;
+    VDP_clearTextArea(14, 2, 12, 3);
+}
 static void vanDbgVram(u16 k, u16 need, u8 nPl) {
     if (vanT & 7) return;
-    char b[40], n[8];
-    u16 i = 0;
+    char b[16], n[8];
+    u16 i;
+    vanDbgOn = TRUE;
+    VDP_clearTextArea(14, 2, 12, 3);
+    i = 0;
     b[i++] = 'V'; b[i++] = 'A'; b[i++] = 'N'; b[i++] = ' ';
     b[i++] = 'K'; b[i++] = (char)('0' + (k & 7));
-    b[i++] = ' '; b[i++] = 'N'; uintToStr(need, n, 3);                                     for (u16 q = 0; n[q]; q++) b[i++] = n[q];
-    b[i++] = ' '; b[i++] = 'L'; uintToStr(SPR_getLargestFreeVRAMBlock(), n, 4);             for (u16 q = 0; n[q]; q++) b[i++] = n[q];
-    b[i++] = ' '; b[i++] = 'F'; uintToStr(SPR_getFreeVRAM(), n, 4);                         for (u16 q = 0; n[q]; q++) b[i++] = n[q];
     b[i++] = ' '; b[i++] = 'P'; b[i++] = (char)('0' + (nPl & 7));
-    b[i] = 0;
-    VDP_drawText(b, 0, 1);
+    b[i] = 0; VDP_drawText(b, CPU_METER_COL, 2);
+    i = 0;
+    b[i++] = 'N'; uintToStr(need, n, 3);                                           for (u16 q = 0; n[q]; q++) b[i++] = n[q];
+    b[i++] = ' '; b[i++] = 'L'; uintToStr(SPR_getLargestFreeVRAMBlock(), n, 4);    for (u16 q = 0; n[q]; q++) b[i++] = n[q];
+    b[i] = 0; VDP_drawText(b, CPU_METER_COL - 1, 3);
+    i = 0;
+    b[i++] = 'F'; uintToStr(SPR_getFreeVRAM(), n, 4);                              for (u16 q = 0; n[q]; q++) b[i++] = n[q];
+    b[i] = 0; VDP_drawText(b, CPU_METER_COL + 1, 4);
 }
 #endif
 
@@ -1037,6 +1076,9 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
         u16 k = 0;
         while (k < 4 && vanSpr[k]) k++;
         if (k >= 4) {
+#if TMNT_TESTER
+            vanDbgClear();
+#endif
             for (u8 j = 0; j < nPl; j++)
                 vanPs[j] = (isPlayerGameOver(pls[j]) || !pls[j]->sprite) ? PS_GONE : PS_WALK;
             vanSt = VS_SETTLE; vanT = 0;
@@ -1196,6 +1238,8 @@ static u16 lvl61WaveAliveCap(s16 waveIdx) {
     (void)waveIdx;
     u8 d = (u8)(diffTier + 2);
     if (d > 7) d = 7;
+    // (08/12) 2 jugadores con un helicoptero en el aire: 2 vivos en total (el helicoptero cuenta como uno, ver stage_level.c)
+    if (numJugadores() >= 2 && copActive() && arcadeLimit61[d] > 2) return 2;
     return arcadeLimit61[d];
 }
 
@@ -1228,6 +1272,7 @@ static void lvl61Init(void) {
     for (u16 k = 0; k < MAX_PLAYERS; k++) boardPl[k] = NULL;
     for (u16 i = 0; i < MAX_ENEMIES; i++) boardEn[i] = NULL;
     boardFootsOff = FALSE;
+    diffCooldownFlat(numJugadores() >= 2);   // (08/12) 2P: los enemigos atacan al ritmo de 1P (CPU)
     sbgSetWrapCols(LVL61_ROAD_COLS);     // (09/11) la curva no entra en la vuelta
     // Las bases de las tablas: viven todo el nivel.
     healSeen = sprDefragCount; healT = 0;               // (09/11)
@@ -1237,6 +1282,7 @@ static void lvl61Init(void) {
 }
 
 static void lvl61Release(void) {
+    diffCooldownFlat(FALSE);                             // (08/12)
     for (u16 i = 0; i < COP_MAX; i++) if (cop[i].st != COP_OFF || cop[i].s[0]) copRelease(i);
     copBaseRelease();
     for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].s) { SPR_releaseSprite(shot[i].s); shot[i].s = NULL; shot[i].on = 0; }
@@ -1343,6 +1389,7 @@ static const StageLevel level61 = {
     .bgSlots      = 448,            // >= 415, el peor caso medido
     .maxAlive1P   = 4,               // (20/11) 5 -> 4 (menos foots a la vez); (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
     .maxAlive2P   = 3,               // (20/11) 4 -> 3
+    .noWaveExtra2P = TRUE,           // (08/12) 2P: sin el +50 % de soldiers por dificultad (CPU: video del nivel, 85-115 %)
     .waveAliveCap = lvl61WaveAliveCap,   // (05/12) tope del arcade por dificultad (2..4)
     .levelW       = SCREEN_W,       // (12/10) la camara no se mueve: corre el fondo
     .walkTop      = NULL,

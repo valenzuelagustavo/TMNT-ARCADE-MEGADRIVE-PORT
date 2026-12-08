@@ -1629,7 +1629,8 @@ SceneId stageLevelRun(const StageLevel* L) {
             !(L->waveBusy && L->waveBusy())) {
             waveIdx++;
             waveSpawned = 0;
-            waveTot = (u8)(L->waves[waveIdx].n + diffWaveExtra(waveSoldiers(&L->waves[waveIdx])));
+            waveTot = (u8)(L->waves[waveIdx].n +
+                           ((L->noWaveExtra2P && nPl >= 2) ? 0 : diffWaveExtra(waveSoldiers(&L->waves[waveIdx]))));
             // (18/11b) ultima oleada: se completa el total de la pelea larga
             if (L->fillTotal && waveIdx == (s16)L->nWaves - 1 && fillSpawned < L->fillTotal &&
                 (u16)fillSpawned + waveTot < L->fillTotal)

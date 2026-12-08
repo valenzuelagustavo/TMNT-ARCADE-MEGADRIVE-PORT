@@ -10,6 +10,7 @@ static u8 diffPlayers = 1;           // jugadores en juego (para diffBossHitsArc
 u8 diffMaxAttackers = DIFF_ATTACKERS_PER_PLAYER;
 
 static u8 waveCarry;                 // centesimos de soldier arrastrados
+static u8 cooldownFlat;              // (08/12) ver diffCooldownFlat
 
 #define DIFF_BOSS_SLOTS 12
 static s16* bossHp[DIFF_BOSS_SLOTS];
@@ -17,6 +18,7 @@ static s16* bossHp[DIFF_BOSS_SLOTS];
 __attribute__((noinline)) void difficultySetPlayers(u8 numPlayers) {
     if (numPlayers < 1) numPlayers = 1;
     diffPlayers = numPlayers > 4 ? 4 : numPlayers;
+    cooldownFlat = 0;                // (08/12) cada nivel que lo quiera lo vuelve a prender en su init
     u8 arcade = (dificultad == DIFICULTAD_ARCADE) ? 1 : 0;
     u8 tier = (u8)(numPlayers - 1 + arcade);
     if (tier > DIFF_TIER_MAX) tier = DIFF_TIER_MAX;
@@ -43,7 +45,10 @@ __attribute__((noinline)) u8 diffWaveExtra(u8 n) {
     return (u8)(acc / 100);
 }
 
+void diffCooldownFlat(bool on) { cooldownFlat = on ? 1 : 0; }
+
 __attribute__((noinline)) u16 diffCooldown(u16 base) {
+    if (cooldownFlat) return base;
     return (u16)(((u32)base * cooldownPct[diffTier] + 50) / 100);
 }
 

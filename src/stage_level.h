@@ -324,6 +324,9 @@ typedef struct {
     // por linea (parpadeo) y la CPU (slowdown): afinarlo probando.
     u16           maxAlive1P;
     u16           maxAlive2P;
+    // (08/12) TRUE: con 2 o mas jugadores las oleadas NO suman los soldiers extra de la dificultad (diffWaveExtra: +50 % en 2P). Para
+    // los niveles donde la CPU ya no da (6-1). Con 1 jugador no cambia nada.
+    bool          noWaveExtra2P;
     // (22/10) PARALLAX: con bands != NULL el fondo streameado (bgRaw/bg) va en
     // BG_A como FRENTE (lo vacio, indice 0, deja ver BG_B), BG_B lleva las
     // bandas y el HUD pasa a WINDOW. Sin primer plano ni capa lejana (fg/far
