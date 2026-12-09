@@ -283,18 +283,17 @@ static Sprite* sparksAddSprite(const SpriteDefinition* sizeDef, u16 vramInd,
 // ---------------------------------------------------------------------------
 // Secuencia de SALIDA del nivel (tras matar al robot) — AJUSTE FINO
 // ---------------------------------------------------------------------------
-// Al terminar (robot muerto, sin enemigos) el jugador queda quieto un momento
-// y luego camina SOLO (sin control) hacia la puerta del muro del final, y ahí
-// se corta la escena para pasar a la cutscene final.
+// Al terminar (robot muerto, sin enemigos) las tortugas quedan quietas un momento y luego caminan SOLAS (sin control) hacia
+// la puerta del muro del final (el cuarto de April), ENTRAN por ella (de espaldas) y desaparecen; recien entonces se corta la
+// escena para pasar a la cutscene final. (09/12) Antes frenaban 80 px antes de la puerta y se hacia el fundido ahi.
 #define OUTRO_STAND_SECS      1    // Segundos quieto antes de caminar
-#define OUTRO_DOOR_X       1243    // X de mundo destino (frente a la puerta del muro)
-// Escalonado entre jugadores en la caminata final. Con 4 jugadores el ultimo
-// queda a 3*OUTRO_FAN_X = 72px de la puerta y 3*OUTRO_FAN_Y = 18px mas al
-// frente: todos dentro de la pantalla (camara fija en 1056, visible hasta
-// 1376) y sin taparse entre si.
-#define OUTRO_FAN_X          24
-#define OUTRO_FAN_Y           6
-#define OUTRO_DOOR_Y        150    // Lane de pies al llegar a la puerta
+#define OUTRO_DOOR_X       1273    // X del jugador al "entrar": el hueco de la puerta es el blanco de 1312 a 1331 del fondo (centro 1321) y la
+                                   // tortuga se dibuja unos 48 px a la derecha de su X (marco de 104 px, medido en el emulador): 1321 - 48
+#define OUTRO_DOOR_Y        138    // Lane de pies al llegar: unos px MAS ARRIBA que la base del hueco (y = 145) y que la lane de arriba
+                                   // (142): el ultimo tramo lo camina de espaldas, hacia adentro del cuarto, y ahi desaparece
+// Entran de a una: la tortuga k arranca k*OUTRO_IN_DELAY ticks despues de la primera (con 4 no se encimen en la puerta).
+#define OUTRO_IN_DELAY       20
+#define OUTRO_IN_HOLD        40    // ticks con todas adentro antes del fundido
 
 // ---------------------------------------------------------------------------
 // Volumen de audio (0..100) — requiere el driver XGM2 (recursos XGM2 en
@@ -5052,15 +5051,17 @@ SceneId showScene11() {
     shurikenReleaseAll();
     tntReleaseAll();   // dinamita de la escalera (18/09)
 
-    // Liberar sparks que pudieran quedar visibles.
-    for (u16 d = 0; d < LEVEL1_DOOR_COUNT; d++) {
-        if (sparkSpr[d]) { SPR_releaseSprite(sparkSpr[d]); sparkSpr[d] = NULL; }
-    }
-    for (u16 ev = 0; ev < LEVEL1_ELEV_COUNT; ev++) {
-        if (elevSparkSpr[ev]) { SPR_releaseSprite(elevSparkSpr[ev]); elevSparkSpr[ev] = NULL; }
-    }
-    for (u16 ff = 0; ff < FLOOR_FIRE_COUNT; ff++)
-        if (floorFireSpr[ff]) { SPR_releaseSprite(floorFireSpr[ff]); floorFireSpr[ff] = NULL; }
+    // Liberar sparks que pudieran quedar visibles. (09/12) En la victoria NO: el fuego de la puerta del ascensor y el del
+    // piso siguen ardiendo durante la salida (antes desaparecian de golpe al matar al robot); se sueltan al final.
+    #define LEVEL1_RELEASE_SPARKS() do { \
+        for (u16 d = 0; d < LEVEL1_DOOR_COUNT; d++) \
+            if (sparkSpr[d]) { SPR_releaseSprite(sparkSpr[d]); sparkSpr[d] = NULL; } \
+        for (u16 ev = 0; ev < LEVEL1_ELEV_COUNT; ev++) \
+            if (elevSparkSpr[ev]) { SPR_releaseSprite(elevSparkSpr[ev]); elevSparkSpr[ev] = NULL; } \
+        for (u16 ff = 0; ff < FLOOR_FIRE_COUNT; ff++) \
+            if (floorFireSpr[ff]) { SPR_releaseSprite(floorFireSpr[ff]); floorFireSpr[ff] = NULL; } \
+    } while (0)
+    if (!win) LEVEL1_RELEASE_SPARKS();
     hurryRelease();
 
     // Restaurar atributos de texto por defecto para el resto de las escenas
@@ -5087,37 +5088,52 @@ SceneId showScene11() {
             for (u8 k = 0; k < nPl; k++) playerCutsceneStand(pls[k]);
             bgUpdate(cameraX);
             fireUpdate(cameraX);
+            sparksStreamUpdate();   // el fuego de las puertas / ascensor / piso sigue animado
             SPR_update();
             SYS_doVBlankProcess();
         }
 
-        // 2) Caminan TODOS hacia la puerta, en abanico para no encimarse.
-        // (15/09) Antes el escalonado era de un ANCHO DE SPRITE por jugador
-        // (104px), y con cuatro el tercero y el cuarto terminaban apuntando a
-        // X 1035 y 931 -- o sea, FUERA de la pantalla por la izquierda, porque
-        // la camara esta clavada en ZONE5_ROBOT_LOCK (1056). Se los veia
-        // caminar para el otro lado (o directamente no se los veia) y parecia
-        // que solo el jugador 1 iba a la puerta. Ahora el escalonado es de
-        // OUTRO_FAN_X en X y OUTRO_FAN_Y en la lane: los cuatro quedan en el
-        // mismo grupo delante de la puerta y todos dentro de cuadro.
-        bool walking = TRUE;
-        while (walking) {
-            bool allArrived = TRUE;
-            for (u8 k = 0; k < nPl; k++)
-                if (!playerCutsceneWalkTo(pls[k],
-                                          OUTRO_DOOR_X - (s16)k * OUTRO_FAN_X,
-                                          OUTRO_DOOR_Y + (s16)k * OUTRO_FAN_Y))
-                    allArrived = FALSE;
-            walking = !allArrived;
+        // 2) Caminan hacia la puerta del cuarto de April y ENTRAN de a una: al llegar al hueco la tortuga se oculta
+        // (desaparece por la puerta). Mientras esperan su turno quedan quietas. Todas apuntan al mismo punto; el
+        // arranque escalonado (OUTRO_IN_DELAY) evita que se encimen. (15/09) El escalonado en X de antes se saco: con la
+        // camara clavada en ZONE5_ROBOT_LOCK (1056) las de atras quedaban fuera de pantalla.
+        u8  inMask = 0;                                  // bit k = la tortuga k ya entro
+        u16 inT = 0;
+        bool allIn = FALSE;
+        while (!allIn) {
+            allIn = TRUE;
+            for (u8 k = 0; k < nPl; k++) {
+                if (inMask & (1 << k)) continue;
+                allIn = FALSE;
+                if (inT < (u16)k * OUTRO_IN_DELAY) { playerCutsceneStand(pls[k]); continue; }
+                if (playerCutsceneWalkInto(pls[k], OUTRO_DOOR_X, OUTRO_DOOR_Y)) {
+                    playerCutsceneHide(pls[k]);
+                    inMask |= (u8)(1 << k);
+                }
+            }
+            inT++;
             bgUpdate(cameraX);
             fireUpdate(cameraX);
+            sparksStreamUpdate();
+            SPR_update();
+            SYS_doVBlankProcess();
+        }
+        for (u16 t = 0; t < OUTRO_IN_HOLD; t++) {         // un momento con el pasillo vacio
+            bgUpdate(cameraX);
+            fireUpdate(cameraX);
+            sparksStreamUpdate();
             SPR_update();
             SYS_doVBlankProcess();
         }
 
         // 3) Fundido y al nivel 2 (pasillo en llamas, 2da parte)
         PAL_fadeOutAll(30, FALSE);
-        while (PAL_isDoingFade()) SYS_doVBlankProcess();
+        while (PAL_isDoingFade()) {
+            sparksStreamUpdate();
+            SPR_update();
+            SYS_doVBlankProcess();
+        }
+        LEVEL1_RELEASE_SPARKS();
 
         clearScene();
         return SCENE_1_2;

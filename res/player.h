@@ -1234,6 +1234,13 @@ void playerCutsceneStand(Player* p);
 // la anim de caminata. Devuelve TRUE cuando ya llegó al destino.
 bool playerCutsceneWalkTo(Player* p, s16 targetX, s16 targetY);
 
+// Igual que playerCutsceneWalkTo, pero cuando el tramo que falta es sobre todo hacia el fondo usa la anim de espaldas
+// (ANIM_WALK_BACK): para que la tortuga ENTRE por una puerta del fondo. Devuelve TRUE cuando llego.
+bool playerCutsceneWalkInto(Player* p, s16 targetX, s16 targetY);
+
+// Oculta el sprite de la tortuga (ya atraveso la puerta). Sin sprite no hace nada.
+void playerCutsceneHide(Player* p);
+
 // Congela la tortuga en un frame de "caminar hacia arriba" (ANIM_WALK_BACK, de
 // espaldas a la cámara) y deja de leer input: da la apariencia de que observa la
 // cutscene de victoria del nivel 2 (Shredder raptando a April).

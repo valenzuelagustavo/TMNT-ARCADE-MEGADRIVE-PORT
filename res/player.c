@@ -3522,25 +3522,41 @@ void playerCutsceneStand(Player* p) {
     playerRenderAt(p);
 }
 
-bool playerCutsceneWalkTo(Player* p, s16 targetX, s16 targetY) {
+// (09/12) Nucleo comun de la caminata guionada. 'backAnim': cuando lo que falta es sobre todo ir hacia el fondo (|dy| > |dx|)
+// usa la anim de espaldas (ANIM_WALK_BACK) en vez de la de frente: se usa para ENTRAR por una puerta del fondo.
+static bool cutsceneWalk(Player* p, s16 targetX, s16 targetY, bool backAnim) {
     // Sin sprite (ver la guarda de updatePlayer) se da por LLEGADO: si no, la
     // cutscene de salida se quedaria esperando a un jugador que no existe.
     if (!p->sprite || p->gameOver) return TRUE;
     bool arrived = TRUE;
 
     s16 dx = targetX - p->x;
+    s16 dy = targetY - p->y;
+    const bool back = backAnim && dy < 0 && (s16)(-dy) > (dx < 0 ? (s16)(-dx) : dx);
     if (dx > 0)      { p->x += (dx <  PLAYER_SPEED) ? dx :  PLAYER_SPEED; p->dir =  1; SPR_setHFlip(p->sprite, FALSE); arrived = FALSE; }
     else if (dx < 0) { p->x += (dx > -PLAYER_SPEED) ? dx : -PLAYER_SPEED; p->dir = -1; SPR_setHFlip(p->sprite, TRUE);  arrived = FALSE; }
 
-    s16 dy = targetY - p->y;
     if (dy > 0)      { p->y += (dy <  PLAYER_SPEED) ? dy :  PLAYER_SPEED; arrived = FALSE; }
     else if (dy < 0) { p->y += (dy > -PLAYER_SPEED) ? dy : -PLAYER_SPEED; arrived = FALSE; }
 
     SPR_setAutoAnimation(p->sprite, TRUE);
     SPR_setAnimationLoop(p->sprite, TRUE);
-    SPR_setAnim(p->sprite, arrived ? ANIM_IDLE : ANIM_WALK_FRONT);
+    SPR_setAnim(p->sprite, arrived ? ANIM_IDLE : (back ? ANIM_WALK_BACK : ANIM_WALK_FRONT));
     playerRenderAt(p);
     return arrived;
+}
+
+bool playerCutsceneWalkTo(Player* p, s16 targetX, s16 targetY) {
+    return cutsceneWalk(p, targetX, targetY, FALSE);
+}
+
+bool playerCutsceneWalkInto(Player* p, s16 targetX, s16 targetY) {
+    return cutsceneWalk(p, targetX, targetY, TRUE);
+}
+
+// Oculta la tortuga (ya "entro" por la puerta). Sin sprite no hace nada.
+void playerCutsceneHide(Player* p) {
+    if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
 }
 
 // Congela a la tortuga en un frame de "caminar hacia arriba" (ANIM_WALK_BACK):
