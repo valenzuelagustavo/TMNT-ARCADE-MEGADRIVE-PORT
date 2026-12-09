@@ -289,8 +289,10 @@ static Sprite* sparksAddSprite(const SpriteDefinition* sizeDef, u16 vramInd,
 #define OUTRO_STAND_SECS      1    // Segundos quieto antes de caminar
 #define OUTRO_DOOR_X       1273    // X del jugador al "entrar": el hueco de la puerta es el blanco de 1312 a 1331 del fondo (centro 1321) y la
                                    // tortuga se dibuja unos 48 px a la derecha de su X (marco de 104 px, medido en el emulador): 1321 - 48
-#define OUTRO_DOOR_Y        138    // Lane de pies al llegar: unos px MAS ARRIBA que la base del hueco (y = 145) y que la lane de arriba
-                                   // (142): el ultimo tramo lo camina de espaldas, hacia adentro del cuarto, y ahi desaparece
+#define OUTRO_DOOR_Y        156    // (09/12) Lane de pies al llegar. Antes 138 (encima de la base del hueco, y = 144, y de la lane de arriba, 142:
+                                   // quedaba demasiado alta, fuera del piso). El "corredor" hacia la puerta es el piso gris entre y 150 y 176; 156 es
+                                   // el tramo de arriba, pegado a la base del hueco, y ahi la pared de la derecha (levelEndWallX, x 1318 en y 156) cae
+                                   // en el centro del hueco (1321): la tortuga llega a la puerta sin entrar en la pared.
 // Entran de a una: la tortuga k arranca k*OUTRO_IN_DELAY ticks despues de la primera (con 4 no se encimen en la puerta).
 #define OUTRO_IN_DELAY       20
 #define OUTRO_IN_HOLD        40    // ticks con todas adentro antes del fundido
