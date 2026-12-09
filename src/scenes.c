@@ -1324,11 +1324,13 @@ static void hudTopUpdate(void) {
 // (siempre MEGA MODE). Lo dibuja hudPlayerInit del P1 y lo vuelve a poner contDrawText al terminar un continue.
 #define HUD_MODE_COL_MIN  15
 #define HUD_MODE_COL_MAX  24
-// (09/12) Si la cantidad de letras es IMPAR (MEGA MODE / MODO MEGA, 9) el texto no puede centrarse en la grilla de 8 px: se arma
-// con tiles PROPIOS (10 en VRAM: 5 en el bloque del P1 y 5 en el del P2, hudModeVram) = copia de los glifos de hud_font corrida
-// 4 px a la derecha, para quedar centrada en el marco del TOP (X 118..203, centro 160). ARCADE (par) ya cae justo: texto comun.
-// (Bajar el texto 1 px no se puede: la fila 8 del glifo es la sombra de abajo y la franja del HUD termina en y = 31; sin la
-// sombra el cuerpo claro se pierde contra la nieve.)
+// (09/12) El texto del modo se arma con tiles PROPIOS (hasta 10 en VRAM: 5 en el bloque del P1 y 5 en el del P2, hudModeVram) =
+// copia de los glifos de hud_font: (1) corrida 4 px a la derecha si la cantidad de letras es IMPAR (MEGA MODE / MODO MEGA, 9),
+// para quedar centrada en el marco del TOP (X 118..203, centro 160) sin depender de la grilla de 8 px; (2) BAJADA 1 px, para
+// dejar libre la linea negra de sombra que ahora trae el marco del TOP en y = 23 (el texto arranca en y = 25).
+// La franja del HUD termina en y = 31, asi que la fila 8 del glifo (la sombra de abajo) queda afuera: para que el borde de
+// abajo de las letras no se pierda contra fondos claros (la nieve), los pixeles de cuerpo (indice 13) de la ULTIMA fila que
+// queda se pintan con el color de la sombra (indice 11).
 static u16 hudModeVram[2];                   // base de cada mitad (0 = todavia no se asignaron: se usa el texto comun)
 static u32 hudModeBuf[HUD_MODE_TILES_PP * 2 * 8];
 
@@ -1345,7 +1347,7 @@ static void hudModeLabel(void) {
     VDP_clearText(HUD_MODE_COL_MIN, HUD_MSG_ROW, HUD_MODE_COL_MAX - HUD_MODE_COL_MIN + 1);
     const bool shift = (len & 1) != 0;                           // 4 px a la derecha
     const u16  nt    = (u16)(len + (shift ? 1 : 0));
-    if (!shift || !hudModeVram[0] || nt > HUD_MODE_TILES_PP * 2) {   // par o sin VRAM propia: texto comun, centrado en tiles
+    if (!hudModeVram[0] || nt > HUD_MODE_TILES_PP * 2) {         // sin VRAM asignada: texto comun, centrado en tiles
         u16 col = (u16)(HUD_MODE_COL_MIN + ((HUD_MODE_COL_MAX - HUD_MODE_COL_MIN + 1) - len) / 2);
         VDP_drawText(txt, col, HUD_MSG_ROW);
         return;
@@ -1354,9 +1356,14 @@ static void hudModeLabel(void) {
         const u32* a = (shift && j > 0) ? hudModeGlyph(txt[j - 1]) : NULL;   // tile de la izquierda (su mitad derecha entra)
         const u32* b = (j < len) ? hudModeGlyph(txt[j]) : NULL;
         u32* d = hudModeBuf + j * 8;
-        for (u16 y = 0; y < 8; y++) {
-            const u32 pa = a ? a[y] : 0, pb = b ? b[y] : 0;
-            d[y] = (u32)((pa << 16) | (pb >> 16));               // 4 px a la derecha (4 bits por pixel: 16 bits)
+        d[0] = 0;                                                // fila nueva de arriba, vacia (1 px mas abajo)
+        for (u16 y = 1; y < 8; y++) {
+            const u32 pa = a ? a[y - 1] : 0, pb = b ? b[y - 1] : 0;
+            u32 v = shift ? (u32)((pa << 16) | (pb >> 16)) : pb;    // 4 px a la derecha (4 bits por pixel: 16 bits)
+            if (y == 7)                                          // ultima fila: cuerpo (13) -> color de sombra (11)
+                for (u16 sft = 0; sft < 32; sft += 4)
+                    if (((v >> sft) & 0xF) == 13) v = (v & ~((u32)0xF << sft)) | ((u32)11 << sft);
+            d[y] = v;
         }
     }
     const u16 n0 = (nt < HUD_MODE_TILES_PP) ? nt : HUD_MODE_TILES_PP;
