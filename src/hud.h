@@ -38,7 +38,7 @@
 // (17/09) Con el marco viejo (72x32) el marco bajaba 4 px (HUD_FRAME_Y = 4) para que el interior cayera sobre
 // la grilla de tiles. (08/12) El marco nuevo ya trae su contenido sobre la grilla de 8 px: Y = 0. Dentro del marco
 // (pixeles del arte; columnas relativas a la base, ver scenes.c):
-//   fila 1 (y  8..15)  -> numerito de continues (col base + 8) y, en el TOP, el puntaje (4 digitos, cols 20..23)
+//   fila 1 (y  8..15)  -> puntaje del jugador (texto a la derecha, cols base + 4..8; 09/12) y, en el TOP, el puntaje mas alto (4 digitos, cols 20..23)
 //   filas 2-3 (16..31) -> VIDAS "00" (cols base + 3 y + 4) y BARRA de 32x16 (bloque de 4 tiles desde base + 5)
 //   fila 3 bajo el TOP -> texto: MEGA MODE / ARCADE, o "CONTINUE? n" mientras alguien cuenta
 #define HUD_FRAME_Y        0
@@ -59,7 +59,7 @@
 #define HUDLIVES_TILES_W     1
 #define HUDLIVES_TILES_H     2
 #define HUDLIVES_TILES       (HUDLIVES_TILES_W * HUDLIVES_TILES_H)        // 2 (un digito)
-// Continues: un digito de 8x8 (1 tile) arriba a la derecha del marco, en el color de la tortuga.
+// (09/12) Ya no se dibuja el numerito de continues (arriba a la derecha va el puntaje); el tile sigue reservado en el bloque de VRAM.
 #define HUDCONT_TILES        1
 
 // Estado del HUD de un jugador: cachea lo ultimo dibujado para redibujar solo
@@ -69,10 +69,10 @@ typedef struct {
     u16     baseCol;    // columna de tile donde arranca el marco (0 = P1)
     u16     barVram;    // primer tile de VRAM del bloque de la barra
     u16     livesVram;  // primer tile de VRAM de las vidas (decenas; las unidades, 2 tiles despues)
-    u16     contVram;   // (08/12) tile de VRAM del numerito de continues
+    u16     contVram;   // (08/12) tile de VRAM reservado (era el numerito de continues; 09/12 ya no se usa)
     s16     lastHealth;
     s16     lastLives;
-    s16     lastCont;   // (08/12) ultimo (tortuga * 10 + digito) dibujado
+    s16     lastCont;   // (09/12) ultimo puntaje dibujado (u16 guardado como s16; -1 = forzar; antes: continues)
 } HudPlayer;
 
 // Crea los marcos del HUD. Llamar con el motor de sprites ya inicializado.

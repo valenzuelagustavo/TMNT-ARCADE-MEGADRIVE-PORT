@@ -1181,14 +1181,17 @@ void hudInitPortraits(void) {
 // geometria completa en tools/gen_hud_new.py):
 //   vidas: DOS digitos (decenas y unidades) en las cols 3 y 4, filas 2-3;
 //   barra: bloque de 4x2 tiles desde la col 5, filas 2-3 (la barra arranca 3 px adentro del bloque);
-//   continues: un digito de 1 tile, col 8, fila 1.
+//   puntaje: texto alineado a la derecha, cols 4..8, fila 1 (09/12; el 08/12 era un digito de continues).
 // El puntaje ya no va en el marco de cada jugador: esta en el TOP (hudTopUpdate).
 #define HUD_LIVES_COL   3   // decenas; las unidades, en la col 4
 #define HUD_LIVES_ROW   2   // el dígito es de 2 filas: ocupa 2 y 3
 #define HUD_BAR_COL     5
 #define HUD_BAR_ROW     2   // la barra es de 2 filas: ocupa 2 y 3
-#define HUD_CONT_COL    8
-#define HUD_CONT_ROW    1
+// (09/12) PUNTAJE del jugador arriba a la derecha del marco (donde el 08/12 se habia puesto el numerito de continues): fila 1,
+// alineado a la derecha, en las cols 4..8 (5 digitos: un u16 llega a 65535).
+#define HUD_SCORE_COL   4
+#define HUD_SCORE_W     5
+#define HUD_SCORE_ROW   1
 // TOP (marco de 85 px desde x = 118): el puntaje, 4 digitos con la fuente del HUD, en las cols 20..23 de la pantalla.
 #define HUD_TOP_COL     20
 #define HUD_TOP_ROW     1
@@ -1262,26 +1265,25 @@ static void hudLivesInit(u16 vram, u16 baseCol) {
                                HUDLIVES_TILES_W, HUDLIVES_TILES_H);
 }
 
-// (08/12) Continues que quedan (el numerito de arriba a la derecha del marco): 1 tile en el color de la tortuga
-// (hud_cont: tortuga ch, digito d -> tile ch * 10 + d). Es el mismo numero en los dos marcos (los continues se comparten).
-static s16 hudContValue(u8 ch) {
-    u8 d = continuesLeft;
-    if (d > 9) d = 9;
-    return (s16)((ch & 3) * 10 + d);
-}
-static void hudContSet(u16 vram, s16 v) {
-    VDP_loadTileData(hud_cont.tiles + (u32)v * HUDCONT_TILES * 8, vram, HUDCONT_TILES, DMA_QUEUE);
-}
-static void hudContInit(u16 vram, u16 baseCol, s16 v) {
-    VDP_loadTileData(hud_cont.tiles + (u32)v * HUDCONT_TILES * 8, vram, HUDCONT_TILES, DMA);
-    VDP_setTileMapXY(hudPlane, TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE, vram),
-                     baseCol + HUD_CONT_COL, HUD_CONT_ROW);
+// (09/12) Puntaje del jugador (arriba a la derecha del marco). Texto con la fuente del HUD (como el del TOP), alineado a la
+// derecha y con al menos 4 digitos ("0084"); sube a 5 cuando pasa de 9999. (El 08/12 aca iba el numerito de los continues que
+// quedan; no era lo que se queria: el puntaje.)
+static void hudScoreDraw(u16 baseCol, u16 score) {
+    char buf[HUD_SCORE_W + 1];
+    buf[HUD_SCORE_W] = 0;
+    u16 v = score;
+    for (s8 i = HUD_SCORE_W - 1; i >= 0; i--) { buf[i] = (char)('0' + (v % 10)); v /= 10; }
+    const char* shown = buf;
+    while (shown < buf + HUD_SCORE_W - 4 && *shown == '0') shown++;
+    const u16 len = (u16)(buf + HUD_SCORE_W - shown);
+    VDP_clearText(baseCol + HUD_SCORE_COL, HUD_SCORE_ROW, HUD_SCORE_W);
+    VDP_drawText(shown, baseCol + HUD_SCORE_COL + HUD_SCORE_W - len, HUD_SCORE_ROW);
 }
 
 // Borra el contenido dinámico del HUD de un bloque (barra + vidas + continues).
 // Lo usa el marco vacío del P2 en 1 jugador. (08/12) cols base + 3 .. base + 10, filas 1..3.
 static void hudClearBlock(u16 baseCol) {
-    VDP_clearTileMapRect(hudPlane, baseCol + HUD_LIVES_COL, HUD_CONT_ROW, HUD_TILE_W - HUD_LIVES_COL, 3);
+    VDP_clearTileMapRect(hudPlane, baseCol + HUD_LIVES_COL, HUD_SCORE_ROW, HUD_TILE_W - HUD_LIVES_COL, 3);
 }
 
 // ---------------------------------------------------------------------------
@@ -1410,8 +1412,8 @@ void hudPlayerInit(HudPlayer* h, Player* pl, u16 baseCol, u16 barVram) {
     hudClearBlock(baseCol);
     hpBarInit(barVram, baseCol, pl->charIndex);
     hudLivesInit(h->livesVram, baseCol);
-    hudContInit(h->contVram, baseCol, hudContValue(pl->charIndex));
-    h->lastCont   = hudContValue(pl->charIndex);
+    hudScoreDraw(baseCol, getPlayerScore(pl));
+    h->lastCont   = (s16)getPlayerScore(pl);
     // (08/12) TOP: se anota el jugador de este marco y se fuerza el redibujo del puntaje y del cartel.
     const u8 k = (baseCol == HUD_P1_BASECOL) ? 0 : 1;
     hudPl[k]    = pl;
@@ -1445,11 +1447,11 @@ void hudPlayerUpdate(HudPlayer* h) {
         h->lastLives = lives;
     }
 
-    // (08/12) Numerito de arriba a la derecha: continues que quedan, en el color de la tortuga.
-    s16 cv = hudContValue(h->pl->charIndex);
-    if (cv != h->lastCont) {
-        hudContSet(h->contVram, cv);
-        h->lastCont = cv;
+    // (09/12) Arriba a la derecha: el puntaje del jugador (lastCont guarda el ultimo dibujado, como s16).
+    const u16 sc = getPlayerScore(h->pl);
+    if ((s16)sc != h->lastCont) {
+        hudScoreDraw(h->baseCol, sc);
+        h->lastCont = (s16)sc;
     }
 
     // (08/12) El TOP lo atiende el P1 (el unico HUD que siempre existe).
