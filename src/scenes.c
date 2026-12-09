@@ -1324,13 +1324,51 @@ static void hudTopUpdate(void) {
 // (siempre MEGA MODE). Lo dibuja hudPlayerInit del P1 y lo vuelve a poner contDrawText al terminar un continue.
 #define HUD_MODE_COL_MIN  15
 #define HUD_MODE_COL_MAX  24
+// (09/12) Si la cantidad de letras es IMPAR (MEGA MODE / MODO MEGA, 9) el texto no puede centrarse en la grilla de 8 px: se arma
+// con tiles PROPIOS (10 en VRAM: 5 en el bloque del P1 y 5 en el del P2, hudModeVram) = copia de los glifos de hud_font corrida
+// 4 px a la derecha, para quedar centrada en el marco del TOP (X 118..203, centro 160). ARCADE (par) ya cae justo: texto comun.
+// (Bajar el texto 1 px no se puede: la fila 8 del glifo es la sombra de abajo y la franja del HUD termina en y = 31; sin la
+// sombra el cuerpo claro se pierde contra la nieve.)
+static u16 hudModeVram[2];                   // base de cada mitad (0 = todavia no se asignaron: se usa el texto comun)
+static u32 hudModeBuf[HUD_MODE_TILES_PP * 2 * 8];
+
+static const u32* hudModeGlyph(char c) {
+    const s16 t = (s16)((u8)c - 32);
+    if (t < 0 || t >= (s16)hud_font.numTile) return NULL;
+    return hud_font.tiles + (u32)t * 8;
+}
+
 static void hudModeLabel(void) {
     const char* txt = (gameMode == GAME_MODE_ARCADE) ? TXT_HUD_MODE_ARCADE : TXT_HUD_MODE_MEGA;
     u16 len = 0;
     while (txt[len]) len++;
-    u16 col = (u16)(HUD_MODE_COL_MIN + ((HUD_MODE_COL_MAX - HUD_MODE_COL_MIN + 1) - len) / 2);
     VDP_clearText(HUD_MODE_COL_MIN, HUD_MSG_ROW, HUD_MODE_COL_MAX - HUD_MODE_COL_MIN + 1);
-    VDP_drawText(txt, col, HUD_MSG_ROW);
+    const bool shift = (len & 1) != 0;                           // 4 px a la derecha
+    const u16  nt    = (u16)(len + (shift ? 1 : 0));
+    if (!shift || !hudModeVram[0] || nt > HUD_MODE_TILES_PP * 2) {   // par o sin VRAM propia: texto comun, centrado en tiles
+        u16 col = (u16)(HUD_MODE_COL_MIN + ((HUD_MODE_COL_MAX - HUD_MODE_COL_MIN + 1) - len) / 2);
+        VDP_drawText(txt, col, HUD_MSG_ROW);
+        return;
+    }
+    for (u16 j = 0; j < nt; j++) {
+        const u32* a = (shift && j > 0) ? hudModeGlyph(txt[j - 1]) : NULL;   // tile de la izquierda (su mitad derecha entra)
+        const u32* b = (j < len) ? hudModeGlyph(txt[j]) : NULL;
+        u32* d = hudModeBuf + j * 8;
+        for (u16 y = 0; y < 8; y++) {
+            const u32 pa = a ? a[y] : 0, pb = b ? b[y] : 0;
+            d[y] = (u32)((pa << 16) | (pb >> 16));               // 4 px a la derecha (4 bits por pixel: 16 bits)
+        }
+    }
+    const u16 n0 = (nt < HUD_MODE_TILES_PP) ? nt : HUD_MODE_TILES_PP;
+    VDP_loadTileData(hudModeBuf, hudModeVram[0], n0, CPU);
+    if (nt > n0) VDP_loadTileData(hudModeBuf + n0 * 8, hudModeVram[1], (u16)(nt - n0), CPU);
+    const u16 col = (u16)((160 - 4 * len) / 8);                  // 9 letras: col 15 (+4 px)
+    const VDPPlane pl = VDP_getTextPlane();
+    const u16 pal = VDP_getTextPalette(), pri = VDP_getTextPriority();
+    for (u16 j = 0; j < nt; j++) {
+        const u16 vr = (j < HUD_MODE_TILES_PP) ? (u16)(hudModeVram[0] + j) : (u16)(hudModeVram[1] + j - HUD_MODE_TILES_PP);
+        VDP_setTileMapXY(pl, TILE_ATTR_FULL(pal, pri, FALSE, FALSE, vr), (u16)(col + j), HUD_MSG_ROW);
+    }
 }
 
 // Prepara el HUD de un jugador. Llamar DESPUÉS de initPlayer (PAL1 cargada) y
@@ -1354,7 +1392,12 @@ void hudPlayerInit(HudPlayer* h, Player* pl, u16 baseCol, u16 barVram) {
     hudPl[k]    = pl;
     hudTopScore = -1;
     hudTopChar  = -1;
-    if (k == 0) hudModeLabel();
+    if (k == 0) {
+        // (09/12) tiles del texto del modo: 5 al final del bloque del P1 y 5 al final del bloque del P2 (bloques seguidos).
+        hudModeVram[0] = (u16)(barVram + HUD_MODE_VRAM_OFF);
+        hudModeVram[1] = (u16)(barVram + HUD_VRAM_PER_PLAYER + HUD_MODE_VRAM_OFF);
+        hudModeLabel();
+    }
 }
 
 // Redibuja SOLO los elementos que cambiaron. Llamar una vez por frame.

@@ -101,7 +101,11 @@ void hudPlayerInit(HudPlayer* h, Player* pl, u16 baseCol, u16 barVram);
 
 // Tiles de VRAM de fondo que necesita el HUD de UN jugador (barra + 2 digitos de vidas + digito de continues).
 // (08/12) Antes 10 (barra + 1 digito de vidas). El TOP no gasta: va como texto.
-#define HUD_VRAM_PER_PLAYER  (HPBAR_FRAME_TILES + 2 * HUDLIVES_TILES + HUDCONT_TILES)   // 13
+// (09/12) +5: la mitad de los 10 tiles del texto MEGA MODE / MODO MEGA corrido medio tile (4 px);
+// la otra mitad va en el bloque del P2 (ver hudModeLabel en scenes.c). Total del HUD: 2 x 18 = 36 tiles.
+#define HUD_MODE_TILES_PP    5
+#define HUD_MODE_VRAM_OFF    (HPBAR_FRAME_TILES + 2 * HUDLIVES_TILES + HUDCONT_TILES)   // 13: donde empiezan en el bloque
+#define HUD_VRAM_PER_PLAYER  (HUD_MODE_VRAM_OFF + HUD_MODE_TILES_PP)                  // 18
 
 // Invitacion "PUSH START" dentro del marco vacio del P2 (solo en 1 jugador)
 // y entrada del P2 en plena partida. Devuelve el personaje elegido (0..3) el
