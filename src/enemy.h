@@ -1653,5 +1653,7 @@ Enemy* enemyPoolAcquire(void);
 Enemy* enemyPool(void);
 bool   enemyPoolLive(void);
 void   enemyPoolSetLive(bool on);
+// (09/12) Hay algun soldier del pool a la vista? (hurry.c: con enemigos en pantalla no sale el cartel HURRY UP!)
+bool   enemyAnyOnScreen(s16 camX);
 
 #endif

@@ -9,6 +9,8 @@
 // Si la camara NO se mueve durante HURRY_CAM_STILL_SECS segundos aparece el cartel
 // (sprite hurry_sheet, 5 cuadros animados, paleta de las tortugas PAL1) en la esquina
 // superior derecha, debajo del HUD. Desaparece en cuanto la camara se mueve otra vez.
+// (09/12) Tampoco sale con enemigos a la vista (enemyAnyOnScreen): la camara trabada por una oleada no lo muestra;
+// los 6 s cuentan desde que el ultimo enemigo muere o sale de pantalla.
 // Antes vivia solo en scenes.c (1-1); ahora lo usan el 1-1, el 1-2, el 2-1, el
 // Technodrome y el motor de niveles (stage_level.c: 3-1, 4-1, 5-1, 6-1, 7-1, snow, dojo).
 // Sin cartel: el 9-1 (camara fija, el jefe final) y el skate (autoScrollQ: el fondo corre

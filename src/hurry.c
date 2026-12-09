@@ -1,5 +1,6 @@
 #include "hurry.h"
 #include "level1_far.h"     // hurry_sheet (FAR)
+#include "enemy.h"           // (09/12) enemyAnyOnScreen
 
 static Sprite* hurrySpr   = NULL;
 static u16     hurryTimer = 0;
@@ -18,6 +19,10 @@ void hurryReset(void) {
 }
 
 void hurryUpdate(s16 camX, s16 camY, bool active) {
+    // (09/12) El cartel es para el jugador que se queda quieto SIN enemigos a la vista: con la camara trabada por una
+    // oleada (o con cualquier soldier en pantalla) no aparece, y el contador vuelve a 0 (los 6 s empiezan cuando el
+    // ultimo enemigo sale de pantalla o muere).
+    if (active && enemyAnyOnScreen(camX)) active = FALSE;
     if (!active || camX != hurryLastX || camY != hurryLastY) {
         hurryTimer = 0;
         hurryHide();

@@ -4954,3 +4954,15 @@ Enemy* enemyPoolAcquire(void) {
 Enemy* enemyPool(void) { return gEnemyPoolLive ? gEnemyPool : NULL; }
 bool enemyPoolLive(void) { return gEnemyPoolLive; }
 void enemyPoolSetLive(bool on) { gEnemyPoolLive = on; }
+// (09/12) TRUE si hay algun soldier del pool en juego (en cualquier estado menos INACTIVE) con el centro del cuerpo dentro
+// de la pantalla. Lo usa hurry.c: con enemigos a la vista no aparece el cartel HURRY UP!. x es el borde izquierdo del
+// frame; el cuerpo queda ~48 px a la derecha (los frames miden 96-152 px).
+bool enemyAnyOnScreen(s16 camX) {
+    for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        const Enemy* e = &gEnemyPool[i];
+        if (e->state == ENEMY_STATE_INACTIVE) continue;
+        s16 cx = (s16)(e->x + 48 - camX);
+        if (cx >= 0 && cx < 320) return TRUE;
+    }
+    return FALSE;
+}

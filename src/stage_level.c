@@ -1599,7 +1599,8 @@ SceneId stageLevelRun(const StageLevel* L) {
             camYApply(FALSE);
         }
         // (06/12) "HURRY UP!": no con el jefe, ni en los scripts del nivel, ni en el skate (el fondo corre solo).
-        hurryUpdate(cameraX, stageCamY, !bossStarted && !stageScriptMask && !L->autoScrollQ);
+        hurryUpdate(cameraX, stageCamY, !bossStarted && !stageScriptMask && !L->autoScrollQ &&
+                    !(L->specialAlive && L->specialAlive() > 0));   // (09/12) ni con actores en juego (capsula, Rodney...)
         for (u8 k = 0; k < nPl; k++) {
             setPlayerCamera(pls[k], cameraX);
             setPlayerLeftBound(pls[k], enterActive ? (s16)(cameraX - STAGE_ENTER_LEFT) : cameraX);
