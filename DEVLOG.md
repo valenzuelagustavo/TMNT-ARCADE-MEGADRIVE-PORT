@@ -8883,3 +8883,9 @@ Reporte (video de Gustavo): saltando desde el piso a la IZQUIERDA de la platafor
 ### 347 (09/12) Creditos: 3 nombres nuevos en los agradecimientos y ARLEY LAURINDO recortado
 - ending.c (crThanks): se agregan MORAR.MICHAEL, EVGON77 y CHAMITOTHECLOWN al final; DANEVANSJACKSON ya estaba (no se repite). El ultimo que habia, "ARLEY LAURINDO DE OLIVEIRA", queda "ARLEY LAURINDO". El scroll se reparte solo (CR_THANKS_N): la duracion no cambia (CR_TH_SECS), solo la velocidad (de 55 a 58 nombres).
 - Solo cambio de texto: no compilado ni corrido (los glifos usados, letras, digitos y punto, ya estan en otros nombres de la lista).
+
+### 348 (09/12) Technodrome (6-1): ya no se pasa por debajo de los congeladores
+- Reporte de un tester (v0.7.1a, Mega Drive model 2 PAL, Everdrive): "en el 6-1, para pasar los congeladores basta con ir por debajo de ellos".
+- Causa: las boquillas de techno_tubes.c solo disparaban si el tortuga estaba a menos de TT_DY (8 px) de la linea de su boquilla, y la boquilla mas baja de cada fila queda a 0..4 px (filas B) o 0..16 px (filas A) del borde inferior del carril (lane 248). Caminando pegado al borde inferior el jugador quedaba fuera de todas las franjas y no se activaba nada.
+- Arreglo: Tube gana el campo `low`. La boquilla de la linea mas baja (p == 0) ahora cubre tambien todo lo que hay por debajo de su linea: dispara si y >= lane - TT_DY, y el chorro congela si el tortuga esta a mas de -TT_DY (mas abajo que la boquilla). Las demas boquillas no cambian. techno_tubes.h documenta el cambio.
+- Verificado SOLO en emulador (ROM de prueba, escena 37, tortuga caminando a la derecha por el borde inferior desde x=960): antes del cambio no salia ninguna boquilla y pasaba libre; con el cambio sale la boquilla y el tortuga queda congelado. NO probado: 2 jugadores, todas las filas y tipos de paridad por separado, balance de dificultad, consola. El tester uso v0.7.1a, asi que su version puede diferir en otras cosas.

@@ -57,6 +57,7 @@ typedef struct {
     u8      st;
     bool    done;          // rota: la fila no vuelve a disparar
     s16     lane;          // lane (pies) de la boquilla que salio
+    bool    low;           // (09/12) es la boquilla de ABAJO de la fila: cubre tambien el borde de abajo del piso
     u16     t;
     u8      hits;
     u8      hitCd;
@@ -105,13 +106,18 @@ static void tryTrigger(u8 r, Player** pls, u8 nPl, s16 laneB) {
         s16 y = getPlayerY(pls[k]);
         for (u8 p = 0; p < TT_PLACES; p++) {
             s16 lane = (s16)(laneB - places[p]);
-            if (iabs((s16)(y - lane)) >= TT_DY) continue;
+            // (09/12) Reporte de un tester (v0.7.1a, 6-1 / Technodrome): "para pasar los congeladores alcanza con ir por
+            // debajo". Las boquillas de abajo estan a 12 / 24 px del borde del piso con +-8, y la tortuga camina hasta el
+            // borde (offset 0): quedaba una franja libre de 4-16 px. La boquilla de abajo (la de lane mas grande) ahora cubre
+            // tambien todo lo que esta MAS ABAJO que ella, hasta el borde.
+            const bool lowest = (p == 0);
+            if (lowest ? (y < (s16)(lane - TT_DY)) : (iabs((s16)(y - lane)) >= TT_DY)) continue;
             if (!sprVramFits(techno_tube.maxNumTile)) return;
             b->s = SPR_addSprite(&techno_tube, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
             if (!b->s) return;
             SPR_setAutoAnimation(b->s, FALSE);
             SPR_setAnimAndFrame(b->s, 0, 0);
-            b->st = TS_ACTIVE; b->t = 0; b->lane = lane;
+            b->st = TS_ACTIVE; b->t = 0; b->lane = lane; b->low = lowest;
             b->hits = 0; b->hitCd = 0; b->hitMask = 0;
             return;
         }
@@ -164,7 +170,8 @@ void ttUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, s16 laneT, s16 laneB,
                             if (!playerCanBeHitAir(pls[k])) continue;
                             s16 fwd = (s16)(nx - getPlayerHurtCX(pls[k]));   // + = a la izquierda
                             if (fwd < TT_REACH_NEAR || fwd > TT_REACH_FAR) continue;
-                            if (iabs((s16)(getPlayerY(pls[k]) - b->lane)) > TT_DY) continue;
+                            s16 dyl = (s16)(getPlayerY(pls[k]) - b->lane);   // + = mas abajo que la boquilla
+                            if (b->low ? (dyl < -TT_DY) : (iabs(dyl) > TT_DY)) continue;   // (09/12) la de abajo cubre hasta el borde
                             if (getPlayerJumpZ(pls[k]) > TT_JUMP_MAX) continue;
                             b->hitMask |= bit;
                             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
