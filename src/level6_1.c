@@ -666,14 +666,17 @@ static void flamesUpdate(Player** pls, u8 nPl) {
 // turnan cuadro a cuadro (parpadeo, como el arcade cuando se llena).
 #define SAT_BUDGET      78
 static u16 copSatOthers(void) {
+    // (09/12) Ralentizaciones: antes, por CADA sprite visible de la lista se recorrian los 4 sprites de los helicopteros para ver
+    // si era uno. Mismo total: se suma todo lo visible y se restan los de los helicopteros que estan visibles (release los deja en
+    // NULL; un sprite de la lista que se creo y no se soltó siempre esta en la lista).
     u16 n = 0;
-    for (Sprite* sp = firstSprite; sp; sp = sp->next) {
-        if (!sp->visibility) continue;
-        bool isCop = FALSE;
-        for (u16 i = 0; i < COP_MAX && !isCop; i++)
-            for (u16 k = 0; k < CS_N; k++) if (cop[i].s[k] == sp) { isCop = TRUE; break; }
-        if (!isCop) n = (u16)(n + sp->definition->maxNumSprite);
-    }
+    for (Sprite* sp = firstSprite; sp; sp = sp->next)
+        if (sp->visibility) n = (u16)(n + sp->definition->maxNumSprite);
+    for (u16 i = 0; i < COP_MAX; i++)
+        for (u16 k = 0; k < CS_N; k++) {
+            const Sprite* c = cop[i].s[k];
+            if (c && c->visibility) n = (u16)(n - c->definition->maxNumSprite);
+        }
     return n;
 }
 

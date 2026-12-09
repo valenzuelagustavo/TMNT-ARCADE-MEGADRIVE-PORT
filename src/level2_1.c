@@ -722,6 +722,32 @@ static bool canStep(s16 fx, s16 fy, bool air, bool ignoreMeters) {
     return TRUE;
 }
 
+// (09/12) Ralentizaciones: ANTI-TRABA de showScene21. Es la busqueda que antes se hacia probando canStep(fx, y0 +- k, FALSE,
+// TRUE) = walkable(fx, y, FALSE) para k = 2, 4 .. 40 (hasta 80 consultas por soldier trabado Y POR CUADRO, ~10% del cuadro en
+// el 2-1). walkable() son solo dos intervalos de Y para una X dada: la calle [top, bot] y la cornisa [PLAT_Y0, PLAT_Y1] (si X
+// esta en ella), asi que se resuelve con cuentas: menor k par >= 2 (hasta 40) con y0 + k adentro de algun intervalo y lo
+// mismo con y0 - k; si empatan gana el de abajo (y0 + k, que se probaba primero). Devuelve el corrimiento (+-2 o +-3, el
+// mismo que aplicaba el bucle) o 0 si no hay lane. Comprobado contra el bucle original con X de -50 a 2619 e Y de -60 a 399
+// (1.228.200 casos, 0 diferencias).
+static s16 lane21Search(s16 fx, s16 y0) {
+    s16 lo[2], hi[2]; u8 n = 0;
+    if (fx >= 0 && fx < LVL21_WORLD_W) {
+        s16 t = walkTopAt(fx), b = walkBotAt(fx);
+        if (t <= b) { lo[n] = t; hi[n] = b; n++; }
+    }
+    if (inPlatX(fx)) { lo[n] = LVL21_PLAT_Y0; hi[n] = LVL21_PLAT_Y1; n++; }
+    s16 kPlus = 0x7FFF, kMinus = 0x7FFF;
+    for (u8 j = 0; j < n; j++) {
+        s16 kp = (s16)(lo[j] - y0); if (kp < 2) kp = 2; if (kp & 1) kp++;
+        if (kp <= 40 && (s16)(y0 + kp) <= hi[j] && kp < kPlus) kPlus = kp;
+        s16 km = (s16)(y0 - hi[j]); if (km < 2) km = 2; if (km & 1) km++;
+        if (km <= 40 && (s16)(y0 - km) >= lo[j] && km < kMinus) kMinus = km;
+    }
+    if (kPlus == 0x7FFF && kMinus == 0x7FFF) return 0;
+    if (kPlus <= kMinus) return (s16)((kPlus > 3) ? 3 : kPlus);
+    return (s16)(-((kMinus > 3) ? 3 : kMinus));
+}
+
 static void clampToWalk(s16* px, s16* py, s16 prevX, s16 prevY,
                         s16 footDx, bool air) {
     // (26/11) Sin movimiento no hay nada que recortar (el soldier parado / atacando): el resultado seria
@@ -2309,14 +2335,8 @@ SceneId showScene21() {
                     if (eStuck[i] < 255) eStuck[i]++;
                     if (eStuck[i] >= 10) {
                         s16 fdx = (s16)(ecx - wantX);
-                        for (s16 k = 2; k <= 40; k += 2) {
-                            if (canStep((s16)(wantX + fdx), (s16)(prevEY + k), FALSE, TRUE)) {
-                                e->y = (s16)(prevEY + ((k > 3) ? 3 : k)); break;
-                            }
-                            if (canStep((s16)(wantX + fdx), (s16)(prevEY - k), FALSE, TRUE)) {
-                                e->y = (s16)(prevEY - ((k > 3) ? 3 : k)); break;
-                            }
-                        }
+                        s16 dl = lane21Search((s16)(wantX + fdx), prevEY);
+                        if (dl) e->y = (s16)(prevEY + dl);
                     }
                 } else {
                     eStuck[i] = 0;
