@@ -108,7 +108,13 @@ def lives_digits():
     for d, g in enumerate(VIDAS_GLYPHS):
         rows = g.split('|')
         cell = out[d * 16:(d + 1) * 16]
-        cell[0:10, 0:8] = BLACK                     # fondo negro opaco detras del digito (como el arte)
+        # (09/12) SIN recuadro negro: el arte solo trae el digito verde con una sombra negra de 1 px a la derecha y abajo
+        # (el resto es transparente). Primero la sombra y despues el verde encima.
+        for y, r in enumerate(rows):
+            for x, c in enumerate(r):
+                if c == '#':
+                    for dy, dx in ((0, 1), (1, 0), (1, 1)):
+                        cell[y + dy, 1 + x + dx] = BLACK
         for y, r in enumerate(rows):
             for x, c in enumerate(r):
                 if c == '#':
