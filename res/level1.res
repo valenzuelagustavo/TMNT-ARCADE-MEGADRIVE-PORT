@@ -80,7 +80,9 @@ TILESET fire_tiles "sprites/fire_strip_new.png" NONE NONE
 // NO llevan PALETTE propia.
 // (08/12) HUD NUEVO del artista (tools/gen_hud_new.py, desde "new hud.png"): marcos de 80 px (10 tiles).
 //   hud_1p: 10x4 tiles, 4 anims (una por tortuga); hud_2p: 10x6 tiles, 8 anims (0..3 = marco con la tortuga,
-//   4..7 = marco VACIO con cabecita y "PRESS START" de esa tortuga: la invitacion del P2); hud_top: 11x3 tiles,
+//   4..7 = marco VACIO con cabecita y "PRESS START" de esa tortuga: la invitacion del P2;
+//   (09/12) la imagen es de 2 cuadros por fila: el 2do = el mismo marco con el "PRESS START" en BLANCO (brillo); lo alterna
+//   a mano scenes.c hudInviteTick, time 0); hud_top: 11x3 tiles,
 //   4 anims (el cartel "TOP" en el color de la tortuga que va ganando).
 SPRITE hud_1p  "images/hud/hud_1p.png"  10 4 FAST 0
 SPRITE hud_2p  "images/hud/hud_2p.png"  10 6 FAST 0

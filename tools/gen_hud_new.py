@@ -13,7 +13,7 @@
 #
 # SALIDAS (res/)
 #   images/hud/hud_1p.png   80x128   marco 1UP: 4 filas de 80x32, una por tortuga (0 Leo .. 3 Raph)
-#   images/hud/hud_2p.png   80x384   marco 2UP: filas 0..3 = marco con la tortuga 0..3 (celda 80x48,
+#   images/hud/hud_2p.png   160x384  (09/12: 2 cuadros por fila, el 2do = PRESS START en blanco) marco 2UP: filas 0..3 = marco con la tortuga 0..3 (celda 80x48,
 #                                    el pie vacio); filas 4..7 = marco VACIO con cabecita y
 #                                    "PRESS START" (invitacion del P2) de esa tortuga
 #   images/hud/hud_top.png  88x96    marco TOP (85x23 en celda de 88x24): 4 filas, el cartel "TOP" en el color de la
@@ -56,6 +56,7 @@ ROW_INVITE_2P = 243                             # marco 2UP con cabecita y PRESS
 TOP_X, TOP_Y, TOP_W, TOP_H = 154, 48, 85, 24    # marco TOP (sin el "FREE PLAY"; el cartel arranca 7 px adentro). (09/12) 24: la fila 23 es la linea negra de sombra de abajo del marco
 TOP_CELL_W = 88
 FRAME_W, FRAME_H = 78, 32
+INVITE_TEXT_Y = 32                              # (09/12) fila (de la celda de 48) desde la que esta el cartel PRESS START (y 33..44)
 CELL_W = 80
 
 # (relleno, sombra) del cartel y color del numerito de cada tortuga (= gen_hud_select.py)
@@ -175,6 +176,19 @@ def main():
         sheet[t * CH:t * CH + FRAME_H, 0:FRAME_W] = cell
         inv = a[ROW_INVITE_2P:ROW_INVITE_2P + 45, COLX[t]:COLX[t] + FRAME_W]
         sheet[(4 + t) * CH:(4 + t) * CH + 45, 0:FRAME_W] = inv
+    # (09/12) PRESS START con BRILLO: cada celda gana un 2do cuadro (a la derecha, x 80..159). En las filas de invitacion
+    # (4..7) es el mismo marco con las letras del cartel (y >= INVITE_TEXT_Y de la celda) en BLANCO (indice 13; el contorno
+    # negro queda); en las filas 0..3 (la tortuga ya entro) el 2do cuadro queda vacio y no se usa. scenes.c (hudInviteTick)
+    # alterna los dos cuadros a mano (el sprite es time 0).
+    wide = np.zeros((CH * 8, CELL_W * 2), np.uint8)
+    wide[:, 0:CELL_W] = sheet
+    for t in range(4):
+        r0 = (4 + t) * CH
+        shine = sheet[r0:r0 + CH].copy()
+        txt = shine[INVITE_TEXT_Y:CH]
+        txt[txt > 1] = 13
+        wide[r0:r0 + CH, CELL_W:2 * CELL_W] = shine
+    sheet = wide
     save(os.path.join(HUD, 'hud_2p.png'), sheet, pal)
 
     # --- marco TOP: el cartel en el color de cada tortuga ---

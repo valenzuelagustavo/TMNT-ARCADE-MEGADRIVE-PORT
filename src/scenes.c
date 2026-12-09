@@ -1094,10 +1094,22 @@ void hudHealSoon(void) {
     hudMovedT = 0;
 }
 
+// (09/12) PRESS START con BRILLO: mientras el marco del P2 esta VACIO (anims 4..7 de hud_2p) alterna sus 2 cuadros: el
+// cartel de su color y el cartel en blanco, HUD_INVITE_PERIOD frames cada uno (como el "PRESS START" verde / blanco del HUD
+// anterior, 32 frames). El sprite es time 0: se cambia a mano, y el cuadro nuevo sube sus tiles por la cola de DMA (~2 KB;
+// si se perdiera, el repaso periodico de hudHealTick lo vuelve a subir). Al entrar el P2 (SPR_setAnim a 0..3) no se toca.
+#define HUD_INVITE_PERIOD  32
+static void hudInviteTick(void) {
+    if (!hudSprite2 || hudSprite2->animInd < 4) return;
+    s16 f = (s16)((hudTickN / HUD_INVITE_PERIOD) & 1);
+    if (hudSprite2->frameInd != f) SPR_setFrame(hudSprite2, f);
+}
+
 static void hudHealTick(void) {
     if (vtimer == hudTickT) return;        // hay un hudPlayerUpdate por jugador: una vez por frame
     hudTickT = vtimer;
     hudTickN++;
+    hudInviteTick();
 
     Sprite* watch[3] = { hudSprite1, hudSprite2, hudSpriteTop };
     for (u8 i = 0; i < 3; i++) {
