@@ -135,7 +135,9 @@ def boom():
 
 
 def main():
-    capsule()
+    # (09/12) capsule() ya no se llama: factory_capsule_gen.png (y _door/_inner) los genera
+    # tools/gen_factory_capsule.py desde las capturas del arcade; correrlo pisaria la nueva.
+    # capsule()
     sh = Image.open(SHEET)
     a, pal = np.array(sh), sh.getpalette()
     bees(a, pal)

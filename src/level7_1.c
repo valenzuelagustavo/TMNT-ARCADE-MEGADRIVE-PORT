@@ -458,7 +458,7 @@ static void sb71BuildArenas(s16 camX) {
     sb71BA.laneBot = SB71_LANE_BOT;
     sb71BA.topAt = walkTopLow71;
     sb71BA.botAt = sb71BotAt;
-    sb71BA.carX = CAP_X;                              // parado en la puerta de la capsula
+    sb71BA.carX = (s16)(CAP_X + FFX_CAP_DOOR_DX);     // (09/12) parado en el hueco de la puerta de la capsula (esta 11 px a la izquierda del centro)
     sb71BA.carY = (s16)(SB71_DOOR_Y + SB71_BEBOP_DROP);   // (26/11) unos px mas abajo: asi sale DELANTE de la capsula y no de atras
     sb71BA.landX = (s16)(CAP_X + SB71_BEBOP_LAND_DX); // salta al piso
     sb71BA.landY = SB71_BEBOP_LAND_Y;
@@ -471,7 +471,7 @@ static void sb71BuildArenas(s16 camX) {
     sb71RA.laneBot = (s16)(SB71_LANE_BOT - 4);
     sb71RA.xMin = (s16)(camX - 40);                   // r->x = borde izquierdo del frame de 104
     sb71RA.xMax = (s16)(camX + SCREEN_W - 64);
-    sb71RA.spawnX = (s16)(CAP_X - ROCKSTEADY_FRAME_W / 2);
+    sb71RA.spawnX = (s16)(CAP_X + FFX_CAP_DOOR_DX - ROCKSTEADY_FRAME_W / 2);   // (09/12) del hueco de la puerta
     sb71RA.spawnY = SB71_DOOR_Y;
     sb71RA.emergeY = SB71_ROCK_LANE_Y;
     sb71RA.emergeStand = 40;
