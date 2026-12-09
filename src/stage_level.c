@@ -634,6 +634,9 @@ static void aPatFill(void) {
 // negativa da la vuelta en la VDP).
 #define STAGE_FGTOP_MAX 16
 static Sprite* fgTopSpr[STAGE_FGTOP_MAX];
+static s16 fgTopKeyX, fgTopKeyY;
+static bool fgTopKeyOk;
+static u16 fgTopVis;                       // bit i = el tramo i esta VISIBLE ahora
 
 // Tiles por frame de fgTop (todos los frames miden lo mismo).
 static u16 fgTopTilesPerFrame(void) {
@@ -647,6 +650,7 @@ static u16 fgTopSharedTiles(const StageLevel* L) {
 
 static void fgTopInit(u16 sharedVram) {
     for (u16 i = 0; i < STAGE_FGTOP_MAX; i++) fgTopSpr[i] = NULL;
+    fgTopKeyOk = FALSE; fgTopVis = 0;      // (09/12) cache de fgTopUpdate
     if (!cur->fgTop) return;
     const u16 tpf = fgTopTilesPerFrame();
     if (cur->fgTopF) {
@@ -680,15 +684,26 @@ static void fgTopInit(u16 sharedVram) {
     hudFramesToFront();
 }
 
+// (09/12) Ralentizaciones: este barrido corria CADA cuadro llamando a SPR_setVisibility (y SPR_setPosition) de hasta 16 tramos
+// aunque nada cambiara (medido en la fabrica 2P: ~2% del cuadro). Ahora: si ni la camara ni la camara vertical se movieron
+// desde el cuadro anterior no se toca ningun sprite, y SPR_setVisibility solo se llama cuando el tramo cambia de visible a oculto.
+// fgTopInit() deja la cache vacia (fgTopKey/fgTopVis).
 static void fgTopUpdate(s16 camX) {
+    const s16 vy = camYOn() ? (s16)(cur->camYMin - stageCamY) : 0;
+    if (fgTopKeyOk && camX == fgTopKeyX && vy == fgTopKeyY) return;
+    fgTopKeyOk = TRUE; fgTopKeyX = camX; fgTopKeyY = vy;
     for (u16 i = 0; i < STAGE_FGTOP_MAX; i++) {
         Sprite* s = fgTopSpr[i];
         if (!s) continue;
         s16 sx = (s16)(cur->fgTopX[i] - camX);
         bool vis = (sx > -8) && (sx < SCREEN_W);
-        SPR_setVisibility(s, vis ? VISIBLE : HIDDEN);
+        const bool was = (bool)((fgTopVis >> i) & 1);
+        if (vis != was) {
+            SPR_setVisibility(s, vis ? VISIBLE : HIDDEN);
+            if (vis) fgTopVis |= (u16)(1u << i); else fgTopVis &= (u16)~(1u << i);
+        }
         // Con camara vertical el frame arranca en la fila 0 de la imagen.
-        if (vis) SPR_setPosition(s, sx, camYOn() ? (s16)(cur->camYMin - stageCamY) : 0);
+        if (vis) SPR_setPosition(s, sx, vy);
     }
 }
 
@@ -852,6 +867,8 @@ static const s8 waveTab[32] = {
      0,  0, -1, -1, -1, -2, -2, -2, -2, -2, -1, -1, -1,  0,  0,  0 };
 static u16 waveT;
 
+static s16 scrKX, scrKFar, scrKSh, scrKAOff;     // (09/12) ver applyScroll
+static u8  scrKCy, scrSame = 0xFF, scrAge;
 static void applyScroll(s16 camX, TransferMethod tm) {
     s16 farX = 0;
     if (cur->far) {
@@ -879,6 +896,31 @@ static void applyScroll(s16 camX, TransferMethod tm) {
     s16 sh = stageShakeNow();
     if (drillShakeOn) drillShakeT++;
     if (shakeT) shakeT--;
+    // (09/12) Ralentizaciones: si el scroll es el mismo que el del cuadro anterior (camara quieta en una pelea, sin temblor
+    // ni oleaje ni bandas) no se rearman las 2 tablas ni se vuelven a encolar los 2 DMA de 28 palabras. Para no depender de
+    // que el DMA encolado del cuadro anterior no se haya perdido (cola llena) se reenvia 3 cuadros seguidos tras el ultimo
+    // cambio, y despues 1 de cada 32. scrSame = 0xFF: nada enviado todavia (la tabla puede ser de otra escena).
+    {
+        const u8 cy = (u8)camYOn();
+        const bool same = (scrSame != 0xFF) && !cur->bands && waveR0 >= STAGE_ROWS &&
+                          camX == scrKX && farX == scrKFar && sh == scrKSh && stageAOffX == scrKAOff && cy == scrKCy;
+        if (same) {
+            if (scrSame >= 3) { if (++scrAge & 31) return; }
+            else scrSame++;
+        } else {
+            scrKX = camX; scrKFar = farX; scrKSh = sh; scrKAOff = stageAOffX; scrKCy = cy;
+            scrSame = 0; scrAge = 0;
+        }
+    }
+    if (cur->bands && waveR0 >= STAGE_ROWS) {
+        // (09/12) Camino rapido de los niveles con bandas SIN oleaje (la nieve): mismas cuentas que el bucle de abajo, con
+        // punteros y sin preguntar por cada fila que modo es. (El HUD, filas 0..STAGE_HUD_ROWS-1, no tiembla.)
+        const s16 a0 = (s16)-camX;
+        const s16 a1 = (s16)(a0 + sh);
+        s16* pa = scrA; s16* pb = scrB; const s16* pr = bandRowScr;
+        for (u16 r = STAGE_HUD_ROWS; r; r--) { *pa++ = a0; *pb++ = *pr++; }
+        for (u16 r = (u16)(STAGE_ROWS - STAGE_HUD_ROWS); r; r--) { *pa++ = a1; *pb++ = (s16)(*pr++ + sh); }
+    } else
     for (u16 r = 0; r < STAGE_ROWS; r++) {
         s16 rs = (r < STAGE_HUD_ROWS) ? 0 : sh;     // el HUD no tiembla
         if (cur->bands) {
@@ -1323,6 +1365,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     fgUpdate(cameraX);
     if (L->bands) bandsInit(cameraX);          // (22/10) parallax
     if (L->aPat && !L->fg && !L->ovW && !L->far && !L->bands) aPatFill();   // (21/10) la nieve
+    scrSame = 0xFF;                    // (09/12) la tabla de scroll del nivel anterior no vale (ver applyScroll)
     applyScroll(cameraX, DMA);
 
     hudSetPlane(hudPl);

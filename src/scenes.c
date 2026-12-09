@@ -1700,6 +1700,9 @@ bool continueStepAll(ContPlayer* conts, Player** pls, HudPlayer* huds,
                      u8 nPl, u16 fps) {
     bool allOut = TRUE;
     for (u8 k = 0; k < nPl; k++) {
+        // (09/12) Ralentizaciones: jugador vivo, sin cuenta en marcha y sin ser CPU = continuePoll no hace nada (devuelve FALSE).
+        // Se evita armar 'solo' (otro bucle) y las 5 llamadas de argumentos (playerJoy, contCharSel, contOtherChar...) por cuadro.
+        if (conts[k].state == CONT_NONE && !pls[k]->cpu && !isPlayerGameOver(pls[k])) { allOut = FALSE; continue; }
         // (02/11) "Solo": ningun otro jugador sigue en la partida (todos los
         // demas estan fuera). Entonces la cuenta va grande, en el centro.
         // (04/11) El otro cuenta como "fuera" tambien si todavia no paso por
