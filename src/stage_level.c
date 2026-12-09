@@ -304,7 +304,13 @@ static void ledgePlayer(Player* p, s16 prevX, s16 prevY, bool* wasAir, bool* fal
         // caer; ahi apoya arriba. De costado (Factory) cuenta el borde mas cercano.
         if (!*mount && at && inLedge(p->y)) {
             bool below;
-            if (prevY >= lb)      below = TRUE;
+            // (09/12) ENTRA DE COSTADO: el frame anterior estaba fuera del tramo (en el piso de al lado de la plataforma), asi
+            // que nunca estuvo arriba. Antes se decidia por el borde mas cercano: con la profundidad en la mitad de atras de la
+            // cara (y < ~115) contaba como "ya arriba que se paso del borde" y lo mandaba al piso de abajo de golpe (se veia
+            // como una pared invisible en el lado izquierdo de la plataforma NFP-1 del 7-1 y no se podia subir saltando).
+            const bool sideIn = !ledgeAtX((s16)(prevX + FOOT_DX));
+            if (sideIn)           below = TRUE;
+            else if (prevY >= lb) below = TRUE;
             else if (prevY <= lt) below = FALSE;
             else                  below = ((s16)(p->y - lt) > (s16)(lb - p->y));
             if (!below) {
@@ -312,6 +318,8 @@ static void ledgePlayer(Player* p, s16 prevX, s16 prevY, bool* wasAir, bool* fal
                 *fall = TRUE;
             } else if (p->jumpZ >= LEDGE_MOUNT_Z) {
                 *mount = TRUE;
+            } else if (sideIn) {
+                p->x = prevX;                       // (09/12) de costado y muy bajo: la pared lo frena, no lo manda adelante
             } else {
                 p->y = lb;                          // muy bajo: la cara lo frena
             }
