@@ -752,14 +752,17 @@ static void copUpdate(Player** pls, u8 nPl) {
         // Revolotea adelante de la tortuga, cada uno en su lugar.
         else if (tg) {
             s16 px = getPlayerHurtCX(tg), py = getPlayerY(tg);
-            // Uno de cada lado (como el arcade) y cada tanto pasan rasantes
-            // sobre la tortuga: ahi es cuando se los puede patear.
-            s16 side = (px < SCREEN_W / 2) ? 1 : -1;
-            if (cop[i].slot & 1) side = (s16)-side;
+            // (09/12) Los helicopteros NUNCA se dan vuelta: miran siempre a la IZQUIERDA (hacia donde avanzan las tortugas) y
+            // se quedan siempre ADELANTE de ellas (a su derecha); si la tortuga avanza, retroceden sin girar. Antes uno iba de
+            // cada lado de la tortuga y se espejaba segun donde estuviera. El segundo se queda 40 px mas adelante que el primero
+            // (antes quedaba del otro lado). Cada tanto pasan rasantes sobre la tortuga: ahi es cuando se los puede patear.
             bool dive = (bool)(((cop[i].t + cop[i].slot * 120) % COP_CYCLE) >= COP_CYCLE - COP_DIVE);
-            s16 tx = (s16)(px + side * (copPurple ? (dive ? COP_PURPLE_DIVE : COP_PURPLE_SIDE) : (dive ? 28 : 100)));
+            s16 dist = copPurple ? (dive ? COP_PURPLE_DIVE : COP_PURPLE_SIDE) : (dive ? 28 : 100);
+            if (!dive && (cop[i].slot & 1)) dist = (s16)(dist + 40);
+            s16 tx = (s16)(px + dist);
             if (tx < 40) tx = 40;
-            if (tx > SCREEN_W - 30) tx = SCREEN_W - 30;
+            s16 txMax = (s16)(SCREEN_W - 30 - ((cop[i].slot & 1) ? 40 : 0));
+            if (tx > txMax) tx = txMax;
             s16 ty = (s16)(py + 4 + cop[i].slot * 10);
             if (ty < LVL61_WALK_Y_MIN) ty = LVL61_WALK_Y_MIN;
             if (ty > LVL61_WALK_Y_MAX) ty = LVL61_WALK_Y_MAX;
@@ -773,7 +776,7 @@ static void copUpdate(Player** pls, u8 nPl) {
             v = (s16)(t >> 8);
             if (cop[i].lane < ty) cop[i].lane = (s16)(cop[i].lane + v);
             else if (cop[i].lane > ty) cop[i].lane = (s16)(cop[i].lane - v);
-            cop[i].dir = (px < cop[i].x) ? -1 : 1;
+            cop[i].dir = -1;                 // (09/12) siempre mirando a la izquierda
             // Dispara (los rosas: rafaga de 4 balas; los violetas: rafaga de 3 misiles).
             if (cop[i].fire) cop[i].fire--;
             else if (a16((s16)(px - cop[i].x)) < 220 && cop[i].x < SCREEN_W - 8) {
@@ -805,12 +808,21 @@ static void copUpdate(Player** pls, u8 nPl) {
         bool flip = (bool)(cop[i].dir < 0);
         s16 left = flip ? (s16)(cop[i].x - (COP_FRAME_W - 1 - COP_ANCHOR)) : (s16)(cop[i].x - COP_ANCHOR);
         s16 top  = (s16)(cop[i].lane - cop[i].alt - COP_MUZZLE_Y - stageCamY);
-        bool blink = (bool)(cop[i].cd && (cop[i].cd & 2));
+        // (09/12) Golpeado: el sprite TIEMBLA (como un foot soldier, enemyShakeX: +-2 px alternando, y +-1 en los ultimos
+        // cuadros) durante los primeros ENEMY_SHAKE_TICKS cuadros de la invulnerabilidad; antes parpadeaba (se ocultaba).
+        s16 shakeDx = 0;
+        {
+            s16 shk = (s16)((s16)cop[i].cd - (COP_HIT_CD - ENEMY_SHAKE_TICKS));
+            if (shk > 0) {
+                s16 amp = (shk > ENEMY_SHAKE_SOFT_TICKS) ? ENEMY_SHAKE_AMP : 1;
+                shakeDx = (shk & 1) ? amp : (s16)-amp;
+            }
+        }
         for (u16 k = 0; k < CS_N; k++) {
             Sprite* s = cop[i].s[k];
             s16 ox = (k == CS_BODY) ? COP_BODY_X : COP_ROTOR_X;
             s16 ow = (k == CS_BODY) ? COP_BODY_W : COP_ROTOR_W;
-            s16 sx = (s16)(left + (flip ? COP_FRAME_W - ox - ow : ox));
+            s16 sx = (s16)(left + (flip ? COP_FRAME_W - ox - ow : ox) + shakeDx);
             s16 sy = (s16)(top + ((k == CS_BODY) ? COP_BODY_Y : COP_ROTOR_Y));
             SPR_setHFlip(s, flip);
             if (k == CS_ROTOR) {                    // gira: otro frame y sus tiles
@@ -820,7 +832,7 @@ static void copUpdate(Player** pls, u8 nPl) {
             SPR_setPosition(s, sx, sy);
             // fuera de pantalla no gasta entradas del SAT
             bool off = (bool)(sx >= SCREEN_W || sx + ow <= 0 || sy >= 224);
-            cop[i].want[k] = (bool)!(blink || off);     // copBudget decide
+            cop[i].want[k] = (bool)!off;                // copBudget decide
             SPR_setDepth(s, (s16)(-cop[i].lane - 40));
         }
         if (cop[i].sh) {
