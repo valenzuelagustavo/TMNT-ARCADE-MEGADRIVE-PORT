@@ -611,7 +611,8 @@ static void sb71Update(Player** pls, u8 nPl, s16 camX) {
         sb71BOut = TRUE;
         sb71St = SB_FIGHT;
         // Grito completo y despues el tema del jefe (boss_vo.h); el tema se corta con la muerte del 2do.
-        bossVoStart(boss_scream_bebop_vo, sizeof(boss_scream_bebop_vo), music_boss, 80);
+        // (09/12) Sin el grito de entrada de Bebop (vo NULL): solo el corte y el tema del jefe.
+        bossVoStart(NULL, 0, music_boss, 80);
         bossMusicSetBosses(2);
         bebopSpawnArena(&sb71B, &sb71BA);             // carga la paleta compartida en PAL3
         bossFlashLoadLine(PAL2, bebop_boss.palette->data);   // la "quemada" (PAL2: no hay soldiers en esta pelea)

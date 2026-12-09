@@ -2618,8 +2618,8 @@ SceneId showScene21() {
                                // dinamita en el aire su sprite quedaba huerfano
             // (01/10) Primero el grito completo (con prioridad, CH1 y el
             // tema parado) y despues el tema del jefe. Ver boss_vo.h.
-            bossVoStart(boss_scream_bebop_vo, sizeof(boss_scream_bebop_vo),
-                        music_boss, VOL_MUSIC_BOSS_2_1);
+            // (09/12) Sin el grito de entrada (vo NULL): solo el corte y el tema del jefe.
+            bossVoStart(NULL, 0, music_boss, VOL_MUSIC_BOSS_2_1);
             bebopSpawn(&bebop);
         }
 
