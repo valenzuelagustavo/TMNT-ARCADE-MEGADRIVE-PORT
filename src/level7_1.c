@@ -108,11 +108,17 @@ static const StageWave waves71[] = {
     { 1355, 1172, 1, { C },                   { 0 },                          { CAP_X } },
     // x1568-1570 tres Roadkill Rodney
     { 1371, 1191, 3, { R, R, R },             { 0, 0, 0 },                    { 0 } },
-    // x1616-1618 y x1636 boomerang por la izquierda
-    { 1419, 1239, 2, { Y, Y },                { -1, -1 },                     { 0 } },
+    // (09/12) Sin los amarillos (boomerang) de las columnas con canon (antes { 1419, 1239, 2, { Y, Y } }).
     // x1660 el que espera de espaldas (kind 4B: es uno del cuchillo)
     { 1463, 1283, 1, { K },                   { +1 },                         { 0 } },
+    // (09/12) Pasadas las columnas con canon (la ultima, x 1580, queda fuera de camara con la camara en 1597+) la
+    // camara se frena en 1625 y entran DOS oleadas, una despues de la otra (waveBusy71 espera a que mueran los de la
+    // primera): 3 morados y despues 3 amarillos. Muertos todos se suelta la camara y se va al jefe.
+    { 1785, 1625, 3, { P, P, P },             { +1, -1, +1 },                 { 0 } },
+    // (trigX baja a proposito: si el jugador retrocede despues de la primera, la segunda entra igual)
+    { 1650, 1625, 3, { Y, Y, Y },             { -1, +1, -1 },                 { 0 } },
 };
+#define W71_FINAL_A  ((s16)(sizeof(waves71) / sizeof(waves71[0])) - 2)   // (09/12) la de los 3 morados
 #undef P
 #undef S
 #undef F
@@ -669,7 +675,12 @@ static u16 specialAlive71(void) {
 // puerta, abejas sueltas y vivas) ni queden Rodney vivos: primero la capsula, despues los del
 // latigo, y recien muertos esos sigue el resto. La camara queda clavada todo ese tiempo
 // (stage_level no suelta camLockX con specialAlive > 0).
+// (09/12) La oleada de los 3 morados del final (W71_FINAL_A) tiene que morir entera antes de que entren los 3
+// amarillos: stage_level dispara la siguiente apenas salio el ultimo de la anterior. waveAliveCap71 se llama cada
+// cuadro con la oleada en curso, asi que ahi se anota cual es.
+static s16 wave71Cur = -1;
 static bool waveBusy71(void) {
+    if (wave71Cur == W71_FINAL_A && stageAliveEnemies() > 0) return TRUE;
     return (bool)(ffxAlive() > 0 || rod71Active() > 0 || sb71Busy());
 }
 
@@ -681,6 +692,7 @@ static bool waveBusy71(void) {
 #define W71_SPEAR_LAST   5
 #define W71_SPEAR_ALIVE  2
 static u16 waveAliveCap71(s16 waveIdx) {
+    wave71Cur = waveIdx;
     return (waveIdx >= W71_SPEAR_FIRST && waveIdx <= W71_SPEAR_LAST) ? W71_SPEAR_ALIVE : 0;
 }
 
@@ -1258,6 +1270,7 @@ static void saveSplinterUpdate71(Player** pls, s16 camX) {
 // columnas.
 // ---------------------------------------------------------------------------
 static void levelInit71(void) {
+    wave71Cur = -1;                              // (09/12)
     vanRoof = NULL; vanBumper = NULL;            // (30/10) los sprites los libera clearScene
     for (u8 h = 0; h < HL71_N; h++) {            // (03/11, 09/11: dos) huecos de los Mousers
         hl71Spr[h] = NULL; hl71Used[h] = FALSE; hl71Open[h] = FALSE; hl71Left[h] = 0;
