@@ -1227,6 +1227,13 @@ bool isPlayerGameOver(const Player* p);
 // --- Movimiento SCRIPTEADO para cutscenes (fin del nivel) ---
 // Se llaman EN LUGAR de updatePlayer: mueven/animan sin leer input.
 
+// (09/12) TRUE si la tortuga esta en el aire (saltando o con altura > 0).
+bool playerAirborne(const Player* p);
+
+// Un cuadro de updatePlayer SIN leer el control (joy = 0): para que una tortuga en el aire termine de caer al empezar una
+// cutscene. Cuando aterriza queda en idle y ahi se la puede congelar con playerCutsceneWatch / playerCutsceneStand.
+void playerUpdateNoInput(Player* p);
+
 // Deja la tortuga quieta (idle) y sólo re-renderiza en su posición.
 void playerCutsceneStand(Player* p);
 

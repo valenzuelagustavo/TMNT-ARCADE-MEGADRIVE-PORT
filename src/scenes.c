@@ -5085,7 +5085,10 @@ SceneId showScene11() {
         // 1) Quieto OUTRO_STAND_SECS segundos
         u16 standT = fps * OUTRO_STAND_SECS;
         while (standT-- > 0) {
-            for (u8 k = 0; k < nPl; k++) playerCutsceneStand(pls[k]);
+            for (u8 k = 0; k < nPl; k++) {
+                if (playerAirborne(pls[k])) playerUpdateNoInput(pls[k]);   // (09/12) en el aire al ganar: termina de caer antes de caminar
+                else                        playerCutsceneStand(pls[k]);
+            }
             bgUpdate(cameraX);
             fireUpdate(cameraX);
             sparksStreamUpdate();   // el fuego de las puertas / ascensor / piso sigue animado
@@ -5741,8 +5744,13 @@ SceneId showScene12() {
         if (cutScene > 0) {
             // La tortuga viva se congela observando; la caída (game over) queda
             // tirada como estaba.
-            for (u8 k = 0; k < nPl; k++)
-                if (!isPlayerGameOver(pls[k])) playerCutsceneWatch(pls[k]);
+            // (09/12) Si estaba en el aire (saltando cuando cayo Rocksteady) primero termina de caer, sin control; recien
+            // al tocar el piso se congela. Antes quedaba colgado a media altura durante toda la cutscene.
+            for (u8 k = 0; k < nPl; k++) {
+                if (isPlayerGameOver(pls[k])) continue;
+                if (playerAirborne(pls[k])) playerUpdateNoInput(pls[k]);
+                else                        playerCutsceneWatch(pls[k]);
+            }
         } else {
             for (u8 k = 0; k < nPl; k++) updatePlayer(pls[k]);
             idleMissileHold(phase == 3);               // (12/11) no en la entrada/pelea del jefe

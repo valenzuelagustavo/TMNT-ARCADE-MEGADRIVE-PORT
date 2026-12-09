@@ -1237,6 +1237,10 @@ static void slashStep(Player* p, u16 joy, s16 effRight) {
     }
 }
 
+// (09/12) Mientras vale, updatePlayer ignora el control (joy = 0): lo usa playerUpdateNoInput para que una tortuga en el aire
+// termine de caer cuando empieza una cutscene, en vez de quedar congelada a media altura.
+static bool s_noInput = FALSE;
+
 void updatePlayer(Player* p) {
     if (cheatGod && p->health > 0) p->health = PLAYER_MAX_HEALTH;   // (30/11) codigo de prueba: barra siempre llena (tambien contra lo que no pasa por playerCanBeHit)
     // (15/09) Guarda de sprite NULO: si el motor de sprites se quedo sin lugar
@@ -1266,6 +1270,7 @@ void updatePlayer(Player* p) {
 
     // (03/12) La CPU devuelve botones LOGICOS (TYPE A): no pasa por el remapeo del control pad.
     u16 joy = p->cpu ? cpuAllyJoy(p) : playerRemapJoy(JOY_readJoypad(p->joyId));   // (10/10) CONTROL PAD de opciones
+    if (s_noInput) joy = 0;                                                         // (09/12) ver s_noInput
 
     // Límite derecho EFECTIVO de este frame: el menor entre el borde de
     // pantalla (dinámico, dado por la cámara) y la pared diagonal del
@@ -3505,6 +3510,16 @@ static void playerRenderAt(Player* p) {
     if (p->state == STATE_JUMPING) z = (s16)(playerDrawZ(p) - playerSkateLift);
     playerSetSpritePos(p, p->x - p->cameraOffsetX, p->y - PLAYER_FOOT_OFFSET - z - stageCamY);
     SPR_setDepth(p->sprite, -(p->y));
+}
+
+bool playerAirborne(const Player* p) {
+    return p->state == STATE_JUMPING || p->jumpZ > 0;
+}
+
+void playerUpdateNoInput(Player* p) {
+    s_noInput = TRUE;
+    updatePlayer(p);
+    s_noInput = FALSE;
 }
 
 void playerCutsceneStand(Player* p) {
