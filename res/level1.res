@@ -49,7 +49,13 @@
 // Ver tools/mapper/README.md.
 NEAR
 
-IMAGE bg_level1 "images/lvl_1_scene/Arcade---Teenage-Mutant-Ninja-Turtles---Backgrounds---Stage-1_15-CORES.png" NONE
+// (09/12) Fondo NUEVO de Gustavo (paredes verde claro, piso verde con dithering de 2 colores):
+//        Stage-1_NUEVO_15-CORES.png = 378 tiles (antes 397; el techo de arriba tiene mas aire).
+//        Sale de "STAGE 1 NEW.png" con tools/gen_stage1_bg.py: se recortan las 15 filas de
+//        arriba (tira de paleta), el indice 0 queda en (94,0,10) (el magenta transparente del
+//        original saldria como backdrop magenta) y door_lvl_1 / ascensor_door se reindexaron
+//        contra la paleta nueva (comparten PAL0). El PNG viejo sigue en el repo por si hay que volver.
+IMAGE bg_level1 "images/lvl_1_scene/Stage-1_NUEVO_15-CORES.png" NONE
 
 // --- Fuego de primer plano (tira VERTICAL: 8 frames de 64x64 apilados) ---
 // fire_strip.png (64x512) se genera a partir de fire_512x224.png tomando la
