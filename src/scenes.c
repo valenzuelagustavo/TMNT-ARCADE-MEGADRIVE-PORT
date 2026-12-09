@@ -1328,9 +1328,9 @@ static void hudTopUpdate(void) {
 // copia de los glifos de hud_font: (1) corrida 4 px a la derecha si la cantidad de letras es IMPAR (MEGA MODE / MODO MEGA, 9),
 // para quedar centrada en el marco del TOP (X 118..203, centro 160) sin depender de la grilla de 8 px; (2) BAJADA 1 px, para
 // dejar libre la linea negra de sombra que ahora trae el marco del TOP en y = 23 (el texto arranca en y = 25).
-// La franja del HUD termina en y = 31, asi que la fila 8 del glifo (la sombra de abajo) queda afuera: para que el borde de
-// abajo de las letras no se pierda contra fondos claros (la nieve), los pixeles de cuerpo (indice 13) de la ULTIMA fila que
-// queda se pintan con el color de la sombra (indice 11).
+// La franja del HUD termina en y = 31, asi que un glifo de 8 filas bajado 1 px perderia la fila de abajo (la sombra) y las letras
+// se verian cortadas. Por eso cada glifo se COMPRIME a 7 filas: se le saca la fila interna que menos se nota (la que mas se parece
+// a sus vecinas, hudModeGlyph7) y se conservan la fila de arriba y la sombra de abajo.
 static u16 hudModeVram[2];                   // base de cada mitad (0 = todavia no se asignaron: se usa el texto comun)
 static u32 hudModeBuf[HUD_MODE_TILES_PP * 2 * 8];
 
@@ -1338,6 +1338,27 @@ static const u32* hudModeGlyph(char c) {
     const s16 t = (s16)((u8)c - 32);
     if (t < 0 || t >= (s16)hud_font.numTile) return NULL;
     return hud_font.tiles + (u32)t * 8;
+}
+
+// pixeles (nibbles) distintos entre dos filas de tile
+static u16 hudModeRowDiff(u32 x, u32 y) {
+    u32 d = x ^ y;
+    u16 n = 0;
+    while (d) { if (d & 0xF) n++; d >>= 4; }
+    return n;
+}
+
+// Glifo comprimido: out[0..6] = las 8 filas del glifo menos la fila interna (1..6) mas parecida a sus vecinas. Sin glifo: ceros.
+static void hudModeGlyph7(char c, u32* out) {
+    const u32* g = hudModeGlyph(c);
+    if (!g) { for (u16 i = 0; i < 7; i++) out[i] = 0; return; }
+    u16 best = 1, bestCost = 0xFFFF;
+    for (u16 k = 1; k <= 6; k++) {
+        const u16 cost = (u16)(hudModeRowDiff(g[k], g[k - 1]) + hudModeRowDiff(g[k], g[k + 1]));
+        if (cost < bestCost) { bestCost = cost; best = k; }
+    }
+    u16 o = 0;
+    for (u16 i = 0; i < 8; i++) if (i != best) out[o++] = g[i];
 }
 
 static void hudModeLabel(void) {
@@ -1353,17 +1374,15 @@ static void hudModeLabel(void) {
         return;
     }
     for (u16 j = 0; j < nt; j++) {
-        const u32* a = (shift && j > 0) ? hudModeGlyph(txt[j - 1]) : NULL;   // tile de la izquierda (su mitad derecha entra)
-        const u32* b = (j < len) ? hudModeGlyph(txt[j]) : NULL;
+        u32 ga[7], gb[7];
+        const bool ha = (shift && j > 0), hb = (j < len);
+        if (ha) hudModeGlyph7(txt[j - 1], ga);                   // tile de la izquierda (su mitad derecha entra)
+        if (hb) hudModeGlyph7(txt[j], gb);
         u32* d = hudModeBuf + j * 8;
         d[0] = 0;                                                // fila nueva de arriba, vacia (1 px mas abajo)
-        for (u16 y = 1; y < 8; y++) {
-            const u32 pa = a ? a[y - 1] : 0, pb = b ? b[y - 1] : 0;
-            u32 v = shift ? (u32)((pa << 16) | (pb >> 16)) : pb;    // 4 px a la derecha (4 bits por pixel: 16 bits)
-            if (y == 7)                                          // ultima fila: cuerpo (13) -> color de sombra (11)
-                for (u16 sft = 0; sft < 32; sft += 4)
-                    if (((v >> sft) & 0xF) == 13) v = (v & ~((u32)0xF << sft)) | ((u32)11 << sft);
-            d[y] = v;
+        for (u16 y = 0; y < 7; y++) {
+            const u32 pa = ha ? ga[y] : 0, pb = hb ? gb[y] : 0;
+            d[y + 1] = shift ? (u32)((pa << 16) | (pb >> 16)) : pb;   // 4 px a la derecha (4 bits por pixel: 16 bits)
         }
     }
     const u16 n0 = (nt < HUD_MODE_TILES_PP) ? nt : HUD_MODE_TILES_PP;
