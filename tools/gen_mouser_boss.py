@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# (09/12) OBSOLETO: el jefe del 5-1 ahora es el Mouser Madre (tools/gen_mother_mouser.py). Correr ESTE script pisaria
+# mouser_jump_shadow.png con la paleta del mech viejo.
 # =============================================================================
 # gen_mouser_boss.py (22/11) -- hoja y bola de fuego del JEFE MOUSER (Mega Mode, autopista 5-1)
 # =============================================================================
