@@ -2,8 +2,22 @@
 # =============================================================================
 # gen_level3_1_bg.py  (28/09, reescrito el 29/09) -- fondo y caños del sewer
 # =============================================================================
-# FUENTES (exportadas de Aseprite, 1252x288, 16 colores, indice 0 = magenta):
-#   res/images/lvl_3_sewer/bg_sewer.png      el fondo COMPLETO (sin recortar)
+# (09/12) FONDO NUEVO. El fondo (BG_B) sale ahora de
+#   res/images/lvl_3_sewer/bg_sewer_nuevo.png   1248x271 (la version nueva de
+#       la cloaca, 14 colores): las filas 0..14 son una tira de muestras de
+#       paleta y NO son fondo, el fondo son las filas 15..270 (256). Mismas
+#       coordenadas que el viejo (la geometria no cambio, solo se repinto).
+#       Su indice 0 es magenta (lo usan unos 2000 pixeles del fondo): aca el 0
+#       pasa a NEGRO (PAL0[0] es el color de fondo del VDP). Sus indices 2 y 4
+#       (los dos azules del agua) tambien son de los caños y las escaleras, asi
+#       que el agua recibe los indices propios 14 y 15 (WATER_A / WATER_B).
+#       Los tonos 8 y 13 se fundian a 9 bits: el 8 esta subido a (3,2,1).
+#   Los CAÑOS de adelante (bg_sewer_fg.png, abajo) siguen saliendo del arcade y
+#   se pasan a la paleta nueva con OLD_MD2NEW.
+#
+# FUENTES VIEJAS (exportadas de Aseprite, 1252x288, 16 colores, indice 0 =
+# magenta); solo se sigue usando la de los caños:
+#   res/images/lvl_3_sewer/bg_sewer.png      el fondo COMPLETO (ya no se usa)
 #   res/images/lvl_3_sewer/bg_sewer_fg.png   los caños que pasan por delante
 # (son exactamente las dos capas de "Arcade - ... Backgrounds - Stage 3.png").
 #
@@ -58,50 +72,60 @@ import stage_raw
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 D = os.path.join(ROOT, 'res', 'images', 'lvl_3_sewer')
-SRC_BG = os.path.join(D, 'bg_sewer.png')
+SRC_BG = os.path.join(D, 'bg_sewer_nuevo.png')
 SRC_FG = os.path.join(D, 'bg_sewer_fg.png')
 
 W, H = 1248, 256      # 156 x 32 tiles
-WATER_ROW0 = 202      # de aca para abajo, los 4/5 son del agua (el borde incluido)
-WATER_A, WATER_B = 1, 14
+SRC_BG_Y0 = 15        # filas de arriba del PNG nuevo que no son fondo (muestras de paleta)
+WATER_ROW0 = 190      # de aca para abajo, los 2/4 (azules) son del agua; arriba, de los caños
+WATER_A, WATER_B = 14, 15   # copias de los azules 2 y 4 del fondo nuevo (level3_1.c los intercambia)
+# Indices del fondo VIEJO (PAL0 de la version anterior) -> indices del nuevo.
+# Se usa para los caños de adelante, que se siguen sacando del arcade.
+OLD_MD2NEW = {0: 0, 2: 1, 3: 3, 4: 2, 5: 4, 6: 9, 7: 8, 8: 6, 9: 7, 10: 10,
+              11: 11, 12: 13, 13: 12, 15: 5}
 TOP = 64              # filas del fondo que pueden quedar debajo del HUD
 
 
 def main():
-    sbg = Image.open(SRC_BG)
+    snew = Image.open(SRC_BG)
     sfg = Image.open(SRC_FG)
-    assert sbg.mode == 'P' and sfg.mode == 'P', 'las fuentes tienen que ser indexadas'
-    pal = list(sbg.getpalette()[:48])
-    pal[0:3] = [0, 0, 0]
-    pal[WATER_A * 3:WATER_A * 3 + 3] = pal[4 * 3:4 * 3 + 3]
-    pal[WATER_B * 3:WATER_B * 3 + 3] = pal[5 * 3:5 * 3 + 3]
+    assert snew.mode == 'P' and sfg.mode == 'P', 'las fuentes tienen que ser indexadas'
+    assert snew.size == (W, SRC_BG_Y0 + H), 'el PNG nuevo tiene que ser %dx%d' % (W, SRC_BG_Y0 + H)
+    pal = list(snew.getpalette()[:48])
+    pal[0:3] = [0, 0, 0]          # el 0 pasa de magenta a NEGRO (color de fondo del VDP)
+    pal[WATER_A * 3:WATER_A * 3 + 3] = pal[2 * 3:2 * 3 + 3]
+    pal[WATER_B * 3:WATER_B * 3 + 3] = pal[4 * 3:4 * 3 + 3]
+    # a 9 bits (rescomp trunca con >>5) los 14 colores del fondo tienen que ser distintos
+    q = [tuple(v >> 5 for v in pal[i * 3:i * 3 + 3]) for i in range(14)]
+    assert len(set(q)) == 14, 'hay colores que se funden a 9 bits: %s' % q
 
-    bg = sbg.crop((0, 0, W, H))
+    bg = snew.crop((0, SRC_BG_Y0, W, SRC_BG_Y0 + H))
     px = bg.load()
     for y in range(H):
         for x in range(W):
             v = px[x, y]
-            assert v != 0, 'el fondo no deberia usar el indice 0'
-            if v == 1:
-                v = 0
-            elif v == 14:
-                v = 7
-            elif y >= WATER_ROW0 and v == 4:
+            assert v < 14, 'el fondo nuevo no deberia usar los indices 14/15'
+            if y >= WATER_ROW0 and v == 2:
                 v = WATER_A
-            elif y >= WATER_ROW0 and v == 5:
+            elif y >= WATER_ROW0 and v == 4:
                 v = WATER_B
             px[x, y] = v
     bg.putpalette(pal)
     bg.save(os.path.join(D, 'bg_sewer_md.png'))
 
+    # Los caños: mismo recorte de siempre, pasados primero a los indices del md
+    # viejo (1->2 y 14->7 como antes) y de ahi a la paleta nueva.
     fg = sfg.crop((0, 0, W, H))
     fq = fg.load()
     for y in range(H):
         for x in range(W):
-            if fq[x, y] == 1:
-                fq[x, y] = 2
-            elif fq[x, y] == 14:
-                fq[x, y] = 7
+            v = fq[x, y]
+            if v == 1:
+                v = 2
+            elif v == 14:
+                v = 7
+            assert v in OLD_MD2NEW, 'caño con el indice %d, sin equivalente en la paleta nueva' % v
+            fq[x, y] = OLD_MD2NEW[v]
     fg.putpalette(pal)
     fg.save(os.path.join(D, 'bg_sewer_fg_md.png'), transparency=0)
 

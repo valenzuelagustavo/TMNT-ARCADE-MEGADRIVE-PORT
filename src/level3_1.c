@@ -145,12 +145,13 @@ static const StageWave waves31[] = {
 // ---------------------------------------------------------------------------
 // AGUA ANIMADA (29/09): como en el arcade, los dos colores del agua que no son
 // el violeta se intercambian cada SW_WATER_CYCLE frames. El agua tiene sus
-// propios indices en PAL0 (1 y 14, ver tools/gen_level3_1_bg.py): los grises
-// originales (4 y 5) siguen siendo de los caños y las escaleras, que no se
-// tocan. Son 2 palabras de CRAM por cambio, por la cola de DMA.
+// propios indices en PAL0 (14 y 15 desde el fondo nuevo del 09/12, ver
+// tools/gen_level3_1_bg.py): los azules originales (2 y 4) siguen siendo de
+// los caños y las escaleras, que no se tocan. Son 2 palabras de CRAM por
+// cambio, por la cola de DMA.
 // ---------------------------------------------------------------------------
-#define SW_WATER_A          1
-#define SW_WATER_B         14
+#define SW_WATER_A         14
+#define SW_WATER_B         15
 #define SW_WATER_CYCLE      8
 
 static u16 swWaterTick;
