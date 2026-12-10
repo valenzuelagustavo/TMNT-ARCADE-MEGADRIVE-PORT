@@ -434,9 +434,11 @@ static void propArm(Prop* p, const PropInfo* in, u8 kind, s16 camX, s16 base) {
 }
 
 // Golpe de alguna tortuga: devuelve su indice (o -1).
-static s8 propHitBy(Player** pls, u8 nPl, s16 cx, s16 base, const PropInfo* in) {
+// (10/12) Ralentizaciones: 'atk' = bit k si la tortuga k esta golpeando (isPlayerAttackActive). La que no golpea da FALSE
+// en playerAttackHitsBox (sin efectos): no se la prueba.
+static s8 propHitBy(Player** pls, u8 nPl, u8 atk, s16 cx, s16 base, const PropInfo* in) {
     for (u8 k = 0; k < nPl; k++)
-        if (playerAttackHitsBox(pls[k], cx, base, in->halfW, in->bodyH)) return (s8)k;
+        if ((atk & (1 << k)) && playerAttackHitsBox(pls[k], cx, base, in->halfW, in->bodyH)) return (s8)k;
     return -1;
 }
 
@@ -538,6 +540,8 @@ static bool signFly(Prop* p, Player** pls, u8 nPl, s16 camX, s16 base) {
 }
 
 static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
+    u8 atk = 0;                                   // (10/12) ver propHitBy
+    for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) atk |= (u8)(1 << k);
     for (u16 i = 0; i < N_PROPS; i++) {
         Prop* p = &props[i];
         const u8 kind = propDefs[i].kind;
@@ -549,9 +553,9 @@ static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
         s16 cx = (s16)(p->x + in->hitDx);
 
         // --- Golpe de una tortuga ---
-        if (p->spr && !p->cool &&
+        if (atk && p->spr && !p->cool &&
             (p->state == PS_IDLE || (kind == PK_ONEWAY && p->state == PS_ANIM))) {
-            s8 k = propHitBy(pls, nPl, cx, base, in);
+            s8 k = propHitBy(pls, nPl, atk, cx, base, in);
             if (k >= 0) {
                 p->cool  = PROP_HIT_COOLDOWN;
                 p->owner = k;
