@@ -565,11 +565,14 @@ static void mhUpdate(Player** pls, u8 nPl, s16 camX) {
 
     // Las tapas que tiran (como en el 2-1): un golpe cuerpo a cuerpo las
     // devuelve y ahi barren soldiers; si no, pegan a las tortugas.
+    // (10/12) Ralentizaciones: sin ninguna tapa en vuelo (casi todo el nivel: las alcantarillas estan al principio) no hay nada que
+    // mover ni con que chocar; antes se recorrian igual los soldiers y las tortugas en cada cuadro. Mismo resultado.
+    if (!lidAnyActive()) return;
     lidUpdate(camX, stageCamY);
     for (u8 k = 0; k < nPl; k++)
         if (lidReflectByPlayerAttack(pls[k], (s8)k))
             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-    Enemy* en = stageEnemies();
+    Enemy* en = lidAnyFriendly() ? stageEnemies() : NULL;   // (10/12) solo una tapa devuelta barre soldiers
     for (u16 i = 0; en && i < MAX_ENEMIES; i++) {
         if (!enemyCanBeHit(&en[i])) continue;
         s8 owner = -1;

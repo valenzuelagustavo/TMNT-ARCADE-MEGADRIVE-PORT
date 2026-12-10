@@ -822,22 +822,30 @@ static bool bandQueueOk(void) {
 // Trae las columnas que entraron en cada banda (y suelta las que salieron) y
 // arma el scroll por fila. Si la cola de DMA esta llena, la columna nueva
 // espera al cuadro siguiente (entra por el borde, fuera de pantalla).
+// (10/12) Ralentizaciones: con la camara quieta (las peleas) la banda no cambia: si su X es la del cuadro anterior y sus columnas
+// estan todas dibujadas, no se toca nada (bandRowScr de esa banda ya tiene ese valor). Las filas fuera de las bandas quedan en 0
+// desde bandsInit (antes se ponian en 0 todas las filas en cada cuadro). Mismo resultado.
+static s16 bandLastX[STAGE_MAX_BANDS];
 static void bandsUpdate(s16 camX) {
     const StageBands* bs = cur->bands;
-    for (u16 r = 0; r < STAGE_ROWS; r++) bandRowScr[r] = 0;
     for (u16 k = 0; k < bs->n && k < STAGE_MAX_BANDS; k++) {
         const StageBand* b = &bs->band[k];
         s16 x = bandX(b, camX);
         s16 wantL = (s16)(x >> 3);
         s16 wantR = (s16)(wantL + SBG_WIN_COLS - 1);
+        if (x == bandLastX[k] && bandL[k] == wantL && bandR[k] == wantR) continue;
+        bandLastX[k] = x;
         // primero se sueltan las que salieron (liberan lugar en el cache)
         while (bandL[k] < wantL && bandL[k] <= bandR[k]) bandDropCol(b, bandL[k]++);
         while (bandR[k] > wantR && bandR[k] >= bandL[k]) bandDropCol(b, bandR[k]--);
         if (bandL[k] > bandR[k]) { bandL[k] = wantL; bandR[k] = (s16)(wantL - 1); }
         while (bandR[k] < wantR && bandQueueOk()) bandDrawCol(b, ++bandR[k]);
         while (bandL[k] > wantL && bandQueueOk()) bandDrawCol(b, --bandL[k]);
-        for (u16 r = b->row0; r < b->row0 + b->rows && r < STAGE_ROWS; r++)
-            bandRowScr[r] = (s16)-x;
+        {
+            const u16 r1 = (u16)(b->row0 + b->rows);
+            const s16 v  = (s16)-x;
+            for (u16 r = b->row0; r < r1 && r < STAGE_ROWS; r++) bandRowScr[r] = v;
+        }
     }
 }
 
@@ -857,7 +865,9 @@ static void bandsInit(s16 camX) {
         s16 l = (k < bs->n) ? (s16)(bandX(&bs->band[k], camX) >> 3) : 0;
         bandL[k] = l;
         bandR[k] = (s16)(l - 1);
+        bandLastX[k] = 0x7FFF;                         // (10/12) fuerza el primer bandsUpdate
     }
+    for (u16 r = 0; r < STAGE_ROWS; r++) bandRowScr[r] = 0;   // (10/12) filas sin banda: 0 (antes en cada bandsUpdate)
     bandsUpdate(camX);
     bandNow = FALSE;
 }
@@ -920,14 +930,26 @@ static void applyScroll(s16 camX, TransferMethod tm) {
             scrSame = 0; scrAge = 0;
         }
     }
-    if (cur->bands && waveR0 >= STAGE_ROWS) {
-        // (09/12) Camino rapido de los niveles con bandas SIN oleaje (la nieve): mismas cuentas que el bucle de abajo, con
-        // punteros y sin preguntar por cada fila que modo es. (El HUD, filas 0..STAGE_HUD_ROWS-1, no tiembla.)
+    if (cur->bands) {
+        // (09/12) Camino rapido de los niveles con bandas: mismas cuentas que el bucle de abajo, con punteros y sin preguntar por
+        // cada fila que modo es. (El HUD, filas 0..STAGE_HUD_ROWS-1, no tiembla.)
+        // (10/12) Ralentizaciones: desde el 07/12 la nieve tiene el oleaje del rio y ya no entraba aca (iba por el bucle de abajo,
+        // fila por fila, preguntando el modo y con una multiplicacion por fila de agua). Ahora el oleaje se suma despues, solo en
+        // sus filas [waveR0, waveR1), con la misma cuenta que el bucle de abajo. Mismo resultado.
         const s16 a0 = (s16)-camX;
         const s16 a1 = (s16)(a0 + sh);
         s16* pa = scrA; s16* pb = scrB; const s16* pr = bandRowScr;
         for (u16 r = STAGE_HUD_ROWS; r; r--) { *pa++ = a0; *pb++ = *pr++; }
         for (u16 r = (u16)(STAGE_ROWS - STAGE_HUD_ROWS); r; r--) { *pa++ = a1; *pb++ = (s16)(*pr++ + sh); }
+        if (waveR0 < STAGE_ROWS) {
+            const s16 amp = (s16)cur->waveAmp;
+            const s16 r1  = (waveR1 < STAGE_ROWS) ? waveR1 : STAGE_ROWS;
+            for (s16 r = waveR0; r < r1; r++) {
+                s16 w = waveTab[(u16)(((waveT >> 1) + (u16)(((u16)r >> 1) * 3)) & 31)];
+                w = (s16)(w * amp / 2);
+                scrB[r] = (s16)(scrB[r] + ((r & 1) ? w : (s16)-w));
+            }
+        }
     } else
     for (u16 r = 0; r < STAGE_ROWS; r++) {
         s16 rs = (r < STAGE_HUD_ROWS) ? 0 : sh;     // el HUD no tiembla

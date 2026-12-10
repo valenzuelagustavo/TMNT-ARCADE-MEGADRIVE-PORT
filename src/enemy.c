@@ -1065,6 +1065,9 @@ bool shurikenBreakByPlayerAttack(const Player* p) {
     // hay que estar en el piso y golpear.
     // (06/10) La lanza tirada tambien se rompe; la bala del fusil no.
     if (isPlayerJumpKicking(p)) return FALSE;
+    // (10/12) Ralentizaciones: sin golpe activo playerAttackHits devuelve FALSE para todos (es lo primero que mira): se sale antes
+    // de recorrer los proyectiles. Se llama por tortuga y por cuadro en todos los niveles. Mismo resultado.
+    if (!isPlayerAttackActive(p)) return FALSE;
 
     bool broke = FALSE;
     for (u16 i = 0; i < MAX_SHURIKENS; i++) {
@@ -1674,6 +1677,13 @@ bool lidHitsEnemy(u16 enemyIdx, s16 ex, s16 ey, s16 halfW, s8* owner) {
         if (owner) *owner = lids[i].owner;
         return TRUE;
     }
+    return FALSE;
+}
+
+// (10/12) Hay alguna tapa en vuelo (devuelta o no)? La nieve la pregunta antes de mover y chocar las tapas.
+bool lidAnyActive(void) {
+    for (u16 i = 0; i < LID_MAX; i++)
+        if (lids[i].active) return TRUE;
     return FALSE;
 }
 

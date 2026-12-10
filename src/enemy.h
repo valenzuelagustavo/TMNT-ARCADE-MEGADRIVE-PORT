@@ -1629,6 +1629,7 @@ bool lidReflectByPlayerAttack(const Player* p, s8 playerIdx);
 // anchura halfW). Cada tapa golpea a cada enemigo una sola vez. El nivel le
 // pasa el daño a damageEnemy: LID_ENEMY_DMG.
 bool lidHitsEnemy(u16 enemyIdx, s16 ex, s16 ey, s16 halfW, s8* owner);
+bool lidAnyActive(void);            // (10/12) hay alguna tapa en vuelo (la nieve saltea las tapas si no)
 bool lidAnyFriendly(void);          // (26/11) hay alguna tapa devuelta en vuelo (para saltear el barrido de soldiers)
 
 void lidReleaseAll(void);
