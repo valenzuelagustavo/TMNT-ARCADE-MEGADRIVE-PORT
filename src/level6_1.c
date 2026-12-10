@@ -348,8 +348,8 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 
 // ===========================================================================
 // HELICOPTEROS (PAL3). Dos sprites por helicoptero dentro del cuadro de
-// 168x168 del arte: el CUERPO (sk_cop_body, 112x120, 9 sprites de hardware) y
-// el ROTOR (sk_cop_rotor, 168x80, 2 posiciones, 5 sprites). Los tiles se
+// 152x152 del arte (10/12: AL 90 %, antes 168x168): el CUERPO (sk_cop_body, 104x112) y
+// el ROTOR (sk_cop_rotor, 152x72, 2 posiciones). Los tiles se
 // suben UNA vez a la VRAM que reservan 3 sprites base ocultos (cuerpo, rotor
 // A, rotor B) y los que vuelan los comparten: el rotor gira cambiando el
 // frame y el indice de tiles, sin DMA. (Antes eran 3 franjas de 56x168 con 3
@@ -358,16 +358,18 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 // punta del arma sobre la sombra.
 // ===========================================================================
 #define COP_MAX          2      // 3 no entran en los 80 sprites del VDP
-#define COP_FRAME_W    168      // el cuadro del arte
-#define COP_BODY_X       8      // donde va cada parte dentro del cuadro
-#define COP_BODY_Y      48      // (COP_BODY / COP_ROTOR del generador)
-#define COP_BODY_W     112
-#define COP_ROTOR_X    -16      // (13/10) el arco del rotor B sale del cuadro
+// (10/12) AL 90 %: todas las medidas del cuadro de arte pasan a 0,9 (redondeadas): cuadro 168 -> 152 (151,2), cuerpo en (8,48) -> (7,43),
+// rotor en (-16,0) -> (-14,0), ancla 64 -> 58, punta del arma (47,161) -> (42,145). Los anchos son los de los sprites (multiplos de 8).
+#define COP_FRAME_W    152      // el cuadro del arte (antes 168)
+#define COP_BODY_X       7      // donde va cada parte dentro del cuadro (antes 8)
+#define COP_BODY_Y      43      // (antes 48)
+#define COP_BODY_W     104      // (antes 112)
+#define COP_ROTOR_X    -14      // (13/10) el arco del rotor B sale del cuadro (antes -16)
 #define COP_ROTOR_Y      0
-#define COP_ROTOR_W    168
-#define COP_ANCHOR      64      // x del "centro" en el cuadro
-#define COP_MUZZLE_X    47      // la punta del arma, desde el centro
-#define COP_MUZZLE_Y   161      // fila de la punta del arma en el cuadro
+#define COP_ROTOR_W    152      // (antes 168)
+#define COP_ANCHOR      58      // x del "centro" en el cuadro (antes 64)
+#define COP_MUZZLE_X    42      // la punta del arma, desde el centro (antes 47)
+#define COP_MUZZLE_Y   145      // fila de la punta del arma en el cuadro (antes 161)
 #define COP_ALT         30      // la punta del arma, sobre la sombra (arcade ~25-35)
 #define COP_ALT_AMP      8
 #define COP_Q          384      // 1,5 px/f
@@ -404,7 +406,7 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 #define MIS_W              80     // sk_missile: el misil de Traag (80x16), espejado: la punta mira a la IZQUIERDA
 #define MIS_H              16
 #define HALFBOOM_DY         4     // la media explosion apoya su borde plano un poco debajo del piso
-#define COP_BODY_CY        53     // (09/11) el centro del cuerpo, sobre la punta del arma: 161 - 48 - 60
+#define COP_BODY_CY        48     // (09/11) el centro del cuerpo, sobre la punta del arma: 145 - 43 - 54 (10/12: antes 161 - 48 - 60 = 53)
 #define COP_LIFE          480     // (09/11) arcade: el rosa se queda 900 frames adelante y despues se va
 enum { COP_OFF = 0, COP_FLY, COP_DEAD };
 enum { CS_BODY = 0, CS_ROTOR, CS_N };

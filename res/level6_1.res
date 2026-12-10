@@ -38,8 +38,9 @@ IMAGE bg_skate_far "images/lvl_6_skate/bg_skate_far_p0.png" NONE ALL
 //   sk_board_turtle / sk_board_foot  las patinetas (la de las tortugas sacada
 //                 del video), 64x24, PAL1
 //   sk_shadow     la sombra del helicoptero en la ruta, PAL0
-SPRITE  sk_cop_body      "images/lvl_6_skate/sk_cop_body.png"     14 15 NONE 0 NONE SPRITE SLOW
-SPRITE  sk_cop_rotor     "images/lvl_6_skate/sk_cop_rotor.png"    21 10 NONE 0 NONE SPRITE SLOW
+// (10/12) El helicoptero AL 90 % (sk_cop_body_90.png / sk_cop_rotor_90.png de Gustavo, tools/gen_cop_90.py): cuerpo 104x112 (antes 112x120) y rotor 2 x 152x72 (antes 2 x 168x80).
+SPRITE  sk_cop_body      "images/lvl_6_skate/sk_cop_body.png"     13 14 NONE 0 NONE SPRITE SLOW
+SPRITE  sk_cop_rotor     "images/lvl_6_skate/sk_cop_rotor.png"    19 9  NONE 0 NONE SPRITE SLOW
 PALETTE sk_copter_purple "images/lvl_6_skate/sk_copter_purple.png"
 SPRITE  sk_bullet        "images/lvl_6_skate/sk_bullet.png"       2 2  FAST 0
 SPRITE  sk_flame         "images/lvl_6_skate/sk_flame.png"        2 3  FAST 0
