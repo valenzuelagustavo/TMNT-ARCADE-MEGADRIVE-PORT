@@ -220,6 +220,9 @@ static void candleRelease(u16 i) {
 
 static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
     Enemy* en = stageEnemies();
+    // (10/12) Ralentizaciones: sin un golpe en curso playerAttackHitsBox da FALSE (y no hace nada); se prueba solo a quien golpea.
+    u8 atk = 0;
+    for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) atk |= (u8)(1 << k);
     for (u16 i = 0; i < CND_N; i++) {
         if (cnd[i].st == CS_GONE) continue;
         const s16 y = candles[i].y;
@@ -235,6 +238,7 @@ static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
                 SPR_setAnimAndFrame(cnd[i].s, 0, (u16)(i % 3));    // llamas desfasadas
             }
             for (u8 k = 0; k < nPl; k++) {
+                if (!(atk & (1 << k))) continue;
                 if (!playerAttackHitsBox(pls[k], cnd[i].x, y, CND_HALF_W, CND_BODY_H)) continue;
                 hitSfx();
                 // Sale alejandose de la tortuga (por el lado en que esta, no por

@@ -1592,7 +1592,11 @@ SceneId stageLevelRun(const StageLevel* L) {
             if (playerInManhole(pls[k])) { playerManholeStep(pls[k]); continue; }
             if (stageScriptMask & (1 << k)) continue;     // (23/10) lo mueve el nivel
             s16 prevX = pls[k]->x, prevY = pls[k]->y;
+            // (10/12) Ralentizaciones: updatePlayer no ubica el sprite (ver playerDeferPlace en player.h): lo pisaba siempre
+            // el bucle de despues de la camara ("se lo reubica"), con las mismas cuentas. Una ubicacion menos por tortuga.
+            playerDeferPlace = TRUE;
             updatePlayer(pls[k]);
+            playerDeferPlace = FALSE;
             ledgeSideDrop(pls[k], prevX, prevY, &plFall[k]);   // (19/11) antes del recorte
             clampWalk(&pls[k]->x, &pls[k]->y, prevX, prevY, FOOT_DX);
             ledgePlayer(pls[k], prevX, prevY, &plWasAir[k], &plFall[k], &plMount[k]);
@@ -1837,14 +1841,18 @@ SceneId stageLevelRun(const StageLevel* L) {
         }
 
         // Golpe del jugador al soldier.
-        for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        // (10/12) Ralentizaciones: mascara de quienes estan golpeando (como en el 2-1). El que no golpea da FALSE con cada
+        // soldier (playerAttackHitsEnemy no tiene efectos en ese caso): no se lo prueba, y sin nadie golpeando no se recorre.
+        // (Fuera ex / ey: no se usaban.)
+        u8 atkMask = 0;
+        for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) atkMask |= (u8)(1 << k);
+        for (u16 i = 0; atkMask && i < MAX_ENEMIES; i++) {
             if (!enemyCanBeHit(&enemies[i])) continue;
-            s16 ex = getEnemyCenterX(&enemies[i]);
-            s16 ey = getEnemyCenterY(&enemies[i]);
             Player* att = NULL;
             bool    knock = FALSE;   // (13/11) patada voladora: derriba
             s16 dmg = 0;
             for (u8 k = 0; k < nPl; k++) {
+                if (!(atkMask & (1 << k))) continue;                          // (10/12) no esta golpeando
                 if (!playerAttackHitsEnemy(pls[k], &enemies[i])) continue;   // (02/10) hurtbox por tipo
                 dmg = enemyPlayerDamage(&enemies[i], pls[k], &knock); att = pls[k];
                 break;
