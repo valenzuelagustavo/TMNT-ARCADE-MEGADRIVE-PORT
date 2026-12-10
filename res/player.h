@@ -993,6 +993,10 @@ void playerMouserFace(Player* p, bool flip);
 // frame) sumando el desplazamiento en X del frame actual (playerFrameDXTab).
 // Usarla en vez de SPR_setPosition para los sprites de las tortugas.
 void playerSetSpritePos(Player* p, s16 sx, s16 sy);
+// (10/12) Ralentizaciones: TRUE = updatePlayer NO ubica el sprite al final (lo hace quien lo llama, con su
+// camara vertical). Solo el 2-1 la prende alrededor de su updatePlayer: despues vuelve a ubicar a cada tortuga
+// con cameraY y la primera ubicacion (con stageCamY = 0) se pisaba siempre.
+extern bool playerDeferPlace;
 
 // TRUE si la tortuga está ejecutando la patada con salto (en el aire). Se usa
 // para reproducir el SFX de impacto sólo cuando conecta la patada aérea.

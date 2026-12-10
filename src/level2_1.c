@@ -1963,7 +1963,11 @@ SceneId showScene21() {
             if (playerInManhole(pls[k])) { playerManholeStep(pls[k]); continue; }
 
             s16 prevX = pls[k]->x, prevY = pls[k]->y;
+            // (10/12) Ralentizaciones: updatePlayer no ubica el sprite (lo pisaba siempre el bucle de mas abajo,
+            // que lo ubica con cameraY despues de mover la camara: mismo resultado, una ubicacion menos por tortuga).
+            playerDeferPlace = TRUE;
             updatePlayer(pls[k]);
+            playerDeferPlace = FALSE;
             playerStepStreet(pls[k], k, prevX, prevY, &plOnPlat[k], &plWasAir[k]);
 
             // ¿Piso una boca de tormenta ya destapada? (saltando no cuenta:
@@ -2374,8 +2378,11 @@ SceneId showScene21() {
         // Golpe del jugador al soldier.
         // (26/11) Solo si alguna tortuga esta golpeando (si no, playerAttackHitsEnemy da FALSE por soldier y
         // por jugador, cada cuadro).
-        bool anyAtk = FALSE;
-        for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) { anyAtk = TRUE; break; }
+        // (10/12) Mascara de quienes golpean: el que no esta golpeando da FALSE con cada soldier (playerAttackHitsEnemy
+        // no tiene efectos en ese caso), asi que no se lo prueba. En CO-OP casi siempre golpea uno solo.
+        u8 atkMask = 0;
+        for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) atkMask |= (u8)(1 << k);
+        bool anyAtk = (atkMask != 0);
         // (01/12) Tramo de la DIAGONAL (diagonal_scroll del arcade): desde que la camara arranca a bajar la esquina
         // hasta que termina de bajar (ahi esperan los dos amarillos del boomerang y la patada vuelve a la normal).
         enemySetKickKills(cameraX >= LVL21_DIAG_KICK_X0 && cameraY < LVL21_CAM_Y_MAX);
@@ -2385,6 +2392,7 @@ SceneId showScene21() {
             bool    knock = FALSE;   // (13/11) patada voladora: derriba
             s16 dmg = 0;
             for (u8 k = 0; k < nPl; k++) {
+                if (!(atkMask & (1 << k))) continue;                          // (10/12) no esta golpeando
                 if (!playerAttackHitsEnemy(pls[k], &enemies[i])) continue;   // (02/10) hurtbox por tipo
                 dmg = enemyPlayerDamage(&enemies[i], pls[k], &knock); att = pls[k];
                 break;

@@ -140,6 +140,8 @@ static void jumpShadowFollow(Player* p, s16 sx, s16 sy);   // (14/11) ver "SOMBR
 static void hitButtonsFollow(Player* p, s16 sx, s16 sy);   // (30/11) ver "CARTEL HIT BUTTONS"
 static void heldFootFollow(Player* p, s16 sx, s16 sy);     // (02/12) ver "FOOT QUE SUJETA"
 
+bool playerDeferPlace = FALSE;   // (10/12) ver player.h
+
 // Ubica el sprite de la tortuga: (sx, sy) = esquina del frame en pantalla.
 void playerSetSpritePos(Player* p, s16 sx, s16 sy) {
     if (!p->sprite) return;
@@ -2133,8 +2135,11 @@ void updatePlayer(Player* p) {
         p->biteFlip = 0;
         SPR_setHFlip(p->sprite, p->dir < 0);
     }
-    s16 drawY = p->y - PLAYER_FOOT_OFFSET - playerDrawZ(p);
-    playerSetSpritePos(p, p->x - p->cameraOffsetX, drawY - stageCamY);
+    // (10/12) Con playerDeferPlace lo ubica quien llamo (el 2-1, con su camara vertical; ver player.h).
+    if (!playerDeferPlace) {
+        s16 drawY = p->y - PLAYER_FOOT_OFFSET - playerDrawZ(p);
+        playerSetSpritePos(p, p->x - p->cameraOffsetX, drawY - stageCamY);
+    }
 
     // Prioridad por profundidad (Y-sorting estilo beat-em-up): quien tiene
     // mayor Y de pies está MÁS CERCA de la cámara y debe dibujarse adelante.
