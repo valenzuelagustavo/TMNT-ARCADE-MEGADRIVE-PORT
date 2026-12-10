@@ -885,6 +885,26 @@ static const s8 waveTab[32] = {
      0,  0, -1, -1, -1, -2, -2, -2, -2, -2, -1, -1, -1,  0,  0,  0 };
 static u16 waveT;
 
+// (10/12) Ralentizaciones: waveTab ya multiplicada por la amplitud del nivel (w * amp / 2, la MISMA cuenta que se hacia en
+// cada fila de agua de cada cuadro, con una multiplicacion por fila). Se arma una vez por amplitud.
+static s16 waveTabS[32];
+static u8  waveTabAmp;        // amplitud con la que esta armada (0 = todavia no)
+
+// Suma el oleaje a scrB en las filas [r0, r1) (r1 recortado a STAGE_ROWS). Filas pares a un lado, impares al otro; las
+// parejas desfasadas para que no se vea una rejilla.
+static void waveAddRows(s16 r0, s16 r1, u8 amp) {
+    if (amp != waveTabAmp) {
+        for (u16 i = 0; i < 32; i++) waveTabS[i] = (s16)((s16)waveTab[i] * (s16)amp / 2);
+        waveTabAmp = amp;
+    }
+    if (r1 > STAGE_ROWS) r1 = STAGE_ROWS;
+    const u16 t = (u16)(waveT >> 1);
+    for (s16 r = r0; r < r1; r++) {
+        s16 w = waveTabS[(u16)((t + (u16)(((u16)r >> 1) * 3)) & 31)];
+        scrB[r] = (s16)(scrB[r] + ((r & 1) ? w : (s16)-w));
+    }
+}
+
 static s16 scrKX, scrKFar, scrKSh, scrKAOff;     // (09/12) ver applyScroll
 static u8  scrKCy, scrSame = 0xFF, scrAge;
 static void applyScroll(s16 camX, TransferMethod tm) {
@@ -941,15 +961,18 @@ static void applyScroll(s16 camX, TransferMethod tm) {
         s16* pa = scrA; s16* pb = scrB; const s16* pr = bandRowScr;
         for (u16 r = STAGE_HUD_ROWS; r; r--) { *pa++ = a0; *pb++ = *pr++; }
         for (u16 r = (u16)(STAGE_ROWS - STAGE_HUD_ROWS); r; r--) { *pa++ = a1; *pb++ = (s16)(*pr++ + sh); }
-        if (waveR0 < STAGE_ROWS) {
-            const s16 amp = (s16)cur->waveAmp;
-            const s16 r1  = (waveR1 < STAGE_ROWS) ? waveR1 : STAGE_ROWS;
-            for (s16 r = waveR0; r < r1; r++) {
-                s16 w = waveTab[(u16)(((waveT >> 1) + (u16)(((u16)r >> 1) * 3)) & 31)];
-                w = (s16)(w * amp / 2);
-                scrB[r] = (s16)(scrB[r] + ((r & 1) ? w : (s16)-w));
-            }
-        }
+        if (waveR0 < STAGE_ROWS) waveAddRows(waveR0, waveR1, cur->waveAmp);
+    } else if (!cur->far) {
+        // (10/12) Ralentizaciones: camino rapido del fondo normal (la cloaca del 2-2, que con el oleaje rearma las tablas
+        // TODOS los cuadros): las mismas cuentas que el bucle de abajo, sin preguntar el modo ni el oleaje fila por fila.
+        const s16 a0 = (s16)-camX;
+        const s16 a1 = (s16)(a0 + sh);
+        const s16 aHud  = camYOn() ? (s16)(a0 + stageAOffX) : 0;    // el HUD no tiembla
+        const s16 aRest = (s16)(a1 + stageAOffX);
+        s16* pa = scrA; s16* pb = scrB;
+        for (u16 r = STAGE_HUD_ROWS; r; r--) { *pa++ = aHud; *pb++ = a0; }
+        for (u16 r = (u16)(STAGE_ROWS - STAGE_HUD_ROWS); r; r--) { *pa++ = aRest; *pb++ = a1; }
+        if (waveR0 < STAGE_ROWS) waveAddRows(waveR0, waveR1, cur->waveAmp);
     } else
     for (u16 r = 0; r < STAGE_ROWS; r++) {
         s16 rs = (r < STAGE_HUD_ROWS) ? 0 : sh;     // el HUD no tiembla

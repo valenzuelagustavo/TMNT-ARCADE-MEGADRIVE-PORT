@@ -709,10 +709,16 @@ void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
 }
 
 void baxterRatPlayerHits(Player** pls, u8 nPl) {
+    // (10/12) Ralentizaciones: sin un golpe en curso playerAttackHitsBox da FALSE (y no hace nada) por cada par Mouser x
+    // tortuga, todos los cuadros del 2-2 y del jefe Baxter. Se prueba solo a las que estan golpeando.
+    u8 atk = 0;
+    for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) atk |= (u8)(1 << k);
+    if (!atk) return;
     for (u16 i = 0; i < MAX_BAXTER_RATS; i++) {
         BaxterRat* r = &rats[i];
         if (!ratCanBeHit(r)) continue;
         for (u8 k = 0; k < nPl; k++) {
+            if (!(atk & (1 << k))) continue;
             if (!playerAttackHitsBox(pls[k], r->x, r->y, RAT_HALF_W, RAT_BODY_H))
                 continue;
             // (16/10) Golpe a un Mouser: el sonido propio del arcade (el
