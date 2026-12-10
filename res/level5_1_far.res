@@ -22,11 +22,12 @@ SPRITE  fw_tire_pile  "images/lvl_5_freeway/pile_tire.png"           7 10 FAST 0
 // tools/gen_mother_mouser.py desde mother_mouser.png (la hoja de Gustavo): celdas de 112x112, 7 animaciones
 // (0 camina, 1 cupula abierta/mordisco, 2 embestida, 3 agachado, 4 salto, 5 golpeado, 6 muerte). 13 colores + el
 // transparente (con la sombra negra con dithering). Paleta PAL2 (la carga mbPaletteLoad).
-// Se sacaron mouser_fire (la bola de fuego) y mouser_boom (la explosion): la muerte viene en la propia hoja.
+// Se saco mouser_fire (la bola de fuego). mouser_boom (09/12, tools/gen_mother_mouser.py): la explosion de la autopista con la paleta del jefe (PAL2).
 SPRITE  mouser_boss  "images/lvl_5_freeway/mother_mouser_sheet.png" 14 14 FAST 0
 // mouser_jump_shadow (23/11): la sombra del salto, la misma elipse con dithering del piso en 4 tamanos (88x8 cada uno;
 // se achica con la altura). Generada por tools/gen_mother_mouser.py. Paleta PAL2 (la del jefe).
 SPRITE  mouser_jump_shadow "images/lvl_5_freeway/mouser_jump_shadow.png" 11 1 FAST 0
+SPRITE  mouser_boom  "images/lvl_5_freeway/mouser_boom.png"       8 8   FAST 0
 
 // =============================================================================
 // level5_1_far.res - los tiles del fondo streameado, en la zona FAR de la ROM (18/11)

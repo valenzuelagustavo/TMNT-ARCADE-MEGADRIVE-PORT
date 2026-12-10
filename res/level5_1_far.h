@@ -15,6 +15,7 @@ extern const SpriteDefinition fw_moto_ww;
 extern const SpriteDefinition fw_tire_pile;
 extern const SpriteDefinition mouser_boss;
 extern const SpriteDefinition mouser_jump_shadow;
+extern const SpriteDefinition mouser_boom;
 extern const SpriteDefinition fw_car_l;
 extern const SpriteDefinition fw_car_r;
 extern const SpriteDefinition fw_valla;

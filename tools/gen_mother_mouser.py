@@ -3,10 +3,12 @@
 # gen_mother_mouser.py (09/12) -- hoja del JEFE MOUSER MADRE (Mega Mode, autopista 5-1)
 # =============================================================================
 # Entrada : res/images/lvl_5_freeway/mother_mouser.png  (la hoja de Gustavo, 1651x1066, SIN grilla: cuadros sueltos en filas,
-#           con los rotulos escritos adentro: Idle, Jump, Bite, Charge, ..., Death). Mira a la DERECHA.
+#           con los rotulos escritos adentro: Idle, Jump, Bite, Charge, ..., Death). Mira a la IZQUIERDA.
 # Salida  : res/images/lvl_5_freeway/mother_mouser_sheet.png   (celdas de 112x112, 1 animacion por fila, 13 colores
 #                                                               + el transparente = una linea de paleta, PAL2)
 #           res/images/lvl_5_freeway/mouser_jump_shadow.png    (la sombra del salto en 4 tamanos, 88x8 cada uno)
+#           res/images/lvl_5_freeway/mouser_boom.png           (la explosion de la autopista, fw_bomb_boom.png, con la paleta del jefe:
+#                                                               crema -> blanco, los 3 naranjas/amarillos ya estan en la paleta)
 #
 # Como se leen los cuadros: en cada banda de filas del PNG (SECS) se cortan las columnas vacias; piezas separadas
 # por 6 px o menos se unen (dedos, destellos). El indice es el orden de izquierda a derecha dentro de su banda.
@@ -38,6 +40,8 @@ DIR = os.path.join('res', 'images', 'lvl_5_freeway')
 SRC = os.path.join(DIR, 'mother_mouser.png')
 OUT = os.path.join(DIR, 'mother_mouser_sheet.png')
 OUT_JSH = os.path.join(DIR, 'mouser_jump_shadow.png')
+SRC_BOOM = os.path.join(DIR, 'fw_bomb_boom.png')
+OUT_BOOM = os.path.join(DIR, 'mouser_boom.png')
 CW = CH = 112
 CX = 56
 FLOOR_Y = 108
@@ -156,6 +160,20 @@ def main():
         g[0:10, :] = 0
         jsh[0:SH_CELL_H, k * SH_CELL_W:(k + 1) * SH_CELL_W] = g[8:8 + SH_CELL_H, :]
     jo = Image.fromarray(jsh, 'P'); jo.putpalette(pad); jo.save(OUT_JSH)
+    # explosion de la muerte (09/12): la de la autopista pasada a la paleta del jefe, por color (cada color de la fuente
+    # tiene su igual en la paleta, salvo el crema (255,247,189) que va al blanco)
+    bm = Image.open(SRC_BOOM)
+    assert bm.mode == 'P' and bm.size == (512, 128), (bm.mode, bm.size)
+    bp = bm.getpalette()
+    ba = np.array(bm, dtype=np.uint8)
+    pal_rgb = {tuple(newpal[i * 3:i * 3 + 3]): i for i in range(1, len(newpal) // 3)}
+    white = pal_rgb[(255, 255, 255)]
+    blut = np.zeros(256, dtype=np.uint8)
+    for i in sorted(set(int(v) for v in np.unique(ba))):
+        if i == 0: continue
+        rgb = tuple(bp[i * 3:i * 3 + 3])
+        blut[i] = white if rgb == (255, 247, 189) else pal_rgb[rgb]
+    bo = Image.fromarray(blut[ba], 'P'); bo.putpalette(pad); bo.save(OUT_BOOM)
     print('ok', OUT, sheet.shape, 'colores', len(order) + 1, 'negro', black)
 
 

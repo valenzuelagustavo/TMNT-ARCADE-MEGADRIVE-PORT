@@ -2,7 +2,7 @@
 #include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "difficulty.h"
 #include "boss_flash.h"
-#include "audio.h"           // baxter_hit_sfx, hit_turtles, boss_scream_rocksteady_vo
+#include "audio.h"           // baxter_hit_sfx, hit_turtles
 #include "enemy.h"           // sprVramFits
 #include "stage_level.h"     // stageCamY, stageWalkTopAt
 #include "sfx_mix.h"
@@ -11,7 +11,8 @@
 #include "baxter.h"          // baxterRatSpawnLeap, baxterRatBusyCount
 #include "level3_1.h"        // sewer_mouser, sewer_mouser_boom (los Mousers)
 #include "level3_1_far.h"      // (30/11) sprites mudados a FAR
-#include "level5_1_far.h"    // mouser_boss, mouser_jump_shadow (rescomp)
+#include "baxter_boom.h"     // baxBoomStartDef (la explosion de la muerte)
+#include "level5_1_far.h"    // mouser_boss, mouser_jump_shadow, mouser_boom (rescomp)
 
 // ===========================================================================
 // JEFE MOUSER -- ver mouser_boss.h
@@ -76,6 +77,9 @@
 #define MB_LEAP_HIT_DX  34
 #define MB_LEAP_HIT_DY  18
 #define MB_DEAD_TICK     8      // cuadros de juego por cuadro de la muerte
+#define MB_DEAD_BOOMS    5      // (09/12) explosiones (mouser_boom) encima del cuerpo mientras se quema, SIN sonido
+#define MB_DEAD_BOOM_T0 24      // la primera, y una cada MB_DEAD_BOOM_GAP cuadros
+#define MB_DEAD_BOOM_GAP 16
 #define MB_DEAD_END    (MB_DOWN_FRAMES * MB_DEAD_TICK + 4)
 #define MB_ARENA_PAD    36
 
@@ -84,6 +88,8 @@ static u16 mbPalBurn[16];
 
 static s16 xabs(s16 v) { return (v < 0) ? (s16)-v : v; }
 static s16 xclamp(s16 v, s16 a, s16 c) { return (v < a) ? a : ((v > c) ? c : v); }
+
+static const s16 boomOff[MB_DEAD_BOOMS][2] = { {0, -44}, {-24, -20}, {24, -52}, {-10, -70}, {16, -30} };   // X, Y (arriba = negativo) desde los pies
 
 static s16 laneMinV, laneMaxV;   // las dos instancias comparten el rango de lanes
 
@@ -214,9 +220,7 @@ static bool takeHits(MouserBoss* b, Player** pls, u8 nPl) {
         if (b->hp <= 0) {
             b->hp = 0;
             addPlayerScore(p, 5);
-            bossMusicDeath();
-            XGM2_playPCMEx(boss_scream_rocksteady_vo, sizeof(boss_scream_rocksteady_vo),
-                           SOUND_PCM_CH2, 15, TRUE, FALSE);
+            bossMusicDeath();                       // (09/12) sin grito: el Mouser Madre no usa el de los otros jefes
             b->z = 0;
             setState(b, MB_DEAD);
             return TRUE;
@@ -462,14 +466,20 @@ void mbUpdate(MouserBoss* b, Player** pls, u8 nPl, s16 camX) {
     }
     case MB_DEAD: {
         // (09/12) La hoja trae la muerte entera (chispas, la cupula se abre, se prende fuego, explota): se reproduce cuadro a
-        // cuadro. El 2do jefe va desfasado 9 cuadros. Dos explosiones de sonido: cuando se prende y cuando estalla.
+        // cuadro, con 5 explosiones encima (mouser_boom, las de siempre del jefe) y SIN ningun sonido de muerte: ni el grito ni
+        // el boom de los otros jefes. El 2do jefe va desfasado 9 cuadros.
         u16 tm = b->timer;
         u16 base = (u16)(b->id * 9);
         u16 t2 = (tm > base) ? (u16)(tm - base) : 0;
         u8 fr = (u8)(t2 / MB_DEAD_TICK);
         if (fr > MB_DOWN_FRAMES - 1) fr = MB_DOWN_FRAMES - 1;
         setAnim(b, MB_ANIM_DOWN, fr);
-        if (t2 == 6 * MB_DEAD_TICK || t2 == 9 * MB_DEAD_TICK) sfxBoom(15);
+        if (t2 >= MB_DEAD_BOOM_T0 && ((t2 - MB_DEAD_BOOM_T0) % MB_DEAD_BOOM_GAP) == 0) {
+            u8 i = (u8)((t2 - MB_DEAD_BOOM_T0) / MB_DEAD_BOOM_GAP);
+            if (i < MB_DEAD_BOOMS)
+                baxBoomStartDef(&mouser_boom, (s16)(b->x + boomOff[i][0]), (s16)(b->gy + boomOff[i][1]),
+                                PAL2, camX, stageCamY);
+        }
         if (tm >= MB_DEAD_END) {
             if (b->spr) { SPR_releaseSprite(b->spr); b->spr = NULL; }
             for (u8 q = 0; q < 2; q++) if (b->shSpr[q]) { SPR_releaseSprite(b->shSpr[q]); b->shSpr[q] = NULL; }
