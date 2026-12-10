@@ -898,14 +898,16 @@ static void pizzaUpdate41(Player** pls, u8 nPl, s16 camX) {
         u16 t = (u16)(pzAcc + PZ41_SLIDE_Q);
         pzAcc = (u8)(t & 0xFF);
         pzX = (s16)(pzX - (s16)(t >> 8));
-        if (pzX <= PZ41_STOP_X) { pzX = PZ41_STOP_X; pzState = PZ_WAIT; }
+        if (pzX <= PZ41_STOP_X) {
+            pzX = PZ41_STOP_X; pzState = PZ_WAIT;
+            bossVoPizzaTime();            // (10/12) la voz al frenar, haya o no VRAM para el globo (antes iba con el globo)
+        }
     } else if (pzState == PZ_WAIT) {
         // El globo, una vez, apenas se frena.
         if (pzBubSt == 0 && sprVramFits(pizza_time_bubble.maxNumTile)) {
             pzBub = SPR_addSprite(&pizza_time_bubble, 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (pzBub) {
                 SPR_setDepth(pzBub, SPR_MIN_DEPTH);
-                bossVoPizzaTime();
                 pzBubSt = 1; pzBubT = 0;
             }
         }

@@ -125,6 +125,13 @@ static Laser lasers[LAS_MAX];
 #define BALL_EVERY      48          // (antes 70 + random 0..47) + random 0..15
 #define BALL_HALF_W     18
 #define BALL_DY         10
+// (10/12) Reporte de un tester: "las bolas no le hacen dano a las tortugas, me puse a proposito". Solo pegaban con la
+// bola a menos de 12 px del piso (los pocos cuadros alrededor de cada pique), y despues del primer pique la bola cruza
+// casi toda la base en el aire (pique de ~37 px de alto): pasaba por el cuerpo de la tortuga sin tocarla. Ahora pega si
+// la bola (BALL_H de alto, desde su altura z) se cruza con el cuerpo de la tortuga (BALL_BODY_H desde su altura de
+// salto): saltando por encima se la esquiva, igual que antes.
+#define BALL_H          28
+#define BALL_BODY_H     44
 #define BALL_G           4          // gravedad, Q6 (0,0625 px/f^2)
 #define BALL_BOUNCE_N    5          // pique: conserva 5/8 de la velocidad
 #define BALL_BOUNCE_D    8
@@ -502,12 +509,13 @@ void thBallsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY,
         s16 wx = (s16)(elevX + b->lx), wy = (s16)(elevY + b->ly);
         s16 z = (s16)(b->zq >> 6);
 
-        if (!b->off && z < 12) {
+        if (!b->off) {
             for (u8 k = 0; k < nPl; k++) {
                 Player* pl = pls[k];
                 u8 bit = (u8)(1 << k);
                 if (b->hitMask & bit) continue;
-                if (playerDrawZ(pl) > 20) continue;          // la salto
+                s16 pz = playerDrawZ(pl);
+                if (z >= pz + BALL_BODY_H || z + BALL_H <= pz) continue;   // (10/12) por arriba o por abajo del cuerpo
                 s16 dy = (s16)(pl->y - wy);
                 if (dy < -BALL_DY || dy > BALL_DY) continue;
                 s16 dx = (s16)(getPlayerHurtCX(pl) - wx);

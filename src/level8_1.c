@@ -1013,12 +1013,18 @@ SceneId showScene81() {
                         footDoorSt = 1;
                     } else if (doorWave) {
                         footDoorSt = 3;                          // sin VRAM: sale sin animacion
+                        // (10/12) pero con el sonido de la puerta (antes salian en silencio)
+                        XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx),
+                                       SOUND_PCM_CH3, 15, TRUE, FALSE);
                     }
                 }
                 if (footDoorSt == 1 && doorWave) {
                     footDoorSt = 2;
                     footDoorT  = 0;
-                    XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx),
+                    // (10/12) Reporte de un tester: "las puertas no parecian tener sonido". capsule_door_sfx es el WAV
+                    // mas bajo de todos (pico 4424/32767); se usa la misma toma amplificada de las puertas de los
+                    // ascensores del 1-1 (elevator_door_sfx, x5,9: ver audio.res).
+                    XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx),
                                    SOUND_PCM_CH3, 15, TRUE, FALSE);
                 }
                 if (footDoorSt == 2) {
@@ -1270,8 +1276,8 @@ SceneId showScene81() {
             XGM2_setLoopNumber(-1);        // SIEMPRE antes del play (el driver lo latchea)
             playMusicVol(music_boss, VOL_MUSIC);
         }
-        if (bossDoorSfxDelay && --bossDoorSfxDelay == 0)
-            XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx),
+        if (bossDoorSfxDelay && --bossDoorSfxDelay == 0)          // (10/12) la toma amplificada (ver la de los foots)
+            XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx),
                            SOUND_PCM_CH3, 15, TRUE, FALSE);
         // (30/10) Las tres barras laser del hueco (electrocutan, ver techno_lasers.h).
         if (laserDelay) { if (--laserDelay == 0) tlStart(); }

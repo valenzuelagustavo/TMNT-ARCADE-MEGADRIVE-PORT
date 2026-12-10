@@ -1020,6 +1020,7 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
 enum { PZ_WAIT = 0, PZ_OPEN, PZ_DONE };
 static u8 pzSt; static u16 pzT; static Sprite* pzSpr;
 static u8 pzBubSt; static u16 pzBubT; static Sprite* pzBub;
+static u8 pzVo;     // (10/12) la voz ya se pidio (ver pizzaUpdate)
 
 static void pizzaRelease(void) {
     if (pzSpr) SPR_releaseSprite(pzSpr);
@@ -1036,6 +1037,9 @@ static void pizzaUpdate(Player** pls, u8 nPl, s16 camX) {
         if (pzSt == PZ_OPEN) { pizzaRelease(); pzSt = PZ_DONE; }
         return;
     }
+    // (10/12) Reporte de un tester (no salia "Pizza time!"): la voz iba con el globo, y los dos detras de la VRAM de la
+    // caja y del globo. Ahora la voz sale al llegar la camara, haya o no lugar para los sprites.
+    if (pzSt == PZ_WAIT && !pzVo && camX >= PZ_BUB_CAM) { bossVoPizzaTime(); pzVo = 1; }
     if (!pzSpr) {
         if (!sprVramFits(pizza_box.maxNumTile)) return;
         pzSpr = SPR_addSprite(&pizza_box, -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
@@ -1047,7 +1051,6 @@ static void pizzaUpdate(Player** pls, u8 nPl, s16 camX) {
             pzBub = SPR_addSprite(&pizza_time_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (pzBub) {
                 SPR_setDepth(pzBub, SPR_MIN_DEPTH);
-                bossVoPizzaTime();
                 pzBubSt = 1; pzBubT = 0;
             }
         }
@@ -1150,7 +1153,7 @@ static void lvl51Init(void) {
     for (u16 i = 0; i < SHOT_MAX; i++) { shot[i].on = 0; shot[i].s = NULL; }
     for (u16 i = 0; i < BOOM_MAX; i++) boom[i].s = NULL;
     for (u16 q = 0; q < 4; q++) bigBoom.s[q] = NULL;
-    pzSt = PZ_WAIT; pzT = 0; pzSpr = NULL; pzBubSt = 0; pzBubT = 0; pzBub = NULL;
+    pzSt = PZ_WAIT; pzT = 0; pzSpr = NULL; pzBubSt = 0; pzBubT = 0; pzBub = NULL; pzVo = 0;
     for (u16 i = 0; i < BIKE_MAX; i++) { rider[i].s = NULL; bike[i].a = NULL; bike[i].alone = 0; }
     for (u16 k = 0; k < VALLA_N; k++) valla[k] = NULL;
     for (u16 j = 0; j < PILE_N; j++) { pile[j] = NULL; pileUsed[j] = 0; }

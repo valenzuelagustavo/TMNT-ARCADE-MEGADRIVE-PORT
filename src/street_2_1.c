@@ -444,6 +444,18 @@ static Sprite* pizzaSpr;
 static u8      pizzaBubSt;     // 0 = todavia no, 1 = en pantalla, 2 = ya fue
 static u16     pizzaBubT;
 static Sprite* pizzaBub;
+// (10/12) Reporte de un tester: en el 2-1 no salia "Pizza time!". La voz iba DENTRO del "si hay VRAM para el globo", y
+// en el 2-1 (la VRAM de sprites mas justa del juego, ver DEVLOG 365) el globo no entraba: ni globo ni voz. Ahora la voz
+// sale siempre al llegar la camara, y el globo aparta su lugar (sprVramReserve: los soldiers que entran esperan) hasta
+// PIZZA_RESERVE_T cuadros; despues se sigue intentando sin trabar a nadie. Lo mismo que la pizza del sewer (27/11).
+#define PIZZA_RESERVE_T   90
+static u8      pizzaVo;        // la voz ya se pidio
+static u16     pizzaWantT;     // cuadros apartando VRAM para el globo
+static bool    pizzaRsv;       // sprVramReserve es nuestro
+
+static void pizzaRsvOff(void) {
+    if (pizzaRsv) { sprVramReserve = 0; pizzaRsv = FALSE; }
+}
 
 static void pizzaBubOff(void) {
     if (pizzaBub) SPR_releaseSprite(pizzaBub);
@@ -452,14 +464,29 @@ static void pizzaBubOff(void) {
 
 static void pizzaBubUpdate(s16 camX, s16 camY) {
     if (pizzaBubSt == 0) {
-        if (pizzaState != PIZZA_WAIT || camX < PIZZA_TIME_CAM) return;
-        if (!sprVramFits(pizza_time_bubble.maxNumTile)) return;   // se reintenta
-        pizzaBub = SPR_addSprite(&pizza_time_bubble, 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-        if (!pizzaBub) return;
-        SPR_setDepth(pizzaBub, SPR_MIN_DEPTH);
-        bossVoPizzaTime();
-        pizzaBubSt = 1;
-        pizzaBubT  = 0;
+        if (pizzaState != PIZZA_WAIT || camX < PIZZA_TIME_CAM) { pizzaRsvOff(); return; }
+        if (!pizzaVo) { bossVoPizzaTime(); pizzaVo = 1; }        // (10/12) la voz, con o sin globo
+        // El globo pide su lugar sin la reserva propia (ver arriba).
+        u16 rsv = sprVramReserve; sprVramReserve = 0;
+        bool fits = sprVramFits(pizza_time_bubble.maxNumTile);
+        sprVramReserve = rsv;
+        if (fits) {
+            pizzaBub = SPR_addSprite(&pizza_time_bubble, 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+            if (pizzaBub) {
+                SPR_setDepth(pizzaBub, SPR_MIN_DEPTH);
+                pizzaBubSt = 1;
+                pizzaBubT  = 0;
+            }
+        }
+        if (pizzaBubSt == 0) {
+            if (pizzaWantT < PIZZA_RESERVE_T) {
+                pizzaWantT++;
+                sprVramReserve = pizza_time_bubble.maxNumTile;
+                pizzaRsv = TRUE;
+            } else pizzaRsvOff();
+            return;                                               // se reintenta
+        }
+        pizzaRsvOff();
     }
     if (pizzaBubSt != 1) return;
     s16 sx = (s16)(PIZZA_BUB_X - camX), sy = (s16)(PIZZA_BUB_Y - camY);
@@ -556,6 +583,10 @@ void streetInit(void) {
     pizzaBubSt = 0;
     pizzaBubT = 0;
     pizzaBub = NULL;
+    pizzaVo = 0;                      // (10/12)
+    pizzaWantT = 0;
+    if (pizzaRsv) sprVramReserve = 0;
+    pizzaRsv = FALSE;
 }
 
 void streetReleaseAll(void) {
@@ -566,6 +597,7 @@ void streetReleaseAll(void) {
     girlRelease();
     pizzaRelease();
     pizzaBubOff();
+    pizzaRsvOff();                    // (10/12) que la reserva no pase al nivel siguiente
 }
 
 void streetUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
