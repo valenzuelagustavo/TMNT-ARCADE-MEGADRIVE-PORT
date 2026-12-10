@@ -849,17 +849,23 @@ static void copUpdate(Player** pls, u8 nPl) {
 // y su puerta (41) entran por la izquierda y frenan junto a las tortugas, que se acomodan y saltan
 // adentro; la puerta se cierra y la camioneta acelera y se va por la derecha (en el arcade "dobla en
 // la curva" del ultimo tramo de ruta y la pantalla se limpia); sigue SCENE_CUT_VAN (el choque).
-// Sprites (tools/gen_skate_van.py): el cuerpo en 3 tiras de 80x144 (sk_van_b0/b1/b2, un cuadro cada una) y el
+// Sprites (tools/gen_skate_van.py): el cuerpo en 3 tiras de 72x136 (sk_van_b0/b1/b2, un cuadro cada una; (10/12) la camioneta
+// esta AL 90 %: 216x129 en total, antes 240x144) y el
 // panel de la puerta (sk_van_door), en PAL3 (ya no hay helicopteros). Se crean de a uno (la DMA) y se
 // muestran solo si entran en el SAT (vanBudget). Sin VRAM, se saltea.
 // ===========================================================================
-#define VAN_TOP           32       // y del borde de arriba del dibujo (debajo del HUD)
+// (10/12) AL 90 %: todas las medidas del dibujo (las que se miden desde el borde de la camioneta) pasan a 0,9 de lo que eran, y VAN_TOP
+// sube de 32 a 46 para que las RUEDAS queden donde estaban (el dibujo era de 144 de alto con las ruedas en la fila 142; ahora 129 con
+// las ruedas en la 128: 32 + 142 = 46 + 128).
+#define VAN_TOP           46       // y del borde de arriba del dibujo
 #define VAN_PARK_X        40
-#define VAN_STRIP_W       80
-#define VAN_DOOR_OX       67       // el panel dentro del dibujo
-#define VAN_DOOR_OY       65
-#define VAN_DOOR_CX      100       // centro del hueco de la puerta
-#define VAN_DOOR_FEET    152       // pies al caer adentro (VAN_TOP + 120)
+#define VAN_STRIP_W       72       // (antes 80)
+#define VAN_DOOR_OX       60       // el panel dentro del dibujo (antes 67)
+#define VAN_DOOR_OY       58       // (antes 65)
+#define VAN_DOOR_W        64       // ancho del sprite del panel (antes 72)
+#define VAN_DOOR_DX       20       // lo que se corre el panel por paso de vanDoor (antes 22)
+#define VAN_DOOR_CX       90       // centro del hueco de la puerta (antes 100)
+#define VAN_DOOR_FEET    154       // pies al caer adentro (VAN_TOP + 108; antes 152 = 32 + 120)
 #define VAN_WAIT_Y       172       // donde esperan frente a la puerta
 #define VAN_WAIT_DY        8
 #define VAN_WAIT_DX       18
@@ -874,7 +880,7 @@ static void copUpdate(Player** pls, u8 nPl) {
 #define VAN_INSIDE_T      12
 #define VAN_CLOSED_T      24
 #define VAN_HOLD_T        40       // (20/11) el choque: se queda un momento (suena el ascensor) y sigue la cutscene; (09/11) antes 4
-#define VAN_FRONT_X      240       // el frente de la camioneta, desde su x (3 tiras de 80)
+#define VAN_FRONT_X      216       // el frente de la camioneta, desde su x (3 tiras de 72; antes 240)
 #define VAN_CURVE_HIT_X  315       // donde la baranda de la curva empieza a doblar, desde su primera columna
 #define VAN_LEAVE_MAX    420       // tope de tiempo si la curva no llega
 #define VAN_SETTLE_MAX   120
@@ -890,8 +896,8 @@ static Sprite* vanSpr[4];          // 3 tiras + la puerta
 static u8      vanPs[MAX_PLAYERS];
 // (20/11) Voz + globo "Hang on, guys!" cuando suben las tortugas; y la musica: al aparecer la camioneta el tema del nivel
 // se apaga con un fade corto y arranca el de stage clear (como en el arcade).
-#define VAN_BUB_DX        157      // del borde izquierdo de la camioneta al del globo (la punta cae sobre el parabrisas)
-#define VAN_BUB_WY        VAN_TOP  // y de mundo del globo
+#define VAN_BUB_DX        141      // del borde izquierdo de la camioneta al del globo (la punta cae sobre el parabrisas; antes 157)
+#define VAN_BUB_WY        (VAN_TOP - 3)   // y de mundo del globo (antes VAN_TOP = 32: el parabrisas esta mas arriba en el dibujo chico)
 #define VAN_BUB_TAIL        6      // cuadros que sigue el globo despues de la voz
 #define VAN_MUS_FADE_F     30      // fade del tema del nivel
 #define VAN_VOL_CLEAR      80      // volumen del tema de stage clear (el de stage_level.c)
@@ -955,8 +961,8 @@ static void vanBudget(void) {
     for (u16 k = 0; k < 4; k++) {
         Sprite* s = vanSpr[k];
         if (!s) continue;
-        s16 sx = (k < 3) ? (s16)(vanX + k * VAN_STRIP_W) : (s16)(vanX + VAN_DOOR_OX - 22 * vanDoor);
-        s16 w  = (k < 3) ? VAN_STRIP_W : 72;
+        s16 sx = (k < 3) ? (s16)(vanX + k * VAN_STRIP_W) : (s16)(vanX + VAN_DOOR_OX - VAN_DOOR_DX * vanDoor);
+        s16 w  = (k < 3) ? VAN_STRIP_W : VAN_DOOR_W;
         bool want = (bool)(sx < SCREEN_W && sx + w > 0);   // (20/11) el panel se ve siempre: el cuerpo ya no lo trae pintado
         s16 need = (s16)s->definition->maxNumSprite;
         bool show = want && need <= left;
@@ -969,7 +975,7 @@ static void vanPlace(void) {
     for (u16 k = 0; k < 3; k++)
         if (vanSpr[k]) SPR_setPosition(vanSpr[k], (s16)(vanX + k * VAN_STRIP_W), (s16)(VAN_TOP - stageCamY));
     if (vanSpr[3])
-        SPR_setPosition(vanSpr[3], (s16)(vanX + VAN_DOOR_OX - 22 * vanDoor), (s16)(VAN_TOP + VAN_DOOR_OY - stageCamY));
+        SPR_setPosition(vanSpr[3], (s16)(vanX + VAN_DOOR_OX - VAN_DOOR_DX * vanDoor), (s16)(VAN_TOP + VAN_DOOR_OY - stageCamY));
     vanBudget();
 }
 
@@ -1058,7 +1064,7 @@ static void bossInit61(void) {
     for (u8 k = 0; k < MAX_PLAYERS; k++) { vanIn[k] = FALSE; vanPs[k] = PS_GONE; }
 }
 
-// (22/11) La camioneta necesita ~590 tiles (3 tiras de 172 + la puerta de 72) y con 2 jugadores el margen de la VRAM
+// (22/11) La camioneta necesitaba ~590 tiles (3 tiras de 172 + la puerta de 72; (10/12) al 90 %: ver tools/gen_skate_van.py) y con 2 jugadores el margen de la VRAM
 // de sprites casi no existe (la segunda tortuga son otros 64): sin lugar, VS_MAKE la saltea y no aparece. Antes de
 // crearla se libera lo que ya no se usa (las tablas de los foots: no queda ningun soldier en el final, 24 tiles de la
 // base + las copias) y se desfragmenta UNA vez la VRAM para que haya bloques contiguos de 172 (sprVramFits solo
