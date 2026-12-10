@@ -37,7 +37,7 @@ typedef struct {
     Sprite* spr;
     Sprite* shSpr[2];        // sombra en el piso mientras salta
     s16     x, gy, z;        // X del centro (mundo), lane, altura
-    s8      dir;             // +1 mira a la derecha (la hoja mira a la izquierda)
+    s8      dir;             // +1 mira a la derecha (la hoja del Mouser Madre mira a la derecha; se espeja con -1)
     s16     hp, maxHp;
     s16     tx, tgy, x0, gy0;
     u16     timer, atkT;

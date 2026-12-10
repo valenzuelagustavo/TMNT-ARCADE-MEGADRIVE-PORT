@@ -17,7 +17,7 @@
 // JEFE MOUSER -- ver mouser_boss.h
 // ===========================================================================
 // Coordenadas: x = centro del cuerpo (mundo), gy = lane (pies), z = altura de los pies sobre la lane.
-// (09/12) La hoja del Mouser Madre (celdas de 112x112, mira a la IZQUIERDA, tools/gen_mother_mouser.py) tiene los pies
+// (09/12) La hoja del Mouser Madre (celdas de 112x112, mira a la DERECHA (cuidado: la hoja del mech miraba a la izquierda), tools/gen_mother_mouser.py) tiene los pies
 // en la fila MB_FLOOR de la celda y el centro del cuerpo en la columna MB_CX; mirando a la derecha se espeja. La
 // animacion del salto (MB_ANIM_LEAP) tiene los pies en MB_FLOOR_LEAP: el pico del salto mide 111 px.
 // ===========================================================================
@@ -123,7 +123,7 @@ static void shadowPlace(MouserBoss* b, s16 camX, bool show) {
 
 static void place(MouserBoss* b, s16 camX) {
     if (!b->spr) return;
-    SPR_setHFlip(b->spr, b->dir > 0);
+    SPR_setHFlip(b->spr, b->dir < 0);      // (09/12) la hoja del Mouser Madre mira a la DERECHA: se espeja al mirar a la izquierda
     s16 fl = (b->anim == MB_ANIM_LEAP) ? MB_FLOOR_LEAP : MB_FLOOR;
     SPR_setPosition(b->spr, (s16)(b->x - camX - MB_CX), (s16)(b->gy - b->z - stageCamY - fl));
     SPR_setDepth(b->spr, (s16)(-(b->gy)));

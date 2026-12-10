@@ -3,7 +3,7 @@
 # gen_mother_mouser.py (09/12) -- hoja del JEFE MOUSER MADRE (Mega Mode, autopista 5-1)
 # =============================================================================
 # Entrada : res/images/lvl_5_freeway/mother_mouser.png  (la hoja de Gustavo, 1651x1066, SIN grilla: cuadros sueltos en filas,
-#           con los rotulos escritos adentro: Idle, Jump, Bite, Charge, ..., Death). Mira a la IZQUIERDA.
+#           con los rotulos escritos adentro: Idle, Jump, Bite, Charge, ..., Death). Mira a la DERECHA.
 # Salida  : res/images/lvl_5_freeway/mother_mouser_sheet.png   (celdas de 112x112, 1 animacion por fila, 13 colores
 #                                                               + el transparente = una linea de paleta, PAL2)
 #           res/images/lvl_5_freeway/mouser_jump_shadow.png    (la sombra del salto en 4 tamanos, 88x8 cada uno)
