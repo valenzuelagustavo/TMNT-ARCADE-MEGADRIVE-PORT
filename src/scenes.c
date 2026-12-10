@@ -5615,7 +5615,16 @@ SceneId showScene12() {
                                      // PAL1 cambiaba de color segun la tortuga.
                                      TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (aprilSpr) SPR_setDepth(aprilSpr, -APRIL_LANE_Y);
-    u16 aprilTimer = 0;
+    // (09/12) April NO se mueve todo el tiempo: queda quieta (cuadro 0, sin
+    // bobbing) y cada 3-4 segundos hace su animacion (los 2 cuadros del balanceo
+    // + el bobbing) durante APRIL_ANIM_TICKS cuadros = 3 vueltas de la hoja
+    // (2 cuadros x 12 ticks), asi vuelve a la pose de reposo sin salto.
+    // aprilTimer cuenta hacia atras en reposo (3 s + 0..1 s) y hacia arriba durante la animacion.
+    static const u16 APRIL_ANIM_TICKS = 72;
+    const u16 aprilFps = IS_PAL_SYSTEM ? 50 : 60;
+    u16 aprilTimer = aprilFps * 2;          // la primera vez, a los ~2 s
+    bool aprilPlaying = FALSE;
+    if (aprilSpr) { SPR_setAutoAnimation(aprilSpr, FALSE); SPR_setFrame(aprilSpr, 0); }
 
     // --- HUD dinámico: barra de vida + vidas + puntaje ---
     // Mismo esquema que el nivel 1: texto con hud_font en PAL1 (paleta de las
@@ -6444,11 +6453,24 @@ SceneId showScene12() {
 
         for (u8 k = 0; k < nPl; k++) hudPlayerUpdate(&huds[k]);
 
-        // 6d-bis. April (rehén): bobbing suave de "respirando".
+        // 6d-bis. April (rehén): quieta, y cada 3-4 s hace su animacion
+        // (balanceo + bobbing suave de "respirando") durante APRIL_ANIM_TICKS.
         {
-            s16 bob = (s16)((aprilTimer >> 3) & 7);
-            if (bob > 3) bob = 7 - bob;
-            aprilTimer++;
+            s16 bob = 0;
+            if (aprilPlaying) {
+                bob = (s16)((aprilTimer >> 3) & 7);
+                if (bob > 3) bob = 7 - bob;
+                if (++aprilTimer >= APRIL_ANIM_TICKS) {
+                    aprilPlaying = FALSE;
+                    bob = 0;
+                    if (aprilSpr) { SPR_setAutoAnimation(aprilSpr, FALSE); SPR_setFrame(aprilSpr, 0); }
+                    aprilTimer = (u16)(aprilFps * 3 + (random() % aprilFps));   // proxima en 3-4 s
+                }
+            } else if (aprilTimer > 0 && --aprilTimer == 0) {
+                aprilPlaying = TRUE;
+                aprilTimer = 0;
+                if (aprilSpr) { SPR_setFrame(aprilSpr, 0); SPR_setAutoAnimation(aprilSpr, TRUE); }
+            }
             if (aprilSpr)
                 SPR_setPosition(aprilSpr, APRIL_WORLD_X - cameraX,
                                 APRIL_LANE_Y - APRIL_FOOT_OFFSET + bob - 2);
