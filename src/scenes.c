@@ -429,6 +429,7 @@ void clearSceneEx(bool keepAudio) {
     playerSetWallProbe(NULL);   // (14/11) cada nivel fija sus paredes de voltereta al arrancar
     enemySetWallProbe(NULL);
     enemySetOpenRight(FALSE);          // (15/11)
+    enemySetFootPal12(FALSE);          // (10/12) la PAL2 del 1-2 solo vale en el 1-2 (showScene12 la prende)
     PAL_fadeOutAll(20, FALSE);
     while(PAL_isDoingFade()) {
         SYS_doVBlankProcess();
@@ -5523,6 +5524,7 @@ static s16 capsuleShake(u16 tick) {
 
 SceneId showScene12() {
     clearScene();
+    enemySetFootPal12(TRUE);           // (10/12) PAL2 con el blanco y el amarillo de April y las llamas nuevas (tools/pal_l12.py)
 
     // --- Motor de sprites con presupuesto seguro para el nivel 2 ---
     // Los tiles de usuario (fondo 467 + humo 64 + fuego 64 + barra HUD 8, en

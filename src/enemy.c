@@ -1706,8 +1706,20 @@ static const u16 footArcadePal[16] = {
     RGB24_TO_VDPCOLOR(0x000000)
 };
 
+// (10/12) PAL2 del 1-2 (April y las llamas nuevas): la de siempre con el slot 4 en blanco y el 6 en amarillo (tools/pal_l12.py).
+static bool footPal12;
+static u16  footPal12Buf[16];
+void enemySetFootPal12(bool on) { footPal12 = on; }
+static const u16* footPal12Of(const u16* base) {
+    memcpy(footPal12Buf, base, 32);
+    footPal12Buf[4] = 0x0EEE;      // blanco (7,7,7)
+    footPal12Buf[6] = 0x00CE;      // amarillo (7,6,0)
+    return footPal12Buf;
+}
+
 const u16* enemySheetPalette(void) {
-    return ARCADE_COLORS() ? footArcadePal : foot_soldier.palette->data;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
+    if (ARCADE_COLORS()) return footArcadePal;                         // (08/12) COLOR MODE = ARCADE o modo ARCADE
+    return footPal12 ? footPal12Of(foot_soldier.palette->data) : foot_soldier.palette->data;
 }
 
 // (06/10) Hoja y ancho de celda de cada tipo.
@@ -1879,7 +1891,10 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
         (type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW || enemyHasWeapon(type))
         ? &foot_soldier
         : (type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? &foot_soldier_white_mega : sheetDef;
-    PAL_setPalette(palette, palDef->palette->data, DMA);
+    // (10/12) en el 1-2 cada spawn recarga PAL2 con los 2 slots del artista (si no, se perderian en el primer foot que sale)
+    PAL_setPalette(palette,
+                   (footPal12 && palette == PAL2 && !ARCADE_COLORS()) ? footPal12Of(palDef->palette->data) : palDef->palette->data,
+                   DMA);
 
     if (type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) {
         e->flankTimer     = (u8)(random() % YELLOW_RANGE_JITTER);   // su distancia

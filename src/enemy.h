@@ -1463,6 +1463,9 @@ const SpriteDefinition* enemySheetDef(u8 type);
 // (08/11) Paleta de PAL2 (foot soldiers). MEGA MODE: la del juego (la de las hojas).
 // ARCADE MODE: los colores del arcade (la paleta de 16 colores sacada de la ROM).
 const u16* enemySheetPalette(void);
+// (10/12) 1-2: la PAL2 de los foot soldiers con 2 slots cambiados (4 -> blanco, 6 -> amarillo del artista) para April y las llamas nuevas
+// (tools/pal_l12.py). showScene12 lo prende despues de clearScene; clearSceneEx lo apaga. Con COLOR MODE / dificultad ARCADE no cambia nada.
+void enemySetFootPal12(bool on);
 s16 enemySpriteW(u8 type);
 
 // ---------------------------------------------------------------------------

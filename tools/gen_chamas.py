@@ -21,7 +21,7 @@ animaciones que se usan en el nivel 1-1:
                       llenos en los 7 frames: se puede seguir streameando al
                       bloque compartido como antes.
 
-Los indices se copian tal cual (la hoja ya esta en la paleta de PAL2).
+(10/12) Los indices se pasan de la paleta del artista a la PAL2 del 1-2 (tools/pal_l12.py).
 
 Uso:  python3 tools/gen_chamas.py
 """
@@ -31,16 +31,19 @@ import sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pal_l12
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPR = os.path.join(ROOT, "res", "sprites")
-SRC = os.path.join(SPR, "chamas-sheet.png")
+SRC = os.path.join(SPR, "chamas_paleta_april.png")   # (10/12) arte nuevo del artista (antes chamas-sheet.png)
 
 FLOOR_X0 = [116, 175, 234, 294, 354, 412, 471, 528, 585]
-FLOOR_Y0, FLOOR_H = 330, 32
+FLOOR_Y0, FLOOR_H = 327, 32          # (10/12) la hoja nueva esta 3 px mas arriba (antes 330)
 FLOOR_CELL_W = 56
 
 DOOR_X0 = [138 + 35 * i for i in range(7)]
-DOOR_Y0, DOOR_W, DOOR_H = 378, 33, 79
+DOOR_Y0, DOOR_W, DOOR_H = 375, 33, 79       # (antes 378)
 DOOR_CELL_W, DOOR_CELL_H = 40, 80
 
 
@@ -49,7 +52,11 @@ def main():
     if im.mode != "P":
         sys.exit("chamas-sheet.png tiene que ser indexado")
     a = np.asarray(im).astype(np.uint8)
-    pal = im.getpalette()[:48] + [0] * (768 - 48)
+    # (10/12) El arte nuevo trae su propia paleta: se pasa a la PAL2' del 1-2 (tools/pal_l12.py). En los demas niveles (PAL2 de siempre)
+    # las llamas se ven con el crema y el amarillo palido de antes.
+    a, pal2l12, approx = pal_l12.remap(a, pal_l12.pal_of(im))
+    print("aproximados al pasar a PAL2':", approx)
+    pal = [v for c in pal2l12 for v in c] + [0] * (768 - 48)
 
     def save(arr, name):
         out = Image.fromarray(arr, "P")
