@@ -61,7 +61,6 @@ SPRITE  sk_shadow        "images/lvl_6_skate/sk_shadow.png"       6 3  FAST 0
 SPRITE  sk_van_b0        "images/lvl_6_skate/sk_van_b0.png"       9 17 FAST 0
 SPRITE  sk_van_b1        "images/lvl_6_skate/sk_van_b1.png"       9 17 FAST 0
 SPRITE  sk_van_b2        "images/lvl_6_skate/sk_van_b2.png"       9 17 FAST 0
-SPRITE  sk_van_door      "images/lvl_6_skate/sk_van_door.png"     8 8  FAST 0
-// (10/12) La camioneta AL 90 % (sk_van_body_90.png / sk_van_door_90.png de Gustavo): 3 tiras de 72x136 (9x17 tiles, antes 80x144) y la puerta de 64x64 (antes 72x64). tools/gen_skate_van.py.
+// (10/12) Sin sk_van_door: la puerta son los 4 cuadros de sk_van_b0/b1 (hojas de 288x136). La camioneta AL 90 % (sk_van_body_90.png / sk_van_door_90.png de Gustavo): 3 tiras de 72x136 (9x17 tiles, antes 80x144) y la puerta de 64x64 (antes 72x64). tools/gen_skate_van.py.
 // (20/11) Globo "Hang on, guys!" sobre la camioneta (tools/gen_globos.py), con la paleta de las tortugas (PAL1).
 SPRITE  hang_on_guys_bubble "sprites/hang_on_guys_baloon.png" 8 4 FAST 0

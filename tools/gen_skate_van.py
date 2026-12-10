@@ -16,8 +16,8 @@ Paleta: la de TURTLE_VAN.png (indice 0 transparente).
     res/images/lvl_6_skate/sk_van_door_90.png    64x57   (el panel de la puerta)
 Misma paleta (indice 0 transparente). Ahora este script saca de ESAS dos hojas lo que compila rescomp, rellenando abajo con
 transparente hasta un multiplo de 8:
-    sk_van_b0/b1/b2.png  72x136  tres tiras de 72 px de UN cuadro cada una (9x17 tiles; las filas 129..135 vacias)
-    sk_van_door.png      64x64   el panel (8x8 tiles; filas 57..63 vacias)
+    sk_van_b0/b1/b2.png  tres tiras de 72x136 (9x17 tiles; las filas 129..135 vacias). Las que tocan la puerta (b0, b1) traen 4 cuadros
+                         (hoja de 288x136: puerta cerrada .. abierta); b2 un solo cuadro. Desde el 10/12 sk_van_door ya no se compila.
 En el cuerpo nuevo la puerta va en (60, 58) (= el (67, 65) de antes por 0,9; medido contra el dibujo cerrado) y se corre 20 / 40 / 60 px
 al abrirse. Las ruedas quedan en la fila 128 (antes la 142). level6_1.c: VAN_TOP 46 deja las ruedas donde estaban.
 Con --100 se vuelve a generar lo de antes (cuerpo y puerta al 100 %, desde TURTLE_VAN.png) en sk_van_body/sk_van_door/sk_van_b0..2.
@@ -38,15 +38,28 @@ def make_90():
     assert body.mode == 'P' and door.mode == 'P' and body.size == (216, 129) and door.size == (64, 57)
     assert body.getpalette()[:48] == door.getpalette()[:48], 'el cuerpo y la puerta tienen que compartir la paleta'
     pal = body.getpalette()[:48]
-    b = np.zeros((136, 216), np.uint8); b[:129] = np.array(body)
-    d = np.zeros((64, 64), np.uint8);   d[:57] = np.array(door)
+    # (10/12) La puerta ya no es un sprite aparte: cada tira trae 4 CUADROS (el panel en x = 60 - 20 * d, d = 0 cerrada .. 3 abierta,
+    # pegado encima del cuerpo, igual que lo dibujaba el sprite de la puerta). Hoja de 4 cuadros uno al lado del otro (rescomp: una
+    # fila = una animacion). La tira 2 (el frente) no cambia: un solo cuadro. level6_1.c cambia el cuadro con SPR_setFrame(vanDoor).
+    PX, PY, DX, NF = 60, 58, 20, 4
+    body_a = np.array(body); door_a = np.array(door)
+    frames = []
+    for d in range(NF):
+        f = np.zeros((136, 216), np.uint8); f[:129] = body_a
+        ox = PX - DX * d
+        sub = f[PY:PY + 57, ox:ox + 64]
+        m = door_a != 0
+        sub[m] = door_a[m]
+        frames.append(f)
+    pal768 = pal + [0] * (768 - len(pal))
     for k in range(3):
-        o = Image.fromarray(np.ascontiguousarray(b[:, k * 72:(k + 1) * 72]), 'P'); o.putpalette(pal + [0] * (768 - len(pal)))
+        strips = [np.ascontiguousarray(f[:, k * 72:(k + 1) * 72]) for f in frames]
+        if k == 2: strips = strips[:1]
+        elif all((st == strips[0]).all() for st in strips): strips = strips[:1]      # (la tira no toca la puerta)
+        sheet = np.concatenate(strips, axis=1)
+        o = Image.fromarray(np.ascontiguousarray(sheet), 'P'); o.putpalette(pal768)
         o.save(os.path.join(OUT, 'sk_van_b%d.png' % k), transparency=0, bits=4)
-        print('sk_van_b%d.png' % k, o.size)
-    o = Image.fromarray(d, 'P'); o.putpalette(pal + [0] * (768 - len(pal)))
-    o.save(os.path.join(OUT, 'sk_van_door.png'), transparency=0, bits=4)
-    print('sk_van_door.png', o.size)
+        print('sk_van_b%d.png' % k, o.size, '(%d cuadros)' % len(strips))
 
 
 def make_100():

@@ -853,6 +853,9 @@ static void copUpdate(Player** pls, u8 nPl) {
 // esta AL 90 %: 216x129 en total, antes 240x144) y el
 // panel de la puerta (sk_van_door), en PAL3 (ya no hay helicopteros). Se crean de a uno (la DMA) y se
 // muestran solo si entran en el SAT (vanBudget). Sin VRAM, se saltea.
+// (10/12) La puerta ya NO es un sprite aparte: sk_van_b0 y sk_van_b1 traen 4 cuadros (puerta cerrada .. abierta, vanDoor = 0..3) y se
+// cambia el cuadro con SPR_setFrame. Asi no hay un sprite de 8 tiles encima del cuerpo (limite de 40 tiles de sprite por linea).
+// (10/12) Las tortugas bajan al borde de abajo ANTES de que entre la camioneta (VAN_PARK_Y) y despues suben de a una hasta la puerta.
 // ===========================================================================
 // (10/12) AL 90 %: todas las medidas del dibujo (las que se miden desde el borde de la camioneta) pasan a 0,9 de lo que eran, y VAN_TOP
 // sube de 32 a 46 para que las RUEDAS queden donde estaban (el dibujo era de 144 de alto con las ruedas en la fila 142; ahora 129 con
@@ -860,15 +863,11 @@ static void copUpdate(Player** pls, u8 nPl) {
 #define VAN_TOP           46       // y del borde de arriba del dibujo
 #define VAN_PARK_X        40
 #define VAN_STRIP_W       72       // (antes 80)
-#define VAN_DOOR_OX       60       // el panel dentro del dibujo (antes 67)
-#define VAN_DOOR_OY       58       // (antes 65)
-#define VAN_DOOR_W        64       // ancho del sprite del panel (antes 72)
-#define VAN_DOOR_DX       20       // lo que se corre el panel por paso de vanDoor (antes 22)
+#define VAN_PARK_Y       204       // (10/12) donde esperan las tortugas (borde de abajo de la ruta, LVL61_WALK_Y_MAX = 206) hasta que les toca subir
+#define VAN_CLEAR_MAX    150       // tope (cuadros) para que bajen antes de que entre la camioneta
 #define VAN_DOOR_CX       90       // centro del hueco de la puerta (antes 100)
 #define VAN_DOOR_FEET    154       // pies al caer adentro (VAN_TOP + 108; antes 152 = 32 + 120)
 #define VAN_WAIT_Y       172       // donde esperan frente a la puerta
-#define VAN_WAIT_DY        8
-#define VAN_WAIT_DX       18
 #define VAN_DEPTH       (-140)     // detras de las que esperan
 #define VAN_KNOT_F         6
 #define VAN_ARRIVE_T      10
@@ -876,7 +875,7 @@ static void copUpdate(Player** pls, u8 nPl) {
 #define VAN_JUMP_F        18
 #define VAN_JUMP_PEAK     18
 #define VAN_JUMP_GAP      14
-#define VAN_BOARD_MAX    420
+#define VAN_BOARD_MAX    600
 #define VAN_INSIDE_T      12
 #define VAN_CLOSED_T      24
 #define VAN_HOLD_T        40       // (20/11) el choque: se queda un momento (suena el ascensor) y sigue la cutscene; (09/11) antes 4
@@ -888,11 +887,14 @@ static void copUpdate(Player** pls, u8 nPl) {
 static const s16 vanEnterX[] = { -248, -188, -128, -86, -48, -18, 6, 24, 34, 40 };
 #define VAN_KNOTS ((u16)(sizeof(vanEnterX) / sizeof(vanEnterX[0])))
 enum { VS_OFF = 0, VS_MAKE, VS_SETTLE, VS_ENTER, VS_OPEN, VS_BOARD, VS_CLOSE, VS_LEAVE, VS_HOLD, VS_DONE };
-enum { PS_WALK = 0, PS_READY, PS_JUMP, PS_GONE };
-static u8      vanSt, vanDoor, vanNext;
+// PS_READY: parada abajo esperando; PS_WALK: sube hasta la puerta; PS_AT: frente a la puerta; PS_JUMP: salta adentro.
+enum { PS_WALK = 0, PS_READY, PS_JUMP, PS_GONE, PS_AT };
+static u8      vanSt, vanDoor, vanDoorShown, vanDoor1, vanNext;
+static bool    vanClearDone;       // (10/12) ya bajaron todas
+static u16     vanClearT;
 static u16     vanT, vanJumpT;
 static s16     vanX;
-static Sprite* vanSpr[4];          // 3 tiras + la puerta
+static Sprite* vanSpr[3];          // 3 tiras (la puerta son cuadros de las tiras 0 y 1)
 static u8      vanPs[MAX_PLAYERS];
 // (20/11) Voz + globo "Hang on, guys!" cuando suben las tortugas; y la musica: al aparecer la camioneta el tema del nivel
 // se apaga con un fade corto y arranca el de stage clear (como en el arcade).
@@ -908,7 +910,7 @@ static u8      vanMus;             // 0 nada, 1 apagando el tema del nivel, 2 so
 static u16     vanMusT;
 
 static void vanRelease(void) {
-    for (u16 k = 0; k < 4; k++) if (vanSpr[k]) { SPR_releaseSprite(vanSpr[k]); vanSpr[k] = NULL; }
+    for (u16 k = 0; k < 3; k++) if (vanSpr[k]) { SPR_releaseSprite(vanSpr[k]); vanSpr[k] = NULL; }
     if (vanBub) { SPR_releaseSprite(vanBub); vanBub = NULL; }
 }
 
@@ -954,16 +956,15 @@ static void vanBudget(void) {
     for (Sprite* sp = firstSprite; sp; sp = sp->next) {
         if (!sp->visibility) continue;
         bool mine = FALSE;
-        for (u16 k = 0; k < 4; k++) if (vanSpr[k] == sp) mine = TRUE;
+        for (u16 k = 0; k < 3; k++) if (vanSpr[k] == sp) mine = TRUE;
         if (!mine) used = (u16)(used + sp->definition->maxNumSprite);
     }
     s16 left = (s16)(SAT_BUDGET - (s16)used);
-    for (u16 k = 0; k < 4; k++) {
+    for (u16 k = 0; k < 3; k++) {
         Sprite* s = vanSpr[k];
         if (!s) continue;
-        s16 sx = (k < 3) ? (s16)(vanX + k * VAN_STRIP_W) : (s16)(vanX + VAN_DOOR_OX - VAN_DOOR_DX * vanDoor);
-        s16 w  = (k < 3) ? VAN_STRIP_W : VAN_DOOR_W;
-        bool want = (bool)(sx < SCREEN_W && sx + w > 0);   // (20/11) el panel se ve siempre: el cuerpo ya no lo trae pintado
+        s16 sx = (s16)(vanX + k * VAN_STRIP_W);
+        bool want = (bool)(sx < SCREEN_W && sx + VAN_STRIP_W > 0);
         s16 need = (s16)s->definition->maxNumSprite;
         bool show = want && need <= left;
         if (show) left = (s16)(left - need);
@@ -974,8 +975,10 @@ static void vanBudget(void) {
 static void vanPlace(void) {
     for (u16 k = 0; k < 3; k++)
         if (vanSpr[k]) SPR_setPosition(vanSpr[k], (s16)(vanX + k * VAN_STRIP_W), (s16)(VAN_TOP - stageCamY));
-    if (vanSpr[3])
-        SPR_setPosition(vanSpr[3], (s16)(vanX + VAN_DOOR_OX - VAN_DOOR_DX * vanDoor), (s16)(VAN_TOP + VAN_DOOR_OY - stageCamY));
+    // (10/12) la puerta: cuadro 0 (cerrada) .. 3 (abierta) de las tiras 0 y 1. Cada tira cambia en un cuadro distinto (cada cambio sube ~135
+    // tiles, y en la version lite se descomprimen con APLIB): una por cuadro.
+    if (vanSpr[0] && vanDoor != vanDoorShown) { vanDoorShown = vanDoor; SPR_setFrame(vanSpr[0], vanDoor); }
+    else if (vanSpr[1] && vanDoor1 != vanDoorShown) { vanDoor1 = vanDoorShown; SPR_setFrame(vanSpr[1], vanDoor1); }
     vanBudget();
 }
 
@@ -990,13 +993,10 @@ static bool vanBoardStep(Player** pls, u8 nPl, bool jumps) {
     for (u8 k = 0; k < nPl; k++) {
         Player* p = pls[k];
         switch (vanPs[k]) {
-        case PS_WALK: {
-            s16 sx = (s16)(doorX + (k * 2 - (nPl - 1)) * (VAN_WAIT_DX / 2));
-            s16 sy = (s16)(VAN_WAIT_Y + (k & 1) * VAN_WAIT_DY);
-            if (playerCutsceneWalkTo(p, (s16)(sx - PLAYER_SPRITE_W / 2), sy)) vanPs[k] = PS_READY;
+        case PS_WALK:                                   // (10/12) sube desde abajo hasta la puerta (una por vez)
+            if (playerCutsceneWalkTo(p, (s16)(doorX - PLAYER_SPRITE_W / 2), VAN_WAIT_Y)) vanPs[k] = PS_AT;
             break;
-        }
-        case PS_READY: playerCutsceneStand(p); break;
+        case PS_READY: case PS_AT: playerCutsceneStand(p); break;
         case PS_JUMP:
             if (playerExitJumpStep(p)) {
                 if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
@@ -1009,10 +1009,11 @@ static bool vanBoardStep(Player** pls, u8 nPl, bool jumps) {
     }
     if (jumps && vanNext < nPl) {
         u8 k = vanNext;
-        bool busy = FALSE;
-        for (u8 j = 0; j < nPl; j++) if (vanPs[j] == PS_JUMP) busy = TRUE;
+        bool busy = FALSE, upBusy = FALSE;
+        for (u8 j = 0; j < nPl; j++) { if (vanPs[j] == PS_JUMP) busy = TRUE; if (vanPs[j] == PS_WALK || vanPs[j] == PS_AT) upBusy = TRUE; }
         if (vanPs[k] == PS_GONE) vanNext++;
-        else if (vanPs[k] == PS_READY && !busy && vanJumpT >= VAN_JUMP_GAP) {
+        else if (vanPs[k] == PS_READY) { if (!upBusy) vanPs[k] = PS_WALK; }          // le toca subir
+        else if (vanPs[k] == PS_AT && !busy && vanJumpT >= VAN_JUMP_GAP) {
             s16 tx = (s16)(doorX + (k * 2 - (nPl - 1)) * 6 - PLAYER_SPRITE_W / 2);
             playerExitJumpStart(pls[k], tx, VAN_DOOR_FEET, VAN_JUMP_F, VAN_JUMP_PEAK);
             vanHangStart();                      // (20/11) "Hang on, guys!"
@@ -1058,8 +1059,9 @@ static void vanDbgVram(u16 k, u16 need, u8 nPl) {
 #endif
 
 static void bossInit61(void) {
-    vanSt = VS_OFF; vanT = 0; vanDoor = 0; vanX = vanEnterX[0];
-    for (u16 k = 0; k < 4; k++) vanSpr[k] = NULL;
+    vanSt = VS_OFF; vanT = 0; vanDoor = 0; vanDoorShown = 0; vanDoor1 = 0; vanX = vanEnterX[0];
+    vanClearDone = FALSE; vanClearT = 0;
+    for (u16 k = 0; k < 3; k++) vanSpr[k] = NULL;
     vanBub = NULL; vanBubT = 0; vanHang = FALSE; vanMus = 0; vanMusT = 0;     // (20/11)
     for (u8 k = 0; k < MAX_PLAYERS; k++) { vanIn[k] = FALSE; vanPs[k] = PS_GONE; }
 }
@@ -1095,19 +1097,19 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
     case VS_MAKE: {
         // Un Sprite por frame (la carga de sus tiles), fuera de pantalla.
         u16 k = 0;
-        while (k < 4 && vanSpr[k]) k++;
-        if (k >= 4) {
+        while (k < 3 && vanSpr[k]) k++;
+        if (k >= 3) {
 #if TMNT_TESTER
             vanDbgClear();
 #endif
             for (u8 j = 0; j < nPl; j++)
-                vanPs[j] = (isPlayerGameOver(pls[j]) || !pls[j]->sprite) ? PS_GONE : PS_WALK;
+                vanPs[j] = (isPlayerGameOver(pls[j]) || !pls[j]->sprite) ? PS_GONE : PS_READY;
             vanSt = VS_SETTLE; vanT = 0;
             break;
         }
         // (08/12) Cada tira es su propia definicion de UN cuadro: la VRAM se reserva por el maximo de la definicion, y con
         // 3 x sk_van_body (172 cada una) faltaban 2 tiles para la puerta con 2 jugadores.
-        static const SpriteDefinition* const vanDef[4] = { &sk_van_b0, &sk_van_b1, &sk_van_b2, &sk_van_door };
+        static const SpriteDefinition* const vanDef[3] = { &sk_van_b0, &sk_van_b1, &sk_van_b2 };
         const SpriteDefinition* d = vanDef[k];
         if (!sprVramFits(d->maxNumTile)) {
 #if TMNT_TESTER
@@ -1120,7 +1122,8 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
         vanSpr[k] = SPR_addSprite(d, -256, -256, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
         if (!vanSpr[k]) break;
         SPR_setAutoAnimation(vanSpr[k], FALSE);
-        SPR_setDepth(vanSpr[k], (s16)(k < 3 ? VAN_DEPTH : VAN_DEPTH - 1));
+        SPR_setDepth(vanSpr[k], VAN_DEPTH);
+        SPR_setFrame(vanSpr[k], 0);
         vanX = vanEnterX[0];
         break;
     }
@@ -1134,14 +1137,29 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
         if (!all && ++vanT < VAN_SETTLE_MAX) break;
         for (u8 k = 0; k < nPl; k++) { pls[k]->state = STATE_IDLE; pls[k]->jumpZ = 0; pls[k]->jumpZq = 0; }
         stageScriptMask = 0x0F;
-        // (20/11) al entrar suena el mismo auto que pasa por la autopista (car_highway_sfx) y el tema del nivel se apaga
-        XGM2_playPCMEx(car_highway_sfx, sizeof(car_highway_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
-        XGM2_fadeOutAndStop(VAN_MUS_FADE_F);
-        vanMus = 1; vanMusT = 0;
         vanSt = VS_ENTER; vanT = 0;
         break;
     }
     case VS_ENTER: {
+        if (!vanClearDone) {
+            // (10/12) Antes de que entre la camioneta: las tortugas bajan solas (derecho hacia abajo) hasta VAN_PARK_Y, para no quedar en las
+            // mismas lineas de pantalla que la camioneta (limite de sprites por linea). Despues suben de a una (vanBoardStep).
+            bool ok = TRUE;
+            for (u8 k = 0; k < nPl; k++) {
+                if (vanPs[k] == PS_GONE) continue;
+                Player* p = pls[k];
+                if (p->y < VAN_PARK_Y) { if (!playerCutsceneWalkTo(p, p->x, VAN_PARK_Y)) ok = FALSE; }
+                else playerCutsceneStand(p);
+            }
+            if (ok || ++vanClearT >= VAN_CLEAR_MAX) {
+                vanClearDone = TRUE;
+                // (20/11) al entrar suena el mismo auto que pasa por la autopista (car_highway_sfx) y el tema del nivel se apaga
+                XGM2_playPCMEx(car_highway_sfx, sizeof(car_highway_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+                XGM2_fadeOutAndStop(VAN_MUS_FADE_F);
+                vanMus = 1; vanMusT = 0;
+            }
+            break;
+        }
         // Mientras entra y frena, las tortugas ya se van acomodando frente a la puerta.
         vanBoardStep(pls, nPl, FALSE);
         u16 seg = (u16)(vanT / VAN_KNOT_F), f = (u16)(vanT % VAN_KNOT_F);
