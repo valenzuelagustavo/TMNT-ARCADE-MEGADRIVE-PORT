@@ -3,6 +3,7 @@
 #include "hud.h"     // (31/10) hudHealSoon
 #include "audio.h"   // foot_soldier_explode (la llave), hit_foot_sfx, shuriken_throw_sfx
 #include "sfx_mix.h"
+#include "fast_lerp.h"   // (10/12) lerpDiv16: la pared diagonal sin __mulsi3/__divsi3
 #include "baxter_boom.h"   // (20/11) la dinamita explota con la explosion de Baxter
 #include "stage_level.h"   // (14/11) stageShakeAmp: vibracion al golpe contra la pantalla
 
@@ -624,7 +625,7 @@ static s16 enemyMaxX(const Enemy* e) {
     s16 laneRange = e->laneBottom - e->laneTop;
     if (laneRange <= 0) return levelMax;
     s32 wallRange = e->wallXBottom - e->wallXTop;
-    s16 wallX     = e->wallXTop + (s16)(wallRange * (e->y - e->laneTop) / laneRange);
+    s16 wallX     = e->wallXTop + lerpDiv16(wallRange, (s32)(e->y - e->laneTop), laneRange);   // (10/12) misma cuenta, ver fast_lerp.h
     s16 wallMax   = wallX - e->w;
     return (wallMax < levelMax) ? wallMax : levelMax;
 }

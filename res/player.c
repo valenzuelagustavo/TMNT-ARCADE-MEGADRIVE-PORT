@@ -5,6 +5,7 @@
 #include "build_config.h"   // (08/12) TMNT_LITE
 #include "cpu_ally.h"       // (03/12) co-op CPU: la IA es un joypad virtual
 #include "hud.h"            // playerJoy
+#include "fast_lerp.h"     // (10/12) lerpDiv16: la pared diagonal sin __mulsi3/__divsi3
 #include "scenes.h"        // (28/11) victoryMusicStart: la musica de victoria arranca con el Cowabunga
 
 #if TMNT_LITE
@@ -424,7 +425,7 @@ static s16 levelEndWallX(const Player* p, s16 y) {
     s16 laneRange = p->laneBottom - p->laneTop;
     if (laneRange <= 0) return p->wallXTop;
     s32 wallRange = p->wallXBottom - p->wallXTop;
-    return p->wallXTop + (s16)(wallRange * (y - p->laneTop) / laneRange);
+    return p->wallXTop + lerpDiv16(wallRange, (s32)(y - p->laneTop), laneRange);   // (10/12) misma cuenta, ver fast_lerp.h
 }
 
 // ---------------------------------------------------------------------------

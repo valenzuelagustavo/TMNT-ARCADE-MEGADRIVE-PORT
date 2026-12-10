@@ -16,6 +16,7 @@
 #include "audio.h"   // music_sega, golpe, music_level1, music_level2, music_boss, music_charselect, music_profiles, music_credits, music_ending
 #include "player.h"  // sistema del jugador (incluye chars.h internamente)
 #include "enemy.h"   // sistema de enemigos (incluye enemies.h → foot_soldier)
+#include "fast_lerp.h"   // (10/12) lerpDiv16: la pared del sillon del 1-2 sin __mulsi3/__divsi3
 #include "difficulty.h"  // (20/10) oleadas y jefes segun jugadores
 #include "robot.h"   // robot del látigo (mini-jefe del final; robot_whip, whip_waves)
 #include "hud.h"     // HUD compartido (marcos, retratos, barra de vida, puntaje)
@@ -161,6 +162,11 @@ static u16 sparksVramInd;      // Bloque fijo de VRAM de sparks (puertas)
 static u16 elevSparkVramInd;   // Bloque fijo de VRAM de spark_ascensor
 static u16 sparksFrame;        // Contador compartido; cada variante hace % numFrame
 static u16 sparksTimer;        // Ticks hasta el próximo frame
+// (10/12) Ralentizaciones: cada bloque (puertas / ascensor) se sube solo si hay algun sprite que lo muestre (sparksSetUsers, lo llama
+// showScene11 cada cuadro). Antes se subian los dos (~2 KB por la cola de DMA cada 4 cuadros) todo el nivel, aunque no hubiera
+// ninguna puerta ni ascensor a la vista. Cuando aparece el primer sprite de un bloque se sube en el acto el cuadro que toca: se ve
+// lo mismo que antes. Arrancan en TRUE (como antes, para los bucles del final que no llaman a sparksSetUsers).
+static bool sparksDoorUsed = TRUE, sparksElevUsed = TRUE;
 
 // Sube el frame 0 de las 3 tiras a sus bloques fijos de VRAM. Se llama una
 // vez al arrancar el nivel (junto con fireInit/hudInit); las instancias de
@@ -179,6 +185,7 @@ static void sparksStreamInit(u16 sparksInd, u16 elevInd, bool doorFloorOn) {
     elevSparkVramInd = elevInd;
     sparksFrame = 0;
     sparksTimer = 0;
+    sparksDoorUsed = sparksElevUsed = TRUE;   // (10/12) hasta el primer sparksSetUsers (ver arriba)
 
     if (!doorFloorOn) return;   // 4P: ningun bloque de spark esta reservado
     sparksLoadFrame(&spark_ascensor, elevSparkVramInd, 0, DMA);
@@ -198,8 +205,19 @@ static void sparksStreamUpdate(void) {
     if (++sparksFrame >= 21) sparksFrame = 0;
 
     if (!sparksDoorFloorOn) return;
-    sparksLoadFrame(&spark_ascensor, elevSparkVramInd, sparksFrame, DMA_QUEUE);
-    sparksLoadFrame(&sparks,         sparksVramInd,    sparksFrame, DMA_QUEUE);
+    if (sparksElevUsed) sparksLoadFrame(&spark_ascensor, elevSparkVramInd, sparksFrame, DMA_QUEUE);
+    if (sparksDoorUsed) sparksLoadFrame(&sparks,         sparksVramInd,    sparksFrame, DMA_QUEUE);
+}
+
+// (10/12) Hay sprites de puertas / de ascensor que muestran los bloques? (ver sparksDoorUsed). Al pasar de "nadie" a "alguno" se sube
+// el cuadro actual en el mismo cuadro (el sprite recien creado se ve en el proximo VBlank, con la cola de DMA ya aplicada).
+static void sparksSetUsers(bool door, bool elev) {
+    if (sparksDoorFloorOn) {
+        if (door && !sparksDoorUsed) sparksLoadFrame(&sparks,         sparksVramInd,    sparksFrame, DMA_QUEUE);
+        if (elev && !sparksElevUsed) sparksLoadFrame(&spark_ascensor, elevSparkVramInd, sparksFrame, DMA_QUEUE);
+    }
+    sparksDoorUsed = door;
+    sparksElevUsed = elev;
 }
 
 // Crea una instancia de sparks/spark_ascensor/sparks_2 en modo MANUAL: sin
@@ -5038,6 +5056,13 @@ SceneId showScene11() {
 
         // 8b. Sparks: streaming de tiles constante durante el nivel (puertas +
         //     ascensores + sparks_2), ya NO toca CRAM -- ver sparksStreamUpdate.
+        // (10/12) Solo los bloques que algun sprite muestra (ver sparksSetUsers).
+        {
+            bool dU = FALSE, eU = FALSE;
+            for (u16 d = 0; d < LEVEL1_DOOR_COUNT; d++) if (sparkSpr[d]) dU = TRUE;
+            for (u16 ev = 0; ev < LEVEL1_ELEV_COUNT; ev++) if (elevSparkSpr[ev]) eU = TRUE;
+            sparksSetUsers(dU, eU);
+        }
         sparksStreamUpdate();
 
         // 8c. Fuego del piso: se crea cerca de camara, fijo en el mundo.
@@ -5206,7 +5231,7 @@ SceneId showScene11() {
 static s16 sofaWallX(s16 y) {
     s32 laneRange = BOUND_LANE_BOTTOM - BOUND_LANE_TOP;
     s32 wallRange = SOFA_WALL_X_BOTTOM - SOFA_WALL_X_TOP;
-    return SOFA_WALL_X_TOP + (s16)(wallRange * (y - BOUND_LANE_TOP) / laneRange);
+    return SOFA_WALL_X_TOP + lerpDiv16(wallRange, (s32)(y - BOUND_LANE_TOP), (s16)laneRange);   // (10/12) misma cuenta, ver fast_lerp.h
 }
 
 // (22/09, rama bg-nivel1-2-paleta-unica) Humo NUEVO del artista: 3 frames de
