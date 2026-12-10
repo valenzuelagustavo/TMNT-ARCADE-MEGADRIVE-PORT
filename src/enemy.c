@@ -1379,9 +1379,30 @@ static struct {
     bool     big;            // (20/11) la explosion es la de Baxter (baxter_boom.c) y no la chica (sin VRAM)
 } tnt;
 
+// (10/12) RESERVA DE VRAM PARA LA EXPLOSION. En el 2-1 en CO-OP (2 tortugas + soldiers + el anillo del fondo) al
+// explotar quedaban ~50 tiles de sprites libres: no entraba ni la explosion de Baxter (57) ni la chica (64) y la dinamita
+// explotaba sin verse (el dano si). Ahora, mientras el cartucho vuela, se aparta un bloque del tamano de la explosion chica
+// (un sprite escondido, sin animar) en cuanto haya lugar (sprVramFits, que desfragmenta si hace falta); al explotar se
+// suelta y la explosion entra en ese hueco. Si nunca hubo lugar, queda como antes.
+static Sprite* tntRsv;
+
+static void tntReserveTry(void) {
+    if (tntRsv) return;
+    if (!sprVramFits(explosion_sprite.maxNumTile)) return;
+    tntRsv = SPR_addSprite(&explosion_sprite, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    if (!tntRsv) return;
+    SPR_setAutoAnimation(tntRsv, FALSE);
+    SPR_setVisibility(tntRsv, HIDDEN);
+}
+
+static void tntReserveFree(void) {
+    if (tntRsv) { SPR_releaseSprite(tntRsv); tntRsv = NULL; }
+}
+
 void tntInit(void) {
     tnt.state  = TNT_OFF;
     tnt.sprite = NULL;
+    tntRsv     = NULL;                 // (10/12) como tnt.sprite: el motor de sprites ya se reinicio
     tnt.t      = 0;
     tnt.big    = FALSE;
     baxBoomForget();
@@ -1419,6 +1440,7 @@ void tntLaunch(s16 x, s16 y, s8 dir, s16 landX, s16 landY, u8 palette) {
     // depende del sprite. Se ve raro pero no rompe la escena, que es la regla
     // que ya seguimos con los robots del final.
     tnt.state = TNT_FLYING;
+    tntReserveTry();                   // (10/12) lugar para la explosion
 }
 
 // Dibuja el cartucho o la explosion en pantalla segun la camara.
@@ -1443,6 +1465,7 @@ bool tntUpdate(s16 camX) { return tntUpdateEx(camX, 0); }
 
 bool tntUpdateEx(s16 camX, s16 camY) {
     if (tnt.state == TNT_OFF) return FALSE;
+    if (tnt.state != TNT_BLAST) tntReserveTry();   // (10/12) si al tirar no habia lugar, se sigue intentando en el vuelo
 
     if (tnt.state == TNT_FLYING) {
         tnt.t++;
@@ -1486,6 +1509,7 @@ bool tntUpdateEx(s16 camX, s16 camY) {
             // se pide el de la explosion (64), asi nunca conviven los dos.
             if (tnt.sprite) SPR_releaseSprite(tnt.sprite);
             tnt.sprite = NULL;
+            tntReserveFree();          // (10/12) el lugar apartado en el vuelo, para la explosion
             // (20/11) La explosion de Baxter (128x128), centrada donde la chica; si no entra en la VRAM, la chica de antes.
             tnt.big = baxBoomStart(tnt.x1, (s16)(tnt.y1 - TNT_EXPLOSION_W / 2), tnt.palette, camX, camY);
             if (!tnt.big) {
@@ -1533,6 +1557,7 @@ bool tntBlastHits(s16 px, s16 py, s16 halfW) {
 void tntReleaseAll(void) {
     if (tnt.sprite) SPR_releaseSprite(tnt.sprite);
     tnt.sprite = NULL;
+    tntReserveFree();                  // (10/12)
     baxBoomRelease();
     tnt.big    = FALSE;
     tnt.state  = TNT_OFF;
