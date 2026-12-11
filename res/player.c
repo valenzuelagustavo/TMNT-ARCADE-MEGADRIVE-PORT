@@ -1346,7 +1346,9 @@ void updatePlayer(Player* p) {
                     // quieta reproduce la animacion UNA vez y vuelve a la pose
                     // fija (y asi, cada PLAYER_IDLE_ANIM_DELAY).
                     if (p->idleTwice) {
-                        if (SPR_isAnimationDone(p->sprite)) {
+                        // (11/12) Tambien si un golpe (u otra cosa) corto la animacion: antes volvia con la fila IDLE
+                        // andando y la pasaba entera antes de quedar quieta.
+                        if (SPR_isAnimationDone(p->sprite) || p->sprite->animInd != ANIM_IDLE2) {
                             p->idleTwice = 0;
                             p->idleTimer = 0;
                             SPR_setAutoAnimation(p->sprite, FALSE);
@@ -1369,7 +1371,7 @@ void updatePlayer(Player* p) {
                     // vuelve a ANIM_IDLE. En las sheets viejas (Raph/Don) el
                     // índice 1 es otra cosa → quedan "corridas" (aceptado).
                     if (p->idleTwice) {
-                        if (SPR_isAnimationDone(p->sprite)) {
+                        if (SPR_isAnimationDone(p->sprite) || p->sprite->animInd != ANIM_IDLE2) {   // (11/12) idem
                             p->idleTwice = 0;
                             p->idleTimer = 0;
                             SPR_setAnimationLoop(p->sprite, TRUE);

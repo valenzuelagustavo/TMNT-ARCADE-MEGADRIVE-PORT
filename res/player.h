@@ -14,7 +14,7 @@
 typedef enum {
     ANIM_IDLE         = 0,
     ANIM_IDLE2        = 1,   // Nueva pose de espera: se reproduce una vez tras
-                             // ~5s quieto (PLAYER_IDLE_ANIM_DELAY) y vuelve a IDLE
+                             // 24 cuadros quieto (PLAYER_IDLE_ANIM_DELAY) y vuelve a IDLE
     ANIM_KICK         = 2,
     ANIM_ATTACK_1     = 3,   // Combo paso 1
     ANIM_ATTACK_2     = 4,   // Combo paso 2
@@ -568,7 +568,9 @@ typedef enum {
 
 // Pose de espera nueva: tras este tiempo quieto sin atacar/saltar/mover, la
 // tortuga reproduce ANIM_IDLE2 una vez y vuelve a ANIM_IDLE (y repite).
-#define PLAYER_IDLE_ANIM_DELAY 300  // ~5s quieto
+// (11/12) 300 (5 s) -> 24, el del arcade (turtle_stand: idle_time < 0x18): a los 24 cuadros quieta arranca la
+// animacion de espera y, cada vez que termina, 24 cuadros despues arranca otra vez.
+#define PLAYER_IDLE_ANIM_DELAY 24
 
 // ---------------------------------------------------------------------------
 // Vida / vidas / puntaje (HUD)
