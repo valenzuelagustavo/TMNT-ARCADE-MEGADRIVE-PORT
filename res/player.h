@@ -476,7 +476,8 @@ typedef enum {
 // Si se siente raro: bajar PLAYER_ATK_NEAR (0 = desde el centro) o pasar a una caja con borde cercano por ventana (opcion 2).
 #define PLAYER_ATK_NEAR     16  // px delante del centro donde empieza la caja del golpe (objetivos con cuerpo)
 #define PLAYER_ATK_BACK     12  // Tolerancia hacia atrás de los objetivos puntuales (enemigo encimado)
-#define PLAYER_ATK_TOL_Y    20  // |dy| máximo en profundidad (pies)
+#define PLAYER_ATK_TOL_Y    12  // |dy| máximo en profundidad (pies). (11/12) 20 -> 12, como el combo y el especial: la patada en
+                                // salto pegaba a soldiers 20 px fuera de su lane (arcade +-8)
 #define PLAYER_SPECIAL_TOL_Y 12 // (29/11) idem para el ESPECIAL: arcade +-8 (attack_depth 4 + depth 4 del foot soldier); a pedido, +-12
 #define PLAYER_COMBO_TOL_Y   12 // (29/11) idem para el combo del arcade (golpes 1-3, patada incluida): arcade +-8, a pedido +-12
 

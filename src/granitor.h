@@ -57,8 +57,10 @@
 // (18/10, captura de Gustavo) Hurtbox: el TORSO. Centro un poco hacia
 // adelante (los pies estan en x+4 de la celda y el pecho mira al arma),
 // 40 px de ancho, de 30 a 84 px sobre los pies (antes +-24 y 0..80).
-#define GRAN_BODY_DX         8
-#define GRAN_BODY_HALF_W    20
+// (11/12) Ancho del arcade (body_boxes: media anchura 10, alto 90/80) centrado en los PIES (x+4), como su origen;
+// antes 20 de media anchura con el centro 8 px adelante: le pegaban hasta 18 px mas lejos.
+#define GRAN_BODY_DX         4
+#define GRAN_BODY_HALF_W    10
 #define GRAN_BODY_TOP       84
 #define GRAN_BODY_BOT       30
 // (18/10) En el aire (patada voladora) tambien cuenta de los hombros a la

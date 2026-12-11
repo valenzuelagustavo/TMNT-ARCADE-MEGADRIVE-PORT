@@ -77,6 +77,11 @@
 #define ENEMY_BODY_H_WHITE         62
 
 #define ENEMY_BODY_HALF_W_PURPLE   13   // (02/10) era 16: ancho de la hurtbox nueva (ver abajo)
+// (11/12) Para los GOLPES DE LAS TORTUGAS todos los foot soldiers usan la caja del arcade: body_boxes 0x053756 + 8 =
+// media anchura 10, alto 58, centrada en los pies (check_attacks: |x_golpe - x_soldier| <= ancho del golpe + 10).
+// Las ENEMY_BODY_HALF_W_* (13-20) quedan para paredes, voladas y objetos que les pegan; con ellas las tortugas
+// alcanzaban 3-10 px mas lejos que en el arcade.
+#define ENEMY_ATK_HALF_W           10
 // (02/10) HURTBOX NUEVA del morado, la marcada en
 // Pruebas_TMNT_Control: cabeza y torso, SIN las piernas, un poco corrida hacia
 // adelante. Desde los PIES, mirando a la DERECHA (se espeja con e->dir):

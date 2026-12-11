@@ -3048,14 +3048,11 @@ static bool playerAttackHitsEnemyBox(const Player* p, const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER:
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:
-            return playerAttackHitsBox(p, cx, e->y, enemyBodyHalfW(e), enemyBodyH(e));
-        default: {
-            // morado: caja asimetrica -> centro corrido hacia adelante
-            s16 dx = (s16)((ENEMY_HURT_FRONT_PURPLE - ENEMY_HURT_BACK_PURPLE) / 2);
-            cx = (s16)((e->dir >= 0) ? cx + dx : cx - dx);
-            return playerAttackHitsBand(p, cx, e->y, ENEMY_BODY_HALF_W_PURPLE,
+            return playerAttackHitsBox(p, cx, e->y, ENEMY_ATK_HALF_W, enemyBodyH(e));   // (11/12) ancho del arcade
+        default:
+            // morado: la franja de alto de su hurtbox; (11/12) el ancho, el del arcade y centrado en los pies.
+            return playerAttackHitsBand(p, cx, e->y, ENEMY_ATK_HALF_W,
                                         ENEMY_HURT_TOP_PURPLE, ENEMY_HURT_BOT_PURPLE);
-        }
     }
 }
 
