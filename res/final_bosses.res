@@ -31,6 +31,9 @@ SPRITE krang_boss      "sprites/krang_boss_gen.png"      18 18 FAST 0
 SPRITE krang_fist      "sprites/krang_fist_gen.png"       8  3 FAST 0
 SPRITE krang_head      "sprites/krang_head_gen.png"       4  4 FAST 0
 SPRITE krang_laserbolt "sprites/krang_laserbolt_gen.png"  4  3 FAST 0
+// (10/12) krang_eyeglow 16x16: el brillo de los ojos al apuntar los lasers, encima del cuadro normal de la fila de
+//   los lasers (tools/gen_krang_art.py, que tambien limpia esa fila).
+SPRITE krang_eyeglow   "sprites/krang_eyeglow_gen.png"    2  2 FAST 0
 SPRITE krang_boom      "sprites/krang_boom_gen.png"       8  8 FAST 0
 SPRITE krang_zap       "sprites/krang_zap_gen.png"        5  4 FAST 0
 // (18/11) krang_flame 32x32: el fueguito bajo la cabeza que escapa (2 frames,

@@ -2,7 +2,7 @@
 #define _KRANG_H_
 
 #include <genesis.h>
-#include "final_bosses.h"   // krang_boss, krang_fist, krang_head, krang_flame, krang_laserbolt, krang_zap, krang_boom, krang_inv_bubble
+#include "final_bosses.h"   // krang_boss, krang_fist, krang_head, krang_flame, krang_laserbolt, krang_eyeglow, krang_zap, krang_boom, krang_inv_bubble
 #include "player.h"
 #include "boss_flash.h"
 
@@ -47,6 +47,10 @@
 
 #define KRANG_FRAME_W     144
 #define KRANG_FOOT_OFFSET 144
+// (10/12) krang_eyeglow (16x16): el brillo de los ojos al apuntar los lasers, esquina en la celda mirando a la derecha
+// (lo calcula tools/gen_krang_art.py).
+#define KRANG_GLOW_X       79
+#define KRANG_GLOW_Y       31
 #define KRANG_MOUTH_DY    112   // (23/10) donde va la punta del globo, sobre los pies
 
 // Golpes que aguanta (krang_appear_setup, ROM health_bars 0x34): 52 + 2 por jugador.

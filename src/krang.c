@@ -117,6 +117,7 @@ static struct {
     Sprite* sprite;
 } bolts[KRANG_BOLTS];
 static Sprite* zapSpr;
+static Sprite* glowSpr;        // (10/12) el brillo de los ojos al apuntar (krang_eyeglow, encima del cuadro normal)
 static u8      boltsWaiting;   // krang_lasers_waiting
 
 // Explosiones del cuerpo: la de Baxter en PAL2 (krang_boom). Cuartos: 0 arriba-izq, 1 arriba-der, 2 abajo-izq,
@@ -146,6 +147,7 @@ static void shotsInit(void) {
     fist.active = FALSE; fist.sprite = NULL;
     for (u16 i = 0; i < KRANG_BOLTS; i++) { bolts[i].state = 0; bolts[i].sprite = NULL; }
     zapSpr = NULL;
+    glowSpr = NULL;
     boltsWaiting = 0;
     boomsInit();
 }
@@ -503,6 +505,7 @@ void krangShotsReleaseAll(void) {
         bolts[i].state = 0;
     }
     if (zapSpr) { SPR_releaseSprite(zapSpr); zapSpr = NULL; }
+    if (glowSpr) { SPR_releaseSprite(glowSpr); glowSpr = NULL; }
     boltsWaiting = 0;
 }
 
@@ -973,8 +976,14 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
 
     case KRANG_LASER: {
         u8 aimT = (k->hp < KRANG_AIM_WEAK_HITS) ? KRANG_AIM_WEAK_T : KRANG_AIM_T;   // anim 15 / anim 5
+        // (10/12) Un solo cuadro todo el ataque (el arcade se queda en el cuadro normal mientras salen los rayos);
+        // el brillo de los ojos es un sprite chico encima (ver krangGlow).
+        setFrame(k, KRANG_ANIM_LASER, 0);
         if (k->phase == 0) {
-            setFrame(k, KRANG_ANIM_LASER, (u8)((k->timer * 2 < aimT) ? 0 : 1));
+            if (k->timer == 1 && !glowSpr) {
+                glowSpr = SPR_addSprite(&krang_eyeglow, -40, -40, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+                if (glowSpr) SPR_setVisibility(glowSpr, HIDDEN);
+            }
             if (k->timer <= KRANG_BOLTS + 1) boltPreload((u8)(k->timer - 1));   // un sprite por cuadro
             if (k->timer >= aimT) {
                 // krang_lasers_fire: intocable hasta que sale el ultimo rayo.
@@ -983,10 +992,8 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
                 boltsFire(x, y, k->dir, k->laserAngle);
             }
         } else if (k->phase == 1) {
-            setFrame(k, KRANG_ANIM_LASER, 2);
             if (boltsWaiting == 0) { k->phase = 2; k->timer = 0; k->vuln = 1; }   // krang_lasers_wait
         } else {
-            setFrame(k, KRANG_ANIM_LASER, 2);
             if (k->timer > KRANG_LASER_END_T) pickMove(k, 7, pls, nPl);   // krang_lasers_end
         }
         break;
@@ -1062,6 +1069,23 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     if (x != KX(k)) k->x8 = (s32)x << 8;
     if (y != KY(k)) k->y8 = (s32)y << 8;
     render(k, visible);
+    // (10/12) Brillo de los ojos mientras apunta: anim 5 del arcade (12 ticks: brilla en el 5to, 7mo, 9no y 11vo) o
+    // anim 15 con menos de 30 golpes (8 ticks: brilla en los impares). Despues, el cuadro normal sin brillo.
+    if (glowSpr) {
+        bool on = FALSE;
+        if (k->state == KRANG_LASER && k->phase == 0 && k->timer >= 1) {
+            u16 t = (u16)(k->timer - 1);
+            on = (k->hp < KRANG_AIM_WEAK_HITS) ? (t < KRANG_AIM_WEAK_T && !(t & 1))
+                                                : (t >= 4 && t < KRANG_AIM_T && !(t & 1));
+        }
+        if (on) {
+            s16 gx = (k->dir > 0) ? KRANG_GLOW_X : (s16)(KRANG_FRAME_W - KRANG_GLOW_X - 16);
+            SPR_setHFlip(glowSpr, k->dir < 0);
+            SPR_setPosition(glowSpr, x - k->camX - KRANG_FRAME_W / 2 + gx, y - k->camY - KRANG_FOOT_OFFSET + KRANG_GLOW_Y);
+            SPR_setDepth(glowSpr, (s16)(-y - 1));
+        }
+        SPR_setVisibility(glowSpr, on ? VISIBLE : HIDDEN);
+    }
     // (23/10) El globo, arriba del pecho (la cabeza del androide esta a KRANG_MOUTH_DY de los pies).
     sayStep((s16)(x + k->dir * 8 - k->camX), (s16)(y - KRANG_MOUTH_DY - k->camY));
 }

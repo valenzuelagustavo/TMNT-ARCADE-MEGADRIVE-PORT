@@ -12,6 +12,8 @@
 #   krang_fist_gen.png  320x24: 5 cuadros de 64x24 = el puno + la llama N, en las MISMAS posiciones que tenia la
 #                       hoja vieja (el puno sube y baja un pixel y la llama queda detras).
 #   krang_head_gen.png  160x64: fila 0 las 5 cabezas (32x32), fila 1 la sombra, en las mismas posiciones de antes.
+#   krang_eyeglow_gen.png 16x16: (10/12) el brillo de los ojos al apuntar los lasers, que krang.c pone encima del
+#                       cuadro normal (la fila de los lasers queda con un solo cuadro limpio, ver abajo).
 #
 # Despues hay que correr (toman la paleta de estas hojas): tools/gen_krang_fx.py (laser y explosion),
 # tools/gen_krang_zap.py (chispazo) y tools/gen_krang_flame.py (el fueguito bajo la cabeza).
@@ -39,6 +41,10 @@ LLAMA_AT = ((29, 5), (26, 0), (5, 3), (4, 5))
 CABEZAS = (((840, 743, 872, 766), (0, 4)), ((874, 738, 905, 766), (0, 2)), ((840, 768, 871, 796), (0, 2)),
            ((874, 773, 903, 796), (1, 4)), ((840, 798, 871, 826), (0, 2)))
 SOMBRA = ((878, 813, 898, 821), (6, 12))
+
+# (10/12) Fila de los lasers: zona de la cabeza en la celda (x0..x1, hasta la fila y1) y la punta de la antena.
+LASER_HEAD_X0, LASER_HEAD_X1, LASER_HEAD_Y1, LASER_ANT_Y = 70, 116, 64, 21
+LASER_EYE_X0, LASER_EYE_X1, LASER_EYE_Y0, LASER_EYE_Y1 = 80, 93, 34, 39   # el ojo (filas 34..38)
 
 # Lo que hay que BORRAR de la hoja (las piezas sueltas): (fila, columna, x0 local) -> desde x0 hasta el borde.
 BORRAR = ((4, 3, 120), (4, 4, 0), (5, 5, 0), (5, 6, 0))
@@ -92,6 +98,45 @@ def main():
     body = a.copy()
     for r, c, lx in BORRAR:
         body[r * C:(r + 1) * C, c * C + lx:(c + 1) * C] = 0
+
+    # --- (10/12) fila de los lasers: un solo cuadro "normal" y el brillo de los ojos aparte ---
+    # Los 3 cuadros de la fila 3 son el mismo cuerpo con cosas en la cabeza que el arcade NO tiene (anim 5 de la ROM:
+    # cuerpo normal y, algunos ticks, los ojos brillando): chispas / barras celestes sobre la antena y, en el 3ro, un
+    # tramo de rayo pegado a la cara (era la "linea rara" sobre la cabeza y el rayo quieto en la cara mientras salian
+    # los rayos de verdad). Cuadro normal = el 1ro sin la chispa y con los ojos del 3ro; los tres cuadros quedan
+    # iguales a ese. El brillo (diferencia del 2do) va a krang_eyeglow_gen.png, que krang.c pone encima.
+    row = [a[3 * C:4 * C, c * C:(c + 1) * C].copy() for c in range(3)]
+    for f in row:
+        f[:LASER_ANT_Y, LASER_HEAD_X0:LASER_HEAD_X1] = 0          # chispas / barras sobre la antena
+    cyan = (13, 15)
+    normal = row[0].copy()
+    for y in range(LASER_ANT_Y, LASER_HEAD_Y1):
+        for x in range(LASER_HEAD_X0, LASER_HEAD_X1):
+            v0, v2 = int(row[0][y, x]), int(row[2][y, x])
+            if v0 == v2:
+                continue
+            if v2 not in cyan:
+                normal[y, x] = v2                                 # los ojos sin brillo del 3ro
+            elif v0 not in cyan:
+                normal[y, x] = v0                                 # donde el 3ro tiene el tramo de rayo
+            else:
+                normal[y, x] = normal[y, x - 1]                  # los dos celestes: el pixel de al lado
+    # Donde los 3 cuadros tienen celeste (el arranque del rayo tapa el ojo): la banda del visor (1) y la piel (5).
+    for y in range(LASER_EYE_Y0, LASER_EYE_Y1):
+        for x in range(LASER_EYE_X0, LASER_EYE_X1):
+            if int(normal[y, x]) in cyan:
+                normal[y, x] = 1 if y < LASER_EYE_Y1 - 1 else 5
+    d = row[1] != normal
+    ys, xs = np.nonzero(d)
+    gx, gy = int(xs.min()), int(ys.min())
+    assert xs.max() - gx < 16 and ys.max() - gy < 16, (xs.min(), xs.max(), ys.min(), ys.max())
+    glow = np.zeros((16, 16), np.uint8)
+    for y, x in zip(ys, xs):
+        glow[y - gy, x - gx] = row[1][y, x]
+    for c in range(3):
+        body[3 * C:4 * C, c * C:(c + 1) * C] = normal
+    save(glow, pal, 'krang_eyeglow_gen.png')
+    print('krang_eyeglow: esquina en la celda (%d, %d) -> KRANG_GLOW_X / KRANG_GLOW_Y de krang.h' % (gx, gy))
     save(body, pal, 'krang_boss_gen.png')
 
 
