@@ -2310,6 +2310,8 @@ SceneId showPlayerSelect() {
     // Modo ATRACTO: si nadie toca nada durante PLAYER_SELECT_IDLE_SECS, la
     // pantalla se va sola a los perfiles de las tortugas (SCENE_PROFILES), que
     // al volver reentra aca y reinicia la cuenta -> cada timeout muestra otra.
+    // (10/12) Antes de los perfiles va la DEMO (SCENE_DEMO, demo.c): un nivel al azar jugado por la CPU unos
+    // segundos; despues sigue a los perfiles, y con un boton vuelve aca.
     u16 idleTicks = 0;
     bool goToProfiles = FALSE;
 
@@ -2405,7 +2407,7 @@ SceneId showPlayerSelect() {
         FONT_DEFAULT_LOAD();
         SPR_end();
         SPR_initEx(752);
-        return SCENE_PROFILES;
+        return SCENE_DEMO;              // (10/12) la demo, y de ahi a los perfiles
     }
 
     // 0 -> 1 jugador | 1 -> 2 jugadores | 2 -> OPCIONES.

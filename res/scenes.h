@@ -65,7 +65,8 @@ typedef enum {
     SCENE_STAFF_CREDITS,// (18/10) Creditos con los cuadros de las tortugas (ending.c)
     SCENE_GAME_OVER,
     SCENE_HISCORE_ENTRY,// (20/10) carga de iniciales (hiscore.c)
-    SCENE_HISCORE_BOARD // (20/10) "BEST 10 PLAYERS"
+    SCENE_HISCORE_BOARD,// (20/10) "BEST 10 PLAYERS"
+    SCENE_DEMO          // (10/12) modo atracto: un nivel al azar jugado por la CPU (demo.c), antes de los perfiles
 } SceneId;
 
 // (03/11) MODO DE JUEGO (pantalla showModeSelect, scenes.c).
@@ -137,6 +138,8 @@ SceneId showCutSplinter(void);   // (27/10) Splinter: "Thank you, my turtles!" (
 SceneId showEpilogue();
 SceneId showStaffCredits();
 SceneId showGameOver();
+SceneId showDemo(void);     // (10/12) demo del modo atracto (demo.c)
+extern bool demoMode;       // (10/12) TRUE mientras se juega la demo (demo.h)
 
 // Arranca una pista con el volumen dado (XGM2 permite regular volumen en vivo).
 // Vive en scenes.c y la usan tambien los modulos de escena sueltos.

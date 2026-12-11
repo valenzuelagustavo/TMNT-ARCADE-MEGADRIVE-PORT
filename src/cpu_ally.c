@@ -2,6 +2,7 @@
 #include "cpu_ally.h"
 #include "enemy.h"
 #include "hud.h"      // numJugadores
+#include "scenes.h"   // (10/12) demoMode: en la demo del modo atracto la IA maneja al P1, sin nadie a quien seguir
 
 bool coopCpu = FALSE;
 
@@ -72,7 +73,7 @@ typedef struct { s16 cx, y; u8 flags; u32 stamp; } TgtReg;
 static TgtReg s_reg[TGT_MAX];
 static u8     s_regN;
 void cpuAllyTarget(s16 cx, s16 feetY, u8 flags) {
-    if (!coopCpu) return;
+    if (!coopCpu && !demoMode) return;
     const u32 now = vtimer;
     u8 slot = TGT_MAX;
     for (u8 i = 0; i < s_regN; i++) {
@@ -94,6 +95,7 @@ void cpuAllyRegister(Player* p) {
         s_lx = p->x; s_ly = p->y; s_noProg = 0; s_far = 0;
         s_jumpCd = 0; s_airKick = FALSE; s_regN = 0;
         s_react = 0; s_rest = 0; s_hits = 0; s_hadTgt = FALSE;
+        if (demoMode) s_lead = NULL;   // (10/12) demo: nadie a quien seguir (think() avanza a la derecha y pelea)
     } else {
         s_lead = p;
         if (coopCpu) enemyPoolSetLive(FALSE);   // arranque de nivel: lo reactiva enemyPoolAcquire (revivePlayer lo restituye)

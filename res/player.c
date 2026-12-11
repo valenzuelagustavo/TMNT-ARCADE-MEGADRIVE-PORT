@@ -249,7 +249,8 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->flipSide      = 0;
     p->joyId         = joyId;
     // (03/12) Co-op CPU: el P2 (joyId = playerJoy(1)) lo maneja la IA en una partida de 2.
-    p->cpu           = (u8)((cpuAllyActive() && joyId == playerJoy(1)) ? 1 : 0);
+    // (10/12) Demo del modo atracto (demo.c): el P1 tambien es de la IA.
+    p->cpu           = (u8)(((cpuAllyActive() && joyId == playerJoy(1)) || (demoMode && joyId == playerJoy(0))) ? 1 : 0);
     cpuAllyRegister(p);
     p->dmgCarry      = 0;
     p->prevJoy       = 0;

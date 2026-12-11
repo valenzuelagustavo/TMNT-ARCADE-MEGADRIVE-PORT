@@ -178,6 +178,9 @@ int main()
         case SCENE_HISCORE_BOARD:
             currentScene = showHiscoreBoard();
             break;
+        case SCENE_DEMO:                    // (10/12) modo atracto: demo jugada por la CPU (demo.c)
+            currentScene = showDemo();
+            break;
         // ... agregar el resto de casos ...
         default:
             currentScene = SCENE_SEGA; // Por seguridad

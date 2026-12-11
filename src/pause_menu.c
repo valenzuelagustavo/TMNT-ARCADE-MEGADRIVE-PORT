@@ -4,6 +4,7 @@
 #include "audio.h"     // pause_sfx
 #include "text.h"      // (29/11) textos en ingles / espanol / portugues
 #include "stage_level.h" // (07/12) stageMusicChoice*: elegir el tema (Mega / Arcade) desde la pausa
+#include "demo.h"        // (10/12) demo del modo atracto: demoPoll
 
 // ===========================================================================
 // PAUSA + SELECTOR DE NIVELES — ver pause_menu.h
@@ -287,6 +288,8 @@ void pauseReset(void) {
 }
 
 SceneId pausePoll(Player** pls, u8 nPl) {
+    // (10/12) En la demo no hay pausa: un boton la corta (seleccion de jugadores) y el reloj la termina (perfiles).
+    if (demoMode) return demoPoll(pls, nPl);
     u16 joy = JOY_readJoypad(playerJoy(0));
     bool pressed = (joy & BUTTON_START) && !(prevJoy & BUTTON_START);
     prevJoy = joy;
