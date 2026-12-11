@@ -33,6 +33,14 @@ extern u8 cantidadJugadores;
 #define STAGE_HUD_ROWS        4     // filas de BG_A que no scrollean (HUD)
 #define STAGE_VRAM_WAIT      30     // (06/10) sin VRAM y sin nadie vivo: se cambia por un morado
 #define STAGE_VRAM_SKIP     150     // ... y si ni el morado entra, se saltea
+// (11/12) Reporte de un tester (0.8.0, final del 2-2): mato a todos, la camara quedo quieta, el cartel HURRY y Baxter
+// nunca aparecio. El jefe sale solo con la ultima oleada TERMINADA (todos soltados y ninguno vivo); con el cartel en
+// pantalla no habia ningun soldier a la vista, asi que quedaba uno vivo FUERA de la pantalla que no entraba (o uno que
+// no se pudo crear y se reintentaba para siempre). Red de seguridad: con soldiers vivos y ninguno a la vista durante
+// STAGE_OFF_PULL_T se los trae al borde de la pantalla; si a los STAGE_OFF_DROP_T sigue sin verse ninguno, se los saca.
+#define STAGE_OFF_PULL_T    300     // 5 s
+#define STAGE_OFF_DROP_T    600     // 10 s
+#define STAGE_SPAWN_FAIL_SKIP 150   // sin sprite (SGDK no se lo dio) y sin nadie vivo: se saltea ese soldier
 #define STAGE_ROWS           28
 #define CAM_DEAD_ZONE_RIGHT 120
 #define CAM_MAX_SPEED_X       4
@@ -1494,6 +1502,8 @@ SceneId stageLevelRun(const StageLevel* L) {
     u8  fillSpawned = 0;        // (18/11b) soldiers soltados desde L->fillFrom (ver StageLevel.fillTotal)
     u8  waveTot     = 0;        // (20/10) entradas + extra de la dificultad
     u16 vramWait    = 0;        // frames sin VRAM para el siguiente de la oleada
+    u16 spawnFail   = 0;        // (11/12) frames seguidos en que el soldier no consiguio sprite
+    u16 offWatch    = 0;        // (11/12) frames con soldiers vivos y ninguno en pantalla
     s16 camLockX    = -1;       // -1 = camara libre
 
     // Revelado: PAL0 el fondo, PAL1 las tortugas, PAL2 los foot soldiers,
@@ -1804,8 +1814,12 @@ SceneId stageLevelRun(const StageLevel* L) {
                 // de una) y trababa la oleada para siempre.
                 if (!enemies[i].sprite) {
                     enemies[i].state = ENEMY_STATE_INACTIVE;
+                    // (11/12) ... pero sin tope eso podia repetirse para siempre (la oleada nunca termina y el jefe
+                    // no sale): sin nadie vivo, a los STAGE_SPAWN_FAIL_SKIP frames se lo saltea.
+                    if (alive == 0 && ++spawnFail >= STAGE_SPAWN_FAIL_SKIP) { spawnFail = 0; waveSpawned++; continue; }
                     break;
                 }
+                spawnFail = 0;
                 waveSpawned++;
                 alive++;
                 if (L->fillTotal && waveIdx >= (s16)L->fillFrom && fillSpawned < 255) fillSpawned++;   // (18/11b)
@@ -1816,6 +1830,39 @@ SceneId stageLevelRun(const StageLevel* L) {
             // se soltaba en el acto. Se vuelve a preguntar por los actores.
             if (waveSpawned >= waveTot && alive == 0 &&
                 !(L->specialAlive && L->specialAlive())) camLockX = -1;   // limpia
+        }
+
+        // (11/12) Red de seguridad: soldiers vivos que no se ven (ver STAGE_OFF_PULL_T).
+        {
+            u16 soldiers = 0;
+            for (u16 i = 0; i < MAX_ENEMIES; i++)
+                if (enemies[i].state != ENEMY_STATE_INACTIVE) soldiers++;
+            if (soldiers && !bossStarted && !forceEnd && !stageScriptMask && !L->autoScrollQ &&
+                !enemyAnyOnScreen(cameraX) && !(L->specialAlive && L->specialAlive())) {
+                offWatch++;
+                if (offWatch == STAGE_OFF_PULL_T) {
+                    // Al borde mas cercano, adentro (el centro a 24 px del borde), en su lane.
+                    for (u16 i = 0; i < MAX_ENEMIES; i++) {
+                        Enemy* e = &enemies[i];
+                        if (e->state == ENEMY_STATE_INACTIVE) continue;
+                        s16 cx = (s16)(e->x + 48);
+                        if (cx < cameraX)                  e->x = (s16)(cameraX + 24 - 48);
+                        else if (cx >= cameraX + SCREEN_W) e->x = (s16)(cameraX + SCREEN_W - 24 - 48);
+                        if (e->y < e->laneTop)    e->y = e->laneTop;
+                        if (e->y > e->laneBottom) e->y = e->laneBottom;
+                    }
+                } else if (offWatch >= STAGE_OFF_DROP_T) {
+                    // Ni asi: se van (como si los hubieran matado), para que la oleada termine.
+                    for (u16 i = 0; i < MAX_ENEMIES; i++) {
+                        if (enemies[i].state == ENEMY_STATE_INACTIVE) continue;
+                        if (enemies[i].sprite) { SPR_releaseSprite(enemies[i].sprite); enemies[i].sprite = NULL; }
+                        enemies[i].state = ENEMY_STATE_INACTIVE;
+                    }
+                    offWatch = 0;
+                }
+            } else {
+                offWatch = 0;
+            }
         }
 
         splashUpdate(cameraX);
