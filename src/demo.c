@@ -3,6 +3,8 @@
 #include "pause_menu.h"     // PAUSE_NO_JUMP
 #include "cpu_ally.h"       // coopCpu
 #include "build_config.h"   // TMNT_LITE (sin Central Park ni dojo)
+#include "enemy.h"          // sprVramFits
+#include "gameover_res.h"   // gameover_sign_demo
 
 // Estado del menu que vive en scenes.c (no esta en ningun .h).
 extern u8 cantidadJugadores;
@@ -30,7 +32,7 @@ static u16 demoPrevJoy;    // los dos mandos en el cuadro anterior (se corta con
 static u16 demoLast = 0xFFFF;   // el ultimo nivel mostrado (no se repite dos veces seguidas)
 
 // Lo que habia elegido el menu: se repone al salir.
-static u8   svCant, svChar, svMode, svDif;
+static u8   svCant, svChar, svMode, svDif, svColor;
 static bool svCoop, svSlash, svBgm;
 
 static u16 demoBothPads(void) { return (u16)(JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)); }
@@ -43,6 +45,7 @@ SceneId showDemo(void) {
     svCoop  = coopCpu;
     svSlash = slashMode;
     svBgm   = bgmEnabled;
+    svColor = colorMode;
 
     cantidadJugadores     = 1;
     coopCpu               = FALSE;
@@ -52,6 +55,9 @@ SceneId showDemo(void) {
     // (10/12) La demo va SIN MUSICA: es lo mismo que MUSIC OFF de OPTIONS (playMusicVol no toca ningun tema y para el que
     // estuviera sonando). Los efectos y las voces siguen. Al salir vuelve lo que tenia OPTIONS.
     bgmEnabled            = FALSE;
+    // (10/12) COLOR MODE MEGA: el cartel de GAME OVER (gameover_sign_demo) esta indexado sobre esa paleta de las
+    // tortugas (PAL1 = leo_player); con ARCADE / MIRAGE / COMICS sus colores saldrian cambiados.
+    colorMode             = COLOR_MODE_MEGA;
     personajeSeleccionado = (u8)((random() ^ (u16)vtimer) & 3);
     playerPersistReset();                       // vidas y barra llenas, puntaje en 0
 
@@ -65,7 +71,55 @@ SceneId showDemo(void) {
     return demoScenes[i];
 }
 
+// ---------------------------------------------------------------------------
+// (10/12) Cartel de GAME OVER delante de todo, como en la demo del arcade.
+// ---------------------------------------------------------------------------
+// gameover_sign_demo: las 5 variantes de color del cartel como 5 CUADROS, en PAL1 (la paleta de las tortugas, que el
+// nivel no toca: ver tools/gen_gameover_demo.py). Va al frente (SPR_MIN_DEPTH, prioridad alta) y cambia de cuadro
+// cada DEMO_SIGN_PERIOD, como la rotacion de paleta del cartel de la pantalla de GAME OVER.
+// El puntero se valida cada cuadro contra la lista de sprites del motor: si el nivel hizo SPR_reset / SPR_initEx
+// (cambio de escena, o un nivel que rearma el motor) el sprite ya no existe y se vuelve a crear. Si no hay VRAM de
+// sprites se reintenta en el cuadro siguiente (la demo sigue igual, sin cartel).
+#define DEMO_SIGN_X       ((320 - 112) / 2)
+#define DEMO_SIGN_Y       ((224 - 32) / 2)
+#define DEMO_SIGN_FRAMES  5
+#define DEMO_SIGN_PERIOD  5       // = GO_PAL_PERIOD (gameover.c)
+
+static Sprite* demoSign;
+static u8 demoSignT, demoSignF;
+
+static bool demoSignAlive(void) {
+    if (!demoSign) return FALSE;
+    for (Sprite* s = firstSprite; s; s = s->next)
+        if (s == demoSign) return (s->definition == &gameover_sign_demo);
+    return FALSE;
+}
+
+static void demoSignUpdate(void) {
+    if (!demoSignAlive()) {
+        demoSign = NULL;
+        if (!sprVramFits(gameover_sign_demo.maxNumTile)) return;
+        demoSign = SPR_addSprite(&gameover_sign_demo, DEMO_SIGN_X, DEMO_SIGN_Y, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (!demoSign) return;
+        SPR_setDepth(demoSign, SPR_MIN_DEPTH);
+        SPR_setFrame(demoSign, demoSignF);
+        demoSignT = 0;
+        return;
+    }
+    if (++demoSignT >= DEMO_SIGN_PERIOD) {
+        demoSignT = 0;
+        if (++demoSignF >= DEMO_SIGN_FRAMES) demoSignF = 0;
+        SPR_setFrame(demoSign, demoSignF);
+    }
+}
+
+static void demoSignFree(void) {
+    if (demoSignAlive()) SPR_releaseSprite(demoSign);
+    demoSign = NULL;
+}
+
 static void demoEnd(void) {
+    demoSignFree();
     cantidadJugadores     = svCant;
     personajeSeleccionado = svChar;
     gameMode              = svMode;
@@ -73,6 +127,7 @@ static void demoEnd(void) {
     coopCpu               = svCoop;
     slashMode             = svSlash;
     bgmEnabled            = svBgm;
+    colorMode             = svColor;
     demoMode              = FALSE;
 }
 
@@ -92,5 +147,6 @@ SceneId demoPoll(Player** pls, u8 nPl) {
         demoEnd();
         return SCENE_PROFILES;
     }
+    demoSignUpdate();
     return PAUSE_NO_JUMP;
 }

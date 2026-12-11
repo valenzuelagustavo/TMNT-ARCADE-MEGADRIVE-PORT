@@ -14,6 +14,14 @@ NEAR
 // el codigo copia las 15 de cada cuadro en PAL3 (indice 0 = transparente).
 SPRITE gameover_sign "images/gameover/gameover_sign.png" 14 4 FAST 0
 
+// --- (10/12) El MISMO cartel delante de la DEMO del modo atracto (src/demo.c) ---
+// Durante la demo el nivel usa las 4 lineas de paleta, asi que este NO rota colores: son las 5 variantes (5 cuadros
+// de 112x32 en una fila) indexadas sobre la paleta de las tortugas (PAL1, la de leo_player) y el efecto se hace
+// cambiando de cuadro. Lo genera tools/gen_gameover_demo.py. NO se carga su paleta.
+// NONE (sin comprimir, 9 KB): cambia de cuadro cada 5 cuadros de juego y asi se sube por DMA directo de la ROM, sin
+// gastar CPU en descomprimir 56 tiles en medio del nivel.
+SPRITE gameover_sign_demo "images/gameover/gameover_sign_demo.png" 14 4 NONE 0
+
 // --- CONTINUE grande (un solo jugador): rotulo + digitos 0-9 ---
 // Van en PAL1 (la paleta de las tortugas, que ya tiene el rojo -indice 14- y el
 // blanco): los PNG estan indexados sobre ella y NO se carga su paleta, asi no
