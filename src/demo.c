@@ -31,7 +31,7 @@ static u16 demoLast = 0xFFFF;   // el ultimo nivel mostrado (no se repite dos ve
 
 // Lo que habia elegido el menu: se repone al salir.
 static u8   svCant, svChar, svMode, svDif;
-static bool svCoop, svSlash;
+static bool svCoop, svSlash, svBgm;
 
 static u16 demoBothPads(void) { return (u16)(JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)); }
 
@@ -42,12 +42,16 @@ SceneId showDemo(void) {
     svDif   = dificultad;
     svCoop  = coopCpu;
     svSlash = slashMode;
+    svBgm   = bgmEnabled;
 
     cantidadJugadores     = 1;
     coopCpu               = FALSE;
     slashMode             = FALSE;
     gameMode              = GAME_MODE_MEGA;
     dificultad            = DIFICULTAD_NORMAL;
+    // (10/12) La demo va SIN MUSICA: es lo mismo que MUSIC OFF de OPTIONS (playMusicVol no toca ningun tema y para el que
+    // estuviera sonando). Los efectos y las voces siguen. Al salir vuelve lo que tenia OPTIONS.
+    bgmEnabled            = FALSE;
     personajeSeleccionado = (u8)((random() ^ (u16)vtimer) & 3);
     playerPersistReset();                       // vidas y barra llenas, puntaje en 0
 
@@ -68,6 +72,7 @@ static void demoEnd(void) {
     dificultad            = svDif;
     coopCpu               = svCoop;
     slashMode             = svSlash;
+    bgmEnabled            = svBgm;
     demoMode              = FALSE;
 }
 
