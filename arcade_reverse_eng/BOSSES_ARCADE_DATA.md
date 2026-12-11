@@ -311,3 +311,51 @@ Colision (`check_attacks`): profundidad `|dy| <= attack_depth + depth del otro` 
 
 Detalle del arcade que se respeta: `krang_count_down` corre dentro de los lasers, asi que si el `hit_delay` de un golpe
 anterior se agota mientras dispara, vuelve a ser golpeable aunque `krang_lasers_fire` lo haya bajado.
+
+## 9. Bebop completo (11/12): la pelea del 2-1 igual que el arcade
+
+Fuente: `objects/states.c` del port de PC (enemy_bebop_*, 13454-14909) y la ROM (`bdump.py`). Bebop mira a la
+IZQUIERDA por defecto en el arcade (x negativo = adelante). Velocidades en Q8 (0x100 = 1 px/cuadro, 60 cuadros/s).
+
+Vida (barras << 8 | vida) por dificultad 0..7 (dip + jugadores; nosotros: 1 jugador NORMAL = 2, +1 por jugador o ARCADE):
+
+| Tabla | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| bebop_health 0x054756 (2-1) | 0xC0A | 0xC0A | 0xF0A | 0x120C | 0x150C | 0x180C | 0x180E | 0x1B10 |
+| bebop_health_2 0x054776 (garage; y la vida al levantarse, salvo area 3) | 0xC0A | 0xC0A | 0xC0A | 0xF0C | 0x120C | 0x150C | 0x1510 | 0x1812 |
+
+Golpe de tortuga (turtle_attack_damages): comun 0x302, patada voladora 0x106, especiales 0x307/0x107/0x207. El byte bajo
+se resta de la vida; si la vida no alcanza: vida 0 y se restan barras (byte alto). Vida 0 con barras = CAE; las dos en 0 =
+MUERE. 1 jugador NORMAL: 15 barras / 10 de vida = cae cada 5 golpes comunes, 25 golpes en total.
+
+PENSAR (cada cuadro): objetivo = la tortuga mas cercana, revisado cada 16 cuadros. Si la tortuga no esta siendo golpeada y
+Bebop esta en pantalla: a 40 px o mas, el ataque del plan si `random(100) < chance`, |dy| <= alcance_y y dx <= alcance_x;
+a menos de 40 px y |dy| < 5, golpe. Si no ataca y `move_time` llego a 0, plan nuevo:
+
+| Plan | bebop_far_moves 0x050602 | Movida | bebop_attacks 0x0505E2 (dy, dx, ataque, chance) |
+|---|---|---|---|
+| 0 | 40% | 240 cuadros hacia 0x50 delante de la tortuga (de su lado), apunta cada 4: velocidad 0x200, x/2 (x/4 con dx <= 0x50), y/2 con dy <= 2 | 6, 192, disparo, 40 |
+| 1 | 35% | 240 cuadros hacia 0x30 delante a 0x180 mientras dy > 4; alineado se planta | 6, 44, golpe, 40 |
+| 2 | 10% | 240 cuadros: a su lane a 0x100, despues hacia ella a 0x80 (0x100 con dx >= 0x50) | 16, 128, embestida, 30 |
+| 3 | 15% | 120 cuadros parado mirandola, una de 4 poses al azar | 6, 192, disparo, 40 |
+
+Ataques:
+- GOLPE (anim 0x05A9BE): cuadros 1,1,1,1,1,1,10 + punch_delay cada uno (3; 1 al contragolpear = 37 / 23 cuadros). Cuadro 5:
+  caja (-24, 40, 16, 8, prof 6); cuadro 6: (-24, 72, 16, 8, 6) = le pega a la que salta. Dano 0x203, attack 7 (vuela).
+  Contragolpe: avanza 0x80 por cuadro mientras dx >= 40; con 2 o mas tortugas no se le puede pegar hasta que termina.
+  Al terminar: move_time 0 (plan nuevo).
+- EMBESTIDA: 30 cuadros preparandose, corre a 0x380 hasta la pared siguiendo la lane a 0x200 (si dy >= 3); caja
+  (-8, 32, 16, 16, 4), dano 0x103, attack 7. Intocable de punta a punta. En la pared: plan 0 (al frente de la tortuga).
+- DISPARO: aros a los 20, 32 y 44 cuadros (sonido 2 cada uno); despues, plan nuevo. bebop_shot_record: 54 px adelante,
+  altura 7, 0x400 por cuadro, dano 0x401, attack 0 (golpe liviano); atraviesa hasta salir de pantalla. Caja del aro
+  (0, 32, 4, alto, 6) con alto 4, 8 .. 24 (crece cada 8 cuadros).
+
+Reacciones (enemy_bebop_hit, sonido 0x82; desde el golpe no se le puede pegar hasta que empieza el contragolpe):
+- De frente: flinch 18 cuadros (6,6,6) y contragolpe rapido (plan 1). Por la espalda: trastabilla 48 y contragolpe.
+- CAE: arco 0x050D98 (x 0x400 hacia atras con freno 16, altura +0x200 y gravedad -0x40 hasta -0x400 = ~16 cuadros en el
+  aire, sube 8 px), desliza (anim 6), 20 cuadros tirado, recupera la vida, se levanta (anim 24) y contragolpea.
+- MUERE: el mismo arco, desliza 8, parpadea 120 (invierte la visibilidad cada cuadro mientras la cuenta & 0x10 == 0).
+- Parpadeo de color con 6 barras o menos, cada 4 cuadros (frame_count & 4).
+
+Cuerpo: body_boxes de todos sus cuadros de pie = media ancho 14, alto 68, profundidad 4 (las tortugas le pegan con
+lane +-8).

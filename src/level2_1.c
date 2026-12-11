@@ -2650,7 +2650,7 @@ SceneId showScene21() {
                     // (24/10) Golpe al jefe: boss_hit (como Rocksteady y Tora).
                     XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx),
                                    SOUND_PCM_CH3, 15, TRUE, FALSE);
-                    if (bebopDamage(&bebop, dmg)) addPlayerScore(pls[k], 5);
+                    if (bebopDamageFrom(&bebop, dmg, getPlayerHurtCX(pls[k]))) addPlayerScore(pls[k], 5);
                     break;
                 }
             }

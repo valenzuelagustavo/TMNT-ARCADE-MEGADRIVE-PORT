@@ -1811,7 +1811,7 @@ static void bebopHits(Player** pls, u8 nPl) {
                 : (isPlayerJumpKicking(pls[k]) ? BEBOP_JUMPKICK_DMG : 1);
         // (24/10) Golpe al jefe: boss_hit (como Rocksteady y Tora); (27/11) ahora boss_hit_v2.
         XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        if (bebopDamage(&bebop, dmg)) addPlayerScore(pls[k], 5);
+        if (bebopDamageFrom(&bebop, dmg, getPlayerHurtCX(pls[k]))) addPlayerScore(pls[k], 5);
         break;
     }
 }

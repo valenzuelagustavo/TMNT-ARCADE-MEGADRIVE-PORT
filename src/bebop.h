@@ -8,43 +8,42 @@
 
 // ===========================================================================
 // BEBOP — jefe del nivel 2-1 (la calle, frente al auto quemado) y, desde el
-// 26/09, tambien de la Scene 4 (el garage; ver BebopArena)
+// 26/09, tambien de la Scene 4 (el garage; ver BebopArena) y sub-jefe de la fabrica
 // ===========================================================================
-// Mismo patron que rocksteady.c: enemigo unico con maquina de estados propia,
-// que vive en el tramo final del nivel con la camara ya trabada en su tope
-// (LVL21_CAM_X_MAX / LVL21_CAM_Y_MAX). Antes, llegar al borde derecho
-// terminaba el nivel; ahora dispara la pelea y el nivel termina cuando el
-// jefe cae.
+// ENTRADA (24/09, sobre la captura marcada): cae desde ARRIBA de la pantalla en diagonal hacia la derecha, apoya un
+// pie en el TECHO DEL AUTO del fondo, se sostiene ahi un instante y pega el segundo salto hasta la calle. Recien ahi
+// empieza la pelea. (El arcade hace lo mismo: cae a su piso de 40 px, pose de 16 cuadros, salta hacia adelante.)
 //
-// ENTRADA (24/09, sobre la captura marcada)
-// Cae desde ARRIBA de la pantalla en diagonal hacia la derecha, apoya un pie
-// en el TECHO DEL AUTO del fondo, se sostiene ahi un instante y pega el
-// segundo salto hasta la calle, delante del auto. Recien ahi empieza la
-// pelea. Las dos parabolas son puramente visuales (no hay clamp de area
-// caminable durante la entrada).
+// CONDUCTA (11/12, rehecha con la logica del arcade: tmnt-port-1.0.5 objects/states.c enemy_bebop_* y
+// enemy_boss_attack_move / react_move, y los numeros de la ROM: bebop_attacks 0x0505E2, bebop_far_moves 0x050602,
+// bebop_health 0x054756 / _2 0x054776, animaciones 0x05A430.., cajas body_boxes 0x053756. Ver
+// arcade_reverse_eng/BOSSES_ARCADE_DATA.md seccion 9.)
+//   PENSAR (cada cuadro): objetivo = la tortuga mas cercana (se revisa cada 16 cuadros). Si no esta en pleno golpe:
+//     a 40 px o mas, el ataque de su PLAN (dado de 100 cada cuadro): plan 0 y 3 DISPARO (|dy| <= 6, dx <= 192, 40%),
+//     plan 1 GOLPE (dy <= 6, dx <= 44, 40%), plan 2 EMBESTIDA (dy <= 16, dx <= 128, 30%); a menos de 40 px y |dy| < 5,
+//     GOLPE siempre. Si no ataca, sigue su movida; cuando se le acaba, otro plan (dado de 100):
+//       40% plan 0: 240 cuadros hacia un punto 80 px delante de la tortuga (de su lado), apuntando cada 4 cuadros
+//                   (x hasta 1 px/cuadro, 0,5 a menos de 80 px; y hasta 2, 1 con |dy| <= 2)
+//       35% plan 1: 240 cuadros hacia 48 px delante de ella a 1,5 px/cuadro mientras |dy| > 4; alineado se planta
+//       10% plan 2: 240 cuadros: primero a su lane (1 px/cuadro) y despues hacia ella (0,5 o 1 a 80 px o mas)
+//       15% plan 3: 120 cuadros parado mirandola, en una de sus poses
+//   GOLPE      7 cuadros de 1 tick + 3 de demora cada uno (37 en total); pega en el 5to (bajo, 32..48 px de alto) y el
+//              6to (alto, 64..80: le pega a la que salta); adelante -4..52 px del centro, profundidad 10. Vuela.
+//   EMBESTIDA  30 cuadros preparandose y a 3,5 px/cuadro hasta la pared, siguiendo la lane (2 px/cuadro); pega en
+//              -20..36 px, alto 16..48, profundidad 8. Intocable toda la embestida. Despues, plan 0.
+//   DISPARO    tres aros a los 20, 32 y 44 cuadros: nacen 54 px adelante a 7 de altura, 4 px/cuadro, atraviesan
+//              a las tortugas (pegan una vez a cada una, golpe liviano) hasta salir de pantalla.
+//   GOLPEADO   cada golpe le saca "vida" (2 el comun, 6 la patada voladora, 7 el especial); al agotarla cae y la
+//              recupera, y cada caida le saca 3 barras (1 la patada). Golpe de frente: 18 cuadros; por la espalda,
+//              48 trastabillando; en los dos devuelve un golpe RAPIDO (1 de demora, avanzando 0,5 px/cuadro).
+//              Intocable desde el golpe hasta ese contragolpe (con 2+ tortugas, hasta que termina).
+//   CAIDA      sale despedido hacia atras (4 px/cuadro, salto de 8 px), desliza, 20 cuadros tirado, se levanta (24)
+//              y contragolpea.
+//   MUERTE     el mismo vuelo, tirado, parpadea 120 cuadros y desaparece -> BEBOP_GONE (termina el nivel).
+//   PARPADEO   con 6 barras o menos, cada 4 cuadros.
 //
-// CONDUCTA (05/10, rehecha entera)
-// Cada estado dura lo que dura su animacion y al terminar elige el siguiente:
-//   QUIETO (30)    si no esta alineado con la tortuga: 50% la persigue, 50%
-//                  embiste. Alineado y cerca: la persigue. Alineado y lejos:
-//                  1/3 dispara, 1/3 camina, 1/3 sigue quieto.
-//   CAMINAR (72)   la persigue (lane exacta, hasta BEBOP_NEAR_DX). Alineado y
-//                  cerca -> golpe; alineado y lejos -> dispara o se queda.
-//   EMBESTIDA      amague (40) y corrida (120) a 4,17 px/f siguiendo la lane;
-//                  pega una vez por contacto y voltea.
-//   GOLPE (21)     5 frames; desde el frame 3 pega por contacto y voltea.
-//   DISPARO (42)   se para, apunta, se agacha y tira TRES aros (uno cada 6).
-//   GOLPEADO (20)  con 4 golpes seguidos contraataca (golpe); con 10, cae.
-//   CAIDA (36)     desliza hacia atras, se levanta (8) y dispara.
-// Solo recibe dano quieto, caminando y disparando. En la EMBESTIDA (amague y
-// corrida) los golpes le sacan vida pero no la cortan.
-//   MUERTE         cae, se queda tirado y desaparece -> BEBOP_GONE, que es lo
-//                  que termina el nivel.
-//
-// El arte mira a la DERECHA -> SPR_setHFlip cuando dir < 0. La celda es de
-// 112x120 con los PIES en el borde inferior (el generador ancla por las
-// piernas), asi que b->x es el BORDE IZQUIERDO del frame y el centro visual
-// del cuerpo es b->x + BEBOP_FRAME_W/2.
+// El arte mira a la DERECHA -> SPR_setHFlip cuando dir < 0. La celda es de 112x120 con los PIES en el borde inferior,
+// asi que b->x es el BORDE IZQUIERDO del frame y el centro del cuerpo es b->x + BEBOP_FRAME_W/2.
 // ===========================================================================
 
 // --- Filas del spritesheet (ver tools/gen_bebop_sheet.py) ---
@@ -56,38 +55,41 @@
 #define BEBOP_ANIM_SHOOT     5   // 5f: 0-1 parado, 2-4 agachado
 #define BEBOP_ANIM_HURT      6   // 6f: 0-1 golpe, 2 tirado, 3-5 se levanta
 
-#define BEBOP_SHOOT_FR_STAND  0   // primer frame del disparo parado
-#define BEBOP_SHOOT_FR_CROUCH 2   // primer frame del disparo agachado
 #define BEBOP_HURT_FR_HIT     0
 #define BEBOP_HURT_FR_DOWN    2
 #define BEBOP_HURT_FR_GETUP   3
-#define BEBOP_UPPER_FR_HIT    3   // desde este frame el uppercut pega
 
 // --- Geometria del frame ---
 #define BEBOP_FRAME_W       112
 #define BEBOP_FRAME_H       120
 #define BEBOP_FOOT_OFFSET   120   // los pies son el borde inferior de la celda
-#define BEBOP_BODY_HALF_W    22   // hurtbox del cuerpo (como la tortuga)
-#define BEBOP_BODY_H         80   // alto del cuerpo sobre los pies
+// (11/12) Caja de cuerpo del arcade (body_boxes, todos sus cuadros de pie): media ancho 14, alto 68.
+#define BEBOP_BODY_HALF_W    14
+#define BEBOP_BODY_H         68
+// Profundidad para pegarle: la del golpe de la tortuga (4) + la de Bebop (4).
+#define BEBOP_HIT_DY_UP       8
+#define BEBOP_HIT_DY_DOWN     8
 
-// --- Vida y dano ---
-// Golpe comun 1, patada en salto 2, especial BEBOP_SPECIAL_DMG.
-#define BEBOP_HP             40
+// --- Dano que recibe (el nivel pasa 1 el golpe comun, 2 la patada voladora, BEBOP_SPECIAL_DMG el especial) ---
 #define BEBOP_SPECIAL_DMG     5
 #define BEBOP_JUMPKICK_DMG    2
-#define BEBOP_CONTACT_DMG     1   // embestida y golpe (voltean)
+// turtle_attack_damages del arcade: (vida, barras por caida). Comun 0x302, patada 0x106, especial 0x307.
+#define BEBOP_DMG_NORMAL_LO   2
+#define BEBOP_DMG_NORMAL_HI   3
+#define BEBOP_DMG_KICK_LO     6
+#define BEBOP_DMG_KICK_HI     1
+#define BEBOP_DMG_SPECIAL_LO  7
+#define BEBOP_DMG_SPECIAL_HI  3
+#define BEBOP_WEAK_BARS       6   // enemy_flash_when_weak: parpadea con 6 barras o menos
+// Lo que le sacan sus golpes a la tortuga (barras nuestras)
+#define BEBOP_CONTACT_DMG     1   // golpe y embestida (vuelan)
 #define BEBOP_SHOT_DMG        1   // cada aro
 
 // --- La arena: el ultimo tramo de la calle, con la camara clavada ----------
-// X del CENTRO del cuerpo. El izquierdo lo pone el auto (mas alla se lo comeria
-// el dibujo) y el derecho, la pared del fondo.
+// X del CENTRO del cuerpo. El izquierdo lo pone el auto (mas alla se lo comeria el dibujo) y el derecho, la pared.
 #define BEBOP_X_MIN        2300
 #define BEBOP_X_MAX        2520
-// La lane la recorta ademas la tabla del nivel (lvl21WalkTop), esto es el tope
-// de seguridad.
-// (30/11) Antes 500 / 620: la tortuga llega a 488 arriba y a 634 abajo (lvl21WalkTop/Bot), asi que en esos
-// bordes Bebop quedaba 12-14 px de su lane y no la podia golpear ni darle un aro (tolerancias -5..+7 y 3).
-// Ahora igualan lo que puede pisar la tortuga (LVL21_WALK_Y_MAX = 634); el tope de arriba lo da la tabla.
+// (30/11) Igualan lo que puede pisar la tortuga (LVL21_WALK_Y_MAX = 634); el tope de arriba lo da la tabla.
 #define BEBOP_LANE_TOP      480
 #define BEBOP_LANE_BOTTOM   634
 
@@ -103,81 +105,81 @@
 #define BEBOP_JUMP_TICKS     26   // duracion del salto auto -> calle
 #define BEBOP_JUMP_APEX      26   // cuanto se eleva en ese salto
 
-// --- Duraciones (frames) ---
-#define BEBOP_IDLE_T         30
-#define BEBOP_WALK_T         72
-#define BEBOP_WINDUP_T       40
-#define BEBOP_CHARGE_T      120
-#define BEBOP_UPPER_T        21   // 5 frames a 14 fps
-#define BEBOP_SHOOT_T        42   // frames de 7, 7, 15 y 13
-#define BEBOP_HURT_T         20   // 2 frames de 10
-#define BEBOP_KD_SLIDE_F     12   // caida: sentado deslizando ...
-#define BEBOP_KD_T           36   // ... y arrodillado hasta 36
-#define BEBOP_GETUP_T         8
-#define BEBOP_DEAD_HOLD     120   // tirado antes de desaparecer
-#define BEBOP_WALK_TICKS      6   // ticks por frame de la caminata
+// --- PENSAR (enemy_bebop_think) ---
+#define BEBOP_RETARGET_T     16
+#define BEBOP_FAR_DX         40   // a esta distancia o mas: el ataque del plan
+#define BEBOP_NEAR_DY         5   // mas cerca: golpe si |dy| < 5
+#define BEBOP_STAND_T       120
+#define BEBOP_WALK_MOVE_T   240
+#define BEBOP_AIM_T           4   // las caminatas apuntan cada 4 cuadros
+#define BEBOP_FRONT_DX       80   // plan 0: 0x50 delante de la tortuga
+#define BEBOP_CLOSE_DX       48   // plan 1: 0x30
+#define BEBOP_FRONT_Q       512   // 0x200 (x a la mitad)
+#define BEBOP_CLOSE_Q       384   // 0x180
+#define BEBOP_LEVEL_Q       256   // 0x100 (y del plan 2; x 0x80 / 0x100)
+#define BEBOP_WALK_TICKS      6   // ticks por frame de la caminata (anim de 6 x 6 del arcade)
+
+// --- GOLPE (enemy_bebop_punch, anim 0x05A9BE) ---
+#define BEBOP_PUNCH_DELAY     3   // punch_delay: ticks que se suman a cada cuadro
+#define BEBOP_PUNCH_DELAY_FAST 1  // al contragolpear (y avanza)
+#define BEBOP_PUNCH_LUNGE_Q 128   // 0x80
+#define BEBOP_PUNCH_FWD_C    24   // caja (-24, y, 16, 8, 6): centro 24 px adelante
+#define BEBOP_PUNCH_HALF_W   16
+#define BEBOP_PUNCH_LOW_Y    40   // cuadro 5: 40 +- 8
+#define BEBOP_PUNCH_HIGH_Y   72   // cuadro 6: 72 +- 8
+#define BEBOP_PUNCH_ATK_H     8
+#define BEBOP_PUNCH_DY       10   // 6 + 4
+
+// --- EMBESTIDA (enemy_bebop_charge, anim 0x05A930) ---
+#define BEBOP_WINDUP_T       30
+#define BEBOP_CHARGE_Q      896   // 0x380
+#define BEBOP_CHARGE_VY_Q   512   // sigue la lane a 0x200 con |dy| >= 3
+#define BEBOP_CHARGE_FWD_C    8   // caja (-8, 32, 16, 16, 4)
+#define BEBOP_CHARGE_HALF_W  16
+#define BEBOP_CHARGE_Y       32
+#define BEBOP_CHARGE_ATK_H   16
+#define BEBOP_CHARGE_DY       8   // 4 + 4
 #define BEBOP_CHARGE_TICKS    4   // ticks por frame de la embestida (orden 0,1,3,2)
 
-// --- Velocidades (Q8: 256 = 1 px por frame) ---
-#define BEBOP_WALK_Q        427   // 1,67 px/f
-#define BEBOP_CHARGE_Q     1067   // 4,17 px/f
-#define BEBOP_SLIDE_Q       853   // 3,33 px/f al caer
+// --- DISPARO (enemy_bebop_shoot, bebop_shot) ---
+#define BEBOP_SHOT_FIRST     20
+#define BEBOP_SHOT_EVERY     12
+#define BEBOP_SHOT_RINGS      3
+#define BEBOP_SHOT_X0        54   // bebop_shot_record: 54 adelante, altura 7
+#define BEBOP_SHOT_Z0         7
+#define BEBOP_SHOT_ATK_Y     32   // anim del aro: (0, 32, 4, 4..24, 6): centro 39 px, crece cada 8 cuadros
+#define BEBOP_SHOT_HALF_W     4
+#define BEBOP_SHOT_DY        10   // 6 + 4
+#define BEBOP_SHOT_Q       1024   // 0x400
+#define BEBOP_SHOT_GROW       8
+#define BEBOP_SHOT_FRAMES     5   // tamanos del aro en nuestra hoja (bebop_shot_gen)
+#define MAX_BEBOP_SHOTS       6
+#define BEBOP_SHOT_W         16   // celda del aro (un aro solo, centrado)
+#define BEBOP_SHOT_H         40
+#define BEBOP_SHOT_MARGIN    40   // px fuera de pantalla antes de liberarlo
+#define BEBOP_SHOT_VIS_Z     45   // el aro se dibuja a la altura del cano (cuadro agachado del arte)
+// La tortuga para los ataques de Bebop: media caja de cuerpo 12 y alto 58 (ver krang.h)
+#define BEBOP_TURTLE_HALF_W  12
+#define BEBOP_TURTLE_H       58
 
-// --- Distancias (centro a centro) ---
-#define BEBOP_ALIGN_Y         5   // "alineado": lane a +-5 px
-#define BEBOP_ALIGN_X        37   // "cerca": a esta distancia o menos
-#define BEBOP_NEAR_DX        31   // persiguiendo se acerca hasta aca
-#define BEBOP_HIT_DY_UP       5   // golpes por contacto: lane de la tortuga
-#define BEBOP_HIT_DY_DOWN     7   // de -5 a +7 respecto de la suya
-#define BEBOP_UPPER_FWD      48   // alcance del golpe hacia adelante
-#define BEBOP_UPPER_BACK     16   // ... y hacia atras
-#define BEBOP_UPPER_FR_HIT    3   // desde este frame pega
-#define BEBOP_CHARGE_DX      34   // la embestida pega a menos de esto
-#define BEBOP_EDGE_NEAR      24   // "cerca del borde izquierdo" al terminar de embestir
+// --- GOLPEADO / CAIDA / MUERTE (enemy_bebop_flinch, _knocked_down, _defeated; arco 0x050D98) ---
+#define BEBOP_FLINCH_T       18   // anim 6, 6, 6
+#define BEBOP_STAGGER_T      48   // por la espalda
+#define BEBOP_ARC_VX_Q     1024   // hacia atras
+#define BEBOP_ARC_DRAG_Q     16
+#define BEBOP_ARC_VZ_Q      512
+#define BEBOP_ARC_GRAV_Q     64
+#define BEBOP_ARC_VZ_MIN  (-1024)
+#define BEBOP_KD_SLIDE_T      6   // anim kd_fall
+#define BEBOP_KD_LIE_T       20
+#define BEBOP_GETUP_T        24   // anim kd_lie: 8, 8, 8
+#define BEBOP_DEAD_SLIDE_T    8
+#define BEBOP_DEAD_HOLD     120   // parpadeando antes de desaparecer
 
-// --- Contadores ---
-#define BEBOP_COUNTER_HITS    3   // golpes seguidos -> contraataque (07/11: 4 -> 3, feedback)
-#define BEBOP_KD_HITS        10   // golpes -> caida (se reinicia al caer)
-
-// EMBESTIDA CON ARMADURA: en el amague y la corrida los golpes le sacan vida
-// pero NO la cortan. Tras cada golpe queda intocable estos frames: uno por
-// swing; el especial, uno solo.
-#define BEBOP_CHARGE_HIT_CD      18
-#define BEBOP_CHARGE_HIT_CD_SP   40
-
-// --- Disparo ---------------------------------------------------------------
-// Boca del arma MEDIDA sobre la grilla generada (celda 112x120, pies abajo):
-//   parado   punta en (108, fila 58)  -> dx = 108-56 = 52, z = 120-58 = 62
-//   agachado punta en (111, fila 75)  -> dx = 55,          z = 45
-#define BEBOP_MUZZLE_STAND_X   52
-#define BEBOP_MUZZLE_STAND_Z   62
-#define BEBOP_MUZZLE_CROUCH_X  55
-#define BEBOP_MUZZLE_CROUCH_Z  45
-#define BEBOP_SHOT_Q          960  // 3,75 px/f cada aro
-#define BEBOP_SHOT_GROW        7   // frames entre tamanos del aro
-#define BEBOP_SHOT_FRAMES      5   // tamanos del aro (bebop_shot_gen)
-#define MAX_BEBOP_SHOTS        6   // 3 aros por disparo
-#define BEBOP_SHOT_W          16   // celda del aro (un aro solo, centrado)
-#define BEBOP_SHOT_H          40
-#define BEBOP_SHOT_RING1      14   // primer aro (al agacharse) ...
-#define BEBOP_SHOT_RING_GAP    6   // ... y uno cada 6 frames
-#define BEBOP_SHOT_RINGS       3
-#define BEBOP_SHOT_TOL_Y       3   // |dy| de lane para conectar
-#define BEBOP_SHOT_TOL_Z      36   // |dz| contra el torso del jugador
-#define BEBOP_SHOT_TORSO_Z    36   // altura del torso sobre los pies
-#define BEBOP_SHOT_MARGIN     40   // px fuera de pantalla antes de liberarlo
-
-// --- Flash por vida baja (igual que Rocksteady) ------------------------------
-// Alterna la paleta normal con una "quemada" (cada canal x2), 4/4 constante
-// desde el ultimo cuarto de la vida (boss_flash.h).
-#define BEBOP_FLASH_HP        (BEBOP_HP / BOSS_FLASH_DIV)
+// Flash por vida baja: alterna la paleta normal con una "quemada" (cada canal x2), cada 4 cuadros.
 #define BEBOP_FLASH_TICKS     BOSS_FLASH_TICKS
 
 // --- ARENA (26/09) -----------------------------------------------------------
-// Con la Scene 4 Bebop dejo de ser solo del 2-1: todo lo que depende del
-// escenario (limites, franja caminable y la entrada) vive en una BebopArena.
-// bebopSpawn() usa la del 2-1 (las macros de arriba); el garage pasa la suya
-// con bebopSpawnArena().
 typedef s16 (*BebopLaneFn)(s16 worldX);
 typedef struct {
     s16 xMin, xMax;          // CENTRO del cuerpo (mundo)
@@ -188,14 +190,10 @@ typedef struct {
     s16 landX, landY;        // donde apoya y arranca la pelea
     u8  startOnCar;          // TRUE: aparece YA parado en el apoyo (sin caida)
     u16 carHold;             // frames en el apoyo (0 = BEBOP_CAR_HOLD)
-    // (03/10) Parpadeo de vida baja: 0 = cambia los colores de PAL3 (el 2-1,
-    // donde PAL3 es solo suya). Si no, la LINEA a la que pasa el sprite en la
-    // fase "quemada" (el nivel carga ahi la paleta quemada, boss_flash.h):
-    // en el garage PAL3 la comparte con Rocksteady y April.
+    // (03/10) Parpadeo de vida baja: 0 = cambia los colores de PAL3 (el 2-1, donde PAL3 es solo suya). Si no, la
+    // LINEA a la que pasa el sprite en la fase "quemada" (el nivel carga ahi la paleta quemada, boss_flash.h).
     u8  flashPal;
-    // (26/11) 1 = en la entrada (caida, apoyo, salto) usa la profundidad por lane en vez de ir
-    // ATRAS de todo: para salir de algo con sprite propio (la capsula de la fabrica) y que
-    // se vea por delante. 0 = como siempre (queda detras del HUD y de lo que haya en el apoyo).
+    // (26/11) 1 = en la entrada usa la profundidad por lane (para salir por delante de la capsula de la fabrica).
     u8  entryInFront;
 } BebopArena;
 
@@ -204,18 +202,18 @@ typedef enum {
     BEBOP_FALL,        // cayendo hacia el auto
     BEBOP_ON_CAR,      // apoyado en el techo del auto
     BEBOP_JUMP_DOWN,   // salto del auto a la calle
-    BEBOP_IDLE,
-    BEBOP_WALK,
-    BEBOP_WINDUP,      // amague de la embestida
+    BEBOP_IDLE,        // (11/12) PENSANDO: su movida del plan (parado, caminando)
+    BEBOP_WALK,        // (sin uso desde el 11/12: las caminatas son movidas de BEBOP_IDLE)
+    BEBOP_WINDUP,      // preparando la embestida
     BEBOP_CHARGE,
-    BEBOP_UPPER,       // golpe (tambien el contraataque)
+    BEBOP_UPPER,       // golpe (tambien el contragolpe)
     BEBOP_SHOOT,
-    BEBOP_HURT,
-    BEBOP_DOWN,        // cae y queda arrodillado
+    BEBOP_HURT,        // golpeado de frente o por la espalda
+    BEBOP_DOWN,        // la caida (vuelo, desliza, tirado)
     BEBOP_GETUP,
     BEBOP_DUO_MOVE,    // (12/10) choque con Rocksteady: va a su borde
     BEBOP_DUO_WAIT,    // (12/10) ... y espera ahi mirando al otro
-    BEBOP_DEAD,        // cayendo muerto
+    BEBOP_DEAD,        // cayendo muerto / parpadeando
     BEBOP_GONE         // termino: el nivel puede cerrar
 } BebopState;
 
@@ -223,30 +221,49 @@ typedef struct {
     Sprite*    sprite;
     BebopState state;
     s16        x, y;          // x = borde IZQUIERDO del frame; y = pies (lane)
-    s16        z;             // altura visual sobre la lane (entrada y salto)
+    s16        z;             // altura visual sobre la lane (entrada, vuelos)
     s8         dir;           // 1 mira a la derecha, -1 a la izquierda
-    s16        hp;
+    s16        hp;            // (11/12) BARRAS que le quedan (0 = muerto)
+    u8         health;        // (11/12) "vida" de la barra en curso: al agotarse, cae
     u8         anim;
     u16        timer;         // entrada: cuenta hacia abajo; pelea: frames en el estado
-    u8         frameTick;     // contador para los frames manejados a mano
+    u8         frameTick;
     u8         frame;
-    u8         chargeHit;     // ya conecto esta embestida
-    u8         combo;         // golpes seguidos (contraataque)
-    u8         kdHits;        // golpes para la caida
+    u8         chargeHit;     // (duo) ya conecto esta embestida
+    u8         combo;         // (sin uso desde el 11/12)
+    u8         kdHits;        // (sin uso desde el 11/12)
     u8         flashTick;
     u8         flashOn;
-    u16        armorTimer;    // intocable tras un golpe en la embestida
+    u16        armorTimer;    // (sin uso desde el 11/12)
     s16        fromX, fromY;  // origen de la parabola en curso (entrada)
     s16        cameraOffsetX;
     s16        cameraOffsetY;
     const BebopArena* arena;  // escenario de la pelea
-    u8         accX, accY;    // restos Q8 del movimiento
+    u8         accX, accY;    // restos Q8 del movimiento (fraccion, 0..255)
     s8         slideDir;      // hacia donde desliza al caer
-    // (12/10) Embestida DOBLE del garage (ver bebopDuo*): punto al que va
-    // (centro del cuerpo y lane), hacia donde mira y si esta en la jugada.
+    // (12/10) Embestida DOBLE del garage (ver bebopDuo*)
     s16        duoX, duoY;
     s8         duoDir;
     u8         duo;
+    // (11/12) logica del arcade
+    u8         vuln;          // flags & 2: se le puede pegar
+    u8         plan;          // 0..3 (bebop_far_moves)
+    u8         mvT;           // move_time de la movida en curso (0 = elegir otra)
+    u8         mvStarted;     // la movida ya arranco (state 0 del arcade hecho)
+    u8         aimT;          // cuadros hasta el proximo apunte de la caminata
+    u8         retargetT;
+    u8         target;        // jugador al que mira
+    u8         punchDelay;
+    u8         strikeBack;    // el golpe en curso es un contragolpe
+    u8         behind;        // golpeado por la espalda (trastabilla)
+    u8         hitMask;       // jugadores ya alcanzados por el ataque en curso
+    u8         phase;         // fase dentro de DOWN / DEAD
+    u8         fc;            // frame_count propio (parpadeos)
+    s16        vx, vy;        // velocidad en curso (Q8 por cuadro)
+    s16        vz;            // vuelo (Q8)
+    u8         accZ;
+    u8         blink;         // muerto: oculto en este cuadro
+    s16        attackerCX;    // centro X de la tortuga del ultimo golpe
 } Bebop;
 
 void bebopInit(Bebop* b);
@@ -256,12 +273,11 @@ void bebopSpawn(Bebop* b);
 void bebopSpawnArena(Bebop* b, const BebopArena* arena);
 // Un frame de jefe: IA, animacion, proyectiles y golpes CONTRA los jugadores.
 void bebopUpdate(Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY);
-// Golpe del jugador. Devuelve TRUE si el golpe lo mato.
+// Golpe del jugador. Devuelve TRUE si el golpe lo mato. bebopDamageFrom dice de donde vino (centro X de la tortuga):
+// por la espalda trastabilla en vez del golpe de frente.
 bool bebopDamage(Bebop* b, s16 dmg);
-// special = el especial de la tortuga: suma un golpe extra a los contadores
-// de contraataque y de caida. bebopDamage lo deduce del dano
-// (>= BEBOP_SPECIAL_DMG).
 bool bebopDamageEx(Bebop* b, s16 dmg, bool special);
+bool bebopDamageFrom(Bebop* b, s16 dmg, s16 attackerCX);
 bool bebopCanBeHit(const Bebop* b);
 bool bebopIsActive(const Bebop* b);
 bool bebopIsGone(const Bebop* b);
@@ -269,35 +285,27 @@ s16  bebopGetCenterX(const Bebop* b);
 s16  bebopGetCenterY(const Bebop* b);
 s16  bebopHp(const Bebop* b);
 void bebopRelease(Bebop* b);
-// Pool de disparos (estado de MODULO, no del jefe): bebopInit ya lo limpia,
-// pero la escena puede necesitar soltarlos por su cuenta.
+// Pool de disparos (estado de MODULO, no del jefe): bebopInit ya lo limpia.
 void bebopShotInit(void);
 void bebopShotReleaseAll(void);
 
 // ---------------------------------------------------------------------------
-// (12/10) EMBESTIDA DOBLE (garage, arcade cuadros 8580-8720 del tramo): Bebop
-// y Rocksteady se separan a los dos bordes, amagan juntos, embisten uno contra
-// el otro (pisando a la tortuga que este en el medio), CHOCAN y salen
-// despedidos ~100 px hacia atras, quedan sentados y se levantan. La jugada la
-// arma el nivel (level4_1.c); aca solo los pasos.
+// (12/10) EMBESTIDA DOBLE (garage): Bebop y Rocksteady se separan a los dos bordes, se preparan juntos, embisten uno
+// contra el otro, CHOCAN y salen despedidos, quedan sentados y se levantan. La jugada la arma el nivel (level4_1.c,
+// level7_1.c); aca solo los pasos.
 // ---------------------------------------------------------------------------
 #define BEBOP_DUO_WINDUP_T   32   // amague (el mismo que el de Rocksteady)
 #define BEBOP_DUO_SLIDE_F    26   // despedido: sentado deslizando ...
 #define BEBOP_DUO_KD_T       52   // ... y sentado hasta aca
 #define BEBOP_DUO_SLIDE_Q   922   // 3,6 px/f (medido)
-// Libre para la jugada: quieto o caminando.
+#define BEBOP_DUO_WALK_Q    427   // yendo al borde
 bool bebopDuoFree(const Bebop* b);
-// Que vaya caminando a (cx, lane) -- centro del cuerpo -- y espere mirando a dir.
 void bebopDuoGo(Bebop* b, s16 cx, s16 lane, s8 dir);
-// En la jugada (yendo o esperando); FALSE si lo golpearon y la dejo.
 bool bebopDuoActive(const Bebop* b);
 bool bebopDuoWaiting(const Bebop* b);
-// Arranca el amague + la embestida (sin seguir la lane ni el tiempo tope).
 void bebopDuoCharge(Bebop* b);
 bool bebopDuoCharging(const Bebop* b);
-// El choque: sale despedido hacia slideDir y queda sentado.
 void bebopDuoBump(Bebop* b, s8 slideDir);
-// Se suspende la jugada (al otro lo golpearon): vuelve a la pelea normal.
 void bebopDuoCancel(Bebop* b);
 
 #endif
