@@ -187,6 +187,17 @@ void metersUpdate(s16 camX, s16 camY) {
             continue;
         }
 
+        // (11/12) Sin sprite al golpearlo (no habia lugar): se reintenta cada cuadro, asi aparece apenas se libere uno.
+        if (!meters[i].sprite) {
+            meters[i].sprite = SPR_addSprite(&parking_meter_fly, 0, 0,
+                                             TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+            if (meters[i].sprite) {
+                SPR_setAutoAnimation(meters[i].sprite, FALSE);
+                SPR_setAnimAndFrame(meters[i].sprite, 0, (meters[i].state == METER_FLYING) ? 1 : 0);
+                SPR_setHFlip(meters[i].sprite, METER_FLIPPED(meters[i].dir));
+            }
+        }
+
         // Golpeado o volando: celda grande. Con HFlip el palo queda en
         // METER_FLY_W - METER_FLY_PX desde el borde izquierdo.
         if (meters[i].sprite) {

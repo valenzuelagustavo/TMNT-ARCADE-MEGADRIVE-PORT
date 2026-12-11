@@ -1592,6 +1592,7 @@ static struct {
     u8      friendly;    // 1 = devuelta de un golpe: ya no pega a las tortugas
     s8      owner;       // jugador que la devolvio (para el puntaje), -1 = nadie
     u8      hitMask;     // enemigos ya golpeados por ESTA tapa (bit por indice)
+    u8      pal;         // (11/12) paleta (para reintentar el sprite)
 } lids[LID_MAX];
 
 void lidInit(void) {
@@ -1622,6 +1623,7 @@ void lidLaunch(s16 x, s16 y, s8 dir, u8 palette) {
         lids[i].friendly = 0;
         lids[i].owner    = -1;
         lids[i].hitMask  = 0;
+        lids[i].pal      = palette;
         // Prioridad alta por la misma razon que el TNT: que ningun plano de
         // primer plano se la coma. En el 2-1 da igual, pero es gratis.
         lids[i].sprite = SPR_addSprite(&lid_sprite, 0, 0,
@@ -1649,6 +1651,11 @@ void lidUpdate(s16 camX, s16 camY) {
             continue;
         }
 
+        // (11/12) Sin sprite al tirarla (no habia lugar): se reintenta cada cuadro mientras vuela.
+        if (!lids[i].sprite) {
+            lids[i].sprite = SPR_addSprite(&lid_sprite, 0, 0, TILE_ATTR(lids[i].pal, TRUE, FALSE, FALSE));
+            if (lids[i].sprite && lids[i].friendly) SPR_setHFlip(lids[i].sprite, (bool)(lids[i].dir < 0));
+        }
         if (lids[i].sprite) {
             SPR_setPosition(lids[i].sprite,
                             (s16)(sx - LID_W / 2),

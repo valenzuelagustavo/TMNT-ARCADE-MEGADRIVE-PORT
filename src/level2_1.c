@@ -993,6 +993,15 @@ static void tvStartPhase(u8 phase) {
 //   E2  sale el de la 1ra boca (por la espalda): 1 morado por la izquierda.
 //   E3  tirador de dinamita de la puerta amarilla + 1 morado por la derecha
 //       (camara 194, frames 13246-13280).
+//   (11/12) PEDIDO DE GUSTAVO: el principio estaba sobrecargado (en Genesis Plus GX con 2 jugadores no
+//   alcanzaban los sprites y el parquimetro golpeado y la tapa tirada no se dibujaban). Ahora va por fases:
+//     1) E1 = el de la ventana + UN morado por la derecha (sin extras por dificultad).
+//     2) Recien con esos dos liquidados (y la tortuga pasada la boca) sale el de la 1ra boca, y con el
+//        E2 = 1 morado por la izquierda + 1 por la derecha (el otro de E1); E2 tambien frena la camara.
+//     3) E3 (el tirador de dinamita) ya no sale por la X de la tortuga sino por la camara: cuando ella se
+//        mueve y la puerta amarilla entra en cuadro (LVL21_TNT_CAM_X), y solo despues de la fase 2. Antes,
+//        con la camara frenada por E1, la tortuga llegaba al borde derecho y la dinamita entraba volando
+//        desde fuera de cuadro.
 //   E4  sale el de la 2da boca: 2 morados por la izquierda + 1 por la derecha
 //       (camara 246, frames 13812-13870).
 //   E5  camara 300: 3 morados por la derecha (frames 14634-14690).
@@ -1057,7 +1066,8 @@ typedef struct {
     u8 kind;     // L21Kind
     s8 side;     // +1 derecha, -1 izquierda (WALK/SOMERSAULT)
     u8 arg;      // TNT: cual tirador; DROP/POINT: indice en su tabla
-} L21Req;
+} __attribute__((aligned(2))) L21Req;   // (11/12) par: dentro de L21Event (detras de 'n') quedaba en direccion impar
+
 
 typedef struct { u8 n; L21Req r[6]; } L21Event;
 
@@ -1080,8 +1090,8 @@ static const L21Point l21Points[] = {
 #define R_(t, s) { t, L21K_WALK, s, 0 }
 #define K_(t, k, a) { t, k, 1, a }
 static const L21Event l21Ev[] = {
-    /* E1  */ { 3, { R_(L21_P, 1), R_(L21_P, 1), K_(L21_P, L21K_WINDOW, L21W_FRONT) } },
-    /* E2  */ { 1, { R_(L21_P, -1) } },
+    /* E1  */ { 2, { K_(L21_P, L21K_WINDOW, L21W_FRONT), R_(L21_P, 1) } },   // (11/12) uno solo por la derecha
+    /* E2  */ { 2, { R_(L21_P, -1), R_(L21_P, 1) } },                       // (11/12) + el 2do de E1
     /* E3  */ { 2, { K_(L21_P, L21K_TNT, 0), R_(L21_P, 1) } },
     /* E4  */ { 3, { R_(L21_P, -1), R_(L21_P, -1), R_(L21_P, 1) } },
     /* E5  */ { 3, { R_(L21_P, 1), R_(L21_P, 1), R_(L21_P, 1) } },
@@ -1119,15 +1129,18 @@ enum { L21E1, L21E2, L21E3, L21E4, L21E5, L21E6, L21E7, L21E8, L21E9,
 // Por seguridad (un soldier trabado en algun lado) se suelta sola a los
 // LVL21_HOLD_MAX frames.
 // (11/10) E15/E17/E18 (ventanas) y E20 (cartel) medidos en el video nuevo.
+// (11/12) E3 (la dinamita de la puerta amarilla, centro x 371) por la camara: con 104 el tirador queda entero en
+// cuadro (pantalla x ~267). Ademas espera la fase 2 (ver el barrido de eventos).
+#define LVL21_TNT_CAM_X  104
 static const s16 l21EvCamX[L21E_COUNT] = {
-    0, 0, 0, 0, 300, 0, 394, 0, 513, 662, 845, 962, 1044, 1143,
+    0, 0, LVL21_TNT_CAM_X, 0, 300, 0, 394, 0, 513, 662, 845, 962, 1044, 1143,
     1370, 1416, 1411, 1490, 1693, 1860, 2025
 };
 
-// Eventos que frenan la camara (bit por evento). No frenan: E2 (el de la
-// boca de atras), E6 (2do tirador) ni E8 (refuerzo por bajas).
+// Eventos que frenan la camara (bit por evento). No frenan: E6 (2do tirador) ni E8 (refuerzo por bajas).
+// (11/12) E2 (la fase 2 del principio) ahora si: la camara no avanza hasta liquidarla.
 #define EVB(e) (1UL << (e))
-static const u32 l21EvHold = ~(EVB(1) | EVB(5) | EVB(7));
+static const u32 l21EvHold = ~(EVB(5) | EVB(7));
 #undef EVB
 #define LVL21_HOLD_MAX     3600   // 60 s
 
@@ -1236,7 +1249,7 @@ static bool l21Fire(u8 ev) {
     u8 walkers = 0;
     for (u8 k = 0; k < E->n; k++)
         if (E->r[k].kind == L21K_WALK || E->r[k].kind == L21K_SOMERSAULT) walkers++;
-    u8 extra = walkers ? diffWaveExtra(walkers) : 0;
+    u8 extra = (walkers && ev != L21E1) ? diffWaveExtra(walkers) : 0;   // (11/12) E1: uno solo por la derecha
     for (u8 k = 0; extra > 0 && l21qN < L21Q_SIZE; k++) {
         const L21Req* r = &E->r[k % E->n];
         if (r->kind != L21K_WALK && r->kind != L21K_SOMERSAULT) continue;
@@ -1489,7 +1502,7 @@ static void mhReleaseAll(void) {
 // Crea / mueve / libera las tapas cerradas segun donde esta la camara.
 static void mhUpdateLids(s16 camX, s16 camY) {
     for (u16 i = 0; i < LVL21_MANHOLES; i++) {
-        if (mhState[i] != MH_DORMANT) { mhReleaseLid(i); continue; }
+        if (mhState[i] == MH_DONE) { mhReleaseLid(i); continue; }   // (11/12) PENDING: la tapa sigue en el piso
 
         s16 sx = (s16)(manholes[i].holeX - camX);
         bool cerca = (sx > -(LID_W / 2 + LVL21_MANHOLE_ARM_MARGIN)) &&
@@ -2131,8 +2144,11 @@ SceneId showScene21() {
             if (mhState[m] == MH_DONE) continue;
             if (mhState[m] == MH_DORMANT) {
                 if (leadFeetX < manholes[m].trigX) continue;
+                // (11/12) La 1ra boca es la fase 2 del principio: espera a que E1 este liquidado.
+                if (m == 0 && !(l21Done(L21E1) && l21qN == 0 && alive == 0)) continue;
                 mhState[m] = MH_PENDING;
-                mhReleaseLid(m);           // la tapa pasa a ser la del sprite
+                // (11/12) La tapa cerrada sigue en el piso hasta que el soldier sale de verdad (antes se soltaba
+                // aca y, mientras esperaba lugar, se veia la boca abierta).
             }
             if (alive >= maxAlive) continue;          // se reintenta el frame que viene
             if (!spawnGate()) continue;               // (11/11) de a uno
@@ -2154,6 +2170,7 @@ SceneId showScene21() {
                 eOnPlat[i] = FALSE;
                 eClimb[i]  = 0;
                 mhState[m] = MH_DONE;
+                mhReleaseLid(m);                      // la tapa pasa a ser la del sprite
                 alive++;
                 spawnDone();                          // (11/11)
                 // (30/09) Guion: la 2da boca (frente a la tele) dispara E3, la
@@ -2184,7 +2201,6 @@ SceneId showScene21() {
                 ((l21qN == 0 && alive == 0) || ++l21HoldT >= LVL21_HOLD_MAX))
                 l21HoldX = -1;
             if (dropTicks == 0)                           l21Fire(L21E1);
-            if (leadFeetX >= LVL21_TNT_TRIG_X)            l21Fire(L21E3);
             if (leadFeetX >= LVL21_TNT2_TRIG_X)           l21Fire(L21E6);
             if (l21Done(L21E7) && l21Kills >= LVL21_E8_KILLS) l21Fire(L21E8);
             // (03/10) Los demas: por la X de la camara (donde se frenaba la
@@ -2195,6 +2211,8 @@ SceneId showScene21() {
                     if (!l21EvCamX[ev] || l21Done(ev)) continue;
                     if (cameraX < l21EvCamX[ev]) continue;
                     if (ev >= L21E15 && ev <= L21E18 && cameraY <= LVL21_CAM_Y_MIN) continue;
+                    // (11/12) La dinamita del principio, despues de la fase 2 (la 1ra boca y E2 en juego).
+                    if (ev == L21E3 && !(mhState[0] == MH_DONE && l21Done(L21E2) && l21qN == 0)) continue;
                     l21Fire(ev);
                 }
             }
