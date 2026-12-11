@@ -18,8 +18,9 @@
 #       pasada a la paleta de Krang. Solo los cuartos de la IZQUIERDA (anim 0
 #       arriba, anim 1 abajo), 8 frames de 64x64; krang.c pone los de la
 #       derecha espejados (igual que fw_bomb_boom de la autopista).
-#       blanco -> blanco celeste (6), amarillo claro -> amarillo (7),
-#       salmon -> naranja (8), rosa oscuro -> rojo (12).
+#       blanco -> blanco (13), amarillo claro -> amarillo (8),
+#       salmon -> naranja (9), rosa oscuro -> rojo (10). (10/12: indices de la
+#       paleta nueva del artista, tools/gen_krang_art.py; antes 6, 7, 8 y 12.)
 #
 # Uso: python3 tools/gen_krang_fx.py
 # =============================================================================
@@ -43,7 +44,7 @@ def main():
     pal = kb.getpalette()[:48]
 
     # --- laser de los ojos ----------------------------------------------------
-    B, W = 9, 6
+    B, W = 15, 13       # (10/12) paleta nueva del artista (gen_krang_art.py): celeste 00c6ff y blanco
     beam = np.zeros((32, 80), np.uint8)
     full = [B, W, B, B, W, B]
     core = [0, W, 0, 0, W, 0]
@@ -58,7 +59,7 @@ def main():
     bx = np.array(Image.open(os.path.join(SPR, 'baxter_boom_gen.png')))
     bx = np.concatenate([bx[:64], bx[128:192]])      # cuartos de la izquierda
     lut = np.zeros(256, np.uint8)
-    for src, dst in ((15, 6), (6, 7), (10, 8), (13, 12)):
+    for src, dst in ((15, 13), (6, 8), (10, 9), (13, 10)):   # (10/12) paleta nueva: blanco, amarillo, naranja, rojo
         lut[src] = dst
     save_p(lut[bx], pal, os.path.join(SPR, 'krang_boom_gen.png'))
 

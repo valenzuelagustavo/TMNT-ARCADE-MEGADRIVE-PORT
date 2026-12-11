@@ -26,6 +26,9 @@ Salidas (las compila final_bosses.res):
 Las FILAS de cada hoja tienen que coincidir con KRANG_ANIM_* (krang.h) y
 SHRED_ANIM_* (shredder_boss.h).
 
+(10/12) KRANG ya no sale de aca: lo arma tools/gen_krang_art.py desde la hoja
+nueva del artista (krang_boss_art.png). Este script solo hace a Shredder.
+
 Uso:  python tools/gen_final_bosses.py
 """
 import os
@@ -322,7 +325,10 @@ def shredder(a, pal):
 def main():
     sa, spal = load('shredder_boss.png')
     shredder(sa, spal)
-    krang(sa, spal)
+    # (10/12) Krang ya NO se arma desde aca: sus hojas (krang_boss_gen, krang_fist_gen, krang_head_gen) salen de la
+    # hoja nueva del artista con tools/gen_krang_art.py. Llamar a krang() las pisaria con el arte y la paleta viejos
+    # de krang_boss.png.
+    # krang(sa, spal)
 
 
 if __name__ == '__main__':

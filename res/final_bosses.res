@@ -5,6 +5,10 @@
 // shredder_boss.png (frames sueltos -> grilla, anclados por la sombra). Todo
 // mira a la DERECHA y se dibuja con PAL2: primero Krang, despues Shredder (se
 // cargan al aparecer). Animaciones a mano (los .c fijan cada frame).
+// (10/12) KRANG: hoja nueva del artista (krang_boss_art.png, 15 colores, paleta propia). La arma
+// tools/gen_krang_art.py (cuerpo, puno y cabeza) y en esa paleta salen tambien el laser y la explosion
+// (gen_krang_fx.py), el chispazo (gen_krang_zap.py) y el fueguito (gen_krang_flame.py). gen_final_bosses.py
+// ya solo hace a Shredder.
 //
 //   krang_boss      celdas de 144x144, pies en la fila 144 (ver krang.h)
 //   krang_fist      64x24: el puno cohete, punta a la derecha (5 frames)
