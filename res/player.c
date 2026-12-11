@@ -3288,6 +3288,13 @@ void playerHitBarsFly(Player* p, s16 attackerX, u8 bars) {
     pendingFly = FALSE;
 }
 
+// (10/12) Igual pero tambien a la tortuga en el aire (Krang: el puno y los rayos del arcade miran la altura).
+void playerHitBarsFlyAir(Player* p, s16 attackerX, u8 bars) {
+    pendingFly = TRUE;
+    playerHitBarsKnockdownAir(p, attackerX, bars);
+    pendingFly = FALSE;
+}
+
 // Pone a la tortuga en STATE_GRABBED reproduciendo la anim de agarre/
 // electrocución. Se zafa masheando (ver STATE_GRABBED en updatePlayer).
 void playerWhipGrab(Player* p) {

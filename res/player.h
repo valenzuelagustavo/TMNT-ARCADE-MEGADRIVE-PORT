@@ -1067,6 +1067,8 @@ void playerHitBars(Player* p, s16 attackerX, u8 bars);
 // (13/11) Golpe de jefe con attack 7 del arcade: derriba como playerHitBarsKnockdown pero la tortuga
 // sale VOLANDO (mas lejos y mas alto, PLAYER_KD_*_FLY). El resto de los derribos son el comun (attack 0/4).
 void playerHitBarsFly(Player* p, s16 attackerX, u8 bars);
+// (10/12) playerHitBarsFly que tambien alcanza a la tortuga en el aire (la baja y la hace volar).
+void playerHitBarsFlyAir(Player* p, s16 attackerX, u8 bars);
 
 // Golpe de PROYECTIL (14/09): igual que damagePlayer/playerHitBars pero usa
 // playerCanBeHitAir, o sea que TAMBIEN conecta con la tortuga en el aire. Lo

@@ -6,92 +6,136 @@
 #include "sfx_mix.h"
 
 // ===========================================================================
-// KRANG — ver krang.h
+// KRANG — ver krang.h. (10/12) Rehecho con la logica del arcade (tmnt-port-1.0.5, objects/krang.c).
 // ===========================================================================
 
 static s16 kabs(s16 v)                 { return (v < 0) ? -v : v; }
 static s16 kclamp(s16 v, s16 a, s16 b) { return (v < a) ? a : ((v > b) ? b : v); }
+static u16 krnd(u16 n)                 { return (u16)(random() % n); }   // random_below del arcade
 
-static s16 kStep(u8* acc, u16 q) {
-    u16 t = (u16)(*acc + q);
-    *acc = (u8)(t & 0xFF);
-    return (s16)(t >> 8);
+// (10/12) Parte entera de una posicion en 1/256 px. La barrera obliga a leer el s32 entero en un registro: con
+// "(s16)(campo >> 8)" gcc lee una palabra en la direccion IMPAR del medio del campo (visto en el desensamblado), y en
+// el 68000 real eso es un address error.
+static inline s16 kHi8(s32 v) { __asm__ ("" : "+d"(v)); return (s16)(v >> 8); }
+#define KX(k) kHi8((k)->x8)
+#define KY(k) kHi8((k)->y8)
+
+// Centro de la tortuga en pantalla/mundo (screen_x del objeto del arcade), su lane y su altura.
+static s16 pcx(const Player* p) { return (s16)(getPlayerWorldX(p) + PLAYER_SPRITE_W / 2); }
+static s16 pz(const Player* p)  { return isPlayerJumping(p) ? getPlayerJumpZ(p) : 0; }
+
+// Tortuga que el arcade considera: en juego, no knockeada y no siendo golpeada (routine != 4).
+static bool kValid(const Player* p) {
+    if (p->gameOver) return FALSE;
+    return !(p->state == STATE_HURT || p->state == STATE_KO || p->state == STATE_KNOCKED_DOWN ||
+             p->state == STATE_DEMUTANT || p->state == STATE_FROZEN);
 }
 
-static s16 kToward(s16 v, s16 to, s16 step) {
-    if (v < to) return (to - v < step) ? to : (s16)(v + step);
-    if (v > to) return (v - to < step) ? to : (s16)(v - step);
-    return v;
+// Golpe de Krang a una tortuga: en el piso o en el aire (las cajas del arcade miran la altura).
+static void kHitFly(Player* p, s16 ax, u8 bars) {
+    if (isPlayerJumping(p)) playerHitBarsFlyAir(p, ax, bars);
+    else                    playerHitBarsFly(p, ax, bars);
 }
-
-static Player* nearestPlayer(Player** pls, u8 nPl, s16 x) {
-    Player* best = pls[0];
-    s16 bestD = 0x7FFF;
-    for (u8 k = 0; k < nPl; k++) {
-        if (isPlayerGameOver(pls[k])) continue;
-        s16 d = kabs((s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2 - x));
-        if (d < bestD) { bestD = d; best = pls[k]; }
-    }
-    return best;
+static void kHitKnock(Player* p, s16 ax, u8 bars) {
+    if (isPlayerJumping(p)) playerHitBarsKnockdownAir(p, ax, bars);
+    else                    playerHitBarsKnockdown(p, ax, bars);
 }
-
-// Tortuga golpeada, derribada o con i-frames: "en el piso" para la IA.
-static bool isDown(Player* p) { return !playerCanBeHitAirRaw(p) && !isPlayerGameOver(p); }   // (01/12) Raw: ver playerCanBeHitRaw
+// [lo, hi] (altura sobre el piso) contra el cuerpo de la tortuga [z, z + KRANG_TURTLE_H].
+static bool kHeightHits(const Player* p, s16 lo, s16 hi) {
+    s16 z = pz(p);
+    return lo <= z + KRANG_TURTLE_H && hi >= z;
+}
 
 // ---------------------------------------------------------------------------
-// PUNO COHETE, LASER DE LOS OJOS y EXPLOSIONES DEL CUERPO
+// Tablas de la ROM
 // ---------------------------------------------------------------------------
-#define MAX_KRANG_FISTS 2
-#define MAX_KRANG_BEAMS 1
+// krang_move_chances (0x00E4FE): [caminar, seguir, correr, pose] sobre 16, por la movida anterior:
+// 0 entrada, 1 caminar, 2 seguir, 3 correr, 4 pose, 5 (sin uso), 6 patada/puno/golpe, 7 lasers.
+static const u8 kMvChance[8][4] = {
+    { 16, 0, 0, 0 }, { 5, 11, 0, 0 }, { 6, 4, 6, 0 }, { 8, 0, 3, 5 },
+    { 12, 0, 0, 4 }, { 14, 0, 0, 2 }, { 16, 0, 0, 0 }, { 16, 0, 0, 0 } };
+static const u8 kMvTimes[8] = { 24, 32, 40, 48, 56, 64, 96, 128 };          // krang_move_times (0x00E700)
+// 16 direcciones (0 derecha, 4 abajo, 8 izquierda, 12 arriba), por paso (se mueve cada 2 cuadros).
+static const s16 kWalkV[16][2] = {                                            // krang_walk_speeds (0x00E750)
+    { 512, 0 }, { 474, 196 }, { 362, 362 }, { 196, 474 }, { 0, 512 }, { -196, 474 }, { -362, 362 }, { -474, 196 },
+    { -512, 0 }, { -474, -196 }, { -362, -362 }, { -196, -474 }, { 0, -512 }, { 196, -474 }, { 362, -362 }, { 474, -196 } };
+static const s16 kRunV[16][2] = {                                             // krang_charge_speeds (0x00E790)
+    { 768, 0 }, { 711, 294 }, { 543, 543 }, { 294, 711 }, { 0, 768 }, { -294, 711 }, { -543, 543 }, { -711, 294 },
+    { -768, 0 }, { -711, -294 }, { -543, -543 }, { -294, -711 }, { 0, -768 }, { 294, -711 }, { 543, -543 }, { 711, -294 } };
+// boss_speeds (0x011EF2): krang_start_walk apunta con esta tabla (la de Traag) hasta el proximo cuadro multiplo de 16.
+static const s16 kBossV[16][2] = {
+    { 256, 0 }, { 237, 294 }, { 181, 543 }, { 98, 711 }, { 0, 768 }, { -98, 711 }, { -181, 543 }, { -237, 294 },
+    { -256, 0 }, { -237, -294 }, { -181, -543 }, { -98, -711 }, { 0, -768 }, { 98, -711 }, { 181, -543 }, { 237, -294 } };
+// Rayos por angulo (0 lejos, 1 medio, 2 empinado), mirando a la derecha: velocidad x / altura y altura de salida.
+static const s16 kBoltVX[3] = { 2034, 1629, 1089 };
+static const s16 kBoltVH[3] = { -1089, -1629, -2034 };
+static const s16 kBoltZ0[3] = { 102, 94, 94 };
+// krang_hover_heights (0x00E48A), 1/256 px, por (frame_count & 0x3E) / 2.
+static const u16 kHover[32] = {
+    0, 256, 512, 768, 1024, 1536, 2048, 2560, 3584, 4352, 5120, 6144, 7168, 7680, 7936, 8192,
+    8192, 7936, 7680, 7168, 6144, 5120, 4352, 3584, 2560, 2048, 1536, 1024, 768, 512, 256, 0 };
+// boss_explosion_x / _height (0x010F1C): donde sale cada una de las 10 explosiones (px, respecto de Krang).
+static const s8 kBoomX[KRANG_BOOMS]  = { 0, -40, 40, -80, 80, 0, -80, 80, -40, 40 };
+static const s8 kBoomZ[KRANG_BOOMS]  = { 16, 64, 64, 4, 0, 0, 56, 56, 0, 0 };
+// anim 10 (la cabeza hablando): duracion de cada cuadro; se reparten nuestros 5 cuadros de la cabeza.
+static const u8 kTalk[12] = { 8, 8, 24, 8, 8, 40, 8, 8, 8, 8, 8, 64 };
 
+// boss_direction_to_target: una de 16 direcciones con los umbrales de pendiente (x*1000/y).
+static u8 kDir16(s16 dx, s16 dy) {
+    if (dx == 0) return (dy < 0) ? 12 : 4;
+    if (dy == 0) return (dx < 0) ? 8 : 0;
+    u32 ax = (u32)kabs(dx), ay = (u32)kabs(dy);
+    u32 r = (ax * 1000) / ay;
+    u8 b = (r < 199) ? 4 : (r < 668) ? 3 : (r < 1497) ? 2 : (r < 5027) ? 1 : 0;   // 0 horizontal .. 4 vertical
+    u8 d = b;                                   // cuadrante derecha-abajo: 0..4
+    if (dx < 0) d = (u8)(8 - d);
+    if (dy < 0) d = (u8)((16 - d) & 15);
+    return d;
+}
+
+// ---------------------------------------------------------------------------
+// PUNO, RAYOS, CHISPA y EXPLOSIONES
+// ---------------------------------------------------------------------------
 static struct {
     bool    active;
     Sprite* sprite;
-    s16     x, lane;      // punta del puno (mundo) y lane
+    s32     x8;           // centro del puno (mundo, 1/256 px)
+    s16     lane;
     s8      dir;
-    u8      accX, t;
-    u8      hitMask;
-} fists[MAX_KRANG_FISTS];
-
-// (13/10) Laser de los ojos: KRANG_BEAM_SEGS tramos diagonales (krang_eyebeam)
-// desde los ojos hasta el piso y el chispazo (krang_zap) donde toca. Sale con
-// Krang quieto, asi que queda fijo donde salio.
-static struct {
-    bool    active;
-    Sprite* seg[KRANG_BEAM_SEGS];
-    Sprite* zap;          // el chispazo en el piso
-    s16     x, lane;      // centro de Krang al disparar (mundo) y su lane
-    s8      dir;
+    u8      fly;          // 0 = quieto en el brazo, 1 = volando
     u8      t;
     u8      hitMask;
-} beams[MAX_KRANG_BEAMS];
+} fist;
 
-// (13/10) Explosiones del cuerpo: la de Baxter en PAL2 (krang_boom). Cuartos:
-// 0 arriba-izq, 1 arriba-der, 2 abajo-izq, 3 abajo-der. Los de la izquierda
-// con su arte (anim 0 / 1) y los de la derecha espejados apuntando a sus
-// tiles (128 tiles por explosion); si no entra, el de arriba y 3 espejos
-// (64); si ni eso, esa explosion no se ve (el sonido y el flash si).
-// state: 0 libre, 1 esperando su turno, 2 explotando.
+// state: 0 apagado, 1 esperando su turno, 2 volando, 3 chispa en el piso
 static struct {
     u8      state;
-    u16     wait;
+    u8      delay, t, angle, spark, hitMask;
+    s8      dir;
+    s32     x8, h8;
+    s16     lane;
+    Sprite* sprite;
+} bolts[KRANG_BOLTS];
+static Sprite* zapSpr;
+static u8      boltsWaiting;   // krang_lasers_waiting
+
+// Explosiones del cuerpo: la de Baxter en PAL2 (krang_boom). Cuartos: 0 arriba-izq, 1 arriba-der, 2 abajo-izq,
+// 3 abajo-der. Los de la izquierda con su arte (anim 0 / 1) y los de la derecha espejados apuntando a sus tiles
+// (128 tiles por explosion); si no entra, el de arriba y 3 espejos (64); si ni eso, esa no se ve (el sonido si).
+static struct {
+    u8      state;        // 0 libre, 2 explotando
     Sprite* s[4];
     u8      owner[4];
     s16     cx, cy;       // centro (mundo)
     u8      frame, tick;
-} booms[KRANG_BOOMS];
-static u8 whiteFlash;     // ticks de sala en blanco que quedan
-// (13/11) Frames que quedan del "I'm invincible!" de la cabeza (krang_speech_vo, CH2,
-// prioridad 15). Mientras dura, las explosiones de la cadena suenan por CH3: la primera
-// salia en el MISMO frame que la voz, por CH2 (sfxBoom), y como el Z80 todavia no marco el
-// canal como ocupado, XGM2_playPCMEx la dejaba pasar y pisaba los argumentos de la voz.
+} booms[KRANG_BOOM_SLOTS];
+static u8 whiteFlash;     // cuadros de sala en blanco que quedan
+// (13/11) Cuadros que quedan del "I'm invincible!" de la cabeza (krang_speech_vo, CH2, prioridad 15): mientras dura,
+// las explosiones suenan por CH3 para no pisar los argumentos de la voz.
 static u16 voGuard;
 
-// Donde salen, respecto del centro del cuerpo (la primera, justo ahi).
-static const s8 boomOff[KRANG_BOOMS][2] = { { 0, 0 }, { -30, -30 }, { 28, 22 }, { 10, -44 } };
-
 static void boomsInit(void) {
-    for (u16 i = 0; i < KRANG_BOOMS; i++) {
+    for (u16 i = 0; i < KRANG_BOOM_SLOTS; i++) {
         booms[i].state = 0;
         for (u16 q = 0; q < 4; q++) booms[i].s[q] = NULL;
     }
@@ -99,105 +143,86 @@ static void boomsInit(void) {
 }
 
 static void shotsInit(void) {
-    for (u16 i = 0; i < MAX_KRANG_FISTS; i++) { fists[i].active = FALSE; fists[i].sprite = NULL; }
-    for (u16 i = 0; i < MAX_KRANG_BEAMS; i++) {
-        beams[i].active = FALSE; beams[i].zap = NULL;
-        for (u16 g = 0; g < KRANG_BEAM_SEGS; g++) beams[i].seg[g] = NULL;
-    }
+    fist.active = FALSE; fist.sprite = NULL;
+    for (u16 i = 0; i < KRANG_BOLTS; i++) { bolts[i].state = 0; bolts[i].sprite = NULL; }
+    zapSpr = NULL;
+    boltsWaiting = 0;
     boomsInit();
 }
 
-static void fistFire(s16 x, s16 lane, s8 dir) {
-    for (u16 i = 0; i < MAX_KRANG_FISTS; i++) {
-        if (fists[i].active) continue;
-        if (!fists[i].sprite)
-            fists[i].sprite = SPR_addSprite(&krang_fist, -80, -80, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-        fists[i].active = TRUE;
-        fists[i].x = x;
-        fists[i].lane = lane;
-        fists[i].dir = dir;
-        fists[i].accX = 0;
-        fists[i].t = 0;
-        fists[i].hitMask = 0;
-        if (fists[i].sprite) {
-            SPR_setAutoAnimation(fists[i].sprite, FALSE);
-            SPR_setAnimAndFrame(fists[i].sprite, 0, 1);
-            SPR_setHFlip(fists[i].sprite, dir < 0);
-            SPR_setVisibility(fists[i].sprite, VISIBLE);
-        }
-        XGM2_playPCMEx(rocksteady_charge_sfx, sizeof(rocksteady_charge_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
-        return;
+static void fistFire(s16 x, s16 y, s8 dir) {
+    if (!fist.sprite)
+        fist.sprite = SPR_addSprite(&krang_fist, -80, -80, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+    fist.active = TRUE;
+    fist.x8 = (s32)(x + dir * KRANG_FIST_DX) << 8;
+    fist.lane = (s16)(y - 2);
+    fist.dir = dir;
+    fist.fly = 0;
+    fist.t = 0;
+    fist.hitMask = 0;
+    if (fist.sprite) {
+        SPR_setAutoAnimation(fist.sprite, FALSE);
+        SPR_setAnimAndFrame(fist.sprite, 0, 0);
+        SPR_setHFlip(fist.sprite, dir < 0);
+        SPR_setVisibility(fist.sprite, VISIBLE);
     }
 }
 
-// (01/12) Reporte (captura de Gustavo): al lanzar los rayos oculares aparece un glitch (barras celestes con un hilo
-// vertical) sobre la cabeza de Krang. En el cuadro KRANG_BOLT_AT coinciden tres cosas pesadas: Krang pasa al cuadro 2 de
-// la pose de laser (celda de 144x144 = hasta 324 tiles que sube el motor de sprites), beamFire CREA los 3 tramos del
-// rayo y el chispazo (SPR_addSprite: reserva VRAM y sube sus tiles; ~80 tiles) y se cambia la animacion de todos. Si la
-// cola de DMA no alcanza en ese cuadro, el cuadro de Krang se ve con tiles viejos/ajenos hasta que termina de subir.
-// Ahora los sprites del rayo se crean ANTES, escondidos y de a uno por cuadro (beamPreload, durante el apuntado), asi que
-// en BOLT_AT solo se muestran. beamFire sigue creando lo que falte (si no hubo VRAM antes).
-static void beamPreload(u8 n) {
-    __typeof__(beams[0])* b = &beams[0];
-    if (b->active) return;
-    if (n < KRANG_BEAM_SEGS) {
-        if (!b->seg[n]) {
-            b->seg[n] = SPR_addSprite(&krang_eyebeam, -80, -80, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-            if (b->seg[n]) {
-                SPR_setAutoAnimation(b->seg[n], FALSE);
-                SPR_setAnimAndFrame(b->seg[n], 0, 0);
-                SPR_setVisibility(b->seg[n], HIDDEN);
-            }
+static void fistHide(void) {
+    fist.active = FALSE;
+    if (fist.sprite) SPR_setVisibility(fist.sprite, HIDDEN);
+}
+
+// (01/12) Los sprites de los rayos se crean ANTES, escondidos y de a uno por cuadro, mientras Krang apunta: crearlos
+// todos en el cuadro del disparo (junto con el cambio de cuadro de Krang, hasta 324 tiles) desbordaba la cola de DMA
+// y se veia basura sobre su cabeza. n = 0..4 rayos, 5 chispa.
+static void boltPreload(u8 n) {
+    if (n < KRANG_BOLTS) {
+        if (bolts[n].state || bolts[n].sprite) return;
+        bolts[n].sprite = SPR_addSprite(&krang_laserbolt, -80, -80, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+        if (bolts[n].sprite) {
+            SPR_setAutoAnimation(bolts[n].sprite, FALSE);
+            SPR_setVisibility(bolts[n].sprite, HIDDEN);
         }
-    } else if (!b->zap) {
-        b->zap = SPR_addSprite(&krang_zap, -80, -80, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-        if (b->zap) {
-            SPR_setAutoAnimation(b->zap, FALSE);
-            SPR_setVisibility(b->zap, HIDDEN);
+    } else if (!zapSpr) {
+        zapSpr = SPR_addSprite(&krang_zap, -80, -80, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+        if (zapSpr) {
+            SPR_setAutoAnimation(zapSpr, FALSE);
+            SPR_setVisibility(zapSpr, HIDDEN);
         }
     }
 }
 
-static void beamFire(s16 x, s16 lane, s8 dir) {
-    for (u16 i = 0; i < MAX_KRANG_BEAMS; i++) {
-        if (beams[i].active) continue;
-        for (u16 g = 0; g < KRANG_BEAM_SEGS; g++) {
-            if (!beams[i].seg[g])
-                beams[i].seg[g] = SPR_addSprite(&krang_eyebeam, -80, -80, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-            if (beams[i].seg[g]) {
-                SPR_setAutoAnimation(beams[i].seg[g], FALSE);
-                SPR_setAnimAndFrame(beams[i].seg[g], 0, 0);
-                SPR_setHFlip(beams[i].seg[g], dir < 0);
-                SPR_setVisibility(beams[i].seg[g], HIDDEN);
-            }
+// krang_lasers_fire: cinco rayos en la misma recta, con delay 8,6,4,2,0; el de delay 0 (sale primero) es el que deja
+// la chispa en el piso.
+static void boltsFire(s16 x, s16 y, s8 dir, u8 angle) {
+    boltsWaiting = 0;
+    for (u8 i = 0; i < KRANG_BOLTS; i++) {
+        boltPreload(i);
+        bolts[i].state   = 1;
+        bolts[i].delay   = (u8)((KRANG_BOLTS - 1 - i) * 2);
+        bolts[i].t       = 0;
+        bolts[i].angle   = angle;
+        bolts[i].spark   = (i == KRANG_BOLTS - 1);
+        bolts[i].hitMask = 0;
+        bolts[i].dir     = dir;
+        bolts[i].x8      = (s32)(x + dir * KRANG_BOLT_X0) << 8;
+        bolts[i].h8      = (s32)kBoltZ0[angle] << 8;
+        bolts[i].lane    = (s16)(y - 2);
+        if (bolts[i].sprite) {
+            SPR_setFrame(bolts[i].sprite, angle);
+            SPR_setHFlip(bolts[i].sprite, dir < 0);
         }
-        if (!beams[i].zap)
-            beams[i].zap = SPR_addSprite(&krang_zap, -80, -80, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-        if (beams[i].zap) {
-            SPR_setAutoAnimation(beams[i].zap, FALSE);
-            SPR_setVisibility(beams[i].zap, HIDDEN);
-        }
-        beams[i].active = TRUE;
-        beams[i].x = x;
-        beams[i].lane = lane;
-        beams[i].dir = dir;
-        beams[i].t = 0;
-        beams[i].hitMask = 0;
-        XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx), SOUND_PCM_CH3, 13, TRUE, FALSE);
-        return;
+        boltsWaiting++;
     }
+    boltPreload(KRANG_BOLTS);
+    XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx), SOUND_PCM_CH3, 13, TRUE, FALSE);
 }
 
-static void fistHide(u16 i) {
-    fists[i].active = FALSE;
-    if (fists[i].sprite) SPR_setVisibility(fists[i].sprite, HIDDEN);
-}
-
-static void beamHide(u16 i) {
-    beams[i].active = FALSE;
-    for (u16 g = 0; g < KRANG_BEAM_SEGS; g++)
-        if (beams[i].seg[g]) SPR_setVisibility(beams[i].seg[g], HIDDEN);
-    if (beams[i].zap) SPR_setVisibility(beams[i].zap, HIDDEN);
+static void boltHide(u16 i) {
+    if (bolts[i].state == 1 && boltsWaiting) boltsWaiting--;
+    bolts[i].state = 0;
+    if (bolts[i].sprite) SPR_setVisibility(bolts[i].sprite, HIDDEN);
 }
 
 // --- Explosiones del cuerpo ---------------------------------------------------
@@ -224,12 +249,20 @@ static Sprite* boomMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
     return s;
 }
 
-static void boomStart(u16 i) {
+// boss_start_explosion: la n-esima explosion, centrada en (cx, cy) de mundo.
+static void boomStart(u8 n, s16 cx, s16 cy) {
+    u16 i = (u16)(n % KRANG_BOOM_SLOTS);
     const u16 T = krang_boom.maxNumTile;
     Sprite** sp = booms[i].s;
+    boomRelease(i);
+    sprDefragLock = 1;            // los espejos apuntan a la VRAM de su dueno
     booms[i].state = 2;
     booms[i].frame = 0;
     booms[i].tick = 0;
+    booms[i].cx = cx;
+    booms[i].cy = cy;
+    if (n == 0) whiteFlash = 4;          // flash blanco con la primera
+    else if (n == 2) whiteFlash = 2;     // y uno corto con la tercera
     if (voGuard)
         XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode), SOUND_PCM_CH3, 15, TRUE, FALSE);
     else
@@ -249,38 +282,19 @@ static void boomStart(u16 i) {
         booms[i].owner[1] = booms[i].owner[2] = booms[i].owner[3] = 0;
     }
     booms[i].owner[0] = 0;
-    // Las que salen despues, delante de las anteriores.
     for (u16 q = 0; q < 4; q++) if (sp[q]) {
         SPR_setAutoAnimation(sp[q], FALSE);
-        SPR_setDepth(sp[q], (s16)(SPR_MIN_DEPTH + 1 + (KRANG_BOOMS - i)));
-    }
-}
-
-// Programa las KRANG_BOOMS explosiones alrededor del cuerpo (x, pies y).
-static void boomsChain(s16 x, s16 y) {
-    sprDefragLock = 1;            // los espejos apuntan a la VRAM de su dueno
-    for (u16 i = 0; i < KRANG_BOOMS; i++) {
-        boomRelease(i);
-        booms[i].state = 1;
-        booms[i].wait = (u16)(i * KRANG_BOOM_GAP);
-        booms[i].cx = (s16)(x + boomOff[i][0]);
-        booms[i].cy = (s16)(y - KRANG_BOOM_DZ + boomOff[i][1]);
+        SPR_setDepth(sp[q], (s16)(SPR_MIN_DEPTH + 1 + (n & 3)));
     }
 }
 
 static void boomsUpdate(s16 camX, s16 camY) {
     if (whiteFlash) whiteFlash--;
     if (voGuard) voGuard--;
-    bool live = FALSE, any = FALSE;
-    for (u16 i = 0; i < KRANG_BOOMS; i++) {
+    bool any = FALSE;
+    for (u16 i = 0; i < KRANG_BOOM_SLOTS; i++) {
         if (!booms[i].state) continue;
-        any = TRUE;
-        if (booms[i].state == 1) {
-            if (booms[i].wait) { booms[i].wait--; live = TRUE; continue; }
-            boomStart(i);
-            if (i == 0) whiteFlash = 4;         // flash blanco con la primera
-            else if (i == 2) whiteFlash = 2;    // y uno corto con la tercera
-        } else if (++booms[i].tick >= KRANG_BOOM_TICKS) {
+        if (++booms[i].tick >= KRANG_BOOM_TICKS) {
             booms[i].tick = 0;
             if (++booms[i].frame >= KRANG_BOOM_FRAMES) {
                 boomRelease(i);
@@ -290,7 +304,7 @@ static void boomsUpdate(s16 camX, s16 camY) {
             for (u16 q = 0; q < 4; q++)
                 if (booms[i].s[q]) SPR_setFrame(booms[i].s[q], booms[i].frame);
         }
-        live = TRUE;
+        any = TRUE;
         Sprite** sp = booms[i].s;
         for (u16 q = 1; q < 4; q++) {
             Sprite* m = sp[booms[i].owner[q]];
@@ -305,12 +319,16 @@ static void boomsUpdate(s16 camX, s16 camY) {
                 SPR_setPosition(sp[q], (s16)(x0 + (q & 1) * KRANG_BOOM_HALF),
                                        (s16)(y0 + (q >> 1) * KRANG_BOOM_HALF));
     }
-    if (any && !live) sprDefragLock = 0;   // termino la ultima
+    if (!any && sprDefragLock) {
+        bool had = FALSE;
+        for (u16 i = 0; i < KRANG_BOOM_SLOTS; i++) if (booms[i].s[0]) had = TRUE;
+        if (!had) sprDefragLock = 0;   // termino la ultima
+    }
 }
 
 static void boomsReleaseAll(void) {
     bool had = FALSE;
-    for (u16 i = 0; i < KRANG_BOOMS; i++) {
+    for (u16 i = 0; i < KRANG_BOOM_SLOTS; i++) {
         if (booms[i].state) had = TRUE;
         boomRelease(i);
         booms[i].state = 0;
@@ -322,11 +340,9 @@ static void boomsReleaseAll(void) {
 bool krangWhiteFlash(void) { return whiteFlash != 0; }
 
 // ---------------------------------------------------------------------------
-// (23/10) "I'M INVINCIBLE!": el globo (krang_inv_bubble, PAL1) mientras
-// suena krang_speech_vo, al caer a la sala (lo arranca level9_1 con
-// bossVoStart, ver krangJustLanded) y al escaparse la cabeza (headSpawn). Va
-// arriba del que habla, con la punta del globo (x ~37 del globo) hacia el, y
-// sin meterse en el HUD (filas 0-3).
+// (23/10) "I'M INVINCIBLE!": el globo (krang_inv_bubble, PAL1) mientras suena krang_speech_vo, al caer a la sala (lo
+// arranca level9_1 con bossVoStart, ver krangJustLanded) y cuando habla la cabeza. Va arriba del que habla, con la
+// punta del globo (x ~37 del globo) hacia el, y sin meterse en el HUD (filas 0-3).
 // ---------------------------------------------------------------------------
 #define SAY_T          116     // lo que dura krang_speech_vo (1,92 s)
 #define SAY_TAIL_X      36
@@ -366,111 +382,135 @@ bool krangJustLanded(void) {
     return r;
 }
 
+// Puno, rayos y chispa: movimiento, golpes y dibujo. Despues las explosiones.
 void krangShotsUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
-    for (u16 i = 0; i < MAX_KRANG_FISTS; i++) {
-        if (!fists[i].active) continue;
-        fists[i].t++;
-        fists[i].x += fists[i].dir * kStep(&fists[i].accX, KRANG_FIST_Q);
-        if (fists[i].x < camX - 72 || fists[i].x > camX + 392) { fistHide(i); continue; }
-        // La punta del puno alcanza a la tortuga de su lane (una vez a cada una).
-        for (u8 k = 0; k < nPl; k++) {
-            u8 bit = (u8)(1 << k);
-            if ((fists[i].hitMask & bit) || !playerCanBeHit(pls[k])) continue;
-            s16 px = getPlayerHurtCX(pls[k]);
-            if (kabs((s16)(px - (fists[i].x - fists[i].dir * 8))) >= KRANG_FIST_HALF_W) continue;
-            if (kabs((s16)(getPlayerY(pls[k]) - fists[i].lane)) > KRANG_FIST_DY) continue;
-            fists[i].hitMask |= bit;
-            XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-            playerHitBarsFly(pls[k], fists[i].x, KRANG_FIST_DMG);   // (13/11) attack 0x87 del arcade: vuela
+    // --- Puno (krang_fist_start / launch / fly) ---
+    if (fist.active) {
+        fist.t++;
+        if (!fist.fly) {
+            if (fist.t >= KRANG_FIST_HOLD) {       // anim 0 termina: sale volando y empieza a pegar
+                fist.fly = 1;
+                fist.t = 0;
+                XGM2_playPCMEx(rocksteady_charge_sfx, sizeof(rocksteady_charge_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
+            }
+        } else {
+            fist.x8 += (s32)fist.dir * KRANG_FIST_Q;
         }
-        if (fists[i].sprite) {
-            // Despega con chispas (frames 1-2) y sigue con la llama (3-4).
-            u8 f = (fists[i].t < 6) ? 1 : ((fists[i].t < 10) ? 2 : (u8)(3 + ((fists[i].t >> 2) & 1)));
-            SPR_setFrame(fists[i].sprite, f);
-            s16 left = (fists[i].dir > 0) ? (s16)(fists[i].x - 64) : fists[i].x;
-            SPR_setPosition(fists[i].sprite, left - camX,
-                            fists[i].lane - KRANG_FIST_DZ - 12 - camY);
-            SPR_setDepth(fists[i].sprite, (s16)(-(fists[i].lane) - 1));
+        s16 fx = kHi8(fist.x8);
+        if (fx < camX - 40 || fx > camX + 360) {
+            fistHide();
+        } else {
+            if (fist.fly) {
+                // Caja (0, 2, 10, 5, 10): ancho 10 + la tortuga 12, altura 50+2 +-5, profundidad 10 + 4.
+                for (u8 k = 0; k < nPl; k++) {
+                    u8 bit = (u8)(1 << k);
+                    if ((fist.hitMask & bit) || !playerCanBeHitAir(pls[k])) continue;
+                    if (kabs((s16)(getPlayerHurtCX(pls[k]) - fx)) > KRANG_FIST_HALF_W + KRANG_TURTLE_HALF_W) continue;
+                    if (kabs((s16)(getPlayerY(pls[k]) - fist.lane)) > KRANG_FIST_DY) continue;
+                    if (!kHeightHits(pls[k], KRANG_FIST_Z + KRANG_FIST_ATK_Y - KRANG_FIST_ATK_H,
+                                             KRANG_FIST_Z + KRANG_FIST_ATK_Y + KRANG_FIST_ATK_H)) continue;
+                    fist.hitMask |= bit;
+                    XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                    kHitFly(pls[k], fx, KRANG_FIST_DMG);   // attack 0x87 del arcade: vuela
+                }
+            }
+            if (fist.sprite) {
+                // anim 1: los 5 cuadros (puno solo, chispa, chispa grande, bola, estela) cada 3 ticks, en loop.
+                SPR_setFrame(fist.sprite, fist.fly ? (u8)((fist.t / 3) % 5) : 0);
+                // El puno esta en x 34..63 / y 6..16 de su celda de 64x24 (centro 49,11; espejado: 14,11).
+                s16 left = (fist.dir > 0) ? (s16)(fx - 49) : (s16)(fx - 14);
+                SPR_setPosition(fist.sprite, left - camX, fist.lane - KRANG_FIST_Z - 11 - camY);
+                SPR_setDepth(fist.sprite, (s16)(-(fist.lane) - 1));
+            }
         }
     }
-    for (u16 i = 0; i < MAX_KRANG_BEAMS; i++) {
-        if (!beams[i].active) continue;
-        beams[i].t++;
-        // (25/11) El rayo termina a KRANG_BEAM_LIFE pero el chispazo del piso sigue su animacion.
-        u8 zapT0 = KRANG_BEAM_GROW * (KRANG_BEAM_SEGS - 1);
-        if (beams[i].t > zapT0 + KRANG_BEAM_ZAP_T) { beamHide(i); continue; }
-        bool beamOn = (beams[i].t <= KRANG_BEAM_LIFE);
-        // Baja tramo a tramo desde los ojos; cuando toca el piso, pega.
-        u8 shown = (u8)(1 + beams[i].t / KRANG_BEAM_GROW);
-        if (shown > KRANG_BEAM_SEGS) shown = KRANG_BEAM_SEGS;
-        bool grounded = beams[i].t >= KRANG_BEAM_GROW * (KRANG_BEAM_SEGS - 1);
-        bool blink = (beams[i].t > KRANG_BEAM_LIFE - 6) && (beams[i].t & 1);
-        s8 dir = beams[i].dir;
-        if (grounded && beamOn) {
-            // Pega a la tortuga de su lane que este donde el rayo ya bajo a
-            // la altura del cuerpo, hasta donde toca el piso.
+
+    // --- Rayos y chispa (krang_laser_wait / fly / spark) ---
+    bool zapOn = FALSE;
+    for (u16 i = 0; i < KRANG_BOLTS; i++) {
+        __typeof__(bolts[0])* b = &bolts[i];
+        if (!b->state) continue;
+        if (b->state == 1) {
+            if (b->delay == 0) { b->state = 2; if (boltsWaiting) boltsWaiting--; }
+            else b->delay--;
+        } else if (b->state == 2) {
+            b->x8 += (s32)b->dir * kBoltVX[b->angle];
+            b->h8 += kBoltVH[b->angle];
+            if (b->h8 < 0) {
+                if (b->spark) { b->state = 3; b->h8 = 0; b->t = 0; }
+                else { boltHide(i); continue; }
+            }
+        } else {
+            if (++b->t >= KRANG_SPARK_T) { boltHide(i); continue; }
+        }
+        s16 bx = kHi8(b->x8);
+        s16 bh = kHi8(b->h8);
+        // Caja del rayo (0, 8, 4, 4, 8) mientras espera y vuela; la chispa (anim 3) pega sus primeros 14 cuadros
+        // con una caja que crece: ancho 2,2,4,4,6,8,8 y alto 2,2,4,4,4,4,4, a 8 px del piso.
+        s16 hw = KRANG_BOLT_HALF_W, lo = (s16)(bh + KRANG_BOLT_ATK_Y - KRANG_BOLT_ATK_H), hi = (s16)(bh + KRANG_BOLT_ATK_Y + KRANG_BOLT_ATK_H);
+        bool hurts = TRUE;
+        if (b->state == 3) {
+            static const u8 sw[7] = { 2, 2, 4, 4, 6, 8, 8 };
+            static const u8 sh[7] = { 2, 2, 4, 4, 4, 4, 4 };
+            hurts = (b->t < KRANG_SPARK_HURT_T);
+            u8 st = (u8)(b->t >> 1); if (st > 6) st = 6;
+            hw = sw[st];
+            lo = (s16)(KRANG_BOLT_ATK_Y - sh[st]);
+            hi = (s16)(KRANG_BOLT_ATK_Y + sh[st]);
+        }
+        if (hurts) {
             for (u8 k = 0; k < nPl; k++) {
                 u8 bit = (u8)(1 << k);
-                if ((beams[i].hitMask & bit) || !playerCanBeHit(pls[k])) continue;
-                s16 fwd = (s16)((getPlayerHurtCX(pls[k]) - beams[i].x) * dir);
-                if (fwd < KRANG_BEAM_HIT_MIN || fwd > KRANG_BEAM_HIT_MAX) continue;
-                if (kabs((s16)(getPlayerY(pls[k]) - beams[i].lane)) > KRANG_BOLT_DY) continue;
-                beams[i].hitMask |= bit;
+                if ((b->hitMask & bit) || !playerCanBeHitAir(pls[k])) continue;
+                if (kabs((s16)(getPlayerHurtCX(pls[k]) - bx)) > hw + KRANG_TURTLE_HALF_W) continue;
+                if (kabs((s16)(getPlayerY(pls[k]) - b->lane)) > KRANG_BOLT_DY) continue;
+                if (!kHeightHits(pls[k], lo, hi)) continue;
+                b->hitMask |= bit;
                 XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-                playerHitBarsFly(pls[k], beams[i].x, KRANG_BOLT_DMG);   // (13/11) laser, attack 7 del arcade: vuela
-                // (16/10) El rayo electrocuta: "turtles shock pain" (CH1, voz).
+                kHitFly(pls[k], bx, KRANG_BOLT_DMG);    // laser, attack 7 del arcade: vuela
                 XGM2_playPCMEx(shock_pain_vo, sizeof(shock_pain_vo), SOUND_PCM_CH2, 12, TRUE, FALSE);
             }
         }
-        for (u16 g = 0; g < KRANG_BEAM_SEGS; g++) {
-            Sprite* sg = beams[i].seg[g];
-            if (!sg) continue;
-            // Tramo g: arriba a (KRANG_BEAM_TOP - 32g) de altura, su borde a
-            // (KRANG_BEAM_X0 + 32g) delante del centro (espejado si mira a la
-            // izquierda: el pixel 'f' delante cae en x - f - 1).
-            s16 f0 = (s16)(KRANG_BEAM_X0 + g * KRANG_BEAM_SEG_H);
-            s16 left = (dir > 0) ? (s16)(beams[i].x + f0)
-                                 : (s16)(beams[i].x - f0 - KRANG_BEAM_SEG_W);
-            SPR_setFrame(sg, (beams[i].t >> 1) & 1);
-            SPR_setPosition(sg, left - camX,
-                            beams[i].lane - KRANG_BEAM_TOP + g * KRANG_BEAM_SEG_H - camY);
-            SPR_setDepth(sg, (s16)(-(beams[i].lane) - 2));
-            SPR_setVisibility(sg, (beamOn && g < shown && !blink) ? VISIBLE : HIDDEN);
-        }
-        if (beams[i].zap) {
-            // Secuencia del arcade (krang_laser_animations anim 3), 2 ticks por paso:
-            // chispa, vacio, circulo chico, vacio, chico, vacio, grande, vacio, grande,
-            // vacio, grande, vacio, chico. 0xFF = apagado.
+        if (b->state == 3) {
+            // Secuencia del arcade (anim 3 de los lasers), 2 ticks por paso: chispa, vacio, chico, vacio, chico,
+            // vacio, grande, vacio, grande, vacio, grande, vacio, chico. 255 = apagado.
             static const u8 zapSeq[13] = { 0, 255, 1, 255, 1, 255, 2, 255, 2, 255, 2, 255, 1 };
-            u8 step = grounded ? (u8)((beams[i].t - zapT0) >> 1) : 255;
-            u8 zf = (step < 13) ? zapSeq[step] : 255;
-            s16 lx = (s16)(beams[i].x + dir * (KRANG_BEAM_LAND + 3));
-            SPR_setVisibility(beams[i].zap, (zf != 255) ? VISIBLE : HIDDEN);
-            if (zf != 255) SPR_setFrame(beams[i].zap, zf);
-            SPR_setPosition(beams[i].zap, lx - 20 - camX, beams[i].lane - 24 - camY);
-            SPR_setDepth(beams[i].zap, (s16)(-(beams[i].lane) - 3));
+            u8 st = (u8)(b->t >> 1);
+            u8 zf = (st < 13) ? zapSeq[st] : 255;
+            if (b->sprite) SPR_setVisibility(b->sprite, HIDDEN);
+            if (zapSpr) {
+                zapOn = (zf != 255);
+                if (zapOn) SPR_setFrame(zapSpr, zf);
+                SPR_setPosition(zapSpr, bx - 20 - camX, b->lane - 8 - 16 - camY);
+                SPR_setDepth(zapSpr, (s16)(-(b->lane) - 3));
+            }
+        } else if (b->sprite) {
+            // Celda de 32x24 con el rayo centrado; se dibuja centrado en la caja de ataque (8 px arriba del rayo).
+            SPR_setPosition(b->sprite, bx - 16 - camX, b->lane - (bh + KRANG_BOLT_ATK_Y) - 12 - camY);
+            SPR_setDepth(b->sprite, (s16)(-(b->lane) - 2));
+            SPR_setVisibility(b->sprite, VISIBLE);
         }
     }
+    if (zapSpr) SPR_setVisibility(zapSpr, zapOn ? VISIBLE : HIDDEN);
     boomsUpdate(camX, camY);
 }
 
 void krangShotsReleaseAll(void) {
-    for (u16 i = 0; i < MAX_KRANG_FISTS; i++) {
-        if (fists[i].sprite) { SPR_releaseSprite(fists[i].sprite); fists[i].sprite = NULL; }
-        fists[i].active = FALSE;
+    if (fist.sprite) { SPR_releaseSprite(fist.sprite); fist.sprite = NULL; }
+    fist.active = FALSE;
+    for (u16 i = 0; i < KRANG_BOLTS; i++) {
+        if (bolts[i].sprite) { SPR_releaseSprite(bolts[i].sprite); bolts[i].sprite = NULL; }
+        bolts[i].state = 0;
     }
-    for (u16 i = 0; i < MAX_KRANG_BEAMS; i++) {
-        for (u16 g = 0; g < KRANG_BEAM_SEGS; g++)
-            if (beams[i].seg[g]) { SPR_releaseSprite(beams[i].seg[g]); beams[i].seg[g] = NULL; }
-        if (beams[i].zap) { SPR_releaseSprite(beams[i].zap); beams[i].zap = NULL; }
-        beams[i].active = FALSE;
-    }
+    if (zapSpr) { SPR_releaseSprite(zapSpr); zapSpr = NULL; }
+    boltsWaiting = 0;
 }
 
 // ---------------------------------------------------------------------------
 // KRANG
 // ---------------------------------------------------------------------------
 static u16 krangPal[16], krangPalBurn[16];
+static u8  weakShown;     // la paleta que esta puesta en PAL2 (0 normal, 1 debil)
 
 void krangInit(Krang* k) {
     sayBub = NULL; sayT = 0; landedNow = FALSE;   // (23/10)
@@ -489,6 +529,7 @@ static void setFrame(Krang* k, u8 anim, u8 frame) {
 static void enter(Krang* k, KrangState s) {
     k->state = s;
     k->timer = 0;
+    k->phase = 0;
     k->hitMask = 0;
 }
 
@@ -496,19 +537,22 @@ void krangSpawn(Krang* k, s16 x, s16 arenaL, s16 arenaR, s16 laneT, s16 laneB) {
     for (u16 i = 0; i < 16; i++) krangPal[i] = krang_boss.palette->data[i];
     bossFlashBurn(krangPal, krangPalBurn);
     PAL_setPalette(PAL2, krangPal, DMA);
-    bossFlashReset(&k->flashLow);
+    k->weak = 0;
+    weakShown = 0;
     if (!k->sprite)
         k->sprite = SPR_addSpriteSafe(&krang_boss, -160, -160, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     k->arenaL = arenaL; k->arenaR = arenaR;
     k->laneT = laneT;   k->laneB = laneB;
-    k->xq = (s16)(x * 4);
-    k->yq = (s16)(((laneT + laneB) / 2) * 4);
+    k->x8 = (s32)x << 8;
+    k->y8 = (s32)((laneT + laneB) / 2) << 8;
     k->z = KRANG_DROP_Z;
     k->vz = 0;
     k->dir = -1;
+    k->vx = k->vy = 0;
     k->hp = k->hpMax = diffBossHitsArcade(KRANG_HP, KRANG_HITS_PER_PLAYER);
-    k->armReady = 1;
-    k->flash = k->invuln = 0;
+    k->vuln = 0;
+    k->hitDelay = 0;
+    k->posedLast = 0;
     enter(k, KRANG_DROP);
     if (k->sprite) {
         SPR_setAutoAnimation(k->sprite, FALSE);
@@ -522,32 +566,142 @@ bool krangIsDying(const Krang* k) {
 }
 bool krangIsGone(const Krang* k) { return k->state == KRANG_GONE; }
 
-static bool fistFlying(void) {
-    for (u16 i = 0; i < MAX_KRANG_FISTS; i++) if (fists[i].active) return TRUE;
+// --- Decisiones ---------------------------------------------------------------
+// krang_find_close_turtle: |dy| < 11 y |dx| < 58 (de la 4ta tortuga a la 1ra). -1 si no hay; *left = esta a la izquierda.
+static s8 findClose(const Krang* k, Player** pls, u8 nPl, bool* left) {
+    s16 x = KX(k), y = KY(k);
+    for (s16 i = (s16)nPl - 1; i >= 0; i--) {
+        Player* p = pls[i];
+        if (!kValid(p)) continue;
+        if (kabs((s16)(getPlayerY(p) - y)) >= KRANG_CLOSE_DY) continue;
+        s16 dx = (s16)(pcx(p) - x);
+        if (kabs(dx) >= KRANG_CLOSE_DX) continue;
+        *left = (dx < 0);
+        return (s8)i;
+    }
+    return -1;
+}
+
+// krang_find_turtle_in_front: |dy| < 11, del lado que mira y a 62 px o mas.
+static bool findFront(const Krang* k, Player** pls, u8 nPl) {
+    s16 x = KX(k), y = KY(k);
+    for (s16 i = (s16)nPl - 1; i >= 0; i--) {
+        Player* p = pls[i];
+        if (!kValid(p)) continue;
+        if (kabs((s16)(getPlayerY(p) - y)) >= KRANG_CLOSE_DY) continue;
+        s16 dx = (s16)((pcx(p) - x) * k->dir);
+        if (dx >= KRANG_FRONT_DX) return TRUE;
+    }
     return FALSE;
 }
 
-// (14/11) Arcade: el bit "golpeable" solo se baja al recibir un golpe, al disparar los rayos (hasta que sale el
-// ultimo, ~9 cuadros) y mientras vuela el puño. Antes solo se lo golpeaba quieto o caminando; ahora tambien en
-// la patada, la burla/pose, apuntando los rayos y armando el puño.
-static bool canBeHit(const Krang* k) {
-    if (!k->sprite || k->invuln || fistFlying()) return FALSE;
-    switch (k->state) {
-    case KRANG_IDLE: case KRANG_WALK: case KRANG_KICK: case KRANG_TAUNT:
-        return TRUE;
-    case KRANG_LASER:      // intocable desde que dispara hasta que sale el ultimo rayo (delays 8,6,4,2,0)
-        return k->timer < KRANG_BOLT_AT || k->timer >= KRANG_BOLT_AT + 9;
-    case KRANG_ARM:        // armando el brazo, hasta que sale el puño
-        return k->timer < KRANG_FIST_AT;
-    default:
-        return FALSE;
+static void aimWith(Krang* k, Player** pls, u8 nPl, const s16 (*tab)[2]) {
+    if (k->target >= nPl) return;
+    Player* p = pls[k->target];
+    if (p->gameOver) return;                    // sin objetivo sigue con la velocidad que tenia
+    u8 d = kDir16((s16)(pcx(p) - KX(k)), (s16)(getPlayerY(p) - KY(k)));
+    k->vx = tab[d][0];
+    k->vy = tab[d][1];
+    k->dir = (k->vx >= 0) ? 1 : -1;             // flags & 0x40: mira para donde va (x_speed >= 0 = derecha)
+}
+
+static void startPose(Krang* k) {
+    k->state = KRANG_WALK;
+    k->timer = 0;
+    k->mv = KRANG_MV_POSE;
+    k->posedLast = 1;
+}
+
+// krang_start_walk: un objetivo al azar entre las tortugas en pie; sin ninguna, la pose.
+static void startWalk(Krang* k, Player** pls, u8 nPl) {
+    u8 cand[MAX_PLAYERS], n = 0;
+    for (u8 i = 0; i < nPl && i < MAX_PLAYERS; i++) if (kValid(pls[i])) cand[n++] = i;
+    if (!n) { startPose(k); return; }
+    k->target = cand[krnd(n)];
+    aimWith(k, pls, nPl, kBossV);               // boss_aim_at_target (con la tabla de Traag)
+    k->posedLast = 0;
+    k->mvT = kMvTimes[krnd(8)];
+    k->mv = KRANG_MV_WALK;
+    k->walkT = 0;
+    k->state = KRANG_WALK;
+    k->timer = 0;
+}
+
+// krang_pick_move: dado de 16 contra la fila de la movida anterior (se recorre de la columna 3 a la 0).
+static void pickMove(Krang* k, u8 last, Player** pls, u8 nPl) {
+    const u8* row = kMvChance[last];
+    u8 r = (u8)krnd(16);
+    s16 c = 3;
+    for (; c >= 0; c--) {
+        if (r < row[c]) break;
+        r = (u8)(r - row[c]);
+    }
+    if (c < 0) c = 2;
+    switch (c) {
+    case 0: startWalk(k, pls, nPl); break;
+    case 1: case 2:
+        k->mvT = kMvTimes[krnd(8)];
+        k->posedLast = 0;
+        k->mv = (u8)c;                          // seguir caminando / correr: mismo objetivo y misma anim
+        k->state = KRANG_WALK;
+        k->timer = 0;
+        break;
+    default: startPose(k); break;
     }
 }
 
-// (21/10) Una patada voladora pega UNA vez por salto: el golpeado dura 30
-// ticks y la patada sigue activa todo el vuelo, asi que al terminar el
-// golpeado le volvia a pegar la misma patada (dos golpes y dos sacudones por
-// salto: la "respuesta rara"). Se marca por jugador y se limpia al aterrizar.
+static void startLasers(Krang* k, u8 angle) {
+    k->posedLast = 0;
+    k->laserAngle = angle;
+    enter(k, KRANG_LASER);
+}
+
+// krang_next_move: con una tortuga adelante, lasers medios (3/8), lejos (3/8) o puno (2/8); si no, la tabla.
+static void nextMove(Krang* k, u8 last, Player** pls, u8 nPl) {
+    if (!findFront(k, pls, nPl)) { pickMove(k, last, pls, nPl); return; }
+    switch (krnd(8)) {
+    case 0: case 3: case 6: startLasers(k, 1); break;
+    case 1: case 4: case 7: startLasers(k, 0); break;
+    default: k->posedLast = 0; enter(k, KRANG_ARM); break;
+    }
+}
+
+// krang_count_down: el hit_delay (vuelve a ser golpeable) y el parpadeo de "debil".
+static void countDown(Krang* k) {
+    if (k->hitDelay && --k->hitDelay == 0) k->vuln = 1;
+    if (k->hp >= 30) return;
+    u8 mask = (k->hp < 10) ? 1 : ((k->hp < 20) ? 8 : 0x3C);
+    k->weak = ((mask & k->fc) == 0);
+}
+
+// Caja de cuerpo del cuadro (body_boxes): media ancho y alto.
+static void bodyBox(const Krang* k, s16* hw, s16* h) {
+    *hw = 32; *h = 118;
+    switch (k->state) {
+    case KRANG_WALK:
+        if (k->mv == KRANG_MV_POSE) { *h = 106; break; }
+        {
+            u16 t = (u16)(k->walkT % 80);
+            if (t < 12)      { *hw = 29; *h = 112; }
+            else if (t < 24) { *hw = 22; }
+            else if (t < 40) { *hw = 34; }
+            else if (t < 52) { *hw = 36; *h = 112; }
+            else if (t < 64) { *hw = 38; }
+            else             { *hw = 22; }
+        }
+        break;
+    case KRANG_KICK:
+        if (k->timer < KRANG_KICK_F1_T)      { *hw = 38; }
+        else if (k->timer < KRANG_KICK_F2_T) { *hw = 21; *h = 112; }
+        else                                  { *hw = 16; *h = 112; }
+        break;
+    case KRANG_ARM:  if (k->phase == 0) *h = 106; break;
+    case KRANG_HURT: *hw = 48; *h = 104; break;
+    default: break;
+    }
+}
+
+// (21/10) Una patada voladora pega UNA vez por salto (se marca por jugador y se limpia al aterrizar).
 static bool kickLanded[MAX_PLAYERS];
 
 static void kickTrack(Player** pls, u8 nPl) {
@@ -555,107 +709,50 @@ static void kickTrack(Player** pls, u8 nPl) {
         if (!isPlayerJumpKicking(pls[i])) kickLanded[i] = FALSE;
 }
 
-// (21/10) Laser: la patada a la cabeza la recibe la tortuga (ver krang.h).
-static void laserCounter(Krang* k, Player** pls, u8 nPl) {
-    if (!k->sprite || k->state != KRANG_LASER || k->timer < KRANG_LASER_EYES_T) return;
-    s16 x = (s16)(k->xq >> 2);
-    s16 y = (s16)(k->yq >> 2);
-    for (u8 i = 0; i < nPl; i++) {
-        if (!isPlayerJumpKicking(pls[i]) || !playerCanBeHitAir(pls[i])) continue;
-        if (!playerAttackHitsBossBand(pls[i], x, y, KRANG_BODY_HALF_W,
-                                      (s16)(-KRANG_HEAD_TOP), (s16)(-KRANG_HEAD_BOT),
-                                      KRANG_HIT_DY, KRANG_HIT_DY)) continue;
-        XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        XGM2_playPCMEx(shock_pain_vo, sizeof(shock_pain_vo), SOUND_PCM_CH2, 12, TRUE, FALSE);
-        playerHitProjectile(pls[i], x, KRANG_BOLT_DMG);   // tambien en el aire
-    }
+static void hideIdleBolts(void) {
+    for (u16 i = 0; i < KRANG_BOLTS; i++)
+        if (!bolts[i].state && bolts[i].sprite) SPR_setVisibility(bolts[i].sprite, HIDDEN);
 }
-
-static void toWalk(Krang* k);   // (14/11) sin uso fuera de toWalk (queda por si se vuelve a necesitar)
 
 bool krangPlayerHits(Krang* k, Player** pls, u8 nPl, s8* killer) {
     kickTrack(pls, nPl);
-    laserCounter(k, pls, nPl);
-    if (!canBeHit(k)) return FALSE;
-    s16 x = (s16)(k->xq >> 2);
-    s16 y = (s16)(k->yq >> 2);
+    if (!k->sprite || !k->vuln) return FALSE;
+    switch (k->state) {
+    case KRANG_WALK: case KRANG_KICK: case KRANG_LASER: case KRANG_ARM: break;
+    default: return FALSE;
+    }
+    s16 x = KX(k), y = KY(k);
+    s16 hw, h;
+    bodyBox(k, &hw, &h);
     for (u8 i = 0; i < nPl; i++) {
         bool jk = isPlayerJumpKicking(pls[i]);
         if (jk && i < MAX_PLAYERS && kickLanded[i]) continue;
-        if (!playerAttackHitsBoss(pls[i], x, y, KRANG_BODY_HALF_W, KRANG_BODY_H,
-                                  KRANG_HIT_DY, KRANG_HIT_DY)) continue;
+        if (!playerAttackHitsBoss(pls[i], x, y, hw, h, KRANG_HIT_DY, KRANG_HIT_DY)) continue;
         if (jk && i < MAX_PLAYERS) kickLanded[i] = TRUE;
-        s16 dmg = 1;      // (14/11) arcade: cada golpe resta 1, sea cual sea
-        XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (27/11) antes hit_turtles
-        k->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba
-        k->flash = 8;
-        k->invuln = KRANG_HURT_TICKS + KRANG_HIT_DELAY;    // (14/11) 32 de golpe + 12 de hit_delay
+        XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (27/11)
+        k->hp -= CHEAT_DMG(1);     // cada golpe resta 1 (krang_struck)
+        k->vuln = 0;
+        k->hitDelay = 0;
+        k->posedLast = 0;
+        hideIdleBolts();
         if (k->hp <= 0) {
+            // Ultimo golpe: shock (anim 13), se corta el tema y empieza la explosion (krang_explode).
             k->hp = 0;
             enter(k, KRANG_DEATH);
+            k->weak = 0;
+            weakShown = 0;
             PAL_setPalette(PAL2, krangPal, DMA_QUEUE);
-            XGM2_stop();               // el tema se corta con el ultimo golpe
-            XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            XGM2_stop();
+            XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx), SOUND_PCM_CH2, 15, TRUE, FALSE);
             if (killer) *killer = (s8)i;
             return TRUE;
         }
-        // (14/11) Sin anti-trabado: un golpe siempre lo aturde y corta lo que hacia.
+        // krang_struck -> krang_recoil: anim de golpe (32), sea lo que sea que estaba haciendo.
         enter(k, KRANG_HURT);
         XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
         return FALSE;
     }
     return FALSE;
-}
-
-// (25/11) Duracion de cada tramo de la caminata (krang_move_times 0x00E700, dado 0..7) y la fila de krang_move_chances
-// que corresponde al tramo que termina: [caminar, seguir, correr, pose] sobre 16.
-static const u8 kMvTimes[8] = { 24, 32, 40, 48, 56, 64, 96, 128 };
-static const u8 kMvChance[3][4] = { { 5, 11, 0, 0 },     // despues de caminar
-                                    { 6, 4, 6, 0 },      // despues de seguir caminando
-                                    { 8, 0, 3, 5 } };    // despues de correr
-
-static void toWalk(Krang* k) {
-    enter(k, KRANG_WALK);
-    k->accX = k->accY = 0;
-    k->mv = KRANG_MV_WALK;                      // tras un ataque / golpe / pose siempre empieza caminando
-    k->mvT = kMvTimes[random() & 7];
-}
-
-// Fin de un tramo de la caminata: dado de 16 contra la fila del tramo (se recorre k = 3..0 como el arcade).
-static void nextMove(Krang* k) {
-    const u8* row = kMvChance[k->mv];
-    u8 r = (u8)(random() & 15);
-    u8 c = 0;
-    for (s16 i = 3; i >= 0; i--) {
-        if (r < row[i]) { c = (u8)i; break; }
-        r = (u8)(r - row[i]);
-    }
-    if (c == 3) { enter(k, KRANG_TAUNT); return; }    // la pose
-    k->mv  = c;                                       // 0 caminar, 1 seguir, 2 correr
-    k->mvT = kMvTimes[random() & 7];
-}
-
-// Despues de patada / rayo / golpeado: burla si la tortuga quedo en el piso.
-static void afterAction(Krang* k, bool near, bool tgtDown, u8 tauntOdds) {
-    if (near) {
-        if (tgtDown) enter(k, KRANG_TAUNT);
-        else toWalk(k);
-    } else if ((random() % tauntOdds) == 0) {
-        enter(k, KRANG_TAUNT);
-    } else {
-        toWalk(k);
-    }
-}
-
-static void faceTarget(Krang* k, s16 x, s16 px) {
-    if (x < px - KRANG_TURN_DZ) k->dir = 1;
-    else if (x > px + KRANG_TURN_DZ) k->dir = -1;
-}
-
-// Ataque cuerpo a cuerpo: decide entre patada y rayo.
-static void meleeOrLaser(Krang* k) {
-    if (random() & 1) enter(k, KRANG_KICK);
-    else enter(k, KRANG_LASER);
 }
 
 static void headSpawn(Krang* k) {
@@ -671,210 +768,275 @@ static void headSpawn(Krang* k) {
         SPR_setAutoAnimation(k->headShadow, FALSE);
         SPR_setAnimAndFrame(k->headShadow, 1, 0);
     }
-    k->z = KRANG_HEAD_DZ;
-    XGM2_playPCMEx(krang_speech_vo, sizeof(krang_speech_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
-    voGuard = SAY_T + 8;                         // (13/11) las explosiones no pisan la voz
-    sayStart();                                  // (23/10) con su globo
 }
 
 static void render(Krang* k, bool visible) {
-    s16 x = (s16)(k->xq >> 2);
-    s16 y = (s16)(k->yq >> 2);
+    s16 x = KX(k);
+    s16 y = KY(k);
     SPR_setHFlip(k->sprite, k->dir < 0);
     SPR_setPosition(k->sprite, x - k->camX - KRANG_FRAME_W / 2,
                     y - k->camY - KRANG_FOOT_OFFSET - (k->state == KRANG_DROP ? k->z : 0));
     SPR_setDepth(k->sprite, (s16)(-y));
-    SPR_setVisibility(k->sprite, (visible && !(k->flash & 1)) ? VISIBLE : HIDDEN);
+    SPR_setVisibility(k->sprite, visible ? VISIBLE : HIDDEN);
 }
 
-static const s8 bob[16] = { 0, 1, 2, 3, 3, 3, 2, 1, 0, -1, -2, -3, -3, -3, -2, -1 };
+// Las 10 explosiones de la muerte: la n-esima a los KRANG_SHOCK_T + 1 + 14n cuadros del ultimo golpe, en su lugar
+// respecto de Krang (y de su altura: las ultimas salen alrededor de la cabeza que ya flota).
+static void deathBooms(Krang* k, s16 heightNow) {
+    if (k->booms >= KRANG_BOOMS) return;
+    if (k->timer != (u16)(KRANG_SHOCK_T + 1 + KRANG_BOOM_GAP * k->booms)) return;
+    s16 x = KX(k), y = KY(k);
+    boomStart(k->booms, (s16)(x + kBoomX[k->booms] * k->dir),
+              (s16)(y - heightNow - kBoomZ[k->booms] - KRANG_BOOM_DZ));
+    k->booms++;
+}
+
+#define KRANG_BODY_GONE_T  (KRANG_SHOCK_T + 1 + KRANG_YELLOW_T)          // termina la anim 9: queda la cabeza
+#define KRANG_TALK_AT      (KRANG_SHOCK_T + 1 + KRANG_BOOM_GAP * KRANG_BOOMS)   // despues de la 10ma explosion
+
+// La cabeza (krang_explode_next / krang_escape): flota, habla, baja un poco y se va volando.
+static void headUpdate(Krang* k) {
+    s16 x = KX(k), y = KY(k);
+    s16 camX = k->camX, camY = k->camY;
+    k->timer++;
+    k->fc++;
+    bool hover = (k->phase <= 1);
+    if (hover) k->hz8 = ((s32)KRANG_HOVER_Z << 8) + kHover[(k->fc & 0x3E) >> 1];
+    deathBooms(k, kHi8(k->hz8));
+    u8 frame = 0;
+    if (k->phase == 0 && k->timer >= KRANG_TALK_AT) {
+        // krang_escape_start: "I'm invincible!" con su globo.
+        k->phase = 1;
+        k->walkT = 0;
+        XGM2_playPCMEx(krang_speech_vo, sizeof(krang_speech_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+        voGuard = SAY_T + 8;
+        sayStart();
+    }
+    if (k->phase == 1) {
+        u16 t = k->walkT++, acc = 0;
+        u8 seg = 0;
+        while (seg < 12 && t >= acc + kTalk[seg]) { acc += kTalk[seg]; seg++; }
+        frame = (u8)(seg % 5);
+        if (k->walkT >= KRANG_TALK_T) { k->phase = 2; k->hv8 = KRANG_DIP_VQ; }
+    } else if (k->phase == 2) {
+        // krang_escape_dip: baja cada vez mas despacio y despega.
+        s32 v = k->hv8;
+        k->hz8 -= v;
+        k->hv8 -= 32;
+        if (v < 32) { k->phase = 3; k->hv8 = KRANG_FLY_VQ; }
+        frame = (u8)((k->fc >> 2) % 5);
+    } else if (k->phase == 3) {
+        k->hz8 += k->hv8;                       // krang_escape_fly: 5 px/cuadro hasta 240
+        frame = (u8)((k->fc >> 2) % 5);
+    }
+    s16 hz = kHi8(k->hz8);
+    if (k->head) {
+        SPR_setFrame(k->head, frame);
+        SPR_setPosition(k->head, x - 16 - camX, y - hz - 32 - camY);
+        SPR_setDepth(k->head, (s16)(-y - 1));
+    }
+    sayStep((s16)(x + 16 - camX), (s16)(y - hz - 32 - camY));
+    // (18/11) El fueguito de abajo, desde que baja para despegar (anims 11 y 12 del arcade).
+    if (k->phase >= 2) {
+        if (!k->headFlame) {
+            k->headFlame = SPR_addSprite(&krang_flame, -40, -40, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+            if (k->headFlame) SPR_setAutoAnimation(k->headFlame, FALSE);
+        }
+        if (k->headFlame) {
+            SPR_setFrame(k->headFlame, (u8)((k->fc >> 2) & 1));
+            SPR_setPosition(k->headFlame, x - 16 - camX, y - hz - 32 + KRANG_FLAME_DY - camY);
+            SPR_setDepth(k->headFlame, (s16)(-y));     // detras de la cabeza (-y-1)
+        }
+    }
+    if (k->headShadow) {
+        SPR_setPosition(k->headShadow, x - 16 - camX, y - 16 - camY);
+        SPR_setDepth(k->headShadow, (s16)(-y + 1));
+        SPR_setVisibility(k->headShadow, (k->phase < 3) ? VISIBLE : HIDDEN);
+    }
+    if (hz >= KRANG_FLY_TOP || y - hz - 32 - camY < -40) {
+        if (k->head)       { SPR_releaseSprite(k->head);       k->head = NULL; }
+        if (k->headShadow) { SPR_releaseSprite(k->headShadow); k->headShadow = NULL; }
+        if (k->headFlame)  { SPR_releaseSprite(k->headFlame);  k->headFlame = NULL; }
+        k->state = KRANG_GONE;
+        sayRelease();
+    }
+}
 
 void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
     if (k->state == KRANG_INACTIVE || k->state == KRANG_GONE) return;
     k->camX = camX;
     k->camY = camY;
-    s16 x = (s16)(k->xq >> 2);
-    s16 y = (s16)(k->yq >> 2);
-    switch (k->state) { case KRANG_IDLE: case KRANG_WALK: case KRANG_KICK: case KRANG_LASER: case KRANG_ARM: case KRANG_TAUNT: case KRANG_HURT: cpuAllyTarget(x, y, 0); break; default: break; }   // (03/12) co-op CPU
+    s16 x = KX(k);
+    s16 y = KY(k);
+    switch (k->state) { case KRANG_APPEAR: case KRANG_WALK: case KRANG_KICK: case KRANG_LASER: case KRANG_ARM: case KRANG_HURT: cpuAllyTarget(x, y, 0); break; default: break; }   // (03/12) co-op CPU
 
-    // La cabeza: flota hablando y se escapa por arriba.
-    if (k->state == KRANG_HEAD) {
-        k->timer++;
-        if (k->timer > KRANG_HEAD_FLOAT) k->z += 2;
-        s16 hz = (s16)(k->z + ((k->timer <= KRANG_HEAD_FLOAT) ? bob[(k->timer >> 2) & 15] : 0));
-        if (k->head) {
-            SPR_setFrame(k->head, (u8)((k->timer / 10) % 5));
-            SPR_setPosition(k->head, x - 16 - camX, y - hz - 32 - camY);
-            SPR_setDepth(k->head, (s16)(-y - 1));
-        }
-        sayStep((s16)(x - camX), (s16)(y - hz - 32 - camY));   // (23/10)
-        // (18/11) Arcade: al escapar por arriba le sale un fueguito por abajo.
-        // Aparece cuando deja de flotar y titila entre sus 2 frames.
-        if (k->timer > KRANG_HEAD_FLOAT) {
-            if (!k->headFlame) {
-                k->headFlame = SPR_addSprite(&krang_flame, -40, -40, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-                if (k->headFlame) SPR_setAutoAnimation(k->headFlame, FALSE);
-            }
-            if (k->headFlame) {
-                SPR_setFrame(k->headFlame, (u8)((k->timer >> 2) & 1));
-                SPR_setPosition(k->headFlame, x - 16 - camX, y - hz - 32 + KRANG_FLAME_DY - camY);
-                SPR_setDepth(k->headFlame, (s16)(-y));     // detras de la cabeza (-y-1)
-            }
-        }
-        if (k->headShadow) {
-            SPR_setPosition(k->headShadow, x - 16 - camX, y - 16 - camY);
-            SPR_setDepth(k->headShadow, (s16)(-y + 1));
-            SPR_setVisibility(k->headShadow, (k->timer <= KRANG_HEAD_FLOAT) ? VISIBLE : HIDDEN);
-        }
-        if (y - hz - 32 - camY < -40) {
-            if (k->head)       { SPR_releaseSprite(k->head);       k->head = NULL; }
-            if (k->headShadow) { SPR_releaseSprite(k->headShadow); k->headShadow = NULL; }
-            if (k->headFlame)  { SPR_releaseSprite(k->headFlame);  k->headFlame = NULL; }
-            k->state = KRANG_GONE;
-            sayRelease();
-        }
-        return;
-    }
+    if (k->state == KRANG_HEAD) { headUpdate(k); return; }
     if (!k->sprite) return;
 
-    Player* tgt = nearestPlayer(pls, nPl, x);
-    s16 px = (s16)(getPlayerWorldX(tgt) + PLAYER_SPRITE_W / 2);
-    s16 py = getPlayerY(tgt);
-    s16 dX = (s16)(px - x);
-    s16 dY = (s16)(py - y);
-    bool alignY  = kabs(dY) <= KRANG_ALIGN_DY;
-    bool near    = (kabs(dY) <= KRANG_HIT_DY) && kabs(dX) <= KRANG_NEAR_DX;   // (07/11) lane de golpe
-    bool far     = alignY && kabs(dX) >  KRANG_FAR_DX;
-    bool gameOn  = !isPlayerGameOver(tgt);
-    bool tgtDown = isDown(tgt);
     bool visible = TRUE;
-
     k->timer++;
-    if (k->flash)  k->flash--;
-    if (k->invuln) k->invuln--;
+    k->fc++;
+    if (k->state == KRANG_WALK || k->state == KRANG_KICK || k->state == KRANG_LASER || k->state == KRANG_ARM)
+        countDown(k);
 
     switch (k->state) {
 
-    case KRANG_DROP:
-        // Cae del techo con la pose de quieto; al tocar el piso, burla.
+    case KRANG_DROP: {
+        // (la nuestra) Cae del techo; al tocar el piso, la pose de entrada.
         k->vz += 1;
         k->z -= k->vz;
-        k->dir = (dX >= 0) ? 1 : -1;
+        Player* t = pls[0];
+        for (u8 i = 0; i < nPl; i++) if (!isPlayerGameOver(pls[i])) { t = pls[i]; break; }
+        k->dir = (pcx(t) >= x) ? 1 : -1;
+        setFrame(k, KRANG_ANIM_IDLE, 0);
         if (k->z <= 0) {
             k->z = 0;
-            XGM2_playPCMEx(krang_drop_sfx, sizeof(krang_drop_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);   // (31/10) el golpe viejo; iron_ball_sfx es otro ahora
-            enter(k, KRANG_TAUNT);
-            // (23/10) "I'm invincible!" al empezar la pelea: la voz la arranca
-            // level9_1 (bossVoStart, despues entra el tema); aca el globo.
+            XGM2_playPCMEx(krang_drop_sfx, sizeof(krang_drop_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);   // (31/10)
+            enter(k, KRANG_APPEAR);
+            // (23/10) "I'm invincible!" al empezar la pelea: la voz la arranca level9_1 (bossVoStart); aca el globo.
             landedNow = TRUE;
             sayStart();
         }
         break;
+    }
 
-    case KRANG_IDLE:
-        setFrame(k, KRANG_ANIM_IDLE, 0);
-        faceTarget(k, x, px);
-        if (k->timer < KRANG_IDLE_T || !gameOn) break;
-        if (near) enter(k, KRANG_KICK);
-        else toWalk(k);
+    case KRANG_APPEAR: {
+        // anim 2 (krang_appear_wait / end): 32,14,18,8,12,8,12,8 cuadros, intocable; despues la fila 0 (caminar).
+        static const u8 seg[8] = { 32, 14, 18, 8, 12, 8, 12, 8 };
+        u16 acc = 0; u8 s = 0;
+        while (s < 8 && k->timer >= acc + seg[s]) { acc += seg[s]; s++; }
+        setFrame(k, KRANG_ANIM_TAUNT, (u8)(s & 1));
+        if (k->timer >= KRANG_APPEAR_T) {
+            k->vuln = 1;
+            k->posedLast = 0;
+            pickMove(k, 0, pls, nPl);
+        }
         break;
+    }
 
     case KRANG_WALK: {
-        setFrame(k, KRANG_ANIM_WALK, (u8)((k->timer / KRANG_WALK_FRAME) % 7));
-        faceTarget(k, x, px);
-        const u16 wq = (k->mv == KRANG_MV_RUN) ? KRANG_RUN_Q : KRANG_WALK_Q;   // (25/11) corrida
-        s16 sx = kStep(&k->accX, wq);
-        s16 sy = kStep(&k->accY, wq);
-        if (gameOn && k->mvT) k->mvT--;
-        if (dX > KRANG_MIN_DIST)       k->xq += sx * 4;
-        else if (dX < -KRANG_MIN_DIST) k->xq -= sx * 4;
-        k->yq = (s16)(kToward(y, py, sy) * 4);
-        if (!gameOn || k->timer < KRANG_WALK_REACT) break;
-        if (near) meleeOrLaser(k);
-        else if (far && k->armReady) { enter(k, KRANG_ARM); k->armReady = 0; }
-        else if (k->mvT == 0) nextMove(k);       // (25/11) fin del tramo: seguir / correr / pose
+        if (k->mv == KRANG_MV_POSE) {
+            // anim 7: 8,14,8,14 (golpeable). Al terminar: lasers/puno con una tortuga adelante, o la tabla (fila 4).
+            u8 f = (k->timer < 8) ? 0 : (k->timer < 22) ? 1 : (k->timer < 30) ? 0 : 1;
+            setFrame(k, KRANG_ANIM_TAUNT, f);
+            if (k->timer >= KRANG_POSE_T) nextMove(k, 4, pls, nPl);
+            break;
+        }
+        // Tortuga cerca: 9 de 16 ataca (mitad patada, mitad lasers empinados).
+        bool left = FALSE;
+        s8 c = findClose(k, pls, nPl, &left);
+        if (c >= 0 && krnd(16) >= KRANG_CLOSE_KEEP) {
+            if (krnd(2) == 0) {
+                k->posedLast = 0;
+                k->dir = left ? -1 : 1;              // krang_start_kick: se da vuelta hacia ella
+                enter(k, KRANG_KICK);
+            } else {
+                startLasers(k, 2);
+            }
+            break;
+        }
+        // Paso: apunta cada 16 cuadros y se mueve en los cuadros pares (2 / 3 px).
+        if ((k->fc & 15) == 0) aimWith(k, pls, nPl, (k->mv == KRANG_MV_RUN) ? kRunV : kWalkV);
+        if ((k->fc & 1) == 0) { k->x8 += k->vx; k->y8 += k->vy; }
+        k->walkT++;
+        setFrame(k, KRANG_ANIM_WALK, (u8)((k->walkT / KRANG_WALK_FRAME) % 7));
+        u8 left_ = k->mvT;
+        if (left_) k->mvT--;
+        else nextMove(k, (u8)(k->mv + 1), pls, nPl);   // termino el tramo (move_time llego a 0)
         break;
     }
 
     case KRANG_KICK: {
-        if (k->timer <= 1 && dX != 0) k->dir = (dX > 0) ? 1 : -1;
         u8 f = (k->timer < KRANG_KICK_F1_T) ? 0 : ((k->timer < KRANG_KICK_F2_T) ? 1 : 2);
         setFrame(k, KRANG_ANIM_KICK, f);
-        // (25/11) Dos ventanas de golpe como el arcade (ver krang.h).
+        // Dos cajas como el arcade (ver krang.h); tambien a la tortuga que salta bajo (la caja tiene altura).
         if (k->timer >= KRANG_KICK_F1_T && k->timer < KRANG_KICK_W2_END) {
-            bool w2 = (k->timer >= KRANG_KICK_W1_END);
+            bool w2 = (k->timer >= KRANG_KICK_F2_T);
             s16 fmin = w2 ? KRANG_KICK_W2_MIN : KRANG_KICK_W1_MIN;
             s16 fmax = w2 ? KRANG_KICK_W2_MAX : KRANG_KICK_W1_MAX;
+            s16 top  = w2 ? KRANG_KICK_W2_TOP : KRANG_KICK_W1_TOP;
             for (u8 i = 0; i < nPl; i++) {
                 u8 bit = (u8)(1 << i);
-                if ((k->hitMask & bit) || !playerCanBeHit(pls[i])) continue;
+                if ((k->hitMask & bit) || !playerCanBeHitAir(pls[i])) continue;
                 s16 fwd = (s16)((getPlayerHurtCX(pls[i]) - x) * k->dir);
                 if (fwd < fmin || fwd > fmax) continue;
                 if (kabs((s16)(getPlayerY(pls[i]) - y)) > KRANG_KICK_DY) continue;
+                if (pz(pls[i]) > top) continue;
                 k->hitMask |= bit;
                 XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-                playerHitBarsKnockdown(pls[i], x, KRANG_KICK_DMG);
+                kHitKnock(pls[i], x, KRANG_KICK_DMG);
             }
         }
-        if (k->timer >= KRANG_KICK_T) { k->armReady = 1; afterAction(k, near, tgtDown, 2); }
+        if (k->timer >= KRANG_KICK_T) pickMove(k, 6, pls, nPl);    // krang_kick_end
         break;
     }
 
-    case KRANG_LASER:
-        setFrame(k, KRANG_ANIM_LASER, (u8)((k->timer < 12) ? 0 : ((k->timer < KRANG_BOLT_AT) ? 1 : 2)));
-        // (13/10) Laser de los ojos en diagonal hasta el piso, delante suyo
-        // (antes: un relampago desde el techo sobre la tortuga).
-        // (01/12) Un sprite del rayo por cuadro (timer 2,4,6 = tramos; 8 = chispazo), lejos del cuadro del disparo.
-        if (k->timer >= 2 && k->timer <= 8 && !(k->timer & 1)) beamPreload((u8)((k->timer >> 1) - 1));
-        if (k->timer == KRANG_BOLT_AT) beamFire(x, y, k->dir);
-        if (k->timer >= KRANG_LASER_T) { k->armReady = 1; afterAction(k, near, tgtDown, 2); }
-        break;
-
-    case KRANG_ARM: {
-        u8 f = (u8)(k->timer / 12);
-        if (f > 3) f = 3;
-        setFrame(k, KRANG_ANIM_ARM, f);
-        if (k->timer == KRANG_FIST_AT) fistFire((s16)(x + k->dir * KRANG_FIST_DX), y, k->dir);
-        if (k->timer >= KRANG_ARM_T) {
-            if (random() & 1) toWalk(k);
-            else enter(k, KRANG_TAUNT);
+    case KRANG_LASER: {
+        u8 aimT = (k->hp < KRANG_AIM_WEAK_HITS) ? KRANG_AIM_WEAK_T : KRANG_AIM_T;   // anim 15 / anim 5
+        if (k->phase == 0) {
+            setFrame(k, KRANG_ANIM_LASER, (u8)((k->timer * 2 < aimT) ? 0 : 1));
+            if (k->timer <= KRANG_BOLTS + 1) boltPreload((u8)(k->timer - 1));   // un sprite por cuadro
+            if (k->timer >= aimT) {
+                // krang_lasers_fire: intocable hasta que sale el ultimo rayo.
+                k->vuln = 0;
+                k->phase = 1;
+                boltsFire(x, y, k->dir, k->laserAngle);
+            }
+        } else if (k->phase == 1) {
+            setFrame(k, KRANG_ANIM_LASER, 2);
+            if (boltsWaiting == 0) { k->phase = 2; k->timer = 0; k->vuln = 1; }   // krang_lasers_wait
+        } else {
+            setFrame(k, KRANG_ANIM_LASER, 2);
+            if (k->timer > KRANG_LASER_END_T) pickMove(k, 7, pls, nPl);   // krang_lasers_end
         }
         break;
     }
 
-    case KRANG_TAUNT:
-        // 2 frames (12 y 15 ticks) dos veces.
-        setFrame(k, KRANG_ANIM_TAUNT, (u8)(((k->timer % 27) < 12) ? 0 : 1));
-        if (k->timer >= KRANG_TAUNT_T) toWalk(k);
+    case KRANG_ARM:
+        if (k->phase == 0) {
+            // anim 6: 5, 8, 1 (golpeable); despues el brazo estirado y el puno.
+            setFrame(k, KRANG_ANIM_ARM, (u8)((k->timer < 5) ? 0 : (k->timer < 13) ? 1 : 2));
+            if (k->timer >= KRANG_PUNCH_PREP_T) {
+                k->vuln = 0;                        // krang_punch_throw
+                k->phase = 1;
+                fistFire(x, y, k->dir);
+            }
+        } else {
+            setFrame(k, KRANG_ANIM_ARM, 3);
+            if (!fist.active) {                     // krang_punch_wait: el puno salio de pantalla
+                k->vuln = 1;
+                pickMove(k, 6, pls, nPl);
+            }
+        }
         break;
 
     case KRANG_HURT:
         setFrame(k, KRANG_ANIM_HURT, (u8)((k->timer >> 3) & 3));
-        if (k->timer >= KRANG_HURT_TICKS) afterAction(k, near, tgtDown, 3);
+        k->weak = (k->hp < 20);                     // krang_recoil: colour 6 con menos de 20
+        if (k->timer >= KRANG_HURT_TICKS) {
+            k->hitDelay = KRANG_HIT_DELAY;
+            k->weak = 0;
+            pickMove(k, 6, pls, nPl);
+        }
         break;
 
     case KRANG_DEATH: {
-        // Grita (60), se electrocuta estallando (150) y destello amarillo (30);
-        // al final el cuerpo desaparece en la explosion de Baxter (4 seguidas,
-        // la primera justo donde estaba, con flash blanco) y sale la cabeza.
+        // anim 13 (shock: cuadro normal y amarillo cada 3) por 140 cuadros; despues el cuerpo amarillo (anim 9) con
+        // las explosiones, y a los 96 cuadros queda solo la cabeza.
         u16 t = k->timer;
-        if (t < 60) {
-            setFrame(k, KRANG_ANIM_DEATH, (u8)((t / 15) & 1));
-        } else if (t < 210) {
-            setFrame(k, KRANG_ANIM_DEATH, (u8)(2 + ((t / 6) % 5)));
-            if ((t % 30) == 0)
-                sfxBoom(14);
-            visible = ((t >> 1) & 3) != 0;
+        if (t <= KRANG_SHOCK_T) {
+            if ((t / 3) & 1) setFrame(k, KRANG_ANIM_DEATH, 7);
+            else setFrame(k, KRANG_ANIM_DEATH, (u8)(2 + ((t / 6) % 5)));
         } else {
             setFrame(k, KRANG_ANIM_DEATH, 7);
-            visible = (t & 2) != 0;
         }
-        if (t >= KRANG_DEATH_T) {
+        deathBooms(k, 0);
+        if (t >= KRANG_BODY_GONE_T) {
             SPR_releaseSprite(k->sprite);
             k->sprite = NULL;
             krangShotsReleaseAll();
-            boomsChain(x, y);
-            enter(k, KRANG_HEAD);
+            k->state = KRANG_HEAD;                  // el reloj (timer) sigue: las explosiones que faltan
+            k->phase = 0;
             headSpawn(k);
             return;
         }
@@ -885,17 +1047,22 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
         break;
     }
 
-    // Parpadeo de vida baja (PAL2 es solo suya mientras pelea).
-    if (k->state != KRANG_DEATH && bossFlashStep(&k->flashLow, k->hp, k->hpMax))
-        PAL_setPalette(PAL2, k->flashLow.on ? krangPalBurn : krangPal, DMA_QUEUE);
+    // Paleta de "debil" (colour 6 del arcade): PAL2 es solo suya mientras pelea.
+    {
+        u8 want = (k->state == KRANG_DEATH) ? 0 : k->weak;
+        if (want != weakShown) {
+            PAL_setPalette(PAL2, want ? krangPalBurn : krangPal, DMA_QUEUE);
+            weakShown = want;
+        }
+    }
 
-    x = kclamp((s16)(k->xq >> 2), k->arenaL, k->arenaR);
-    k->xq = (s16)(x * 4);
-    y = kclamp((s16)(k->yq >> 2), k->laneT, k->laneB);
-    k->yq = (s16)(y * 4);
+    if (!k->sprite) return;
+    x = kclamp(KX(k), k->arenaL, k->arenaR);
+    y = kclamp(KY(k), k->laneT, k->laneB);
+    if (x != KX(k)) k->x8 = (s32)x << 8;
+    if (y != KY(k)) k->y8 = (s32)y << 8;
     render(k, visible);
-    // (23/10) El globo, arriba del pecho (la cabeza del androide esta a
-    // KRANG_MOUTH_DY de los pies).
+    // (23/10) El globo, arriba del pecho (la cabeza del androide esta a KRANG_MOUTH_DY de los pies).
     sayStep((s16)(x + k->dir * 8 - k->camX), (s16)(y - KRANG_MOUTH_DY - k->camY));
 }
 
