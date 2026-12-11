@@ -9106,3 +9106,8 @@ Reporte (video de Gustavo): saltando desde el piso a la IZQUIERDA de la platafor
 - res/player.h: PLAYER_IDLE_ANIM_DELAY 300 -> 24. Nuestra animacion de espera (la fila del artista) sigue siendo una sola y dura lo que dura (Leo 6 cuadros a 10 ticks = 60): ahora sale a los 24 cuadros quieta y, al terminar, 24 cuadros despues otra vez.
 - res/player.c: si un golpe (u otra cosa) cortaba la animacion de espera, al volver a quedarse quieta pasaba la fila IDLE entera antes de clavarse en la pose; ahora vuelve directo a la pose y espera los 24 cuadros. Con la espera tan corta esto pasaba seguido.
 - Probado SOLO en el emulador del contenedor (2-1, Leo quieto): la animacion arranca a los 23-24 cuadros, vuelve a la pose a los 60 y arranca otra vez 24 despues; golpeado en medio de la animacion, vuelve a la pose quieta y a los 24 cuadros la repite. NO probado en consola.
+
+## 379 - 11/12 - Bebop: el mismo SFX de embestida que Rocksteady
+- `src/bebop.c`: al pasar de BEBOP_WINDUP a BEBOP_CHARGE suena `rocksteady_charge_sfx` (mismo canal PCM 3 y prioridad 15 que usa Rocksteady al empezar a correr; en la embestida doble suenan los dos, el segundo reinicia el sonido).
+- `bebopEnter`: al salir de BEBOP_CHARGE (pared, golpe, caida, muerte, cancelacion de la doble) se corta el PCM del canal 3, igual que Rocksteady al terminar la embestida o caer.
+- Solo se probo en emulador; no se probo en consola.

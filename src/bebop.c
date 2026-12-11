@@ -461,6 +461,8 @@ static void bebopAttack(Bebop* b, Player** pls, u8 nPl, s16 fwdC, s16 halfW, s16
 // Arranque de cada estado
 // ---------------------------------------------------------------------------
 static void bebopEnter(Bebop* b, BebopState s) {
+    // (11/12) Sale de la embestida (pared, golpe, caida, muerte): se corta el sonido de la embestida, como en Rocksteady.
+    if (b->state == BEBOP_CHARGE && s != BEBOP_CHARGE) XGM2_stopPCM(SOUND_PCM_CH3);
     b->state = s;
     b->timer = 0;
     b->frameTick = 0;
@@ -851,6 +853,9 @@ void bebopUpdate(Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) {
             bebopEnter(b, BEBOP_CHARGE);
             b->phase = ph;
             b->accX = 0;
+            // (11/12) Mismo SFX que la embestida de Rocksteady, al empezar a correr (canal PCM 3, prioridad 15).
+            XGM2_playPCMEx(rocksteady_charge_sfx, sizeof(rocksteady_charge_sfx),
+                           SOUND_PCM_CH3, 15, TRUE, FALSE);
         }
         break;
 
