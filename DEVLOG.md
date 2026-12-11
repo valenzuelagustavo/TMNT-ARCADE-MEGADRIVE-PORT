@@ -9086,3 +9086,9 @@ Reporte (video de Gustavo): saltando desde el piso a la IZQUIERDA de la platafor
 - Profundidad: PLAYER_ATK_TOL_Y 20 -> 12 (la patada en salto pegaba a soldiers a 20 px de lane; el combo y el especial ya estaban en 12, el arcade es 8).
 - No se toco: Shredder (su caja se corrio el 03/12 por un reporte; queda 6 px mas generosa que el arcade), Krang (ya usa las cajas del arcade por cuadro) y los jefes que no son del arcade (Mouser, Slash, Baxter, los de NES).
 - Probado SOLO en el emulador del contenedor (ROM armada aca): el 2-1 con un bot que camina y pega se juega igual (mata a los mismos soldiers). La distancia nueva sale de las cuentas, no se midio en pantalla. NO probado en consola.
+
+### 376 (11/12) Foot soldiers: el rodeo a mitad de velocidad y la guardia despues de tirar el misil o la goma mirando bien
+- Reporte de Gustavo: (1) la caminata rodeando de los foot soldiers se reproduce muy rapido; (2) el ultimo cuadro de los que tiran el misil o la goma sale con el espejo al reves.
+- (1) La fila CIRCLE del morado (6 cuadros, guardia con el brazo adelante) corria a los 4 ticks por cuadro de toda la hoja (24 por vuelta). Ahora va a ENEMY_CIRCLE_TICKS = 8 (48 por vuelta): enemy.c le pone al sprite un aviso de cambio de cuadro (enemyCircleFrameCb) que estira el tiempo solo en esa fila; las demas filas siguen a 4.
+- (2) level5_1.c: la fila MISSILE mira a la izquierda y se espeja con dir > 0, pero despues de tirar se muestra la guardia (STANCE) y, detras de la barricada, la caminata, que como el resto de la hoja miran a la derecha: con el mismo espejo salian dados vuelta. Ahora el espejo depende de la fila que se muestra.
+- Probado SOLO en el emulador del contenedor (ROM armada aca): en el 2-1 el rodeo cambia de cuadro cada 8 ticks (antes 4); en el 4-1 los dos que tiran el misil quedan mirando a la tortuga en la guardia despues de tirar (antes, de espaldas). NO probado en consola.

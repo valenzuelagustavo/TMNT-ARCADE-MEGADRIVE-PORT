@@ -148,6 +148,7 @@
 #define ENEMY_ANIM_HIGHKICK   20   // patada alta (5)
 #define ENEMY_ANIM_RUN        21   // corre (dash, 8)
 #define ENEMY_ANIM_CIRCLE     25   // (02/12) RODEA a la tortuga (PA_MV_CIRCLE, solo el morado): guardia con el brazo adelante, 6 cuadros
+#define ENEMY_CIRCLE_TICKS     8   // (11/12) ticks por cuadro de esa fila (la hoja va a 4 y se veia muy rapida): 48 por vuelta
 #define ENEMY_ANIM_HELD       24   // (02/12) el morado SUJETANDO a la tortuga por la espalda (4 cuadros: 0-2 el agarre,
                                    // 3 el golpe en pleno agarre). Es el mismo cuadro que muestra la tortuga en ANIM_HELD:
                                    // lo maneja player.c (heldFootFollow, = PLAYER_HELDFOOT_ANIM), a mano.

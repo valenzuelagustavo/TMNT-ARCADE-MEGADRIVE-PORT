@@ -53,6 +53,12 @@ static void enemyRestartAnim(Enemy* e, u8 anim, bool loop) {
     SPR_setAnimationLoop(e->sprite, loop);
 }
 
+// (11/12) La fila CIRCLE del morado va a ENEMY_CIRCLE_TICKS por cuadro y no a los 4 de toda la hoja: el motor llama
+// a esto en cada cambio de cuadro y ahi se estira el tiempo del cuadro nuevo (las otras filas no se tocan).
+static void enemyCircleFrameCb(Sprite* s) {
+    if (s->animInd == ENEMY_ANIM_CIRCLE) s->timer = ENEMY_CIRCLE_TICKS;
+}
+
 // (02/12) TRUE si es el morado y su hoja trae la fila 'row' (las filas nuevas del 02/12: 26..30).
 static bool enemyPurpleHasRow(const Enemy* e, s16 row) {
     return e->type == ENEMY_TYPE_FOOT_SOLDIER && e->sprite && e->sprite->definition &&
@@ -3564,6 +3570,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         else if (crouch) enemySetAnim(e, ENEMY_ANIM_GUARD, TRUE);
         else enemySetAnim(e, (enemiesAttacking > 0) ? ENEMY_ANIM_STANCE : ENEMY_ANIM_IDLE, TRUE);
     } else if (e->paMove == PA_MV_CIRCLE && !plainAnim && !orange) {
+        if (e->sprite->onFrameChange != enemyCircleFrameCb) SPR_setFrameChangeCallback(e->sprite, enemyCircleFrameCb);
         enemySetAnim(e, ENEMY_ANIM_CIRCLE, TRUE);   // (02/12) el morado rodea a la tortuga en guardia (antes: la carrera)
     } else if (e->paMove == PA_MV_CHARGE || e->paMove == PA_MV_CIRCLE ||
                e->paMove == PA_MV_RUN) {

@@ -917,6 +917,7 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
         thr[i].t++;
         s16 ox = 0, oy = 0;          // objeto en la mano (mirando a la izquierda); oy 0 = sin objeto
         u8 ofr = 0;
+        bool rowLeft = TRUE;         // (11/12) la fila MISSILE mira a la izquierda; STANCE y WALK, como el resto de la hoja, a la derecha
         if (thr[i].st == THR_WALK) {
             if (tg) {
                 s16 tx = getPlayerHurtCX(tg), ty = getPlayerY(tg);
@@ -960,7 +961,7 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
             } else {
                 // Suelta: el brazo queda arriba un momento (cuadro 3) y despues la guardia de espera.
                 if (thr[i].t < THR_RELEASE_T + 6) SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_MISSILE, 3);
-                else                              SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_STANCE, 0);
+                else { SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_STANCE, 0); rowLeft = FALSE; }
                 thrObjFree(i);
             }
             if (thr[i].t == THR_RELEASE_T)
@@ -975,14 +976,18 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
             thr[i].accX = (u8)(t & 0xFF);
             thr[i].x = (s16)(thr[i].x - (s16)(t >> 8));
             SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_WALK, (thr[i].t >> 2) & 7);
+            rowLeft = FALSE;
         } else {   // THR_DONE: pasa a ser un morado comun apenas haya lugar
             SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_STANCE, 0);
+            rowLeft = FALSE;
             if (stageSpawnEnemyAt(ENEMY_TYPE_FOOT_SOLDIER, STAGE_IN_PLACE, thr[i].x, thr[i].y)) {
                 thrRelease(i);
                 continue;
             }
         }
-        SPR_setHFlip(thr[i].s, thr[i].dir > 0);   // (08/12) la fila MISSILE mira a la izquierda, como el objeto
+        // (08/12) la fila MISSILE mira a la izquierda, como el objeto. (11/12) STANCE y WALK miran a la derecha: con el
+        // espejo de MISSILE el ultimo cuadro (la guardia despues de tirar) salia dado vuelta.
+        SPR_setHFlip(thr[i].s, rowLeft ? (thr[i].dir > 0) : (thr[i].dir < 0));
         SPR_setPosition(thr[i].s, (s16)(thr[i].x - THR_BW / 2 - camX), (s16)(thr[i].y - THR_BFEET - stageCamY));
         SPR_setDepth(thr[i].s, (s16)-thr[i].y);
         if (thr[i].o) {
