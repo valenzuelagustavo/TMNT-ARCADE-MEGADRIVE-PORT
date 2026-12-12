@@ -30,9 +30,13 @@
 #   sewer_mis_splash.png salpicon del misil al salir del agua, 5 frames de
 #                        64x64 (PAL3).
 #
+#   (11/12) La sombra de los Mousers va en NEGRO con tablero: al terminar, main() llama a
+#   tools/gen_mouser_shadow.py, que la reemplaza en sewer_mouser.png y baxter_rat.png.
+#
 # Uso: python3 tools/gen_robot_enemies.py
 # =============================================================================
 import os
+import sys
 import numpy as np
 from PIL import Image
 
@@ -303,3 +307,7 @@ def main():
 
 if __name__ == '__main__':
     main()
+    # (11/12) sombra negra en tablero de los Mousers (las hojas recien generadas traen la gris del arcade)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import gen_mouser_shadow
+    gen_mouser_shadow.main()
