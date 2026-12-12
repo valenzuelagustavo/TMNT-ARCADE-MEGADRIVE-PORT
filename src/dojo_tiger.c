@@ -185,8 +185,17 @@ static void tigerRender(Tiger* t, s16 camX) {
     }
 }
 
+// (11/12) El rugido del tigre (tiger_sfx, SFX de Gustavo): al saltar (la salida de la puerta y la embestida) y al morir.
+// Salto: CH2 con prioridad 13 (las explosiones, 12, no lo pisan; las voces, 15, si) y, si CH2 esta ocupado, CH3 con 14.
+// Muerte: CH3 con 15 (corta el golpe que lo mato; la explosion de sfxBoom va por CH2 y se oye igual).
+static void tigerRoar(void) {
+    if (!XGM2_playPCMEx(tiger_sfx, sizeof(tiger_sfx), SOUND_PCM_CH2, 13, TRUE, FALSE))
+        XGM2_playPCMEx(tiger_sfx, sizeof(tiger_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+}
+
 // Arco: ground (x, lane) interpolado, z en parabola.
 static void arcStart(Tiger* t, s16 x1, s16 l1, s16 peak, u16 T) {
+    tigerRoar();            // (11/12) todo arco del tigre es un salto: el de la puerta (TS_CROUCH -> TS_LEAP) y la embestida (TS_POUNCE)
     t->x0 = t->x;  t->l0 = t->lane;
     t->x1 = x1;    t->l1 = l1;
     t->peak = peak;
@@ -232,6 +241,7 @@ static bool tigerGetsHit(Tiger* t, Player** pls, u8 nPl) {
             t->st = TS_DYING;
             t->flash = 255;
             addPlayerScore(pls[k], TG_SCORE);
+            XGM2_playPCMEx(tiger_sfx, sizeof(tiger_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (11/12) rugido al morir
             sfxBoom(12);
         } else {
             // Retrocede (en contra de su direccion) y despues sigue corriendo.

@@ -495,3 +495,8 @@ WAV there_is_vo       "audio/6650/there_is.wav" XGM2 6650
 WAV missile_launch_sfx "audio/6650/missile_launch.wav" XGM2 6650
 WAV slash_swing_sfx    "audio/6650/slash_swing.wav"    XGM2 6650
 WAV gun_cock_sfx       "audio/6650/gun_cock.wav"       XGM2 6650
+
+// (11/12) Rugido del tigre del dojo (src/dojo_tiger.c: cada salto/embestida y la muerte). SFX de Gustavo: res/audio/voice_over_es/tiger.wav
+// (MONO 8 bit 8000 Hz, 0,77 s, pico 53%); tools/gen_tiger_sfx.py -> audio/6650/tiger.wav (puntas recortadas, rms 27%, 6650 Hz): 5.120 B.
+// LITE no lleva el dojo: se saca ahi (gen_lite_res.py).
+WAV tiger_sfx "audio/6650/tiger.wav" XGM2 6650
