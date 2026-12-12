@@ -28,6 +28,11 @@ s16  sdrDoorY(void);
 // todos los personajes (el jefe ya salio).
 void sdrCover(bool on);
 bool sdrActive(void);
+// (11/12) Huella en el piso (X de mundo, de lado a lado del cuerpo; columnas 7..69 de la celda) y si ya es solida: desde que
+// empieza a subir (con la subida ya se ve) hasta que se libera. level_snow.c la vuelve un obstaculo (stageSolidSet).
+s16  sdrBodyL(void);
+s16  sdrBodyR(void);
+bool sdrSolid(void);
 void sdrRelease(void);
 
 #endif

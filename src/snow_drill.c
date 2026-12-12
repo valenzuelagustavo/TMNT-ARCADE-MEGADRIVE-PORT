@@ -45,6 +45,12 @@ void sdrInit(void) {
 }
 
 bool sdrActive(void) { return sdr.st != SDR_OFF; }
+// (11/12) El cuerpo mide 62 px a lo ancho (columnas 7..69 de la celda de 80; el aro de nieve de la base llega a 0..78).
+#define SDR_BODY_L        7
+#define SDR_BODY_R       69
+s16  sdrBodyL(void) { return (s16)(sdr.x - SDR_AXIS_X + SDR_BODY_L); }
+s16  sdrBodyR(void) { return (s16)(sdr.x - SDR_AXIS_X + SDR_BODY_R); }
+bool sdrSolid(void) { return sdr.st == SDR_EMERGE || sdr.st == SDR_DOOR || sdr.st == SDR_DONE; }
 bool sdrOpened(void) { return sdr.opened; }
 // Esquina de arriba de la celda (mundo): x = eje - SDR_AXIS_X, y = piso - SDR_BASE_Y.
 s16  sdrDoorX(void) { return (s16)(sdr.x - SDR_AXIS_X + SDR_DOOR_CX); }

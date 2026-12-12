@@ -345,6 +345,13 @@ SceneId stageLevelRun(const StageLevel* L);
 
 // Tope caminable del nivel en curso (para los jefes y sus secuaces).
 s16 stageWalkTopAt(s16 worldX);
+// (11/12) Lo mismo SIN el obstaculo suelto de abajo (solo la tabla del nivel).
+s16 stageWalkTopBase(s16 worldX);
+// (11/12) UN obstaculo suelto (la perforadora del nivel de nieve): entre las X de pies x0..x1 (mundo) los pies no pueden
+// estar por encima de top (y de mundo), como los canteros de la tabla del nivel. stageSolidClear lo saca. 7 bytes de RAM, sin
+// tabla: el tope por columna del nivel es const (ROM) y el heap esta justo.
+void stageSolidSet(s16 x0, s16 x1, s16 top);
+void stageSolidClear(void);
 
 // (01/10) Arreglo de MAX_ENEMIES foot soldiers del nivel en curso.
 Enemy* stageEnemies(void);

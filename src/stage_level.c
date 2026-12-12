@@ -189,12 +189,24 @@ static bool stageEnemyWall(s16 frontX, s16 feetY) {
     return playerWallAtFront(frontX, feetY, cur->flipSpans, cur->flipN, stageWalkTopAt);
 }
 
-s16 stageWalkTopAt(s16 fx) {
+s16 stageWalkTopBase(s16 fx) {
     if (!cur || !cur->walkTop) return cur ? cur->walkYMin : 0;
     s16 c = (s16)(fx >> 3);
     if (c < 0) c = 0;
     if (c >= (s16)cur->walkCols) c = (s16)(cur->walkCols - 1);
     return (s16)cur->walkTop[c];
+}
+
+// (11/12) El obstaculo suelto (ver stage_level.h).
+static bool stSolidOn;
+static s16  stSolidX0, stSolidX1, stSolidTop;
+void stageSolidSet(s16 x0, s16 x1, s16 top) { stSolidX0 = x0; stSolidX1 = x1; stSolidTop = top; stSolidOn = TRUE; }
+void stageSolidClear(void) { stSolidOn = FALSE; }
+
+s16 stageWalkTopAt(s16 fx) {
+    s16 t = stageWalkTopBase(fx);
+    if (stSolidOn && fx >= stSolidX0 && fx <= stSolidX1 && stSolidTop > t) t = stSolidTop;
+    return t;
 }
 
 // Revierte lo justo (primero la Y, despues la X) si el paso dejo los pies por

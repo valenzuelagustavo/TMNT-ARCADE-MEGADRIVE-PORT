@@ -808,12 +808,27 @@ static void endRelease(void);
 // (11/12) La perforadora (snow_drill.c) sale del piso a la derecha del disco, se abre y de adentro sale Tora.
 // bossPh: 0 = esperando lugar en la VRAM para la perforadora, 1 = temblor / subida / puerta, 2 = Tora ya salio.
 #define SDR_AXIS_WX       (LVLSNOW_W - 72)    // eje de la perforadora (mundo)
-#define SDR_FLOOR_WY      204                 // donde apoya: la punta queda justo debajo del HUD
+// (11/12) Apoya en la linea de la sombra del disco (DISCO_LANE; antes 204, mas abajo). Como el cuerpo mide ~170 px de alto, la
+// punta del taladro y la parte de arriba quedan por encima del borde de la pantalla / tapadas por el HUD.
+#define SDR_FLOOR_WY      DISCO_LANE
+// (11/12) NO SE CAMINA SOBRE ELLA: entre los costados del cuerpo (+ SDR_WALL_PAD de cada lado) los pies no pasan de SDR_FLOOR_WY +
+// SDR_WALL_FRONT (como los canteros del nivel, tope 156): hay que pasar por delante.
+#define SDR_WALL_PAD      4
+#define SDR_WALL_FRONT    6
 #define SDR_WAIT_MAX      180                 // sin lugar en la VRAM tanto tiempo: Tora entra caminando como antes
 #define TORA_DOOR_WAIT    30                  // frames asomado por la puerta antes de salir
 #define TORA_DOOR_WALK_DX 90                  // cuanto camina hacia la izquierda desde la puerta
 static u8  bossPh;
 static u16 bossPhT;
+
+// (11/12) Con la perforadora ya a la vista: su huella es un obstaculo para las tortugas (y para Tora ya afuera).
+static void drillSolid(void) {
+    if (sdrSolid())
+        stageSolidSet((s16)(sdrBodyL() - SDR_WALL_PAD), (s16)(sdrBodyR() + SDR_WALL_PAD), (s16)(SDR_FLOOR_WY + SDR_WALL_FRONT));
+}
+// Tora sale por la puerta DENTRO de esa huella (su piso del hueco queda en SDR_FLOOR_WY - 1): mientras sale (TORA_ENTER) solo
+// cuenta la tabla del nivel; despues, tambien el obstaculo.
+static s16 toraTopAtSnow(s16 x) { return (tora.state == TORA_ENTER) ? stageWalkTopBase(x) : stageWalkTopAt(x); }
 
 static void bossInitSnow(void) {
     toraInit(&tora);
@@ -846,10 +861,11 @@ static bool bossDrillPhase(s16 camX) {
     }
     if (bossPh == 1) {
         sdrUpdate(camX);
+        drillSolid();
         if (sdrOpened()) {
             // Sale por el hueco: asoma tapado por el cuerpo (sdrCover) y despues camina hacia afuera.
             sdrCover(TRUE);
-            toraSpawnAt(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, stageWalkTopAt,
+            toraSpawnAt(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, toraTopAtSnow,
                         sdrDoorX(), sdrDoorY(), (s16)(sdrDoorX() - TORA_DOOR_WALK_DX), TORA_DOOR_WAIT);
             bossPh = 2;
         }
@@ -857,8 +873,9 @@ static bool bossDrillPhase(s16 camX) {
     }
     // bossPh == 2
     sdrUpdate(camX);
+    drillSolid();
     if (!tora.sprite && tora.state == TORA_ENTER) {   // sin VRAM para Tora: se reintenta (la puerta ya solto sus tiles); muerto = GONE, no vuelve
-        toraSpawnAt(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, stageWalkTopAt,
+        toraSpawnAt(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, toraTopAtSnow,
                     sdrDoorX(), sdrDoorY(), (s16)(sdrDoorX() - TORA_DOOR_WALK_DX), TORA_DOOR_WAIT);
     }
     if (sdrActive() && !toraDoorWaiting(&tora)) sdrCover(FALSE);    // ya salio: la perforadora vuelve atras de todos
@@ -1169,9 +1186,10 @@ static bool bossUpdateSnow(Player** pls, u8 nPl, s16 camX) {
 
 static bool bossDyingSnow(void) { return toraIsDying(&tora); }
 
-static void bossReleaseSnow(void) { toraRelease(&tora); endRelease(); sdrRelease(); }
+static void bossReleaseSnow(void) { toraRelease(&tora); endRelease(); sdrRelease(); stageSolidClear(); }
 
 static void lvlSnowInit(void) {
+    stageSolidClear();              // (11/12) la perforadora de una partida anterior
     signsInit();
     trac.on = FALSE;
     trac.s[0] = trac.s[1] = NULL;
@@ -1242,6 +1260,7 @@ static void lvlSnowRelease(void) {
     frostyRelease();                // (27/10)
     discoRelease();
     sdrRelease();                   // (11/12)
+    stageSolidClear();              // (11/12)
 }
 
 static const StageLevel levelSnow = {
