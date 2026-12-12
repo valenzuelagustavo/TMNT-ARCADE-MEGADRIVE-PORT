@@ -65,4 +65,35 @@ static inline void sfxBebopGun(u8 fallbackPrio)
                        SOUND_PCM_CH3, fallbackPrio, TRUE, FALSE);
 }
 
+// (11/12) Reporte de testers ("missing SFX"): tres efectos sintetizados (tools/gen_sfx_tester.py). Mismo canal y prioridad que
+// los demas disparos (CH2, 11) y, si CH2 esta ocupado, CH3 con la prioridad que se pase.
+#if TMNT_FULL      // LITE no lleva la nieve ni el dojo: sus WAV no estan en audio.res (gen_lite_res.py)
+// El misil que sale de la nariz de un snowman (frosty.c, 3-1).
+static inline void sfxMissileLaunch(u8 fallbackPrio)
+{
+    if (!XGM2_playPCMEx(missile_launch_sfx, sizeof(missile_launch_sfx),
+                        SOUND_PCM_CH2, SFX_SHOT_CH2_PRIO, TRUE, FALSE))
+        XGM2_playPCMEx(missile_launch_sfx, sizeof(missile_launch_sfx),
+                       SOUND_PCM_CH3, fallbackPrio, TRUE, FALSE);
+}
+
+// El tajo de la lanza de Shogun (shogun.c, dojo).
+static inline void sfxSlash(u8 fallbackPrio)
+{
+    if (!XGM2_playPCMEx(slash_swing_sfx, sizeof(slash_swing_sfx),
+                        SOUND_PCM_CH2, SFX_SHOT_CH2_PRIO, TRUE, FALSE))
+        XGM2_playPCMEx(slash_swing_sfx, sizeof(slash_swing_sfx),
+                       SOUND_PCM_CH3, fallbackPrio, TRUE, FALSE);
+}
+#endif
+
+// Traag carga el arma (traag.c, 6-1): se repite cada vez que hace el gesto.
+static inline void sfxGunCock(u8 fallbackPrio)
+{
+    if (!XGM2_playPCMEx(gun_cock_sfx, sizeof(gun_cock_sfx),
+                        SOUND_PCM_CH2, SFX_SHOT_CH2_PRIO, TRUE, FALSE))
+        XGM2_playPCMEx(gun_cock_sfx, sizeof(gun_cock_sfx),
+                       SOUND_PCM_CH3, fallbackPrio, TRUE, FALSE);
+}
+
 #endif

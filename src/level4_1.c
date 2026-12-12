@@ -1641,9 +1641,16 @@ static void bxcFoots(void) {
     bxcFootT = 0; bxcStall = 0;
 }
 
+// (11/12) Reporte de testers: la persiana del ascensor (con April adentro) se abria en silencio. El mismo sonido que las
+// puertas del ascensor del Technodrome (elevator_door_sfx: el de la capsula con +15 dB), una vez al empezar a abrir.
+static void doorOpenSfx(void) {
+    XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+}
+
 static void bxcStartDoor(void) {
     bxcSt = BXC_DONE;
     doorState = DOOR_OPENING;              // ahora si: se abre el ascensor (y sale April)
+    doorOpenSfx();
     doorTimer = 0;
     doorStep  = 0;
 }
@@ -1852,6 +1859,7 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
         }
         doorPending = FALSE;
         doorState = DOOR_OPENING;          // primero se abre la persiana
+        doorOpenSfx();
         doorTimer = 0;
         doorStep  = 0;
     }

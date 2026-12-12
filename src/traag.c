@@ -483,6 +483,7 @@ static bool traagPickTarget(Traag* g, Player** pls, u8 nPl) {
 
 static void traagTauntStart(Traag* g) {
     g->state = TRAAG_TAUNT;
+    g->fired = FALSE;                   // (11/12) aca marca "ya cargo el arma" (el misil lo reinicia en traagMoveDone)
     seqStart(g, TRAAG_ANIM_TAUNT, SQ_TAUNT, 4, FALSE);
 }
 
@@ -708,6 +709,9 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
 
     case TRAAG_TAUNT:
         seqTick(g);
+        // (11/12) Reporte de testers: "el jefe del 6-1 carga el arma muchas veces y no suena". El gesto es el cuadro 1 de
+        // TAUNT (levanta el arma): suena el cerrojo (clic-CLAC) al llegar a el.
+        if (!g->fired && g->step >= 1) { g->fired = TRUE; sfxGunCock(13); }
         if (g->seqDone) traagMoveDone(g, pls, nPl, 4);
         break;
 

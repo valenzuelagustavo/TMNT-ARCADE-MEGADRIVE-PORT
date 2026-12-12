@@ -484,3 +484,14 @@ WAV i_owe_you_vo      "audio/6650/i_owe_you_one.wav" XGM2 6650
 //   there_is_vo            0,577s  pico 64%  rms 21,0%  3.840 B en ROM (27/11: recortado 26 ms de cola muda por espacio; antes 4.096)
 // (05/12) ROM en espanol: gen_lang_res.py cambia la ruta de there_is_vo por audio/6650/es/technodrome_vo.wav (tools/gen_voice_es.py).
 WAV there_is_vo       "audio/6650/there_is.wav" XGM2 6650
+
+// --- (11/12) Reporte de testers: "missing SFX" -----------------------------------------------------------------------------
+// Tres efectos SINTETIZADOS provisorios (tools/gen_sfx_tester.py: MONO 16 bit 6650 Hz, multiplos de 256 muestras). Se
+// reemplazan por muestras reales con solo cambiar el .wav (mismo nombre).
+//   missile_launch  0,50 s  3.328 B  el misil de la nariz de un snowman (frosty.c, misLaunch; 3-1)
+//   slash_swing     0,19 s  1.280 B  el tajo de la lanza de Shogun (shogun.c, SHOGUN_ATTACK; dojo)
+//   gun_cock        0,27 s  1.792 B  Traag carga el arma (traag.c, TRAAG_TAUNT; 6-1)
+// LITE no lleva la nieve ni el dojo: missile_launch y slash_swing se sacan ahi (gen_lite_res.py).
+WAV missile_launch_sfx "audio/6650/missile_launch.wav" XGM2 6650
+WAV slash_swing_sfx    "audio/6650/slash_swing.wav"    XGM2 6650
+WAV gun_cock_sfx       "audio/6650/gun_cock.wav"       XGM2 6650

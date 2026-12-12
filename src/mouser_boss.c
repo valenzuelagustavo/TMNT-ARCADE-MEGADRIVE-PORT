@@ -77,7 +77,7 @@
 #define MB_LEAP_HIT_DX  34
 #define MB_LEAP_HIT_DY  18
 #define MB_DEAD_TICK     8      // cuadros de juego por cuadro de la muerte
-#define MB_DEAD_BOOMS    5      // (09/12) explosiones (mouser_boom) encima del cuerpo mientras se quema, SIN sonido
+#define MB_DEAD_BOOMS    5      // (09/12) explosiones (mouser_boom) encima del cuerpo mientras se quema (11/12: con sonido, sfxBoom)
 #define MB_DEAD_BOOM_T0 24      // la primera, y una cada MB_DEAD_BOOM_GAP cuadros
 #define MB_DEAD_BOOM_GAP 16
 #define MB_DEAD_END    (MB_DOWN_FRAMES * MB_DEAD_TICK + 4)
@@ -466,8 +466,8 @@ void mbUpdate(MouserBoss* b, Player** pls, u8 nPl, s16 camX) {
     }
     case MB_DEAD: {
         // (09/12) La hoja trae la muerte entera (chispas, la cupula se abre, se prende fuego, explota): se reproduce cuadro a
-        // cuadro, con 5 explosiones encima (mouser_boom, las de siempre del jefe) y SIN ningun sonido de muerte: ni el grito ni
-        // el boom de los otros jefes. El 2do jefe va desfasado 9 cuadros.
+        // cuadro, con 5 explosiones encima (mouser_boom, las de siempre del jefe). (11/12) Cada explosion suena (sfxBoom, la
+        // de los foot soldiers); el grito de los otros jefes sigue sin sonar. El 2do jefe va desfasado 9 cuadros.
         u16 tm = b->timer;
         u16 base = (u16)(b->id * 9);
         u16 t2 = (tm > base) ? (u16)(tm - base) : 0;
@@ -476,9 +476,11 @@ void mbUpdate(MouserBoss* b, Player** pls, u8 nPl, s16 camX) {
         setAnim(b, MB_ANIM_DOWN, fr);
         if (t2 >= MB_DEAD_BOOM_T0 && ((t2 - MB_DEAD_BOOM_T0) % MB_DEAD_BOOM_GAP) == 0) {
             u8 i = (u8)((t2 - MB_DEAD_BOOM_T0) / MB_DEAD_BOOM_GAP);
-            if (i < MB_DEAD_BOOMS)
+            if (i < MB_DEAD_BOOMS) {
                 baxBoomStartDef(&mouser_boom, (s16)(b->x + boomOff[i][0]), (s16)(b->gy + boomOff[i][1]),
                                 PAL2, camX, stageCamY);
+                sfxBoom(15);            // (11/12) reporte de testers: "al matar al Mouser grande no hay explosion": una por cada boom
+            }
         }
         if (tm >= MB_DEAD_END) {
             if (b->spr) { SPR_releaseSprite(b->spr); b->spr = NULL; }

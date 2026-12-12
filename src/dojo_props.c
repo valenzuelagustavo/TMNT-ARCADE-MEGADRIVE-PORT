@@ -33,6 +33,14 @@ static s16 leadFeetX(Player** pls, u8 nPl) {
     return lead;
 }
 
+// (11/12) Reporte de testers: las puertas que se abren y los huecos de los que saltan los soldiers no tenian sonido. Se reusan
+// los de la cloaca (el piso se raja = wall_crack_sfx; el que aterriza = mouser_landing_sfx, en enemy.c) y el de las puertas
+// del ascensor (elevator_door_sfx). CH2 con prioridad 10, como wall_crack en level3_1.c (las explosiones, 12, no se pisan).
+static void dpSfx2(const u8* wav, u32 size) {
+    if (!XGM2_playPCMEx(wav, size, SOUND_PCM_CH2, 10, TRUE, FALSE))
+        XGM2_playPCMEx(wav, size, SOUND_PCM_CH3, 10, TRUE, FALSE);
+}
+
 static void hitSfx(void) {
     XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
 }
@@ -118,7 +126,11 @@ static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
         const DojoHole* h = &holes[i];
         // (12/11) solo si sale ya; los de una parada, cuando esta empieza (hArm); el resto, por posicion
         const bool go = (holeStop[i] < 0) ? (lead >= h->trigX) : (hArm[i] != 0);
-        if (hSt[i] == HS_DORMANT && go && !tigerSeg && dpRoomNow(1)) { hSt[i] = HS_DIG; hT[i] = 0; }
+        if (hSt[i] == HS_DORMANT && go && !tigerSeg && dpRoomNow(1)) {
+            hSt[i] = HS_DIG; hT[i] = 0;
+            s16 hsx = (s16)(h->x - camX);
+            if (hsx > 0 && hsx < DP_SCREEN_W) dpSfx2(wall_crack_sfx, sizeof(wall_crack_sfx));   // (11/12) el piso se raja
+        }
         if (hSt[i] == HS_DIG) {
             if (++hT[i] >= HOLE_DIG_TICKS) hSt[i] = HS_PENDING;
         }
@@ -536,6 +548,7 @@ static void doorsUpdate(s16 camX, s16 lead) {
         case DS_OPENING:
             if (++dT[i] >= DOOR_STEP) {
                 dT[i] = 0;
+                if (dFrame[i] == 0) dpSfx2(elevator_door_sfx, sizeof(elevator_door_sfx));   // (11/12) la puerta empieza a abrirse
                 if (++dFrame[i] >= DOOR_FRAMES - 1) { dFrame[i] = DOOR_FRAMES - 1; dSt[i] = DS_OPEN; dT[i] = 0; }
                 if (dSpr[i]) SPR_setFrame(dSpr[i], dFrame[i]);
             }

@@ -551,7 +551,10 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
     }
 
     case SHOGUN_ATTACK:
-        if (s->timer == SHOGUN_WIND) SPR_setFrame(s->sprite, 1);
+        if (s->timer == SHOGUN_WIND) {
+            SPR_setFrame(s->sprite, 1);
+            sfxSlash(13);                  // (11/12) reporte de testers: la lanza del jefe final no tenia sonido de tajo
+        }
         if (s->timer >= SHOGUN_WIND && s->timer < SHOGUN_WIND + SHOGUN_HIT_T) {
             s16 hx = (s16)(x + s->dir * SHOGUN_HIT_DX);
             for (u8 k = 0; k < nPl; k++) {

@@ -361,6 +361,7 @@ static void misLaunch(Frosty* f, u8 target) {
     m->th = (s16)(f->face > 0 ? 0 : 512);
     m->t = 0;
     m->target = target;
+    sfxMissileLaunch(14);              // (11/12) reporte de testers: los misiles de los snowmen no tenian sonido
 }
 
 static void misUpdate(Player** pls, u8 nPl) {
