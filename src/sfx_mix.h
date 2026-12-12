@@ -87,12 +87,12 @@ static inline void sfxSlash(u8 fallbackPrio)
 }
 #endif
 
-// Traag carga el arma (traag.c, 6-1): se repite cada vez que hace el gesto.
-static inline void sfxGunCock(u8 fallbackPrio)
+// Gesto de Traag con el arma (traag.c, 6-1): se repite cada vez que lo hace. Sonido del arcade (comando 0xA6 del port de PC).
+static inline void sfxTraagTaunt(u8 fallbackPrio)
 {
-    if (!XGM2_playPCMEx(gun_cock_sfx, sizeof(gun_cock_sfx),
+    if (!XGM2_playPCMEx(traag_taunt_sfx, sizeof(traag_taunt_sfx),
                         SOUND_PCM_CH2, SFX_SHOT_CH2_PRIO, TRUE, FALSE))
-        XGM2_playPCMEx(gun_cock_sfx, sizeof(gun_cock_sfx),
+        XGM2_playPCMEx(traag_taunt_sfx, sizeof(traag_taunt_sfx),
                        SOUND_PCM_CH3, fallbackPrio, TRUE, FALSE);
 }
 

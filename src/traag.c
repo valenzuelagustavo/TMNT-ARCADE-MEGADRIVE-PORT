@@ -711,7 +711,7 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
         seqTick(g);
         // (11/12) Reporte de testers: "el jefe del 6-1 carga el arma muchas veces y no suena". El gesto es el cuadro 1 de
         // TAUNT (levanta el arma): suena el cerrojo (clic-CLAC) al llegar a el.
-        if (!g->fired && g->step >= 1) { g->fired = TRUE; sfxGunCock(13); }
+        if (!g->fired && g->step >= 1) { g->fired = TRUE; sfxTraagTaunt(13); }
         if (g->seqDone) traagMoveDone(g, pls, nPl, 4);
         break;
 

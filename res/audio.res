@@ -490,11 +490,14 @@ WAV there_is_vo       "audio/6650/there_is.wav" XGM2 6650
 // reemplazan por muestras reales con solo cambiar el .wav (mismo nombre).
 //   missile_launch  0,50 s  3.328 B  el misil de la nariz de un snowman (frosty.c, misLaunch; 3-1)
 //   slash_swing     0,19 s  1.280 B  el tajo de la lanza de Shogun (shogun.c, SHOGUN_ATTACK; dojo)
-//   gun_cock        0,27 s  1.792 B  Traag carga el arma (traag.c, TRAAG_TAUNT; 6-1)
+//   (gun_cock: el "clic-CLAC" sintetizado de Traag se REEMPLAZO el 12/12 por traag_taunt, abajo)
 // LITE no lleva la nieve ni el dojo: missile_launch y slash_swing se sacan ahi (gen_lite_res.py).
 WAV missile_launch_sfx "audio/6650/missile_launch.wav" XGM2 6650
 WAV slash_swing_sfx    "audio/6650/slash_swing.wav"    XGM2 6650
-WAV gun_cock_sfx       "audio/6650/gun_cock.wav"       XGM2 6650
+WAV traag_taunt_sfx     "audio/6650/traag_taunt.wav"    XGM2 6650
+// (12/12) Gesto de Traag (traag.c, TRAAG_TAUNT; 6-1): el sonido REAL del arcade, no sintetizado. En el port de PC (tmnt-port-1.0.5,
+// rock_soldier_technodrome_taunt_start) ese gesto manda el comando de sonido 0xA6 (voz + nota que cae + trino); lo renderiza
+// tools/arcade_sfx/snd.c con la placa de sonido emulada y tools/gen_traag_taunt_sfx.py lo pasa a 6650 Hz: 0,50 s, 3.328 B en la ROM (muestras de 8 bit).
 
 // (11/12) Rugido del tigre del dojo (src/dojo_tiger.c: cada salto/embestida y la muerte). SFX de Gustavo: res/audio/voice_over_es/tiger.wav
 // (MONO 8 bit 8000 Hz, 0,77 s, pico 53%); tools/gen_tiger_sfx.py -> audio/6650/tiger.wav (puntas recortadas, rms 27%, 6650 Hz): 5.120 B.

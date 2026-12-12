@@ -8,7 +8,7 @@
 #   missile_launch.wav  0,50 s  el misil que sale de la nariz de un snowman (3-1, frosty.c): golpe de ignicion + siseo
 #                               de cohete que sube de tono
 #   slash_swing.wav     0,19 s  el tajo de la lanza de Shogun (dojo, shogun.c): "fiuuu" de aire que baja de tono
-#   gun_cock.wav        0,27 s  Traag cargando el arma (6-1, traag.c): "clic-CLAC" metalico
+#   (gun_cock.wav, el "clic-CLAC" de Traag, ya no se genera: el 12/12 se reemplazo por el sonido del arcade, gen_traag_taunt_sfx.py)
 #   dojo_door_slide.wav 0,31 s  (11/12) las puertas de MADERA del dojo (dojo_props.c): corrediza japonesa; roce de madera sobre el
 #                               riel que se acelera y topa con el marco (golpe hueco y un rebote chico). Antes sonaba la del
 #                               ascensor (de metal)
@@ -102,17 +102,6 @@ def click(dur, f0, f_hi, noise_ms, body_ms, amp, seed):
     return amp * y
 
 
-def gun_cock():
-    n = 7 * 256                                          # 0,27 s
-    out = np.zeros(n)
-    for st, f0, fh, nm, bm, a, sd in [(0.000, 1500, 3200, 3, 9, 0.70, 31),       # clic: el cerrojo atras
-                                       (0.140, 800, 2600, 5, 18, 1.00, 32)]:      # CLAC: vuelve y traba, mas grave y fuerte
-        y = click(0.10, f0, fh, nm, bm, a, sd)
-        i = int(RATE * st)
-        out[i:i + len(y)] += y[:n - i]
-    return out, n, 300, 3.5
-
-
 def dojo_door_slide():
     """Puerta japonesa de madera (fusuma/shoji) que se desliza por su riel y topa con el marco."""
     n = 8 * 256                                          # 0,31 s
@@ -159,7 +148,7 @@ def dojo_door_slide():
     return y, n, 250, 2.4
 
 def main():
-    for name, fn in (('missile_launch', missile_launch), ('slash_swing', slash_swing), ('gun_cock', gun_cock),
+    for name, fn in (('missile_launch', missile_launch), ('slash_swing', slash_swing),
                      ('dojo_door_slide', dojo_door_slide)):
         y, n, fade, drive = fn()
         finish(y, n, fade, name, drive)
