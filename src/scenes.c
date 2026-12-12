@@ -495,6 +495,8 @@ void clearSceneEx(bool keepAudio) {
 static const u8* lastMusic;
 static u16 lastMusicVol;
 bool bgmEnabled = TRUE;      // (24/11) opcion MUSIC de OPTIONS (ver res/scenes.h)
+u8   bgmLevel   = BGM_LEVEL_MAX;   // (11/12) volumen de la musica 0..BGM_LEVEL_MAX (res/scenes.h); bgmEnabled = (bgmLevel != 0)
+u16 musicScaleVol(u16 vol) { return (u16)(((u32)vol * bgmLevel + BGM_LEVEL_MAX / 2) / BGM_LEVEL_MAX); }
 
 // (28/11) Los temas de music_pack (res/music_ids.h) son punteros DENTRO del paquete XGM2 multi-pista: se cargan una vez
 // (XGM2_load) y se toca la pista por indice. Los demas (music_sega, golpe) son blobs de una sola pista.
@@ -521,6 +523,14 @@ static void playMusicRaw(const u8* track, u16 vol) {
     musicPlayTrack(track);
 }
 
+// (11/12) Cambia en vivo el volumen del tema que ya suena (OPTIONS: se mueve el volumen con el SOUND TEST sonando). Mismo
+// MUSIC_MASTER_PCT que playMusicRaw; vol ya viene escalado por el nivel (musicScaleVol).
+static void musicSetVolLive(u16 vol) {
+    vol = (u16)((vol * MUSIC_MASTER_PCT) / 100);
+    XGM2_setFMVolume(vol);
+    XGM2_setPSGVolume(vol);
+}
+
 // (07/12) Ultimo tema pedido con playMusicVol (la pausa del nivel lo usa para saber si suena el tema del nivel).
 const u8* musicLastTrack(void) { return lastMusic; }
 
@@ -531,7 +541,7 @@ void playMusicVol(const u8* track, u16 vol) {
         XGM2_stop();             // con MUSIC OFF el tema anterior (si quedaba alguno) tampoco suena
         return;
     }
-    playMusicRaw(track, vol);
+    playMusicRaw(track, musicScaleVol(vol));   // (11/12) volumen elegido en OPTIONS
 }
 
 // (28/11) Musica de victoria: ver res/scenes.h. setLoopNumber(0) va ANTES del play (el driver latchea el numero de
@@ -1541,8 +1551,8 @@ static void contMusic(bool on) {
     contMusicOn = on;
     if (on) {
         if (!bgmEnabled) return;     // (24/11) MUSIC OFF
-        XGM2_setFMVolume(CONT_MUSIC_VOL);
-        XGM2_setPSGVolume(CONT_MUSIC_VOL);
+        XGM2_setFMVolume(musicScaleVol(CONT_MUSIC_VOL));   // (11/12) volumen de OPTIONS
+        XGM2_setPSGVolume(musicScaleVol(CONT_MUSIC_VOL));
         musicPlayTrack(music_continue);   // (28/11) del paquete music_pack
     } else if (lastMusic) {
         playMusicVol(lastMusic, lastMusicVol);
@@ -2707,7 +2717,7 @@ SceneId gameModeSkip(SceneId s) {
 //   CONTROL PAD   TYPE A / B / C / D     -> controlTipo     (player.c)
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
 //   SOUND TEST    BGM00..BGM30 (sin la 01) -> A o C = play/stop (todas las pistas, sin codigos)
-//   MUSIC         ON / OFF               -> bgmEnabled (24/11; izquierda/derecha o A/C)
+//   MUSIC VOLUME  OFF, 01..10            -> bgmLevel / bgmEnabled (24/11 ON/OFF; 11/12 volumen: izquierda/derecha; A/C = silenciar y volver)
 //   COLOR MODE    MEGA / ARCADE / MIRAGE / COMICS -> colorMode (29/11; ver playerSheetPalette en player.c)
 //   EXIT          START (o B en cualquier fila) vuelve a players
 // Los textos en pantalla van en INGLES, como el resto del juego.
@@ -2722,7 +2732,7 @@ SceneId gameModeSkip(SceneId s) {
 #define OPT_ROW_CONTINUE   1
 #define OPT_ROW_PAD        2
 #define OPT_ROW_SOUNDTEST  3
-#define OPT_ROW_MUSIC      4    // (24/11) MUSIC ON / OFF (bgmEnabled)
+#define OPT_ROW_MUSIC      4    // (24/11) MUSIC ON / OFF (bgmEnabled); (11/12) ahora VOLUMEN (bgmLevel)
 #define OPT_ROW_COLOR      5    // (29/11) COLOR MODE MEGA / ARCADE / MIRAGE (IDW) / COMICS (colorMode; antes se llamaba IDW)
 #define OPT_ROW_SALIR      6
 #define OPT_ROW_COUNT      7
@@ -2829,7 +2839,8 @@ static void optDrawSound(u8 trackIdx, bool playing) {
 }
 
 static void optDrawMusic(void) {
-    optDrawValue(OPT_ROW_MUSIC, bgmEnabled ? TXT_ON : TXT_OFF);
+    if (bgmLevel) optDraw2Digits(OPT_ROW_MUSIC, bgmLevel);   // (11/12) 01..10
+    else          optDrawValue(OPT_ROW_MUSIC, TXT_OFF);
 }
 
 static void optDrawColor(void) {
@@ -2888,6 +2899,7 @@ SceneId showOptions() {
     // Estado del soundtest. Se lleva LOCAL: XGM2_isPlaying() lee el status del
     // Z80 y tarda ~1 frame en reflejar un play/stop (el indicador mentiria).
     bool sndPlaying = FALSE;
+    u8   lastLevel  = bgmLevel ? bgmLevel : BGM_LEVEL_MAX;   // (11/12) nivel al que vuelve A/C despues de silenciar
 
     optDraw2Digits(OPT_ROW_REST, vidasIniciales);
     optDraw2Digits(OPT_ROW_CONTINUE, continuesIniciales);
@@ -2955,7 +2967,7 @@ SceneId showOptions() {
                         SYS_doVBlankProcess();
                         SYS_doVBlankProcess();
                         XGM2_setLoopNumber(-1);
-                        playMusicRaw(soundTracks[trackIdx], 100);   // (24/11) el SOUND TEST suena aun con MUSIC OFF
+                        playMusicRaw(soundTracks[trackIdx], bgmLevel ? musicScaleVol(100) : 100);   // (24/11) el SOUND TEST suena aun con MUSIC OFF; (11/12) con el volumen elegido
                     }
                     optDrawSound(trackIdx, sndPlaying);
                 }
@@ -2963,16 +2975,28 @@ SceneId showOptions() {
                     if (sndPlaying) { XGM2_stop(); sndPlaying = FALSE; }
                     else {
                         XGM2_setLoopNumber(-1);
-                        playMusicRaw(soundTracks[trackIdx], 100);
+                        playMusicRaw(soundTracks[trackIdx], bgmLevel ? musicScaleVol(100) : 100);   // (11/12) con el volumen elegido (OFF = pleno, como antes)
                         sndPlaying = TRUE;
                     }
                     optDrawSound(trackIdx, sndPlaying);
                 }
                 break;
             case OPT_ROW_MUSIC:
-                if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
-                    bgmEnabled = (bool)!bgmEnabled;
-                    optDrawMusic();
+                // (11/12) Izquierda/derecha: volumen 0..BGM_LEVEL_MAX (sin dar la vuelta: 0 = OFF y 10 = tope).
+                // A/C: silencia (OFF) y, otra vez, vuelve al nivel de antes (como el ON/OFF de antes).
+                {
+                    u8 lv = bgmLevel;
+                    if (dir > 0)      { if (lv < BGM_LEVEL_MAX) lv++; }
+                    else if (dir < 0) { if (lv > 0) lv--; }
+                    else if (justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C))
+                        lv = lv ? 0 : lastLevel;
+                    if (lv != bgmLevel) {
+                        bgmLevel   = lv;
+                        bgmEnabled = (bool)(lv != 0);
+                        if (lv) lastLevel = lv;
+                        optDrawMusic();
+                        if (sndPlaying) musicSetVolLive(musicScaleVol(100));   // el tema del SOUND TEST sube/baja al instante (OFF = mudo)
+                    }
                 }
                 break;
             case OPT_ROW_COLOR:
@@ -6310,8 +6334,8 @@ SceneId showScene12() {
         // PCM, se gana bajando los FM (mismo criterio de mezcla que en audio.res).
         if (boss.state == ROCKSTEADY_DEAD && bossMusicVol > VOL_MUSIC_BOSS_DUCK) {
             bossMusicVol = VOL_MUSIC_BOSS_DUCK;
-            XGM2_setFMVolume(VOL_MUSIC_BOSS_DUCK);
-            XGM2_setPSGVolume(VOL_MUSIC_BOSS_DUCK);
+            XGM2_setFMVolume(musicScaleVol(VOL_MUSIC_BOSS_DUCK));   // (11/12) volumen de OPTIONS
+            XGM2_setPSGVolume(musicScaleVol(VOL_MUSIC_BOSS_DUCK));
         }
 
         // 5d. Balas del disparo del jefe.

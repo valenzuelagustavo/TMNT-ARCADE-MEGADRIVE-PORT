@@ -391,8 +391,8 @@ static bool introTick(void) {
         if (XGM2_getElapsed() >= at) {
             XGM2_playPCMEx(v->pcm, v->len, (SoundPCMChannel)v->ch, 15, TRUE, FALSE);   // (27/11) halfRate: las 3 voces estan a 6650 Hz
             if (introVoNext == 0) {
-                XGM2_setFMVolume(INTRO_MUSIC_DUCK);
-                XGM2_setPSGVolume(INTRO_MUSIC_DUCK);
+                XGM2_setFMVolume(musicScaleVol(INTRO_MUSIC_DUCK));   // (11/12) volumen de OPTIONS
+                XGM2_setPSGVolume(musicScaleVol(INTRO_MUSIC_DUCK));
             }
             introVoNext++;
         }

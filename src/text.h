@@ -82,7 +82,7 @@
 #define TXT_OPT_CONTINUE    L3("CONTINUE",     "CONTINUES",     "CONTINUES")
 #define TXT_OPT_PAD         L3("CONTROL PAD",  "CONTROL",       "CONTROLE")
 #define TXT_OPT_SOUND       L3("SOUND TEST",   "PRUEBA SONIDO", "TESTE DE SOM")
-#define TXT_OPT_MUSIC       L3("MUSIC",        "MUSICA",        "M" U_ACU "SICA")
+#define TXT_OPT_MUSIC       L3("MUSIC VOLUME", "VOLUMEN MUSICA", "VOLUME M" U_ACU "SICA")   // (11/12) antes MUSIC ON/OFF
 #define TXT_OPT_COLOR       L3("COLOR MODE",   "MODO COLOR",    "MODO DE COR")
 #define TXT_OPT_EXIT        L3("EXIT",         "SALIR",         "SAIR")
 

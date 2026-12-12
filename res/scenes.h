@@ -167,6 +167,14 @@ void victoryMusicEnd(void);
 // de game over, la pantalla de continue y el tema PCM del titulo la respetan; el SOUND TEST no (es explicito).
 extern bool bgmEnabled;
 
+// (11/12) La opcion MUSIC de OPTIONS pasa de ON/OFF a VOLUMEN: bgmLevel 0 (OFF) .. BGM_LEVEL_MAX (10 = como antes).
+// bgmEnabled = (bgmLevel != 0), asi que todo lo que ya miraba bgmEnabled sigue igual. musicScaleVol(vol) devuelve el volumen
+// FM/PSG (0..100) que pide el codigo, escalado por el nivel elegido: todo XGM2_setFMVolume/PSGVolume suelto debe pasar por ahi
+// (playMusicVol ya lo hace). Los PCM (efectos, voces, el titulo cantado de la intro) NO se escalan: XGM2 no regula su volumen.
+#define BGM_LEVEL_MAX 10
+extern u8 bgmLevel;
+u16 musicScaleVol(u16 vol);
+
 // Función auxiliar para limpiar la pantalla entre escenas.
 // keepAudio = TRUE: no detiene la música (para transiciones con música continua).
 void clearSceneEx(bool keepAudio);

@@ -197,8 +197,8 @@ static void goPlayJingle(void) {
     XGM2_stop();
     XGM2_setLoopNumber(0);           // una sola vez
     if (!bgmEnabled) return;         // (24/11) MUSIC OFF (OPTIONS): sin jingle
-    XGM2_setFMVolume(GO_MUSIC_VOL);
-    XGM2_setPSGVolume(GO_MUSIC_VOL);
+    XGM2_setFMVolume(musicScaleVol(GO_MUSIC_VOL));   // (11/12) volumen de OPTIONS
+    XGM2_setPSGVolume(musicScaleVol(GO_MUSIC_VOL));
     musicPlayTrack(music_gameover);   // (28/11) del paquete music_pack
 }
 
