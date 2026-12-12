@@ -2421,17 +2421,9 @@ bool initEnemyHoleSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette) {
     return TRUE;
 }
 
-// (11/12) Reporte de testers: los soldiers que saltan de los huecos del dojo no hacian ruido. Al aterrizar suena el mismo golpe
-// que cuando un Mouser sale de un hueco de la cloaca (mouser_landing_sfx; CH2, prioridad 9 como en baxter.c).
-static void holeLandSfx(void) {
-    if (!XGM2_playPCMEx(mouser_landing_sfx, sizeof(mouser_landing_sfx), SOUND_PCM_CH2, 9, TRUE, FALSE))
-        XGM2_playPCMEx(mouser_landing_sfx, sizeof(mouser_landing_sfx), SOUND_PCM_CH3, 9, TRUE, FALSE);
-}
-
 static void holeStep(Enemy* e) {
     s16 t = (s16)(ENEMY_HOLE_TIME - (s16)e->timer);       // 0..43
     s16 frame;
-    if (t == ENEMY_HOLE_JUMP) holeLandSfx();
     if (t < ENEMY_HOLE_JUMP) {
         // parabola: 0 -> APEX -> 0. Cuadro 1 al despegar y al caer, 2 arriba.
         s32 J = ENEMY_HOLE_JUMP;

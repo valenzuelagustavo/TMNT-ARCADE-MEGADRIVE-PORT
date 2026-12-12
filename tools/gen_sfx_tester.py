@@ -9,6 +9,9 @@
 #                               de cohete que sube de tono
 #   slash_swing.wav     0,19 s  el tajo de la lanza de Shogun (dojo, shogun.c): "fiuuu" de aire que baja de tono
 #   gun_cock.wav        0,27 s  Traag cargando el arma (6-1, traag.c): "clic-CLAC" metalico
+#   dojo_door_slide.wav 0,31 s  (11/12) las puertas de MADERA del dojo (dojo_props.c): corrediza japonesa; roce de madera sobre el
+#                               riel que se acelera y topa con el marco (golpe hueco y un rebote chico). Antes sonaba la del
+#                               ascensor (de metal)
 # Uso (desde la raiz): python3 tools/gen_sfx_tester.py
 # =============================================================================
 import os, wave
@@ -23,6 +26,11 @@ PEAK = 0.9
 
 def bp(x, lo, hi):
     sos = butter(2, [lo, hi], btype='band', fs=RATE, output='sos')
+    return sosfilt(sos, x)
+
+
+def lp(x, fc, order=2):
+    sos = butter(order, fc, btype='low', fs=RATE, output='sos')
     return sosfilt(sos, x)
 
 
@@ -105,8 +113,54 @@ def gun_cock():
     return out, n, 300, 3.5
 
 
+def dojo_door_slide():
+    """Puerta japonesa de madera (fusuma/shoji) que se desliza por su riel y topa con el marco."""
+    n = 8 * 256                                          # 0,31 s
+    t = np.arange(n) / RATE
+    rng = np.random.default_rng(41)
+    T_HIT = 0.175                                        # el choque contra el marco
+    # velocidad de la hoja: arranca con un tiron, se acelera y llega al tope a velocidad (frena de golpe)
+    v = np.clip((t - 0.015) / 0.050, 0, 1) ** 0.8
+    v = v * (0.85 + 0.15 * np.clip((t - 0.06) / 0.11, 0, 1)) * (t < T_HIT)
+    v = lp(v, 120, 1)
+    # roce grave de la madera sobre la madera (ruido tipo marron) + irregularidad del riel (modulacion lenta e irregular)
+    rumble = lp(rng.standard_normal(n), 380, 2)
+    irr = 0.65 + 0.35 * np.abs(lp(rng.standard_normal(n), 35, 2)) / 0.5
+    rumble = rumble / np.abs(rumble).max() * irr
+    # raspado agudo del riel (mas fuerte cuanto mas rapido)
+    scrape = bp(rng.standard_normal(n), 1100, 2600)
+    scrape = scrape / np.abs(scrape).max() * (0.5 + 0.5 * np.abs(lp(rng.standard_normal(n), 60, 2)) / 0.5)
+    # los topes de madera del riel: golpecitos que se aceleran con la velocidad
+    ticks = np.zeros(n)
+    ph = 0.0
+    for i in range(n):
+        ph += v[i] * (46 + 6 * np.sin(i * 0.013)) / RATE
+        if ph >= 1.0:
+            ph -= 1.0
+            L = min(26, n - i)
+            tt = np.arange(L) / RATE
+            ticks[i:i + L] += (0.5 + 0.5 * rng.random()) * np.sin(2 * np.pi * (520 + 140 * rng.random()) * tt) * np.exp(-tt / 0.004)
+    slide = (0.95 * rumble + 0.40 * scrape) * v ** 1.2 + 0.45 * ticks * v
+    # tiron inicial: la hoja se despega (un "tac" seco y chico)
+    tt = t[:int(0.04 * RATE)]
+    tac = (bp(rng.standard_normal(len(tt)), 500, 1800) * np.exp(-tt / 0.006)) * 0.9
+    slide[:len(tac)] += tac * 0.6
+    # choque contra el marco: golpe de madera hueca (dos modos) + chasquido, con un rebote chico
+    def knock(a, f1, f2, dec1, dec2, ns):
+        m = int(0.10 * RATE); tk = np.arange(m) / RATE
+        y = np.sin(2 * np.pi * f1 * tk) * np.exp(-tk / dec1) + 0.55 * np.sin(2 * np.pi * f2 * tk) * np.exp(-tk / dec2)
+        y += 0.7 * bp(rng.standard_normal(m), 400, 2400) * np.exp(-tk / 0.007) * ns
+        return a * y
+    hit = np.zeros(n)
+    for st, a, f1, f2 in ((T_HIT, 1.0, 310, 690), (T_HIT + 0.050, 0.38, 360, 760)):
+        k = knock(a, f1, f2, 0.032, 0.018, 1.0)
+        i = int(st * RATE); hit[i:i + len(k)] += k[:n - i]
+    y = 0.55 * slide / max(np.abs(slide).max(), 1e-9) + 1.0 * hit / np.abs(hit).max()
+    return y, n, 250, 2.4
+
 def main():
-    for name, fn in (('missile_launch', missile_launch), ('slash_swing', slash_swing), ('gun_cock', gun_cock)):
+    for name, fn in (('missile_launch', missile_launch), ('slash_swing', slash_swing), ('gun_cock', gun_cock),
+                     ('dojo_door_slide', dojo_door_slide)):
         y, n, fade, drive = fn()
         finish(y, n, fade, name, drive)
 

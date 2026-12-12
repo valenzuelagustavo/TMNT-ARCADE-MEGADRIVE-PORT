@@ -500,3 +500,7 @@ WAV gun_cock_sfx       "audio/6650/gun_cock.wav"       XGM2 6650
 // (MONO 8 bit 8000 Hz, 0,77 s, pico 53%); tools/gen_tiger_sfx.py -> audio/6650/tiger.wav (puntas recortadas, rms 27%, 6650 Hz): 5.120 B.
 // LITE no lleva el dojo: se saca ahi (gen_lite_res.py).
 WAV tiger_sfx "audio/6650/tiger.wav" XGM2 6650
+
+// (11/12) Puertas de madera del dojo (src/dojo_props.c): corrediza japonesa, sintetizada (tools/gen_sfx_tester.py, 0,31 s, 2.048 B).
+// Reemplaza al elevator_door_sfx (metalico) que sonaba ahi. LITE no lleva el dojo: se saca ahi (gen_lite_res.py).
+WAV dojo_door_sfx "audio/6650/dojo_door_slide.wav" XGM2 6650
