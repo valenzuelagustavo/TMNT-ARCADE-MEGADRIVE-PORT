@@ -246,7 +246,8 @@ bool shredderIsReady(const ShredderBoss* s) {
 
 static bool canBeHit(const ShredderBoss* s) {
     if (!s->sprite || s->invuln) return FALSE;
-    // (03/12) Tambien alineandose y cargando el rayo (arcade: un golpe lo cancela).
+    // (03/12) Tambien alineandose y cargando el rayo. (12/12) Se lo puede golpear (recibe el dano) pero el golpe YA NO cancela
+    // el rayo (ver shredderPlayerHits).
     return s->state == SHRED_WALK || s->state == SHRED_RAYLINE || s->state == SHRED_RAY ||
            (s->state == SHRED_ATTACK && s->atk < 3);
 }
@@ -313,9 +314,12 @@ bool shredderPlayerHits(ShredderBoss* s, Player** pls, u8 nPl, s8* killer) {
             if (killer) *killer = (s8)k;
             return TRUE;
         }
-        bool wasRay = (s->state == SHRED_RAY || s->state == SHRED_RAYLINE);
+        // (12/12) EL RAYO NO SE CANCELA: alineandose, cargando o disparando, el golpe le saca vida (y suena, flash e invulnerabilidad
+        // corta) pero no lo interrumpe: sin retroceso, sin pose de golpeado, sin contraataque y sin romper la armadura / el casco
+        // en este golpe (el que viene despues de terminar el rayo, con la vida ya por debajo del umbral, lo hace). Antes (03/12,
+        // arcade) un golpe lo cancelaba y reintentaba enseguida (rayWait = 1).
+        if (s->state == SHRED_RAY || s->state == SHRED_RAYLINE) return FALSE;
         hideExtras(s);
-        if (wasRay) s->rayWait = 1;          // (03/12) rayo cancelado: reintenta enseguida
         if (armorBreak) {
             helmetOff(s, x, y);              // sale volando la pieza
             s->hits = 0;
@@ -371,6 +375,8 @@ static void startRayLine(ShredderBoss* s) {
 static void startRay(ShredderBoss* s) {
     rayOwner = s;
     enter(s, SHRED_RAY);
+    // (12/12) Chisporroteo de la carga del rayo (las chispas de la espada): electric_shock con mas ganancia (shredder_ray_sfx).
+    XGM2_playPCMEx(shredder_ray_sfx, sizeof(shredder_ray_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
     if (!s->fx)
         s->fx = SPR_addSprite(&shredder_fx, -40, -40, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (s->fx) {
@@ -414,7 +420,8 @@ static void beamFire(ShredderBoss* s, s16 x, s16 y) {
         SPR_setDepth(parts[i], 0x7000);
         SPR_setVisibility(parts[i], VISIBLE);
     }
-    XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+    // (12/12) El disparo: electric_shock sonaba casi inaudible (rms 7,6 %); shredder_ray_sfx es el mismo sonido con ganancia x2,9.
+    XGM2_playPCMEx(shredder_ray_sfx, sizeof(shredder_ray_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
 }
 
 // (25/10) El rayo son TRES rayitos que se abren en abanico (arriba, centro,

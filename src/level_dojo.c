@@ -219,7 +219,11 @@ static bool dojoExitStep(Player** pls, u8 nPl, s16 camX) {
         bool clear = TRUE;
         for (u8 k = 0; k < nPl; k++)
             if (dexSt[k] != DX_GONE && dexInZone(pls[k])) clear = FALSE;
-        if (clear || dexT >= DEX_CLEAR_MAX) { dexPhase = DXP_OPEN; dexPhaseT = 0; }
+        if (clear || dexT >= DEX_CLEAR_MAX) {
+            dexPhase = DXP_OPEN; dexPhaseT = 0;
+            // (12/12) Se abre la puerta del piso: el sonido de las puertas de ascensor (el mismo del 1-1 y del Technodrome).
+            XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        }
     } else if (dexPhase == DXP_OPEN) {
         if (dexPhaseT >= 8 * DEX_FRAME_T + DEX_OPEN_HOLD) { dexPhase = DXP_ENTER; dexPhaseT = 0; }
     }

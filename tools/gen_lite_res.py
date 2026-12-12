@@ -62,6 +62,7 @@ SFX_ALIAS = {
     'iron_ball_sfx': 'foot_soldier_explode',
     'hydrant_sfx': 'hydrant_water_sfx',
     'drill_sfx': 'elevator_tecnodrome_sfx',   # (08/12) 15.360 B
+    'shredder_ray_sfx': 'electric_shock_sfx', # (12/12) el rayo de Shredder = electric_shock con ganancia: LITE usa el original (7.680 B menos)
     'boss_hit': 'boss_hit_v2_sfx',            # (08/12) 1.280 B (res/player.c lo define a mano: no ve src/audio.h)
 }
 

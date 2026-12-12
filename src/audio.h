@@ -19,6 +19,7 @@
 #define iron_ball_sfx      foot_soldier_explode   // explosion / golpe de ruido, espectro 0.99 igual
 #define hydrant_sfx        hydrant_water_sfx      // el hidrante: chorro de agua, espectro 0.99 igual
 #define drill_sfx          elevator_tecnodrome_sfx // (08/12) el taladro: zumbido mecanico, espectro 0.95 igual (se relanza solo al terminar, el largo no importa): 15.360 B
+#define shredder_ray_sfx   electric_shock_sfx  // (12/12) el rayo de Shredder: en FULL es el mismo sonido con ganancia x2,9 (7.680 B)
 #define boss_hit           boss_hit_v2_sfx        // (08/12) el golpe al jefe: espectro 0.93 igual: 1.280 B. OJO: res/player.c no ve esta lista (define lo mismo a mano)
 #endif
 

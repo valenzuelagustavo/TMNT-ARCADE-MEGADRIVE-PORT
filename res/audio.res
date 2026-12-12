@@ -507,3 +507,8 @@ WAV tiger_sfx "audio/6650/tiger.wav" XGM2 6650
 // (11/12) Puertas de madera del dojo (src/dojo_props.c): corrediza japonesa, sintetizada (tools/gen_sfx_tester.py, 0,31 s, 2.048 B).
 // Reemplaza al elevator_door_sfx (metalico) que sonaba ahi. LITE no lleva el dojo: se saca ahi (gen_lite_res.py).
 WAV dojo_door_sfx "audio/6650/dojo_door_slide.wav" XGM2 6650
+
+// (12/12) El rayo de la mano de Shredder (src/shredder_boss.c: la carga y el disparo): electric_shock con ganancia x2,9 (rms 22 %;
+// el original sale con rms 7,6 % y casi no se oia). tools/gen_shredder_ray_sfx.py -> audio/6650/shredder_ray.wav: 7.680 B.
+// LITE no lo lleva: usa electric_shock_sfx (alias en src/audio.h y gen_lite_res.py).
+WAV shredder_ray_sfx "audio/6650/shredder_ray.wav" XGM2 6650
