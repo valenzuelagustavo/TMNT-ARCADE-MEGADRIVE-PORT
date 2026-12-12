@@ -1517,7 +1517,9 @@ bool tntUpdateEx(s16 camX, s16 camY) {
             tnt.sprite = NULL;
             tntReserveFree();          // (10/12) el lugar apartado en el vuelo, para la explosion
             // (20/11) La explosion de Baxter (128x128), centrada donde la chica; si no entra en la VRAM, la chica de antes.
-            tnt.big = baxBoomStart(tnt.x1, (s16)(tnt.y1 - TNT_EXPLOSION_W / 2), tnt.palette, camX, camY);
+            // (11/12) En 2 jugadores (reales o CPU) siempre la mediana (explosion_sprite, 64x64): la grande solo en 1 jugador.
+            tnt.big = (bool)(numJugadores() < 2) &&
+                      baxBoomStart(tnt.x1, (s16)(tnt.y1 - TNT_EXPLOSION_W / 2), tnt.palette, camX, camY);
             if (!tnt.big) {
                 tnt.sprite = SPR_addSprite(&explosion_sprite, 0, 0,
                                            TILE_ATTR(tnt.palette, TRUE, FALSE, FALSE));

@@ -9111,3 +9111,8 @@ Reporte (video de Gustavo): saltando desde el piso a la IZQUIERDA de la platafor
 - `src/bebop.c`: al pasar de BEBOP_WINDUP a BEBOP_CHARGE suena `rocksteady_charge_sfx` (mismo canal PCM 3 y prioridad 15 que usa Rocksteady al empezar a correr; en la embestida doble suenan los dos, el segundo reinicia el sonido).
 - `bebopEnter`: al salir de BEBOP_CHARGE (pared, golpe, caida, muerte, cancelacion de la doble) se corta el PCM del canal 3, igual que Rocksteady al terminar la embestida o caer.
 - Solo se probo en emulador; no se probo en consola.
+
+## 380 - 11/12 - Dinamita: en 2 jugadores la explosion es la mediana
+- `src/enemy.c` (tntUpdate, fin del ultimo rebote): `tnt.big` solo se pide con `numJugadores() < 2`. Con 2 jugadores (reales o CPU co-op, `numJugadores()` vale 2 en ambos) la dinamita explota con `explosion_sprite` (64x64), que ya era el respaldo cuando no habia VRAM para la de Baxter (128x128); el lugar de VRAM apartado en el vuelo (tntReserveTry) es del tamano de esa.
+- Con 1 jugador sigue la grande. No cambia el area ni el dano de la explosion, solo el dibujo.
+- Solo se probo en emulador; no se probo en consola.
