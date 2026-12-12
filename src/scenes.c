@@ -1883,6 +1883,14 @@ static void p2InviteShow(void) {
     if (hudSprite2) SPR_setAnim(hudSprite2, hudInviteAnim());
 }
 
+// (12/12) Hay lugar en el motor de sprites para el sprite del P2? Un jefe grande (los dos Mouser de 4-1, 112x112) mas los
+// soldados y el KO del P1 pueden dejar sin bloque libre: initPlayer devolvia un jugador SIN sprite (invisible y, antes del
+// arreglo de playerCanBeHitRaw, un crash al pegarle). sprVramFits desfragmenta si hace falta; mientras no hay lugar el START
+// del P2 no confirma (la seleccion sigue abierta: se aprieta de nuevo).
+static bool p2RoomForSprite(u8 ch) {
+    return sprVramFits(playerSheetDef((u8)(ch < 4 ? ch : 0))->maxNumTile);
+}
+
 u8 p2JoinPoll(u16 baseCol) {
     u16 joy = JOY_readJoypad(playerJoy(1));
 
@@ -1904,7 +1912,7 @@ u8 p2JoinPoll(u16 baseCol) {
         hudPortraitShow(1, p2jSel);
         if (hudSprite2) SPR_setAnim(hudSprite2, hudAnimForChar[p2jSel & 3]);
 
-        if (justPressedJoy(joy, p2jPrevJoy, BUTTON_START)) {
+        if (justPressedJoy(joy, p2jPrevJoy, BUTTON_START) && p2RoomForSprite(p2jSel)) {
             hudPortraitHide(1);
             // (09/10) La tortuga del P2 queda anotada ACA, para todos los
             // niveles: los que no la guardaban (8-1, 9-1, stage_level) dejaban

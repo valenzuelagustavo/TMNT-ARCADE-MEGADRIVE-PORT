@@ -2779,6 +2779,10 @@ bool playerCanBeHit(const Player* p) {
 // playerCanBeHit* da siempre FALSE y los soldiers creian que la tortuga estaba siempre en el piso y dejaban de
 // buscarla. El dano sigue cortado por playerCanBeHit/playerCanBeHitAir.
 bool playerCanBeHitRaw(const Player* p) {
+    // (12/12) SIN SPRITE (initPlayer no encontro lugar: un P2 que entra en plena partida con jefes grandes en pantalla) no hay a
+    // quien pegarle: startVolteo / kdShow leian p->sprite->definition con p->sprite == NULL -> ADDRESS ERROR (reporte: 4-1, dos
+    // Mouser, continue + P2 en el mismo START).
+    if (!p->sprite) return FALSE;
     if (p->gameOver) return FALSE;     // (01/10) fuera de juego
     if (p->invincible > 0) return FALSE;
     // Dentro de la boca de tormenta no la alcanza nada (esta bajo tierra).
@@ -2810,6 +2814,7 @@ bool playerCanBeHitAir(const Player* p) {
 }
 
 bool playerCanBeHitAirRaw(const Player* p) {   // (01/12) sin el codigo de prueba, ver playerCanBeHitRaw
+    if (!p->sprite) return FALSE;      // (12/12) sin sprite no se la golpea (ver playerCanBeHitRaw)
     if (p->gameOver) return FALSE;     // (01/10) fuera de juego
     if (p->invincible > 0) return FALSE;
     if (p->mhPhase != 0) return FALSE;
@@ -2886,6 +2891,7 @@ static bool pendingFly = FALSE;    // (13/11) lo arma playerHitBarsFly para el g
 static void playerTakeHitEx(Player* p, s16 attackerX, u8 bars, bool volteo, bool exact) {
     bool fly = pendingFly;
     pendingFly = FALSE;
+    if (!p->sprite) return;            // (12/12) por las dudas: golpes que no pasaron por playerCanBeHit* (ver playerCanBeHitRaw)
     p->slashGuard = 0;
     // (26/10) Slash: al golpearlo suena lo mismo que cuando le pegan a un jefe.
     if (p->isSlash) XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
