@@ -9194,3 +9194,9 @@ Pedido: la parte de arriba de la capsula taladro (mide ~170 px y asoma por la fr
 - `src/level_snow.c`, `lvlSnowInit`: `hudFramesToFront()` (el mismo recurso que usa el sewer con sus caños y stage_level.c con fgTop): marcos y retratos a SPR_MIN_DEPTH. Vale hasta el proximo hudInit, o sea toda la escena de nieve (1P y 2P).
 - Lo que se ve: el borde de cada marco pasa por delante de la capsula. El INTERIOR del marco es transparente (se ve el fondo del cielo), asi que por dentro de los marcos y en los huecos entre ellos la capsula igual se asoma; el texto PRESS START / puntaje (plano, prioridad alta) ya iba por encima.
 - Verificado solo en emulador (ROM de prueba sin oleadas, god mode, capturas con la capsula entera: el borde de P2 tapa la capsula); NO probado en consola ni en 2P.
+
+## 391 — Menu de cantidad de jugadores: CO-OP CPU como renglon propio (12/12)
+Pedido: que el co-op con la CPU sea visible en el menu, entre "2 TURTLES" y "OPTIONS".
+- Antes (03/12) "2 TURTLES" pasaba a "CO-OP CPU" apretando DERECHA (escondido). Ahora el menu tiene 4 renglones: **1 TURTLE | 2 TURTLES | CO-OP CPU | OPTIONS**; ARRIBA/ABAJO los recorre (con vuelta) y se sacó el atajo de DERECHA/IZQUIERDA.
+- `src/scenes.c`: `MENU_N 4`, `MENU_OPT_COOP 2`, `MENU_OPT_OPTIONS 3`; `menuDraw` dibuja los 4; el primer renglon sube una fila de tiles (`MENU_ROW` 18 -> 17, y = 136) y se limpian 8 filas (17..24) para que el ultimo no toque el "(C) KONAMI 1989" (fila 25 del plano A). Al confirmar: opciones 0/1/2 fijan `cantidadJugadores` 1/2/2 y `coopCpu = (opcion == 2)`; la 3 va a OPCIONES como siempre. Textos: `TXT_MENU_COOP` ya existia ("CO-OP CPU" en los 3 idiomas).
+- Verificado solo en emulador (captura del menu con el cursor en cada renglon; confirmando cada opcion: 1P -> np 1 / coop 0, 2 TURTLES -> np 2 / coop 0, CO-OP CPU -> np 2 / coop 1, OPTIONS -> pantalla GAME OPTION). NO probado en consola, ni jugando el co-op despues del menu.

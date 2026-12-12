@@ -2219,26 +2219,30 @@ static const u16 godSeq[GOD_LEN] = {
 // misma fuente arcade que usa todo el resto del juego), en vez de la imagen
 // con las letras del arte (title_menu3/4, sacadas de ROM). Renglones cada 16 px
 // (2 filas de tiles): filas 18, 20 y 22 (y = 144, 160, 176). (04/12) Ya no hay
-// opcion de 4 jugadores: siempre son 3 renglones.
+// opcion de 4 jugadores: siempre son 3 renglones. (12/12) Ahora son 4 (1 TURTLE, 2 TURTLES, CO-OP CPU, OPTIONS): el
+// primero sube una fila de tiles (17, y = 136) para que el ultimo (fila 23) no pise el "(C) KONAMI 1989" del arte.
 #define MENU_COL         17   // texto desde x = 136 (la cabecita termina en x = 126)
-#define MENU_ROW         18   // primer renglon con 3 opciones (y = 144)
-// (04/12) 3 renglones desde la fila MENU_ROW (18, 20, 22): se limpian 6 filas de tiles y no se toca la 25 del plano A (la
-// mitad de arriba del "(C) KONAMI 1989" del arte, y = 200..207).
-#define MENU_ROWS_SPAN    6
+#define MENU_ROW         17   // primer renglon de 4 opciones (y = 136)
+// (04/12) renglones desde la fila MENU_ROW: se limpian sus filas de tiles y no se toca la 25 del plano A (la mitad de arriba
+// del "(C) KONAMI 1989" del arte, y = 200..207). (12/12) 4 renglones: filas 17, 19, 21, 23 -> se limpian 17..24 (8 filas).
+#define MENU_ROWS_SPAN    8
+#define MENU_N            4    // 1 TURTLE | 2 TURTLES | CO-OP CPU | OPTIONS
+#define MENU_OPT_COOP     2
+#define MENU_OPT_OPTIONS  3
 #define MENU_TEXT_W      12   // ancho a limpiar, en tiles
 #define MENU_ITEM_Y0    (MENU_ROW * 8)
 #define MENU_ITEM_STEP   16
 #define MENU_CURSOR_X   104   // la cabecita, como en el arte
 #define MENU_CURSOR_DY   -6   // la cabecita (16 px) centrada en el renglon de texto
 
-// Dibuja el menu de cantidad de jugadores (3 renglones).
+// Dibuja el menu de cantidad de jugadores (4 renglones).
 // La fuente es title_font con PAL2 (cargada en showPlayerSelect).
 static void menuDraw(void) {
     VDP_clearTileMapRect(BG_A, MENU_COL, MENU_ROW, MENU_TEXT_W, MENU_ROWS_SPAN);
-    // (03/12) "2 TURTLES" pasa a "CO-OP CPU" con DERECHA (ver showPlayerSelect).
-    const char* const l2p = coopCpu ? TXT_MENU_COOP : TXT_MENU_2P;
-    const char* const labels[3] = { TXT_MENU_1P, l2p, TXT_MENU_OPTIONS };
-    for (u8 i = 0; i < 3; i++)
+    // (12/12) "CO-OP CPU" (2 tortugas, la segunda de la CONSOLA; 03/12) es un renglon propio, visible, entre 2 TURTLES y OPTIONS
+    // (antes se escondia detras de DERECHA sobre "2 TURTLES").
+    const char* const labels[MENU_N] = { TXT_MENU_1P, TXT_MENU_2P, TXT_MENU_COOP, TXT_MENU_OPTIONS };
+    for (u8 i = 0; i < MENU_N; i++)
         VDP_drawText(labels[i], MENU_COL, (u16)(MENU_ROW + i * 2));
 }
 
@@ -2303,7 +2307,7 @@ SceneId showPlayerSelect() {
     PAL_setPalette(PAL2, title_font_pal.data, CPU);
     VDP_setTextPalette(PAL2);
 
-    // Menu (3 filas).
+    // Menu (4 filas).
     menuDraw();
 
     buildVersionDraw();   // (26/10) version del build, abajo a la derecha
@@ -2392,16 +2396,10 @@ SceneId showPlayerSelect() {
             }
         }
 
-        const u8 nOpts = 3;
+        const u8 nOpts = MENU_N;
         if (justPressedJoy(value, prev, BUTTON_UP))   selectedOption = (u8)((selectedOption + nOpts - 1) % nOpts);
         if (justPressedJoy(value, prev, BUTTON_DOWN)) selectedOption = (u8)((selectedOption + 1) % nOpts);
         if (selectedOption >= nOpts) selectedOption = 0;
-
-        // (03/12) Sobre "2 TURTLES": DERECHA -> "CO-OP CPU" (la segunda tortuga la maneja la consola), IZQUIERDA -> vuelve.
-        if (selectedOption == 1) {
-            if (justPressedJoy(value, prev, BUTTON_RIGHT) && !coopCpu) { coopCpu = TRUE;  menuDraw(); }
-            else if (justPressedJoy(value, prev, BUTTON_LEFT) && coopCpu) { coopCpu = FALSE; menuDraw(); }
-        }
 
         SPR_setPosition(cursor, MENU_CURSOR_X,
                         MENU_ITEM_Y0 + selectedOption * MENU_ITEM_STEP + MENU_CURSOR_DY);
@@ -2420,12 +2418,12 @@ SceneId showPlayerSelect() {
         return SCENE_DEMO;              // (10/12) la demo, y de ahi a los perfiles
     }
 
-    // 0 -> 1 jugador | 1 -> 2 jugadores | 2 -> OPCIONES.
+    // 0 -> 1 jugador | 1 -> 2 jugadores | 2 -> 2 jugadores con la CPU (CO-OP CPU) | 3 -> OPCIONES.
     // (OPCIONES no toca cantidadJugadores: vuelve acá al salir.)
-    const u8 optOptions = 2;
+    const u8 optOptions = MENU_OPT_OPTIONS;
     if (selectedOption < optOptions) {
-        cantidadJugadores = (u8)(selectedOption + 1);
-        if (selectedOption != 1) coopCpu = FALSE;   // (03/12) CO-OP CPU solo vale confirmando la opcion de 2 jugadores
+        cantidadJugadores = (u8)(selectedOption == 0 ? 1 : 2);
+        coopCpu = (selectedOption == MENU_OPT_COOP);   // (03/12) CO-OP CPU; (12/12) ahora es su propio renglon
         slashMode = FALSE;   // (27/11) truco de SLASH desactivado
         // "COWABUNGA!" al confirmar la cantidad de jugadores (14/09).
         // Se sostiene la pantalla lo que dura el wav ANTES de irse a
