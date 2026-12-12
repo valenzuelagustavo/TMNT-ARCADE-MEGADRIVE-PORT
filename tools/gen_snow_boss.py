@@ -198,4 +198,6 @@ def disco():
 if __name__ == '__main__':
     tora()
     iceball()
-    disco()
+    # (11/12) El disco (arte nuevo del artista, 56x48) y su sombra los genera tools/gen_snow_drill.py: este disco() viejo (64x64)
+    # pisaria snow_disco.png con el formato anterior.
+    # disco()

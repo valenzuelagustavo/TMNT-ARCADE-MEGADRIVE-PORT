@@ -1,0 +1,178 @@
+// ===========================================================================
+// snow_drill.c - la perforadora del nivel de nieve (11/12). Ver snow_drill.h.
+// ===========================================================================
+// Mismos tiempos del arcade que la capsula de la Factory (factory_fx.c, stage/drill_arrival.c):
+// 192 f de temblor con el taladro sonando y nada a la vista, 222 f subiendo, 112 f quieta (temblor hasta los 64; ahi
+// para el taladro y suena la puerta) y la puerta baja en los ultimos 39 f. La musica se corta al empezar (como alla); la
+// del jefe la arranca Tora con su voz (level_snow.c), por eso aca NO se reanuda la del nivel.
+// A diferencia de la Factory, los cuadros los sube el motor de sprites (SPR_setFrame; sprite_upload_retry reintenta lo
+// que no entra en la cola de DMA): el cuerpo cambia de cuadro unas 30 veces en 222 f.
+// ===========================================================================
+#include "snow_drill.h"
+#include "snow_drill_gen.h"
+#include "level_snow_far.h"
+#include "stage_level.h"
+#include "enemy.h"         // sprVramFits
+#include "audio.h"
+#include "sfx_mix.h"
+
+#define SDR_SCREEN_W     320
+#define SDR_RUMBLE_T     192
+#define SDR_RISE_T       222
+#define SDR_SHAKE_END     64
+#define SDR_OPEN_T       112
+#define SDR_DOOR_STEP_T    3
+#define SDR_SLIDE_T0     (SDR_OPEN_T - SDR_DOOR_FRAMES * SDR_DOOR_STEP_T)
+// Profundidades (SGDK: menor = mas adelante). Los personajes usan -y (y de 132 a 216).
+#define SDR_DEPTH_BACK   (-131)    // detras de todos
+#define SDR_DEPTH_FRONT  (-250)    // delante de todos (el jefe asoma por el hueco)
+
+enum { SDR_OFF, SDR_RUMBLE, SDR_EMERGE, SDR_DOOR, SDR_DONE };
+static struct {
+    u8      st;
+    bool    opened, cover;
+    s16     x, baseY;              // eje (mundo), piso (mundo)
+    u16     t;
+    u8      frame, doorFr;
+    Sprite* s;
+    Sprite* door;
+    Sprite* inner;
+} sdr;
+
+void sdrInit(void) {
+    sdr.st = SDR_OFF; sdr.s = sdr.door = sdr.inner = NULL;
+    sdr.opened = FALSE; sdr.cover = FALSE;
+}
+
+bool sdrActive(void) { return sdr.st != SDR_OFF; }
+bool sdrOpened(void) { return sdr.opened; }
+// Esquina de arriba de la celda (mundo): x = eje - SDR_AXIS_X, y = piso - SDR_BASE_Y.
+s16  sdrDoorX(void) { return (s16)(sdr.x - SDR_AXIS_X + SDR_DOOR_CX); }
+s16  sdrDoorY(void) { return (s16)(sdr.baseY - SDR_BASE_Y + SDR_DOOR_FLOOR_Y); }
+
+static void sdrDepths(void) {
+    if (sdr.s)     SPR_setDepth(sdr.s,     sdr.cover ? SDR_DEPTH_FRONT : SDR_DEPTH_BACK);
+    // El interior queda detras del jefe (que tiene profundidad -y, y = el piso del hueco) y delante del resto.
+    if (sdr.inner) SPR_setDepth(sdr.inner, sdr.cover ? (s16)(-sdrDoorY() + 1) : (s16)(SDR_DEPTH_BACK + 3));
+    if (sdr.door)  SPR_setDepth(sdr.door,  sdr.cover ? (s16)(-sdrDoorY() + 1) : (s16)(SDR_DEPTH_BACK + 1));
+}
+
+void sdrCover(bool on) {
+    if (sdr.cover == on) return;
+    sdr.cover = on;
+    sdrDepths();
+}
+
+bool sdrStart(s16 axisX, s16 baseY) {
+    if (sdr.st != SDR_OFF) return FALSE;
+    // Cuerpo + puerta + interior juntos: nunca queda el hueco abierto sin puerta o sin fondo.
+    if (!sprVramFits((u16)(snow_drill.maxNumTile + snow_drill_door.maxNumTile + snow_drill_inner.maxNumTile)))
+        return FALSE;
+    sdr.s = SPR_addSpriteEx(&snow_drill, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE),
+                            SPR_FLAG_AUTO_VRAM_ALLOC | SPR_FLAG_AUTO_TILE_UPLOAD | SPR_FLAG_AUTO_VISIBILITY);
+    if (!sdr.s) return FALSE;
+    sdr.door  = SPR_addSprite(&snow_drill_door,  -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    sdr.inner = SPR_addSprite(&snow_drill_inner, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    if (!sdr.door || !sdr.inner) {                 // sin lugar para las tres: nada (se reintenta)
+        SPR_releaseSprite(sdr.s); sdr.s = NULL;
+        if (sdr.door)  { SPR_releaseSprite(sdr.door);  sdr.door = NULL; }
+        if (sdr.inner) { SPR_releaseSprite(sdr.inner); sdr.inner = NULL; }
+        return FALSE;
+    }
+    SPR_setAutoAnimation(sdr.s, FALSE);
+    SPR_setAutoAnimation(sdr.door, FALSE);
+    SPR_setAutoAnimation(sdr.inner, FALSE);
+    SPR_setAnimAndFrame(sdr.s, 0, 0);
+    SPR_setVisibility(sdr.s, HIDDEN);              // primero solo el temblor
+    SPR_setVisibility(sdr.door, HIDDEN);
+    SPR_setVisibility(sdr.inner, HIDDEN);
+    sdr.x = axisX; sdr.baseY = baseY;
+    sdr.st = SDR_RUMBLE; sdr.t = 0; sdr.frame = 0; sdr.doorFr = 0;
+    sdr.opened = FALSE; sdr.cover = FALSE;
+    sdrDepths();
+    XGM2_stop();
+    XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    stageDrillShake(TRUE);
+    return TRUE;
+}
+
+// El taladro sigue sonando mientras tiembla: si termino (o lo piso otro sonido del canal) se relanza.
+static void sdrDrillSfx(void) {
+    if (!XGM2_isPlayingPCM(SOUND_PCM_CH3_MSK) && (sdr.t & 15) == 0)
+        XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+}
+
+static void sdrRiseFrame(u8 k) {
+    sdr.frame = k;
+    SPR_setAnimAndFrame(sdr.s, (s16)(k / SDR_ROW_FRAMES), (s16)(k % SDR_ROW_FRAMES));
+}
+
+// La puerta baja: cuadro k (6 px); el ultimo ya no tapa nada y se suelta.
+static void sdrDoorFrame(u8 k) {
+    if (k == sdr.doorFr) return;
+    sdr.doorFr = k;
+    if (!sdr.door) return;
+    if (k >= SDR_DOOR_FRAMES - 1) { SPR_releaseSprite(sdr.door); sdr.door = NULL; return; }
+    SPR_setFrame(sdr.door, k);
+}
+
+void sdrUpdate(s16 camX) {
+    if (sdr.st == SDR_OFF) return;
+    const s16 sx = (s16)(sdr.x - SDR_AXIS_X - camX);
+    switch (sdr.st) {
+    case SDR_RUMBLE:                               // tiembla, la maquina todavia no se ve
+        sdr.t++;
+        sdrDrillSfx();
+        if (sdr.t >= SDR_RUMBLE_T) {
+            sdr.st = SDR_EMERGE; sdr.t = 0; sdr.frame = 0;
+            SPR_setVisibility(sdr.s, VISIBLE);
+        }
+        break;
+    case SDR_EMERGE: {                             // sube: los 30 cuadros repartidos en SDR_RISE_T
+        sdr.t++;
+        sdrDrillSfx();
+        u16 fr = (u16)(((u32)sdr.t * SDR_RISE_FRAMES) / SDR_RISE_T);
+        if (fr >= SDR_RISE_FRAMES) fr = SDR_RISE_FRAMES - 1;
+        if (fr != sdr.frame) sdrRiseFrame((u8)fr);
+        if (sdr.t >= SDR_RISE_T) { sdr.st = SDR_DOOR; sdr.t = 0; }
+        break;
+    }
+    case SDR_DOOR:
+        sdr.t++;
+        if (sdr.t < SDR_SHAKE_END) sdrDrillSfx();
+        if (sdr.t == SDR_SHAKE_END) {              // para el taladro y suena la puerta
+            stageDrillShake(FALSE);
+            XGM2_stopPCM(SOUND_PCM_CH3);
+            XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        }
+        if (sdr.t == SDR_SLIDE_T0) {               // empieza a bajar la puerta: el cuerpo pasa a la version sin puerta
+            SPR_setAnimAndFrame(sdr.s, 3, 0);
+            if (sdr.inner) { SPR_setFrame(sdr.inner, 0); SPR_setVisibility(sdr.inner, VISIBLE); }
+            if (sdr.door)  { SPR_setFrame(sdr.door, 0);  SPR_setVisibility(sdr.door, VISIBLE); }
+        }
+        if (sdr.t > SDR_SLIDE_T0 && sdr.t <= SDR_OPEN_T)
+            sdrDoorFrame((u8)((sdr.t - SDR_SLIDE_T0) / SDR_DOOR_STEP_T));
+        if (sdr.t >= SDR_OPEN_T) {
+            sdr.opened = TRUE;
+            sdr.st = SDR_DONE;
+        }
+        break;
+    default:
+        break;
+    }
+    // Pegada al fondo: tiembla con el (stageShakeNow).
+    const s16 shk = stageShakeNow();
+    const s16 sy = (s16)(sdr.baseY - SDR_BASE_Y - stageCamY);
+    if (sdr.s)     SPR_setPosition(sdr.s,     (s16)(sx + shk), sy);
+    if (sdr.door)  SPR_setPosition(sdr.door,  (s16)(sx + shk + SDR_DOOR_X), (s16)(sy + SDR_DOOR_Y));
+    if (sdr.inner) SPR_setPosition(sdr.inner, (s16)(sx + shk + SDR_DOOR_X), (s16)(sy + SDR_DOOR_Y));
+}
+
+void sdrRelease(void) {
+    if (sdr.s)     { SPR_releaseSprite(sdr.s);     sdr.s = NULL; }
+    if (sdr.door)  { SPR_releaseSprite(sdr.door);  sdr.door = NULL; }
+    if (sdr.inner) { SPR_releaseSprite(sdr.inner); sdr.inner = NULL; }
+    if (sdr.st == SDR_RUMBLE || sdr.st == SDR_EMERGE || sdr.st == SDR_DOOR) stageDrillShake(FALSE);
+    sdr.st = SDR_OFF;
+    sdr.opened = FALSE;
+}

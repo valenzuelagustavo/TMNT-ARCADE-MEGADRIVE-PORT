@@ -53,6 +53,7 @@
 #include "level1_far.h"      // (30/11) sprites mudados a FAR
 #include "tora.h"              // (23/10) el jefe y las esferas de hielo
 #include "level_snow_far.h"    // (23/10, mapper) snow_disco, snow_disco_sh, (30/11) bg_snow_tiles
+#include "snow_drill.h"        // (11/12) la perforadora de la que sale Tora
 #include "frosty.h"             // (27/10) el muneco de nieve robot
 #include "baxter_res.h"         // (23/10) baxter_boom / rat_boom: el disco explota
 #include "boss_vo.h"            // (24/10) la voz de Tora antes del tema
@@ -757,8 +758,10 @@ static void rainUpdate(Player** pls, u8 nPl, s16 camX) {
 // (snow_disco, 3 cuadros, con su sombra en el piso). Decorado; (23/10) en
 // PAL0, la del fondo, para no parpadear con el jefe. Aparece cuando entra en
 // camara.
+// (11/12) Arte nuevo del artista (56x48 en vez de 64x64, menos VRAM) y corrido a la izquierda: a su derecha sale del piso
+// la perforadora (snow_drill.c) de la que sale Tora.
 // ---------------------------------------------------------------------------
-#define DISCO_X        (LVLSNOW_W - 104)   // centro (mundo)
+#define DISCO_X        (LVLSNOW_W - 176)   // centro (mundo)
 #define DISCO_LANE      150                // donde esta la sombra
 #define DISCO_TOP        54                // borde de arriba (pantalla), sin vaiven
 #define DISCO_ANIM        8
@@ -787,8 +790,9 @@ static void discoUpdate(s16 camX) {
     }
     disco.t++;
     SPR_setFrame(disco.s, (s16)((disco.t / DISCO_ANIM) % 3));
-    SPR_setPosition(disco.s, (s16)(sx - 32),
-                    (s16)(DISCO_TOP + discoBob[(disco.t >> 3) & 15] - stageCamY));
+    // (11/12) celda de 56x48 con la esfera apoyada abajo: su centro queda en DISCO_TOP + 34 (como antes, END_DISCO_CY)
+    SPR_setPosition(disco.s, (s16)(sx - 28),
+                    (s16)(DISCO_TOP + 8 + discoBob[(disco.t >> 3) & 15] - stageCamY));
     if (disco.sh) SPR_setPosition(disco.sh, (s16)(sx - 28), (s16)(DISCO_LANE - 8 - stageCamY));
 }
 
@@ -801,19 +805,64 @@ static void endFlashOff(void);
 static bool endWhite;            // (24/10) flash blanco del final
 static void endRelease(void);
 
+// (11/12) La perforadora (snow_drill.c) sale del piso a la derecha del disco, se abre y de adentro sale Tora.
+// bossPh: 0 = esperando lugar en la VRAM para la perforadora, 1 = temblor / subida / puerta, 2 = Tora ya salio.
+#define SDR_AXIS_WX       (LVLSNOW_W - 72)    // eje de la perforadora (mundo)
+#define SDR_FLOOR_WY      204                 // donde apoya: la punta queda justo debajo del HUD
+#define SDR_WAIT_MAX      180                 // sin lugar en la VRAM tanto tiempo: Tora entra caminando como antes
+#define TORA_DOOR_WAIT    30                  // frames asomado por la puerta antes de salir
+#define TORA_DOOR_WALK_DX 90                  // cuanto camina hacia la izquierda desde la puerta
+static u8  bossPh;
+static u16 bossPhT;
+
 static void bossInitSnow(void) {
     toraInit(&tora);
+    sdrInit();
+    bossPh = 0; bossPhT = 0;
     endReset();             // (23/10) el final con el disco
 }
 
 static void bossStartSnow(s16 camX, s16 levelW) {
-    (void)levelW;
+    (void)levelW; (void)camX;
     // Menos copos: el jefe usa hasta 12 sprites de VDP y cada esfera 8.
     if (!snowOff) snowDestroy();
     snowN = SNOW_N_FEW;
     snowCreate();
-    toraSpawn(&tora, (s16)(camX + 24), (s16)(camX + SCREEN_W - 24),
-              LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, stageWalkTopAt);
+    bossPh = 0; bossPhT = 0;          // (11/12) Tora sale en bossUpdateSnow, cuando se abre la perforadora
+}
+
+// (11/12) Fase de la perforadora. TRUE mientras Tora todavia no esta en juego.
+static bool bossDrillPhase(s16 camX) {
+    const s16 aL = (s16)(camX + 24), aR = (s16)(camX + SCREEN_W - 24);
+    if (bossPh == 0) {
+        bossPhT++;
+        if (sdrStart(SDR_AXIS_WX, SDR_FLOOR_WY)) { bossPh = 1; return TRUE; }
+        if (bossPhT >= SDR_WAIT_MAX) {      // no entra nunca: que el jefe no se pierda
+            toraSpawn(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, stageWalkTopAt);
+            bossPh = 2;
+            return FALSE;
+        }
+        return TRUE;
+    }
+    if (bossPh == 1) {
+        sdrUpdate(camX);
+        if (sdrOpened()) {
+            // Sale por el hueco: asoma tapado por el cuerpo (sdrCover) y despues camina hacia afuera.
+            sdrCover(TRUE);
+            toraSpawnAt(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, stageWalkTopAt,
+                        sdrDoorX(), sdrDoorY(), (s16)(sdrDoorX() - TORA_DOOR_WALK_DX), TORA_DOOR_WAIT);
+            bossPh = 2;
+        }
+        return TRUE;
+    }
+    // bossPh == 2
+    sdrUpdate(camX);
+    if (!tora.sprite && tora.state == TORA_ENTER) {   // sin VRAM para Tora: se reintenta (la puerta ya solto sus tiles); muerto = GONE, no vuelve
+        toraSpawnAt(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, stageWalkTopAt,
+                    sdrDoorX(), sdrDoorY(), (s16)(sdrDoorX() - TORA_DOOR_WALK_DX), TORA_DOOR_WAIT);
+    }
+    if (sdrActive() && !toraDoorWaiting(&tora)) sdrCover(FALSE);    // ya salio: la perforadora vuelve atras de todos
+    return FALSE;
 }
 
 // ---------------------------------------------------------------------------
@@ -1106,6 +1155,7 @@ static bool endUpdate(Player** pls, u8 nPl, s16 camX) {
 }
 
 static bool bossUpdateSnow(Player** pls, u8 nPl, s16 camX) {
+    if (bossDrillPhase(camX)) return FALSE;     // (11/12) todavia sale la perforadora
     toraUpdate(&tora, pls, nPl, camX);
     // (24/10) "Time to put you on ice!" al llegar; el tema entra despues.
     if (toraJustArrived(&tora))
@@ -1119,7 +1169,7 @@ static bool bossUpdateSnow(Player** pls, u8 nPl, s16 camX) {
 
 static bool bossDyingSnow(void) { return toraIsDying(&tora); }
 
-static void bossReleaseSnow(void) { toraRelease(&tora); endRelease(); }
+static void bossReleaseSnow(void) { toraRelease(&tora); endRelease(); sdrRelease(); }
 
 static void lvlSnowInit(void) {
     signsInit();
@@ -1191,6 +1241,7 @@ static void lvlSnowRelease(void) {
     toraIceReleaseAll();
     frostyRelease();                // (27/10)
     discoRelease();
+    sdrRelease();                   // (11/12)
 }
 
 static const StageLevel levelSnow = {

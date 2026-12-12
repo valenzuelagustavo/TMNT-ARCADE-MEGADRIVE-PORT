@@ -16,13 +16,17 @@
 //                   2 golpe (2) 3 recibe un golpe (1) 4 muere (3)
 //   snow_iceball    96x64: 0 la esfera, 1 rajada, 2-3 se rompe (pedazos, esquirlas)
 //   snow_iceshadow  56x24: la sombra que avisa donde cae
-//   snow_disco      64x64: la esfera que flota al final (3 cuadros)
+//   snow_disco      56x48: la esfera que flota al final (3 cuadros; 11/12: arte nuevo del artista, mas chico)
 //   snow_disco_sh   56x16: su sombra
+//   snow_drill*     (11/12) la PERFORADORA de la que sale Tora (src/snow_drill.c, tools/gen_snow_drill.py, desde PERFURADORA.png)
 SPRITE  snow_tora      "images/lvl_central_park/snow_tora.png"      13 13 FAST 0
 SPRITE  snow_iceball   "images/lvl_central_park/snow_iceball.png"   12 8  FAST 0
 SPRITE  snow_iceshadow "images/lvl_central_park/snow_iceshadow.png" 7 3   FAST 0
-SPRITE  snow_disco     "images/lvl_central_park/snow_disco.png"     8 8   FAST 0
+SPRITE  snow_disco     "images/lvl_central_park/snow_disco.png"     7 6   FAST 0
 SPRITE  snow_disco_sh  "images/lvl_central_park/snow_disco_sh.png"  7 2   FAST 0
+SPRITE  snow_drill       "images/lvl_central_park/snow_drill.png"       10 24 FAST 0
+SPRITE  snow_drill_door  "images/lvl_central_park/snow_drill_door.png"  5 10  FAST 0
+SPRITE  snow_drill_inner "images/lvl_central_park/snow_drill_inner.png" 5 10  FAST 0
 // (29/11) snow_1up 24x16: la carita de tortuga que sale del TACHO de basura al romperlo (+1 vida). Paleta de las
 // tortugas (PAL1), igual que pizza_box: es selector_turtle_new_24x16_paleta_titulo.png (level_snow.c, trashUpdate).
 SPRITE  snow_1up       "images/lvl_central_park/snow_1up.png"       3 2   FAST 0

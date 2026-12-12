@@ -311,8 +311,8 @@ static void toraNextDash(Tora* t) {
     t->dashT = (u16)(TORA_DASH_EVERY + (random() % TORA_DASH_RND));
 }
 
-void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
-               ToraTopAtFn topAt) {
+static void toraSpawnCore(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
+                          ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, u8 wait) {
     toraLoadPal();
     bossFlashReset(&t->flashLow);
     if (!t->sprite)
@@ -321,9 +321,11 @@ void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
     t->arenaLeft = arenaLeft;   t->arenaRight = arenaRight;
     t->laneTop = laneTop;       t->laneBot = laneBot;
     t->topAt = topAt;
-    // Entra caminando desde afuera, por la derecha, en el medio de la franja.
-    t->xq = (s16)((arenaRight + 72) * 4);
-    t->yq = (s16)(((laneTop + laneBot) / 2) * 4);
+    // Entra caminando desde afuera, por la derecha, en el medio de la franja (o desde donde se pida: la perforadora).
+    t->xq = (s16)(startX * 4);
+    t->yq = (s16)(startY * 4);
+    t->enterToX = toX;
+    t->doorWait = wait;
     t->dir = -1;
     t->ball = -1;
     t->flash = t->invuln = 0;
@@ -337,6 +339,17 @@ void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
         toraWalk(t, TORA_WALK_TICKS);
     }
 }
+
+void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
+               ToraTopAtFn topAt) {
+    toraSpawnCore(t, arenaLeft, arenaRight, laneTop, laneBot, topAt, (s16)(arenaRight + 72),
+                  (s16)((laneTop + laneBot) / 2), (s16)(arenaRight - TORA_ENTER_DX), 0);
+}
+void toraSpawnAt(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
+                 ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, u8 wait) {
+    toraSpawnCore(t, arenaLeft, arenaRight, laneTop, laneBot, topAt, startX, startY, toX, wait);
+}
+bool toraDoorWaiting(const Tora* t) { return t->state == TORA_ENTER && t->doorWait != 0; }
 
 bool toraIsGone(const Tora* t)  { return t->state == TORA_GONE; }
 bool toraJustArrived(const Tora* t) { return t->arrived; }
@@ -455,8 +468,9 @@ void toraUpdate(Tora* t, Player** pls, u8 nPl, s16 camX) {
     case TORA_ENTER:
         toraWalk(t, TORA_WALK_TICKS);
         t->dir = -1;
+        if (t->doorWait) { t->doorWait--; break; }     // (11/12) asoma por la puerta, sin avanzar
         t->xq -= 6;                                   // 1,5 px/f
-        if ((t->xq >> 2) <= t->arenaRight - TORA_ENTER_DX) {
+        if ((t->xq >> 2) <= t->enterToX) {
             // (24/10) Llego: se para y habla, con su globo.
             toraEnter(t, TORA_TAUNT);
             t->arrived = TRUE;
