@@ -9187,3 +9187,10 @@ Pedido: reemplazar el "clic-CLAC" sintetizado (gun_cock) que puse para el report
 - `tools/gen_sfx_tester.py`: fuera `gun_cock`. LITE no cambia (Traag sigue en LITE).
 - Alternativa si no convence: el comando 0x06 (disparo/misil, efecto FM) esta renderizado tambien.
 - Verificado solo en emulador (que suena al hacer el gesto y que no suena el viejo); NO escuchado por oido ni probado en consola.
+
+## 390 — Nieve: la capsula taladro queda DETRAS del HUD (12/12)
+Pedido: la parte de arriba de la capsula taladro (mide ~170 px y asoma por la franja del HUD) tiene que quedar detras del HUD.
+- Causa: los marcos del HUD (P1 | TOP | P2) son sprites con profundidad por defecto SPR_MAX_DEPTH (los mas al fondo), asi que la capsula (profundidad -131 / -250) se dibujaba POR ENCIMA de los marcos.
+- `src/level_snow.c`, `lvlSnowInit`: `hudFramesToFront()` (el mismo recurso que usa el sewer con sus caños y stage_level.c con fgTop): marcos y retratos a SPR_MIN_DEPTH. Vale hasta el proximo hudInit, o sea toda la escena de nieve (1P y 2P).
+- Lo que se ve: el borde de cada marco pasa por delante de la capsula. El INTERIOR del marco es transparente (se ve el fondo del cielo), asi que por dentro de los marcos y en los huecos entre ellos la capsula igual se asoma; el texto PRESS START / puntaje (plano, prioridad alta) ya iba por encima.
+- Verificado solo en emulador (ROM de prueba sin oleadas, god mode, capturas con la capsula entera: el borde de P2 tapa la capsula); NO probado en consola ni en 2P.
