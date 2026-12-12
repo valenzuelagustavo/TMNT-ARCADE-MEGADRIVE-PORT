@@ -36,6 +36,11 @@
 #define MB_ANIM_HURT     5      // 4
 #define MB_ANIM_DOWN     6      // 15: la muerte entera (chispas, fuego, explosion)
 #define MB_WALK_FRAMES   6
+// (12/12) CAMINAR: la hoja no tiene cuadros de caminata (MB_ANIM_WALK es solo el cabeceo del Idle, con las patas quietas). Cuando
+// se MUEVE usa el galope de la embestida (MB_ANIM_CHARGE, 6 cuadros) a MITAD de velocidad: un cuadro cada 8 cuadros de juego
+// (la embestida: cada 4). Parado sigue el cabeceo.
+#define MB_WALK_SHIFT    3
+#define MB_GALLOP_FRAMES 6
 #define MB_HURT_FRAMES   4
 #define MB_DOWN_FRAMES  15
 
@@ -323,7 +328,7 @@ void mbUpdate(MouserBoss* b, Player** pls, u8 nPl, s16 camX) {
 
     switch (b->state) {
     case MB_ENTER: {
-        setAnim(b, MB_ANIM_WALK, (u8)((b->timer >> 3) % MB_WALK_FRAMES));
+        setAnim(b, MB_ANIM_CHARGE, (u8)((b->timer >> MB_WALK_SHIFT) % MB_GALLOP_FRAMES));
         b->x = (s16)(b->x + ((b->tx > b->x) ? MB_ENTER_SPEED : -MB_ENTER_SPEED));
         if (xabs((s16)(b->tx - b->x)) <= MB_ENTER_SPEED) {
             b->x = b->tx;
@@ -342,7 +347,8 @@ void mbUpdate(MouserBoss* b, Player** pls, u8 nPl, s16 camX) {
         else if (dy < -4) { b->gy--; moved = TRUE; }
         b->x  = xclamp(b->x, arenaL, arenaR);
         b->gy = xclamp(b->gy, laneMinV, laneMaxV);
-        setAnim(b, MB_ANIM_WALK, (u8)((b->timer >> (moved ? 3 : 4)) % MB_WALK_FRAMES));   // parado: el cabeceo mas lento
+        if (moved) setAnim(b, MB_ANIM_CHARGE, (u8)((b->timer >> MB_WALK_SHIFT) % MB_GALLOP_FRAMES));   // (12/12) galope lento
+        else       setAnim(b, MB_ANIM_WALK, (u8)((b->timer >> 4) % MB_WALK_FRAMES));              // parado: el cabeceo lento
         if (b->atkT) b->atkT--;
         else chooseAttack(b, t);
         break;
@@ -372,7 +378,7 @@ void mbUpdate(MouserBoss* b, Player** pls, u8 nPl, s16 camX) {
             s16 dy = (s16)(getPlayerY(t) - b->gy);
             if (dy > 3) b->gy = (s16)(b->gy + 2); else if (dy < -3) b->gy = (s16)(b->gy - 2);
             b->gy = xclamp(b->gy, laneMinV, laneMaxV);
-            setAnim(b, MB_ANIM_WALK, (u8)((b->timer >> 3) % MB_WALK_FRAMES));
+            setAnim(b, MB_ANIM_CHARGE, (u8)((b->timer >> MB_WALK_SHIFT) % MB_GALLOP_FRAMES));   // (12/12) se desplaza: galope lento
             if (xabs(dy) <= 4 || b->timer > MB_CH_ALIGN_MAX) { b->phase = 1; b->timer = 0; faceTarget(b, t); }
             break;
         }
