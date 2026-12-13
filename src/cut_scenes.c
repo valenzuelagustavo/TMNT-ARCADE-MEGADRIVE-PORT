@@ -673,8 +673,8 @@ SceneId showCutTechnodrome(void) {
     return SCENE_S6_TITLE;
 }
 
-#if TMNT_LITE
-// (07/12) LITE: sin la cutscene de la ciudad (cut_city*.res no estan en la ROM, tools/gen_lite_res.py): del nivel de nieve
+#if TMNT_SLIM
+// (07/12) LITE y (12/12) MEGA5: sin la cutscene de la ciudad (cut_city*.res no estan en la ROM, tools/gen_lite_res.py): del nivel de nieve
 // se pasa directo al garage.
 SceneId showCutCity(void) { return SCENE_4_1; }
 #else

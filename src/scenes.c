@@ -2261,6 +2261,8 @@ static void menuDraw(void) {
 // (01/11) La edicion LITE (sin mapper) lo dice en el titulo; la FULL queda igual.
 #if TMNT_LITE
 #define GAME_EDITION_BASE "LITE "
+#elif TMNT_MEGA5
+#define GAME_EDITION_BASE "MEGA5 "     // (12/12)
 #else
 #define GAME_EDITION_BASE ""
 #endif
@@ -2488,9 +2490,9 @@ SceneId showPlayerSelect() {
 //            OPCIONES se saco, ahora la fija el modo).
 // Textos en INGLES, como el resto del juego.
 // ---------------------------------------------------------------------------
-#if TMNT_LITE
-// (07/12) LITE: no hay seleccion de modo (siempre MEGA MODE, dificultad NORMAL): se pasa de largo a la seleccion de personaje.
-// Las imagenes del selector (ms2_banner / ms2_mega / ms2_arcade) no estan en la ROM LITE (tools/gen_lite_res.py).
+#if TMNT_SLIM
+// (07/12) LITE y (12/12) MEGA5: no hay seleccion de modo (siempre MEGA MODE, dificultad NORMAL): se pasa de largo a la seleccion de personaje.
+// Las imagenes del selector (ms2_banner / ms2_mega / ms2_arcade) no estan en la ROM (tools/gen_lite_res.py).
 SceneId showModeSelect() {
     gameMode   = GAME_MODE_MEGA;
     dificultad = DIFICULTAD_NORMAL;
@@ -2739,9 +2741,15 @@ SceneId gameModeSkip(SceneId s) {
 #define OPT_ROW_PAD        2
 #define OPT_ROW_SOUNDTEST  3
 #define OPT_ROW_MUSIC      4    // (24/11) MUSIC ON / OFF (bgmEnabled); (11/12) ahora VOLUMEN (bgmLevel)
+#if TMNT_MEGA5
+// (12/12) MEGA5: sin la fila COLOR MODE (no hay ARCADE, MIRAGE ni COMICS: colorMode queda siempre en MEGA). EXIT sube al lugar que tenia COLOR MODE.
+#define OPT_ROW_SALIR      5
+#define OPT_ROW_COUNT      6
+#else
 #define OPT_ROW_COLOR      5    // (29/11) COLOR MODE MEGA / ARCADE / MIRAGE (IDW) / COMICS (colorMode; antes se llamaba IDW)
 #define OPT_ROW_SALIR      6
 #define OPT_ROW_COUNT      7
+#endif
 
 #define OPT_TEXT_HSCROLL   4    // BG_A corrido 4 px (columnas en x = 8c + 4)
 #define OPT_LABEL_COL      7    // x = 60
@@ -2756,10 +2764,17 @@ SceneId gameModeSkip(SceneId s) {
 
 // Fila de texto (en tiles) de cada opcion. CONTROL PAD ocupa 4 renglones
 // (TYPE + los tres botones), por eso SOUND TEST salta a la 18.
+#if TMNT_MEGA5
+static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20, 22 };   // EXIT sube al lugar de COLOR MODE
+static const char* const optLabels[OPT_ROW_COUNT] = {
+    TXT_OPT_REST, TXT_OPT_CONTINUE, TXT_OPT_PAD, TXT_OPT_SOUND, TXT_OPT_MUSIC, TXT_OPT_EXIT
+};
+#else
 static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20, 22, 24 };
 static const char* const optLabels[OPT_ROW_COUNT] = {
     TXT_OPT_REST, TXT_OPT_CONTINUE, TXT_OPT_PAD, TXT_OPT_SOUND, TXT_OPT_MUSIC, TXT_OPT_COLOR, TXT_OPT_EXIT
 };
+#endif
 static const s16 optHeadX[4] = { 45, 73, 227, 255 };
 
 // Sound test: TODOS los VGM de musica del juego (29/11: sin codigo secreto ni
@@ -2849,11 +2864,13 @@ static void optDrawMusic(void) {
     else          optDrawValue(OPT_ROW_MUSIC, TXT_OFF);
 }
 
+#if !TMNT_MEGA5
 static void optDrawColor(void) {
     // (08/12) NORMAL se llama MEGA (default) y se suma ARCADE
     optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "MIRAGE" : (colorMode == COLOR_MODE_COMICS) ? "COMICS"
                               : (colorMode == COLOR_MODE_ARCADE) ? "ARCADE" : "MEGA");
 }
+#endif
 
 // Suma 'dir' a un valor en [lo, hi] dando la vuelta en los extremos.
 static u8 optWrap(u8 v, s8 dir, u8 lo, u8 hi) {
@@ -2912,7 +2929,9 @@ SceneId showOptions() {
     optDrawPad();
     optDrawSound(trackIdx, FALSE);
     optDrawMusic();
+#if !TMNT_MEGA5
     optDrawColor();
+#endif
     SPR_update();
 
     u16 target[32];
@@ -3005,6 +3024,7 @@ SceneId showOptions() {
                     }
                 }
                 break;
+#if !TMNT_MEGA5
             case OPT_ROW_COLOR:
                 if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
                     // (06/12) MEGA -> ARCADE -> MIRAGE -> COMICS (izquierda: al reves; 08/12 NORMAL pasa a MEGA y entra ARCADE)
@@ -3012,6 +3032,7 @@ SceneId showOptions() {
                     optDrawColor();
                 }
                 break;
+#endif
         }
 
         if (cursor) SPR_setPosition(cursor, OPT_CURSOR_X, optTileRow[sel] * 8);

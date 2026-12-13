@@ -33,6 +33,23 @@
   #define TMNT_EDITION  "LITE"
 #endif
 
+// (12/12) Edicion MEGA5 (tools/mapper/build_rom_mega5.bat, -DTMNT_MEGA5=1 ademas de ENABLE_BANK_SWITCH=1): CON mapper SSF (TMNT_FULL = 1) pero
+// con el tope en 5 MB (el tamano de la ROM que se publica para el Everdrive MD v2.6) y sin el contenido que ocupa de mas: sin modo ARCADE (ni
+// selector de modo, ni la fila COLOR MODE de OPCIONES), sin hojas COMICS ni paleta MIRAGE, sin la intro cantada, sin la cutscene de la ciudad,
+// sin los perfiles y con los SFX parecidos unificados. Conserva todo lo demas de FULL (voice over, nieve, dojo, skate, credito, iniciales).
+//   TMNT_SLIM = recortes comunes de LITE y MEGA5 (los de LITE que son solo suyos siguen bajo `#if TMNT_LITE`).
+#ifndef TMNT_MEGA5
+#define TMNT_MEGA5 0
+#endif
+#if TMNT_MEGA5 && !TMNT_FULL
+#error "TMNT_MEGA5 necesita el mapper SSF (ENABLE_BANK_SWITCH=1)"
+#endif
+#if TMNT_MEGA5
+  #undef  TMNT_EDITION
+  #define TMNT_EDITION  "MEGA5"
+#endif
+#define TMNT_SLIM     (TMNT_LITE || TMNT_MEGA5)
+
 // (04/11) 1 = el juego arranca en la escena de prueba de Shadow/Highlight (src/sh_test.c) y
 // START pasa al arranque normal. Dejar en 0 para publicar.
 #ifndef TMNT_SH_TEST

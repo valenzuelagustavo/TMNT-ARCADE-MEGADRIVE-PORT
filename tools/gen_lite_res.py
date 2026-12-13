@@ -9,7 +9,15 @@ al terminar (los .res que se suben al repositorio son los de FULL).
 
   python tools/gen_lite_res.py lite     aplica LITE (si ya estaba aplicado, primero vuelve a FULL: es idempotente)
   python tools/gen_lite_res.py full     restaura los .res originales (no hace nada si LITE no esta aplicado)
+  python tools/gen_lite_res.py mega5    (12/12) edicion MEGA5: FULL con mapper SSF y tope de 5 MB, sin ARCADE ni COMICS (ver abajo)
   python tools/gen_lite_res.py --list   muestra que se saca y cuanto pesa cada cosa en out/symbol.txt (si existe)
+
+MEGA5 (12/12, DEVLOG 398): FULL (mapper SSF, tope de 5 MB) sin ARCADE ni COMICS. Conserva los voice over, la nieve, el dojo, la cutscene del
+skate, el credito de SanSenpai35 y la pantalla de iniciales. Saca solo: las hojas COMICS (*_player_toys), los paneles del selector MEGA / ARCADE,
+la intro cantada (intro_title_pcm: suena el vgm "Opening Demo"), la cutscene de la ciudad (cut_city*.res; su pista 15 a vgm vacio), los perfiles
+(profiles.res; pista 02 a vgm vacio) y los SFX unificados (SFX_ALIAS menos shredder_ray_sfx: el rayo de Shredder conserva su version fuerte);
+y pasa los jefes y sprites de nivel a APLIB (APLIB_SPRITES, igual que LITE). El codigo lo acompana con `#if TMNT_SLIM` (= LITE o MEGA5) y
+`#if TMNT_MEGA5` (src/build_config.h).
 
 Que hace 'lite' (el codigo lo acompana con `#if TMNT_LITE` / `#if TMNT_FULL`; ver DEVLOG 294):
   1. Saca ENTRADAS (se comentan con "//LITE "): cut_city*.res (cutscene de la ciudad), cut_skate_far.res (cutscene de las patinetas), los paneles de mode_select.res (MEGA / ARCADE),
@@ -145,19 +153,48 @@ def make_stubs():
         f.write(bytes(data))
 
 
-def is_active():
+# --- 5. (12/12) Perfil de cada edicion ----------------------------------------------------------
+# MEGA5 = FULL (mapper SSF, tope de 5 MB) menos: hojas COMICS, selector MEGA / ARCADE, intro cantada, cutscene de la ciudad, perfiles,
+# SFX unificados y jefes en APLIB. Conserva los voice over, la nieve, el dojo, el skate, el credito de SanSenpai y las iniciales.
+MEGA5_DROP_FILES = ['cut_city.res', 'cut_city_far.res', 'profiles.res']
+MEGA5_DROP_NAMES = {
+    'chars.res': DROP_NAMES['chars.res'],
+    'mode_select.res': DROP_NAMES['mode_select.res'],
+    'audio.res': ['intro_title_pcm'],
+}
+MEGA5_ALIAS = {k: v for k, v in SFX_ALIAS.items() if k != 'shredder_ray_sfx'}   # el rayo de Shredder conserva su version fuerte (394)
+MEGA5_STUB_TRACKS = ['music/02 - Character Profiles.vgm', 'music/15 - Spring is Here (Cutscene).vgm']   # sus pantallas ya no estan
+EDITIONS = {
+    'lite':  dict(label='LITE',  drop_files=DROP_FILES, drop_names=DROP_NAMES, alias=SFX_ALIAS, tracks=STUB_TRACKS, vo=True),
+    'mega5': dict(label='MEGA5', drop_files=MEGA5_DROP_FILES, drop_names=MEGA5_DROP_NAMES, alias=MEGA5_ALIAS,
+                  tracks=MEGA5_STUB_TRACKS, vo=False),
+}
+P = EDITIONS['lite']      # edicion en curso (la cambia main())
+
+
+def active_info():
+    """(edicion aplicada o None, lista de .res que toco). ACTIVE: 'LITE aplicado' / 'MEGA5 aplicado' + un nombre de .res por linea."""
     try:
-        return open(ACTIVE).read().startswith('LITE')
+        lines = open(ACTIVE).read().split('\n')
     except OSError:
-        return False
+        return None, []
+    head = lines[0]
+    if head.startswith('LITE') or head.startswith('MEGA5'):
+        return head.split()[0], [l.strip() for l in lines[1:] if l.strip().endswith('.res')]
+    return None, []
+
+
+def is_active():
+    return active_info()[0] is not None
 
 
 def restore():
-    if not is_active():
+    ed, files = active_info()
+    if ed is None:
         return False
-    for n in os.listdir(BAK):
-        if n.endswith('.res'):
-            shutil.copyfile(os.path.join(BAK, n), os.path.join(RES, n))
+    # (12/12) solo los .res que ESTA aplicacion toco (antes: todos los de tools/.lite_orig, que podian ser copias viejas)
+    for n in (files or [x for x in os.listdir(BAK) if x.endswith('.res')]):
+        shutil.copyfile(os.path.join(BAK, n), os.path.join(RES, n))
     with open(ACTIVE, 'w') as f:
         f.write('FULL\n')        # (no se borra: hay entornos donde no se puede)
     return True
@@ -174,11 +211,11 @@ def vo_names(audio_text):
 
 def transform(fname, text):
     out = []
-    drop_all = fname in DROP_FILES
-    drop = set(DROP_NAMES.get(fname, []))
+    drop_all = fname in P['drop_files']
+    drop = set(P['drop_names'].get(fname, []))
     if fname == 'audio.res':
-        drop |= set(SFX_ALIAS)
-    vos = vo_names(text) if fname == 'audio.res' else set()
+        drop |= set(P['alias'])
+    vos = vo_names(text) if (fname == 'audio.res' and P['vo']) else set()
     apl = set(APLIB_SPRITES.get(fname, [])) if APLIB_ON else set()
     for l in text.split('\n'):
         m = ENTRY.match(l)
@@ -195,28 +232,35 @@ def transform(fname, text):
                 if l.strip() == e:
                     l = l.replace('// XGM2', 'XGM2', 1)
             if m and m.group(2) == 'music_pack':
-                for t in STUB_TRACKS:
+                for t in P['tracks']:
                     l = l.replace('"%s"' % t, '"%s"' % STUB_VGM)
         out.append(l)
     return '\n'.join(out)
 
 
 def check_aliases():
-    """src/audio.h tiene que definir exactamente los alias de SFX_ALIAS (si no, el codigo no compila o suena otra cosa)."""
+    """src/audio.h tiene que definir exactamente los alias de SFX_ALIAS (si no, el codigo no compila o suena otra cosa).
+    (12/12) MEGA5 usa todos menos shredder_ray_sfx: ese define tiene que estar dentro de `#if TMNT_LITE` (el resto, en `#if TMNT_SLIM`)."""
     t = read(os.path.join(ROOT, 'src', 'audio.h'))
     found = dict(re.findall(r'^#define\s+(\w+)\s+(\w+)', t, re.M))
     found.pop('TMNT_AUDIO_WRAP_H', None)
     if found != SFX_ALIAS:
         sys.exit('ERROR: los alias de src/audio.h no coinciden con SFX_ALIAS (%s vs %s)' % (found, SFX_ALIAS))
+    if not re.search(r'#if TMNT_LITE[^\n]*\n#define\s+shredder_ray_sfx\b', t):
+        sys.exit('ERROR: src/audio.h: shredder_ray_sfx tiene que ir solo en `#if TMNT_LITE` (MEGA5 conserva el rayo fuerte)')
+    if not re.search(r'#if TMNT_SLIM[^\n]*\n#define\s+elevator_door_sfx\b', t):
+        sys.exit('ERROR: src/audio.h: los alias comunes tienen que ir en `#if TMNT_SLIM`')
 
 
-def lite():
+def apply(ed):
+    global P
+    P = EDITIONS[ed]
     check_aliases()
     restore()
     os.makedirs(BAK, exist_ok=True)
     make_stubs()
     touched = []
-    files = sorted(set(DROP_FILES) | set(DROP_NAMES) | set(APLIB_SPRITES) | {'audio.res'})
+    files = sorted(set(P['drop_files']) | set(P['drop_names']) | set(APLIB_SPRITES) | {'audio.res'})
     for fname in files:
         p = os.path.join(RES, fname)
         if not os.path.isfile(p):
@@ -228,30 +272,40 @@ def lite():
             write(p, new)
             touched.append(fname)
     with open(ACTIVE, 'w') as f:
-        f.write('LITE aplicado\n')
-    print('LITE: .res modificados: ' + ', '.join(touched))
+        f.write('%s aplicado\n' % P['label'] + ''.join(n + '\n' for n in files))
+    print('%s: .res modificados: %s' % (P['label'], ', '.join(touched)))
     # control: lo que quedo sin aplicar
     a = read(os.path.join(RES, 'audio.res'))
     nstub = a.count('"%s"' % STUB_WAV)
     ntrk = a.count('"%s"' % STUB_VGM)
-    print('LITE: %d voice over -> silencio, %d pistas XGM2 -> vgm vacio, %d sprites FAST -> APLIB' % (nstub, ntrk, NAPLIB[0]))
+    print('%s: %d voice over -> silencio, %d pistas XGM2 -> vgm vacio, %d sprites FAST -> APLIB' % (P['label'], nstub, ntrk, NAPLIB[0]))
     want = sum(len(v) for v in APLIB_SPRITES.values()) if APLIB_ON else 0
     if NAPLIB[0] != want:
         sys.exit('ERROR: se esperaban %d sprites APLIB y se cambiaron %d' % (want, NAPLIB[0]))
-    if ntrk != len(STUB_TRACKS):
+    if ntrk != len(P['tracks']):
         sys.exit('ERROR: se esperaban %d pistas del paquete y se cambiaron %d (cambio el nombre de algun vgm en audio.res?)'
-                 % (len(STUB_TRACKS), ntrk))
+                 % (len(P['tracks']), ntrk))
+    if (nstub > 0) != P['vo']:
+        sys.exit('ERROR: voice over -> silencio: %d (edicion %s)' % (nstub, P['label']))
     if not re.search(r'^XGM2\s+music_intro_arcade\s+"', a, re.M):
         sys.exit('ERROR: no se pudo activar music_intro_arcade en audio.res (cambio esa linea?)')
     if re.search(r'^WAV\s+intro_title_pcm', a, re.M):
         sys.exit('ERROR: intro_title_pcm sigue en audio.res')
 
 
+def lite():
+    apply('lite')
+
+
+def mega5():
+    apply('mega5')
+
+
 def full():
     if restore():
         print('FULL: .res restaurados')
     else:
-        print('FULL: LITE no estaba aplicado (nada que restaurar)')
+        print('FULL: LITE / MEGA5 no estaba aplicado (nada que restaurar)')
 
 
 def listing():
@@ -286,6 +340,8 @@ if __name__ == '__main__':
     arg = sys.argv[1] if len(sys.argv) == 2 else ''
     if arg == 'lite':
         lite()
+    elif arg == 'mega5':
+        mega5()
     elif arg == 'full':
         full()
     elif arg == '--list':

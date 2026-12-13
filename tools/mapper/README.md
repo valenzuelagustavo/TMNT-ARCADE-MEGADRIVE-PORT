@@ -13,6 +13,13 @@
 > lugar de FAST (~76 KB menos; descomprime mas lento: si en consola un jefe se ve lento al cambiar de cuadro, `set TMNT_LITE_APLIB=0` antes de
 > compilar lo desactiva). Jugadores y foot soldiers siguen en FAST.
 
+> **(12/12) Edicion MEGA5** (`tools\mapper\build_rom_mega5.bat [es|pt] [tester]`): CON mapper SSF (cabecera `SEGA SSF`) pero con tope de 5 MB.
+> Es FULL sin el modo ARCADE (ni selector MEGA / ARCADE, ni la fila COLOR MODE de OPCIONES: siempre Mega Mode), sin las paletas COMICS y MIRAGE (ni
+> las hojas COMICS), sin la intro cantada (suena el vgm), sin la cutscene de la ciudad, sin los perfiles y con los SFX parecidos unificados;
+> jefes y sprites de nivel en APLIB. Conserva voice over, nieve, dojo, skate, credito de SanSenpai35 e iniciales. Recursos: `tools/gen_lite_res.py mega5`
+> (lo corre el .bat y deja los .res como estaban); codigo: `#if TMNT_MEGA5` y `#if TMNT_SLIM` (= LITE o MEGA5, src/build_config.h).
+> `check_edition.py mega5` falla si la ROM pasa de 5 MB y deja `_mega5.bin` y `_mega5_pad5mb.bin`. Ver DEVLOG 398.
+
 **Una sola base de codigo (rama `main`), dos ediciones** (01/11; antes eran dos ramas, `main` y `mapper`):
 
 | Edicion | Script | Cabecera | Para quien |

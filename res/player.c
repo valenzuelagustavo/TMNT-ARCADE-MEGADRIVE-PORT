@@ -8,8 +8,8 @@
 #include "fast_lerp.h"     // (10/12) lerpDiv16: la pared diagonal sin __mulsi3/__divsi3
 #include "scenes.h"        // (28/11) victoryMusicStart: la musica de victoria arranca con el Cowabunga
 
-#if TMNT_LITE
-#define boss_hit boss_hit_v2_sfx   // (08/12) LITE: SFX unificado (mismo alias que src/audio.h: este archivo incluye el audio.h de res/, que no lo trae)
+#if TMNT_SLIM
+#define boss_hit boss_hit_v2_sfx   // (08/12) LITE y MEGA5: SFX unificado (mismo alias que src/audio.h: este archivo incluye el audio.h de res/, que no lo trae)
 #endif
 
 extern bool scaleThrowForce;   // (23/11) enemy.c: la llave siempre va hacia la pantalla (pantalla de control de Baxter)
@@ -2475,7 +2475,7 @@ static const u16 turtleToysPal[16] = {
 };
 
 const SpriteDefinition* playerSheetDef(u8 ch) {
-#if TMNT_FULL   // (07/12) LITE: sin las hojas COMICS (*_player_toys no estan en la ROM, tools/gen_lite_res.py)
+#if !TMNT_SLIM   // (07/12) LITE y (12/12) MEGA5: sin las hojas COMICS (*_player_toys no estan en la ROM, tools/gen_lite_res.py)
     if (colorMode == COLOR_MODE_COMICS) {
         switch (ch & 3) {
             case 0:  return &leo_player_toys;

@@ -8,7 +8,8 @@ Una sola base de codigo, dos ediciones (ver src/build_config.h):
   FULL  cabecera "SEGA SSF"        fin de ROM 0x7FFFFF  (mapper; puede pasar de 4 MB)
   LITE  cabecera "SEGA MEGA DRIVE" fin de ROM 0x3FFFFF  (sin mapper; tiene que entrar en 4 MB)
 
-Uso:  python tools/mapper/check_edition.py full|lite [tester] [es|pt]
+Uso:  python tools/mapper/check_edition.py full|lite|mega5 [tester] [es|pt]
+(12/12) mega5 = FULL con tope de 5 MB (tools/gen_lite_res.py mega5, src/build_config.h): cabecera SSF y falla si pasa de 5 MB.
 Sale con codigo 1 si la cabecera no coincide con la edicion pedida o si LITE pasa de 4 MB.
 (29/11) El ultimo argumento opcional es el IDIOMA de la ROM (es o pt; sin el, ingles): se comprueba que la ROM
 traiga los textos de ese idioma (sonda de src/text.h) y la copia sale con sufijo _es / _pt (antes del _tester).
@@ -32,6 +33,7 @@ FULL_PAD_SIZE = 0x500000      # (04/11) tamano publicado de FULL (Everdrive MD v
 EXPECT = {
     'full': ('SEGA SSF', 0x7FFFFF),
     'lite': ('SEGA MEGA DRIVE', 0x3FFFFF),
+    'mega5': ('SEGA SSF', 0x7FFFFF),     # (12/12) como FULL, pero con tope de 5 MB
 }
 
 
@@ -86,12 +88,17 @@ def main():
         ok = False
     elif ed == 'lite':
         print('LITE: quedan %d KB hasta los 4 MB' % ((LIMIT_4MB - len(d)) // 1024))
+    if ed == 'mega5' and len(d) > FULL_PAD_SIZE:
+        print('ERROR: MEGA5 no entra en 5 MB (%d KB de %d KB): hay que recortar contenido' % (len(d) // 1024, FULL_PAD_SIZE // 1024))
+        ok = False
+    elif ed == 'mega5':
+        print('MEGA5: quedan %d KB hasta los 5 MB (la ROM mide %d KB, alineada a 128 KB)' % ((FULL_PAD_SIZE - len(d)) // 1024, len(d) // 1024))
     if not ok:
         print('(si los .o de out/ son de la otra edicion: hacer "clean"; los scripts ya lo hacen)')
         return 1
     suf = ('_' + lang if lang != 'en' else '') + ('_tester' if tester else '')
     dst = os.path.join(ROOT, 'out', 'tmnt_megadrive_port_%s_%s%s.bin' % (game_version(), ed, suf))
-    if ed == 'full':
+    if ed in ('full', 'mega5'):
         if len(d) > FULL_PAD_SIZE:
             # (01/12) Ya no corta el build: la ROM pasa de 5 MB (el tamano publicado para el Everdrive MD v2.6),
             # asi que no hay nada que rellenar. Sale solo _full.bin (la ROM tal cual, alineada a 128 KB por sizebnd);
@@ -114,7 +121,7 @@ def main():
         if len(chk) != FULL_PAD_SIZE or chk[:len(d)] != d:
             print('ERROR: el archivo rellenado no coincide con la ROM')
             return 1
-        print('FULL: %d KB de ROM + relleno 0xFF hasta %d KB' % (len(d) // 1024, FULL_PAD_SIZE // 1024))
+        print('%s: %d KB de ROM + relleno 0xFF hasta %d KB' % (ed.upper(), len(d) // 1024, FULL_PAD_SIZE // 1024))
         print('OK -> %s (sin relleno)' % os.path.relpath(dst, ROOT))
         dst = pad
     else:
