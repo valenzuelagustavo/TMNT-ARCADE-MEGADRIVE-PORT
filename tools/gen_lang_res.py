@@ -20,7 +20,7 @@ RES = os.path.join(ROOT, 'res')
 
 # ruta en el .res (relativa a res/) para cada idioma. Sin 'es'/'pt' = igual que 'en'.
 LATIN = 'images/lang/latin/'     # fuentes con acentos (tools/gen_font_accents.py): las usan ES y PT
-MD = 'images/lang/md/'           # arte "TURTLES MD" (tools/gen_mode_select_bg_md.py y gen_title_menu_md.py)
+MD = 'images/lang/md/'           # arte "TURTLES MD" (tools/gen_mode_select_bg_md.py, gen_title_menu_md.py y gen_title_screens_md.py)
 LANG_ASSETS = [
     # --- fuentes con acentos (en los lugares de las minusculas, ver src/text.h) ---
     {'en': 'images/font/font_tmnt_arcade.png',   'es': LATIN + 'font_tmnt_arcade.png',   'pt': LATIN + 'font_tmnt_arcade.png'},
@@ -30,6 +30,10 @@ LANG_ASSETS = [
     # --- menu de jugadores y seleccion de modo: "TURTLES MD" en vez de "TURTLES GENESIS" ---
     {'en': 'images/intro_tmnt/genesis/title_menu_bg.png', 'es': MD + 'title_menu_bg.png', 'pt': MD + 'title_menu_bg.png'},
     {'en': 'images/mode_select/ms2_bg_h.png',             'es': MD + 'ms2_bg_h.png',       'pt': MD + 'ms2_bg_h.png'},
+    # --- (13/12) la pantalla del titulo que va ANTES del menu (banner, logo, copyright): tambien "TURTLES MD" (tools/gen_title_screens_md.py) ---
+    {'en': 'images/intro_tmnt/genesis/title_banner.png', 'es': MD + 'title_banner.png', 'pt': MD + 'title_banner.png'},
+    {'en': 'images/intro_tmnt/genesis/title_logo.png',   'es': MD + 'title_logo.png',   'pt': MD + 'title_logo.png'},
+    {'en': 'images/intro_tmnt/genesis/title_rest.png',   'es': MD + 'title_rest.png',   'pt': MD + 'title_rest.png'},
     # --- imagenes con texto dibujado, traducidas (tools/gen_lang_images.py) ---
     {'en': 'images/gameover/continue_label.png',  'es': 'images/lang/es/continue_label.png', 'pt': 'images/lang/pt/continue_label.png'},
     {'en': 'images/hud/char_select_bg.png',       'es': 'images/lang/es/char_select_bg.png', 'pt': 'images/lang/pt/char_select_bg.png'},
