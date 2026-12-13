@@ -198,6 +198,9 @@ def disco():
 if __name__ == '__main__':
     tora()
     iceball()
+    # (12/12) Las sombras de Tora (horneada en la hoja) y de las esferas (snow_iceshadow) en negro con tramado completo.
+    import gen_tora_shadow
+    gen_tora_shadow.main()
     # (11/12) El disco (arte nuevo del artista, 56x48) y su sombra los genera tools/gen_snow_drill.py: este disco() viejo (64x64)
     # pisaria snow_disco.png con el formato anterior.
     # disco()
