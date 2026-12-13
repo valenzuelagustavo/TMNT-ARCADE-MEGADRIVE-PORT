@@ -45,6 +45,13 @@ SPRITE cut_splinter_mouth "images/lvl_7_factory/Cutscene_Factory/splinter_mouth.
 IMAGE  cut_techno_bg     "images/lvl_8_techno/cut_techno_bg.png"     NONE ALL
 IMAGE  cut_techno_fg     "images/lvl_8_techno/cut_techno_fg.png"     NONE ALL
 SPRITE cut_techno_bubble "images/lvl_8_techno/cut_techno_bubble.png" 8 4 FAST 0
+// (13/12) Las tortugas saltando hacia el Technodrome (arte del artista; tools/gen_cut_techno_turtles.py): 6 cuadros por
+// tortuga en celdas de 7x7 tiles (0 parada, 1 impulso, 2..5 en el aire achicandose), UNA paleta para las cuatro (PAL3).
+// LITE no las lleva (gen_lite_res.py): ahi las tortugas quedan paradas como antes.
+SPRITE cut_tt_leo  "images/lvl_8_techno/cut_tt_leo.png"  7 7 FAST 0
+SPRITE cut_tt_mike "images/lvl_8_techno/cut_tt_mike.png" 7 7 FAST 0
+SPRITE cut_tt_don  "images/lvl_8_techno/cut_tt_don.png"  7 7 FAST 0
+SPRITE cut_tt_raph "images/lvl_8_techno/cut_tt_raph.png" 7 7 FAST 0
 
 IMAGE  cut_sewer_bg     "images/lvl_3_sewer/1432_1459_shredder_bg.png"   NONE
 IMAGE  cut_sewer_fg     "images/lvl_3_sewer/bebop_rocksteady_28.png"     NONE

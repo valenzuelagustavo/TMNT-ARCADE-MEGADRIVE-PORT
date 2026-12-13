@@ -18,6 +18,8 @@
 // pasada, sin loop). Si juega Leo, aparece su sprite y al rato el globo "There
 // it is". Las venas grises del tunel titilan con animacion de paleta (cut_techno_pal.h).
 // START la saltea. Arte: tools/gen_cut_techno.py.
+// (13/12) Las tortugas de los jugadores estan paradas y, a los 5,5 s, saltan una tras otra hacia el Technodrome
+// (arte del artista: tools/gen_cut_techno_turtles.py; LITE las deja paradas como antes).
 //
 // SCENE_CUT_KISS (30/10, despues del garage): April besa a la tortuga ("I owe you one"). 24 cuadros
 // del arcade en dos planos (la tortuga en BG_B, April en BG_A); la BANDANA (y las munequeras) se
@@ -556,10 +558,25 @@ SceneId showCutShredderApril(void) {
 #define TCH_TOTAL_SECS      10     // la musica dura 9,8 s (una pasada)
 #define TCH_MUSIC_VOL       80
 #define TCH_PAL_STEP_TICKS   8     // ticks por paso de la animacion de paleta (5 pasos = un ciclo)
+#if TMNT_LITE
 #define TCH_BUBBLE_DX     -27     // el globo va sobre la cabeza de la tortuga del jugador 1 (mira a la derecha)
 #define TCH_BUBBLE_Y       146
 #define TCH_TURTLE_Y       145    // y del cuadro de 104x104: el borde inferior de la pantalla cae en las rodillas
 #define TCH_TURTLE_CX       52    // centro del cuerpo dentro del cuadro
+#else
+// (13/12) Tortugas del artista (cut_tt_*): celda de 56x56 con el centro del caparazon en (28, 20).
+#define TCH_BUBBLE_DX     -36     // la cola del globo (a 36 px de su borde izquierdo) cae sobre la cabeza
+#define TCH_BUBBLE_Y       122
+#define TCH_TT_REF_X        28    // = REF_X / REF_Y de tools/gen_cut_techno_turtles.py
+#define TCH_TT_REF_Y        20
+#define TCH_TT_SHELL_Y     178    // y del centro del caparazon de la tortuga parada (los pies quedan ~28 px mas abajo)
+#define TCH_TT_TARGET_Y    112    // a donde llegan: el vientre del Technodrome
+#define TCH_TT_ARC          40    // cuanto sube de mas el salto (px)
+#define TCH_TT_JUMP_SECS10  55    // el primer salto, en decimas de segundo (el globo sale a los 2 s)
+#define TCH_TT_FLIGHT_SECS10 20   // duracion del vuelo de cada tortuga
+#define TCH_TT_WINDUP       14    // ticks con el cuadro de impulso
+#define TCH_TT_STAGGER      20    // ticks entre una tortuga y la siguiente
+#endif
 #define TCH_GAP_A         1664    // 0xD000 / 32
 #define TCH_GAP_A_LEN      128
 #define TCH_GAP_B         1976    // 0xF700 / 32
@@ -570,6 +587,40 @@ static const s16 tchCX[4][4] = {
     { 125, 195,   0,   0 },
     {  70, 125, 195,   0 },
     {  70, 125, 195, 250 } };
+
+#if !TMNT_LITE
+// (13/12) Las tortugas de los jugadores en el aire. 'tchTTDef' va en el orden de playerChar(): 0 Leo, 1 Mike, 2 Don, 3 Raph.
+typedef struct { Sprite* spr; s16 x0, tx; u8 frame; bool gone; } TchTT;
+static TchTT tchTT[MAX_PLAYERS];
+static const SpriteDefinition* const tchTTDef[4] = { &cut_tt_leo, &cut_tt_mike, &cut_tt_don, &cut_tt_raph };
+
+// Un tick de la animacion: parada -> impulso (cuadro 1) -> vuelo (cuadros 2..5, de grande a chico) hacia (tx, TARGET_Y), donde
+// desaparece. El salto de cada una arranca TCH_TT_STAGGER ticks despues de la anterior; la trayectoria es una parabola.
+static void tchTTStep(u8 n, u16 t, u16 fps) {
+    const u16 start0 = (u16)(fps * TCH_TT_JUMP_SECS10 / 10);
+    const u16 flight = (u16)(fps * TCH_TT_FLIGHT_SECS10 / 10);
+    for (u8 k = 0; k < n; k++) {
+        TchTT* a = &tchTT[k];
+        if (!a->spr || a->gone) continue;
+        const s16 dt = (s16)(t - (u16)(start0 + k * TCH_TT_STAGGER));
+        if (dt < 0) continue;
+        u8 fr;
+        if (dt < TCH_TT_WINDUP) {
+            fr = 1;
+        } else {
+            const u16 f = (u16)(dt - TCH_TT_WINDUP);
+            if (f >= flight) { SPR_setVisibility(a->spr, HIDDEN); a->gone = TRUE; continue; }
+            const s32 p = (s32)(((u32)f << 8) / flight);                    // 0..255
+            fr = (u8)(2 + (p < 51 ? 0 : p < 115 ? 1 : p < 179 ? 2 : 3));
+            const s32 x = a->x0 + (((s32)(a->tx - a->x0) * p) >> 8);
+            const s32 y = TCH_TT_SHELL_Y + (((s32)(TCH_TT_TARGET_Y - TCH_TT_SHELL_Y) * p) >> 8)
+                        - ((TCH_TT_ARC * 4 * p * (256 - p)) >> 16);
+            SPR_setPosition(a->spr, (s16)(x - TCH_TT_REF_X), (s16)(y - TCH_TT_REF_Y));
+        }
+        if (fr != a->frame) { a->frame = fr; SPR_setAnimAndFrame(a->spr, 0, fr); }
+    }
+}
+#endif
 
 SceneId showCutTechnodrome(void) {
     clearScene();
@@ -598,6 +649,40 @@ SceneId showCutTechnodrome(void) {
     static const u16 segBase[2] = { TCH_GAP_A, TCH_GAP_B };
     static const u16 segLen[2]  = { TCH_GAP_A_LEN, TCH_GAP_B_LEN };
     s16 firstCX = tchCX[n - 1][0];
+#if !TMNT_LITE
+    // (13/12) Las tortugas del artista: 6 cuadros cada una (0 parada, 1 impulso, 2..5 en el aire). Un recorte distinto por cuadro,
+    // asi que a cada una se le reserva a mano el maximo de tiles de sus cuadros (mismos huecos de VRAM que arriba).
+    for (u8 k = 0; k < n; k++) {
+        tchTT[k].spr = NULL;
+        const u8 ch = (u8)(playerChar(k) & 3);
+        const SpriteDefinition* def = tchTTDef[ch];
+        u16 need = 0;
+        for (u16 f = 0; f < def->animations[0]->numFrame; f++) {
+            const u16 nt = def->animations[0]->frames[f]->tileset->numTile;
+            if (nt > need) need = nt;
+        }
+        u8 seg = 0;
+        if (segUsed[0] + need > segLen[0]) seg = 1;
+        if (segUsed[seg] + need > segLen[seg]) continue;       // no entra (no deberia pasar)
+        const u16 base = (u16)(segBase[seg] + segUsed[seg]);
+        segUsed[seg] = (u16)(segUsed[seg] + need);
+        const s16 cx = tchCX[n - 1][k];
+        Sprite* t = SPR_addSpriteEx(def, (s16)(cx - TCH_TT_REF_X), (s16)(TCH_TT_SHELL_Y - TCH_TT_REF_Y),
+                                    TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, base),
+                                    SPR_FLAG_AUTO_TILE_UPLOAD);
+        if (!t) continue;
+        SPR_setAutoAnimation(t, FALSE);
+        SPR_setAnimAndFrame(t, 0, 0);
+        // Leo y Mike estan dibujados mirando a la izquierda, Don y Raph a la derecha; las de la izquierda de la pantalla miran a la derecha
+        const bool nativeLeft = (ch < 2);
+        SPR_setHFlip(t, nativeLeft ? (cx <= 160) : (cx > 160));
+        tchTT[k].spr = t;
+        tchTT[k].x0 = cx;
+        tchTT[k].tx = (s16)(160 + (cx - 160) / 6);
+        tchTT[k].frame = 0;
+        tchTT[k].gone = FALSE;
+    }
+#else
     for (u8 k = 0; k < n; k++) {
         const SpriteDefinition* def = playerSheetDef((u8)(playerChar(k) & 3));   // (06/12) segun COLOR MODE
         if (ANIM_WALK_BACK >= def->numAnimation) continue;
@@ -616,6 +701,7 @@ SceneId showCutTechnodrome(void) {
         SPR_setAnimAndFrame(t, ANIM_WALK_BACK, 0);
         SPR_setHFlip(t, cx > 160);                              // la derecha mira a la izquierda
     }
+#endif
 
     // El globo "There it is" sobre la tortuga del jugador 1
     Sprite* bubble = SPR_addSprite(&cut_techno_bubble, (s16)(firstCX + TCH_BUBBLE_DX), TCH_BUBBLE_Y,
@@ -627,7 +713,11 @@ SceneId showCutTechnodrome(void) {
     memcpy(pal, cut_techno_bg.palette->data, 16 * sizeof(u16));
     memcpy(pal + 16, cut_techno_fg.palette->data, 16 * sizeof(u16));
     memcpy(pal + 32, cut_techno_bubble.palette->data, 16 * sizeof(u16));
+#if TMNT_LITE
     memcpy(pal + 48, playerSheetPalette(), 16 * sizeof(u16));   // (29/11) paleta de las tortugas en PAL3
+#else
+    memcpy(pal + 48, cut_tt_leo.palette->data, 16 * sizeof(u16));   // (13/12) la del artista, igual para las cuatro (no sigue el COLOR MODE)
+#endif
     pal[0] = 0;                       // el backdrop (indice 0 de PAL0) en negro
     SYS_doVBlankProcess();
 
@@ -656,6 +746,10 @@ SceneId showCutTechnodrome(void) {
             const u16* row = TCH_PAL_ANIM[(t / TCH_PAL_STEP_TICKS) % TCH_PAL_STEPS];
             for (u8 k = 0; k < TCH_PAL_N; k++) PAL_setColor(TCH_PAL_IDX[k], row[k]);
         }
+#if !TMNT_LITE
+        if (t == (u16)(fps * TCH_TT_JUMP_SECS10 / 10) && bubble) SPR_setVisibility(bubble, HIDDEN);   // el globo se va con el primer salto
+        tchTTStep(n, t, fps);
+#endif
         skip = splStart(&prev);
         SPR_update();
         SYS_doVBlankProcess();
