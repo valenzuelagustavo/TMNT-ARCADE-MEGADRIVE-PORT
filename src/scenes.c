@@ -2722,7 +2722,7 @@ SceneId gameModeSkip(SceneId s) {
 //   (GAME LEVEL NORMAL / ARCADE se saco el 03/11: la dificultad la fija el modo, showModeSelect)
 //   PLAYER REST   01..09                 -> vidasIniciales  (player.c)
 //   CONTINUE      00..09                 -> continuesIniciales
-//   CONTROL PAD   TYPE A / B / C / D     -> controlTipo     (player.c)
+//   CONTROL PAD   TYPE A / B / C / D / E / F -> controlTipo (player.c; 13/12 E y F: C = especial, doble toque = correr)
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
 //   SOUND TEST    BGM00..BGM30 (sin la 01) -> A o C = play/stop (todas las pistas, sin codigos)
 //   MUSIC VOLUME  OFF, 01..10            -> bgmLevel / bgmEnabled (24/11 ON/OFF; 11/12 volumen: izquierda/derecha; A/C = silenciar y volver)
@@ -2826,6 +2826,8 @@ static const char* const optPadText[CONTROL_TIPOS][3] = {
     { "A." TXT_BTN_ATTACK,  "B." TXT_BTN_JUMP,   "C." TXT_BTN_RUN },   // TYPE B
     { "A." TXT_BTN_JUMP,    "B." TXT_BTN_ATTACK, "C." TXT_BTN_RUN },   // TYPE C (el de por defecto)
     { "A." TXT_BTN_RUN, "B." TXT_BTN_JUMP,   "C." TXT_BTN_ATTACK  },   // TYPE D (02/11)
+    { "A." TXT_BTN_JUMP,   "B." TXT_BTN_ATTACK, "C." TXT_BTN_SPECIAL },   // TYPE E (13/12; correr: doble toque)
+    { "A." TXT_BTN_ATTACK, "B." TXT_BTN_JUMP,   "C." TXT_BTN_SPECIAL },   // TYPE F (13/12; correr: doble toque)
 };
 
 static void optDrawValue(u8 row, const char* text) {
@@ -2846,6 +2848,12 @@ static void optDrawPad(void) {
         u8 r = optTileRow[OPT_ROW_PAD] + 2 * (b + 1);
         VDP_clearText(OPT_VALUE_COL, r, OPT_VALUE_W);
         VDP_drawText(optPadText[controlTipo][b], OPT_VALUE_COL, r);
+    }
+    // (13/12) TYPE E / F: aviso de como se corre, en la columna de las etiquetas (vacia a esa altura), a la altura de la linea B.
+    {
+        u8 r = optTileRow[OPT_ROW_PAD] + 4;
+        VDP_clearText(OPT_LABEL_COL, r, OPT_VALUE_COL - OPT_LABEL_COL - 1);
+        if (CONTROL_DTAP_RUN(controlTipo)) VDP_drawText(TXT_PAD_DTAP, OPT_LABEL_COL, r);
     }
 }
 

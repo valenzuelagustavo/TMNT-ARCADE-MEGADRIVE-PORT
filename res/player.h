@@ -266,6 +266,7 @@ typedef enum {
 #define PLAYER_RUN_STRIKE_VX      3   // px/f que avanza embistiendo
 #define PLAYER_RUN_STRIKE_REACH  32   // px desde el centro del frame (el cuerpo llega a +13..+24 del arte)
 #define PLAYER_DTAP_WINDOW       15   // frames maximos entre los dos toques (~0,25 s)
+#define PLAYER_DTAP_RUN_WINDOW   20   // (13/12) idem para correr con doble toque (TYPE E / F): un poco mas holgada
 // (20/10) Patada en el aire de Raph SIN direccion: por debajo de esta altura
 // (px) usa su patada baja (ANIM_JUMP_KICK, el 2do "Jump Attack" del rip); de
 // aca hasta PLAYER_AJ_SPIN_MIN_Z, la patada voladora (ANIM_JUMP_KICK_DIR, el
@@ -607,7 +608,13 @@ extern u8 vidasIniciales;
 #define CONTROL_TIPO_B   1
 #define CONTROL_TIPO_C   2
 #define CONTROL_TIPO_D   3
-#define CONTROL_TIPOS    4
+// (13/12) TYPE E / F: el boton C es el ESPECIAL (en Raph, el giro con patada) y correr = DOBLE TOQUE a izquierda o derecha
+// (ya no hay boton de correr). E: A.JUMP B.ATTACK C.SPECIAL; F: A.ATTACK B.JUMP C.SPECIAL. Salto + golpe sigue dando el
+// especial (en Raph, el del sai). El remapeo pone ademas el boton logico X ("tecla de especial") cuando se aprieta el C fisico.
+#define CONTROL_TIPO_E   4
+#define CONTROL_TIPO_F   5
+#define CONTROL_TIPOS    6
+#define CONTROL_DTAP_RUN(t)  ((t) >= CONTROL_TIPO_E)
 extern u8 controlTipo;
 u16 playerRemapJoy(u16 raw);
 

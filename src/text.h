@@ -90,7 +90,10 @@
 #define TXT_BTN_RUN         L3("RUN",      "CORRER",   "CORRER")
 #define TXT_BTN_ATTACK      L3("ATTACK",   "ATAQUE",   "ATAQUE")
 #define TXT_BTN_JUMP        L3("JUMP",     "SALTO",    "PULO")
-#define TXT_PAD_TYPE        L3("TYPE ",    "TIPO ",    "TIPO ")      // + letra (A..D)
+#define TXT_BTN_SPECIAL     L3("SPECIAL",  "ESPECIAL", "ESPECIAL")   // (13/12) TYPE E / F
+// (13/12) TYPE E / F: se escribe en la columna de las etiquetas, a la izquierda de las lineas A / B / C (hasta 16 letras).
+#define TXT_PAD_DTAP        L3("DOUBLE TAP: RUN", "2 TOQUES: CORRER", "2 TOQUES: CORRER")
+#define TXT_PAD_TYPE        L3("TYPE ",    "TIPO ",    "TIPO ")      // + letra (A..F)
 #define TXT_ON              L3("ON",       "SI",       "SIM")
 #define TXT_OFF             L3("OFF",      "NO",       "N" A_TIL "O")
 

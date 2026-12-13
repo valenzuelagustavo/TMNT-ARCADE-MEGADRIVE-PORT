@@ -55,7 +55,12 @@ u16 playerRemapJoy(u16 raw) {
         { BUTTON_B, BUTTON_C, BUTTON_A },   // TYPE B: A golpe, B salto, C especial
         { BUTTON_C, BUTTON_B, BUTTON_A },   // TYPE C: A salto, B golpe, C especial
         { BUTTON_A, BUTTON_C, BUTTON_B },   // TYPE D: A especial, B salto, C golpe (02/11)
+        // (13/12) TYPE E / F: el C fisico = tecla de especial (X) + golpe + salto a la vez: donde el codigo espera B+C (especial) o
+        // solo mira X (Raph: giro con patada; cancelar un golpe en el especial) funciona sin tocar el resto.
+        { BUTTON_C, BUTTON_B, BUTTON_X | BUTTON_B | BUTTON_C },   // TYPE E: A salto, B golpe, C especial
+        { BUTTON_B, BUTTON_C, BUTTON_X | BUTTON_B | BUTTON_C },   // TYPE F: A golpe, B salto, C especial
     };
+    raw &= (u16)~BUTTON_X;   // (13/12) el X fisico del pad de 6 botones no hace nada: X es la tecla logica de especial
     if (controlTipo == CONTROL_TIPO_A || controlTipo >= CONTROL_TIPOS) return raw;
     u16 out = raw & (u16)~(BUTTON_A | BUTTON_B | BUTTON_C);
     if (raw & BUTTON_A) out |= dst[controlTipo][0];
@@ -1179,7 +1184,7 @@ static void slashStep(Player* p, u16 joy, s16 effRight) {
     }
 
     // --- IDLE / WALKING ---
-    if (joy & BUTTON_A) {
+    if (joy & (BUTTON_A | BUTTON_X)) {   // (13/12) X = C fisico de los TYPE E / F
         // Cubrirse: quieto (puede darse vuelta), intocable mientras lo mantiene.
         p->slashGuard = 1;
         p->state      = STATE_IDLE;
@@ -1319,8 +1324,30 @@ void updatePlayer(Player* p) {
             // Gustavo) No hace falta mantenerlo: sigue corriendo hasta soltar la direccion (o saltar, golpear, etc.).
             const bool megaRun = (dificultad != DIFICULTAD_ARCADE) && playerHasRunAnim(p) && !playerSkateLift;
             const bool dirHeld = (joy & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_UP | BUTTON_DOWN)) != 0;
+
+            // (02/12) Mega Mode, Raph: DOBLE TOQUE a un costado = giro con patada (antes: boton A).
+            // (13/12) TYPE E / F: el doble toque (izquierda o derecha) es CORRER para las cuatro tortugas y el giro de Raph pasa al
+            // boton C. Se cuenta el toque lateral recien apretado; el segundo, del mismo lado y dentro de la ventana, dispara.
+            // (Se evalua antes de caminar para que la carrera empiece en el mismo cuadro del segundo toque.)
+            bool dtapSpin = FALSE, dtapRun = FALSE;
+            if (megaRun) {
+                const bool runCfg = CONTROL_DTAP_RUN(controlTipo) && !p->cpu;   // la CPU sigue con el A logico
+                s8 tap = justPressed(joy, p->prevJoy, BUTTON_RIGHT) ?  1 :
+                         justPressed(joy, p->prevJoy, BUTTON_LEFT)  ? -1 : 0;
+                if (tap) {
+                    if (p->tapTimer && p->tapDir == tap && (runCfg || playerHasRaphSpin(p))) {
+                        if (runCfg) dtapRun  = TRUE;
+                        else        dtapSpin = TRUE;
+                        p->tapTimer = 0;
+                        p->tapDir   = 0;
+                    } else {
+                        p->tapDir   = tap;
+                        p->tapTimer = runCfg ? PLAYER_DTAP_RUN_WINDOW : PLAYER_DTAP_WINDOW;
+                    }
+                }
+            }
             if (!megaRun || !dirHeld)                              p->running = 0;
-            else if (justPressed(joy, p->prevJoy, BUTTON_A))       p->running = 1;
+            else if (dtapRun || justPressed(joy, p->prevJoy, BUTTON_A)) p->running = 1;
 
             if (walkStep(p, joy, effRight, TRUE, &moveY)) {
                 p->state = STATE_WALKING;
@@ -1398,25 +1425,10 @@ void updatePlayer(Player* p) {
             // Se chequea primero para que no se confunda con salto o golpe solo.
             // Los ataques arrancan SIN loop y desde el frame 0: la anim corre
             // una vez y queda congelada al final (ventana de enlace del combo).
-            // (02/12) Mega Mode, Raph: DOBLE TOQUE a un costado = giro con patada (antes: boton A).
-            // Se cuenta el toque lateral recien apretado; el segundo, del mismo lado y dentro de la ventana, gira.
-            bool dtapSpin = FALSE;
-            if (megaRun) {
-                s8 tap = justPressed(joy, p->prevJoy, BUTTON_RIGHT) ?  1 :
-                         justPressed(joy, p->prevJoy, BUTTON_LEFT)  ? -1 : 0;
-                if (tap) {
-                    if (p->tapTimer && p->tapDir == tap && playerHasRaphSpin(p)) {
-                        dtapSpin   = TRUE;
-                        p->tapTimer = 0;
-                        p->tapDir   = 0;
-                    } else {
-                        p->tapDir   = tap;
-                        p->tapTimer = PLAYER_DTAP_WINDOW;
-                    }
-                }
-            }
-
-            if ((bJust && (joy & BUTTON_C)) || (cJust && (joy & BUTTON_B))) {
+            // (13/12) TYPE E / F: C (tecla logica X) en Raph = giro con patada; en los demas llega como B+C = el especial de siempre.
+            if (justPressed(joy, p->prevJoy, BUTTON_X) && playerHasRaphSpin(p)) {
+                startRaphSpin(p);
+            } else if ((bJust && (joy & BUTTON_C)) || (cJust && (joy & BUTTON_B))) {
                 // ESPECIAL (B+C): mata foot soldiers de un golpe
                 startSpecial(p);
             } else if (dtapSpin) {
@@ -1497,6 +1509,14 @@ void updatePlayer(Player* p) {
             // Especial: frames y saltito a mano (ver specialStep).
             if (p->attackIsSpecial) {
                 specialStep(p, effRight);
+                break;
+            }
+            // (13/12) TYPE E / F: C (tecla de especial) en cualquier golpe del combo lo corta y saca el especial
+            // (en Raph, el giro con patada).
+            if (justPressed(joy, p->prevJoy, BUTTON_X)) {
+                arcCut(p);
+                if (playerHasRaphSpin(p)) startRaphSpin(p);
+                else                      startSpecial(p);
                 break;
             }
             // B+C con el C un poco tarde: el primer golpe del combo se
@@ -2082,8 +2102,12 @@ void updatePlayer(Player* p) {
             // que no lo vuelvan a agarrar en el acto).
             u16 mash = 0;
             if (justPressed(joy, p->prevJoy, BUTTON_A)) mash += PLAYER_GRAB_MASH_STEP;
-            if (justPressed(joy, p->prevJoy, BUTTON_B)) mash += PLAYER_GRAB_MASH_STEP;
-            if (justPressed(joy, p->prevJoy, BUTTON_C)) mash += PLAYER_GRAB_MASH_STEP;
+            if (justPressed(joy, p->prevJoy, BUTTON_X)) {
+                mash += PLAYER_GRAB_MASH_STEP;     // (13/12) C de los TYPE E / F: un solo paso (llega con B y C logicos a la vez)
+            } else {
+                if (justPressed(joy, p->prevJoy, BUTTON_B)) mash += PLAYER_GRAB_MASH_STEP;
+                if (justPressed(joy, p->prevJoy, BUTTON_C)) mash += PLAYER_GRAB_MASH_STEP;
+            }
 
             // (18/10) Mordida del Mouser: cada boton sacude el brazo un frame
             // (0 -> 1 -> 2 -> 0...). La anim no corre sola: va al ritmo del
