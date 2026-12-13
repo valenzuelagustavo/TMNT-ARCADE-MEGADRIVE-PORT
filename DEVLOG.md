@@ -9350,3 +9350,7 @@ Reporte: 4-1 (la carretera), 1 jugador, perdio todas las vidas contra los dos Mo
 - Con la patada mas corta (~50 px adelante) cabe con el cuerpo a x=50 (antes 36): el DX de compensacion baja de +16 a +2 (`splinter_offsets.c` regenerado).
 - Regenerados `res/sprites/players/splinter_13x13.png` y `src/splinter_offsets.c`; chars.o ~1 KB menor.
 - Verificado SOLO en emulador (1-1, un foot soldier al lado: la altura de Splinter queda cerca de la del soldado; pose de patada bien ubicada). Los reductores de pixel art pierden detalle fino (el contorno negro, el baston): si el artista quiere un Splinter a esa escala, conviene que lo redibuje; esto es solo para la prueba.
+
+## 409 - 13/12 - Splinter: poses al 70 % (30 % menos que el arte del artista; el 80 % del 408 todavia quedaba grande)
+- `tools/gen_splinter_sheet.py`: `SCALE = 0.7` (antes 0.8). La parada queda en ~42x45 px y la patada en ~68x52. `splinter_offsets.c` sin cambios de valores (DX +2 en la patada; el generador lo vuelve a escribir igual). `splinter_13x13.png` regenerado.
+- Verificado SOLO en emulador (1-1: parado y en la pose de patada junto a un foot soldier). Sigue siendo una reduccion automatica de dos cuadros: el contorno y el baston pierden detalle.
