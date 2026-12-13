@@ -11,7 +11,7 @@
 #       pasa a NEGRO (PAL0[0] es el color de fondo del VDP). Sus indices 2 y 4
 #       (los dos azules del agua) tambien son de los caños y las escaleras, asi
 #       que el agua recibe los indices propios 14 y 15 (WATER_A / WATER_B).
-#       Los tonos 8 y 13 se fundian a 9 bits: el 8 esta subido a (3,2,1).
+#       Los tonos 8 y 13 se fundian a 9 bits (12/12: el artista mando la paleta ajustada y los 14 colores ya son distintos).
 #   Los CAÑOS de adelante (bg_sewer_fg.png, abajo) siguen saliendo del arcade y
 #   se pasan a la paleta nueva con OLD_MD2NEW.
 #

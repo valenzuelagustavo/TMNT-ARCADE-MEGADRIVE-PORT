@@ -15,6 +15,7 @@
 # gen_sewer_rat.py / gen_sewer_gator.py pal0 se vuelven a correr, sacan los
 # indices viejos de bg_sewer_md.png (que ahora es la paleta nueva): usar este
 # script y no esos.
+# (12/12) YA NO CORRER: con la paleta ajustada por el artista (gen_sewer_artista.py) pisaria los indices del cocodrilo y la rata.
 # Uso: python3 tools/remap_sewer_pal0.py
 # =============================================================================
 import os
