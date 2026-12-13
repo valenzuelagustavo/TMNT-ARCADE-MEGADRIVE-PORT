@@ -98,8 +98,8 @@ typedef enum {
 #define playerHasDemutAnim(p)   ((p)->numAnims > ANIM_DEMUTANT)
 #define playerHasFrozenAnim(p)  ((p)->numAnims > ANIM_FROZEN_BREAK)
 #define playerHasElectroAnim(p) ((p)->numAnims > ANIM_ELECTRO)
-#define playerHasRunAnim(p)     (!(p)->isSlash && (p)->numAnims > ANIM_RUN)   // (02/12) la hoja trae la fila de correr
-#define playerHasFlipAnim(p)    ((p)->numAnims > ANIM_WALL_FLIP)   // (14/11) Slash y las hojas viejas no
+#define playerHasRunAnim(p)     ((p)->numAnims > ANIM_RUN)   // (02/12) la hoja trae la fila de correr
+#define playerHasFlipAnim(p)    ((p)->numAnims > ANIM_WALL_FLIP)   // (14/11) las hojas viejas no
 
 // ---------------------------------------------------------------------------
 // Estados lógicos del personaje
@@ -760,8 +760,6 @@ typedef struct {
     u16         demutT;      // (25/10) Frames en STATE_DEMUTANT
     u8          demutSurvive; // (08/11) 1 = rayo en NORMAL: desmuta pero NO muere al terminar
     u16         frozenT;     // (25/10) Frames en STATE_FROZEN
-    bool        isSlash;     // (26/10) es SLASH (personaje secreto, ver slashStep)
-    u8          slashGuard;  // (26/10) 1 mientras se cubre (mantiene A): intocable
     u8          bossKickSpent; // (24/10) 1 = la patada voladora de este salto ya le pego a un jefe
 
     // --- Caida por la boca de tormenta (20/09, solo 2-1) ---
@@ -952,21 +950,15 @@ bool isPlayerSpecialAttack(const Player* p);
 // (15/11) TRUE en el giro con patada de Raph (boton A, specialSpin): es un especial, pero contra los
 // foot soldiers NO mata de una: cuenta como una patada voladora (enemyPlayerDamage).
 bool isPlayerRaphSpin(const Player* p);
-// (26/10) Golpe que MATA de un toque a los foot soldiers: el especial (como
-// siempre) y, en SLASH, cualquier ataque o el salto. Los sitios que hacen
+// (26/10) Golpe que MATA de un toque a los foot soldiers: el especial. Los sitios que hacen
 // 'isPlayerSpecialAttack(p) ? ENEMY_HP : 1' contra soldiers usan esta.
 bool isPlayerKillAttack(const Player* p);
 // (13/11) TRUE en el giro de lo alto del salto (JUMPKICK_SPIN, el "ataque con arma volador"): mata a
 // los foot soldiers de una, como el especial (enemyPlayerDamage). Los jefes lo toman como una patada.
 bool isPlayerSpinAttack(const Player* p);
-// (26/10) SLASH: personaje secreto. playerChar(0) devuelve PLAYER_CHAR_SLASH con
-// slashMode (29/11: SIN activador; se saco el codigo A B A C A B B, queda siempre FALSE). Un solo jugador.
-#define PLAYER_CHAR_SLASH  4
-extern bool slashMode;
-// (26/10) La paleta de PAL1 de los niveles (tortugas, HUD): la de las tortugas, o
-// con slashMode la de Slash, con sus colores originales (tools/gen_slash_sheet.py
-// los acomoda para que el HUD, dibujado con los indices de las tortugas, se
-// parezca). Reemplaza a leo_player.palette->data en los niveles.
+// (13/12) Slash ya no es jugable (ahora es un jefe, src/slash_boss.c): se sacaron slashMode, PLAYER_CHAR_SLASH e isSlash.
+// (26/10) La paleta de PAL1 de los niveles (tortugas, HUD): la de las tortugas segun el COLOR MODE.
+// Reemplaza a leo_player.palette->data en los niveles.
 const u16* playerSheetPalette(void);
 // (29/11) COLOR MODE (OPTIONS): MEGA = bandanas de cada tortuga (los colores del Mega Drive, el de siempre; antes NORMAL);
 // IDW = bandanas y cintas de las cuatro en el rojo de Raph (solo cambia la paleta de PAL1: playerSheetPalette()

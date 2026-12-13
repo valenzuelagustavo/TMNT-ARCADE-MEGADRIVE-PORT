@@ -29,7 +29,7 @@ void playerBadgeUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
         // Primer cuadro: parpadeo de la tortuga y alta del globo de cada una.
         for (u8 k = 0; k < nPl && k < MAX_PLAYERS; k++) {
             Player* p = pls[k];
-            if (!p->sprite || isPlayerGameOver(p) || p->isSlash) continue;
+            if (!p->sprite || isPlayerGameOver(p)) continue;
             p->blinkTimer = (u8)dur;            // lo baja updatePlayer; es solo visual
             if (!sprVramFits(char_select_badge.maxNumTile)) continue;
             pbS[k] = SPR_addSprite(&char_select_badge, -64, -64, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));

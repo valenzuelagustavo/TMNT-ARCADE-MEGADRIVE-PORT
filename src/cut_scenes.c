@@ -830,13 +830,12 @@ SceneId showCutCity(void) {
 #define KISS_BAND_DARK    11
 #define KISS_SPR_TILES   208     // (22/11) 185 de sprites + margen
 
-// Colores de la bandana por tortuga (orden de playerChar: Leo, Mike, Don, Raph; 4 = Slash)
-static const u16 KISS_BAND[5][2] = {
+// Colores de la bandana por tortuga (orden de playerChar: Leo, Mike, Don, Raph)
+static const u16 KISS_BAND[4][2] = {
     { RGB24_TO_VDPCOLOR(0x0077CE), RGB24_TO_VDPCOLOR(0x480091) },   // Leo: azul (el del arcade)
     { RGB24_TO_VDPCOLOR(0xFF5700), RGB24_TO_VDPCOLOR(0xCC3C00) },   // Mike: naranja
     { RGB24_TO_VDPCOLOR(0x9124DA), RGB24_TO_VDPCOLOR(0x480091) },   // Don: violeta
     { RGB24_TO_VDPCOLOR(0xCE0000), RGB24_TO_VDPCOLOR(0x920000) },   // Raph: rojo
-    { RGB24_TO_VDPCOLOR(0xA83080), RGB24_TO_VDPCOLOR(0x702858) },   // Slash
 };
 
 // Orden de los jugadores por puntaje: order[0] es el que recibe el beso (el de mas puntos; en empate, el de menor

@@ -360,7 +360,6 @@ static Sprite* sparksAddSprite(const SpriteDefinition* sizeDef, u16 vramInd,
 // ---------------------------------------------------------------------------
 // Estado global de selección (necesario entre escenas)
 // ---------------------------------------------------------------------------
-bool slashMode = FALSE;     // (26/10) personaje secreto SLASH en esta partida (1 jugador)
 u8 personajeSeleccionado  = 0;  // P1: 0=Leo 1=Mike 2=Don 3=Raph (columnas de pantalla)
 u8 personaje2Seleccionado = 2;  // P2: 0=Leo 1=Mike 2=Don 3=Raph (columnas de pantalla)
 // (04/12) Se saco el modo de 4 jugadores (multitap): cantidadJugadores vale 1 o 2.
@@ -409,7 +408,6 @@ static u16 playerJoyCompute(u8 k) {
 
 // Personaje de cada jugador (indice 0..1).
 u8 playerChar(u8 k) {
-    if (slashMode && k == 0) return PLAYER_CHAR_SLASH;   // (26/10)
     return (k == 1) ? personaje2Seleccionado : personajeSeleccionado;
 }
 
@@ -1048,10 +1046,8 @@ u16 hudPlayerCol(u8 k) {
 }
 
 // (08/12) Anim del marco del P2 mientras esta VACIO: las anims 4..7 de hud_2p (marco con la cabecita y el "PRESS START"
-// de una tortuga). Muestra la tortuga que el P2 tendria por defecto (la primera libre despues de la del P1). Con
-// Slash no entra un segundo jugador (p2JoinReset): queda el marco pelado (anim 0).
+// de una tortuga). Muestra la tortuga que el P2 tendria por defecto (la primera libre despues de la del P1).
 static u8 hudInviteAnim(void) {
-    if (slashMode) return 0;
     return (u8)(4 + (charFirstFree((s8)personajeSeleccionado) & 3));
 }
 
@@ -1595,7 +1591,6 @@ static void contDrawText(HudPlayer* h, s8 seconds) {
 // re-inicializa con el personaje elegido en el lugar donde cayó y restaura
 // vidas/barra completas con i-frames para no morir al instante.
 static void revivePlayer(Player* p, u8 ch, u16 joyId) {
-    if (p->isSlash) ch = PLAYER_CHAR_SLASH;   // (26/10) Slash sigue siendo Slash al continuar
     // (26/09) Donde cayo puede haber quedado fuera de camara (el companero
     // siguio avanzando mientras estaba fuera): se lo trae adentro de los
     // bordes que el nivel le fijo este frame.
@@ -1872,8 +1867,7 @@ static u8   p2jSel;
 static u16  p2jPrevJoy;
 
 void p2JoinReset(void) {
-    // (26/10) Con Slash no entra un segundo jugador: ni invitacion ni seleccion.
-    p2jState   = slashMode ? P2J_DONE : P2J_INVITE;
+    p2jState   = P2J_INVITE;
     p2jSel     = 0;
     p2jPrevJoy = 0;
 }
@@ -2434,7 +2428,6 @@ SceneId showPlayerSelect() {
     if (selectedOption < optOptions) {
         cantidadJugadores = (u8)(selectedOption == 0 ? 1 : 2);
         coopCpu = (selectedOption == MENU_OPT_COOP);   // (03/12) CO-OP CPU; (12/12) ahora es su propio renglon
-        slashMode = FALSE;   // (27/11) truco de SLASH desactivado
         // "COWABUNGA!" al confirmar la cantidad de jugadores (14/09).
         // Se sostiene la pantalla lo que dura el wav ANTES de irse a
         // la seleccion de personaje: la escena siguiente arranca su propia
@@ -2496,12 +2489,6 @@ SceneId showPlayerSelect() {
 SceneId showModeSelect() {
     gameMode   = GAME_MODE_MEGA;
     dificultad = DIFICULTAD_NORMAL;
-    if (slashMode) {
-        personajeSeleccionado = 0;
-        playerPersistReset();
-        continuesLeft = continuesIniciales;
-        return SCENE_CINEMATIC_FIRE;
-    }
     return SCENE_CHAR_SELECT;
 }
 #else
@@ -2681,14 +2668,6 @@ SceneId showModeSelect() {
     msApply(sel, pal, MS_DIM_STEPS, 0);
     SYS_doVBlankProcess();
 
-    // Los cierres que antes hacia showPlayerSelect: con Slash o con 4 jugadores no hay
-    // seleccion de personaje (partida nueva, igual que al confirmar showCharSelect).
-    if (slashMode) {
-        personajeSeleccionado = 0;
-        playerPersistReset();
-        continuesLeft = continuesIniciales;
-        return SCENE_CINEMATIC_FIRE;
-    }
     return SCENE_CHAR_SELECT;
 }
 #endif // TMNT_LITE (seleccion de modo)
