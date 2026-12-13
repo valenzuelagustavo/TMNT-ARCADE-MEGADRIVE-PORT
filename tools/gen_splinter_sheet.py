@@ -14,6 +14,7 @@ Salidas:
                                            se extiende 64 px hacia adelante y la celda es de 104)
 Poses (la logica de golpes es la de Leo, charIndex 0: solo cambia el dibujo):
   parado      casi todo (caminar: alterna 0 / 2 px de altura para que se note que se mueve)
+  (todas las poses se reducen a SCALE = 80 %, indice mas frecuente por zona)
   patada      los cuadros de ataque donde el alcance de Leo (playerAtkReachMax) es >= KICK_MIN_REACH
   acostado    ANIM_KO, y ANIM_GET_UP_1/2 menos el ultimo cuadro (la pose parada rotada 90 grados, cabeza hacia atras)
 Uso (desde la raiz del proyecto):  python tools/gen_splinter_sheet.py
@@ -29,7 +30,8 @@ OUT_C = 'src/splinter_offsets.c'
 CELL = 104
 FEET_ROW = 95            # fila de los pies dentro de la celda (grilla de 104, como el resto de las hojas)
 BODY_X = 52              # x del cuerpo de la pose parada
-KICK_BODY_X = 36         # x del cuerpo en la pose de patada (la pierna se extiende ~64 px a la derecha)
+KICK_BODY_X = 50         # x del cuerpo en la pose de patada (con SCALE 0.8 la pierna se extiende ~50 px a la derecha: entra en la celda de 104)
+SCALE = 0.8              # (13/12) tamano de las poses respecto del arte del artista (quedaba grande al lado de los foot soldiers)
 KICK_MIN_REACH = 28
 # cuadros de la fuente (x0, x1, y0, y1) y x del cuerpo dentro de la fuente
 IDLE_RECT, IDLE_BODY = (92, 151, 65, 128), 122
@@ -41,6 +43,28 @@ ANIM_WALK_FRONT, ANIM_WALK_BACK, ANIM_RUN = 8, 9, 32
 def crop(a, rect):
     x0, x1, y0, y1 = rect
     return a[y0:y1 + 1, x0:x1 + 1].copy()
+
+
+def shrink(img, k):
+    """Reduce a k (<1) conservando los indices de la paleta: cada pixel nuevo toma el indice MAS FRECUENTE de la zona de la fuente que cubre
+    (ponderado por area); si la mayoria es transparente (0) queda transparente. Sin colores nuevos."""
+    h, w = img.shape
+    nh, nw = max(1, int(round(h * k))), max(1, int(round(w * k)))
+    out = np.zeros((nh, nw), dtype=np.uint8)
+    for y in range(nh):
+        y0, y1 = y / k, (y + 1) / k
+        for x in range(nw):
+            x0, x1 = x / k, (x + 1) / k
+            acc = {}
+            for sy in range(int(y0), min(h, int(np.ceil(y1)))):
+                wy = min(sy + 1, y1) - max(sy, y0)
+                for sx in range(int(x0), min(w, int(np.ceil(x1)))):
+                    wx = min(sx + 1, x1) - max(sx, x0)
+                    v = int(img[sy, sx])
+                    acc[v] = acc.get(v, 0.0) + wy * wx
+            best = max(acc.items(), key=lambda t: t[1])[0]
+            out[y, x] = best
+    return out
 
 
 def parse_hitbox():
@@ -57,8 +81,8 @@ def main():
     src = np.array(Image.open(SRC))
     leo_im = Image.open(LEO)
     leo = np.array(leo_im)
-    idle = crop(src, IDLE_RECT)
-    kick = crop(src, KICK_RECT)
+    idle = shrink(crop(src, IDLE_RECT), SCALE)
+    kick = shrink(crop(src, KICK_RECT), SCALE)
     lying = np.rot90(idle, 1).copy()                      # 90 grados antihorario: la cabeza queda a la izquierda
     slot, reach = parse_hitbox()
     nrows = leo.shape[0] // CELL
@@ -87,13 +111,13 @@ def main():
             elif r < len(slot) and slot[r] >= 0 and c < len(reach[slot[r]]) and reach[slot[r]][c] >= KICK_MIN_REACH:
                 pose = 'kick'
             if pose == 'kick':
-                put(r, c, kick, KICK_BODY - KICK_RECT[0], KICK_BODY_X)
+                put(r, c, kick, int(round((KICK_BODY - KICK_RECT[0]) * SCALE)), KICK_BODY_X)
                 dx[r, c] = BODY_X - KICK_BODY_X
             elif pose == 'lying':
                 put(r, c, lying, lying.shape[1] // 2, BODY_X)
             else:
                 bob = 2 if (r in (ANIM_WALK_FRONT, ANIM_WALK_BACK, ANIM_RUN) and c % 2 == 1) else 0
-                put(r, c, idle, IDLE_BODY - IDLE_RECT[0], BODY_X, bob)
+                put(r, c, idle, int(round((IDLE_BODY - IDLE_RECT[0]) * SCALE)), BODY_X, bob)
     o = Image.fromarray(out, 'P')
     o.putpalette(leo_im.getpalette())
     o.save(OUT)
