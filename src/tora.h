@@ -144,6 +144,7 @@ typedef struct {
     u8          blinks;
     bool        arrived;      // (24/10) un frame: recien llego (la voz)
     s16         enterToX;     // (11/12) donde termina de entrar (x de los pies, mundo)
+    s16         enterToY;     // (13/12) carril (y de los pies, mundo) al que baja mientras entra; no sube nunca
     u8          doorWait;     // (11/12) frames quieto (caminando en el lugar) antes de empezar a entrar
     Sprite*     say;          // (24/10) el globo
     s8          ball;         // esfera que tiene en las manos (-1 ninguna)
@@ -157,9 +158,9 @@ void toraInit(Tora* t);
 void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
                ToraTopAtFn topAt);
 // (11/12) Igual, pero entra desde (startX, startY) (la puerta de la perforadora): se queda 'wait' frames caminando en el
-// lugar (asoma por el hueco) y despues camina hasta toX.
+// lugar (asoma por el hueco) y despues camina hasta toX, bajando (1 px cada 2 cuadros) hasta toY si esta mas abajo que startY.
 void toraSpawnAt(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
-                 ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, u8 wait);
+                 ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, s16 toY, u8 wait);
 // TRUE mientras sigue asomando por la puerta (quieto).
 bool toraDoorWaiting(const Tora* t);
 void toraUpdate(Tora* t, Player** pls, u8 nPl, s16 camX);

@@ -818,6 +818,9 @@ static void endRelease(void);
 #define SDR_WAIT_MAX      180                 // sin lugar en la VRAM tanto tiempo: Tora entra caminando como antes
 #define TORA_DOOR_WAIT    30                  // frames asomado por la puerta antes de salir
 #define TORA_DOOR_WALK_DX 90                  // cuanto camina hacia la izquierda desde la puerta
+// (13/12) Mientras camina baja este tanto (px): el piso del hueco esta en la linea de la sombra del disco (DISCO_LANE) y Tora
+// quedaba un pixel DETRAS de la esfera cuando se frenaba justo debajo de ella (prof. -y). Asi termina por delante.
+#define TORA_DOOR_DROP    12
 static u8  bossPh;
 static u16 bossPhT;
 
@@ -866,7 +869,8 @@ static bool bossDrillPhase(s16 camX) {
             // Sale por el hueco: asoma tapado por el cuerpo (sdrCover) y despues camina hacia afuera.
             sdrCover(TRUE);
             toraSpawnAt(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, toraTopAtSnow,
-                        sdrDoorX(), sdrDoorY(), (s16)(sdrDoorX() - TORA_DOOR_WALK_DX), TORA_DOOR_WAIT);
+                        sdrDoorX(), sdrDoorY(), (s16)(sdrDoorX() - TORA_DOOR_WALK_DX),
+                        (s16)(sdrDoorY() + TORA_DOOR_DROP), TORA_DOOR_WAIT);
             bossPh = 2;
         }
         return TRUE;
@@ -876,7 +880,8 @@ static bool bossDrillPhase(s16 camX) {
     drillSolid();
     if (!tora.sprite && tora.state == TORA_ENTER) {   // sin VRAM para Tora: se reintenta (la puerta ya solto sus tiles); muerto = GONE, no vuelve
         toraSpawnAt(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, toraTopAtSnow,
-                    sdrDoorX(), sdrDoorY(), (s16)(sdrDoorX() - TORA_DOOR_WALK_DX), TORA_DOOR_WAIT);
+                    sdrDoorX(), sdrDoorY(), (s16)(sdrDoorX() - TORA_DOOR_WALK_DX),
+                        (s16)(sdrDoorY() + TORA_DOOR_DROP), TORA_DOOR_WAIT);
     }
     if (sdrActive() && !toraDoorWaiting(&tora)) sdrCover(FALSE);    // ya salio: la perforadora vuelve atras de todos
     return FALSE;

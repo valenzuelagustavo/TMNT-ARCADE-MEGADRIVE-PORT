@@ -312,7 +312,7 @@ static void toraNextDash(Tora* t) {
 }
 
 static void toraSpawnCore(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
-                          ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, u8 wait) {
+                          ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, s16 toY, u8 wait) {
     toraLoadPal();
     bossFlashReset(&t->flashLow);
     if (!t->sprite)
@@ -325,6 +325,7 @@ static void toraSpawnCore(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s
     t->xq = (s16)(startX * 4);
     t->yq = (s16)(startY * 4);
     t->enterToX = toX;
+    t->enterToY = toY;
     t->doorWait = wait;
     t->dir = -1;
     t->ball = -1;
@@ -343,11 +344,12 @@ static void toraSpawnCore(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s
 void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
                ToraTopAtFn topAt) {
     toraSpawnCore(t, arenaLeft, arenaRight, laneTop, laneBot, topAt, (s16)(arenaRight + 72),
-                  (s16)((laneTop + laneBot) / 2), (s16)(arenaRight - TORA_ENTER_DX), 0);
+                  (s16)((laneTop + laneBot) / 2), (s16)(arenaRight - TORA_ENTER_DX),
+                  (s16)((laneTop + laneBot) / 2), 0);
 }
 void toraSpawnAt(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
-                 ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, u8 wait) {
-    toraSpawnCore(t, arenaLeft, arenaRight, laneTop, laneBot, topAt, startX, startY, toX, wait);
+                 ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, s16 toY, u8 wait) {
+    toraSpawnCore(t, arenaLeft, arenaRight, laneTop, laneBot, topAt, startX, startY, toX, toY, wait);
 }
 bool toraDoorWaiting(const Tora* t) { return t->state == TORA_ENTER && t->doorWait != 0; }
 
@@ -470,6 +472,7 @@ void toraUpdate(Tora* t, Player** pls, u8 nPl, s16 camX) {
         t->dir = -1;
         if (t->doorWait) { t->doorWait--; break; }     // (11/12) asoma por la puerta, sin avanzar
         t->xq -= 6;                                   // 1,5 px/f
+        if ((t->yq >> 2) < t->enterToY && (t->timer & 1)) t->yq += 4;   // (13/12) baja a su carril (1 px cada 2 cuadros; el clamp de abajo redondea a px)
         if ((t->xq >> 2) <= t->enterToX) {
             // (24/10) Llego: se para y habla, con su globo.
             toraEnter(t, TORA_TAUNT);

@@ -16,6 +16,12 @@
 #include "audio.h"
 #include "sfx_mix.h"
 
+// (13/12) NEED_TILES_UPLOAD de sprite_eng.c (SGDK 2.11): el sprite tiene tiles por subir (lo pone SPR_defragVRAM al mudarlo).
+#define SDR_SPR_NEED_UPLOAD  0x0004
+#define SDR_DEFRAG_SETTLE    1      // cuadros mas estacionado despues de que la cola de DMA acepto los tiles (llegan en el vblank)
+#define SDR_DEFRAG_MAX       30     // tope estacionado (si la subida no termina, se muestra igual)
+#define SDR_PARK_Y          260     // fuera de la pantalla (VDP y de 9 bits: 260 + 128 + hasta 192 de alto no cae en 128..351)
+
 #define SDR_SCREEN_W     320
 #define SDR_RUMBLE_T     192
 #define SDR_RISE_T       222
@@ -37,11 +43,39 @@ static struct {
     Sprite* s;
     Sprite* door;
     Sprite* inner;
+    u8      defT;                  // (13/12) 0 = normal; != 0: estacionada por una desfragmentacion de VRAM (cuadros)
+    u8      defSettle;
 } sdr;
 
 void sdrInit(void) {
     sdr.st = SDR_OFF; sdr.s = sdr.door = sdr.inner = NULL;
     sdr.opened = FALSE; sdr.cover = FALSE;
+    sdr.defT = 0; sdr.defSettle = 0;
+    sprDefragHook = NULL;
+}
+
+// (13/12) sprVramFits desfragmento (SPR_defragVRAM, p. ej. al pedir lugar para la esfera de hielo de Tora): el cuerpo (240
+// tiles) y el interior cambian de lugar y sus tiles se vuelven a subir por la cola de DMA, que no los acepta de una vez junto
+// con los de todos los demas sprites movidos. Hasta que llegan, el sprite se dibuja con basura en el lugar nuevo. Se llama
+// antes del SPR_update de ese mismo cuadro: se estaciona fuera de la pantalla (SIGUE visible para el motor: un sprite
+// escondido con SPR_setVisibility no sube sus tiles) y sdrUpdate lo vuelve a poner en su lugar cuando los tiles ya estan.
+static void sdrPark(void) {
+    if (sdr.s)     SPR_setPosition(sdr.s, 0, SDR_PARK_Y);
+    if (sdr.door)  SPR_setPosition(sdr.door, 0, SDR_PARK_Y);
+    if (sdr.inner) SPR_setPosition(sdr.inner, 0, SDR_PARK_Y);
+}
+
+static void sdrDefragged(void) {
+    // Antes de que suba (RUMBLE) el cuerpo esta escondido: sus tiles se suben cuando aparece.
+    if (sdr.st != SDR_EMERGE && sdr.st != SDR_DOOR && sdr.st != SDR_DONE) return;
+    sdr.defT = 1; sdr.defSettle = SDR_DEFRAG_SETTLE;
+    sdrPark();
+}
+
+static bool sdrUploadPending(void) {
+    return (sdr.s && (sdr.s->status & SDR_SPR_NEED_UPLOAD)) ||
+           (sdr.inner && (sdr.inner->status & SDR_SPR_NEED_UPLOAD)) ||
+           (sdr.door && (sdr.door->status & SDR_SPR_NEED_UPLOAD));
 }
 
 bool sdrActive(void) { return sdr.st != SDR_OFF; }
@@ -95,6 +129,8 @@ bool sdrStart(s16 axisX, s16 baseY) {
     sdr.x = axisX; sdr.baseY = baseY;
     sdr.st = SDR_RUMBLE; sdr.t = 0; sdr.frame = 0; sdr.doorFr = 0;
     sdr.opened = FALSE; sdr.cover = FALSE;
+    sdr.defT = 0; sdr.defSettle = 0;
+    sprDefragHook = sdrDefragged;
     sdrDepths();
     XGM2_stop();
     XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
@@ -166,6 +202,13 @@ void sdrUpdate(s16 camX) {
     default:
         break;
     }
+    // (13/12) Estacionada por una desfragmentacion: vuelve cuando la cola de DMA acepto los tiles (y llegaron en el vblank).
+    if (sdr.defT) {
+        if (sdrUploadPending() && sdr.defT < SDR_DEFRAG_MAX) { sdr.defT++; sdr.defSettle = SDR_DEFRAG_SETTLE; }
+        else if (sdr.defSettle) { sdr.defSettle--; sdr.defT++; }
+        else sdr.defT = 0;
+    }
+    if (sdr.defT) { sdrPark(); return; }
     // Pegada al fondo: tiembla con el (stageShakeNow).
     const s16 shk = stageShakeNow();
     const s16 sy = (s16)(sdr.baseY - SDR_BASE_Y - stageCamY);
@@ -181,4 +224,6 @@ void sdrRelease(void) {
     if (sdr.st == SDR_RUMBLE || sdr.st == SDR_EMERGE || sdr.st == SDR_DOOR) stageDrillShake(FALSE);
     sdr.st = SDR_OFF;
     sdr.opened = FALSE;
+    sdr.defT = 0;
+    sprDefragHook = NULL;
 }

@@ -1509,6 +1509,9 @@ extern u8 sprDefragLock;
 // todos los sprites movidos y alguna subida se puede perder: los sprites de un solo cuadro (que
 // SGDK no vuelve a subir) los repone el nivel cuando cambia (skate: tablas y sombras).
 extern u16 sprDefragCount;
+// (13/12) Si no es NULL, sprVramFits lo llama justo despues de desfragmentar (antes del SPR_update del cuadro). Lo usa la
+// perforadora de la nieve (snow_drill.c): 240 tiles que la mudanza vuelve a subir de a poco, y mientras tanto se veia basura.
+extern void (*sprDefragHook)(void);
 // (12/10) TRUE en la Scene 6 (patinetas): la caminata usa la pose quieta.
 extern bool enemySkateMode;
 bool sprVramFits(u16 need);

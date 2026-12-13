@@ -1138,6 +1138,7 @@ static Boomerang boomerangs[MAX_BOOMERANGS];
 
 u8 sprDefragLock = 0;
 u16 sprDefragCount = 0;     // (09/11) cuantas veces se desfragmento (ver enemy.h)
+void (*sprDefragHook)(void) = NULL;     // (13/12) ver enemy.h
 
 // (27/11) Tiles que un nivel aparta para un sprite que NO puede fallar (el globo de la pizza del sewer):
 // mientras sea != 0 los demas pedidos necesitan ese margen de mas. 0 = sin reserva (el resto de los niveles).
@@ -1152,6 +1153,7 @@ bool sprVramFits(u16 need) {
     last = vtimer;
     SPR_defragVRAM();
     sprDefragCount++;
+    if (sprDefragHook) sprDefragHook();       // (13/12) la perforadora de la nieve se esconde hasta que le suban los tiles
     hudHealSoon();      // (31/10) la mudanza de bloques pide subir de golpe: puede perder tiles del HUD
     return SPR_getLargestFreeVRAMBlock() >= need;
 }
