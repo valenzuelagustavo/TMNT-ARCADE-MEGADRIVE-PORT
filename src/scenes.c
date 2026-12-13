@@ -15,9 +15,6 @@
 #include "level2.h"  // bg_test (IMAGE, 440x192 — sala del nivel 2), smoke_tiles (TILESET, 8 frames de 64x64)
 #include "audio.h"   // music_sega, golpe, music_level1, music_level2, music_boss, music_charselect, music_profiles, music_credits, music_ending
 #include "player.h"  // sistema del jugador (incluye chars.h internamente)
-#if TMNT_SPLINTER
-#include "profiles.h"  // (13/12) profile_splinter: el retrato de Splinter en la seleccion de personaje
-#endif
 #include "enemy.h"   // sistema de enemigos (incluye enemies.h → foot_soldier)
 #include "fast_lerp.h"   // (10/12) lerpDiv16: la pared del sillon del 1-2 sin __mulsi3/__divsi3
 #include "difficulty.h"  // (20/10) oleadas y jefes segun jugadores
@@ -1174,7 +1171,7 @@ static Sprite* hudPortraitShow(u8 k, u8 ch) {
                               (k == 0) ? PORTRAIT_P1_X : PORTRAIT_P2_X, PORTRAIT_Y,
                               TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (*slot) {
-        SPR_setAnim(*slot, (u8)(ch & 3));   // (13/12) Splinter (4) muestra el retrato de Leo
+        SPR_setAnim(*slot, ch);
         if (hudFront) SPR_setDepth(*slot, SPR_MIN_DEPTH);
     }
     return *slot;
@@ -3091,13 +3088,7 @@ SceneId showOptions() {
 #define CSEL_BLINK_RANGE   150    // ...mas un azar de hasta esto
 #define CSEL_BLINK_SHUT      8    // frames con los ojos cerrados
 #define CSEL_CONFIRM_HOLD   30    // pausa con los globos fijos antes del fade
-#if TMNT_SPLINTER
-// (13/12) SPLINTER (PRUEBA): ABAJO en la seleccion cambia el retrato de la columna marcada por el de Splinter (profile_splinter: 8x16 tiles
-// = 128 de VRAM por jugador); ARRIBA lo saca. El sprite va en PAL1 (el fondo y los globos usan PAL0).
-#define CSEL_SPR_TILES     300    // area de sprites de esta pantalla: 44 de globos y cabezas + 2 retratos de Splinter (ver showCharSelect)
-#else
 #define CSEL_SPR_TILES     160    // area de sprites de esta pantalla (ver showCharSelect)
-#endif
 
 static s16 csBadgeX(s8 turtle) {
     return (s16)(CSEL_PORTRAIT_X0 + turtle * CSEL_COL_STEP + CSEL_BADGE_DX);
@@ -3159,10 +3150,6 @@ SceneId showCharSelect() {
     bool    cpuPicking = FALSE;      // co-op CPU: ya empezo la eleccion de la tortuga de la CPU
     u16     prev[2]  = { 0, 0 };
     Sprite* badge[2] = { NULL, NULL };
-#if TMNT_SPLINTER
-    bool    spl[2]   = { FALSE, FALSE };      // (13/12) eligio a Splinter (sel[k] sigue siendo la columna marcada)
-    Sprite* splSpr[2] = { NULL, NULL };
-#endif
     for (u8 k = 0; k < nSel; k++) {
         badge[k] = SPR_addSprite(&char_select_badge, csBadgeX(sel[k]), CSEL_BADGE_Y,
                                  TILE_ATTR(PAL0, TRUE, FALSE, FALSE));
@@ -3229,21 +3216,6 @@ SceneId showCharSelect() {
                     SPR_setAnimAndFrame(badge[k], k, sel[k]);
                     SPR_setPosition(badge[k], csBadgeX(sel[k]), CSEL_BADGE_Y);
                 }
-#if TMNT_SPLINTER
-                // (13/12) ABAJO = Splinter (se muestra solo su retrato sobre la columna marcada); ARRIBA = vuelve a la tortuga.
-                if (justPressedJoy(v, prev[k], BUTTON_DOWN)) spl[k] = TRUE;
-                if (justPressedJoy(v, prev[k], BUTTON_UP))   spl[k] = FALSE;
-                if (spl[k] && !splSpr[k]) {
-                    PAL_setPalette(PAL1, profile_splinter.palette->data, DMA);
-                    splSpr[k] = SPR_addSprite(&profile_splinter, csBadgeX(sel[k]) - CSEL_BADGE_DX, CSEL_PORTRAIT_Y,
-                                              TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
-                    if (splSpr[k]) SPR_setAutoAnimation(splSpr[k], FALSE);
-                }
-                if (splSpr[k]) {
-                    SPR_setVisibility(splSpr[k], spl[k] ? VISIBLE : HIDDEN);
-                    SPR_setPosition(splSpr[k], (s16)(csBadgeX(sel[k]) - CSEL_BADGE_DX), CSEL_PORTRAIT_Y);
-                }
-#endif
                 if (justPressedJoy(v, prev[k], BUTTON_START)) ready[k] = TRUE;
             }
             // Titila mientras elige, fijo una vez confirmado.
@@ -3275,10 +3247,6 @@ SceneId showCharSelect() {
 
     personajeSeleccionado = sel[0];
     if (nSel == 2) personaje2Seleccionado = sel[1];
-#if TMNT_SPLINTER
-    if (spl[0]) personajeSeleccionado = PLAYER_CHAR_SPLINTER;                    // (13/12)
-    if (nSel == 2 && spl[1] && !cpu2) personaje2Seleccionado = PLAYER_CHAR_SPLINTER;
-#endif
 
     // Un instante con los globos fijos antes de irse.
     for (u8 k = 0; k < nSel; k++) if (badge[k]) SPR_setVisibility(badge[k], VISIBLE);

@@ -8,7 +8,6 @@ extern const SpriteDefinition leo_player;
 extern const SpriteDefinition mike_player;
 extern const SpriteDefinition raph_player;
 extern const SpriteDefinition don_player;
-extern const SpriteDefinition splinter_player;
 extern const SpriteDefinition leo_player_toys;
 extern const SpriteDefinition mike_player_toys;
 extern const SpriteDefinition raph_player_toys;

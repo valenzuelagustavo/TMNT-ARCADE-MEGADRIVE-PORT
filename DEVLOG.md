@@ -9357,3 +9357,8 @@ Reporte: 4-1 (la carretera), 1 jugador, perdio todas las vidas contra los dos Mo
 
 ## 410 - 13/12 - Splinter: vuelve al 80 % (el 70 % del 409 era demasiado chico)
 - `tools/gen_splinter_sheet.py` con `SCALE = 0.8` otra vez, y `splinter_13x13.png` / `splinter_offsets.c` identicos a los del 408 (se restauraron de ese commit y se regeneraron con el script: sin diferencias de contenido). Es el tamano que se probo en el emulador (1-1 junto a un foot soldier). Sin cambios en el resto.
+
+## 411 - 13/12 - Se descarta SPLINTER como personaje jugable (el sprite no se adapta bien)
+- Se deshacen los DEVLOG 407-410 (commits 0f9ef7e, ed835cb, ca5d3b4, df253d6): el contenido de res/player.c/.h, res/chars.res/.h, src/build_config.h, src/cut_scenes.c (kissChar), src/scenes.c (seleccion de personaje con ABAJO, hudPortraitShow, CSEL_SPR_TILES) y tools/gen_lite_res.py vuelve a ser el del commit fceb936 (verificado: el arbol de trabajo no difiere de fceb936 salvo los dos cambios propios del usuario en scenes.c, que no se tocaron).
+- Los archivos nuevos (tools/gen_splinter_sheet.py, res/sprites/players/splinter_src.png y splinter_13x13.png, src/splinter_offsets.c/.h) se sacaron del repo y se movieron a `_to_delete/splinter_revert/` (en este equipo no se puede borrar). El historial de git los conserva (commit 0f9ef7e en adelante) por si se retoma con arte propio de Splinter (caminar, golpes, salto, daño, KO y retrato de HUD).
+- No se recompilo la ROM: es el mismo codigo de fceb936, que ya se compilo y probo en emulador (cutscene del Technodrome).

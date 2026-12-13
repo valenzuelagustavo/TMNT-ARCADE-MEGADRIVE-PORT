@@ -761,7 +761,6 @@ typedef struct {
     u8          demutSurvive; // (08/11) 1 = rayo en NORMAL: desmuta pero NO muere al terminar
     u16         frozenT;     // (25/10) Frames en STATE_FROZEN
     u8          bossKickSpent; // (24/10) 1 = la patada voladora de este salto ya le pego a un jefe
-    bool        isSplinter;  // (13/12) es SPLINTER (PRUEBA): hoja propia (splinter_player), logica de golpes de Leo (charIndex 0)
 
     // --- Caida por la boca de tormenta (20/09, solo 2-1) ---
     u8          mhPhase;     // 0 = no esta en el pozo; 1 = cayendo (f0-2),
@@ -958,9 +957,6 @@ bool isPlayerKillAttack(const Player* p);
 // los foot soldiers de una, como el especial (enemyPlayerDamage). Los jefes lo toman como una patada.
 bool isPlayerSpinAttack(const Player* p);
 // (13/12) Slash ya no es jugable (ahora es un jefe, src/slash_boss.c): se sacaron slashMode, PLAYER_CHAR_SLASH e isSlash.
-// (13/12) SPLINTER (PRUEBA): playerChar() = 4 -> initPlayer usa la hoja splinter_player (res/chars.res) y charIndex 0 (hitboxes, tiempos, voces
-// y HUD de Leo). Se elige en la seleccion de personaje apretando ABAJO (showCharSelect). Solo FULL (TMNT_SPLINTER).
-#define PLAYER_CHAR_SPLINTER  4
 // (26/10) La paleta de PAL1 de los niveles (tortugas, HUD): la de las tortugas segun el COLOR MODE.
 // Reemplaza a leo_player.palette->data en los niveles.
 const u16* playerSheetPalette(void);

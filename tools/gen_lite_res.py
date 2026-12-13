@@ -53,7 +53,7 @@ MARK = '//LITE '
 DROP_FILES = ['cut_city.res', 'cut_city_far.res', 'cut_skate_far.res', 'profiles.res',      # todo el archivo
               'level_snow.res', 'level_snow_far.res', 'level_dojo.res', 'level_dojo_far.res']   # (07/12) sin 3-1 (nieve) ni 5-2 (dojo)
 DROP_NAMES = {                                                                          # solo estas entradas
-    'chars.res': ['leo_player_toys', 'mike_player_toys', 'don_player_toys', 'raph_player_toys', 'splinter_player'],   # (13/12) splinter_player: Splinter jugable, solo FULL (TMNT_SPLINTER)
+    'chars.res': ['leo_player_toys', 'mike_player_toys', 'don_player_toys', 'raph_player_toys'],
     'menus.res': ['sansenpai_logo', 'skeleton_music'],
     'cutscenes.res': ['cut_tt_leo', 'cut_tt_mike', 'cut_tt_don', 'cut_tt_raph'],   # (13/12) las tortugas que saltan al Technodrome (cut_scenes.c, #if !TMNT_LITE)
     'mode_select.res': ['ms2_banner', 'ms2_mega', 'ms2_arcade'],   # ms2_bg se queda: es el fondo animado de la seleccion de jugadores
