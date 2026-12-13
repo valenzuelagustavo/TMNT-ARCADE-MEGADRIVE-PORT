@@ -961,7 +961,7 @@ static u8 kissRank(u8* order) {
 // Tortuga (0..4) que juega el jugador k, para el color de la bandana.
 static u8 kissChar(u8 k) {
     u8 ch = playerChar(k);
-    return (ch > 4) ? 0 : ch;
+    return (ch > 3) ? 0 : ch;      // (13/12) Splinter (4) lleva la bandana de Leo (KISS_BAND tiene 4 filas)
 }
 
 // Promedio de dos colores del VDP (0BBB0GGG0RRR): el tono medio de la rampa.

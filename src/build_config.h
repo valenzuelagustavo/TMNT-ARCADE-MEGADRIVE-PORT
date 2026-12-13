@@ -49,6 +49,8 @@
   #define TMNT_EDITION  "MEGA5"
 #endif
 #define TMNT_SLIM     (TMNT_LITE || TMNT_MEGA5)
+// (13/12) SPLINTER jugable (PRUEBA, DEVLOG 407): solo en FULL (la hoja splinter_player se saca de LITE y MEGA5 en tools/gen_lite_res.py).
+#define TMNT_SPLINTER (!TMNT_SLIM)
 
 // (04/11) 1 = el juego arranca en la escena de prueba de Shadow/Highlight (src/sh_test.c) y
 // START pasa al arranque normal. Dejar en 0 para publicar.

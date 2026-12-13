@@ -1,6 +1,7 @@
 #include "player.h"
 #include "player_hitbox.h"   // playerAtkReach: alcance por frame medido sobre el arte
 #include "player_offsets.h"  // playerFrameDXTab: desplazamiento en X de cada frame
+#include "splinter_offsets.h" // (13/12) splinterFrameDXTab: lo mismo para la hoja de Splinter
 #include "audio.h"
 #include "build_config.h"   // (08/12) TMNT_LITE
 #include "cpu_ally.h"       // (03/12) co-op CPU: la IA es un joypad virtual
@@ -128,8 +129,14 @@ static u8 persistSlot(u16 joyId) {
 // frame DENTRO de SPR_update: el callback de cambio de frame vuelve a ubicar
 // el sprite antes de que se arme la tabla de sprites, asi no hay un frame
 // corrido.
+#define PLAYER_DATA_SPLINTER 0xFE   // (13/12) en sprite->data (parte alta) en vez del charIndex: la hoja de Splinter tiene su propia tabla
 static s16 playerFrameDX(const Sprite* s, u16 ch) {
     s16 a = s->animInd, f = s->frameInd;
+    if (ch == PLAYER_DATA_SPLINTER) {
+        if (a < 0 || a >= SPL_ANIMS || f < 0 || f >= SPL_FRAMES) return 0;
+        const s16 sdx = splinterFrameDXTab[a][f];
+        return (s->attribut & TILE_ATTR_HFLIP_MASK) ? -sdx : sdx;
+    }
     if (ch >= PDX_CHARS || a < 0 || a >= PDX_ANIMS || f < 0 || f >= PDX_FRAMES) return 0;
     s16 dx = playerFrameDXTab[ch][a][f];
     return (s->attribut & TILE_ATTR_HFLIP_MASK) ? -dx : dx;
@@ -150,7 +157,7 @@ bool playerDeferPlace = FALSE;   // (10/12) ver player.h
 // Ubica el sprite de la tortuga: (sx, sy) = esquina del frame en pantalla.
 void playerSetSpritePos(Player* p, s16 sx, s16 sy) {
     if (!p->sprite) return;
-    p->sprite->data = ((u32)p->charIndex << 16) | (u16)sx;
+    p->sprite->data = ((u32)(p->isSplinter ? PLAYER_DATA_SPLINTER : p->charIndex) << 16) | (u16)sx;
     SPR_setPosition(p->sprite, sx + playerFrameDX(p->sprite, p->charIndex), sy);
     // (14/11) La sombra del salto sigue a quien ubica a la tortuga con la camara VERTICAL
     // (2-1, 8-1, 9-1 y el stage_level lo hacen a mano despues de updatePlayer, que solo
@@ -212,6 +219,10 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
 
     // (06/12) por playerSheetDef: segun colorMode (MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD: las hojas de siempre; COMICS: las recoloreadas).
     if (selectedCharacter < 4) spriteDef = playerSheetDef(selectedCharacter);
+    p->isSplinter = FALSE;
+#if TMNT_SPLINTER
+    if (selectedCharacter == PLAYER_CHAR_SPLINTER) { spriteDef = &splinter_player; p->isSplinter = TRUE; }   // (13/12) PRUEBA
+#endif
     // Indexa playerAtkReach (el alcance por frame medido sobre el arte).
     p->charIndex = (selectedCharacter < PHB_CHARS) ? selectedCharacter : 0;
 
@@ -349,7 +360,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     // una anim (HURT, ATTACKING) se cuelgan para siempre.
     if (p->sprite) {
         SPR_setAnim(p->sprite, ANIM_IDLE);
-        p->sprite->data = ((u32)p->charIndex << 16) | (u16)p->x;
+        p->sprite->data = ((u32)(p->isSplinter ? PLAYER_DATA_SPLINTER : p->charIndex) << 16) | (u16)p->x;
         SPR_setFrameChangeCallback(p->sprite, playerOnFrameChange);
     }
 
@@ -540,7 +551,7 @@ s16 playerDrawZ(const Player* p) {
     // tabla, no flota PLAYER_SKATE_KO_DROP px arriba de ella.
     if (playerSkateLift && p->state == STATE_KO && p->jumpZ == 0) z -= PLAYER_SKATE_KO_DROP;
     // (09/10) Cada pose del salto a la altura que tiene en el arcade.
-    if (p->state == STATE_JUMPING && p->sprite && p->sprite->animInd == ANIM_JUMP &&
+    if (p->state == STATE_JUMPING && p->sprite && p->sprite->animInd == ANIM_JUMP && !p->isSplinter &&
         p->charIndex < PDX_CHARS && p->sprite->frameInd >= 0 && p->sprite->frameInd < PDX_FRAMES)
         z += playerJumpDYTab[p->charIndex][p->sprite->frameInd];
     if (p->state == STATE_ATTACKING && p->attackIsSpecial)
