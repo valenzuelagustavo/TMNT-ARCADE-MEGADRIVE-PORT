@@ -163,3 +163,5 @@ print('techno: %d celdas cambiadas, %d tiles (%d nuevos)' % (changed, len(tiles)
 # (29/10) La puerta del fondo de la sala de Traag (y el empaquetado por bloques).
 import gen_techno_door
 gen_techno_door.main()
+import gen_techno_blue
+gen_techno_blue.main()   # (13/12) las dos zonas azules del principio -> indice 12 (late)
