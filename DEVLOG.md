@@ -9354,3 +9354,6 @@ Reporte: 4-1 (la carretera), 1 jugador, perdio todas las vidas contra los dos Mo
 ## 409 - 13/12 - Splinter: poses al 70 % (30 % menos que el arte del artista; el 80 % del 408 todavia quedaba grande)
 - `tools/gen_splinter_sheet.py`: `SCALE = 0.7` (antes 0.8). La parada queda en ~42x45 px y la patada en ~68x52. `splinter_offsets.c` sin cambios de valores (DX +2 en la patada; el generador lo vuelve a escribir igual). `splinter_13x13.png` regenerado.
 - Verificado SOLO en emulador (1-1: parado y en la pose de patada junto a un foot soldier). Sigue siendo una reduccion automatica de dos cuadros: el contorno y el baston pierden detalle.
+
+## 410 - 13/12 - Splinter: vuelve al 80 % (el 70 % del 409 era demasiado chico)
+- `tools/gen_splinter_sheet.py` con `SCALE = 0.8` otra vez, y `splinter_13x13.png` / `splinter_offsets.c` identicos a los del 408 (se restauraron de ese commit y se regeneraron con el script: sin diferencias de contenido). Es el tamano que se probo en el emulador (1-1 junto a un foot soldier). Sin cambios en el resto.

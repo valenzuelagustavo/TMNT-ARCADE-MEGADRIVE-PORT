@@ -14,7 +14,7 @@ Salidas:
                                            se extiende 64 px hacia adelante y la celda es de 104)
 Poses (la logica de golpes es la de Leo, charIndex 0: solo cambia el dibujo):
   parado      casi todo (caminar: alterna 0 / 2 px de altura para que se note que se mueve)
-  (todas las poses se reducen a SCALE = 70 %, indice mas frecuente por zona)
+  (todas las poses se reducen a SCALE = 80 %, indice mas frecuente por zona)
   patada      los cuadros de ataque donde el alcance de Leo (playerAtkReachMax) es >= KICK_MIN_REACH
   acostado    ANIM_KO, y ANIM_GET_UP_1/2 menos el ultimo cuadro (la pose parada rotada 90 grados, cabeza hacia atras)
 Uso (desde la raiz del proyecto):  python tools/gen_splinter_sheet.py
@@ -30,8 +30,8 @@ OUT_C = 'src/splinter_offsets.c'
 CELL = 104
 FEET_ROW = 95            # fila de los pies dentro de la celda (grilla de 104, como el resto de las hojas)
 BODY_X = 52              # x del cuerpo de la pose parada
-KICK_BODY_X = 50         # x del cuerpo en la pose de patada (con SCALE 0.7 la pierna se extiende ~44 px a la derecha: entra en la celda de 104)
-SCALE = 0.7              # (13/12) tamano de las poses respecto del arte del artista (quedaba grande al lado de los foot soldiers)
+KICK_BODY_X = 50         # x del cuerpo en la pose de patada (con SCALE 0.8 la pierna se extiende ~50 px a la derecha: entra en la celda de 104)
+SCALE = 0.8              # (13/12) tamano de las poses respecto del arte del artista (quedaba grande al lado de los foot soldiers)
 KICK_MIN_REACH = 28
 # cuadros de la fuente (x0, x1, y0, y1) y x del cuerpo dentro de la fuente
 IDLE_RECT, IDLE_BODY = (92, 151, 65, 128), 122
