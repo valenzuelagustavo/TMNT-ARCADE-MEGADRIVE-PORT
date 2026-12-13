@@ -2504,7 +2504,7 @@ const SpriteDefinition* jumpShadowDef(void) {
 static u16 idwPal[16];
 
 // (13/12) COLOR MODE = EASTMAN-LAIRD: sin hojas nuevas, solo cambia la paleta de PAL1 (cero ROM, vale tambien en LITE):
-// piel y plastron blancos, caparazon gris muy claro, sombras de piel gris claro, contorno / costuras / cinturon negros,
+// piel y plastron blancos, caparazon gris muy claro, sombras de piel y del caparazon en grises, contorno / costuras / cinturon negros,
 // bandanas y cintas rojas de Raph (los mismos 14 / IDW_RED_LIGHT que MIRAGE). Que cosa es cada indice (iguales en las
 // cuatro hojas): 1 contorno, 2 sombra de piel, 3 sombra del caparazon, 4 gris oscuro (cinturon, costuras), 5 verde
 // medio (piel), 6 marron (caparazon), 7 amarillo (plastron; en la hoja de Mike tambien las cintas, ver
@@ -2515,7 +2515,7 @@ static const u16 turtleEastmanPal[16] = {
     RGB24_TO_VDPCOLOR(0x000000),
     RGB24_TO_VDPCOLOR(0x000000),   // 1  contorno
     RGB24_TO_VDPCOLOR(0xB6B6B6),   // 2  sombra de piel
-    RGB24_TO_VDPCOLOR(0x000000),   // 3  sombra del caparazon -> negro
+    RGB24_TO_VDPCOLOR(0x929292),   // 3  sombra del caparazon: gris intermedio (queda gris)
     RGB24_TO_VDPCOLOR(0x000000),   // 4  gris oscuro -> negro
     RGB24_TO_VDPCOLOR(0xDBDBDB),   // 5  piel (medio)
     RGB24_TO_VDPCOLOR(0xDBDBDB),   // 6  caparazon
