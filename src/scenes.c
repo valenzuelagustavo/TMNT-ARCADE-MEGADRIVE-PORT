@@ -35,7 +35,7 @@
 #include "sfx_mix.h"
 #include "stage_level.h"   // (14/11) stageShakeStep/Clear: vibracion de la llave contra la pantalla
 #if TMNT_LITE
-#define OPT_COLOR_MAX COLOR_MODE_IDW      // (07/12) LITE: sin las hojas COMICS de las tortugas (COLOR MODE = MEGA / ARCADE / MIRAGE)
+#define OPT_COLOR_MAX COLOR_MODE_EASTMAN  // (07/12) LITE: sin las hojas COMICS de las tortugas (COLOR MODE = MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD)
 #else
 #define OPT_COLOR_MAX COLOR_MODE_COMICS
 #endif
@@ -2726,7 +2726,7 @@ SceneId gameModeSkip(SceneId s) {
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
 //   SOUND TEST    BGM00..BGM30 (sin la 01) -> A o C = play/stop (todas las pistas, sin codigos)
 //   MUSIC VOLUME  OFF, 01..10            -> bgmLevel / bgmEnabled (24/11 ON/OFF; 11/12 volumen: izquierda/derecha; A/C = silenciar y volver)
-//   COLOR MODE    MEGA / ARCADE / MIRAGE / COMICS -> colorMode (29/11; ver playerSheetPalette en player.c)
+//   COLOR MODE    MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD / COMICS -> colorMode (29/11; ver playerSheetPalette en player.c)
 //   EXIT          START (o B en cualquier fila) vuelve a players
 // Los textos en pantalla van en INGLES, como el resto del juego.
 //
@@ -2754,7 +2754,7 @@ SceneId gameModeSkip(SceneId s) {
 #define OPT_TEXT_HSCROLL   4    // BG_A corrido 4 px (columnas en x = 8c + 4)
 #define OPT_LABEL_COL      7    // x = 60
 #define OPT_VALUE_COL      24   // x = 196
-#define OPT_VALUE_W        11   // ancho del campo de valor (hasta la col 34)
+#define OPT_VALUE_W        13   // ancho del campo de valor (hasta la col 36; 13/12: EASTMAN-LAIRD son 13 letras, antes 11)
 #define OPT_CURSOR_X       40
 #define OPT_HEAD_Y         7
 #define OPT_SPR_TILES      64   // flecha (1) + 4 cabecitas (6 c/u)
@@ -2868,6 +2868,7 @@ static void optDrawMusic(void) {
 static void optDrawColor(void) {
     // (08/12) NORMAL se llama MEGA (default) y se suma ARCADE
     optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "MIRAGE" : (colorMode == COLOR_MODE_COMICS) ? "COMICS"
+                              : (colorMode == COLOR_MODE_EASTMAN) ? "EASTMAN-LAIRD"
                               : (colorMode == COLOR_MODE_ARCADE) ? "ARCADE" : "MEGA");
 }
 #endif
@@ -3027,7 +3028,7 @@ SceneId showOptions() {
 #if !TMNT_MEGA5
             case OPT_ROW_COLOR:
                 if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
-                    // (06/12) MEGA -> ARCADE -> MIRAGE -> COMICS (izquierda: al reves; 08/12 NORMAL pasa a MEGA y entra ARCADE)
+                    // (06/12) MEGA -> ARCADE -> MIRAGE -> EASTMAN-LAIRD (13/12) -> COMICS (izquierda: al reves; 08/12 NORMAL pasa a MEGA y entra ARCADE)
                     colorMode = optWrap(colorMode, (dir < 0) ? -1 : 1, COLOR_MODE_MEGA, OPT_COLOR_MAX);
                     optDrawColor();
                 }

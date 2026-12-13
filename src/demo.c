@@ -56,7 +56,7 @@ SceneId showDemo(void) {
     // estuviera sonando). Los efectos y las voces siguen. Al salir vuelve lo que tenia OPTIONS.
     bgmEnabled            = FALSE;
     // (10/12) COLOR MODE MEGA: el cartel de GAME OVER (gameover_sign_demo) esta indexado sobre esa paleta de las
-    // tortugas (PAL1 = leo_player); con ARCADE / MIRAGE / COMICS sus colores saldrian cambiados.
+    // tortugas (PAL1 = leo_player); con ARCADE / MIRAGE / EASTMAN-LAIRD / COMICS sus colores saldrian cambiados.
     colorMode             = COLOR_MODE_MEGA;
     personajeSeleccionado = (u8)((random() ^ (u16)vtimer) & 3);
     playerPersistReset();                       // vidas y barra llenas, puntaje en 0

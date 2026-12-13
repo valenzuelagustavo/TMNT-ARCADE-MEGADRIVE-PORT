@@ -205,7 +205,7 @@ static void heldFootFollow(Player* p, s16 sx, s16 sy) {
 void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 startX, s16 startY) {
     const SpriteDefinition* spriteDef = playerSheetDef(0);
 
-    // (06/12) por playerSheetDef: segun colorMode (MEGA / ARCADE / MIRAGE: las hojas de siempre; COMICS: las recoloreadas).
+    // (06/12) por playerSheetDef: segun colorMode (MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD: las hojas de siempre; COMICS: las recoloreadas).
     // (27/11) SLASH sin arte (se saco slash_player para ganar ROM): cae en Leo
     if (selectedCharacter < 4) spriteDef = playerSheetDef(selectedCharacter);
     p->isSlash    = (selectedCharacter == PLAYER_CHAR_SLASH);
@@ -2503,8 +2503,36 @@ const SpriteDefinition* jumpShadowDef(void) {
 #define IDW_RED_LIGHT  RGB24_TO_VDPCOLOR(0xE61800)
 static u16 idwPal[16];
 
+// (13/12) COLOR MODE = EASTMAN-LAIRD: sin hojas nuevas, solo cambia la paleta de PAL1 (cero ROM, vale tambien en LITE):
+// piel y plastron blancos, caparazon gris muy claro, sombras de piel gris claro, contorno / costuras / cinturon negros,
+// bandanas y cintas rojas de Raph (los mismos 14 / IDW_RED_LIGHT que MIRAGE). Que cosa es cada indice (iguales en las
+// cuatro hojas): 1 contorno, 2 sombra de piel, 3 sombra del caparazon, 4 gris oscuro (cinturon, costuras), 5 verde
+// medio (piel), 6 marron (caparazon), 7 amarillo (plastron; en la hoja de Mike tambien las cintas, ver
+// tools/gen_mike_cintas.py), 8 verde claro (piel), 9 / 11 / 14 rojo oscuro (bandana de Leo / Don / Raph), 10 gris
+// (cadenas, armas), 12 / 15 rojo claro (Don / Mike y Raph), 13 blanco. Manda sobre ARCADE (como COMICS). Tambien cambian
+// los cuadros de efectos y el HUD que usan esos indices en PAL1 (igual que MIRAGE).
+static const u16 turtleEastmanPal[16] = {
+    RGB24_TO_VDPCOLOR(0x000000),
+    RGB24_TO_VDPCOLOR(0x000000),   // 1  contorno
+    RGB24_TO_VDPCOLOR(0xB6B6B6),   // 2  sombra de piel
+    RGB24_TO_VDPCOLOR(0x000000),   // 3  sombra del caparazon -> negro
+    RGB24_TO_VDPCOLOR(0x000000),   // 4  gris oscuro -> negro
+    RGB24_TO_VDPCOLOR(0xDBDBDB),   // 5  piel (medio)
+    RGB24_TO_VDPCOLOR(0xDBDBDB),   // 6  caparazon
+    RGB24_TO_VDPCOLOR(0xFFFFFF),   // 7  plastron
+    RGB24_TO_VDPCOLOR(0xFFFFFF),   // 8  piel
+    RGB24_TO_VDPCOLOR(0xCE0000),   // 9  rojo (bandana de Leo)
+    RGB24_TO_VDPCOLOR(0x929292),   // 10 gris (cadenas, armas): igual que siempre
+    RGB24_TO_VDPCOLOR(0xCE0000),   // 11 rojo (bandana de Don)
+    RGB24_TO_VDPCOLOR(0xE61800),   // 12 rojo claro (Don)
+    RGB24_TO_VDPCOLOR(0xFFFFFF),   // 13 blanco
+    RGB24_TO_VDPCOLOR(0xCE0000),   // 14 rojo (Raph)
+    RGB24_TO_VDPCOLOR(0xE61800)    // 15 rojo claro (Mike, Raph)
+};
+
 const u16* playerSheetPalette(void) {
     if (colorMode == COLOR_MODE_COMICS) return turtleToysPal;      // (06/12) manda sobre ARCADE
+    if (colorMode == COLOR_MODE_EASTMAN) return turtleEastmanPal;  // (13/12) idem
     const u16* base = ARCADE_COLORS() ? turtleArcadePal : leo_player.palette->data;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
     if (colorMode != COLOR_MODE_IDW) return base;
     for (u16 i = 0; i < 16; i++) idwPal[i] = base[i];

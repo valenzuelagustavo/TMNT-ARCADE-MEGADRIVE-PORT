@@ -970,9 +970,13 @@ const u16* playerSheetPalette(void);
 #define COLOR_MODE_MEGA    0
 #define COLOR_MODE_ARCADE  1
 #define COLOR_MODE_IDW     2
+// (13/12) EASTMAN-LAIRD (Eastman y Laird, los creadores: los comics en blanco y negro de 1984): tortugas blancas con contorno
+// negro y bandanas / cintas rojas, solo paleta (turtleEastmanPal en player.c; las cintas de Mike las deja en el indice 15
+// tools/gen_mike_cintas.py). Va antes de COMICS para que LITE (sin hojas COMICS) la ofrezca: el selector corta en EASTMAN.
+#define COLOR_MODE_EASTMAN 3
 // (06/12) COMICS (antes TOYS; el IDW de bandanas rojas se llama MIRAGE en el menu): la paleta de prueba del artista (MODELO toy.png): hojas propias (leo_player_toys...) con los colores en los
 // indices de PAL1 de siempre (turtleToysPal en player.c); cada tortuga tiene su piel. Ver tools/gen_player_toy_sheets.py.
-#define COLOR_MODE_COMICS    3
+#define COLOR_MODE_COMICS    4    // (13/12) era 3; EASTMAN-LAIRD entra antes
 extern u8 colorMode;
 // (08/12) TRUE si las tortugas y los foot soldiers llevan los colores del arcade: COLOR MODE = ARCADE o el modo de juego ARCADE.
 #define ARCADE_COLORS()  (colorMode == COLOR_MODE_ARCADE || dificultad == DIFICULTAD_ARCADE)
