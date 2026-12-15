@@ -73,6 +73,10 @@ def gen_continue(lang, text):
 
 # ---------------------------------------------------------------- SELECT YOUR TURTLES
 def gen_select(lang, text, check_en=False):
+    # (15/12) El artista dibujo "ELIGE TU TORTUGA" / "ESCOLHA SUA TARTARUGA" en la pantalla nueva: las bg de es y pt salen de
+    # tools/gen_char_select.py (select player_15 CORES traduzido.png). Aca no se pisan: se devuelve lo que ya hay.
+    if os.path.exists(os.path.join(IMG, 'hud', 'select player_15 CORES traduzido.png')):
+        return np.array(Image.open(out_path(lang, 'char_select_bg.png')))
     src = os.path.join(IMG, 'hud', 'char_select_bg.png')
     a = np.array(Image.open(src))
     hud = load_font(os.path.join(LATIN, 'font_tmnt_arcade_2.png'))

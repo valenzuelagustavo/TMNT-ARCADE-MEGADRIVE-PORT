@@ -51,9 +51,25 @@ def save(im, name):
     im.save(path, transparency=0)
     print('wrote', path, im.size)
 
-bg = src.crop((0, SCREEN_Y, 320, SCREEN_Y + 224))
-assert 0 not in set(bg.getdata()), 'la pantalla no deberia usar el indice 0'
-save(bg, 'char_select_bg.png')
+# (15/12) Arte nuevo del artista: 'select player_15 CORES traduzido.png' (320x740, misma paleta) trae tres pantallas de 224 de alto, una
+# debajo de otra: EN (y=26), ES (y=265) y PT (y=504). Ya no se arman las de ES y PT con tools/gen_lang_images.py (gen_select las deja como estan).
+# Los retratos quedaron en x = 10, 89, 168, 247 (antes 13, 90, 167, 244) y las cabezas de los marcos en (x, 18) con los mismos x; el resto de
+# la geometria (globos nUP, cabezas que parpadean: char_select_head.png) no cambia. Los globos y las cabezas siguen saliendo del PNG viejo.
+NEW = os.path.join(HUD, 'select player_15 CORES traduzido.png')
+if os.path.exists(NEW):
+    art = Image.open(NEW)
+    assert art.mode == 'P' and art.getpalette()[:48] == pal
+    for y, sub in ((26, ''), (265, 'lang/es'), (504, 'lang/pt')):
+        bg = art.crop((0, y, 320, y + 224))
+        assert 0 not in set(bg.getdata()), 'la pantalla no deberia usar el indice 0'
+        out = os.path.join(HUD, 'char_select_bg.png') if not sub else os.path.join(HUD, '..', sub, 'char_select_bg.png')
+        bg.save(out, transparency=0) if not sub else bg.save(out)
+        print('wrote', os.path.normpath(out), bg.size)
+    sys.exit(0)   # los globos (char_select_badge, con la fila CPU de gen_badge_cpu.py) y las cabezas NO se regeneran: siguen como estan
+else:
+    bg = src.crop((0, SCREEN_Y, 320, SCREEN_Y + 224))
+    assert 0 not in set(bg.getdata()), 'la pantalla no deberia usar el indice 0'
+    save(bg, 'char_select_bg.png')
 
 badge = new(4 * 32, 4 * 32)
 for row, y in enumerate(BADGE_Y):

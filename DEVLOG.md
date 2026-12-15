@@ -9553,3 +9553,15 @@ CAMBIO: `res/images/lvl_central_park/snow_iceball.png` (4 celdas de 96x64: esfer
 MEDIDO con rescomp: `maxNumTile` de snow_iceball 88 -> 65 tiles de VRAM por esfera (-26 %; hardware sprites por cuadro igual, 6).
 
 Verificado SOLO: rescomp compila la hoja nueva y las capturas de la hoja (original vs al 90 %) se ven bien. NO corri el jefe en el emulador ni probe en consola: no se si esto elimina el problema grafico, es la prueba que pidio Gustavo.
+
+## 426 - 15/12 - Seleccion de tortugas: el diseno nuevo del artista (EN, ES y PT)
+
+Pedido: el artista paso un cambio chico de diseno para el selector de tortugas (Descargas: `painel 15 cores traduzido (1).zip` -> `select player_15 CORES_traduzido.png`, 320x740: tres pantallas de 224 de alto, EN en y=26, ES en y=265 y PT en y=504; misma paleta de 15 colores que la anterior).
+
+QUE CAMBIO EN EL ARTE (medido contra la pantalla vieja): los 4 marcos 1UP..4UP rediseñados (contorno blanco, "1UP".."4UP" mas chicos y del color de cada tortuga, nombre con borde de color), el titulo "SELECT YOUR TURTLES" con sombra verde, y los cuatro retratos separados 2 px mas (mismos pixeles, x = 10, 89, 168, 247 en vez de 13, 90, 167, 244). La linea de KONAMI y los retratos son pixel a pixel los de antes (el logo de los creditos, tools/gen_credits.py, sigue saliendo igual). Las cabezas de los marcos (las que parpadean) son las mismas, 5 px a la izquierda/2 arriba del lugar viejo: las hojas char_select_head.png (tambien las usa OPCIONES) y char_select_badge.png (globos nUP) NO cambian: sus pixeles opacos coinciden con el fondo nuevo (verificado, 0 pixeles que no coinciden).
+
+CAMBIO: (1) `res/images/hud/char_select_bg.png` (EN), `res/images/lang/es/char_select_bg.png` y `.../pt/...` ahora son los recortes del arte nuevo; ES y PT ya no se arman con la fuente del HUD (`tools/gen_lang_images.py`, `gen_select` devuelve el PNG que hay en vez de pisarlo cuando existe el arte nuevo). (2) El arte original del artista se guarda como `res/images/hud/select player_15 CORES traduzido.png`; `tools/gen_char_select.py` recorta de ahi las tres pantallas y TERMINA sin regenerar globos ni cabezas (antes los regeneraba del PNG viejo y habria borrado la fila CPU de char_select_badge.png, que agrega gen_badge_cpu.py). El PNG viejo `select player_15 CORES.png` queda (lo leen gen_highscore.py y gen_hud_select.py con las coordenadas viejas). (3) src/scenes.c: `CSEL_COL_STEP` 77 -> 79, `CSEL_PORTRAIT_X0` 13 -> 10, `CSEL_HEAD_X0` 15 -> 10, `CSEL_HEAD_Y` 20 -> 18 (los globos se calculan desde el retrato: `csBadgeX`, sin cambios de Y).
+
+TILES: la pantalla usa 718 tiles unicos en EN (702 ES, 716 PT) contra 715 de antes: entra igual en el area de 160 de sprites de esta pantalla.
+
+Verificado SOLO en emulador (ROM FULL de prueba, la pantalla de seleccion en EN, ES y PT): el fondo se dibuja bien en los tres idiomas, las cabezas quedan sobre los marcos y los globos 1UP/2UP caen sobre los retratos. NO probado en consola ni mirado el parpadeo de las cabezas en movimiento (los sprites coinciden pixel a pixel con el fondo, asi que no deberia notarse).

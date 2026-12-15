@@ -3070,13 +3070,14 @@ SceneId showOptions() {
 // ---------------------------------------------------------------------------
 // Seleccion de personaje (08/10): geometria de char_select_bg (320x224)
 // ---------------------------------------------------------------------------
-// Retratos de 64x128 en x = 13, 90, 167, 244 (paso de 77 px), y = 66..193.
-// Cabezas de los marcos: 21x16 en x = 15 + 77*t, y = 20.
-#define CSEL_COL_STEP       77
-#define CSEL_PORTRAIT_X0    13
+// Retratos de 64x128 en x = 10, 89, 168, 247 (paso de 79 px), y = 66..193.
+// Cabezas de los marcos: 21x16 en x = 10 + 79*t, y = 18.
+// (15/12) Arte nuevo del artista: antes x = 13 + 77*t (retratos) y 15 + 77*t, y = 20 (cabezas).
+#define CSEL_COL_STEP       79
+#define CSEL_PORTRAIT_X0    10
 #define CSEL_PORTRAIT_Y     66
-#define CSEL_HEAD_X0        15
-#define CSEL_HEAD_Y         20
+#define CSEL_HEAD_X0        10
+#define CSEL_HEAD_Y         18
 // Globo "nUP" (30x29, la punta en la columna 10 de la celda): arranca 17 px
 // adentro del retrato y 8 px arriba de su borde superior (el tope del globo
 // queda debajo de "SELECT YOUR TURTLES"), asi la punta entra ~20 px en el
