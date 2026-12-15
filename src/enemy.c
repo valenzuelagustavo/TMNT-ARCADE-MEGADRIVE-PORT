@@ -3079,6 +3079,19 @@ void enemyDamagePlayer(const Enemy* e, Player* p) {
     else                                damagePlayerMelee(p, getEnemyCenterX(e));
 }
 
+// (15/12) Sonido de un golpe de soldier que CONECTA con una tortuga. El del cuchillo (cuchillada: todo ataque suyo cuerpo a cuerpo que no
+// sea la patada, la voladora o el cuchillo tirado) suena como en el arcade: turtle_hit_sounds[enemy_knife_stab] = 0xA5 (knife_stab_sfx).
+void enemyHitPlayerSfx(const Enemy* e) {
+#if !TMNT_SLIM
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE && e->attackType != ENEMY_ATTACK_KICK &&
+        e->attackType != ENEMY_ATTACK_FLYKICK && e->attackType != ENEMY_ATTACK_KNIFE_THROW) {
+        XGM2_playPCMEx(knife_stab_sfx, sizeof(knife_stab_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        return;
+    }
+#endif
+    XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+}
+
 bool playerAttackHitsEnemy(const Player* p, const Enemy* e) {
     if (whiteAirSlashVsJumpKick(e, p)) return FALSE;
     bool hit = playerAttackHitsEnemyBox(p, e);

@@ -1442,6 +1442,9 @@ bool playerAttackHitsEnemy(const Player* p, const Enemy* e);
 // pega aunque este en el aire.
 bool enemyCanHitPlayer(const Enemy* e, const Player* p);
 void enemyDamagePlayer(const Enemy* e, Player* p);
+// (15/12) El sonido del golpe de un soldier al CONECTAR con una tortuga (cuerpo a cuerpo): hit_turtles, y la cuchillada del cuchillo
+// con la del arcade (knife_stab_sfx; LITE y MEGA5 la dejan en hit_turtles). Se llama justo antes de enemyDamagePlayer.
+void enemyHitPlayerSfx(const Enemy* e);
 
 // Intenta conectar el ataque en curso contra un jugador en (px, py) — coords
 // de mundo, px = borde izquierdo del frame (misma grilla de 104px), py = pies.

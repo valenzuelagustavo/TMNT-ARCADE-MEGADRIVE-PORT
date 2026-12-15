@@ -2439,8 +2439,7 @@ SceneId showScene21() {
                 if (!enemyCanHitPlayer(e, pls[k])) continue;   // (15/10)
                 if (!enemyTryHitPlayerBox(e, getPlayerHurtX(pls[k]), getPlayerY(pls[k]),
                                           PLAYER_BODY_HALF_W)) continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                enemyHitPlayerSfx(e);   // (15/12) hit_turtles, o la cuchillada del arcade
                 enemyDamagePlayer(e, pls[k]);
                 break;
             }

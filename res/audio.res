@@ -278,6 +278,11 @@ WAV atk_leo3_vo         "audio/6650/attack_leo3.wav" XGM2 6650
 WAV atk_mike_vo         "audio/6650/attack_mike.wav" XGM2 6650
 WAV atk_don_vo          "audio/6650/attack_don.wav" XGM2 6650
 WAV atk_raph_vo         "audio/6650/attack_raph.wav" XGM2 6650
+// (15/12) LA CUCHILLADA DEL FOOT SOLDIER DEL CUCHILLO al impactar a una tortuga, la del arcade (solo FULL; LITE y MEGA5 siguen con hit_turtles).
+// Port de PC (tmnt-port-1.0.5): turtle_hit manda turtle_hit_sounds[hit_sound >> 2] (ROM 01D556) y el "move" del cuchillo (enemy_knife_stab = 21 en
+// enemy_attacks) da 0xA5. Renderizado con tools/arcade_sfx/snd.c y pasado por tools/gen_knife_stab_sfx.py (6650 Hz, rms 27 %, rodilla tanh,
+// multiplo de 256). Original: res/audio/arcade_knife_stab.wav. 0,308 s 2.048 B
+WAV knife_stab_sfx      "audio/6650/knife_stab.wav" XGM2 6650
 WAV cowabunga_vo        "audio/6650/cowabunga.wav" XGM2 6650
 WAV boss_scream_rocksteady_vo "audio/6650/boss_scream_rocksteady.wav" XGM2 6650
 WAV lost_life_turtles_vo "audio/6650/lost_life_turtles.wav" XGM2 6650
