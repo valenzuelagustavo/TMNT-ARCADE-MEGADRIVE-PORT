@@ -9533,3 +9533,13 @@ Pedido: lo que quedo pendiente del 422. El arcade usa el mismo comando 0xA5 para
 CODIGO: `shurikenHitPlayerSfx()` (src/enemy.c/.h, justo despues de `shurikenLastHitLight`): si el proyectil del ultimo `shurikenCheckHitPlayer == TRUE` es `SHOT_KNIFE`, suena `knife_stab_sfx`; el shuriken, la bala y la lanza siguen con `hit_turtles`. Reemplaza al `XGM2_playPCMEx(hit_turtles...)` que habia antes de `damagePlayerLight/damagePlayer` en los 4 lugares: src/level8_1.c, src/stage_level.c y 2 en src/scenes.c. Solo FULL (`#if !TMNT_SLIM`; LITE y MEGA5 siguen con `hit_turtles`). El sonido del LANZAMIENTO (`shuriken_throw_sfx`) no se toco.
 
 Verificado SOLO en emulador/compilacion (1-2, Leo, FULL de prueba con un contador temporal que ya no esta): con los soldiers forzados a cuchillo el contador de impactos del cuchillo tirado subio 2 en 2400 cuadros (y el de la cuchillada cuerpo a cuerpo 11); con soldiers purple 0. NO escuche el audio ni lo probe en consola.
+
+## 424 - 15/12 - Camioneta de la ruta: el ultimo cuadro antes de la cutscene (VAN_HOLD_T 40 -> 21)
+
+Pedido: que el ultimo cuadro de la camioneta en la ruta (skate, 4-2) antes de pasar a la cutscene del choque sea uno que Gustavo mostro en una captura (la camioneta con la baranda de la curva ya tocando el frente), porque el nivel seguia unos cuadros mas.
+
+CAUSA: al tocar la baranda (`VS_LEAVE` -> `VS_HOLD`) la ruta sigue corriendo `VAN_HOLD_T` = 40 cuadros (suena el ascensor y el jingle de stage clear) y despues el stage congela el ultimo cuadro 1 cuadro mas y hace el fundido. La captura es del cuadro 22 del HOLD.
+
+CAMBIO: `VAN_HOLD_T` 40 -> 21 (src/level6_1.c). Con eso `VS_DONE` llega en el cuadro 21 del HOLD y el cuadro que queda fijo antes del fundido (el de despues de DONE) es el de la captura. Nada mas cambia: el choque, el sonido del ascensor (que ahora se corta 19 cuadros antes, en `VS_DONE`) y el jingle empiezan igual.
+
+Verificado SOLO en emulador (ROM FULL de prueba con el final adelantado temporalmente: bossFeetX 700, ya no esta): comparando la captura de Gustavo contra cada cuadro del final, el mas parecido era el cuadro 22 del HOLD (diferencia media de color 12,0 contra 15-25 en los demas; la diferencia no es 0 porque la captura viene escalada y con otra mezcla de colores); con VAN_HOLD_T = 21 el cuadro que queda fijo antes del fundido es ese (12,0) y se repite 3 cuadros antes de que empiece a oscurecer. NO probado en consola; el fundido y el sonido no se escucharon/vieron en hardware.

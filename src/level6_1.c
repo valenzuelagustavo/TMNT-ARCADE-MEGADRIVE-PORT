@@ -880,7 +880,7 @@ static void copUpdate(Player** pls, u8 nPl) {
 #define VAN_BOARD_MAX    600
 #define VAN_INSIDE_T      12
 #define VAN_CLOSED_T      24
-#define VAN_HOLD_T        40       // (20/11) el choque: se queda un momento (suena el ascensor) y sigue la cutscene; (09/11) antes 4
+#define VAN_HOLD_T        21       // (15/12) 40 -> 21: el ultimo cuadro (el que queda fijo antes del fundido) es el pedido por Gustavo; (20/11) el choque: se queda un momento (suena el ascensor) y sigue la cutscene; (09/11) antes 4
 #define VAN_FRONT_X      216       // el frente de la camioneta, desde su x (3 tiras de 72; antes 240)
 #define VAN_CURVE_HIT_X  315       // donde la baranda de la curva empieza a doblar, desde su primera columna
 #define VAN_LEAVE_MAX    420       // tope de tiempo si la curva no llega
