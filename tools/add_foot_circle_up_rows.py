@@ -32,7 +32,7 @@ WALK_ROW = 1            # referencia horizontal (la caminata de frente)
 HELD_ROW = 24
 
 src = Image.open(os.path.join(SPR, 'foot_soldier_purple_13x13-sheet.png'))
-dst_path = os.path.join(SPR, 'foot_soldier_purple_13x13.png')
+dst_path = os.path.join(SPR, 'soldiers', 'foot_soldier_purple_13x13.png')
 dst = Image.open(dst_path)
 assert src.getpalette()[:48] == dst.getpalette()[:48]
 s, d = np.array(src), np.array(dst)

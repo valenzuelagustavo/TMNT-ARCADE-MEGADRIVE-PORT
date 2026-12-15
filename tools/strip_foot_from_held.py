@@ -30,7 +30,7 @@ FOOT_OFF = {            # dx del foot en la celda de la tortuga, por cuadro 0..3
     'raph': (-6, -6, -6, -6),
 }
 
-foot = np.array(Image.open(os.path.join(DIR, 'foot_soldier_purple_13x13.png')))
+foot = np.array(Image.open(os.path.join(DIR, 'soldiers', 'foot_soldier_purple_13x13.png')))
 assert foot.shape[0] // CELL > FOOT_ROW, 'falta la fila 24 en la hoja del foot: correr add_foot_held_row.py'
 for name, offs in FOOT_OFF.items():
     path = os.path.join(DIR, 'players', name + '_new_13x13.png')

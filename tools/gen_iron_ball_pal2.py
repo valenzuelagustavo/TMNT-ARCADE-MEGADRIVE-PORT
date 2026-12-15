@@ -9,7 +9,7 @@ from PIL import Image
 import numpy as np
 SRC = 'res/sprites/orig/iron_ball_pal1_tortugas.png'
 DST = 'res/sprites/iron_ball.png'
-PAL = 'res/sprites/foot_soldier_purple_13x13.png'
+PAL = 'res/sprites/soldiers/foot_soldier_purple_13x13.png'
 MAP = {0: 0, 1: 15, 4: 13, 10: 12, 13: 4}     # contorno->negro, sombra->13, medio->12, brillo->4
 a = np.array(Image.open(SRC))
 b = np.zeros_like(a)

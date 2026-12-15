@@ -15,7 +15,7 @@
 # boca abajo (copia exacta, IoU 1.000, del naranja a (76, 88) de pies en la celda del blanco y a (0, -4) en la de 96x104);
 # gun, fan, hammer, spear: el de la bola grande contra la que ya traian (IoU 1.000).
 # Leer de: rt/ (yellow, gun, fan, hammer: generadas antes por gen_foot_rt_sheets.py) o de res/sprites (white, knife, spear: sin pasar
-# por rt todavia). Escribe SIEMPRE en res/sprites/rt/ (no toca las hojas de Gustavo). Idempotente.
+# por rt todavia). Escribe SIEMPRE en res/sprites/soldiers/ (no toca las hojas de Gustavo). Idempotente.
 # Uso:  python3 tools/gen_foot_death_rows.py        (--check: solo informa)
 import os, sys
 import numpy as np
@@ -23,7 +23,7 @@ from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SPR = os.path.join(ROOT, 'res', 'sprites')
-RT = os.path.join(SPR, 'rt')
+RT = os.path.join(SPR, 'soldiers')      # (15/12) antes res/sprites/rt/
 CHECK = '--check' in sys.argv
 NF = 11
 CLIP_MAX = 20
@@ -89,7 +89,7 @@ def save_p(a, im, name):
 
 
 ORANGE_IM, ORANGE = load_p(os.path.join(RT, 'Foot_Soldier_Orange_new_sombra.png'))
-PURPLE_IM, PURPLE = load_p(os.path.join(SPR, 'foot_soldier_purple_13x13.png'))
+PURPLE_IM, PURPLE = load_p(os.path.join(RT, 'foot_soldier_purple_13x13.png'))
 OR_DEATH = cells(ORANGE, 104, 104, 6, NF)        # los 11 cuadros del naranja
 OR_FACEDOWN = cells(ORANGE, 104, 104, 18, 8)     # caida boca abajo (8 primeros)
 OR_FACEDOWN9 = cells(ORANGE, 104, 104, 18, 9)[8]   # y el anillo final (cuadro 8)

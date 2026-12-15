@@ -36,7 +36,7 @@ from scipy import ndimage
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SPR = os.path.join(ROOT, 'res', 'sprites')
-PAL_REF = os.path.join(SPR, 'foot_soldier_purple_13x13.png')
+PAL_REF = os.path.join(SPR, 'soldiers', 'foot_soldier_purple_13x13.png')
 SUIT = (1, 2, 3, 7, 9, 10, 11)   # indices del traje (morado / naranja)
 
 

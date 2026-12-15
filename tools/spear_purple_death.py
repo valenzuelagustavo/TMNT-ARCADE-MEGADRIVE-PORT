@@ -29,7 +29,7 @@ from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SPR = os.path.join(ROOT, 'res', 'sprites')
-PURPLE = os.path.join(SPR, 'foot_soldier_purple_13x13.png')
+PURPLE = os.path.join(SPR, 'soldiers', 'foot_soldier_purple_13x13.png')
 SPEAR = os.path.join(SPR, 'foot_spear_gen.png')
 
 PW, PH, PROW, PCX = 64, 80, 5, 32          # celda purple, fila ENEMY_ANIM_EXPLODE

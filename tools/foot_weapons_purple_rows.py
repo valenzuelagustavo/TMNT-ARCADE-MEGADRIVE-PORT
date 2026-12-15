@@ -33,7 +33,7 @@ NEW_H, NEW_FY = 104, 96
 ORANGE = {1: 10, 2: 9, 3: 7}          # traje del purple (1, 2, 3) -> gama del naranja (arcade: martillo, gun, fan, naranja)
 YELLOW = {1: 8, 2: 7, 3: 6}           # -> gama del amarillo
 # fuente: (archivo, ancho de celda, alto, pies x, pies y, {fila nueva: (fila de la fuente, cuadros)})
-PURPLE = ('foot_soldier_purple_13x13.png', 104, 104, 52, 96, {'ledge': (18, 4), 'wall': (22, 2), 'slide': (23, 9)})
+PURPLE = ('soldiers/foot_soldier_purple_13x13.png', 104, 104, 52, 96, {'ledge': (18, 4), 'wall': (22, 2), 'slide': (23, 9)})
 
 
 def nearest_lut(target_name, cmap):

@@ -27,7 +27,7 @@ ROW = 24                 # ENEMY_ANIM_HELD
 LABEL_Y = 22             # arriba de esto solo hay texto del rotulo
 
 src = Image.open(os.path.join(SPR, 'foot_soldier_purple_13x13-sheet.png'))
-dst_path = os.path.join(SPR, 'foot_soldier_purple_13x13.png')
+dst_path = os.path.join(SPR, 'soldiers', 'foot_soldier_purple_13x13.png')
 dst = Image.open(dst_path)
 assert src.getpalette()[:48] == dst.getpalette()[:48], 'las paletas de las dos hojas no coinciden'
 s = np.array(src)

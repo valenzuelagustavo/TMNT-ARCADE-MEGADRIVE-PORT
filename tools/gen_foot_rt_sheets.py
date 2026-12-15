@@ -8,7 +8,7 @@
 # (foot_soldier_white_mega.png). Con esos PNG tal cual, el marron y el naranja saldrian cruzados y el morado con la
 # luz y la sombra al reves.
 # Este script repinta cada hoja BUSCANDO CADA COLOR en la paleta del juego (por color, no por indice) y deja el
-# resultado en res/sprites/rt/ (las hojas de Gustavo no se tocan). Un color que no este en la paleta es un error.
+# resultado en res/sprites/soldiers/ (las hojas de Gustavo no se tocan). Un color que no este en la paleta es un error.
 #   PAL2 (morado, naranja, amarillo, pistola, abanico, lanza, martillo): paleta de foot_soldier_purple_13x13.png
 #   PAL3 (blanco, cuchillo):                                         paleta de foot_soldier_white_mega.png
 # Ademas:
@@ -25,7 +25,7 @@ from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SPR = os.path.join(ROOT, 'res', 'sprites')
-RT = os.path.join(SPR, 'rt')
+RT = os.path.join(SPR, 'soldiers')      # (15/12) antes res/sprites/rt/
 CHECK = '--check' in sys.argv
 
 
@@ -34,11 +34,11 @@ def pal_hex(im):
     return ['%02x%02x%02x' % tuple(p[i * 3:i * 3 + 3]) for i in range(16)]
 
 
-def load(name):
-    return Image.open(os.path.join(SPR, name))
+def load(name, base=SPR):
+    return Image.open(os.path.join(base, name))
 
 
-REF = {2: load('foot_soldier_purple_13x13.png'), 3: load('foot_soldier_white_mega.png')}
+REF = {2: load('foot_soldier_purple_13x13.png', RT), 3: load('foot_soldier_white_mega.png')}
 REF_PAL = {k: pal_hex(v) for k, v in REF.items()}
 REF_RAW = {k: v.getpalette()[:48] for k, v in REF.items()}
 
@@ -106,12 +106,13 @@ def clean_stray(out, cell):
 # Ya vienen con los indices del juego: se linkean tal cual (solo se verifica).
 AS_IS = [('foot_soldier_white_mega.png', 3), ('foot_soldier_knife_mega.png', 3), ('foot_scale_throw_white.png', 3),
          ('foot_spear_gen.png', 2), ('foot_spear_fx.png', 2), ('foot_soldier_purple_13x13.png', 2)]
+IN_SOLDIERS = ('foot_scale_throw_white.png', 'foot_soldier_purple_13x13.png')   # (15/12) estas dos viven en res/sprites/soldiers/
 
 if not CHECK:
     os.makedirs(RT, exist_ok=True)
 
 for name, g in AS_IS:
-    print('%-46s PAL%d  %s' % (name, g, 'OK (indices del juego, sin cambios)' if compatible(load(name), g)
+    print('%-46s PAL%d  %s' % (name, g, 'OK (indices del juego, sin cambios)' if compatible(load(name, RT if name in IN_SOLDIERS else SPR), g)
                                else 'NO COINCIDE con la paleta del juego'))
 
 for name, g, cell in JOBS:

@@ -30,7 +30,7 @@ def pal_of(im):
 
 def pal2():
     """La PAL2 de siempre (la de los foot soldiers), en RGB de 8 bits."""
-    return pal_of(Image.open(os.path.join(SPR, 'foot_soldier_purple_13x13.png')))
+    return pal_of(Image.open(os.path.join(SPR, 'soldiers', 'foot_soldier_purple_13x13.png')))
 
 
 def pal2_l12(src_pal):
