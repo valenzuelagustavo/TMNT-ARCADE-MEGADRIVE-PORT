@@ -3098,6 +3098,15 @@ static s16 csBadgeX(s8 turtle) {
 // ---------------------------------------------------------------------------
 // 6. Selección de personaje
 // ---------------------------------------------------------------------------
+// (15/12) Los mismos sonidos que la seleccion de modo (showModeSelect): al mover el cursor la barrita
+// de vida que se rellena (refill_life_sfx) y al confirmar el SFX de la pausa (pause_sfx).
+static void csCursorSfx(void) {
+    XGM2_playPCMEx(refill_life_sfx, sizeof(refill_life_sfx), SOUND_PCM_CH3, 10, TRUE, FALSE);
+}
+static void csConfirmSfx(void) {
+    XGM2_playPCMEx(pause_sfx, sizeof(pause_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+}
+
 SceneId showCharSelect() {
     // (08/10) Pantalla nueva, armada como la del arcade a partir del arte de
     // Gustavo "res/images/hud/select player_15 CORES.png" (ver
@@ -3192,11 +3201,12 @@ SceneId showCharSelect() {
                     s8 before = sel[1];
                     if (justPressedJoy(v, prev[1], BUTTON_RIGHT)) sel[1] = charMove(sel[1], sel[0], +1);
                     if (justPressedJoy(v, prev[1], BUTTON_LEFT))  sel[1] = charMove(sel[1], sel[0], -1);
+                    if (sel[1] != before) csCursorSfx();
                     if (sel[1] != before && badge[1]) {
                         SPR_setAnimAndFrame(badge[1], 4, sel[1]);
                         SPR_setPosition(badge[1], csBadgeX(sel[1]), CSEL_BADGE_Y);
                     }
-                    if (justPressedJoy(v, prev[1], BUTTON_START)) ready[1] = TRUE;
+                    if (justPressedJoy(v, prev[1], BUTTON_START)) { ready[1] = TRUE; csConfirmSfx(); }
                     prev[1] = v;
                     if (badge[1])
                         SPR_setVisibility(badge[1],
@@ -3213,11 +3223,12 @@ SceneId showCharSelect() {
                 s8 before = sel[k];
                 if (justPressedJoy(v, prev[k], BUTTON_RIGHT)) sel[k] = charMove(sel[k], other, +1);
                 if (justPressedJoy(v, prev[k], BUTTON_LEFT))  sel[k] = charMove(sel[k], other, -1);
+                if (sel[k] != before) csCursorSfx();
                 if (sel[k] != before && badge[k]) {
                     SPR_setAnimAndFrame(badge[k], k, sel[k]);
                     SPR_setPosition(badge[k], csBadgeX(sel[k]), CSEL_BADGE_Y);
                 }
-                if (justPressedJoy(v, prev[k], BUTTON_START)) ready[k] = TRUE;
+                if (justPressedJoy(v, prev[k], BUTTON_START)) { ready[k] = TRUE; csConfirmSfx(); }
             }
             // Titila mientras elige, fijo una vez confirmado.
             if (badge[k])
