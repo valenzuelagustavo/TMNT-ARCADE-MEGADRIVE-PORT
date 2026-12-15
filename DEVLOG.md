@@ -9481,3 +9481,17 @@ Codigo:
 - Los comentarios de cabecera de algunos scripts siguen nombrando la ruta vieja; la ruta de CODIGO esta actualizada. `tools/gen_temp_palette_log.json` es un registro historico y no se toco.
 
 Verificado (emulador/PC, NO en consola): rescomp sobre el `enemies.res` nuevo da un `.s` BYTE POR BYTE IGUAL al de antes (mismas 13 hojas, mismos datos), asi que la ROM sale igual; los 21 scripts tocados compilan; `gen_foot_rt_sheets.py` + `gen_foot_death_rows.py` corridos sobre una copia regeneran en `soldiers/` las mismas hojas (pixeles y paleta) salvo `foot_soldier_knife_mega.png`: ahi la hoja commiteada ya NO coincide con lo que genera el script (filas 4 a 8), y con el script ORIGINAL (rt/) pasa exactamente lo mismo, o sea que es una diferencia anterior a esta limpieza (la hoja se retoco a mano o su fuente cambio). Por las dudas no corri los generadores sobre tu carpeta: si los corres, el cuchillo se puede pisar.
+
+## 419 - 15/12 - Embestida: los cuadros de golpe de cada foot soldier (ultima fila de cada hoja)
+
+Gustavo agrego en la ULTIMA fila de las hojas los 2 cuadros de "golpeado por la embestida" ajustados al color de cada soldier (los mismos dibujos, uno por traje). Donde estan:
+- morado (fila 32 = ENEMY_ANIM_JUMP_UP), blanco (fila 15 = WHITE_ANIM_KNOCK), amarillo (fila 18 = YELLOW_ANIM_KNOCK): cuadros 1 y 2 de esa fila (el 0 es el de siempre).
+- pistola y abanico (fila 12), martillo (fila 10), lanza (fila 11): fila NUEVA de 2 cuadros (0 y 1): `GUN_ANIM_RUNHIT`, `HAMMER_ANIM_RUNHIT`, `SPEAR_ANIM_RUNHIT` en enemy.h.
+- cuchillo y naranja: todavia no los tienen (el cuchillo tiene 1 cuadro en su fila KNOCK; el naranja termina en la caida boca abajo). `ORANGE_ANIM_RUNHIT` (fila 19) queda definido para cuando se agregue.
+
+Codigo (`src/enemy.c`, `src/enemy.h`): `enemyRunHitFrames(e, &fila, &primer_cuadro)` dice por tipo donde estan los cuadros y solo da TRUE si la hoja trae la fila con >= 2 cuadros desde ahi; `damageEnemy` (golpe de embestida) los muestra a mano (el 1ro con el HURT largo, el 2do cuando `timer <= ENEMY_HURT_RUN_POSE2_AT`); `e->hurtRun` guarda el primer cuadro + 1. En el blanco/cuchillo el reparto de las 4 poses de golpe (`enemyHurt4`) no pisa los cuadros de la embestida. Cuchillo y naranja siguen con su pose de golpe comun pero con el mismo tiempo largo (34).
+Se commitean las 6 hojas retocadas por Gustavo (`soldiers/`: amarillo, abanico, pistola, martillo, blanco, lanza).
+
+CUIDADO: `tools/gen_foot_rt_sheets.py` y `tools/gen_foot_death_rows.py` REGENERAN las hojas de `res/sprites/soldiers/` desde las fuentes de `res/sprites/` y pisarian estos cuadros (y los retoques manuales); no correrlos sin antes pasar los cuadros a las fuentes o al script.
+
+Verificado SOLO en emulador (1-2, Leo, TYPE E, ROM FULL de prueba con codigo temporal que forzaba el tipo de cada spawn y contadores, ya sacado): con la embestida entran en la pose nueva blanco, amarillo, pistola, martillo, lanza y abanico (y el morado como antes); cuchillo y naranja, sin cuadros, caen a la pose comun sin problemas. En capturas se ve al blanco (con la paleta del morado, por el forzado) y a la pistola agachados. NO probado en consola ni visto en movimiento cuadro a cuadro; los colores de cada traje en sus paletas reales tampoco (las capturas salieron con la paleta del spawn original).

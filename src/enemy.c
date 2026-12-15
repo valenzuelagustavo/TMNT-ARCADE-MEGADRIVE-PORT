@@ -65,6 +65,25 @@ static bool enemyPurpleHasRow(const Enemy* e, s16 row) {
            row < (s16)e->sprite->definition->numAnimation;
 }
 
+// (15/12) EMBESTIDA: fila y primer cuadro de los 2 cuadros de "golpeado por la embestida" de cada hoja. FALSE si el tipo no los
+// tiene o si la hoja no trae la fila / los cuadros (queda la pose de golpe comun).
+static bool enemyRunHitFrames(const Enemy* e, u8* row, u8* f0) {
+    switch (e->type) {
+        case ENEMY_TYPE_FOOT_SOLDIER:        *row = ENEMY_ANIM_JUMP_UP;  *f0 = 1; break;   // cuadros 1 y 2 (el 0 es el del salto)
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  *row = WHITE_ANIM_KNOCK;    *f0 = 1; break;   // cuadros 1 y 2 (el 0 es el tirado)
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  *row = KNIFE_ANIM_KNOCK;    *f0 = 1; break;
+        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: *row = YELLOW_ANIM_KNOCK;   *f0 = 1; break;
+        case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: *row = ORANGE_ANIM_RUNHIT;  *f0 = 0; break;   // fila nueva: cuadros 0 y 1
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
+        case ENEMY_TYPE_FOOT_SOLDIER_GUN:    *row = GUN_ANIM_RUNHIT;     *f0 = 0; break;
+        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: *row = HAMMER_ANIM_RUNHIT;  *f0 = 0; break;
+        case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  *row = SPEAR_ANIM_RUNHIT;   *f0 = 0; break;
+        default: return FALSE;
+    }
+    return e->sprite && e->sprite->definition && *row < (s16)e->sprite->definition->numAnimation &&
+           e->sprite->definition->animations[*row]->numFrame >= (s16)(*f0 + 2);
+}
+
 // ---------------------------------------------------------------------------
 // MAPEO DE ANIMACIONES — el foot soldier naranja tiene un orden DISTINTO
 // de animaciones en su spritesheet. Estos helpers devuelven el índice
@@ -2543,15 +2562,15 @@ bool damageEnemy(Enemy* e, s16 dmg) {
         if (++e->hitToggle >= 3) e->hitToggle = 0;
         SPR_setFrame(e->sprite, e->hurtPose);
     }
-    // (14/12) El morado golpeado por la EMBESTIDA: cuadros 1 y 2 de la ultima fila de su hoja (a mano, ver ENEMY_STATE_HURT).
-    // Si la hoja no los trae (menos de 3 cuadros en la fila), queda la pose de golpe comun con el tiempo largo.
-    if (runHit && enemyPurpleHasRow(e, ENEMY_ANIM_JUMP_UP) &&
-        e->sprite->definition->animations[ENEMY_ANIM_JUMP_UP]->numFrame >= 3) {
-        e->hurtRun    = 1;
+    // (14/12) Golpeado por la EMBESTIDA: 2 cuadros de la ultima fila de su hoja (a mano, ver ENEMY_STATE_HURT). (15/12) Todos los
+    // tipos. Si la hoja no los trae, queda la pose de golpe comun con el tiempo largo.
+    u8 rhRow, rhF0;
+    if (runHit && enemyRunHitFrames(e, &rhRow, &rhF0)) {
+        e->hurtRun    = (u8)(rhF0 + 1);
         e->manualAnim = 1;
-        e->anim       = ENEMY_ANIM_JUMP_UP;
+        e->anim       = rhRow;
         SPR_setAutoAnimation(e->sprite, FALSE);
-        SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_UP, 1);
+        SPR_setAnimAndFrame(e->sprite, rhRow, rhF0);
     }
     return TRUE;
 }
@@ -4725,13 +4744,13 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         case ENEMY_STATE_HURT: {
             // Sin retroceso: el golpe NO desplaza al enemigo en X (queda clavado
             // en el lugar mientras muestra la anim de daño).
-            if (e->manualAnim && enemyHurt4(e)) {
+            if (e->manualAnim && enemyHurt4(e) && !e->hurtRun) {
                 // (21/10) Una pose por golpe; la de pie al final.
                 u8 f = (e->timer <= ENEMY_HURT_RECOVER_TICKS) ? 2 : e->hurtPose;
                 if (e->sprite->frameInd != (s16)f) SPR_setFrame(e->sprite, f);
             }
-            if (e->hurtRun) {   // (14/12) morado golpeado por la embestida: cuadro 1 y despues el 2
-                u8 f = (e->timer > ENEMY_HURT_RUN_POSE2_AT) ? 1 : 2;
+            if (e->hurtRun) {   // (14/12) golpeado por la embestida: el 1er cuadro y despues el 2do (15/12: de cualquier tipo)
+                u8 f = (u8)(e->hurtRun - 1 + ((e->timer > ENEMY_HURT_RUN_POSE2_AT) ? 0 : 1));
                 if (e->sprite->frameInd != (s16)f) SPR_setFrame(e->sprite, f);
             }
             // (07/12) Golpeado EN EL AIRE (espadazo en salto): cae desde su altura con el golpe puesto; el

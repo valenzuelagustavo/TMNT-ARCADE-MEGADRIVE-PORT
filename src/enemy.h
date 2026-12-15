@@ -454,8 +454,15 @@
 #define ENEMY_HURT_COOLDOWN   30   // Cooldown tras recibir un golpe (no contraataca ya)
 // (14/12) EMBESTIDA (Mega Mode, correr + golpe): el soldier golpeado queda QUIETO mas tiempo que con un golpe comun (HURT = 12 cuadros,
 // ENEMY_HURT_TICKS en enemy.c): ENEMY_HURT_RUN_TICKS cuadros. El morado lo muestra con los cuadros 1 y 2 de la ultima fila de su hoja
-// (ENEMY_ANIM_JUMP_UP = 32; el 0 es el del salto): el 1 mientras timer > ENEMY_HURT_RUN_POSE2_AT y despues el 2. Los demas tipos
-// siguen con su pose de golpe de siempre (todavia no tienen los cuadros nuevos) pero tambien quedan quietos ENEMY_HURT_RUN_TICKS.
+// (ENEMY_ANIM_JUMP_UP = 32; el 0 es el del salto): el 1 mientras timer > ENEMY_HURT_RUN_POSE2_AT y despues el 2.
+// (15/12) TODOS los tipos tienen sus 2 cuadros, en la ULTIMA fila de cada hoja (enemyRunHitFrames, enemy.c): morado, blanco, cuchillo y
+// amarillo los traen en los cuadros 1 y 2 de la fila KNOCK / JUMP_UP (el 0 es el de siempre); pistola, abanico, martillo y lanza
+// (y el naranja) en una fila nueva con los cuadros 0 y 1. Si una hoja no trae la fila (o le faltan cuadros) queda la pose de golpe comun
+// con el mismo tiempo largo (hoy: cuchillo y naranja, que todavia no los tienen).
+#define GUN_ANIM_RUNHIT          12   // (15/12) fila nueva de pistola y abanico: 2 cuadros (embestida)
+#define HAMMER_ANIM_RUNHIT       10   // (15/12) idem martillo
+#define SPEAR_ANIM_RUNHIT        11   // (15/12) idem lanza
+#define ORANGE_ANIM_RUNHIT       19   // (15/12) idem naranja (la hoja todavia no la trae: se ignora)
 #define ENEMY_HURT_RUN_TICKS     34
 #define ENEMY_HURT_RUN_POSE2_AT  20
 #define ENEMY_HOLD_RANGE      72   // En cooldown y más cerca que esto → retrocede
@@ -1112,7 +1119,7 @@ typedef struct {
     u8          hitToggle;    // alterna las 3 anims de golpe recibido (0/1/2)
     u8          hurtPose;     // (21/10) blanco: pose del golpe recibido (0, 1 o 3)
     u8          hitRun;       // (14/12) 1 = el golpe que viene es una EMBESTIDA (lo pone enemyPlayerDamage, lo consume damageEnemy)
-    u8          hurtRun;      // (14/12) 1 = el morado esta en HURT mostrando los cuadros 1 y 2 de ENEMY_ANIM_JUMP_UP (a mano)
+    u8          hurtRun;      // (14/12) 0 = no; >0 = HURT de la embestida mostrando 2 cuadros a mano (el 1ro es hurtRun-1; ver enemyRunHitFrames)
     u8          attackCooldown; // Frames hasta poder volver a atacar (0 = listo)
     u8          target;       // Jugador asignado: 0 = P1, 1 = P2
     u8          retargetTimer; // Frames hasta la próxima re-evaluación de target
