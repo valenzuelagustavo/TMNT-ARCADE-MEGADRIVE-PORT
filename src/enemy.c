@@ -2496,7 +2496,7 @@ bool damageEnemy(Enemy* e, s16 dmg) {
     // del hidrante, cono, auto) dispara el mismo sonido. CH2 como los golpes.
     XGM2_playPCMEx(hit_foot_sfx, sizeof(hit_foot_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
     // (16/10) Y el sprite vibra unos frames (ver enemyShakeX).
-    e->shake = ENEMY_SHAKE_TICKS;
+    e->shake = runHit ? ENEMY_SHAKE_RUN_TICKS : ENEMY_SHAKE_TICKS;   // (15/12) la embestida vibra mas
 
     // (07/12) El blanco golpeado en pleno salto con espadazo conserva la altura (antes se lo bajaba al piso de una y
     // parecia un golpe en el suelo): sigue el golpe/la muerte en el aire y cae.
@@ -3157,6 +3157,7 @@ void updateEnemy(Enemy* e, Player* player1, Player* player2, bool twoPlayers) {
 s16 enemyShakeX(const Enemy* e) {
     if (e->shake == 0) return 0;
     s16 amp = (e->shake > ENEMY_SHAKE_SOFT_TICKS) ? ENEMY_SHAKE_AMP : 1;
+    if (e->shake > ENEMY_SHAKE_TICKS && e->shake > ENEMY_SHAKE_RUN_BIG_TICKS) amp = ENEMY_SHAKE_RUN_AMP;   // (15/12) embestida
     return (e->shake & 1) ? amp : (s16)-amp;
 }
 

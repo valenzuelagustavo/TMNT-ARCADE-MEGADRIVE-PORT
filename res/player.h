@@ -477,6 +477,14 @@ typedef enum {
 // Si se siente raro: bajar PLAYER_ATK_NEAR (0 = desde el centro) o pasar a una caja con borde cercano por ventana (opcion 2).
 #define PLAYER_ATK_NEAR     16  // px delante del centro donde empieza la caja del golpe (objetivos con cuerpo)
 #define PLAYER_ATK_BACK     12  // Tolerancia hacia atrás de los objetivos puntuales (enemigo encimado)
+// (15/12) VENTANA DE ENCADENE tras la EMBESTIDA: la embestida sigue avanzando 3 px/f despues de tocar al soldier (que queda quieto
+// por el HURT largo) y la tortuga termina PEGADA o encimada (centro del soldier a menos de 6 px delante del centro): con
+// PLAYER_ATK_NEAR = 16 el golpe siguiente no le llegaba. Mientras p->chainT > 0 el borde cercano de la caja baja a
+// PLAYER_ATK_NEAR_CHAIN (negativo = tambien le pega si el soldier quedo un poco detras del centro). chainT arranca en
+// PLAYER_CHAIN_TICKS al empezar la embestida (24 de embestida + ~1 s de combo) y cada golpe que conecta lo sube a PLAYER_CHAIN_REFRESH.
+#define PLAYER_ATK_NEAR_CHAIN  (-14)
+#define PLAYER_CHAIN_TICKS      84
+#define PLAYER_CHAIN_REFRESH    60
 #define PLAYER_ATK_TOL_Y    12  // |dy| máximo en profundidad (pies). (11/12) 20 -> 12, como el combo y el especial: la patada en
                                 // salto pegaba a soldiers 20 px fuera de su lane (arcade +-8)
 #define PLAYER_SPECIAL_TOL_Y 12 // (29/11) idem para el ESPECIAL: arcade +-8 (attack_depth 4 + depth 4 del foot soldier); a pedido, +-12
@@ -784,6 +792,7 @@ typedef struct {
     u8          running;     // (02/12) 1 = este frame corre (Mega Mode: A + direccion); solo vale en IDLE/WALKING
     u8          runStrike;   // 1 = embestida en curso (STATE_ATTACKING, ver runStrikeStep)
     u8          runT;        // frames de la embestida
+    u8          chainT;      // (15/12) ventana de encadene tras la embestida (ver PLAYER_ATK_NEAR_CHAIN)
     s8          tapDir;      // ultimo toque lateral (-1 izq, +1 der) para el doble toque de Raph
     u8          tapTimer;    // frames que quedan de la ventana de ese toque
     u8          kdFly;       // (13/11) 1 = el volteo es el VUELO del arcade (reaccion 7: mas lejos y mas alto)

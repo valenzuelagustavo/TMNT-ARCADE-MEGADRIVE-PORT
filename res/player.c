@@ -323,6 +323,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->running       = 0;        // (02/12) correr / embestida / doble toque (Mega Mode)
     p->runStrike     = 0;
     p->runT          = 0;
+    p->chainT        = 0;
     p->tapDir        = 0;
     p->tapTimer      = 0;
     p->kdArcade      = 0;
@@ -638,6 +639,7 @@ static void startRunStrike(Player* p) {
     p->runStrike       = 1;
     p->running         = 0;
     p->runT            = 0;
+    p->chainT          = PLAYER_CHAIN_TICKS;   // (15/12)
     p->comboStep       = 0;
     p->comboBuffered   = 0;
     p->comboLinger     = 0;
@@ -880,6 +882,7 @@ static void arcComboStep(Player* p, u16 joy) {
 }
 
 void playerAttackLanded(Player* p, void* target) {
+    if (p->chainT && p->chainT < PLAYER_CHAIN_REFRESH) p->chainT = PLAYER_CHAIN_REFRESH;   // (15/12) cada golpe que conecta sostiene el encadene
     // (20/11) El especial cuesta vida (Mega Mode) solo cuando CONECTA: se cobra en el primer impacto, una vez.
     // Todos los golpes (soldiers, jefes, proyectiles) pasan por aca. Nunca lo deja en 0.
     if (p->state == STATE_ATTACKING && p->attackIsSpecial && !p->specialPaid) {
@@ -1188,6 +1191,7 @@ void updatePlayer(Player* p) {
     if (p->runStrike && p->state != STATE_ATTACKING) { p->runStrike = 0; p->runT = 0; }
     if (p->running && p->state != STATE_IDLE && p->state != STATE_WALKING) p->running = 0;
     if (p->tapTimer) p->tapTimer--;
+    if (p->chainT) p->chainT--;   // (15/12) ventana de encadene tras la embestida
     if (p->heldFootT) { if (--p->heldFootT == 0) p->heldFoot = NULL; }   // (02/12) el enemigo lo refresca cada cuadro
 
     // (03/12) La CPU devuelve botones LOGICOS (TYPE A): no pasa por el remapeo del control pad.
@@ -2116,6 +2120,7 @@ bool isPlayerAttackActive(const Player* p) {
 // cuerpo tiene que llegar hasta el frente de la tortuga; uno puntual (shuriken, bala) conserva la tolerancia de antes.
 static inline s16 atkNearEdge(const Player* p, s16 targetHalfW) {
     if (targetHalfW <= 0) return (s16)(-PLAYER_ATK_BACK);
+    if (p->chainT) return PLAYER_ATK_NEAR_CHAIN;   // (15/12) tras la embestida
     return PLAYER_ATK_NEAR;
 }
 

@@ -112,6 +112,11 @@
 #define ENEMY_SHAKE_TICKS       8
 #define ENEMY_SHAKE_AMP         2
 #define ENEMY_SHAKE_SOFT_TICKS  3
+// (15/12) EMBESTIDA: vibra mucho mas (ENEMY_SHAKE_RUN_TICKS cuadros): +-ENEMY_SHAKE_RUN_AMP px los primeros (hasta que le quedan
+// ENEMY_SHAKE_RUN_BIG_TICKS), despues +-ENEMY_SHAKE_AMP y los ultimos 8 como el golpe comun. Todo se distingue por e->shake > ENEMY_SHAKE_TICKS.
+#define ENEMY_SHAKE_RUN_TICKS      30
+#define ENEMY_SHAKE_RUN_BIG_TICKS  18
+#define ENEMY_SHAKE_RUN_AMP         4
 
 // ---------------------------------------------------------------------------
 // Animaciones del spritesheet del foot soldier (orden de filas en Aseprite).
