@@ -9543,3 +9543,13 @@ CAUSA: al tocar la baranda (`VS_LEAVE` -> `VS_HOLD`) la ruta sigue corriendo `VA
 CAMBIO: `VAN_HOLD_T` 40 -> 21 (src/level6_1.c). Con eso `VS_DONE` llega en el cuadro 21 del HOLD y el cuadro que queda fijo antes del fundido (el de despues de DONE) es el de la captura. Nada mas cambia: el choque, el sonido del ascensor (que ahora se corta 19 cuadros antes, en `VS_DONE`) y el jingle empiezan igual.
 
 Verificado SOLO en emulador (ROM FULL de prueba con el final adelantado temporalmente: bossFeetX 700, ya no esta): comparando la captura de Gustavo contra cada cuadro del final, el mas parecido era el cuadro 22 del HOLD (diferencia media de color 12,0 contra 15-25 en los demas; la diferencia no es 0 porque la captura viene escalada y con otra mezcla de colores); con VAN_HOLD_T = 21 el cuadro que queda fijo antes del fundido es ese (12,0) y se repite 3 cuadros antes de que empiece a oscurecer. NO probado en consola; el fundido y el sonido no se escucharon/vieron en hardware.
+
+## 425 - 15/12 - Esfera de hielo de Tora al 90 % (prueba contra el problema grafico con la perforadora)
+
+Pedido: achicar 10 % el sprite de la piedra de hielo que cae del cielo en el nivel de la nieve, para ver si desaparece el problema grafico que aparece con la drill capsule cada vez que cae una.
+
+CAMBIO: `res/images/lvl_central_park/snow_iceball.png` (4 celdas de 96x64: esfera, rajada, pedazos, esquirlas) con cada celda achicada al 90 % alrededor de su centro (86x58 de contenido; la esfera pasa de 59x54 a 53x50 px) con `tools/scale_snow_iceball.py` (promedio por caja + los mismos 16 colores de la paleta, sin tramado). El ORIGINAL queda en `res/images/lvl_central_park/snow_iceball_100.png` (no lo usa ningun .res; sirve para volver a generar con otro factor: `python3 tools/scale_snow_iceball.py 1.0` lo deja como estaba). Las celdas siguen de 96x64 y centradas en (48,32), asi que `ICE_CELL_CX/CY` (tora.c) y el `.res` no cambian. `TORA_ICE_R` (tora.h) 27 -> 25 para que la esfera siga apoyando en el piso (con 27 quedaba flotando ~2 px); como efecto, el borde de abajo para pegar (`TORA_ICE_HIT_Z`) se cumple unos 2 px de altura antes. La sombra (`snow_iceshadow`) no se toco.
+
+MEDIDO con rescomp: `maxNumTile` de snow_iceball 88 -> 65 tiles de VRAM por esfera (-26 %; hardware sprites por cuadro igual, 6).
+
+Verificado SOLO: rescomp compila la hoja nueva y las capturas de la hoja (original vs al 90 %) se ven bien. NO corri el jefe en el emulador ni probe en consola: no se si esto elimina el problema grafico, es la prueba que pidio Gustavo.

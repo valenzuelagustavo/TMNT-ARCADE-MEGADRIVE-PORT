@@ -109,7 +109,7 @@
 
 // Esferas
 #define TORA_ICE_MAX         3
-#define TORA_ICE_R          27     // radio: apoyada en el piso, centro a esto
+#define TORA_ICE_R          25     // radio: apoyada en el piso, centro a esto (15/12: 27 -> 25, la esfera al 90 %: tools/scale_snow_iceball.py)
 #define TORA_ICE_SKY_Z     210
 #define TORA_ICE_WARN       44     // la sombra sola, avisando
 #define TORA_ICE_HIT_DX     21
