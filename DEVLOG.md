@@ -9438,3 +9438,15 @@ Hecho:
 NO se toco el sonido de IMPACTO sobre el enemigo: en el port de PC todo enemigo golpeado hace el comando 0xA8 (`enemy_hit`), un ruido agudo de 0,32 s (65 % de la energia entre 2 y 3,3 kHz), muy distinto de nuestros `hit_foot` / `mouser_hit` (graves, 64-74 % por debajo de 500 Hz), que ademas son por tipo de enemigo. Queda renderizado (`0xA8`) por si se quiere probar.
 
 Verificado SOLO por construccion y en emulador: compila (FULL, ROM +16.896 B), los 5 simbolos estan en la ROM y referenciados desde `player.c`, y en 1-2 Leo y Raph atacan con el B y suben el puntaje sin cuelgues. NO escuchado (el emulador de pruebas no captura audio) ni probado en consola; el volumen contra la musica y si el mapeo del 2do sonido de Leo es el correcto quedan por oir.
+
+## 416 - 14/12 - La animacion de correr, mas lenta
+
+Reporte de Gustavo: la animacion de correr se ve extrana, con los cuadros muy acelerados.
+
+- La carrera (`runAnim`, `res/player.c`; MEGA MODE con A, o doble toque en TYPE E / F) reproduce 3 poses (`ANIM_RUN` cuadros 0-2) a mano, `PLAYER_RUN_TICKS` cuadros de pantalla cada una: eran **4** = 15 poses por segundo, un ciclo de 12 cuadros (0,2 s) que avanzaba 36 px a 3 px/f.
+- La caminata usa 8 poses a 4 cuadros = ciclo de 32 cuadros (0,53 s) que avanza 56 px a 1,75 px/f (7 px por pose).
+- Ahora `PLAYER_RUN_TICKS` = **6**: 10 poses por segundo, ciclo de 18 cuadros = 54 px por ciclo (18 px por pose), casi lo mismo que cubre un ciclo de caminata (56 px): los pies deslizan parecido. La velocidad de la carrera (3 px/f) no cambia.
+- Solo cambia ese `#define` (`res/player.h`); la embestida (cuadro 3) no usa el tiempo por pose.
+- Si sigue viendose rapida: con 8 son 7,5 poses/s (ciclo de 24 cuadros = 72 px); con 3 poses de dibujo no conviene pasar de ahi. Si se quiere mas fluidez hay que dibujar mas poses de carrera (hoy hay solo 3 por tortuga).
+
+Verificado SOLO por compilacion (build FULL en el contenedor). NO medido en movimiento: el script de pruebas no logro disparar la carrera (el A saltaba, el doble toque pide TYPE E / F), asi que no vi la animacion corriendo ni en emulador, y menos en consola.

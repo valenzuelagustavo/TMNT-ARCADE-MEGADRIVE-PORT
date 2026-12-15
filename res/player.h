@@ -260,7 +260,7 @@ typedef enum {
 #define PLAYER_RUN_Y_Q          448   // 1,75 px/f en Y (caminar: 1,5)
 #define PLAYER_RUN_DIAG_X_Q     640   // 2,5 px/f en diagonal
 #define PLAYER_RUN_DIAG_Y_Q     400   // 1,56 px/f en diagonal
-#define PLAYER_RUN_TICKS          4   // frames por pose de la carrera (3 poses)
+#define PLAYER_RUN_TICKS          6   // frames por pose de la carrera (3 poses). (14/12) 4 -> 6: iba demasiado acelerada (15 poses/s); ahora un ciclo de 18 cuadros a 3 px/f = 54 px, lo mismo que el de la caminata (32 cuadros a 1,75 px/f = 56 px)
 #define PLAYER_RUN_STRIKE_TICKS  24   // duracion total de la embestida
 #define PLAYER_RUN_STRIKE_HIT    18   // frames en los que pega (el resto es la recuperacion)
 #define PLAYER_RUN_STRIKE_VX      3   // px/f que avanza embistiendo
