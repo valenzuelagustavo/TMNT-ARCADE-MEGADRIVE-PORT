@@ -79,6 +79,16 @@ W, H = 1248, 256      # 156 x 32 tiles
 SRC_BG_Y0 = 15        # filas de arriba del PNG nuevo que no son fondo (muestras de paleta)
 WATER_ROW0 = 190      # de aca para abajo, los 2/4 (azules) son del agua; arriba, de los caños
 WATER_A, WATER_B = 14, 15   # copias de los azules 2 y 4 del fondo nuevo (level3_1.c los intercambia)
+# (15/12) SALPICADURAS. En la vereda (y >= SPECK_ROW0, arriba del agua) hay
+# pixeles sueltos de 2/4: gotas en el borde de los huecos de los caños y
+# manchas en el piso (se repiten 3 veces en el fondo). Son el mismo azul del
+# agua pero con el indice fijo, asi que no se animaban. Los trozos chicos
+# (componentes de 8 vecinos de hasta SPECK_MAX pixeles) pasan a 14/15 y
+# cambian de color junto con el agua. Los dos cabos de caño de PIPE_TIPS
+# (x0, x1) no, esos son caños y siguen fijos.
+SPECK_ROW0 = 94
+SPECK_MAX = 12
+PIPE_TIPS = ((112, 124), (1076, 1088))
 # Indices del fondo VIEJO (PAL0 de la version anterior) -> indices del nuevo.
 # Se usa para los caños de adelante, que se siguen sacando del arcade.
 OLD_MD2NEW = {0: 0, 2: 1, 3: 3, 4: 2, 5: 4, 6: 9, 7: 8, 8: 6, 9: 7, 10: 10,
@@ -110,6 +120,32 @@ def main():
             elif y >= WATER_ROW0 and v == 4:
                 v = WATER_B
             px[x, y] = v
+    # salpicaduras de la vereda -> indices del agua (ver SPECK_ROW0)
+    seen = set()
+    nspeck = 0
+    for y0 in range(SPECK_ROW0, WATER_ROW0):
+        for x0 in range(W):
+            if px[x0, y0] not in (2, 4) or (x0, y0) in seen:
+                continue
+            comp, todo = [], [(x0, y0)]
+            seen.add((x0, y0))
+            while todo:
+                cx, cy = todo.pop()
+                comp.append((cx, cy))
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        nx, ny = cx + dx, cy + dy
+                        if (0 <= nx < W and SPECK_ROW0 <= ny < WATER_ROW0
+                                and px[nx, ny] in (2, 4) and (nx, ny) not in seen):
+                            seen.add((nx, ny))
+                            todo.append((nx, ny))
+            xs = [c[0] for c in comp]
+            if len(comp) > SPECK_MAX or any(a <= min(xs) and max(xs) <= b for a, b in PIPE_TIPS):
+                continue
+            for cx, cy in comp:
+                px[cx, cy] = WATER_A if px[cx, cy] == 2 else WATER_B
+                nspeck += 1
+    print('salpicaduras pasadas a los indices del agua: %d pixeles' % nspeck)
     bg.putpalette(pal)
     bg.save(os.path.join(D, 'bg_sewer_md.png'))
 
