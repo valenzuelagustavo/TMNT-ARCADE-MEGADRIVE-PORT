@@ -9525,3 +9525,11 @@ CODIGO: funcion nueva `enemyHitPlayerSfx(const Enemy* e)` (src/enemy.c/.h): si e
 NO cambiado: el cuchillo ARROJADO (proyectil del modulo shuriken) sigue con `hit_turtles`; el arcade usa tambien el 0xA5 ahi, se puede agregar.
 
 Verificado SOLO en emulador/compilacion (FULL de prueba con contadores temporales que ya no estan): con todos los soldiers forzados a cuchillo en 1-2 el contador de cuchilladas subio 5-6 en 1500 cuadros y el de golpe comun 4 (las patadas); con soldiers purple solo subio el comun. El emulador de prueba no captura audio: NO escuche el SFX ni lo probe en consola (nivel de volumen y largo por ajustar jugando).
+
+## 423 - 15/12 - El cuchillo TIRADO tambien suena como la cuchillada del arcade
+
+Pedido: lo que quedo pendiente del 422. El arcade usa el mismo comando 0xA5 para la cuchillada y para el cuchillo arrojado cuando pega (`turtle_hit_sounds[24]`, `enemy_knife_throw`), asi que ahora el impacto del cuchillo tirado (proyectil `SHOT_KNIFE`, el que lanza el soldier del cuchillo con `ENEMY_ATTACK_KNIFE_THROW`) suena con `knife_stab_sfx` (el mismo recurso del 422, no se agrego ningun WAV).
+
+CODIGO: `shurikenHitPlayerSfx()` (src/enemy.c/.h, justo despues de `shurikenLastHitLight`): si el proyectil del ultimo `shurikenCheckHitPlayer == TRUE` es `SHOT_KNIFE`, suena `knife_stab_sfx`; el shuriken, la bala y la lanza siguen con `hit_turtles`. Reemplaza al `XGM2_playPCMEx(hit_turtles...)` que habia antes de `damagePlayerLight/damagePlayer` en los 4 lugares: src/level8_1.c, src/stage_level.c y 2 en src/scenes.c. Solo FULL (`#if !TMNT_SLIM`; LITE y MEGA5 siguen con `hit_turtles`). El sonido del LANZAMIENTO (`shuriken_throw_sfx`) no se toco.
+
+Verificado SOLO en emulador/compilacion (1-2, Leo, FULL de prueba con un contador temporal que ya no esta): con los soldiers forzados a cuchillo el contador de impactos del cuchillo tirado subio 2 en 2400 cuadros (y el de la cuchillada cuerpo a cuerpo 11); con soldiers purple 0. NO escuche el audio ni lo probe en consola.

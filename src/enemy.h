@@ -1472,6 +1472,9 @@ bool shurikenCheckHitPlayer(s16 px, s16 py, s16* hitX);
 // (01/11) TRUE si el proyectil del ultimo impacto (shurikenCheckHitPlayer == TRUE)
 // fue un shuriken o un cuchillo: pegan con damagePlayerLight (sin derribo).
 bool shurikenLastHitLight(void);
+// (15/12) El sonido del impacto del proyectil del ultimo shurikenCheckHitPlayer == TRUE: hit_turtles, y el CUCHILLO tirado con la
+// cuchillada del arcade (0xA5, knife_stab_sfx; LITE y MEGA5 la dejan en hit_turtles). Reemplaza al XGM2_playPCMEx(hit_turtles...) del impacto.
+void shurikenHitPlayerSfx(void);
 
 // Rompe los shurikens activos alcanzados por la hitbox del ataque del jugador
 // (playerAttackHits: misma geometría que contra los enemigos). El proyectil

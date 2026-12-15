@@ -1026,6 +1026,17 @@ bool shurikenLastHitLight(void) {
     return lastShotKind == SHOT_SHURIKEN || lastShotKind == SHOT_KNIFE;
 }
 
+// (15/12) El arcade suena lo mismo (turtle_hit_sounds[enemy_knife_throw = 24] = 0xA5) cuando el cuchillo tirado pega que cuando acuchilla.
+void shurikenHitPlayerSfx(void) {
+#if !TMNT_SLIM
+    if (lastShotKind == SHOT_KNIFE) {
+        XGM2_playPCMEx(knife_stab_sfx, sizeof(knife_stab_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        return;
+    }
+#endif
+    XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+}
+
 bool shurikenCheckHitPlayer(s16 px, s16 py, s16* hitX) {
     // px = borde izquierdo del frame del jugador (frame de 104px)
     s16 pcx = px + PLAYER_SPRITE_W / 2;   // centro del jugador
