@@ -59,6 +59,8 @@ import sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (01/12) El artista paso la VERSION NUEVA (colores nuevos), en el formato del juego: indice 0 = transparente, los
 # 15 colores en 1..15 (la paleta ya trae el 0 libre) y, arriba, una tira de 8 px con los 15 swatches de la paleta
@@ -73,6 +75,7 @@ OUT_SMOKE = os.path.join(ROOT, "res", "sprites", "smoke_lvl1_2.png")
 OUT_SMOKE_H = os.path.join(ROOT, "src", "smoke_lvl1_2.h")
 OUT_CAPS = os.path.join(ROOT, "res", "sprites", "taladro_capsula_v2.png")
 
+CHAMAS = os.path.join(ROOT, "res", "sprites", "chamas_sala_15cores.png")   # (15/12) ver gen_fuego_humo_sala.py
 COLLAGE_DY = 15                # (01/12) la tira de paleta del collage nuevo corre todo 15 px hacia abajo
 GREY = 12                      # fondo del collage (y tambien un color real del fondo)
 BG_BOX = (206, 4, 654, 228)    # fondo nuevo completo, 448x224
@@ -200,10 +203,23 @@ def main():
     # (22/09) Esas filas no se animan: pasan al FONDO, junto
     # con la franja de detras del HUD, y en el plano de adelante queda solo la
     # parte que se mueve. Medido: son las 4 primeras (la 5ta ya tiene chispas).
+    # (15/12) Los cuadros del humo (ya con los indices finales de PAL0, 0 = transparente): del collage, o, si esta
+    # res/sprites/chamas_sala_15cores.png, los 3 cuadros que arma por codigo tools/gen_fuego_humo_sala.py a partir de la banda del
+    # techo de "CHAMAS SALA.png" (un solo cuadro del artista). SMOKE_FROM_COLLAGE=1 fuerza los 3 cuadros del collage.
+    if COLLAGE == COLLAGE_NEW and os.path.exists(CHAMAS) and not os.environ.get('SMOKE_FROM_COLLAGE'):
+        import gen_fuego_humo_sala
+        smoke_frames, (cost, x0) = gen_fuego_humo_sala.get_smoke_frames()
+        smoke_frames = [f.astype(np.int16) for f in smoke_frames]
+        print("humo: banda de CHAMAS SALA animada por codigo (ventana x0=%d, desajuste %.3f)" % (x0, cost))
+    else:
+        smoke_frames = []
+        for y0 in SMOKE_Y:
+            f = A[y0:y0 + SMOKE_H, SMOKE_X:SMOKE_X + SMOKE_W] + 1
+            f[f == GREY + 1] = 0                     # gris del collage -> transparente
+            smoke_frames.append(f)
     solid = 0
     for r in range(SMOKE_H // 8):
-        if all((A[y0 + r * 8:y0 + r * 8 + 8, SMOKE_X:SMOKE_X + SMOKE_W] == PURPLE).all()
-               for y0 in SMOKE_Y):
+        if all((f[r * 8:r * 8 + 8] == PURPLE + 1).all() for f in smoke_frames):
             solid += 1
         else:
             break
@@ -223,9 +239,7 @@ def main():
 
     # --- 2. Humo: tiles unicos por frame + mapa ------------------------------
     per_frame_tiles, maps = [], []
-    for y0 in SMOKE_Y:
-        f = A[y0:y0 + SMOKE_H, SMOKE_X:SMOKE_X + SMOKE_W] + 1
-        f[f == GREY + 1] = 0                     # gris del collage -> transparente
+    for f in smoke_frames:
         tiles, index, m = [], {}, []
         for r in range(solid, SMOKE_H // 8):     # solo la parte que se mueve
             row = []

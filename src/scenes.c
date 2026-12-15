@@ -738,13 +738,17 @@ static void bgUpdate(s16 cameraX) {
 #define SMOKE_SCROLL_DEN     2
 
 static u16 fireVramInd;  // Primer tile de VRAM de la celda del fuego
+static const TileSet* fireTileSet = &fire_tiles;   // (15/12) los cuadros del fuego: fire_tiles (1-1, PAL2) o fire12_tiles (1-2, PAL0)
 static u16 fireFrame;    // Frame de animación actual (0..7)
 static u16 fireTimer;    // Contador hasta el próximo paso
 static s16 fireScrollTbl[FIRE_CELL_TILES_H];  // H-scroll por tile de las 8 filas del fuego
 
 // Carga el frame 0 y dibuja la celda repetida a lo ancho del plano, pegada al
 // borde inferior. 'vramInd' es el primer tile libre (después del fondo).
-static void fireInit(u16 vramInd) {
+// (15/12) 'ts' y 'pal': el 1-1 usa fire_tiles en PAL2 (la paleta de los foot soldiers); la sala del 1-2, fire12_tiles en PAL0
+// (la paleta de la sala, igual que April y el humo).
+static void fireInit(u16 vramInd, const TileSet* ts, u16 pal) {
+    fireTileSet = ts;
     fireVramInd = vramInd;
     fireFrame   = 0;
     fireTimer   = 0;
@@ -752,14 +756,14 @@ static void fireInit(u16 vramInd) {
     // La paleta PAL2 (fuego + foot soldiers) la carga levelFadeIn al final
     // del setup; acá solo se preparan tiles y tilemap.
     // Frame 0 a VRAM (64 tiles)
-    VDP_loadTileData(fire_tiles.tiles, vramInd, FIRE_CELL_TILES, DMA);
+    VDP_loadTileData(ts->tiles, vramInd, FIRE_CELL_TILES, DMA);
 
     // Tilemap: la celda de 8x8 tiles repetida en las 64 columnas del plano.
     // fillTileMapRectInc incrementa el índice tile a tile en el mismo orden
     // (fila por fila) en que rescomp exporta el TILESET.
     for (u16 block = 0; block < BG_PLANE_W / FIRE_CELL_TILES_W; block++) {
         VDP_fillTileMapRectInc(BG_A,
-                               TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE, vramInd),
+                               TILE_ATTR_FULL(pal, TRUE, FALSE, FALSE, vramInd),
                                block * FIRE_CELL_TILES_W, FIRE_Y_TILE,
                                FIRE_CELL_TILES_W, FIRE_CELL_TILES_H);
     }
@@ -784,7 +788,7 @@ static void fireUpdate(s16 cameraX) {
         // Pisar los MISMOS 64 tiles de VRAM con el frame siguiente. Cada tile
         // son 8 longwords → el frame N arranca en tiles + N*64*8. DMA_QUEUE:
         // la transferencia real (2KB) se hace en el próximo vblank.
-        VDP_loadTileData(fire_tiles.tiles + (fireFrame * FIRE_CELL_TILES * 8),
+        VDP_loadTileData(fireTileSet->tiles + (fireFrame * FIRE_CELL_TILES * 8),
                          fireVramInd, FIRE_CELL_TILES, DMA_QUEUE);
     }
 
@@ -4188,7 +4192,7 @@ SceneId showScene11() {
 
     // --- Fuego en primer plano (BG_A, prioridad alta) ---
     // Los tiles del fuego van a VRAM justo después del tileset del fondo.
-    fireInit(TILE_USER_INDEX + bg_level1.tileset->numTile);
+    fireInit(TILE_USER_INDEX + bg_level1.tileset->numTile, &fire_tiles, PAL2);
 
     // --- Marcos del HUD (sprites de alto nivel, franja superior de 32px) ---
     // Los marcos ya NO consumen tiles de plano: viven en el area de sprites
@@ -5630,13 +5634,13 @@ SceneId showScene12() {
 
     // --- Fondo (sala de 440px): dibujo completo + scroll (sin streaming) ---
     // Mapa de paletas (igual que el nivel 1):
-    //   PAL0 → fondo | PAL1 → tortugas + humo | PAL2 → foot soldiers (morado + naranja) + fuego | PAL3 → foot soldier blanco
+    //   PAL0 → fondo + humo + fuego + April (15/12: todos con la paleta de la sala) | PAL1 → tortugas | PAL2 → foot soldiers (morado + naranja) | PAL3 → foot soldier blanco
     bgInit2();
 
     // --- Fuego en primer plano (BG_A, prioridad alta) ---
     // VRAM de usuario: fondo, luego humo (64), luego fuego (64), luego barra.
     u16 bgTiles = TILE_USER_INDEX + bg_test.tileset->numTile;
-    fireInit(bgTiles + FIRE_CELL_TILES);
+    fireInit(bgTiles + FIRE_CELL_TILES, &fire12_tiles, PAL0);   // (15/12) fuego en la paleta de la sala
 
     // --- Humo del techo (BG_A, prioridad baja → detrás de los sprites) ---
     // DESPUÉS de fireInit: éste resetea toda la tabla de scroll de BG_A.
