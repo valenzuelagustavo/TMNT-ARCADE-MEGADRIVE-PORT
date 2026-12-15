@@ -9370,3 +9370,27 @@ Reporte: 4-1 (la carretera), 1 jugador, perdio todas las vidas contra los dos Mo
 - Se copian al repo, SIN USO todavia, las dos hojas nuevas del artista: res/sprites/chamas_paleta_stage1_parte2.png (techo y piso de llamas en la paleta de la sala; son una sola celda repetida: 128 px el techo, 256 px el piso, no una animacion) y res/sprites/april_paleta_rocksteady.png (April parada y atada con la paleta de Rocksteady, igual a rocksteady_boss).
 - PENDIENTE (pregunta a Gustavo): "April con la paleta de Rocksteady" en PAL3 no sirve tal cual en el 1-2. PAL3 ahi es del foot soldier BLANCO (los 2 de la oleada B, cargada por levelFadeIn), la pisa Rocksteady al salir el taladro (con su parpadeo "quemado" cuando le queda poca vida: April parpadearia con el) y la pisa Shredder cuando entra a llevarsela (April sigue en pantalla hasta que la agarra). Por eso April y las llamas siguen en la PAL2 del 1-2 (enemySetFootPal12, DEVLOG 358), sin cambios.
 - Verificado SOLO en emulador (stable-retro, ROM FULL compilada con el recurso nuevo (el arbol de pruebas todavia tenia el codigo de Splinter de antes de revertirlo: no toca la sala), 1 jugador, escena 1-2 en los cuadros 200 y 400): la sala sale con los colores nuevos (mas naranja y amarillo, el rojo oscuro mas vivo) y todo lo demas igual (humo, llamas, April, morados). La capsula y el taladro los mire solo como hoja (no llegue en el emulador hasta la salida de Rocksteady): el interior de la puerta queda rojo 153,0,0 en vez del 87,0,0 anterior (lo mismo que dibuja el artista). NO probado: consola, PAL, la secuencia del taladro con Rocksteady en el juego, 2+ jugadores, la edicion LITE/MEGA5 (no medi el tamano de la ROM; los PNG tienen el mismo tamano y la misma cantidad de tiles que antes).
+
+## 413 - 14/12 - Cutscene de la ciudad: imagenes finales del artista y el rio ondulando
+
+El artista mando las 3 imagenes definitivas de la cutscene que sigue al nivel de hielo (`01/02/03_cena.png`, 320x240: congelada,
+intermedia y primavera) y, aparte, el rio de cada etapa (`01/02/03_rio.png`, solo 23 filas con pixeles). Reemplazan a los
+placeholders `0N_snow.png`, que quedan en el repo sin uso.
+
+- `tools/gen_city_thaw.py`: usa las `_cena` (12/13/14 colores, sin fusionar ninguno). En la imagen 3 deja HUECOS (indice 0) donde el
+  pixel de la escena es igual al del rio dentro de las dos aberturas del muro (columnas 66..127 y 205..258): 2176 pixeles, entre las
+  barandas queda el agua. Genera `city_river.bin` (120 tiles = filas de tiles 20..22, con los indices de la paleta de la imagen 3).
+  El preview de la imagen 3 con el rio detras es identico al original (0 pixeles distintos a 9 bits).
+- `cut_scenes.c` (`showCutCity`, bloque FULL): la imagen pasa de BG_B a BG_A y el rio va detras en BG_B (PAL2, filas 20..22, mas las
+  columnas 40 y 63 repetidas para que el borde no muestre un hueco al desplazarse). Cuando termina el fundido a la imagen 3 cada fila
+  de tile del rio se corre con el mismo oleaje del nivel de nieve (`waveTab`, +-2 px, 32 pasos, un paso cada 2 cuadros, filas pares
+  e impares en sentido opuesto, parejas desfasadas) por scroll horizontal POR TILE (HSCROLL_TILE) via `VDP_setHorizontalScrollTile`
+  en DMA_QUEUE: no se toca ningun tile de VRAM mientras ondula. Al salir se restaura HSCROLL_PLANE y scroll 0 en ambos planos.
+- `cut_city_far.res/.h`: `city_river` (3.840 B). Los `.bin` de la ciudad se regeneraron (misma estructura, mismo tamano).
+- Solo se anima el rio de la imagen sin nieve; `01_rio.png` y `02_rio.png` quedan sin usar (en 1 y 2 el rio ya esta pintado en
+  la imagen opaca).
+- LITE/MEGA5 no tienen esta cutscene (TMNT_SLIM), no cambian.
+
+Verificado SOLO en emulador (1 jugador, build FULL, SRAM desactivada): fundido 01 -> 02 -> 03, colores del agua por las aberturas,
+el oleaje cambia entre cuadros y el resto de la imagen no se mueve, la tortuga camina delante del muro. NO probado en consola, ni
+en PAL, ni a oido; la amplitud del oleaje (CTY_WAVE_AMP, hoy 2 px) se puede ajustar a gusto.

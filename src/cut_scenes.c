@@ -775,12 +775,12 @@ SceneId showCutCity(void) { return SCENE_4_1; }
 // ---------------------------------------------------------------------------
 // SCENE_CUT_CITY (07/12, despues del nivel de nieve de Central Park): la ciudad vuelve a la normalidad
 // ---------------------------------------------------------------------------
-// Tres imagenes de 320x224 (PLACEHOLDERS de res/images/lvl_central_park/0{1,2,3}_snow.png: ciudad congelada, intermedia y
+// Tres imagenes de 320x224 (arte del artista, res/images/lvl_central_park/0{1,2,3}_cena.png: ciudad congelada, intermedia y
 // descongelada; las arma tools/gen_city_thaw.py -> cut_city.res / cut_city_far.res): se muestra la congelada con el tema
 // "Spring is Here" (una pasada) y se pasa a la intermedia y a la descongelada con un FUNDIDO POR TILES (en orden disperso,
 // CTY_PER_FRAME tiles por cuadro). Despues la tortuga del jugador 1 entra caminando desde la izquierda hasta la mitad de la pantalla
 // y dice "Spring is here!" (globo, sin voz). START la saltea.
-// Los 1120 tiles (40x28) de la imagen viven en BG_B, un tile por slot sin deduplicar: cada tile nuevo se sube al mismo slot y su
+// Los 1120 tiles (40x28) de la imagen viven en BG_A (desde el 14/12; antes BG_B), un tile por slot sin deduplicar: cada tile nuevo se sube al mismo slot y su
 // celda cambia de paleta (PAL0/PAL1/PAL2 = las tres imagenes; PAL3 = tortuga + globo). Los tiles estan en la zona FAR: se leen con
 // FAR_SAFE y van directo al puerto del VDP (como tileCpu de stage_bg.c). La tortuga va con VRAM manual en el hueco de la ventana
 // (igual que showCutTechnodrome) y el globo con el motor de sprites.
@@ -803,10 +803,25 @@ SceneId showCutCity(void) { return SCENE_4_1; }
 
 static const u8* const ctyImg[3] = { city_0, city_1, city_2 };
 
-// Sube el tile 't' de la imagen 'img' al slot de VRAM 'slot' (directo al puerto: el slot ya esta en el plano, pero la celda
-// que lo mira se cambia enseguida, en ctyCell).
-static void ctyTile(u8 img, u16 t, u16 slot) {
-    const u32* src = (const u32*)(ctyImg[img] + ((u32)t << 5));
+// (14/12) EL RIO de la imagen sin nieve (arte del artista, 03_rio.png). La imagen 3 trae HUECOS (indice 0 = transparente) donde se
+// ve el agua por las dos aberturas del muro (tools/gen_city_thaw.py) y DETRAS, en BG_B, va la tira del rio (40x3 tiles en las filas
+// 20..22, con los indices de la paleta de la imagen 3 = PAL2). Las imagenes 1 y 2 son opacas: el rio no se ve hasta que el fundido
+// pone los tiles de la imagen 3. Terminado el fundido, cada fila de tile del rio se corre de lado a lado (el oleaje de la cloaca y de
+// la nieve: seno de +-CTY_WAVE_AMP px en 32 pasos, filas pares a un lado e impares al otro, parejas desfasadas). Scroll horizontal
+// POR TILE (HSCROLL_TILE), sin tocar un solo tile de VRAM mientras ondula.
+#define CTY_RIV_TY0        20     // fila de tiles donde arranca el rio
+#define CTY_RIV_ROWS        3
+#define CTY_RIV_TILES     120     // CTY_COLS * CTY_RIV_ROWS
+#define CTY_WAVE_AMP        2     // px maximos (1..2: waveTab es de +-2)
+static const s8 ctyWave[32] = {
+     0,  0,  1,  1,  1,  2,  2,  2,  2,  2,  1,  1,  1,  0,  0,  0,
+     0,  0, -1, -1, -1, -2, -2, -2, -2, -2, -1, -1, -1,  0,  0,  0 };
+static s16 ctyScr[CTY_ROWS];     // tabla de scroll (una entrada por fila de tiles); static: la cola de DMA la lee despues
+
+// Sube el tile 't' del arreglo 'data' (tiles de 4 bpp seguidos) al slot de VRAM 'slot' (directo al puerto: el slot ya esta en el
+// plano, pero la celda que lo mira se cambia enseguida, en ctyDissolve).
+static void ctyTileSrc(const u8* data, u16 t, u16 slot) {
+    const u32* src = (const u32*)(data + ((u32)t << 5));
     if ((u32)src + 32 > 0x300000UL) src = (const u32*) FAR_SAFE(src, 32);
     vu32* const dp = (vu32*)VDP_DATA_PORT;
     VDP_setAutoInc(2);                  // la cola de DMA puede haberlo dejado en otro valor
@@ -814,6 +829,7 @@ static void ctyTile(u8 img, u16 t, u16 slot) {
     *dp = src[0]; *dp = src[1]; *dp = src[2]; *dp = src[3];
     *dp = src[4]; *dp = src[5]; *dp = src[6]; *dp = src[7];
 }
+static void ctyTile(u8 img, u16 t, u16 slot) { ctyTileSrc(ctyImg[img], t, slot); }
 
 // Pasa 'n' tiles (desde el numero de orden 'k0') a la imagen 'img' (su tile + su paleta).
 static void ctyDissolve(u8 img, u16 k0, u16 n, u16 base) {
@@ -821,7 +837,7 @@ static void ctyDissolve(u8 img, u16 k0, u16 n, u16 base) {
     for (u16 k = k0; k < (u16)(k0 + n); k++) {
         const u16 t = (u16)(((u32)k * CTY_STRIDE) % CTY_TILES);
         ctyTile(img, t, (u16)(base + t));
-        VDP_setTileMapXY(BG_B, (u16)(pal | (base + t)), (u16)(t % CTY_COLS), (u16)(t / CTY_COLS));
+        VDP_setTileMapXY(BG_A, (u16)(pal | (base + t)), (u16)(t % CTY_COLS), (u16)(t / CTY_COLS));
     }
 }
 
@@ -837,12 +853,30 @@ SceneId showCutCity(void) {
     VDP_setBackgroundColor(0);
     SPR_initEx(TCH_BUBBLE_TILES + 4); // solo el globo; la tortuga va con VRAM manual
 
+    // (14/12) Scroll horizontal por fila de tile (el oleaje del rio) con las dos tablas en 0: el nivel anterior deja la suya sucia
+    VDP_setScrollingMode(HSCROLL_TILE, VSCROLL_PLANE);
+    for (u16 r = 0; r < CTY_ROWS; r++) ctyScr[r] = 0;
+    VDP_setHorizontalScrollTile(BG_A, 0, ctyScr, CTY_ROWS, DMA);
+    VDP_setHorizontalScrollTile(BG_B, 0, ctyScr, CTY_ROWS, DMA);
+
     // La imagen congelada completa (la pantalla sigue en negro: el fundido de paleta viene despues)
     const u16 base = TILE_USER_INDEX;
     for (u16 t = 0; t < CTY_TILES; t++) ctyTile(0, t, (u16)(base + t));
     for (u16 y = 0; y < CTY_ROWS; y++)
         for (u16 x = 0; x < CTY_COLS; x++)
-            VDP_setTileMapXY(BG_B, (u16)(base + y * CTY_COLS + x), x, y);   // PAL0
+            VDP_setTileMapXY(BG_A, (u16)(base + y * CTY_COLS + x), x, y);   // PAL0
+
+    // (14/12) El rio detras (BG_B, PAL2 = la paleta de la imagen 3), a continuacion de los tiles de la imagen. Las columnas 40 y 63
+    // repiten la 0 y la 39: el oleaje corre la fila hasta +-CTY_WAVE_AMP px y por el borde de la pantalla asoma esa columna.
+    const u16 rbase = (u16)(base + CTY_TILES);
+    for (u16 t = 0; t < CTY_RIV_TILES; t++) ctyTileSrc(city_river, t, (u16)(rbase + t));
+    for (u16 r = 0; r < CTY_RIV_ROWS; r++) {
+        const u16 row = (u16)(CTY_RIV_TY0 + r), t0 = (u16)(rbase + r * CTY_COLS);
+        for (u16 c = 0; c < CTY_COLS; c++)
+            VDP_setTileMapXY(BG_B, (u16)((2 << 13) | (t0 + c)), c, row);
+        VDP_setTileMapXY(BG_B, (u16)((2 << 13) | t0), 40, row);
+        VDP_setTileMapXY(BG_B, (u16)((2 << 13) | (t0 + CTY_COLS - 1)), 63, row);
+    }
 
     // La tortuga del jugador 1, caminando hacia la derecha desde afuera de la pantalla por la izquierda
     Sprite* turtle = NULL;
@@ -882,6 +916,14 @@ SceneId showCutCity(void) {
         skip = splStart(&prev);
         if (t >= tD1 && t < tD1 + CTY_DIS_FRAMES) ctyDissolve(1, (u16)((t - tD1) * CTY_PER_FRAME), CTY_PER_FRAME, base);
         if (t >= tD2 && t < tD2 + CTY_DIS_FRAMES) ctyDissolve(2, (u16)((t - tD2) * CTY_PER_FRAME), CTY_PER_FRAME, base);
+        if (t >= tD2 + CTY_DIS_FRAMES) {     // (14/12) la imagen sin nieve ya esta completa: el rio ondula (cada 2 cuadros un paso)
+            const u16 w0 = (u16)((t - tD2 - CTY_DIS_FRAMES) >> 1);
+            for (u16 r = 0; r < CTY_RIV_ROWS; r++) {
+                const s16 w = (s16)((s16)ctyWave[(u16)((w0 + (u16)((r >> 1) * 3)) & 31)] * CTY_WAVE_AMP / 2);
+                ctyScr[CTY_RIV_TY0 + r] = (r & 1) ? w : (s16)-w;
+            }
+            VDP_setHorizontalScrollTile(BG_B, CTY_RIV_TY0, &ctyScr[CTY_RIV_TY0], CTY_RIV_ROWS, DMA_QUEUE);
+        }
         if (turtle && t >= tW && t < tB) {
             s16 x = (s16)(x0 + (s16)((u32)(t - tW + 1) * dist / CTY_WALK_TICKS));
             SPR_setPosition(turtle, x, (s16)(CTY_TURTLE_FOOT - PLAYER_FOOT_OFFSET));
@@ -896,6 +938,9 @@ SceneId showCutCity(void) {
 
     cutThemeEnd();                    // fundido a negro (y corta la musica si seguia)
     SPR_end();
+    VDP_setScrollingMode(HSCROLL_PLANE, VSCROLL_PLANE);   // (14/12) como lo deja clearScene (la tabla por tile ya no se lee)
+    VDP_setHorizontalScroll(BG_A, 0);
+    VDP_setHorizontalScroll(BG_B, 0);
     VDP_setWindowAddress(0xD000);     // como lo deja VDP_setPlaneSize(64x32)
     VDP_fillTileData(0, TCH_GAP_A, TCH_GAP_A_LEN, TRUE);
     SPR_initEx(752);                  // lo que esperan las demas escenas
