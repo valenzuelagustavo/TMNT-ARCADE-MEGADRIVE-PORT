@@ -9495,3 +9495,9 @@ Se commitean las 6 hojas retocadas por Gustavo (`soldiers/`: amarillo, abanico, 
 CUIDADO: `tools/gen_foot_rt_sheets.py` y `tools/gen_foot_death_rows.py` REGENERAN las hojas de `res/sprites/soldiers/` desde las fuentes de `res/sprites/` y pisarian estos cuadros (y los retoques manuales); no correrlos sin antes pasar los cuadros a las fuentes o al script.
 
 Verificado SOLO en emulador (1-2, Leo, TYPE E, ROM FULL de prueba con codigo temporal que forzaba el tipo de cada spawn y contadores, ya sacado): con la embestida entran en la pose nueva blanco, amarillo, pistola, martillo, lanza y abanico (y el morado como antes); cuchillo y naranja, sin cuadros, caen a la pose comun sin problemas. En capturas se ve al blanco (con la paleta del morado, por el forzado) y a la pistola agachados. NO probado en consola ni visto en movimiento cuadro a cuadro; los colores de cada traje en sus paletas reales tampoco (las capturas salieron con la paleta del spawn original).
+
+## 420 - 15/12 - Embestida: cuadros del cuchillo y del naranja (ya estan los de los 9 soldiers)
+
+Gustavo agrego los 2 cuadros de golpe de la embestida a las dos hojas que faltaban (en `res/sprites/soldiers/`): cuchillo (`foot_soldier_knife_mega.png`, fila 13 = KNIFE_ANIM_KNOCK, cuadros 1 y 2) y naranja (`Foot_Soldier_Orange_new_sombra.png`, fila NUEVA 19 = ORANGE_ANIM_RUNHIT, cuadros 0 y 1). El codigo de 419 (`enemyRunHitFrames`) ya los esperaba en esos lugares: no cambia la logica, solo comentarios de enemy.h. Tambien retoco 2 cuadros del morado (fila 32, cuadros 1 y 2; 48 y 68 px).
+
+Verificado SOLO en emulador (1-2, Leo, TYPE E, ROM de prueba forzando el tipo de cada spawn): con la embestida el naranja y el cuchillo entran en la pose nueva (en las capturas se los ve agachados) y el morado sigue igual. No probado en consola; colores reales de cada traje no vistos (el forzado deja la paleta del spawn original).

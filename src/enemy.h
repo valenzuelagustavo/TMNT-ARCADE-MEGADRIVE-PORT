@@ -458,11 +458,11 @@
 // (15/12) TODOS los tipos tienen sus 2 cuadros, en la ULTIMA fila de cada hoja (enemyRunHitFrames, enemy.c): morado, blanco, cuchillo y
 // amarillo los traen en los cuadros 1 y 2 de la fila KNOCK / JUMP_UP (el 0 es el de siempre); pistola, abanico, martillo y lanza
 // (y el naranja) en una fila nueva con los cuadros 0 y 1. Si una hoja no trae la fila (o le faltan cuadros) queda la pose de golpe comun
-// con el mismo tiempo largo (hoy: cuchillo y naranja, que todavia no los tienen).
+// con el mismo tiempo largo (desde el 15/12 las 9 hojas los traen).
 #define GUN_ANIM_RUNHIT          12   // (15/12) fila nueva de pistola y abanico: 2 cuadros (embestida)
 #define HAMMER_ANIM_RUNHIT       10   // (15/12) idem martillo
 #define SPEAR_ANIM_RUNHIT        11   // (15/12) idem lanza
-#define ORANGE_ANIM_RUNHIT       19   // (15/12) idem naranja (la hoja todavia no la trae: se ignora)
+#define ORANGE_ANIM_RUNHIT       19   // (15/12) idem naranja
 #define ENEMY_HURT_RUN_TICKS     34
 #define ENEMY_HURT_RUN_POSE2_AT  20
 #define ENEMY_HOLD_RANGE      72   // En cooldown y más cerca que esto → retrocede
