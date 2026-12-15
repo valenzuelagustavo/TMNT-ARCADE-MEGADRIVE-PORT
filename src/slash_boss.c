@@ -132,6 +132,19 @@ static struct {
     SlExpl ex[SL_EXPL_N];
 } S;
 
+// (15/12) "You're history, slimeballs!": al caer en la plataforma Slash dice la frase (voz en CH2, prio 15, como las frases de
+// Bebop) con su globo (96x32, PAL1, la cola en x = 71) encima de la cabeza; el globo lo sigue mientras dura la voz.
+#define SL_VO_RATE      6650    // Hz del WAV (XGM2 con halfRate)
+#define SL_BUB_W        96
+#define SL_BUB_H        32
+#define SL_BUB_TAILX    71
+#define SL_BUB_HEAD     62      // de los pies a la coronilla (el dibujo mide ~60; SL_BODY_H es la hurtbox)
+#define SL_BUB_TAIL_IN   2      // la cola entra tanto en la cabeza
+#define SL_BUB_MIN_Y    34      // debajo del HUD
+#define SL_BUB_TAIL_T    6      // cuadros que sigue el globo despues de la voz
+static Sprite* slBub;
+static u16     slBubT, slBubLen;
+
 static BossFlash slFlash;
 static u16 slPalBurn[16];
 static u16 slPalDark[16];
@@ -207,6 +220,34 @@ static void place(s16 camX, bool shadow, s8 shK) {
         SPR_setVisibility(S.spr, hide ? HIDDEN : VISIBLE);
     }
     shadowPlace(camX, shadow, shK);
+}
+
+static void slBubFree(void) {
+    if (slBub) { SPR_releaseSprite(slBub); slBub = NULL; }
+    slBubLen = 0;
+}
+
+// Arranca la frase: la voz suena siempre; el globo solo si hay VRAM (48 tiles).
+static void slSayStart(void) {
+    XGM2_playPCMEx(youre_history_slimeballs_vo, sizeof(youre_history_slimeballs_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
+    slBubFree();
+    slBubT = 0;
+    slBubLen = (u16)((sizeof(youre_history_slimeballs_vo) * (IS_PAL_SYSTEM ? 50 : 60)) / SL_VO_RATE + 1 + SL_BUB_TAIL_T);
+    if (sprVramFits(youre_history_bubble.maxNumTile)) {
+        slBub = SPR_addSprite(&youre_history_bubble, 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (slBub) SPR_setDepth(slBub, SPR_MIN_DEPTH);
+    }
+}
+
+static void slBubUpdate(s16 camX) {
+    if (!slBub) return;
+    if (++slBubT >= slBubLen || S.state == SL_DYING || S.state == SL_SINK) { slBubFree(); return; }   // muriendo: se va
+    s16 bx = (s16)(S.x - camX - SL_BUB_TAILX);
+    s16 by = (s16)(S.gy - S.z - stageCamY - SL_BUB_HEAD - SL_BUB_H + SL_BUB_TAIL_IN);
+    if (bx < 0) bx = 0;
+    if (bx > SL_SCR_W - SL_BUB_W) bx = (s16)(SL_SCR_W - SL_BUB_W);
+    if (by < SL_BUB_MIN_Y) by = SL_BUB_MIN_Y;
+    SPR_setPosition(slBub, bx, by);
 }
 
 // ---------------------------------------------------------------------------
@@ -540,6 +581,7 @@ void slInit(void) {
     S.anim = S.frame = 0xFF;
     S.lastAtk = 9;
     S.maxHp = diffBossHp(SL_HP);
+    slBub = NULL; slBubLen = 0;                         // (15/12) el motor de sprites se reinicia entre niveles
     S.hp = S.maxHp;
     diffBossTrack(&S.hp);
     slMusicDone = FALSE;
@@ -583,6 +625,7 @@ bool slIsDying(void) { return S.state == SL_DYING || S.state == SL_SINK || S.sta
 bool slIsGone(void)  { return S.state == SL_GONE; }
 
 void slRelease(void) {
+    slBubFree();
     grenFree();
     explFreeAll();
     shadowFree();
@@ -591,7 +634,7 @@ void slRelease(void) {
 }
 
 void slUpdate(Player** pls, u8 nPl, s16 camX) {
-    if (S.state == SL_INACTIVE || S.state == SL_GONE) { explUpdate(camX); return; }
+    if (S.state == SL_INACTIVE || S.state == SL_GONE) { slBubFree(); explUpdate(camX); return; }
     if (S.invuln) { S.invuln--; S.blink = (u8)((!S.invNoBlink && (S.invuln & 2)) ? 2 : 0); } else { S.blink = 0; S.invNoBlink = 0; }
     if (S.hitT) S.hitT--;
     if (S.gCd) S.gCd--;
@@ -646,6 +689,7 @@ void slUpdate(Player** pls, u8 nPl, s16 camX) {
             S.z = 0;
             S.dir = -1;
             sfxBoom(12);
+            slSayStart();                               // (15/12) "You're history, slimeballs!"
             startWalk(45);
         }
         break;
@@ -863,4 +907,5 @@ void slUpdate(Player** pls, u8 nPl, s16 camX) {
             PAL_setPalette(PAL3, slFlash.on ? slPalBurn : slash_boss.palette->data, DMA_QUEUE);
     }
     place(camX, shadow, shK);
+    slBubUpdate(camX);
 }

@@ -50,6 +50,7 @@ LANG_ASSETS = [
     {'en': 'sprites/lets_move_baloon.png', 'es': 'images/lang/es/lets_move_baloon.png', 'pt': 'images/lang/pt/lets_move_baloon.png'},
     {'en': 'sprites/hang_on_guys_baloon.png', 'es': 'images/lang/es/hang_on_guys_baloon.png', 'pt': 'images/lang/pt/hang_on_guys_baloon.png'},
     {'en': 'sprites/spring_is_here_baloon.png', 'es': 'images/lang/es/spring_is_here_baloon.png', 'pt': 'images/lang/pt/spring_is_here_baloon.png'},   # (07/12) cutscene de la primavera
+    {'en': 'sprites/youre_history_slimeballs_baloon.png', 'es': 'images/lang/es/youre_history_slimeballs_baloon.png', 'pt': 'images/lang/pt/youre_history_slimeballs_baloon.png'},   # (15/12) Slash
     {'en': 'sprites/we_got_to_save_splinter_baloon.png', 'es': 'images/lang/es/we_got_to_save_splinter_baloon.png', 'pt': 'images/lang/pt/we_got_to_save_splinter_baloon.png'},
     {'en': 'sprites/tora_ice_baloon.png', 'es': 'images/lang/es/tora_ice_baloon.png', 'pt': 'images/lang/pt/tora_ice_baloon.png'},
     {'en': 'sprites/final_insult_baloon.png', 'es': 'images/lang/es/final_insult_baloon.png', 'pt': 'images/lang/pt/final_insult_baloon.png'},

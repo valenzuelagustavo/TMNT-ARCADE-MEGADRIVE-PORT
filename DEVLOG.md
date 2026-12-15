@@ -9565,3 +9565,15 @@ CAMBIO: (1) `res/images/hud/char_select_bg.png` (EN), `res/images/lang/es/char_s
 TILES: la pantalla usa 718 tiles unicos en EN (702 ES, 716 PT) contra 715 de antes: entra igual en el area de 160 de sprites de esta pantalla.
 
 Verificado SOLO en emulador (ROM FULL de prueba, la pantalla de seleccion en EN, ES y PT): el fondo se dibuja bien en los tres idiomas, las cabezas quedan sobre los marcos y los globos 1UP/2UP caen sobre los retratos. NO probado en consola ni mirado el parpadeo de las cabezas en movimiento (los sprites coinciden pixel a pixel con el fondo, asi que no deberia notarse).
+
+## 427 - 15/12 - Slash (cloaca): voz "You're history, slimeballs!" + su globo
+
+Pedido: voz nueva `res/audio/youre_history_slimeballs.wav` (Slash en The Sewer, texto "You're history, slimeballs!") y su globo.
+
+VOZ: llego MONO float32 24000 Hz de 2,24 s (pico 106 %: ya venia recortada). Mismo tratamiento que spring_is_here (`tools/gen_youre_history_slimeballs.py`: puntas recortadas 10/20 ms, 6650 Hz, rms ~21 % sobre la voz, rodilla tanh 60 % -> pico 78 %, fade 15 ms): `res/audio/6650/youre_history_slimeballs.wav`, 2,06 s, 13.685 muestras = 13.824 B en ROM, pico 77 %, rms 21 %. Recurso `youre_history_slimeballs_vo` (res/audio.res + audio.h). El original no se toco. Va en las tres ediciones (FULL, LITE, MEGA5): son 13,5 KB.
+
+GLOBO: 96x32, PAL1, con la forma de `any_prettier` (cola abajo a la derecha, x = 71) y la fuente de `tools/gen_globos_lang.py` (EN_TEMPLATES + SPEC): EN "You're history, / slimeballs!", ES "¡Son historia, / babosos!", PT "Já eram, / seus nojentos!" (traducciones mias, cambialas en SPEC si preferis otras y correr `python3 tools/gen_globos_lang.py`: ojo, regenera TODOS los globos). Archivos: `res/sprites/youre_history_slimeballs_baloon.png` (EN), `res/images/lang/{es,pt}/youre_history_slimeballs_baloon.png`; entrada nueva en `LANG_ASSETS` (tools/gen_lang_res.py); sprite `youre_history_bubble` (12x4, FAST) en res/level3_1_far.res (+ extern en level3_1_far.h).
+
+CODIGO (src/slash_boss.c): al CAER en la plataforma al final del salto de entrada (`SL_LEAP_IN`, junto al `sfxBoom`) `slSayStart()` suena la voz (CH2, prio 15, como las frases de Bebop) y crea el globo si hay VRAM (48 tiles; si no, solo la voz). `slBubUpdate` lo coloca encima de la cabeza de Slash con la cola sobre ella (62 px sobre los pies, clamp a la pantalla y debajo del HUD) y lo sigue mientras dura la voz + 6 cuadros (130 cuadros en NTSC); se libera al morir, en `slRelease` y en `slInit` (el motor de sprites se reinicia entre niveles). Slash empieza a caminar igual 45 cuadros despues: la pelea no espera la frase.
+
+Verificado SOLO en emulador (ROM FULL de prueba, EN, con Slash forzado en el 3-1 por codigo temporal que ya no esta, porque la pelea real viene despues de todo el nivel y Baxter): el globo aparece a los 0 cuadros de caer, sigue a Slash, dura 131 cuadros y desaparece, sin cortar la pelea. Los globos ES y PT los vi como imagenes (no en juego). NO escuche el audio (el emulador de prueba no captura sonido), ni probe en consola, ni la secuencia completa Baxter -> Slash.

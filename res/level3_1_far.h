@@ -24,5 +24,6 @@ extern const SpriteDefinition sewer_pole;
 extern const SpriteDefinition slash_boss;
 extern const SpriteDefinition slash_grenade;
 extern const SpriteDefinition slash_shadow;     // (04/12)
+extern const SpriteDefinition youre_history_bubble;
 
 #endif // _RES_LEVEL3_1_FAR_H_

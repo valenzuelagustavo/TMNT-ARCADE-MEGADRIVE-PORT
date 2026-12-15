@@ -283,6 +283,12 @@ WAV atk_raph_vo         "audio/6650/attack_raph.wav" XGM2 6650
 // enemy_attacks) da 0xA5. Renderizado con tools/arcade_sfx/snd.c y pasado por tools/gen_knife_stab_sfx.py (6650 Hz, rms 27 %, rodilla tanh,
 // multiplo de 256). Original: res/audio/arcade_knife_stab.wav. 0,308 s 2.048 B
 WAV knife_stab_sfx      "audio/6650/knife_stab.wav" XGM2 6650
+// (15/12) Slash (cloaca, 3-1, src/slash_boss.c) al caer en la plataforma: "You're history, slimeballs!" (con el globo
+// youre_history_bubble). Llego MONO float32 24000 Hz de 2,24 s (pico 106 %, recortado en el original; rms 21 % sobre la voz): mismo
+// tratamiento que spring_is_here (tools/gen_youre_history_slimeballs.py: puntas recortadas, 6650 Hz, rms ~21 %, rodilla tanh desde
+// el 60 % hasta pico 78 %). El original queda en res/audio/youre_history_slimeballs.wav.
+//   youre_history_slimeballs_vo   2,06 s  13.685 muestras (13.824 B en ROM)  pico 77 %  rms 21 %
+WAV youre_history_slimeballs_vo "audio/6650/youre_history_slimeballs.wav" XGM2 6650
 WAV cowabunga_vo        "audio/6650/cowabunga.wav" XGM2 6650
 WAV boss_scream_rocksteady_vo "audio/6650/boss_scream_rocksteady.wav" XGM2 6650
 WAV lost_life_turtles_vo "audio/6650/lost_life_turtles.wav" XGM2 6650

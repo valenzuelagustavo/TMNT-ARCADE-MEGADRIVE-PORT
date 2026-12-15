@@ -38,6 +38,7 @@ extern const u8 atk_mike_vo[4608];
 extern const u8 atk_don_vo[2816];
 extern const u8 atk_raph_vo[3328];
 extern const u8 knife_stab_sfx[2048];
+extern const u8 youre_history_slimeballs_vo[13824];
 extern const u8 any_prettier_vo[9216];
 extern const u8 shut_your_mouth_vo[13568];
 extern const u8 hit_foot_sfx[2048];

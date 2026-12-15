@@ -226,6 +226,9 @@ SPEC['spring_is_here'] = {'es': [('¡Llegó la', 'l'), ('primavera!', 'r')],
                           'pt': [('Chegou a', 'l'), ('primavera!', 'r')]}
 SPEC['we_got_to_save_splinter'] = {'es': [('¡Salvemos a', 'l'), ('Splinter!', 'r')],
                                    'pt': [('Vamos salvar', 'l'), ('o Splinter!', 'r')]}
+# (15/12) Slash (cloaca, 3-1) al caer en la plataforma: "You're history, slimeballs!" (voz nueva). Forma de any_prettier (96x32).
+SPEC['youre_history_slimeballs'] = {'es': [('¡Son historia,', 'l'), ('babosos!', 'r')],
+                                    'pt': [('Já eram,', 'l'), ('seus nojentos!', 'r')]}
 TWO_LINE_BASES = (12, 22)
 ONE_LINE_BASE = {64: 18}
 
@@ -245,7 +248,9 @@ EXTRA = {
 # globo 64x32. Se rehace con la forma de hang_on_guys (mismo contorno/cola) y la fuente de arriba, 2 lineas (bases 12 y 22).
 EN_TEMPLATES = {'we_got_to_save_splinter': ('hang_on_guys', [('We gotta', 'l'), ('save Splinter', 'r')]),
                  # (07/12) cutscene de la primavera (SCENE_CUT_CITY): la tortuga dice "Spring is here!" (sin voz)
-                 'spring_is_here': ('hang_on_guys', [('Spring', 'l'), ('is here!', 'r')])}
+                 'spring_is_here': ('hang_on_guys', [('Spring', 'l'), ('is here!', 'r')]),
+                 # (15/12) Slash (3-1) al caer en la plataforma (voz nueva youre_history_slimeballs.wav)
+                 'youre_history_slimeballs': ('any_prettier', [("You're history,", 'l'), ('slimeballs!', 'r')])}
 
 
 def make_en_templates():

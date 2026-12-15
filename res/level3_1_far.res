@@ -66,4 +66,7 @@ SPRITE  sewer_pole "images/lvl_3_sewer/sewer_pole_pal3.png" 2 22 FAST 0
 SPRITE  slash_boss "sprites/players/slash_new_13x13.png" 13 13 FAST 0
 SPRITE  slash_grenade "images/lvl_3_sewer/slash_grenade.png" 2 2 FAST 0
 // (04/12) sombra de Slash en picada: una elipse negra con dithering total, 4 tamanos (PAL3: indice 1 = negro)
+// (15/12) Globo de Slash al caer en la plataforma: "You're history, slimeballs!" (96x32, paleta de las tortugas, PAL1; lo arma
+// tools/gen_globos_lang.py con la forma de any_prettier). Solo lo carga SPR_addSprite (slash_boss.c): puede ir en FAR.
+SPRITE  youre_history_bubble "sprites/youre_history_slimeballs_baloon.png" 12 4 FAST 0
 SPRITE  slash_shadow "images/lvl_3_sewer/slash_shadow.png" 8 2 FAST 0
