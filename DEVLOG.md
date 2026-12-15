@@ -9450,3 +9450,17 @@ Reporte de Gustavo: la animacion de correr se ve extrana, con los cuadros muy ac
 - Si sigue viendose rapida: con 8 son 7,5 poses/s (ciclo de 24 cuadros = 72 px); con 3 poses de dibujo no conviene pasar de ahi. Si se quiere mas fluidez hay que dibujar mas poses de carrera (hoy hay solo 3 por tortuga).
 
 Verificado SOLO por compilacion (build FULL en el contenedor). NO medido en movimiento: el script de pruebas no logro disparar la carrera (el A saltaba, el doble toque pide TYPE E / F), asi que no vi la animacion corriendo ni en emulador, y menos en consola.
+
+## 417 - 14/12 - Embestida: el soldier golpeado queda quieto mas tiempo (morado con las poses nuevas)
+
+Pedido de Gustavo: al pegar con la EMBESTIDA (Mega Mode, correr + golpe) el foot soldier tiene que quedar quieto mas tiempo que con un golpe comun. Agrego dos cuadros a la ultima fila de `foot_soldier_purple_13x13.png` (fila 32 = `ENEMY_ANIM_JUMP_UP`; el cuadro 0 es el del salto a plataformas, los cuadros 1 y 2 son los nuevos).
+
+- `res/player.c/.h`: `isPlayerRunStrike(p)` (STATE_ATTACKING + runStrike).
+- `src/enemy.c`: `enemyPlayerDamage` (el que ya llaman todos los niveles justo antes de `damageEnemy`) marca `e->hitRun` si el golpe es una embestida; `damageEnemy` lo consume: el HURT dura `ENEMY_HURT_RUN_TICKS` = 34 cuadros en vez de `ENEMY_HURT_TICKS` = 12 (0,57 s contra 0,2 s). Mientras dura no se lo puede volver a golpear (igual que cualquier HURT).
+- Morado: muestra los cuadros 1 y 2 de la fila 32 a mano (`e->hurtRun`): el 1 mientras `timer > ENEMY_HURT_RUN_POSE2_AT` (20) y despues el 2; al terminar vuelve a caminar con la auto-animacion. Si la hoja no trae al menos 3 cuadros en esa fila queda la pose de golpe comun con el tiempo largo.
+- `src/enemy.h`: los campos `hitRun` / `hurtRun`, los defines, y los dos se ponen a 0 al crear el enemigo.
+- Se commitea tambien la hoja `res/sprites/foot_soldier_purple_13x13.png` con los dos cuadros nuevos de Gustavo (estaba modificada sin commitear).
+
+LOS OTROS SOLDADOS (naranja, amarillo, blanco, cuchillo, pistola, abanico, martillo, lanza): el tiempo largo les vale a todos (el HURT de 34 cuadros), pero siguen mostrando su pose de golpe de siempre porque sus hojas todavia NO traen cuadros de embestida. No los recoloreé yo: cada hoja tiene otro tamano de celda y otra paleta (PAL2 el naranja y el amarillo, PAL3 el blanco y el cuchillo) y los cuadros tienen que venir del artista o de su propio recoloreo. Para sumarlos: poner los dos cuadros en la ultima fila de cada hoja y agregar el tipo al bloque "Morado golpeado por la EMBESTIDA" de `damageEnemy` (fila y cuadros por tipo).
+
+Verificado SOLO en emulador (1-2, Leo, TYPE E, ROM FULL de prueba con un contador temporal que despues se saco): 5 de 5 golpes de la embestida marcaron `hitRun` y activaron la pose nueva, y en las capturas los morados quedan agachados varios cuadros seguidos. NO medido el tiempo exacto cuadro a cuadro ni probado en consola; el largo (34) y el corte entre cuadros (20) se ajustan con los dos defines.

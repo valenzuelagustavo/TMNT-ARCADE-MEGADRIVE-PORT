@@ -452,6 +452,12 @@
 #define ENEMY_ATTACK_COOLDOWN 60   // Frames mínimos entre ataques del mismo enemigo
                                    // (se le suma random()&31 → 60..91, ~1-1.5s)
 #define ENEMY_HURT_COOLDOWN   30   // Cooldown tras recibir un golpe (no contraataca ya)
+// (14/12) EMBESTIDA (Mega Mode, correr + golpe): el soldier golpeado queda QUIETO mas tiempo que con un golpe comun (HURT = 12 cuadros,
+// ENEMY_HURT_TICKS en enemy.c): ENEMY_HURT_RUN_TICKS cuadros. El morado lo muestra con los cuadros 1 y 2 de la ultima fila de su hoja
+// (ENEMY_ANIM_JUMP_UP = 32; el 0 es el del salto): el 1 mientras timer > ENEMY_HURT_RUN_POSE2_AT y despues el 2. Los demas tipos
+// siguen con su pose de golpe de siempre (todavia no tienen los cuadros nuevos) pero tambien quedan quietos ENEMY_HURT_RUN_TICKS.
+#define ENEMY_HURT_RUN_TICKS     34
+#define ENEMY_HURT_RUN_POSE2_AT  20
 #define ENEMY_HOLD_RANGE      72   // En cooldown y más cerca que esto → retrocede
 
 // Separación entre enemigos (que no se encimen entre ellos)
@@ -1105,6 +1111,8 @@ typedef struct {
     u8          attackHit;    // 1 = este ataque ya conectó (un golpe por swing)
     u8          hitToggle;    // alterna las 3 anims de golpe recibido (0/1/2)
     u8          hurtPose;     // (21/10) blanco: pose del golpe recibido (0, 1 o 3)
+    u8          hitRun;       // (14/12) 1 = el golpe que viene es una EMBESTIDA (lo pone enemyPlayerDamage, lo consume damageEnemy)
+    u8          hurtRun;      // (14/12) 1 = el morado esta en HURT mostrando los cuadros 1 y 2 de ENEMY_ANIM_JUMP_UP (a mano)
     u8          attackCooldown; // Frames hasta poder volver a atacar (0 = listo)
     u8          target;       // Jugador asignado: 0 = P1, 1 = P2
     u8          retargetTimer; // Frames hasta la próxima re-evaluación de target

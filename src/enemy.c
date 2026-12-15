@@ -1837,6 +1837,8 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     e->attackType  = ENEMY_ATTACK_PUNCH;
     e->attackHit   = 0;
     e->hitToggle   = 0;
+    e->hitRun      = 0;     // (14/12)
+    e->hurtRun     = 0;
     e->flankTimer  = 0;
     e->circling   = 0;
     e->circleDY   = 0;
@@ -2466,6 +2468,9 @@ void enemySetScreenWalls(bool on) { enemyScreenWalls = on; (void)enemyScreenWall
 bool damageEnemy(Enemy* e, s16 dmg) {
     if (e->state == ENEMY_STATE_DEAD || e->state == ENEMY_STATE_INACTIVE)
         return FALSE;
+    const bool runHit = (e->hitRun != 0);     // (14/12) EMBESTIDA: lo puso enemyPlayerDamage justo antes; se consume aca
+    e->hitRun  = 0;
+    e->hurtRun = 0;
 
     // (16/10) El golpe del arcade a un foot soldier ("hit foot"). Suena aca
     // y no en cada nivel: cualquier cosa que le pegue (tortuga, tapa, chorro
@@ -2524,7 +2529,7 @@ bool damageEnemy(Enemy* e, s16 dmg) {
 
     // Golpe NO fatal: estado HURT sin retroceso (el enemigo no se mueve en X).
     e->state = ENEMY_STATE_HURT;
-    e->timer = ENEMY_HURT_TICKS;
+    e->timer = runHit ? ENEMY_HURT_RUN_TICKS : ENEMY_HURT_TICKS;   // (14/12) la embestida lo deja quieto mas tiempo
     e->hurtAir = airSlash ? 1 : 0;      // (07/12) cae desde su altura mientras muestra el golpe (ver ENEMY_STATE_HURT)
     e->invincible = ENEMY_INVINCIBLE;
     enemyRestartAnim(e, enemyAnimHit(e), FALSE);
@@ -2537,6 +2542,16 @@ bool damageEnemy(Enemy* e, s16 dmg) {
         e->hurtPose = whiteHurtPose[e->hitToggle % 3];
         if (++e->hitToggle >= 3) e->hitToggle = 0;
         SPR_setFrame(e->sprite, e->hurtPose);
+    }
+    // (14/12) El morado golpeado por la EMBESTIDA: cuadros 1 y 2 de la ultima fila de su hoja (a mano, ver ENEMY_STATE_HURT).
+    // Si la hoja no los trae (menos de 3 cuadros en la fila), queda la pose de golpe comun con el tiempo largo.
+    if (runHit && enemyPurpleHasRow(e, ENEMY_ANIM_JUMP_UP) &&
+        e->sprite->definition->animations[ENEMY_ANIM_JUMP_UP]->numFrame >= 3) {
+        e->hurtRun    = 1;
+        e->manualAnim = 1;
+        e->anim       = ENEMY_ANIM_JUMP_UP;
+        SPR_setAutoAnimation(e->sprite, FALSE);
+        SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_UP, 1);
     }
     return TRUE;
 }
@@ -3102,6 +3117,8 @@ static void enemySpearToPurple(Enemy* e) {
     e->hopT       = 0;
     e->hopZ       = 0;
     e->hitToggle  = 0;
+    e->hitRun     = 0;      // (14/12)
+    e->hurtRun    = 0;
     SPR_setDefinition(e->sprite, &foot_soldier);
     SPR_setAutoAnimation(e->sprite, TRUE);
     e->anim = 0xFF;
@@ -3633,6 +3650,7 @@ bool enemyKickKills(void)       { return kickKillsOn; }
 
 s16 enemyPlayerDamage(Enemy* e, const Player* p, bool* knock) {
     *knock = FALSE;
+    e->hitRun = isPlayerRunStrike(p) ? 1 : 0;   // (14/12) la EMBESTIDA deja al soldier quieto mas tiempo (damageEnemy lo consume)
     // (15/11) El giro con patada de Raph (A) pegaba como una patada voladora (1/3 de la vida y derribo; la 3ra lo
     // mataba). (20/11) Feedback de un video: con el especial cobrando vida no rendia (3 golpes para un soldier, en el
     // arcade son 2). Ahora, como el resto de los especiales, mata de una (isPlayerKillAttack).
@@ -4712,6 +4730,10 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                 u8 f = (e->timer <= ENEMY_HURT_RECOVER_TICKS) ? 2 : e->hurtPose;
                 if (e->sprite->frameInd != (s16)f) SPR_setFrame(e->sprite, f);
             }
+            if (e->hurtRun) {   // (14/12) morado golpeado por la embestida: cuadro 1 y despues el 2
+                u8 f = (e->timer > ENEMY_HURT_RUN_POSE2_AT) ? 1 : 2;
+                if (e->sprite->frameInd != (s16)f) SPR_setFrame(e->sprite, f);
+            }
             // (07/12) Golpeado EN EL AIRE (espadazo en salto): cae desde su altura con el golpe puesto; el
             // temporizador del HURT no corre hasta que toca el piso.
             if (e->hurtAir) {
@@ -4726,8 +4748,10 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                 e->timer--;
             } else {
                 newState = ENEMY_STATE_CHASE;
-                if (e->manualAnim && enemyHurt4(e))       // vuelve la auto-animacion
+                if (e->manualAnim && (enemyHurt4(e) || e->hurtRun)) {      // vuelve la auto-animacion
+                    e->hurtRun = 0;
                     enemySetAnim(e, enemyAnimWalk(e), TRUE);
+                }
             }
             break;
         }

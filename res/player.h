@@ -953,6 +953,8 @@ bool isPlayerRaphSpin(const Player* p);
 // (26/10) Golpe que MATA de un toque a los foot soldiers: el especial. Los sitios que hacen
 // 'isPlayerSpecialAttack(p) ? ENEMY_HP : 1' contra soldiers usan esta.
 bool isPlayerKillAttack(const Player* p);
+// (14/12) TRUE durante la EMBESTIDA (Mega Mode: golpe corriendo): el soldier golpeado queda quieto mas tiempo (enemyPlayerDamage).
+bool isPlayerRunStrike(const Player* p);
 // (13/11) TRUE en el giro de lo alto del salto (JUMPKICK_SPIN, el "ataque con arma volador"): mata a
 // los foot soldiers de una, como el especial (enemyPlayerDamage). Los jefes lo toman como una patada.
 bool isPlayerSpinAttack(const Player* p);

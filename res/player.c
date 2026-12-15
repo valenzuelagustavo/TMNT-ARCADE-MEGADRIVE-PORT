@@ -2463,6 +2463,10 @@ bool isPlayerKillAttack(const Player* p) {
     return isPlayerSpecialAttack(p);
 }
 
+bool isPlayerRunStrike(const Player* p) {     // (14/12)
+    return (p->state == STATE_ATTACKING && p->runStrike);
+}
+
 // En el aire saltando (con o sin patada voladora). La usa Rocksteady para
 // apuntar sus balas: jugador en el piso → tiro recto, saltando → hacia arriba.
 bool isPlayerJumping(const Player* p) {
