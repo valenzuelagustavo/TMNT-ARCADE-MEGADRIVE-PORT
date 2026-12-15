@@ -20,9 +20,9 @@ SPRITE rocksteady_boss "sprites/rocksteady_boss_gen.png" 13 13 FAST 6
 // asi que se queda con la hoja de antes en PAL1 (april_l12.png).
 // (15/10) april_l12.png sale ahora de "APRIL PALETA CHAMAS.png" (tools/
 // gen_april_l12.py): la paleta del fuego y los foot soldiers, PAL2 en el 1-2.
-// (15/12) 2 frames de 32x72: la figura de siempre (pies en la fila 63) y una fila
-// de tiles mas con su sombra negra tramada (tools/gen_april_l12.py).
-SPRITE april "sprites/april_l12.png" 4 9 FAST 12
+// (15/12) April con el arte nuevo del artista, en PAL0 (la paleta de la sala): 2 frames de 40x72 (pies en la fila 63, columna 16, y
+// debajo su sombra tramada). tools/gen_april_l12.py.
+SPRITE april "sprites/april_l12.png" 5 9 FAST 12
 // Globo de dialogo del jefe "SAY YOUR PRAYERS!" (96x32 = grilla 12x4 de celdas
 // de 8px). Un solo frame (time = 0). Usa la paleta de las tortugas (PAL1),
 // igual que attack_bubble del nivel 1: el PNG esta cuantizado sobre esa misma

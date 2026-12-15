@@ -5695,10 +5695,11 @@ SceneId showScene12() {
     static const s16 APRIL_FOOT_OFFSET = 58;
     Sprite* aprilSpr = SPR_addSprite(&april, APRIL_WORLD_X /*cámara en 0 al inicio*/,
                                      APRIL_LANE_Y - APRIL_FOOT_OFFSET,
-                                     // (15/10) PAL2: la hoja nueva viene con la
-                                     // paleta del fuego y los foot soldiers. En
-                                     // PAL1 cambiaba de color segun la tortuga.
-                                     TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+                                     // (15/12) PAL0: el arte nuevo de April esta pintado con la
+                                     // paleta de la sala (tools/gen_april_l12.py). (15/10) Antes
+                                     // PAL2 (la del fuego y los foot soldiers); en PAL1 cambiaba
+                                     // de color segun la tortuga.
+                                     TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
     if (aprilSpr) SPR_setDepth(aprilSpr, -APRIL_LANE_Y);
     // (09/12) April NO se mueve todo el tiempo: queda quieta (cuadro 0, sin
     // bobbing) y cada 3-4 segundos hace su animacion (los 2 cuadros del balanceo

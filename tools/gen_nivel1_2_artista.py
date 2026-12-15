@@ -63,8 +63,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (01/12) El artista paso la VERSION NUEVA (colores nuevos), en el formato del juego: indice 0 = transparente, los
 # 15 colores en 1..15 (la paleta ya trae el 0 libre) y, arriba, una tira de 8 px con los 15 swatches de la paleta
 # (todo el collage baja 15 px: ver COLLAGE_DY). Si no esta, se usa el collage anterior (indices 0..14, sin tira).
-COLLAGE_NEW = os.path.join(ROOT, "res", "images", "lvl_1_scene",
-                           "Arcade---Teenage-Mutant-Ninja-Turtles---Backgrounds---Stage-1_PARTE-2_15-CORES.png")
+# (15/12) Collage NUEVO: sala_april_nuevo_15cores.png (mismo formato y posiciones; el artista saco el celeste y metio los dos tonos de
+# piel de April en la paleta, ver tools/gen_april_l12.py). El anterior era "...Stage-1_PARTE-2_15-CORES.png".
+COLLAGE_NEW = os.path.join(ROOT, "res", "images", "lvl_1_scene", "sala_april_nuevo_15cores.png")
 COLLAGE_OLD = os.path.join(ROOT, "res", "images", "lvl_1_scene", "nivel1_2_collage_artista.png")
 COLLAGE = COLLAGE_NEW if os.path.exists(COLLAGE_NEW) else COLLAGE_OLD
 OUT_BG = os.path.join(ROOT, "res", "images", "lvl_1_scene", "bg_nivel1_2.png")
@@ -100,9 +101,15 @@ CELL_X, CELL_Y = 288, 40
 CELL_W, CELL_H = 96, 120
 
 
+# (15/12) COLOR DE FONDO. El indice 0 es transparente y en el fondo ahora lo usan los pixeles que el artista paso del celeste
+# a transparente (las lineas del borde de la alfombra, 1820 px): se ven con el color de FONDO del VDP (PAL0[0]), asi que
+# PAL0[0] = ese celeste (0,172,255) y el slot que ocupaba en la paleta quedo libre para los tonos de piel de April.
+BACKDROP_RGB = [0, 172, 255]
+
+
 def make_palette(src, first=0):
     pal = src.getpalette()[first * 3:first * 3 + 15 * 3]
-    out = [0, 0, 0] + pal
+    out = list(BACKDROP_RGB) + pal
     return out + [0] * (768 - len(out))
 
 
