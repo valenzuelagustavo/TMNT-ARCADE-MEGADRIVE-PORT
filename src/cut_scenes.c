@@ -35,7 +35,7 @@
 #include "cut_kiss_near.h"  // (05/11) kiss_tiles / kiss_map / kiss_delta (NEAR: se leen crudos)
 #include "cut_city.h"       // (07/12) city_pal (NEAR)
 #include "cut_city_far.h"   // (07/12) city_0/1/2 (tiles crudos, FAR) + cut_city_bubble
-#include "audio.h"       // thank_you_vo, come_get_vo, shell_brain_vo, there_is_vo
+#include "audio.h"       // thank_you_vo, come_get_vo, shell_brain_vo, there_is_vo, spring_vo
 #include "build_config.h" // (06/12) TMNT_LANG
 #include "cut_techno_pal.h"  // (29/10) animacion por paleta del fondo del Technodrome (generado)
 #include "cut_kiss.h"        // (30/10) medidas de la cutscene del beso (generado)
@@ -931,6 +931,8 @@ SceneId showCutCity(void) {
         if (t == tB) {
             if (turtle) { SPR_setPosition(turtle, x1, (s16)(CTY_TURTLE_FOOT - PLAYER_FOOT_OFFSET)); SPR_setAnim(turtle, ANIM_IDLE); }
             if (bubble) SPR_setVisibility(bubble, VISIBLE);
+            // (14/12) La voz entra junto con el globo ("Spring is here!", 0,8 s). Suena SIEMPRE, juegue quien juegue.
+            XGM2_playPCMEx(spring_vo, sizeof(spring_vo), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
         }
         SPR_update();
         SYS_doVBlankProcess();

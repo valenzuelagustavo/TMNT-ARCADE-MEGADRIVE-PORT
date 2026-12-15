@@ -9394,3 +9394,25 @@ placeholders `0N_snow.png`, que quedan en el repo sin uso.
 Verificado SOLO en emulador (1 jugador, build FULL, SRAM desactivada): fundido 01 -> 02 -> 03, colores del agua por las aberturas,
 el oleaje cambia entre cuadros y el resto de la imagen no se mueve, la tortuga camina delante del muro. NO probado en consola, ni
 en PAL, ni a oido; la amplitud del oleaje (CTY_WAVE_AMP, hoy 2 px) se puede ajustar a gusto.
+
+## 414 - 14/12 - Voz de "Spring is here!" en la cutscene de la ciudad
+
+Gustavo agrego `res/audio/spring is here.wav` (MONO float32 24000 Hz, 1,08 s, pico 68%, rms 16% sobre la voz). Se lo dejo en el estandar
+de los demas voice over (hang_on_guys, there_is, baxter_insult) con `tools/gen_spring_is_here.py`:
+
+- puntas recortadas (10 ms antes de la voz, 20 ms despues; voz = muestras > 2%), sin corriente continua;
+- a 6650 Hz (resample_poly, kaiser) = el rate de XGM2 con halfRate;
+- ganancia hasta rms 21% medido solo sobre la voz, con la rodilla suave tanh desde el 60% hasta pico 78% (salio x1,28; pico final 76%);
+- fade de 15 ms al final, 16 bit mono, largo a multiplo de 256 muestras: 0,808 s, 5.376 B en la ROM (21 bloques de 256).
+- Salida `res/audio/6650/spring_is_here.wav` (sin espacios en el nombre). El original queda intacto.
+
+`audio.res`: `WAV spring_vo "audio/6650/spring_is_here.wav" XGM2 6650` (+ extern en `res/audio.h`). `cut_scenes.c` (`showCutCity`): suena en
+SOUND_PCM_CH2 con SPL_VO_PRIO en el cuadro `tB`, justo cuando la tortuga se detiene y aparece el globo "Spring is here!" (la musica
+"Spring is Here" sigue de fondo). Suena siempre, juegue quien juegue (igual que "There it is").
+
+`gen_lite_res.py`: `spring_vo` en DROP_NAMES (LITE) y MEGA5_DROP_NAMES: esas ediciones no tienen la cutscene, no pagan los 5.376 B.
+ROM en espanol: sigue con la voz en ingles (no hay version en espanol; si se graba, se agrega a `gen_lang_res.py` / `gen_voice_es.py` como las demas).
+
+Verificado SOLO por construccion: compila (build FULL, ROM +5.376 B), el sample queda en la ROM (0x19DE00, 5.376 B) y `showCutCity` lo
+pasa a `XGM2_playPCMEx` en el cuadro del globo (visto en el desensamblado). NO escuchado (el emulador de pruebas no captura audio),
+ni probado en consola; el volumen frente a la musica queda por oir.

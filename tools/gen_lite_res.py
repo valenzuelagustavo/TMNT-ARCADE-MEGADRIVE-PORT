@@ -57,7 +57,7 @@ DROP_NAMES = {                                                                  
     'menus.res': ['sansenpai_logo', 'skeleton_music'],
     'cutscenes.res': ['cut_tt_leo', 'cut_tt_mike', 'cut_tt_don', 'cut_tt_raph'],   # (13/12) las tortugas que saltan al Technodrome (cut_scenes.c, #if !TMNT_LITE)
     'mode_select.res': ['ms2_banner', 'ms2_mega', 'ms2_arcade'],   # ms2_bg se queda: es el fondo animado de la seleccion de jugadores
-    'audio.res': ['intro_title_pcm', 'van_crash_sfx', 'missile_launch_sfx', 'slash_swing_sfx', 'tiger_sfx', 'dojo_door_sfx'],   # (11/12) los dos ultimos: solo la nieve y el dojo (FULL)   # (+ los alias de SFX_ALIAS, ver abajo) (08/12) van_crash_sfx: en LITE el choque encadena explosiones (cut_scenes.c)
+    'audio.res': ['intro_title_pcm', 'van_crash_sfx', 'missile_launch_sfx', 'slash_swing_sfx', 'tiger_sfx', 'dojo_door_sfx', 'spring_vo'],   # (14/12) spring_vo: la voz de la cutscene de la ciudad (que LITE no tiene)   # (11/12) los dos ultimos: solo la nieve y el dojo (FULL)   # (+ los alias de SFX_ALIAS, ver abajo) (08/12) van_crash_sfx: en LITE el choque encadena explosiones (cut_scenes.c)
 }
 
 # --- 2. Voice over -> silencio ------------------------------------------------------------------
@@ -161,7 +161,7 @@ MEGA5_DROP_FILES = ['cut_city.res', 'cut_city_far.res', 'profiles.res']
 MEGA5_DROP_NAMES = {
     'chars.res': DROP_NAMES['chars.res'],
     'mode_select.res': DROP_NAMES['mode_select.res'],
-    'audio.res': ['intro_title_pcm'],
+    'audio.res': ['intro_title_pcm', 'spring_vo'],   # (14/12) spring_vo: la voz de la cutscene de la ciudad
 }
 MEGA5_ALIAS = {k: v for k, v in SFX_ALIAS.items() if k != 'shredder_ray_sfx'}   # el rayo de Shredder conserva su version fuerte (394)
 MEGA5_STUB_TRACKS = ['music/02 - Character Profiles.vgm', 'music/15 - Spring is Here (Cutscene).vgm']   # sus pantallas ya no estan
