@@ -268,6 +268,16 @@ WAV help_me_april_vo "audio/6650/help_me_april.wav" XGM2 6650
 // audio/reemplazados/. Los nuevos salen de tools/gen_sfx_arcade.py.
 WAV leo_raph_attack_vo  "audio/6650/gen/leo_raph_attack.wav" XGM2 6650
 WAV mike_don_attack_vo  "audio/6650/gen/mike_don_attack.wav" XGM2 6650
+// (14/12) EL GOLPE DE CADA TORTUGA, el del arcade (solo FULL; LITE y MEGA5 siguen con los dos de arriba, que son los que tienen). En el
+// port de PC (tmnt-port-1.0.5, turtle_attack_sounds_by_move) cada tortuga manda su comando de sonido: Leo 0x27 (A1, A2, la llave) y 0x2F
+// (patada, A3, A4), Mike 0x3B, Don 0xA1, Raph 0xA0. Renderizados con tools/arcade_sfx/snd.c (placa de sonido emulada) y pasados por
+// tools/gen_turtle_attack_sfx.py (6650 Hz, rms 27 %, rodilla tanh, multiplo de 256). Los originales: res/audio/arcade_attack_*.wav.
+//   atk_leo1_vo 0,385 s 2.560 B | atk_leo3_vo 0,423 s 2.816 B | atk_mike_vo 0,693 s 4.608 B | atk_don_vo 0,423 s 2.816 B | atk_raph_vo 0,500 s 3.328 B
+WAV atk_leo1_vo         "audio/6650/attack_leo1.wav" XGM2 6650
+WAV atk_leo3_vo         "audio/6650/attack_leo3.wav" XGM2 6650
+WAV atk_mike_vo         "audio/6650/attack_mike.wav" XGM2 6650
+WAV atk_don_vo          "audio/6650/attack_don.wav" XGM2 6650
+WAV atk_raph_vo         "audio/6650/attack_raph.wav" XGM2 6650
 WAV cowabunga_vo        "audio/6650/cowabunga.wav" XGM2 6650
 WAV boss_scream_rocksteady_vo "audio/6650/boss_scream_rocksteady.wav" XGM2 6650
 WAV lost_life_turtles_vo "audio/6650/lost_life_turtles.wav" XGM2 6650

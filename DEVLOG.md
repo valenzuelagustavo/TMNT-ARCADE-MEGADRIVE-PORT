@@ -9416,3 +9416,25 @@ ROM en espanol: sigue con la voz en ingles (no hay version en espanol; si se gra
 Verificado SOLO por construccion: compila (build FULL, ROM +5.376 B), el sample queda en la ROM (0x19DE00, 5.376 B) y `showCutCity` lo
 pasa a `XGM2_playPCMEx` en el cuadro del globo (visto en el desensamblado). NO escuchado (el emulador de pruebas no captura audio),
 ni probado en consola; el volumen frente a la musica queda por oir.
+
+## 415 - 14/12 - El golpe de cada tortuga suena como en el arcade (sacado del port de PC)
+
+Pedido: revisar en el port de PC (tmnt-port-1.0.5) que SFX usan las tortugas al golpear, extraerlos y aplicarlos.
+
+Lo que dice el port de PC (`src/objects/turtles.c`, `turtle_set_attack` y el combo): al empezar un golpe se hace `queue_sound(turtle_attack_sounds_by_move[ataque])`,
+tabla de la ROM en 01D526; ataque = movimiento + `turtle_attack_firsts[tortuga]` (0, 12, 24, 36). Cada tortuga tiene su comando:
+- Leonardo: **0x27** (movimientos 0, 1, 5..10) y **0x2F** (2, 3, 4, 11)
+- Michelangelo: **0x3B**
+- Donatello: **0xA1**
+- Raphael: **0xA0**
+(hasta hoy: Leo y Raph compartian un grunido y Mike y Don otro). Los comandos 0x27/0x2F/0x3B son efectos FM (YM2151, barridos de ruido); 0xA1/0xA0 son muestras PCM (K007232).
+
+Hecho:
+- Renderizados con `tools/arcade_sfx/snd.c` (placa de sonido emulada, `tmnt.zip` de MAME) y recortados a la parte activa: `res/audio/arcade_attack_{leo1,leo3,mike,don,raph}.wav` (16 bit 55930 Hz).
+- `tools/gen_turtle_attack_sfx.py` (nuevo) los deja en la convencion de los SFX del arcade (la de `gen_traag_taunt_sfx.py`): 6650 Hz, rms 27 %, rodilla tanh, fade 5 ms, multiplo de 256 -> `res/audio/6650/attack_*.wav`: 2.560 + 2.816 + 4.608 + 2.816 + 3.328 = 16.128 B en la ROM.
+- `res/audio.res`: `atk_leo1_vo`, `atk_leo3_vo`, `atk_mike_vo`, `atk_don_vo`, `atk_raph_vo`. `res/player.c` (`playAttackGrunt`, mismo canal CH2 prioridad 8): FULL usa el de cada tortuga; el 2do de Leo (0x2F) cuando el movimiento del combo es patada / A3 / A4 (`arcMove` 2..4: es el mismo orden que los movimientos 2, 3, 4 de la tabla del arcade; `_Static_assert` junto al enum ARC_*). Todo lo demas de Leo (A1, A2, llave, salto, especial) usa el 0x27.
+- **LITE y MEGA5 no cambian** (siguen con `leo_raph_attack_vo` / `mike_don_attack_vo`; los 5 nuevos se sacan en `gen_lite_res.py`): estan en el tope de tamano. En FULL los dos viejos quedan en la ROM sin usar (unos 3 KB).
+
+NO se toco el sonido de IMPACTO sobre el enemigo: en el port de PC todo enemigo golpeado hace el comando 0xA8 (`enemy_hit`), un ruido agudo de 0,32 s (65 % de la energia entre 2 y 3,3 kHz), muy distinto de nuestros `hit_foot` / `mouser_hit` (graves, 64-74 % por debajo de 500 Hz), que ademas son por tipo de enemigo. Queda renderizado (`0xA8`) por si se quiere probar.
+
+Verificado SOLO por construccion y en emulador: compila (FULL, ROM +16.896 B), los 5 simbolos estan en la ROM y referenciados desde `player.c`, y en 1-2 Leo y Raph atacan con el B y suben el puntaje sin cuelgues. NO escuchado (el emulador de pruebas no captura audio) ni probado en consola; el volumen contra la musica y si el mapeo del 2do sonido de Leo es el correcto quedan por oir.

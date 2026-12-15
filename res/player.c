@@ -451,12 +451,28 @@ static void playJumpAttack(const Player* p) {
 // asi mantienen su acento propio.
 // (16/10) Wavs reemplazados por los del arcade (ver audio.res).
 static void playAttackGrunt(const Player* p) {
+#if TMNT_SLIM
     if (p->charIndex == 0 || p->charIndex == 3)
         XGM2_playPCMEx(leo_raph_attack_vo, sizeof(leo_raph_attack_vo),
                        SOUND_PCM_CH2, 8, TRUE, FALSE);
     else
         XGM2_playPCMEx(mike_don_attack_vo, sizeof(mike_don_attack_vo),
                        SOUND_PCM_CH2, 8, TRUE, FALSE);
+#else
+    // (14/12) FULL: el sonido del golpe de CADA tortuga, el del arcade (port de PC, turtle_attack_sounds_by_move; ver audio.res).
+    // Leo tiene dos: el 0x27 para los movimientos 0, 1 y la llave y el 0x2F para el 2, 3 y 4 = patada, A3 y A4 (el orden del enum ARC_*, que se declara mas abajo: ahi un _Static_assert lo vigila).
+    const u8* d; u16 n;
+    switch (p->charIndex) {
+        case 0:
+            if (p->arcAtk && (p->arcMove >= 2 && p->arcMove <= 4)) { d = atk_leo3_vo; n = sizeof(atk_leo3_vo); }
+            else                                                                                       { d = atk_leo1_vo; n = sizeof(atk_leo1_vo); }
+            break;
+        case 1:  d = atk_mike_vo; n = sizeof(atk_mike_vo); break;
+        case 2:  d = atk_don_vo;  n = sizeof(atk_don_vo);  break;
+        default: d = atk_raph_vo; n = sizeof(atk_raph_vo); break;
+    }
+    XGM2_playPCMEx(d, n, SOUND_PCM_CH2, 8, TRUE, FALSE);
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -663,6 +679,7 @@ static bool runStrikeStep(Player* p, s16 effRight) {
 // anim y cuantos frames dura. Los frames van a mano (auto-animacion apagada)
 // porque los tiempos cambian de pose a pose y la patada repite el frame 1.
 enum { ARC_A1, ARC_A2, ARC_KICK, ARC_A3, ARC_A4, ARC_THROW, ARC_MOVES };
+_Static_assert(ARC_KICK == 2 && ARC_A4 == 4, "playAttackGrunt (arriba) usa 2..4 = KICK, A3, A4 para el 2do golpe de Leo");   // (14/12)
 typedef struct { u8 frame, ticks; } AtkPose;
 typedef struct { u8 anim, n; AtkPose pose[8]; } AtkSeq;
 
