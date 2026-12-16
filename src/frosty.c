@@ -23,14 +23,22 @@
 #define FR_HIT_CD        14          // un golpe por swing
 #define FR_SCORE          1          // puntos al destruirlo
 
-// Salto (cuadros a 60 Hz)
-#define FR_HOP_T         24
-#define FR_HOP_DX        20          // tope de lo que avanza por salto
-#define FR_HOP_DL          6          // y de profundidad
-#define FR_HOP_ARC        16          // px extra de arco (el arte ya trae el vuelo). (07/12) 3 -> 16: saltan mas alto (y 22 -> 24 cuadros)
+// Salto (cuadros a 60 Hz). (16/12) Como en la NES: arcos ALTOS y lentos (~1,4 s, casi hasta el borde
+// de arriba de la zona de juego) con la sombra clavada en el piso; la duracion sale de la altura
+// (gravedad fija): FR_HOP_T0 + arco * FR_HOP_T_K / 8.
+#define FR_HOP_T0        30
+#define FR_HOP_T_K        5          // 90 px de arco -> 30 + 56 = 86 cuadros
+#define FR_HOP_DX        64          // tope de lo que avanza por salto (antes 20)
+#define FR_HOP_DL         10          // y de profundidad
+#define FR_HOP_ARC        90          // px extra de arco, el maximo (antes 16; el arte ya trae el vuelo)
+#define FR_HOP_ARC_VAR   34          // cada salto resta 0..VAR-1: no saltan todos igual
+#define FR_HOP_TOP_Y     26          // la cabeza no pasa de esta Y de pantalla (el HUD queda libre)
 #define FR_HOVER         13          // altura de los cuadros "saltando" (golpes)
-#define FR_WAIT_MIN      12
-#define FR_WAIT_RND      22
+#define FR_WAIT_MIN      16
+#define FR_WAIT_RND      28
+// Entrada: en pleno vuelo, bajando desde arriba por el costado (como la NES)
+#define FR_ENTER_T0_PCT  45          // % del salto ya hecho al aparecer (casi la cima)
+#define FR_ENTER_COVER   64          // px que avanza desde el borde hasta quedar adentro
 #define FR_STAND_MIN     21          // a que distancia de la tortuga se detiene (X)
 #define FR_STAND_RND     30
 
@@ -111,6 +119,8 @@ typedef struct {
     u8      killer;
     s16     x, lane;      // mundo (centro, lane = centro de la sombra)
     s16     x0, l0, dx, dl;   // salto
+    s16     arcMax;           // (16/12) altura de la cima de este salto (px)
+    u16     dur;              // y su duracion (cuadros)
     u16     t;
     u16     wait;
     u16     noseCd;
@@ -454,6 +464,17 @@ static void misUpdate(Player** pls, u8 nPl) {
 // ---------------------------------------------------------------------------
 // Frosty
 // ---------------------------------------------------------------------------
+// (16/12) Altura y duracion del salto: lo mas alto que deje la pantalla (la cabeza no sube de
+// FR_HOP_TOP_Y), con variedad; a menos altura, menos tiempo en el aire.
+static void frHopArc(Frosty* f) {
+    s16 a = (s16)(FR_HOP_ARC - (s16)(random() % FR_HOP_ARC_VAR));
+    s16 room = (s16)(f->lane - defFeet(f->def) - stageCamY - FR_HOVER - FR_HOP_TOP_Y);
+    if (a > room) a = room;
+    if (a < 14) a = 14;
+    f->arcMax = a;
+    f->dur = (u16)(FR_HOP_T0 + (s16)(((s32)a * FR_HOP_T_K) / 8));
+}
+
 static bool spawnOne(void) {
     u8 i;
     for (i = 0; i < FR_MAX; i++) if (fr[i].st == FS_OFF) break;
@@ -471,16 +492,29 @@ static bool spawnOne(void) {
     s16 top = stageWalkTopAt(cx);
     s16 span = (s16)(frLaneMax - 6 - (top + 8));
     if (span < 8) span = 8;
-    f->x     = (s16)(side > 0 ? frCamX + SCREEN_W + 40 : frCamX - 40);
     f->lane  = (s16)(top + 8 + (s16)(random() % (u16)span));
     f->face  = (s8)-side;
-    f->st    = FS_IDLE;
+    // (16/12) entra en pleno vuelo, bajando desde arriba por el costado: arranca casi en la cima
+    // del salto, justo fuera de pantalla, y aterriza FR_ENTER_COVER px adentro.
+    frHopArc(f);
+    {
+        u16 t0 = (u16)(((u32)f->dur * FR_ENTER_T0_PCT) / 100);
+        s16 sx0 = (s16)(side > 0 ? frCamX + SCREEN_W + 22 : frCamX - 22);
+        s16 cover = (s16)(FR_ENTER_COVER + (s16)(random() % 24));
+        s16 rest = (s16)(f->dur - t0);                  // cuadros que le quedan
+        f->dx = (s16)(-side * (s16)(((s32)cover * f->dur) / rest));
+        f->dl = 0;
+        f->x0 = (s16)(sx0 - (s16)(((s32)f->dx * t0) / f->dur));
+        f->l0 = f->lane;
+        f->x  = sx0;
+        f->t  = t0;
+    }
+    f->st    = FS_HOP;
     f->robot = 0;
     f->hp    = FR_HP_SNOW;
     f->hitCd = 0;
     f->entered = FALSE;
     f->killer = 0;
-    f->t     = 0;
     f->wait  = 4;
     f->kb    = 0;
     f->noseCd = (u16)(FR_NOSE_FIRST + random() % 40);   // (07/12) el muneco tambien dispara: que no salgan todos juntos
@@ -511,6 +545,7 @@ static void frStartHop(Frosty* f, Player** pls, u8 nPl) {
     f->x0 = f->x; f->l0 = f->lane;
     f->dx = iclamp((s16)(destX - f->x), -FR_HOP_DX, FR_HOP_DX);
     f->dl = iclamp((s16)(destL - f->lane), -FR_HOP_DL, FR_HOP_DL);
+    frHopArc(f);
     f->st = FS_HOP;
     f->t = 0;
 }
@@ -559,10 +594,10 @@ static void frUpdate(Frosty* f, Player** pls, u8 nPl) {
         break;
 
     case FS_HOP: {
-        u16 dur = FR_HOP_T;
+        u16 dur = f->dur;
         f->x    = (s16)(f->x0 + (s16)(((s32)f->dx * f->t) / dur));
         f->lane = (s16)(f->l0 + (s16)(((s32)f->dl * f->t) / dur));
-        arc = (s16)((4 * FR_HOP_ARC * (s32)f->t * (dur - f->t)) / ((s32)dur * dur));
+        arc = (s16)((4 * (s32)f->arcMax * f->t * (dur - f->t)) / ((s32)dur * dur));
         if (f->t <= 2 || f->t + 2 >= dur) frame = f->robot ? BF_GROUND : SF_GROUND;   // (07/12) con el arco alto, menos cuadros pegados al piso
         else frame = f->robot ? (f->t < dur / 2 ? BF_JUMP_A : BF_JUMP_B) : SF_JUMP;
         if (f->t >= dur) {
