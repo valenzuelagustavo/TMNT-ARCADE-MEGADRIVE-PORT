@@ -2333,26 +2333,27 @@ bool isPlayerJumpKicking(const Player* p) {
     return (p->state == STATE_JUMPING && p->isJumpKicking != JUMPKICK_NONE);
 }
 
+// (16/12) Colores nuevos del artista ("paleta turtles arcade.act"), salvo el 14 (el rojo de Raph se queda).
 // (08/11) Paleta de las tortugas y el HUD en GAME LEVEL = ARCADE (la de Ray,
 // tools/gen_turtles_arcade.py). Las hojas usan los mismos indices en los dos
 // modos; en MEGA va la paleta embebida en las hojas.
 static const u16 turtleArcadePal[16] = {
     RGB24_TO_VDPCOLOR(0x000000),
     RGB24_TO_VDPCOLOR(0x000000),
-    RGB24_TO_VDPCOLOR(0x006A00),
-    RGB24_TO_VDPCOLOR(0x6C4800),
-    RGB24_TO_VDPCOLOR(0x575757),
-    RGB24_TO_VDPCOLOR(0x6AA400),
-    RGB24_TO_VDPCOLOR(0xAE7700),
-    RGB24_TO_VDPCOLOR(0xFFCE00),
-    RGB24_TO_VDPCOLOR(0xA4DE00),
+    RGB24_TO_VDPCOLOR(0x006B00),
+    RGB24_TO_VDPCOLOR(0x736300),
+    RGB24_TO_VDPCOLOR(0x6B6B6B),
+    RGB24_TO_VDPCOLOR(0x609400),
+    RGB24_TO_VDPCOLOR(0xA88B00),
+    RGB24_TO_VDPCOLOR(0xF3BF00),
+    RGB24_TO_VDPCOLOR(0x8DDE00),
     RGB24_TO_VDPCOLOR(0x00BDFF),
-    RGB24_TO_VDPCOLOR(0x929292),
-    RGB24_TO_VDPCOLOR(0x9C0083),
-    RGB24_TO_VDPCOLOR(0xE600FF),
+    RGB24_TO_VDPCOLOR(0xA5A5A5),
+    RGB24_TO_VDPCOLOR(0x9571C5),   // 11 lila (Don oscuro; puntas de Leo)
+    RGB24_TO_VDPCOLOR(0xDC00F3),
     RGB24_TO_VDPCOLOR(0xFFFFFF),
-    RGB24_TO_VDPCOLOR(0xCE0000),
-    RGB24_TO_VDPCOLOR(0xFF5700),
+    RGB24_TO_VDPCOLOR(0xCE0000),   // 14 rojo de Raph: el .act del artista trae 9C0084 (magenta) y Raph quedaba naranja como Mike; se deja el de antes
+    RGB24_TO_VDPCOLOR(0xFF7300),
 };
 
 // (29/11) COLOR MODE = IDW. Las hojas marcan la bandana / munequeras / rodilleras con indices propios de cada

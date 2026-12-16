@@ -9679,3 +9679,10 @@ Del video de la NES: el misil sale de la nariz a la altura del pecho, apunta una
 - `src/frosty.h`: comentario actualizado.
 - Probado SOLO en emulador (god mode): los misiles salen apuntados, vuelan rectos (una tortuga cerca recibe el misil a la altura del pecho) y con la tortuga pegando se rompen a mitad de camino, mientras que quieta llegan hasta el piso. En god mode no se pega a la tortuga, asi que el dano no se vio. NO probado en consola.
 - Pendiente: la explosion sigue siendo la de Baxter (128x128), mucho mas grande que la bola de fuego de la NES (~30 px). Achicarla pide arte nuevo con la paleta de Frosty.
+
+## 440 - 16/12 - Paleta ARCADE de las tortugas: colores nuevos del artista (salvo el rojo de Raph)
+El artista mando "modelo arcade turtles.png" y "paleta turtles arcade.act". El modelo es EXACTAMENTE nuestras hojas (misma silueta e iguales indices en las cuatro tortugas), solo con otra paleta, asi que alcanza con cambiar `turtleArcadePal` en `res/player.c`: cero cambios de hojas.
+- Cambian los indices 3 a 8, 10, 11, 12 y 15: piel, caparazon, plastron y grises algo mas claros y amarillentos; el 11 pasa del magenta al lila (puntas de la bandana de Leo, muñequeras de Don); el 15 naranja mas claro (FF7300).
+- NO se aplico el indice 14: el .act trae 9C0084 (magenta oscuro) en lugar del rojo CE0000 y el rojo ya no esta en ningun otro indice, asi que Raph quedaba con la mascara naranja y bordes violetas, casi igual a Mike, y su "1UP" del HUD violeta. Se dejo CE0000 hasta que el artista confirme si era a proposito (si lo era, es cambiar esa linea).
+- Aparte: el modelo trae unos 57 px de las cintas de Mike en amarillo (indice 7) donde nuestra hoja tiene naranja (15) desde el 13/12; es de una hoja vieja de Mike, no de la paleta. No se toco.
+- Probado SOLO en emulador (COLOR MODE = ARCADE forzado): nivel de la nieve con Leo, HUD y seleccion de tortuga con la paleta nueva (Raph rojo, Don con puntas lilas). NO probado en consola.
