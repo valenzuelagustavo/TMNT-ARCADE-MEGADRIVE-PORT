@@ -105,6 +105,9 @@ def main():
     pal[0:3] = [0, 0, 0]          # el 0 pasa de magenta a NEGRO (color de fondo del VDP)
     pal[WATER_A * 3:WATER_A * 3 + 3] = pal[2 * 3:2 * 3 + 3]
     pal[WATER_B * 3:WATER_B * 3 + 3] = pal[4 * 3:4 * 3 + 3]
+    # (15/12) El tono 9 (el oscuro del piso y de la franja de abajo, antes del agua) vuelve al de antes del ajuste del artista del 12/12:
+    # (74,66,0) -> (42,37,1), en el Mega Drive (1,1,0) en vez de (2,2,0). Los demas tonos quedan como los dejo el artista.
+    pal[9 * 3:9 * 3 + 3] = [42, 37, 1]
     # a 9 bits (rescomp trunca con >>5) los 14 colores del fondo tienen que ser distintos
     q = [tuple(v >> 5 for v in pal[i * 3:i * 3 + 3]) for i in range(14)]
     assert len(set(q)) == 14, 'hay colores que se funden a 9 bits: %s' % q

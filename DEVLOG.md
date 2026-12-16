@@ -9646,3 +9646,12 @@ Reporte de Gustavo en consola (Mega Drive 2 PAL, placa VA0): si no se golpea el 
 - `src/dojo_props.h`: prototipo.
 
 Verificado SOLO en emulador (ROM FULL de prueba, EN, 1 jugador con god mode): llegue hasta el final del dojo, deje el candelabro 6 parado (forzando su estado) y mate al jefe: al abrirse el hueco el candelabro se inclina y cae adentro (cuadros seguidos: parado -> inclinado -> desaparece en ~8 cuadros, con el hueco ya negro). Antes del cambio el mismo candelabro quedaba parado encima. NO lo vi en consola. El candelabro cae dibujado por delante del piso (no hay forma de recortarlo con el borde del hueco); como son ~8 cuadros se nota poco, pero puede verse un instante fuera del contorno negro. El caso de golpearlo antes (sale volando) no cambio.
+
+## 436 - 15/12 - Cloaca (2-2): el tono oscuro del piso vuelve al de antes del ajuste del 12/12
+
+Gustavo vio el piso de The Sewer mas verde/claro que antes. No era por las salpicaduras de hoy (DEVLOG 428, solo 147 px azules): en el ajuste de paleta del artista del 12/12 (DEVLOG 397) el unico cambio visible en el Mega Drive (3 bits por canal) para el piso fue el tono 9, el oscuro: (42,37,1) = (1,1,0) pasó a (74,66,0) = (2,2,0), un oliva que tira a verde. Los tonos 6, 7 y 8 cambiaron en 8 bits pero quedan iguales en el Mega Drive; el 10..13 (ladrillos) tambien cambiaron y se dejan como los dejo el artista.
+- `tools/gen_level3_1_bg.py` (CRLF): tras armar la paleta, pone el tono 9 en (42,37,1). Regenerados `bg_sewer_md.png`, `bg_sewer_fg_md.png` y `sewer_fg_top.png`: los INDICES son identicos (tiles y mapa sin cambios), solo cambia la entrada 9 de la paleta.
+- El tono 9 aparece solo en el piso (filas 124..190 del fondo) y en la franja oscura de abajo, antes del agua; en la pared no hay. Tambien lo usan unos pocos pixeles de sprites en PAL0: `sewer_hole_0` (288 px), el Rey Rata (25) y una rata (2): ahi tambien se oscurece, igual que antes del 12/12.
+- No se pudo separar "solo el piso" mas fino: la paleta de 16 colores esta toda usada (indices 14/15 son el agua animada), asi que no hay un indice libre para darle al piso un tono propio.
+
+Verificado SOLO en emulador (ROM FULL, EN, nivel 2-2): el piso y la franja de abajo pasan de (64,68,0) a (32,32,0) en pantalla; el resto de los colores de la captura es identico antes y despues. NO lo vi en consola.
