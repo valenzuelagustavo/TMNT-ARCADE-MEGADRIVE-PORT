@@ -9637,3 +9637,12 @@ El artista dejo en Descargas `portrait.png` (217x77, paleta de las tortugas, 4 r
 - Cambio sin tocar codigo: no se modifico `scenes.c` ni `level1_far.res`.
 
 Verificado: el PNG generado se ve bien (Leo azul, Mike naranja, Don violeta, Raph rojo, en ese orden de filas) y rescomp lo acepta (4 frames de 16 tiles, misma paleta que el resto). NO compile una ROM ni vi la pantalla del continue en emulador con los retratos nuevos, y no probe en consola. Falta mirar en el juego como queda el retrato de 31 px pegado al borde (P1 en x=0, P2 en x=288, deja 1 columna vacia a la derecha).
+
+## 435 - 15/12 - Dojo: el candelabro que no golpean cae en el hueco secreto
+
+Reporte de Gustavo en consola (Mega Drive 2 PAL, placa VA0): si no se golpea el ultimo candelabro antes de matar al jefe del dojo, al abrirse el hueco del piso el candelabro queda parado "flotando" sobre el hueco, en vez de caerse adentro. Causa: el 6to candelabro (`candles[5]`, x 2330, pies y 166) esta DENTRO de la caja del hueco final (`DEX_X` 2315..2419, `DEX_Y` 156..197) y `dojo_props.c` no sabia nada del hueco: seguia en CS_STAND dibujado encima.
+- `src/dojo_props.c`: estado nuevo `CS_FALL` (campos `fy`, `vy`) y `dojoPropsHoleOpen(x0, x1, y0, y1, delay)`: el candelabro parado (o recien golpeado) dentro de esa caja espera `delay` cuadros, pasa al cuadro inclinado (anim 1) espejado hacia el centro del hueco, cae con aceleracion (vy sube de 1 a 8) y se suelta al pasar el borde de abajo del hueco. Si no tiene sprite (esta lejos de la camara) pasa directo a CS_GONE. Los que ya salieron volando no se tocan.
+- `src/level_dojo.c`: al pasar de DXP_CLEAR a DXP_OPEN (mismo punto donde suena la puerta del piso) llama `dojoPropsHoleOpen(DEX_X, DEX_X+DEX_W, DEX_Y, DEX_Y+DEX_H, 5*DEX_FRAME_T)`: cae cuando el hueco ya esta casi negro (cuadro 5 de 8).
+- `src/dojo_props.h`: prototipo.
+
+Verificado SOLO en emulador (ROM FULL de prueba, EN, 1 jugador con god mode): llegue hasta el final del dojo, deje el candelabro 6 parado (forzando su estado) y mate al jefe: al abrirse el hueco el candelabro se inclina y cae adentro (cuadros seguidos: parado -> inclinado -> desaparece en ~8 cuadros, con el hueco ya negro). Antes del cambio el mismo candelabro quedaba parado encima. NO lo vi en consola. El candelabro cae dibujado por delante del piso (no hay forma de recortarlo con el borde del hueco); como son ~8 cuadros se nota poco, pero puede verse un instante fuera del contorno negro. El caso de golpearlo antes (sale volando) no cambio.

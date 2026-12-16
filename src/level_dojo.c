@@ -223,6 +223,8 @@ static bool dojoExitStep(Player** pls, u8 nPl, s16 camX) {
             dexPhase = DXP_OPEN; dexPhaseT = 0;
             // (12/12) Se abre la puerta del piso: el sonido de las puertas de ascensor (el mismo del 1-1 y del Technodrome).
             XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            // (15/12) El candelabro que no golpearon (el 6to, x 2330) quedaba parado sobre el hueco: cae adentro cuando ya esta casi negro.
+            dojoPropsHoleOpen(DEX_X, (s16)(DEX_X + DEX_W), DEX_Y, (s16)(DEX_Y + DEX_H), (u8)(5 * DEX_FRAME_T));
         }
     } else if (dexPhase == DXP_OPEN) {
         if (dexPhaseT >= 8 * DEX_FRAME_T + DEX_OPEN_HOLD) { dexPhase = DXP_ENTER; dexPhaseT = 0; }

@@ -219,13 +219,32 @@ static const DojoCandle candles[CND_N] = {
     { 1960, 160 },
     { 2330, 166 },
 };
-enum { CS_STAND = 0, CS_HIT, CS_FLY, CS_GONE };
+enum { CS_STAND = 0, CS_HIT, CS_FLY, CS_GONE, CS_FALL };
 static struct {
     Sprite* s;
     s16     x;
+    s16     fy;                 // (15/12) CS_FALL: cuanto bajo desde sus pies
+    s8      vy;
     s8      dir, owner;
     u8      st, t, hitMask;
 } cnd[CND_N];
+
+// (15/12) El hueco secreto del final (level_dojo.c) se abre: el candelabro que quedo parado encima (el 6to, x 2330, no lo
+// golpearon antes de matar al jefe) se caia a mitad de camino -- quedaba flotando sobre el hueco. Ahora, pasados `delay`
+// cuadros (cuando el hueco ya esta casi negro) se inclina hacia el centro del hueco y cae adentro. y1 = borde de abajo del hueco.
+static s16 candleHoleY1;
+void dojoPropsHoleOpen(s16 x0, s16 x1, s16 y0, s16 y1, u8 delay) {
+    candleHoleY1 = y1;
+    for (u16 i = 0; i < CND_N; i++) {
+        if (cnd[i].st != CS_STAND && cnd[i].st != CS_HIT) continue;
+        if (cnd[i].x < x0 || cnd[i].x > x1 || candles[i].y < y0 || candles[i].y > y1) continue;
+        if (!cnd[i].s) { cnd[i].st = CS_GONE; continue; }           // sin sprite (lejos de la camara): ya no se ve
+        cnd[i].dir = (cnd[i].x < (s16)((x0 + x1) / 2)) ? 1 : -1;     // se inclina hacia el centro del hueco
+        cnd[i].fy = 0; cnd[i].vy = 0;
+        cnd[i].t = delay;
+        cnd[i].st = CS_FALL;
+    }
+}
 
 static void candleRelease(u16 i) {
     if (cnd[i].s) { SPR_releaseSprite(cnd[i].s); cnd[i].s = NULL; }
@@ -270,6 +289,23 @@ static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
         } else if (cnd[i].st == CS_HIT) {
             if (cnd[i].t) cnd[i].t--;
             if (!cnd[i].t) cnd[i].st = CS_FLY;
+        } else if (cnd[i].st == CS_FALL) {
+            if (cnd[i].t) {
+                cnd[i].t--;
+                if (!cnd[i].t && cnd[i].s) {                       // arranca: el cuadro inclinado, cae de costado hacia el hueco
+                    SPR_setAnimAndFrame(cnd[i].s, 1, 0);
+                    SPR_setAutoAnimation(cnd[i].s, FALSE);
+                    SPR_setHFlip(cnd[i].s, cnd[i].dir > 0);
+                }
+            } else {
+                if (cnd[i].vy < 8) cnd[i].vy++;
+                cnd[i].fy = (s16)(cnd[i].fy + cnd[i].vy);
+                if (y + cnd[i].fy >= candleHoleY1 - 4) {           // ya paso el borde de abajo del hueco: adentro
+                    candleRelease(i);
+                    cnd[i].st = CS_GONE;
+                    continue;
+                }
+            }
         } else {                                            // CS_FLY
             cnd[i].x = (s16)(cnd[i].x + cnd[i].dir * CND_SPEED);
             sx = (s16)(cnd[i].x - camX);
@@ -291,8 +327,8 @@ static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
         if (cnd[i].s) {
             // El arte inclinado mira como un golpe hacia la IZQUIERDA: se espeja
             // cuando sale volando a la derecha (igual que el parquimetro).
-            if (cnd[i].st != CS_STAND) SPR_setHFlip(cnd[i].s, cnd[i].dir > 0);
-            SPR_setPosition(cnd[i].s, (s16)(sx - CND_W / 2), (s16)(y - CND_H - stageCamY));
+            if (cnd[i].st != CS_STAND && cnd[i].st != CS_FALL) SPR_setHFlip(cnd[i].s, cnd[i].dir > 0);   // (CS_FALL lo espeja al arrancar)
+            SPR_setPosition(cnd[i].s, (s16)(sx - CND_W / 2), (s16)(y + (cnd[i].st == CS_FALL ? cnd[i].fy : 0) - CND_H - stageCamY));
             SPR_setDepth(cnd[i].s, (s16)(-y));
         }
     }
@@ -695,6 +731,7 @@ void dojoPropsInit(void) {
     for (u16 i = 0; i < CND_N; i++) {
         cnd[i].s = NULL; cnd[i].x = candles[i].x; cnd[i].dir = 1; cnd[i].owner = -1;
         cnd[i].st = CS_STAND; cnd[i].t = 0; cnd[i].hitMask = 0;
+        cnd[i].fy = 0; cnd[i].vy = 0;
     }
     for (u16 l = 0; l < CANE_LINES; l++) for (u16 k = 0; k < CANE_PER_LINE; k++) caneSpr[l][k] = NULL;
     canesReset();
