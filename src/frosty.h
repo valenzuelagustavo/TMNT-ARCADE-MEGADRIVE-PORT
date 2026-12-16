@@ -14,10 +14,11 @@
 //  2) Al segundo golpe se rompe el disfraz (3 cuadros) y queda el ROBOT.
 //     Aguanta 2 golpes mas; el segundo lo deja tirado y explota (la explosion
 //     de Baxter).
-//  3) El robot, cada tanto, lanza su NARIZ como misil: sale en arco y despues
-//     persigue a una tortuga girando de a poco (teledirigido) hasta darle o
-//     hasta que se le acaba el tiempo. El robot queda sin nariz un rato y la
-//     regenera.
+//  3) El robot, cada tanto, lanza su NARIZ como misil. (16/12, como la NES) Apunta UNA vez al
+//     pecho de la tortuga (X, lane y altura: si salto, sube en diagonal) y vuela derecho a
+//     velocidad constante, sin perseguir: si la tortuga se mueve, lo esquiva. Explota si pega
+//     o si se lo rompe de un golpe; si sale de pantalla desaparece. El robot queda sin nariz
+//     un rato y la regenera.
 // Cada golpe suena como el de Baxter.
 // ===========================================================================
 #ifndef _FROSTY_H_

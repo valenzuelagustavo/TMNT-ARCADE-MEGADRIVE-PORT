@@ -63,26 +63,16 @@
 #define FR_NOSE_Z        32          // altura de la nariz (sale de ahi)
 #define FR_NOSE_DX       11          // y que tan adelante
 
-// Misil (28/10): busca la ESPALDA de la tortuga. Velocidad fija y giro limitado, asi que para
-// llegar al punto de atras (FR_MIS_BACK_DX detras de ella) tiene que rodearla con vueltas amplias;
-// el giro se va cerrando con el tiempo (las vueltas se achican) para que termine pegando. La
-// profundidad (lane) cuenta la mitad en el giro (elipse). Cuando pasa por DELANTE de la tortuga
-// va alto (por encima de su cabeza, no pega) y baja al llegar a su espalda. Gira de verdad: el
-// sprite tiene 5 angulos del primer cuadrante (frosty_missile) y se espeja en H/V para el resto.
+// Misil (16/12, como la NES): sale de la nariz y apunta UNA vez al pecho de la tortuga (X, lane y
+// altura); despues vuela derecho a velocidad constante (no gira ni persigue). Antes (28/10) buscaba
+// la espalda con vueltas amplias. Sale de pantalla = desaparece; si pega o lo golpean, explota.
+// El sprite tiene 5 angulos del primer cuadrante (frosty_missile) y se espeja en H/V para el resto.
 #define FR_MIS_MAX        3
-#define FR_MIS_SPD_Q4    40          // 2,5 px por cuadro
-#define FR_MIS_TURN0      6          // giro por cuadro al salir (de 1024 por vuelta): radio ~68 px
-#define FR_MIS_TURN_MAX  14          // ... y al final (radio ~29 px)
-#define FR_MIS_TURN_RAMP 30          // cuadros por cada +1 de giro
-#define FR_MIS_TURN_CLOSE 24         // giro extra a menos de 60 px del punto de ataque
-#define FR_MIS_SPD_MAX   52          // la velocidad sube de a poco hasta aca
-#define FR_MIS_BACK_DX   26          // el punto de ataque: tanto detras de la tortuga
+#define FR_MIS_SPD_Q4    40          // 2,5 px por cuadro, constante (la NES: ~2 px por cuadro, escala 1,25)
 #define FR_MIS_Z_LOW     20          // altura del cuerpo de la tortuga (pega)
-#define FR_MIS_Z_HIGH    46          // sobrevolando la cabeza
-#define FR_MIS_Z_SPD      2          // px por cuadro que sube / baja
-#define FR_MIS_AVOID_DX  44          // zona de adelante: |dx| menor que esto ...
-#define FR_MIS_AVOID_DL  26          // ... y |dlane| menor que esto: pasa por arriba
-#define FR_MIS_LIFE     420
+#define FR_MIS_SHOOTABLE  1          // 1 = un golpe de la tortuga lo rompe (explota sin dano)
+#define FR_MIS_ARM_T      8          // cuadros antes de poder romperlo
+#define FR_MIS_LIFE     300
 #define FR_MIS_HIT_DX     8
 #define FR_MIS_HIT_DL     8
 #define FR_MIS_HIT_Z     30
@@ -134,7 +124,7 @@ typedef struct {
 typedef struct {
     u8      on;
     s32     xq, zq, lq;   // Q4
-    s16     th;           // rumbo en el plano (0..1023, 0 = +X, 256 = +lane)
+    s32     vx, vl, vz;   // (16/12) velocidad por cuadro, Q4 (vuela derecho)
     u16     t;
     s8      face;
     u8      target;       // indice de tortuga
@@ -351,7 +341,21 @@ static void misFree(Missile* m) {
     m->on = FALSE;
 }
 
-static void misLaunch(Frosty* f, u8 target) {
+static u16 frIsqrt(u32 v) {
+    u32 r = 0, b = 1UL << 30;
+    while (b > v) b >>= 2;
+    while (b) {
+        if (v >= r + b) { v -= r + b; r = (r >> 1) + b; }
+        else r >>= 1;
+        b >>= 2;
+    }
+    return (u16)r;
+}
+
+// (16/12) Como en la NES: el misil sale de la nariz y APUNTA UNA VEZ a la tortuga (su X, su lane y
+// su altura: si salto, sube en diagonal); despues vuela derecho a velocidad constante. No gira ni
+// persigue: si la tortuga se mueve, lo esquiva. Se pierde al salir de pantalla.
+static void misLaunch(Frosty* f, u8 target, Player** pls) {
     u8 i;
     for (i = 0; i < FR_MIS_MAX; i++) if (!mis[i].on) break;
     if (i >= FR_MIS_MAX) return;
@@ -365,12 +369,22 @@ static void misLaunch(Frosty* f, u8 target) {
     m->on = TRUE;
     m->vis = FALSE;
     m->face = f->face;
-    m->xq = (s32)(f->x + f->face * FR_NOSE_DX) << 4;
-    m->zq = (s32)FR_NOSE_Z << 4;
-    m->lq = (s32)f->lane << 4;
-    m->th = (s16)(f->face > 0 ? 0 : 512);
+    s16 x0 = (s16)(f->x + f->face * FR_NOSE_DX), l0 = f->lane, z0 = FR_NOSE_Z;
+    m->xq = (s32)x0 << 4;
+    m->zq = (s32)z0 << 4;
+    m->lq = (s32)l0 << 4;
     m->t = 0;
     m->target = target;
+    // rumbo: hacia el pecho de la tortuga (altura FR_MIS_Z_LOW sobre sus pies + lo que salto)
+    Player* tp = pls[target];
+    s32 dx = (s32)getPlayerHurtCX(tp) - x0;
+    s32 dl = (s32)getPlayerY(tp) - l0;
+    s32 dz = (s32)playerDrawZ(tp) + FR_MIS_Z_LOW - z0;
+    s32 len = frIsqrt((u32)(dx * dx + dl * dl + dz * dz));
+    if (len < 1) { dx = f->face; dl = 0; dz = 0; len = 1; }
+    m->vx = (s32)((dx * FR_MIS_SPD_Q4) / len);
+    m->vl = (s32)((dl * FR_MIS_SPD_Q4) / len);
+    m->vz = (s32)((dz * FR_MIS_SPD_Q4) / len);
     sfxMissileLaunch(14);              // (11/12) reporte de testers: los misiles de los snowmen no tenian sonido
 }
 
@@ -378,83 +392,60 @@ static void misUpdate(Player** pls, u8 nPl) {
     for (u8 i = 0; i < FR_MIS_MAX; i++) {
         Missile* m = &mis[i];
         if (!m->on) continue;
-        s16 x = (s16)(m->xq >> 4), lane = (s16)(m->lq >> 4);
         m->t++;
-        // el blanco: la tortuga elegida (si cayo, la mas cercana)
-        if (m->target >= nPl || !playerAlive(pls[m->target])) {
-            s8 n = nearestPlayer(pls, nPl, x);
-            if (n < 0) { misFree(m); continue; }
-            m->target = (u8)n;
-        }
-        Player* tp = pls[m->target];
-        s16 tx = getPlayerHurtCX(tp), tl = getPlayerY(tp);
-        s8  pd = getPlayerDir(tp);
-        if (pd == 0) pd = 1;
-        // rumbo: gira hacia el punto de atras de la tortuga (producto cruz), con giro limitado
-        s16 rel0 = (s16)(x - tx);
-        s16 ex = (s16)(tx - pd * FR_MIS_BACK_DX - x);
-        if (rel0 * pd < 0 && iabs(rel0) < 36 && iabs((s16)(tl - lane)) < 30)
-            ex = (s16)(tx - x);                      // ya esta atras y cerca: va directo a la espalda
-        s16 el = (s16)((tl - lane) * 2);             // la profundidad vale doble en el giro
-        s32 cs = cosFix16(m->th), sn = sinFix16(m->th);
-        s32 cross = cs * el - sn * ex;
-        s16 turn = (s16)(FR_MIS_TURN0 + m->t / FR_MIS_TURN_RAMP);
-        if (turn > FR_MIS_TURN_MAX) turn = FR_MIS_TURN_MAX;
-        if ((s32)ex * ex + (s32)el * el < 60 * 60) turn += FR_MIS_TURN_CLOSE;   // cierra la curva al estar cerca
-        if (cross > 0)      m->th = (s16)((m->th + turn) & 1023);
-        else                m->th = (s16)((m->th - turn) & 1023);
-        cs = cosFix16(m->th); sn = sinFix16(m->th);
-        s16 spd = (s16)(FR_MIS_SPD_Q4 + m->t / 20);
-        if (spd > FR_MIS_SPD_MAX) spd = FR_MIS_SPD_MAX;
-        m->xq += (cs * spd) >> 6;  
-        m->lq += (sn * spd) >> 7;          // mitad de velocidad en profundidad
-        x = (s16)(m->xq >> 4);
-        s16 lo = (s16)(stageWalkTopAt(x) - 10), hi = (s16)(frLaneMax + 8);
-        if ((m->lq >> 4) < lo) m->lq = (s32)lo << 4;
-        if ((m->lq >> 4) > hi) m->lq = (s32)hi << 4;
-        lane = (s16)(m->lq >> 4);
-        // altura: por encima de la cabeza si pasa por delante, al cuerpo si esta atras
-        s16 rel = (s16)(x - tx);
-        s16 zt = FR_MIS_Z_LOW;
-        if (rel * pd > 0 && iabs(rel) < FR_MIS_AVOID_DX && iabs((s16)(tl - lane)) < FR_MIS_AVOID_DL)
-            zt = FR_MIS_Z_HIGH;
-        s16 z = (s16)(m->zq >> 4);
-        z = (s16)(z + iclamp((s16)(zt - z), -FR_MIS_Z_SPD, FR_MIS_Z_SPD));
-        m->zq = (s32)z << 4;
+        m->xq += m->vx; m->lq += m->vl; m->zq += m->vz;
+        s16 x = (s16)(m->xq >> 4), lane = (s16)(m->lq >> 4), z = (s16)(m->zq >> 4);
 
-        // le da a alguna tortuga?
-        bool done = FALSE;
+        // le da a alguna tortuga? (saltando no se la golpea: playerCanBeHit)
+        bool done = FALSE, hitTurtle = FALSE;
         for (u8 k = 0; k < nPl && !done; k++) {
             if (!playerCanBeHit(pls[k])) continue;
             if (iabs((s16)(getPlayerHurtCX(pls[k]) - x)) > FR_MIS_HIT_DX) continue;
             if (iabs((s16)(getPlayerY(pls[k]) - lane)) > FR_MIS_HIT_DL) continue;
             if (z > FR_MIS_HIT_Z) continue;
             playerHitBarsKnockdown(pls[k], x, FR_MIS_DMG);
-            done = TRUE;
+            done = TRUE; hitTurtle = TRUE;
         }
-        if (!done && m->t >= FR_MIS_LIFE) done = TRUE;
+        // (16/12) y se lo puede romper de un golpe (en el video la chispa sale en la punta del arma);
+        // los primeros cuadros no: sale pegado al muneco, y un golpe al muneco lo rompia.
+        if (!done && FR_MIS_SHOOTABLE && m->t >= FR_MIS_ARM_T) {
+            for (u8 k = 0; k < nPl && !done; k++) {
+                if (!playerAlive(pls[k])) continue;
+                if (playerAttackHitsBand(pls[k], x, lane, FR_MIS_HIT_DX,
+                                         (s16)(-(z + 8)), (s16)(-(z - 8)))) done = TRUE;
+            }
+        }
+        if (!done && (z <= 0 || m->t >= FR_MIS_LIFE)) done = TRUE;   // llego al piso
         if (done) {
             boomAt(x, (s16)(lane - z), lane);
+            (void)hitTurtle;
+            misFree(m);
+            continue;
+        }
+        // se fue de pantalla: desaparece sin explotar
+        s16 sx = (s16)(x - FA_MIS_CX - frCamX);
+        s16 sy = (s16)(lane - z - FA_MIS_H / 2 - stageCamY);
+        if (sx < -FA_MIS_W - 24 || sx > SCREEN_W + 24 || sy < -FA_MIS_H - 8 ||
+            lane > (s16)(frLaneMax + 24)) {
             misFree(m);
             continue;
         }
 
-        // dibujo: el rumbo en pantalla es (cs, sn/2); fila = angulo (0, 22,5, 45, 67,5, 90), espejado H/V
-        s16 sx = (s16)(x - FA_MIS_CX - frCamX);
-        s16 sy = (s16)(lane - z - FA_MIS_H / 2 - stageCamY);
+        // dibujo: el rumbo en pantalla es (vx, vlane - vz); fila = angulo (0, 22,5, 45, 67,5, 90), espejado H/V
         bool v = (sx > -FA_MIS_W && sx < SCREEN_W);
         if (v != (bool)m->vis) {
             m->vis = v;
             SPR_setVisibility(m->s,  v ? VISIBLE : HIDDEN);
         }
         if (v) {
-            s32 ax = cs < 0 ? -cs : cs, ay = (sn < 0 ? -sn : sn) >> 1;
+            s32 vy = m->vl - m->vz;                          // pantalla: + = hacia abajo
+            s32 ax = m->vx < 0 ? -m->vx : m->vx, ay = vy < 0 ? -vy : vy;
             u8 row = (ay * 1000 < ax * 199) ? 0 : (ay * 1000 < ax * 668) ? 1 :
                      (ay * 1000 < ax * 1497) ? 2 : (ay * 1000 < ax * 5027) ? 3 : 4;
             SPR_setAnim(m->s, row);
             SPR_setFrame(m->s, (s16)((m->t / 3) & 1));
-            SPR_setHFlip(m->s, cs < 0);
-            SPR_setVFlip(m->s, sn > 0);
+            SPR_setHFlip(m->s, m->vx < 0);
+            SPR_setVFlip(m->s, vy > 0);
             SPR_setPosition(m->s, sx, sy);
             SPR_setDepth(m->s, (s16)(-lane - 4));
         }
@@ -584,7 +575,7 @@ static void frUpdate(Frosty* f, Player** pls, u8 nPl) {
             if (!f->noseCd && n >= 0 && f->entered) {
                 // lanza la nariz (el muneco tambien: 07/12)
                 f->face = (s8)(getPlayerHurtCX(pls[n]) >= f->x ? 1 : -1);
-                misLaunch(f, (u8)n);
+                misLaunch(f, (u8)n, pls);
                 f->noseCd = randNoseCd();      // tambien si lo golpean en el medio: no repite al volver
                 f->st = FS_NOSE; f->t = 0;
             } else {
