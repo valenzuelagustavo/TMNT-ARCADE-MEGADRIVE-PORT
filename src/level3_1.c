@@ -907,6 +907,7 @@ static void swUpdate(Player** pls, u8 nPl, s16 camX) {
     // (13/10) Mousers de los huecos (con Baxter los mueve bossUpdate31).
     if (!swBoss) {
         baxterRatSetArena(camX, (s16)(camX + SCREEN_W), LVL31_WALK_MIN, 216);   // como con Baxter
+        baxterRatSetLedge(LVL31_LEDGE_TOP, LVL31_LEDGE_BOT);                      // (16/12) los Mousers saltan el escalon
         swHolesUpdate();
         baxterRatUpdateAll(pls, nPl, camX, stageWalkTopAt);
         baxterRatPlayerHits(pls, nPl);
@@ -1334,6 +1335,7 @@ static bool bossExit31(Player** pls, u8 nPl, s16 camX) {
 static bool bossUpdate31(Player** pls, u8 nPl, s16 camX) {
     baxterUpdate(&baxter, pls, nPl, camX);
     yipUpdate(camX);
+    baxterRatSetLedge(LVL31_LEDGE_TOP, LVL31_LEDGE_BOT);   // (16/12) como en el resto del nivel (ledgeInBoss)
     baxterRatUpdateAll(pls, nPl, camX, stageWalkTopAt);
     s8 killer = -1;
     if (baxterPlayerHits(&baxter, pls, nPl, &killer) && killer >= 0)

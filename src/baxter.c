@@ -63,7 +63,8 @@ static Player* nearestPlayer(Player** pls, u8 nPl, s16 x) {
 // ---------------------------------------------------------------------------
 typedef enum {
     RAT_INACTIVE, RAT_FALL, RAT_WALK, RAT_PAUSE, RAT_JUMP, RAT_LATCH,
-    RAT_HURT, RAT_DEAD, RAT_BOOM
+    RAT_HURT, RAT_DEAD, RAT_BOOM,
+    RAT_LEDGE                     // (16/12) salto entre los dos pisos del escalon (cloaca)
 } RatState;
 
 typedef struct {
@@ -93,11 +94,22 @@ typedef struct {
     u16      aiT;
     u8       fierce;       // (22/11b) Mouser del jefe: caza a la tortuga sin parar (mas rapido, nunca se sienta)
     u16      leapQ;        // (22/11) salto del jefe Mouser: avance horizontal (Q8) mientras cae; 0 = cae derecho
+    s16      ly0, ly1;     // (16/12) RAT_LEDGE: Y de pies de salida y de llegada
+    u8       lgUp;         //   1 = sube al piso de arriba
+    u8       lgCd;         //   cuadros sin volver a cruzar el escalon despues de aterrizar
     u8       landSfx;      // (27/11) suena mouser_landing al tocar el piso (30/11: TODOS los Mousers que caen: huecos, nave de Baxter, salto del jefe)
 } BaxterRat;
 
 static BaxterRat rats[MAX_BAXTER_RATS];
 static s16 ratLaneTop, ratLaneBot;
+// (16/12) ESCALON de la cloaca (ver stage_level.c): pies <= ratLedgeTop = piso de arriba, >= ratLedgeBot = piso de abajo; la banda de
+// en medio es la cara del escalon, donde no se puede estar parado. Antes los Mousers la cruzaban caminando como si el terreno fuera
+// plano; ahora saltan (baja / sube). 0 = sin escalon (los demas niveles).
+static s16 ratLedgeTop, ratLedgeBot;
+#define RAT_LEDGE_T        18     // duracion del salto entre pisos (cuadros)
+#define RAT_LEDGE_HOP_DN   10     // altura extra del arco al bajar
+#define RAT_LEDGE_HOP_UP   14     // ... y al subir
+#define RAT_LEDGE_CD       24     // despues de aterrizar no vuelve a cruzar por un rato (evita el vaiven si la tortuga esta en el aire sobre la cara)
 static s16 ratArenaL, ratArenaR;
 
 // ALTURAS DE VUELO: todo es la Y del BORDE DE ARRIBA del frame (72 px), en
@@ -115,6 +127,7 @@ static s16 bxYMaxW(void) { return (s16)(stageCamY + BAXTER_SCR_BOT); }
 #define bxYMax bxYMaxW()
 
 void baxterRatInitAll(void) {
+    ratLedgeTop = ratLedgeBot = 0;       // (16/12)
     for (u16 i = 0; i < MAX_BAXTER_RATS; i++) {
         rats[i].state      = RAT_INACTIVE;
         rats[i].sprite     = NULL;
@@ -255,6 +268,7 @@ static void ratLetGo(BaxterRat* r) {
 
 static void ratKill(BaxterRat* r) {
     ratLetGo(r);
+    if (r->state == RAT_LEDGE) r->y = r->ly1;   // (16/12) a medio salto: cae donde iba
     r->state = RAT_DEAD;
     r->timer = 0;
     r->z     = 0;
@@ -421,6 +435,31 @@ bool baxterRatSpawnLeap(const SpriteDefinition* def, const SpriteDefinition* boo
 void baxterRatSetArena(s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot) {
     ratArenaL = arenaLeft; ratArenaR = arenaRight;
     ratLaneTop = laneTop;  ratLaneBot = laneBot;
+    ratLedgeTop = ratLedgeBot = 0;       // (16/12) el nivel que tenga escalon lo pone despues (baxterRatSetLedge)
+}
+
+void baxterRatSetLedge(s16 top, s16 bot) { ratLedgeTop = top; ratLedgeBot = bot; }
+
+// (16/12) El Mouser (WALK) acaba de mover su Y de yPrev a r->y: si entro a la cara del escalon, en vez de caminarla salta al otro
+// piso (usa la fila del salto de ataque). Solo donde hay vereda (el tope del terreno en esa X es el de arriba): mas alla, en el
+// tramo diagonal del fondo del canal, no hay dos pisos.
+static void ratLedgeCheck(BaxterRat* r, s16 yPrev, BaxterTopAtFn topAt) {
+    const s16 lt = ratLedgeTop, lb = ratLedgeBot;
+    if (lb <= lt) return;
+    if (topAt && topAt(r->x) > lt) return;                 // sin piso de arriba en esta X
+    if (r->y <= lt || r->y >= lb) return;                  // sigue en un piso
+    if (r->lgCd) { r->y = (yPrev <= lt) ? lt : lb; return; }   // recien aterrizo: se queda en el borde
+    const bool down = (yPrev <= lt);
+    r->state = RAT_LEDGE;
+    r->timer = 0;
+    r->lgUp  = down ? 0 : 1;
+    r->ly0   = down ? lt : lb;
+    r->ly1   = down ? lb : lt;
+    r->y     = r->ly0;
+    r->z     = 0;
+    r->leapQ = 0;
+    ratSetAnim(r, RAT_ANIM_JUMP, FALSE);
+    if (r->sprite) { SPR_setAutoAnimation(r->sprite, FALSE); SPR_setFrame(r->sprite, 0); }
 }
 
 static void ratStartJump(BaxterRat* r, s8 dir) {
@@ -526,6 +565,8 @@ void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
         BaxterRat* r = &rats[i];
         if (r->state == RAT_INACTIVE) continue;
         r->timer++;
+        const s16 yPrev = r->y;       // (16/12) para detectar que entro a la cara del escalon
+        if (r->lgCd) r->lgCd--;
     switch (r->state) { case RAT_WALK: case RAT_PAUSE: case RAT_JUMP: case RAT_LATCH: case RAT_HURT: cpuAllyTarget(r->x, r->y, 0); break; default: break; }   // (03/12) co-op CPU
 
         switch (r->state) {
@@ -633,6 +674,30 @@ void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
             break;
         }
 
+        case RAT_LEDGE: {
+            // (16/12) Salto de un piso al otro: la Y de pies va de ly0 a ly1 mientras sube un arco (la hoja ya lo dibuja con la
+            // fila del salto) y avanza un poco hacia donde mira. Mientras vuela no se la puede golpear.
+            u16 t = r->timer;
+            if (t >= RAT_LEDGE_T) {
+                r->y = r->ly1; r->z = 0;
+                if (!r->lgUp) ratLandSfx();
+                r->lgCd = RAT_LEDGE_CD;
+                r->state = RAT_WALK;
+                r->anim = 0xFF;
+                break;
+            }
+            r->y = (s16)(r->ly0 + (s16)(((s32)(r->ly1 - r->ly0) * (s32)t) / RAT_LEDGE_T));
+            { s16 hop = r->lgUp ? RAT_LEDGE_HOP_UP : RAT_LEDGE_HOP_DN;
+              r->z = (s16)((4 * hop * (s16)t * (s16)(RAT_LEDGE_T - t)) / (RAT_LEDGE_T * RAT_LEDGE_T)); }
+            r->x += r->dir * bxStep(&r->accX, 256);
+            if (r->sprite) {
+                u16 f = (u16)((t * RAT_JUMP_FRAMES) / (RAT_LEDGE_T + 1));
+                if (f >= RAT_JUMP_FRAMES) f = RAT_JUMP_FRAMES - 1;
+                SPR_setFrame(r->sprite, (s16)f);
+            }
+            break;
+        }
+
         case RAT_LATCH: {
             // Prendida de la tortuga: le saca una barra cada RAT_DRAIN_T. Se
             // suelta cuando la tortuga zafa (mash) o cae.
@@ -696,6 +761,14 @@ void baxterRatUpdateAll(Player** pls, u8 nPl, s16 camX, BaxterTopAtFn topAt) {
 
         default:
             break;
+        }
+
+        // (16/12) Escalon: la Y que acaba de mover el paso de arriba, a la cara del escalon -> salta (o se queda en el borde).
+        if (ratLedgeBot > ratLedgeTop) {
+            if (r->state == RAT_WALK && r->y != yPrev) ratLedgeCheck(r, yPrev, topAt);
+            else if ((r->state == RAT_PAUSE || r->state == RAT_JUMP) && r->y > ratLedgeTop && r->y < ratLedgeBot &&
+                     (!topAt || topAt(r->x) <= ratLedgeTop))   // por si quedo adentro (la tortuga estaba en el aire sobre la cara)
+                r->y = (r->y - ratLedgeTop <= ratLedgeBot - r->y) ? ratLedgeTop : ratLedgeBot;
         }
 
         // Dentro de la arena y fuera de la pared de la cloaca.
