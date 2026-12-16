@@ -9628,3 +9628,12 @@ Como no hay mas cuadros, la animacion se arma POR CODIGO: nuevo `tools/gen_fuego
 - **Motor** (`src/scenes.c`): `fireInit(vramInd, tileset, paleta)` y `fireUpdate` usan el tileset y la paleta que se les da: el 1-1 sigue con `fire_tiles` en PAL2 (igual que antes) y la sala del 1-2 usa `fire12_tiles` en PAL0. Asi el fuego, el humo, el fondo y April comparten PAL0; ya nada del 1-2 depende de los dos slots que `pal_l12.py` cambiaba en PAL2 para el fuego nuevo (queda para limpiar: sigue activo para floor_fire/door_fire).
 
 Verificado SOLO en emulador (ROM FULL de prueba, EN, 1 jugador): la sala se ve con el fuego y el humo nuevos, los cuadros cambian (el humo cicla 0-1-2-0 cada 8 cuadros de juego) y no hay costura visible en el fuego. La animacion es sintetica (no la dibujo el artista): puede no gustar y se reemplaza pasandole al generador cuadros dibujados. No vi la capsula/Rocksteady ni el limite de la zona NEAR en el build real, ni probe en consola.
+
+## 434 - 15/12 - Retratos nuevos del CONTINUE / seleccion de tortuga
+
+El artista dejo en Descargas `portrait.png` (217x77, paleta de las tortugas, 4 retratos con marco blanco redondeado en el orden Mike, Leo, Don, Raph). Reemplazan a los de `frames_hud.png` que se ven cuando alguien muere y elige continuar (o cuando el P2 se suma en plena partida): `hudPortraitShow` en `src/scenes.c` pone el sprite `turtle_portrait` y elige la fila con `SPR_setAnim(sprite, personaje)`.
+- Copiado como `res/images/hud/retratos_continue_artista.png`.
+- Nuevo `tools/gen_retratos_continue.py`: recorta cada retrato (31x32 px; el de Raph esta 1 fila mas abajo en el original), los reordena a Leo/Mike/Don/Raph y regenera `res/images/hud/frames_hud.png` (32x128, 4 filas de 32x32; la columna 31 de cada celda queda transparente). Misma paleta que el archivo anterior (comparada indice por indice: identica), asi que sigue sin llevar paleta propia y se dibuja con PAL1. Mismo tamano: 4 sprites de 16 tiles, no cambia nada de VRAM ni del tamano del ROM.
+- Cambio sin tocar codigo: no se modifico `scenes.c` ni `level1_far.res`.
+
+Verificado: el PNG generado se ve bien (Leo azul, Mike naranja, Don violeta, Raph rojo, en ese orden de filas) y rescomp lo acepta (4 frames de 16 tiles, misma paleta que el resto). NO compile una ROM ni vi la pantalla del continue en emulador con los retratos nuevos, y no probe en consola. Falta mirar en el juego como queda el retrato de 31 px pegado al borde (P1 en x=0, P2 en x=288, deja 1 columna vacia a la derecha).
