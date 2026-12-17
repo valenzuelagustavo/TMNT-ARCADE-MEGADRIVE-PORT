@@ -142,7 +142,9 @@ static void restoreUnderBox(void) {
             VDP_setTileMapXY(BG_A, savedMap[r * PAUSE_BOX_W + c], planeCol(c),
                              boxRow(r));
     VDP_loadTileData(savedSolid, SOLID_TILE, 1, CPU);
-    VDP_loadTileData(LRESLAT(hud_font)->tiles, TILE_FONT_INDEX, LRESLAT(hud_font)->numTile, CPU);
+    // (17/12) VDP_loadTileSet (FAR_SAFE adentro): en espanol / portugues la fuente con acentos (hud_font_lat) esta en la zona FAR y
+    // leer ->tiles crudo daba tiles de otro banco: texto roto en la pausa y en el HUD al volver (reporte del musico, FULL con selector).
+    VDP_loadTileSet(LRESLAT(hud_font), TILE_FONT_INDEX, CPU);
 }
 
 // Indice del color mas oscuro de PAL1 (sin contar el 0, que es transparente).
@@ -164,8 +166,10 @@ static u8 darkestPal1(void) {
 // (con el selector, que es de prueba, si se pintan: "1-1", "2-1"...).
 #define FONT_DIGIT0  ('0' - 32)
 static void opaqueFont(u8 bg, bool digits) {
-    const u32* src = LRESLAT(hud_font)->tiles;
-    u16 total = LRESLAT(hud_font)->numTile;
+    const TileSet* fnt = LRESLAT(hud_font);
+    u16 total = fnt->numTile;
+    // (17/12) FAR_SAFE: ver restoreUnderBox. El pedido de banco se hace aca, sin otra llamada FAR_SAFE en el medio del bucle.
+    const u32* src = (const u32*) FAR_SAFE(fnt->tiles, (u32)total * 32);
     for (u16 t0 = 1; t0 < total; t0 += 8) {
         u16 n = (u16)((total - t0 < 8) ? (total - t0) : 8);
         if (!digits && t0 + n > FONT_DIGIT0 && t0 < FONT_DIGIT0 + 10) {

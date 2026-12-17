@@ -1379,10 +1379,15 @@ static void hudTopUpdate(void) {
 static u16 hudModeVram[2];                   // base de cada mitad (0 = todavia no se asignaron: se usa el texto comun)
 static u32 hudModeBuf[HUD_MODE_TILES_PP * 2 * 8];
 
+// (17/12) Copia el glifo a RAM con FAR_SAFE: en espanol / portugues hud_font_lat esta en la zona FAR (mas alla de los 3 MB) y leer
+// ->tiles crudo daba tiles de otro banco (texto "MODO MEGA" roto; reporte del musico). En ingles la fuente es NEAR y no cambia nada.
+static u32 hudModeGlyphBuf[8];
 static const u32* hudModeGlyph(char c) {
     const s16 t = (s16)((u8)c - 32);
-    if (t < 0 || t >= (s16)LRESLAT(hud_font)->numTile) return NULL;
-    return LRESLAT(hud_font)->tiles + (u32)t * 8;
+    const TileSet* f = LRESLAT(hud_font);
+    if (t < 0 || t >= (s16)f->numTile) return NULL;
+    memcpy(hudModeGlyphBuf, FAR_SAFE(f->tiles + (u32)t * 8, 32), 32);
+    return hudModeGlyphBuf;
 }
 
 // pixeles (nibbles) distintos entre dos filas de tile
