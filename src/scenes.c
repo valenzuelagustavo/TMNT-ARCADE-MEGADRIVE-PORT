@@ -1,4 +1,5 @@
 #include "cpu_ally.h"       // (03/12) co-op CPU
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "heap_guard.h"      // (26/11) repara el fin del heap si la pila lo piso
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
@@ -1380,8 +1381,8 @@ static u32 hudModeBuf[HUD_MODE_TILES_PP * 2 * 8];
 
 static const u32* hudModeGlyph(char c) {
     const s16 t = (s16)((u8)c - 32);
-    if (t < 0 || t >= (s16)hud_font.numTile) return NULL;
-    return hud_font.tiles + (u32)t * 8;
+    if (t < 0 || t >= (s16)LRESLAT(hud_font)->numTile) return NULL;
+    return LRESLAT(hud_font)->tiles + (u32)t * 8;
 }
 
 // pixeles (nibbles) distintos entre dos filas de tile
@@ -2151,11 +2152,11 @@ static s16 msBgX;
 static void animBgReset(void) { msBgX = 0; }
 
 static u16 animBgLoad(u16 tile, u16 pal, TransferMethod tm) {
-    VDP_loadTileSet(ms2_bg.tileset, tile, tm);
+    VDP_loadTileSet(LRESMD(ms2_bg)->tileset, tile, tm);
     for (u16 cx = 0; cx < 64; cx = (u16)(cx + MS_BG_CELL_W))
-        VDP_setTileMapEx(BG_B, ms2_bg.tilemap, TILE_ATTR_FULL(pal, FALSE, FALSE, FALSE, tile),
-                         cx, 0, 0, 0, MS_BG_CELL_W, ms2_bg.tilemap->h, CPU);
-    return ms2_bg.tileset->numTile;
+        VDP_setTileMapEx(BG_B, LRESMD(ms2_bg)->tilemap, TILE_ATTR_FULL(pal, FALSE, FALSE, FALSE, tile),
+                         cx, 0, 0, 0, MS_BG_CELL_W, LRESMD(ms2_bg)->tilemap->h, CPU);
+    return LRESMD(ms2_bg)->tileset->numTile;
 }
 
 // Avanza el fondo un cuadro. Llamar justo despues de SYS_doVBlankProcess (todavia en el VBlank).
@@ -2178,20 +2179,20 @@ static void animBgStep(void) {
 // fila 27) y el fondo va en el plano B con su paleta en PAL3 (indices 1 y 2). Con 0 queda como antes.
 #define PLAYER_SELECT_ANIM_BG  1
 static void titleBgLoad(void) {
-    PAL_setPalette(PAL0, title_menu_bg.palette->data, CPU);
+    PAL_setPalette(PAL0, LRESMD(title_menu_bg)->palette->data, CPU);
     VDP_setBackgroundColor(0);
-    VDP_loadTileSet(title_menu_bg.tileset, TILE_USER_INDEX, CPU);
+    VDP_loadTileSet(LRESMD(title_menu_bg)->tileset, TILE_USER_INDEX, CPU);
 #if PLAYER_SELECT_ANIM_BG
-    VDP_setTileMapEx(BG_A, title_menu_bg.tilemap,
+    VDP_setTileMapEx(BG_A, LRESMD(title_menu_bg)->tilemap,
                      TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
-                     0, 0, 0, 0, title_menu_bg.tilemap->w, title_menu_bg.tilemap->h, CPU);
-    PAL_setPalette(PAL3, ms2_bg.palette->data, CPU);
+                     0, 0, 0, 0, LRESMD(title_menu_bg)->tilemap->w, LRESMD(title_menu_bg)->tilemap->h, CPU);
+    PAL_setPalette(PAL3, LRESMD(ms2_bg)->palette->data, CPU);
     animBgReset();
-    animBgLoad((u16)(TILE_USER_INDEX + title_menu_bg.tileset->numTile), PAL3, CPU);
+    animBgLoad((u16)(TILE_USER_INDEX + LRESMD(title_menu_bg)->tileset->numTile), PAL3, CPU);
 #else
-    VDP_setTileMapEx(BG_B, title_menu_bg.tilemap,
+    VDP_setTileMapEx(BG_B, LRESMD(title_menu_bg)->tilemap,
                      TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
-                     0, 0, 0, 0, title_menu_bg.tilemap->w, title_menu_bg.tilemap->h, CPU);
+                     0, 0, 0, 0, LRESMD(title_menu_bg)->tilemap->w, LRESMD(title_menu_bg)->tilemap->h, CPU);
 #endif
 }
 
@@ -2318,7 +2319,7 @@ SceneId showPlayerSelect() {
     // PAL_setColors a partir de PAL2 (índice 32), la escritura envuelve en
     // CRAM (que es de 64 colores) y pisa PAL0/PAL1 → el fondo desaparece.
     // Usamos PAL_setPalette que escribe exactamente 16 colores (una línea).
-    VDP_loadFont(&title_font, CPU);
+    VDP_loadFont(LRESLAT(title_font), CPU);
     PAL_setPalette(PAL2, title_font_pal.data, CPU);
     VDP_setTextPalette(PAL2);
 
@@ -2583,9 +2584,9 @@ SceneId showModeSelect() {
     u16 tile = TILE_USER_INDEX;
     tile = (u16)(tile + animBgLoad(tile, PAL0, DMA));
 
-    VDP_drawImageEx(BG_A, &ms2_banner, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, tile),
+    VDP_drawImageEx(BG_A, LRES(ms2_banner), TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, tile),
                     MS_BANNER_COL, MS_BANNER_ROW, FALSE, TRUE);
-    tile = (u16)(tile + ms2_banner.tileset->numTile);
+    tile = (u16)(tile + LRES(ms2_banner)->tileset->numTile);
     VDP_drawImageEx(BG_A, &ms2_mega, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, tile),
                     MS_MEGA_COL, MS_PANEL_ROW, FALSE, TRUE);
     tile = (u16)(tile + ms2_mega.tileset->numTile);
@@ -2920,10 +2921,10 @@ SceneId showOptions() {
     SYS_doVBlankProcess();
 
     // clearScene dejo las paletas en negro: se arma todo y se revela con fade.
-    VDP_drawImageEx(BG_B, &option_bg,
+    VDP_drawImageEx(BG_B, LRES(option_bg),
                     TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
                     0, 0, FALSE, TRUE);
-    VDP_loadFont(&option_font, DMA);
+    VDP_loadFont(LRESLAT(option_font), DMA);
     VDP_setTextPalette(PAL0);
     VDP_setTextPriority(1);
 
@@ -2961,8 +2962,8 @@ SceneId showOptions() {
 
     u16 target[32];
     for (u8 i = 0; i < 16; i++) {
-        target[i]      = option_bg.palette->data[i];
-        target[16 + i] = char_select_bg.palette->data[i];
+        target[i]      = LRES(option_bg)->palette->data[i];
+        target[16 + i] = LRES(char_select_bg)->palette->data[i];
     }
     PAL_fadeIn(0, 31, target, 20, FALSE);
 
@@ -3174,7 +3175,7 @@ SceneId showCharSelect() {
 
     // clearScene dejo las paletas en negro: se dibuja todo y se revela con un
     // fade, asi no se ve la imagen armandose.
-    VDP_drawImageEx(BG_B, &char_select_bg,
+    VDP_drawImageEx(BG_B, LRES(char_select_bg),
                     TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
                     0, 0, FALSE, TRUE);
 
@@ -3207,7 +3208,7 @@ SceneId showCharSelect() {
     }
     SPR_update();
 
-    PAL_fadeIn(0, 15, char_select_bg.palette->data, 20, FALSE);
+    PAL_fadeIn(0, 15, LRES(char_select_bg)->palette->data, 20, FALSE);
     playMusicVol(music_charselect, VOL_MUSIC_SELECT);
 
     // START puede venir apretado de la pantalla anterior.
@@ -3450,8 +3451,8 @@ static void titleSilEnd(void) {
 
 static void titleHudBegin(void) {
     titleNPl = numJugadores();
-    VDP_loadTileSet(&title_font, TITLE_FONT_VRAM, DMA);
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadTileSet(LRESLAT(title_font), TITLE_FONT_VRAM, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -3606,7 +3607,7 @@ static bool pbWait(u16 frames) {          // TRUE = START
 SceneId showPoweredByIntro() {
     clearScene();
 
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -3654,7 +3655,7 @@ SceneId showSGDKIntro() {
     clearScene();
 
     // Fuente arcade + su paleta (blanco con sombreado azul, fondo negro)
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -3732,7 +3733,7 @@ SceneId showCredits() {
     clearScene();
 
     // Fuente arcade + su paleta (blanco con sombreado azul, fondo negro)
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -3809,7 +3810,7 @@ SceneId showScene11Title() {
         SYS_doVBlankProcess();
 
     // Cargar la fuente arcade en VRAM (ocupa el lugar de la fuente de SGDK)
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
 
     // Paleta de la fuente (blanco con sombreado azul; color 0 = negro).
     // PAL_setColors respeta la longitud real de la paleta exportada (4 colores).
@@ -3883,7 +3884,7 @@ SceneId showScene21Title() {
     while (JOY_readJoypad(JOY_1) & BUTTON_START)
         SYS_doVBlankProcess();
 
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -3931,7 +3932,7 @@ static SceneId showStageTitle(const char* line1, const char* line2, SceneId next
     while (JOY_readJoypad(JOY_1) & BUTTON_START)
         SYS_doVBlankProcess();
 
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -4013,7 +4014,7 @@ SceneId showPendingScene(SceneId id) {
         SYS_doVBlankProcess();
 
     VDP_setScreenWidth320();
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -4291,7 +4292,7 @@ SceneId showScene11() {
     // las tortugas: la fuente está indexada sobre esa misma paleta). La barra
     // usa PAL1 (ya cargada por initPlayer). Cada jugador tiene su bloque de
     // barra en VRAM: P1 en hudVramFree, P2 a +8.
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -4452,7 +4453,7 @@ SceneId showScene11() {
 
     // Globo en posición fija (PAL1 = paleta de las tortugas; depth mínimo →
     // siempre delante de sprites y planos).
-    Sprite* bubble = SPR_addSprite(&attack_bubble,
+    Sprite* bubble = SPR_addSprite(LRES(attack_bubble),
                                    BUBBLE_X_TILES * 8, BUBBLE_SCREEN_Y,
                                    TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (bubble) SPR_setDepth(bubble, SPR_MIN_DEPTH);
@@ -5752,7 +5753,7 @@ SceneId showScene12() {
     // --- HUD dinámico: barra de vida + vidas + puntaje ---
     // Mismo esquema que el nivel 1: texto con hud_font en PAL1 (paleta de las
     // tortugas, ya cargada por initPlayer).
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -6184,7 +6185,7 @@ SceneId showScene12() {
                             // globo) MÁS el offset a la izquierda del centro.
                             s16 bubbleX  = (boss.x - cameraX) + ROCKSTEADY_FRAME_W / 2
                                            - BOSS_BUBBLE_W / 2 + BOSS_BUBBLE_X_OFFSET;
-                            sayBubble = SPR_addSprite(&say_your_prayers,
+                            sayBubble = SPR_addSprite(LRES(say_your_prayers),
                                                       bubbleX, bubbleY,
                                                       TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
                             if (sayBubble) {

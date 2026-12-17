@@ -20,6 +20,11 @@
 
 #if TMNT_MULTILANG
 extern u8 gameLang;          // LANG_EN / LANG_ES / LANG_PT (lang_select.c). Arranca en ingles.
+// LSTATIC: en lugar de `static` en un array LOCAL (dentro de una funcion) cuyo inicializador depende del idioma (L3, LRES). En la FULL
+// con selector se arma al entrar (puede usar valores de tiempo de ejecucion); en las demas ediciones es el `static const` de siempre.
+#define LSTATIC
+#else
+#define LSTATIC static
 #endif
 
 #endif // LANG_H

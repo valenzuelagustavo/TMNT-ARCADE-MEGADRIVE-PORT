@@ -1,4 +1,5 @@
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "build_config.h"
 #if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 #include "dojo_props.h"
@@ -179,8 +180,8 @@ static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
     if (talking < 0) {
         if (hBubble) { SPR_releaseSprite(hBubble); hBubble = NULL; }
     } else {
-        if (!hBubble && sprVramFits(light_out_bubble.maxNumTile)) {
-            hBubble = SPR_addSprite(&light_out_bubble, -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+        if (!hBubble && sprVramFits(LRES(light_out_bubble)->maxNumTile)) {
+            hBubble = SPR_addSprite(LRES(light_out_bubble), -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
             XGM2_playPCMEx(who_put_light_vo, sizeof(who_put_light_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
         }
         if (hBubble) {

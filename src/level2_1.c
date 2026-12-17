@@ -98,6 +98,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "difficulty.h"  // (20/10) foot soldiers extra por evento
 #include "cpu_ally.h"    // (03/12) co-op CPU (cpuAllyHeld)
 #include "heap_guard.h"   // (30/11) heapGuardFix cada cuadro
@@ -959,12 +960,12 @@ static void tvStartPhase(u8 phase) {
     tvPhase = phase;
     tvTick  = 0;
     if (phase == 0) {
-        tvBubbleSet(&tv_help_bubble);
+        tvBubbleSet(LRES(tv_help_bubble));
         XGM2_playPCMEx(help_me_april_vo, sizeof(help_me_april_vo),
                        SOUND_PCM_CH2, 15, TRUE, FALSE);
         tvPhaseLen = tvVoFrames(sizeof(help_me_april_vo));
     } else {
-        tvBubbleSet(&tv_dine_bubble);
+        tvBubbleSet(LRES(tv_dine_bubble));
         XGM2_playPCMEx(dinne_turtle_vo, sizeof(dinne_turtle_vo),
                        SOUND_PCM_CH2, 15, TRUE, FALSE);
         tvPhaseLen = tvVoFrames(sizeof(dinne_turtle_vo));
@@ -1437,7 +1438,7 @@ static void tvUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, bool allow) {
         bool onScreen = sx > -(LVL21_TV_W + LVL21_TV_MARGIN) &&
                         sx < (s16)(SCREEN_PIXEL_WIDTH + LVL21_TV_MARGIN);
         if (!allow || !onScreen) { tvState = TV_DONE; return; }   // se la perdio
-        u16 need = tv_april.maxNumTile + tv_help_bubble.maxNumTile;
+        u16 need = tv_april.maxNumTile + LRES(tv_help_bubble)->maxNumTile;
         if (SPR_getFreeVRAM() >= need && sprVramFits(tv_april.maxNumTile)) {
             tvSpr = SPR_addSprite(&tv_april, 0, 0, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
             if (tvSpr) {
@@ -1567,10 +1568,10 @@ static void dlgBubOff(void) {
 }
 
 static void dlgUpdate(const Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) {
-    static const L21Line lines[L21_DLG_LINES] = {
-        { &youre_dead_bubble,   youre_dead_vo,      sizeof(youre_dead_vo),      0, 39, 64, 63 },
-        { &any_prettier_bubble, any_prettier_vo,    sizeof(any_prettier_vo),    1, 71, 96, 95 },
-        { &watch_mouth_bubble,  shut_your_mouth_vo, sizeof(shut_your_mouth_vo), 0, 71, 96, 61 },
+    LSTATIC const L21Line lines[L21_DLG_LINES] = {     // (16/12) LSTATIC: los globos dependen del idioma (LRES)
+        { LRES(youre_dead_bubble),   youre_dead_vo,      sizeof(youre_dead_vo),      0, 39, 64, 63 },
+        { LRES(any_prettier_bubble), any_prettier_vo,    sizeof(any_prettier_vo),    1, 71, 96, 95 },
+        { LRES(watch_mouth_bubble),  shut_your_mouth_vo, sizeof(shut_your_mouth_vo), 0, 71, 96, 61 },
     };
     // Bebop muerto o fuera: se corta.
     if (b->state == BEBOP_DEAD || b->state == BEBOP_GONE || b->state == BEBOP_INACTIVE) {
@@ -1835,7 +1836,7 @@ SceneId showScene21() {
     enemySetWallProbe(lvl21EnemyWall);    // (14/11) y los soldiers contra la misma pared
     u16 dropTicks = LVL21_DROP_TICKS;
 
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -2099,7 +2100,7 @@ SceneId showScene21() {
                 if (lightBubble) { SPR_releaseSprite(lightBubble); lightBubble = NULL; }
             } else {
                 if (!lightBubble) {
-                    lightBubble = SPR_addSprite(&light_out_bubble, 0, 0,
+                    lightBubble = SPR_addSprite(LRES(light_out_bubble), 0, 0,
                                                 TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
                     // El voice over arranca con el globo, una sola vez.
                     XGM2_playPCMEx(who_put_light_vo, sizeof(who_put_light_vo),

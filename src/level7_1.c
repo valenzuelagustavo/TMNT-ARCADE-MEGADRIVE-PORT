@@ -15,6 +15,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "level7_1.h"          // bg_factory, bg_factory_fg (rescomp)
 #include "level7_1_limits.h"   // lvl71WalkTop (generado)
@@ -1243,8 +1244,8 @@ static void saveSplinterUpdate71(Player** pls, s16 camX) {
     if (saveSt == 0) {
         saveSt = 1; saveT = 0;
         XGM2_playPCMEx(we_got_to_save_splinter_vo, sizeof(we_got_to_save_splinter_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
-        if (sprVramFits(we_got_to_save_splinter_bubble.maxNumTile)) {
-            saveBub = SPR_addSprite(&we_got_to_save_splinter_bubble, 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (sprVramFits(LRES(we_got_to_save_splinter_bubble)->maxNumTile)) {
+            saveBub = SPR_addSprite(LRES(we_got_to_save_splinter_bubble), 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (saveBub) SPR_setDepth(saveBub, SPR_MIN_DEPTH);
         }
     }

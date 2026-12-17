@@ -1,4 +1,5 @@
 #include "street_2_1.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "props_2_1_far.h"   // (12/11) l21_hydrant_spray/jet, l21_bill_front/flat (FAR)
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "enemy.h"    // sprVramFits
@@ -468,10 +469,10 @@ static void pizzaBubUpdate(s16 camX, s16 camY) {
         if (!pizzaVo) { bossVoPizzaTime(); pizzaVo = 1; }        // (10/12) la voz, con o sin globo
         // El globo pide su lugar sin la reserva propia (ver arriba).
         u16 rsv = sprVramReserve; sprVramReserve = 0;
-        bool fits = sprVramFits(pizza_time_bubble.maxNumTile);
+        bool fits = sprVramFits(LRES(pizza_time_bubble)->maxNumTile);
         sprVramReserve = rsv;
         if (fits) {
-            pizzaBub = SPR_addSprite(&pizza_time_bubble, 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+            pizzaBub = SPR_addSprite(LRES(pizza_time_bubble), 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (pizzaBub) {
                 SPR_setDepth(pizzaBub, SPR_MIN_DEPTH);
                 pizzaBubSt = 1;
@@ -481,7 +482,7 @@ static void pizzaBubUpdate(s16 camX, s16 camY) {
         if (pizzaBubSt == 0) {
             if (pizzaWantT < PIZZA_RESERVE_T) {
                 pizzaWantT++;
-                sprVramReserve = pizza_time_bubble.maxNumTile;
+                sprVramReserve = LRES(pizza_time_bubble)->maxNumTile;
                 pizzaRsv = TRUE;
             } else pizzaRsvOff();
             return;                                               // se reintenta

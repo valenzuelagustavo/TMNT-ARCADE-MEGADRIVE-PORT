@@ -27,6 +27,7 @@
 // ===========================================================================
 
 #include "scenes.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "profiles.h"   // profile_portraits (4 cuadros: Leo, Mike, Don, Raph; los del selector), profile_april, profile_splinter
 #include "level1.h"     // title_font, title_font_pal (la fuente arcade)
@@ -211,7 +212,7 @@ SceneId showProfiles(void) {
     // --- Fuente arcade en PAL2 (misma receta que la seleccion de jugadores:
     //     PAL_setPalette escribe UNA linea de 16, PAL_setColors escribiria las
     //     64 entradas del PNG y pisaria las otras paletas) ---
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setPalette(PAL2, title_font_pal.data, DMA);
     VDP_setTextPalette(PAL2);
 

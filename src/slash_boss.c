@@ -1,4 +1,5 @@
 #include "slash_boss.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "cpu_ally.h"
 #include "difficulty.h"
 #include "boss_flash.h"
@@ -233,8 +234,8 @@ static void slSayStart(void) {
     slBubFree();
     slBubT = 0;
     slBubLen = (u16)((sizeof(youre_history_slimeballs_vo) * (IS_PAL_SYSTEM ? 50 : 60)) / SL_VO_RATE + 1 + SL_BUB_TAIL_T);
-    if (sprVramFits(youre_history_bubble.maxNumTile)) {
-        slBub = SPR_addSprite(&youre_history_bubble, 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    if (sprVramFits(LRES(youre_history_bubble)->maxNumTile)) {
+        slBub = SPR_addSprite(LRES(youre_history_bubble), 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
         if (slBub) SPR_setDepth(slBub, SPR_MIN_DEPTH);
     }
 }

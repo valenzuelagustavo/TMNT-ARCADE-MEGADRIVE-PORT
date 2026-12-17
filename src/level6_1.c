@@ -33,6 +33,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "level6_1.h"          // skate_*, pal_skate, bg_skate_far, sk_* (rescomp)
 #include "level6_1_far.h"      // (30/11) skate_tiles (FAR: stage_bg lo lee con FAR_SAFE)
@@ -922,8 +923,8 @@ static void vanHangStart(void) {
     vanHang = TRUE;
     vanBubT = 0;
     XGM2_playPCMEx(hang_on_guys_vo, sizeof(hang_on_guys_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
-    if (!vanBub && SPR_getLargestFreeVRAMBlock() >= hang_on_guys_bubble.maxNumTile) {
-        vanBub = SPR_addSprite(&hang_on_guys_bubble, (s16)(vanX + VAN_BUB_DX), 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    if (!vanBub && SPR_getLargestFreeVRAMBlock() >= LRES(hang_on_guys_bubble)->maxNumTile) {
+        vanBub = SPR_addSprite(LRES(hang_on_guys_bubble), (s16)(vanX + VAN_BUB_DX), 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
         if (vanBub) SPR_setDepth(vanBub, SPR_MIN_DEPTH);
     }
 }

@@ -77,6 +77,7 @@
 // ===========================================================================
 
 #include "scenes.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "roof_april_far.h"   // (23/10, mapper) roof_a_*/roof_bg_b/roof_c_*, roof_climb, roof_climb_far,
                           // roof_tiny, roof_far, roof_near, roof_splinter, roof_baloon y (10/11) los cuadros
                           // roof_[ac]_{back,front}_anim del humo/fuego (FAR: se leen con FAR_SAFE)
@@ -745,7 +746,7 @@ static bool roofSceneABody(void) {
     SPR_setAnimAndFrame(splinterSpr, 0, SPL_FRAME_IDLE);
     SPR_setDepth(splinterSpr, -1);   // Splinter, en la vereda, delante de todos
 
-    baloonSpr = SPR_addSprite(&roof_baloon, BAL_X, BAL_Y,
+    baloonSpr = SPR_addSprite(LRES(roof_baloon), BAL_X, BAL_Y,
                               TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
     if (!baloonSpr) return FALSE;
     SPR_setVisibility(baloonSpr, HIDDEN);

@@ -6,6 +6,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "stage_level.h"
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
 #include "hurry.h"           // (06/12) cartel HURRY UP! (todos los niveles)
@@ -1470,7 +1471,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     enemySetWallProbe((L->flipSpans && L->flipN) ? stageEnemyWall : NULL);    // (14/11) los soldiers contra la misma pared
     enemySetOpenRight(L->autoScrollQ != 0);                                   // (15/11) skate: sin pared invisible a la derecha
 
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(hudPl);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);

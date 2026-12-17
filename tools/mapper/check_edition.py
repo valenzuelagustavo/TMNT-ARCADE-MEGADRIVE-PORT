@@ -13,6 +13,7 @@ Uso:  python tools/mapper/check_edition.py full|lite|mega5 [tester] [es|pt]
 Sale con codigo 1 si la cabecera no coincide con la edicion pedida o si LITE pasa de 4 MB.
 (29/11) El ultimo argumento opcional es el IDIOMA de la ROM (es o pt; sin el, ingles): se comprueba que la ROM
 traiga los textos de ese idioma (sonda de src/text.h) y la copia sale con sufijo _es / _pt (antes del _tester).
+(16/12) La FULL sin idioma (ingles) lleva los tres con selector al iniciar (TMNT_MULTILANG): se comprueba que traiga EN, ES y PT.
 Si todo esta bien copia out/rom.bin a out/tmnt_megadrive_port_<version>_<edicion>.bin
 (la version sale de GAME_VERSION en src/scenes.c). Esa copia es la que se publica.
 
@@ -76,13 +77,21 @@ def main():
         print('ERROR: el fin de ROM deberia ser 0x%X' % want_end)
         ok = False
     want_txt, forbid_txt = LANG_PROBE[lang]
-    if want_txt not in d:
+    # (16/12) FULL en ingles (sin es / pt) = ROM con selector de idioma (TMNT_MULTILANG, src/lang.h): trae los TRES idiomas
+    # (LITE y MEGA5 siguen siendo de un solo idioma).
+    multi = (ed == 'full' and lang == 'en')
+    if multi:
+        for l in ('en', 'es', 'pt'):
+            if LANG_PROBE[l][0] not in d:
+                print('ERROR: la FULL con selector de idioma no trae los textos de "%s" (%r): compilada con -DTMNT_MULTILANG=0?' % (l, LANG_PROBE[l][0]))
+                ok = False
+    elif want_txt not in d:
         print('ERROR: la ROM no trae los textos de "%s" (%r): compilada con otro TMNT_LANG?' % (lang, want_txt))
         ok = False
-    if forbid_txt in d:
+    if forbid_txt in d and not multi:
         print('ERROR: la ROM "%s" trae textos de otro idioma (%r)' % (lang, forbid_txt))
         ok = False
-    print('idioma %s: textos verificados' % lang.upper() if ok else 'idioma %s: FALLO' % lang.upper())
+    print(('idiomas EN / ES / PT (selector): textos verificados' if multi else 'idioma %s: textos verificados' % lang.upper()) if ok else 'idioma %s: FALLO' % lang.upper())
     if ed == 'lite' and len(d) > LIMIT_4MB:
         print('ERROR: LITE no entra en 4 MB (%d KB de 4096 KB): hay que recortar contenido extra' % (len(d) // 1024))
         ok = False

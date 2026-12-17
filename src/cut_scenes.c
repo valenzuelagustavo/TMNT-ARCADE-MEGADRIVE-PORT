@@ -30,6 +30,7 @@
 // del jugador 1 entra caminando y dice "Spring is here!". Arte provisorio: tools/gen_city_thaw.py.
 // ===========================================================================
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "cutscenes.h"   // cut_accident, cut_splinter_* (rescomp)
 #include "cut_kiss_near.h"  // (05/11) kiss_tiles / kiss_map / kiss_delta (NEAR: se leen crudos)
@@ -486,7 +487,7 @@ SceneId showCutShredderApril(void) {
                                   TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
     Sprite* mouth = SPR_addSprite(&cut_sewer_mouth, SWR_MOUTH_X, SWR_MOUTH_Y,
                                   TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-    Sprite* bubble = SPR_addSprite(&cut_sewer_bubble, SWR_BUBBLE_X, SWR_BUBBLE_Y,
+    Sprite* bubble = SPR_addSprite(LRES(cut_sewer_bubble), SWR_BUBBLE_X, SWR_BUBBLE_Y,
                                    TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (april) SPR_setAutoAnimation(april, FALSE);
     if (mouth) { SPR_setAutoAnimation(mouth, FALSE); SPR_setFrame(mouth, 0); }
@@ -704,7 +705,7 @@ SceneId showCutTechnodrome(void) {
 #endif
 
     // El globo "There it is" sobre la tortuga del jugador 1
-    Sprite* bubble = SPR_addSprite(&cut_techno_bubble, (s16)(firstCX + TCH_BUBBLE_DX), TCH_BUBBLE_Y,
+    Sprite* bubble = SPR_addSprite(LRES(cut_techno_bubble), (s16)(firstCX + TCH_BUBBLE_DX), TCH_BUBBLE_Y,
                                    TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (bubble) { SPR_setAutoAnimation(bubble, FALSE); SPR_setVisibility(bubble, HIDDEN); }
     SPR_update();
@@ -712,7 +713,7 @@ SceneId showCutTechnodrome(void) {
     u16 pal[64];
     memcpy(pal, cut_techno_bg.palette->data, 16 * sizeof(u16));
     memcpy(pal + 16, cut_techno_fg.palette->data, 16 * sizeof(u16));
-    memcpy(pal + 32, cut_techno_bubble.palette->data, 16 * sizeof(u16));
+    memcpy(pal + 32, LRES(cut_techno_bubble)->palette->data, 16 * sizeof(u16));
 #if TMNT_LITE
     memcpy(pal + 48, playerSheetPalette(), 16 * sizeof(u16));   // (29/11) paleta de las tortugas en PAL3
 #else
@@ -887,7 +888,7 @@ SceneId showCutCity(void) {
                                  SPR_FLAG_AUTO_TILE_UPLOAD);
         if (turtle) SPR_setAnim(turtle, ANIM_WALK_FRONT);
     }
-    Sprite* bubble = SPR_addSprite(&cut_city_bubble, (s16)(CTY_TURTLE_CX + CTY_BUBBLE_DX), CTY_BUBBLE_Y,
+    Sprite* bubble = SPR_addSprite(LRES(cut_city_bubble), (s16)(CTY_TURTLE_CX + CTY_BUBBLE_DX), CTY_BUBBLE_Y,
                                    TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
     if (bubble) { SPR_setAutoAnimation(bubble, FALSE); SPR_setVisibility(bubble, HIDDEN); }
     SPR_update();
@@ -1078,7 +1079,7 @@ SceneId showCutKiss(void) {
     VDP_setAutoInc(2);                // kissApply escribe tandas seguidas directo al puerto de datos
 
     // (22/11) el globo con prioridad ALTA (los planos tambien la tienen: si no, quedaria detras de Leo y April)
-    Sprite* bubble = SPR_addSprite(&kiss_bubble, KISS_BUB_X, KISS_BUB_Y,
+    Sprite* bubble = SPR_addSprite(LRES(kiss_bubble), KISS_BUB_X, KISS_BUB_Y,
                                    TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
     if (bubble) { SPR_setAutoAnimation(bubble, FALSE); SPR_setVisibility(bubble, HIDDEN); }
 

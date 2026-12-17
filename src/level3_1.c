@@ -30,6 +30,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "level3_1.h"          // pal_sewer, bg_sewer_map, bg_sewer_fg (rescomp)
 #include "level3_1_far.h"      // (18/11) bg_sewer_tiles (FAR)
@@ -645,13 +646,13 @@ static void swPizzaUpdate(Player** pls, u8 nPl, s16 camX) {
             // El globo pide su lugar sin la reserva propia; si no entra, se aparta VRAM (los spawns esperan)
             // durante SW_PZ_RESERVE_T cuadros y despues se sigue intentando sin trabar a nadie.
             u16 rsv = sprVramReserve; sprVramReserve = 0;
-            bool fits = sprVramFits(pizza_time_bubble.maxNumTile);
+            bool fits = sprVramFits(LRES(pizza_time_bubble)->maxNumTile);
             sprVramReserve = rsv;
             if (fits) {
-                swPzBub = SPR_addSprite(&pizza_time_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+                swPzBub = SPR_addSprite(LRES(pizza_time_bubble), -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
                 if (swPzBub) { SPR_setDepth(swPzBub, SPR_MIN_DEPTH); swPzBubSt = 1; swPzBubT = 0; }
             }
-            if (swPzBubSt == 0 && swPzWantT < SW_PZ_RESERVE_T) { swPzWantT++; sprVramReserve = pizza_time_bubble.maxNumTile; }
+            if (swPzBubSt == 0 && swPzWantT < SW_PZ_RESERVE_T) { swPzWantT++; sprVramReserve = LRES(pizza_time_bubble)->maxNumTile; }
             else sprVramReserve = 0;
         }
         for (u8 k = 0; k < nPl; k++) {
@@ -1237,7 +1238,7 @@ static void bossStart31(s16 camX, s16 levelW) {
     // su globo. El tema entra cuando termina (bossMusicByVo = TRUE).
     bossVoStart(yippee_vo, sizeof(yippee_vo), music_boss, 80);
     if (!yipSay)
-        yipSay = SPR_addSprite(&baxter_yippee_bubble, -128, -128,
+        yipSay = SPR_addSprite(LRES(baxter_yippee_bubble), -128, -128,
                                TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (yipSay) SPR_setDepth(yipSay, SPR_MIN_DEPTH);
     yipUpdate(camX);

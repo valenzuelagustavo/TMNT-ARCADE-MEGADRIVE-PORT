@@ -27,6 +27,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "difficulty.h"  // (20/10) vida de Krang y Shredder segun jugadores
 #include "heap_guard.h"   // (30/11) heapGuardFix cada cuadro
 #include "scene_players.h"   // (01/12) pool compartido de Player (fuera de la pila)
@@ -202,7 +203,7 @@ SceneId showScene91() {
         setPlayerCamera(pls[k], L9_CAM_X);
     }
 
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);

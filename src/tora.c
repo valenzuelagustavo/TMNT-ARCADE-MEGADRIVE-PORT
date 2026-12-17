@@ -1,4 +1,5 @@
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "build_config.h"
 #if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 #include "tora.h"
@@ -479,7 +480,7 @@ void toraUpdate(Tora* t, Player** pls, u8 nPl, s16 camX) {
             t->arrived = TRUE;
             toraManual(t, TORA_ANIM_WALK, 0);
             if (!t->say)
-                t->say = SPR_addSprite(&tora_ice_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+                t->say = SPR_addSprite(LRES(tora_ice_bubble), -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (t->say) SPR_setDepth(t->say, SPR_MIN_DEPTH);
         }
         break;

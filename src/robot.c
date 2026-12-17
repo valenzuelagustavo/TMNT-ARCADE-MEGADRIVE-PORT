@@ -1,4 +1,5 @@
 #include "robot.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "audio.h"   // electric_shock_sfx (electrocución del látigo)
 #include "sfx_mix.h"
@@ -184,7 +185,7 @@ static void robotBubbleOff(Robot* r) {
 
 static void robotBubbleOn(Robot* r) {
     robotBubbleOff(r);
-    r->bubble = SPR_addSprite(&robot_resist_bubble, 0, 0,
+    r->bubble = SPR_addSprite(LRES(robot_resist_bubble), 0, 0,
                               TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     r->bubbleT = 0;
     if (r->bubble) SPR_setDepth(r->bubble, SPR_MIN_DEPTH);

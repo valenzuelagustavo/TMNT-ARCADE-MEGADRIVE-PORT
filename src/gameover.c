@@ -1,6 +1,7 @@
 // gameover.c (02/11) -- CONTINUE grande y cartel de GAME OVER.
 // Arte: tools/gen_gameover.py. Recursos: res/gameover_res.res.
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "gameover.h"
 #include "text.h"             // (29/11) textos en ingles / espanol / portugues
@@ -41,7 +42,7 @@ bool contBigShow(s8 seconds) {
     const s16 x1   = two ? (s16)(xOne + (CB_DIGIT_W + 8) / 2) : xOne;   // unidades
     const s16 x0   = (s16)(xOne - (CB_DIGIT_W + 8) / 2);                // decenas
 
-    if (!cbLabel) cbLabel = cbAdd(&continue_label, (s16)((320 - CB_LABEL_W) / 2), top);
+    if (!cbLabel) cbLabel = cbAdd(LRES(continue_label), (s16)((320 - CB_LABEL_W) / 2), top);
     if (!cbDig[1]) cbDig[1] = cbAdd(&continue_digits, x1, (s16)(top + CB_DIGIT_DY));
     if (!cbLabel || !cbDig[1]) { contBigHide(); return FALSE; }
 

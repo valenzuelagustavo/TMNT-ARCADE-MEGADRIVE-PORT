@@ -1,4 +1,5 @@
 #include "krang.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // hit_turtles, boss_hit, electric_shock_sfx, ...
@@ -357,7 +358,7 @@ static bool    landedNow;
 
 static void sayStart(void) {
     if (!sayBub)
-        sayBub = SPR_addSprite(&krang_inv_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        sayBub = SPR_addSprite(LRES(krang_inv_bubble), -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (sayBub) SPR_setDepth(sayBub, SPR_MIN_DEPTH);
     sayT = SAY_T;
 }

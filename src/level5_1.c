@@ -39,6 +39,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "level5_1.h"          // pal_freeway, bg_freeway_*, fw_* (rescomp)
 #include "level5_1_far.h"     // (14/11) fw_thr_*, fw_missile, fw_tire, fw_bomb_boom, fw_moto_alone, fw_tire_pile (FAR)
@@ -1052,8 +1053,8 @@ static void pizzaUpdate(Player** pls, u8 nPl, s16 camX) {
         SPR_setAutoAnimation(pzSpr, FALSE);
     }
     if (pzSt == PZ_WAIT) {
-        if (pzBubSt == 0 && camX >= PZ_BUB_CAM && sprVramFits(pizza_time_bubble.maxNumTile)) {
-            pzBub = SPR_addSprite(&pizza_time_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (pzBubSt == 0 && camX >= PZ_BUB_CAM && sprVramFits(LRES(pizza_time_bubble)->maxNumTile)) {
+            pzBub = SPR_addSprite(LRES(pizza_time_bubble), -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (pzBub) {
                 SPR_setDepth(pzBub, SPR_MIN_DEPTH);
                 pzBubSt = 1; pzBubT = 0;

@@ -1,4 +1,5 @@
 #include "pause_menu.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "hud.h"       // playerJoy
 #include "level1.h"    // hud_font: la fuente que cargan los tres niveles
 #include "audio.h"     // pause_sfx
@@ -141,7 +142,7 @@ static void restoreUnderBox(void) {
             VDP_setTileMapXY(BG_A, savedMap[r * PAUSE_BOX_W + c], planeCol(c),
                              boxRow(r));
     VDP_loadTileData(savedSolid, SOLID_TILE, 1, CPU);
-    VDP_loadTileData(hud_font.tiles, TILE_FONT_INDEX, hud_font.numTile, CPU);
+    VDP_loadTileData(LRESLAT(hud_font)->tiles, TILE_FONT_INDEX, LRESLAT(hud_font)->numTile, CPU);
 }
 
 // Indice del color mas oscuro de PAL1 (sin contar el 0, que es transparente).
@@ -163,8 +164,8 @@ static u8 darkestPal1(void) {
 // (con el selector, que es de prueba, si se pintan: "1-1", "2-1"...).
 #define FONT_DIGIT0  ('0' - 32)
 static void opaqueFont(u8 bg, bool digits) {
-    const u32* src = hud_font.tiles;
-    u16 total = hud_font.numTile;
+    const u32* src = LRESLAT(hud_font)->tiles;
+    u16 total = LRESLAT(hud_font)->numTile;
     for (u16 t0 = 1; t0 < total; t0 += 8) {
         u16 n = (u16)((total - t0 < 8) ? (total - t0) : 8);
         if (!digits && t0 + n > FONT_DIGIT0 && t0 < FONT_DIGIT0 + 10) {

@@ -86,7 +86,7 @@
 // del logo de SEGA. Solo FULL (ni LITE ni MEGA5) y solo si no se fijo un idioma al compilar (-DTMNT_LANG=1|2 sigue dando una ROM de
 // un solo idioma). -DTMNT_MULTILANG=0 lo apaga. res/lang_multi.res (las imagenes ES / PT) solo entra en estas ROM.
 #ifndef TMNT_MULTILANG
-#define TMNT_MULTILANG 0   // (16/12) TODAVIA APAGADO: se enciende al terminar las 3 partes (textos, globos e imagenes)
+#define TMNT_MULTILANG (TMNT_FULL && !TMNT_MEGA5 && TMNT_LANG == TMNT_LANG_EN)   // (16/12) por defecto la FULL en ingles lleva los tres idiomas
 #endif
 #if TMNT_MULTILANG && (!TMNT_FULL || TMNT_MEGA5 || TMNT_LANG != TMNT_LANG_EN)
 #error "TMNT_MULTILANG: solo la edicion FULL en ingles (sin -DTMNT_LANG ni MEGA5)"

@@ -1,4 +1,5 @@
 #include "baxter_fly.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "baxter_fly_art.h"
 #include "difficulty.h"
@@ -372,8 +373,8 @@ static void insultTick(BaxterFly* b, s16 camX) {
     const u16 voF = (u16)(((u32) sizeof(baxter_insult_vo) * (IS_PAL_SYSTEM ? 50 : 60)) / BXF_VO_RATE);
     if (b->state == BXF_GONE || b->bubT >= (u16)(voF + BXF_BUB_TAIL_F)) { bubbleRelease(b); return; }
     b->bubT++;
-    if (!b->bub && SPR_getLargestFreeVRAMBlock() >= final_insult_bubble.maxNumTile) {
-        b->bub = SPR_addSprite(&final_insult_bubble, 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    if (!b->bub && SPR_getLargestFreeVRAMBlock() >= LRES(final_insult_bubble)->maxNumTile) {
+        b->bub = SPR_addSprite(LRES(final_insult_bubble), 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
         if (b->bub) SPR_setDepth(b->bub, SPR_MIN_DEPTH);
     }
     if (b->bub) {

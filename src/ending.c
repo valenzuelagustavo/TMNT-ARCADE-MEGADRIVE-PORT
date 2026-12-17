@@ -32,6 +32,7 @@
 // ===========================================================================
 
 #include "scenes.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "font_default.h"   // (23/11) FONT_DEFAULT_LOAD
 #include "level1.h"       // title_font, title_font_pal
 #include "roof_april.h"   // roof_bg_b (la ciudad de la intro, 256x224)
@@ -129,7 +130,7 @@ SceneId showEpilogue() {
     endMusicStart(music_epilogue);
 
     VDP_setScreenWidth320();
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(0);
     VDP_setTextPalette(PAL0);
@@ -422,7 +423,7 @@ SceneId showStaffCredits() {
     END_TRACE("C2");
     VDP_setScreenWidth256();
     VDP_setBackgroundColor(0);
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
 
     // Fondo y cuadros. VRAM: la ciudad, despues los cuadros y el logo.
     u16 idx = TILE_USER_INDEX;

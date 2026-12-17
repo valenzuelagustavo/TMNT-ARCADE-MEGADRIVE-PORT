@@ -47,6 +47,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "level4_1.h"          // pal_garage, bg_garage_*, garage_* (rescomp)
 #include "level4_1_far.h"      // (25/10) garage_capsule, cork_bubble (FAR)
@@ -904,8 +905,8 @@ static void pizzaUpdate41(Player** pls, u8 nPl, s16 camX) {
         }
     } else if (pzState == PZ_WAIT) {
         // El globo, una vez, apenas se frena.
-        if (pzBubSt == 0 && sprVramFits(pizza_time_bubble.maxNumTile)) {
-            pzBub = SPR_addSprite(&pizza_time_bubble, 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (pzBubSt == 0 && sprVramFits(LRES(pizza_time_bubble)->maxNumTile)) {
+            pzBub = SPR_addSprite(LRES(pizza_time_bubble), 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (pzBub) {
                 SPR_setDepth(pzBub, SPR_MIN_DEPTH);
                 pzBubSt = 1; pzBubT = 0;
@@ -1279,8 +1280,8 @@ static bool capsuleUpdate41(Player** pls, u8 nPl, s16 camX) {
         SPR_setAutoAnimation(capSpr, FALSE);
         SPR_setAnimAndFrame(capSpr, 0, 0);
         SPR_setDepth(capSpr, (s16)(-CAP_LANE));
-        if (sprVramFits(cork_bubble.maxNumTile)) {
-            capBub = SPR_addSprite(&cork_bubble, 0, -64, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (sprVramFits(LRES(cork_bubble)->maxNumTile)) {
+            capBub = SPR_addSprite(LRES(cork_bubble), 0, -64, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (capBub) SPR_setDepth(capBub, SPR_MIN_DEPTH);
         }
         XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
