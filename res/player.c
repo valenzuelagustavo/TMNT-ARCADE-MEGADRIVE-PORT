@@ -2392,9 +2392,37 @@ static const u16 turtleToysPal[16] = {
     RGB24_TO_VDPCOLOR(0xFF9200)    // 15 naranja, Mike
 };
 
+// (17/12) COLOR MODE = TOYS: los colores de los munecos de 1988 sobre las hojas de COMICS (mismos indices que turtleToysPal, sin arte
+// nuevo). Los indices se reparten asi (cada tortuga usa los suyos): 4 piel de Mike, 5 piel de Raph y sombra de piel de las otras,
+// 8 piel de Don, 12 piel de Leo, 9 bandana de Leo, 11 bandana de Don, 14 Raph, 15 Mike. Como las cuatro comparten PAL1 y las sombras
+// (2, 3, 5) son comunes, son un compromiso: la sombra de piel verdosa (5) se nota mas en Don (marron). El Mega Drive solo tiene 8
+// niveles por canal (512 colores): los valores salen de elegir, para cada indice, el color de la paleta MD con menor diferencia
+// (CIELAB) contra los colores de la foto, ponderado por los pixeles que cada tortuga usa de ese indice.
+// 1 contorno / sombra del piso (negro puro, igual que en todos los modos), 2 oliva oscuro, 3 verde oscuro, 4 turquesa (Mike), 5 verde,
+// 6 marron (caparazon, correas), 7 arena (plastron), 8 marron (Don), 9 azul (Leo), 10 gris oscuro (cinturon, armas),
+// 11 azul violaceo (Don), 12 oliva (Leo), 13 blanco hueso (ojos, hojas), 14 carmesi (Raph), 15 naranja cobrizo (Mike).
+static const u16 turtleToyFigPal[16] = {
+    RGB24_TO_VDPCOLOR(0x000000),
+    RGB24_TO_VDPCOLOR(0x000000),   // 1  contorno y sombra
+    RGB24_TO_VDPCOLOR(0x242400),   // 2  oliva oscuro
+    RGB24_TO_VDPCOLOR(0x244924),   // 3  verde oscuro
+    RGB24_TO_VDPCOLOR(0x24926D),   // 4  turquesa, piel de Mike
+    RGB24_TO_VDPCOLOR(0x496D49),   // 5  verde, piel de Raph / sombra de piel de las otras
+    RGB24_TO_VDPCOLOR(0x6D4924),   // 6  marron
+    RGB24_TO_VDPCOLOR(0xB69249),   // 7  arena, plastron
+    RGB24_TO_VDPCOLOR(0x6D4924),   // 8  marron, piel de Don
+    RGB24_TO_VDPCOLOR(0x0092DB),   // 9  azul, Leo
+    RGB24_TO_VDPCOLOR(0x494949),   // 10 gris oscuro
+    RGB24_TO_VDPCOLOR(0x244992),   // 11 azul violaceo, Don
+    RGB24_TO_VDPCOLOR(0x6D6D49),   // 12 oliva, piel de Leo
+    RGB24_TO_VDPCOLOR(0xDBDBDB),   // 13 blanco hueso
+    RGB24_TO_VDPCOLOR(0x920024),   // 14 carmesi, Raph
+    RGB24_TO_VDPCOLOR(0xDB6D24)    // 15 naranja cobrizo, Mike
+};
+
 const SpriteDefinition* playerSheetDef(u8 ch) {
 #if !TMNT_SLIM   // (07/12) LITE y (12/12) MEGA5: sin las hojas COMICS (*_player_toys no estan en la ROM, tools/gen_lite_res.py)
-    if (colorMode == COLOR_MODE_COMICS) {
+    if (colorMode == COLOR_MODE_COMICS || colorMode == COLOR_MODE_TOYS) {   // (17/12) TOYS usa las mismas hojas con otra paleta
         switch (ch & 3) {
             case 0:  return &leo_player_toys;
             case 1:  return &mike_player_toys;
@@ -2450,6 +2478,7 @@ static const u16 turtleEastmanPal[16] = {
 
 const u16* playerSheetPalette(void) {
     if (colorMode == COLOR_MODE_COMICS) return turtleToysPal;      // (06/12) manda sobre ARCADE
+    if (colorMode == COLOR_MODE_TOYS) return turtleToyFigPal;      // (17/12) idem: las hojas de COMICS con los colores de los munecos
     if (colorMode == COLOR_MODE_EASTMAN) return turtleEastmanPal;  // (13/12) idem
     const u16* base = ARCADE_COLORS() ? turtleArcadePal : leo_player.palette->data;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
     if (colorMode != COLOR_MODE_IDW) return base;

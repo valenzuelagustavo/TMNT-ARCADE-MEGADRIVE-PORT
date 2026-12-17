@@ -38,7 +38,7 @@
 #if TMNT_LITE
 #define OPT_COLOR_MAX COLOR_MODE_EASTMAN  // (07/12) LITE: sin las hojas COMICS de las tortugas (COLOR MODE = MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD)
 #else
-#define OPT_COLOR_MAX COLOR_MODE_COMICS
+#define OPT_COLOR_MAX COLOR_MODE_TOYS     // (17/12) FULL: ... -> COMICS -> TOYS (las mismas hojas con los colores de los munecos)
 #endif
 
 // Compatibilidad entre versiones de SGDK (el macro cambió de nombre)
@@ -2717,7 +2717,7 @@ SceneId gameModeSkip(SceneId s) {
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
 //   SOUND TEST    BGM00..BGM31 (sin la 01) -> A o C = play/stop (todas las pistas, sin codigos)
 //   MUSIC VOLUME  OFF, 01..10            -> bgmLevel / bgmEnabled (24/11 ON/OFF; 11/12 volumen: izquierda/derecha; A/C = silenciar y volver)
-//   COLOR MODE    MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD / COMICS -> colorMode (29/11; ver playerSheetPalette en player.c)
+//   COLOR MODE    MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD / COMICS / TOYS -> colorMode (29/11; ver playerSheetPalette en player.c)
 //   EXIT          START (o B en cualquier fila) vuelve a players
 // Los textos en pantalla van en INGLES, como el resto del juego.
 //
@@ -2892,7 +2892,7 @@ static void optDrawMusic(void) {
 #if !TMNT_MEGA5
 static void optDrawColor(void) {
     // (08/12) NORMAL se llama MEGA (default) y se suma ARCADE
-    optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "MIRAGE" : (colorMode == COLOR_MODE_COMICS) ? "COMICS"
+    optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "MIRAGE" : (colorMode == COLOR_MODE_COMICS) ? "COMICS" : (colorMode == COLOR_MODE_TOYS) ? "TOYS"
                               : (colorMode == COLOR_MODE_EASTMAN) ? "EASTMAN-LAIRD"
                               : (colorMode == COLOR_MODE_ARCADE) ? "ARCADE" : "MEGA");
 }
@@ -3053,7 +3053,7 @@ SceneId showOptions() {
 #if !TMNT_MEGA5
             case OPT_ROW_COLOR:
                 if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
-                    // (06/12) MEGA -> ARCADE -> MIRAGE -> EASTMAN-LAIRD (13/12) -> COMICS (izquierda: al reves; 08/12 NORMAL pasa a MEGA y entra ARCADE)
+                    // (06/12) MEGA -> ARCADE -> MIRAGE -> EASTMAN-LAIRD (13/12) -> COMICS -> TOYS (17/12) (izquierda: al reves; 08/12 NORMAL pasa a MEGA y entra ARCADE)
                     colorMode = optWrap(colorMode, (dir < 0) ? -1 : 1, COLOR_MODE_MEGA, OPT_COLOR_MAX);
                     optDrawColor();
                 }

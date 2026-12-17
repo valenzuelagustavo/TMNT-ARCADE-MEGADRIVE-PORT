@@ -987,6 +987,10 @@ const u16* playerSheetPalette(void);
 // (06/12) COMICS (antes TOYS; el IDW de bandanas rojas se llama MIRAGE en el menu): la paleta de prueba del artista (MODELO toy.png): hojas propias (leo_player_toys...) con los colores en los
 // indices de PAL1 de siempre (turtleToysPal en player.c); cada tortuga tiene su piel. Ver tools/gen_player_toy_sheets.py.
 #define COLOR_MODE_COMICS    4    // (13/12) era 3; EASTMAN-LAIRD entra antes
+// (17/12) TOYS: los colores de los munecos de la Playmates de 1988 (Leo oliva con bandana azul, Raph verde jade con roja, Mike turquesa
+// con naranja, Don marron con azul violaceo). Sin arte nuevo ni hojas nuevas: usa las hojas de COMICS (*_player_toys) con OTRA paleta de
+// PAL1 (turtleToyFigPal en player.c), asi que no suma nada a la ROM. Tambien va despues de COMICS y solo en FULL (LITE y MEGA5 no traen las hojas).
+#define COLOR_MODE_TOYS      5
 extern u8 colorMode;
 // (08/12) TRUE si las tortugas y los foot soldiers llevan los colores del arcade: COLOR MODE = ARCADE o el modo de juego ARCADE.
 #define ARCADE_COLORS()  (colorMode == COLOR_MODE_ARCADE || dificultad == DIFICULTAD_ARCADE)
