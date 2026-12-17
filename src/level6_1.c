@@ -29,7 +29,7 @@
 //
 // Sin jefe: el nivel se gana con las oleadas limpias al llegar al final (09/11: y la camioneta
 // que se lleva a las tortugas), y sigue la imagen del choque (SCENE_CUT_VAN).
-// Musica: music_skate, "16 - Highway Chaser (Scene 3-2)".
+// Musica: music_skate, "16 - Highway Chaser (Scene 3-2)"; en Mega Mode music_skate_mega (16/12).
 // ===========================================================================
 
 #include <genesis.h>
@@ -1448,7 +1448,8 @@ static const StageLevel level61 = {
     .noClearMusic = TRUE,           // (09/11) sin el tema de nivel completo: directo a la cutscene
     .levelDismiss = lvl61Dismiss,
     .levelEnemyBoom = lvl61EnemyBoom,
-    .music        = music_skate,
+    .music        = music_skate,        // Arcade Mode: "16 - Highway Chaser"
+    .musicMega    = music_skate_mega,   // (16/12) Mega Mode: "31 - Highway Chaser (Mega Mode)" (la pausa deja elegir el del Arcade)
     .musicVol     = 80,
     .autoScrollQ  = LVL61_SCROLL_Q,
     .autoScrollVisQ = LVL61_SCROLL_VIS_Q,

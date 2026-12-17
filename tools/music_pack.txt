@@ -35,3 +35,4 @@ music_scene_clear|music/09 - Scene Clear Theme 1.vgm
 music_konami|music/23 - Konami Logo.vgm
 music_hiscore|music/29 - Enter Your Name.vgm
 music_level3_mega|music/30 - The Sewers (Mega Mode).vgm
+music_skate_mega|music/31 - Highway Chaser (Mega Mode).vgm

@@ -78,6 +78,7 @@ SFX_ALIAS = {
 # --- 3. Pistas del paquete XGM2 que LITE no usa -> VGM vacio --------------------------------------
 STUB_TRACKS = [
     'music/10 - The Sewers.vgm',                         # el del ARCADE (LITE solo tiene el de Mega Mode, el 30)
+    'music/16 - Highway Chaser.vgm',                     # (16/12) idem del skate: el del ARCADE (LITE solo lleva el 31, el de Mega Mode)
     'music/00 - SanSenpai Credit.vgm',                   # credito de SanSenpai35
     'music/02 - Character Profiles.vgm',                 # perfiles
     'music/15 - Spring is Here (Cutscene).vgm',          # cutscene de la ciudad

@@ -2707,7 +2707,7 @@ SceneId gameModeSkip(SceneId s) {
 //   CONTINUE      00..09                 -> continuesIniciales
 //   CONTROL PAD   TYPE A / B / C / D / E / F -> controlTipo (player.c; 13/12 E y F: C = especial, doble toque = correr)
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
-//   SOUND TEST    BGM00..BGM30 (sin la 01) -> A o C = play/stop (todas las pistas, sin codigos)
+//   SOUND TEST    BGM00..BGM31 (sin la 01) -> A o C = play/stop (todas las pistas, sin codigos)
 //   MUSIC VOLUME  OFF, 01..10            -> bgmLevel / bgmEnabled (24/11 ON/OFF; 11/12 volumen: izquierda/derecha; A/C = silenciar y volver)
 //   COLOR MODE    MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD / COMICS -> colorMode (29/11; ver playerSheetPalette en player.c)
 //   EXIT          START (o B en cualquier fila) vuelve a players
@@ -2800,6 +2800,7 @@ static const u8* const soundTracks[] = {
     music_gameover,         // 28 Game Over
     music_hiscore,          // 29 Enter Your Name (02/12)
     music_level3_mega,      // 30 The Sewers (Mega Mode) (03/12)
+    music_skate_mega,       // 31 Highway Chaser (Mega Mode) (16/12)
 };
 #define SOUND_TRACK_COUNT  (sizeof(soundTracks) / sizeof(soundTracks[0]))
 
