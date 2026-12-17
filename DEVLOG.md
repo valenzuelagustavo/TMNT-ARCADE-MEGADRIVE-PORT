@@ -9696,3 +9696,6 @@ El artista mando "modelo arcade turtles.png" y "paleta turtles arcade.act". El m
 - "29 - Opening Demo.vgm" (nuevo) NO se uso: la intro usa el WAV cantado (intro_title_pcm), no un vgm. Quedo en res/music/nuevas_16-12/.
 - La eleccion MEGA/ARCADE de la pausa es una sola para todo el juego (musicArcadeChoice no se reinicia por nivel): si se pasa a ARCADE en el sewer, el skate tambien arranca con el del Arcade.
 - Probado SOLO en emulador (sin audio: se mira que pista reproduce el driver, no se escucho): el skate en Mega Mode arranca con la pista 31 (pack+30), la pausa muestra MUSIC: MEGA, A la cambia a ARCADE y de vuelta, y al reanudar suena la pista 16 (pack+11). NO probado en consola, no escuchado de oido, y no se medio el tamano de la ROM FULL/MEGA5 (el .vgm suma ~78 KB, XGM2 comparte las muestras PCM).
+
+## 442 - 16/12 - Version 0.8.4
+`GAME_VERSION` en `src/scenes.c` pasa de "0.8.3" a "0.8.4" (se ve en el menu de titulo junto a la fecha del build). Incluye lo del 15 y 16/12: Frosty con saltos altos y misil apuntado como el NES, paleta nueva de las tortugas en el modo arcade y el tema de Mega Mode del skate con eleccion en la pausa. Solo cambia el texto; no lo compile ni lo probe en consola.
