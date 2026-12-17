@@ -674,9 +674,10 @@ SceneId showCutTechnodrome(void) {
         if (!t) continue;
         SPR_setAutoAnimation(t, FALSE);
         SPR_setAnimAndFrame(t, 0, 0);
-        // Leo y Mike estan dibujados mirando a la izquierda, Don y Raph a la derecha; las de la izquierda de la pantalla miran a la derecha
+        // (17/12) Estaba al reves (reporte de Gustavo): Leo y Mike vienen dibujados con el arma del lado derecho de la imagen, Don y
+        // Raph del izquierdo. Las de la mitad izquierda de la pantalla tienen que mirar a la derecha y las de la derecha a la izquierda.
         const bool nativeLeft = (ch < 2);
-        SPR_setHFlip(t, nativeLeft ? (cx <= 160) : (cx > 160));
+        SPR_setHFlip(t, nativeLeft ? (cx > 160) : (cx <= 160));
         tchTT[k].spr = t;
         tchTT[k].x0 = cx;
         tchTT[k].tx = (s16)(160 + (cx - 160) / 6);
