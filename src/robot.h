@@ -189,6 +189,11 @@
 #define ROBOT_BUBBLE_DY       92   // borde de arriba: pies - esto
 #define ROBOT_BUBBLE_T        96   // frames maximos en pantalla
 #define ROBOT_BUBBLE_MIN_Y    34   // no se mete en el HUD
+// (17/12) La voz "Do not resist us" suena UNA sola vez por tanda (aunque salgan 3 robots) y su globo sale con ella.
+#define ROBOT_SAY_T          72    // frames con el globo de la voz (la voz dura ~1,08 s)
+#define ROBOT_SAY_WAIT       90    // frames que espera VRAM para mostrarlo; si no entra, no sale
+#define ROBOT_SAY_GROUP_T   480    // otra voz solo si pasaron tantos frames desde la ultima (~8 s)
+#define ROBOT_BUBBLE_TILES   32    // 64x32 px
 
 // Electrocución del agarre: 1 barra cada 2 segundos.
 #define ROBOT_ELECTRO_SECONDS  2
@@ -235,6 +240,8 @@ typedef struct {
     // (11/10) Globo "Do not resist us"
     Sprite*     bubble;
     u16         bubbleT;
+    u8          bubbleSay;     // (17/12) 1 = el globo acompana a la voz del robot al salir del suelo (no al agarre)
+    u8          sayWait;       // (17/12) frames que le quedan para conseguir VRAM y mostrar el globo de la voz
 
     // Proyectil LÁSER (vida independiente)
     // (08/11) ROM: 3 rayos, uno cada 4 frames
