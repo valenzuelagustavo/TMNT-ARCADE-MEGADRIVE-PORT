@@ -352,12 +352,24 @@ static const TechnoWave botWaves[] = {
 #define L8_ROB_SPAWN_DX 210          // 1er robot: borde izquierdo de pantalla + esto (los otros, 40 menos cada uno)
 static Robot rob8[L8_ROB_N];
 
-static bool rob8Spawn(u8 i, s16 camX) {
+// (17/12) Los mismos 3 robots, ARRIBA, despues de la oleada de la puerta de los foots (topWaves[L8_ROB_TOP_WAVE], x 760): cuando
+// caen los 3 morados que salen por el hueco la camara sigue trabada y salen los robots; recien cuando se destruyen los 3 se suelta.
+// Las lanes son las de arriba (L8_TOP_LANE_T / _B) y el tope derecho es el borde de pantalla (la camara esta quieta).
+#define L8_ROB_TOP_WAVE     1        // indice en topWaves de la oleada de la puerta
+#define L8_ROB_TOP_START   40        // cuadros entre que cae el ultimo foot y sale el 1er robot
+#define L8_ROB_TOP_MAX_PAD 24        // tope derecho de arriba: borde derecho de pantalla - esto
+
+static bool rob8Spawn(u8 i, s16 camX, bool top) {
     if (!sprVramFits(robot_whip.maxNumTile)) return FALSE;
-    static const s16 laneY[L8_ROB_N] = { 2716, 2756, 2796 };
+    static const s16 laneBot[L8_ROB_N] = { 2716, 2756, 2796 };
+    static const s16 laneTop[L8_ROB_N] = {  148,  188,  228 };
     robotInit(&rob8[i]);
-    robotSetBounds(&rob8[i], (s16)(camX + L8_ROB_MIN_DX), L8_ROB_MAX_X, L8_BOT_LANE_T, L8_BOT_LANE_B);
-    robotSpawn(&rob8[i], (s16)(camX + L8_ROB_SPAWN_DX - i * 40), laneY[i]);
+    if (top)
+        robotSetBounds(&rob8[i], (s16)(camX + L8_ROB_MIN_DX), (s16)(camX + SCREEN_W - L8_ROB_TOP_MAX_PAD),
+                       L8_TOP_LANE_T, L8_TOP_LANE_B);
+    else
+        robotSetBounds(&rob8[i], (s16)(camX + L8_ROB_MIN_DX), L8_ROB_MAX_X, L8_BOT_LANE_T, L8_BOT_LANE_B);
+    robotSpawn(&rob8[i], (s16)(camX + L8_ROB_SPAWN_DX - i * 40), top ? laneTop[i] : laneBot[i]);
     return TRUE;
 }
 
@@ -720,6 +732,7 @@ SceneId showScene81() {
     u8   robSt = 0;                    // (18/11) robots del latigo: 0 sin salir, 1 en pelea, 2 destruidos
     u8   robSpawned = 0;
     u16  robCd = 0, robWait = 0;
+    u8   robTopSt = 0;                 // (17/12) robots de la puerta de los foots (arriba): 0 sin salir, 1 en pelea, 2 destruidos
     bool bossStarted = FALSE;
     u8   bossMusicDelay = 0;     // (16/11) frames hasta arrancar el tema del jefe (tras el XGM2_stop)
     u8   bossDoorSfxDelay = 0;   // (16/11) frames hasta el portazo (capsule_door_sfx)
@@ -1090,12 +1103,42 @@ SceneId showScene81() {
                 waveSpawned++;
                 alive++;
             }
-            if (waveSpawned >= waveTot && alive == 0 && !pilHold && robSt != 1) camLockX = -1;
+            // (17/12) con la oleada de la puerta limpia, la camara sigue trabada hasta que caen los 3 robots de arriba
+            const bool robTopHold = (phase == PH_TOP && topIdx == L8_ROB_TOP_WAVE && robTopSt != 2);
+            if (waveSpawned >= waveTot && alive == 0 && !pilHold && robSt != 1 && !robTopHold) camLockX = -1;
         }
 
         // (18/10) La Y de camara para lo que dibuja enemy.c (soldiers y sus
         // proyectiles) y player.c.
         stageCamY = cameraY;
+
+        // --- (17/12) Los 3 robots del latigo despues de la oleada de la puerta de los foots (arriba) ---------
+        // Salen al caer el ultimo morado de la puerta; la camara queda quieta y se suelta cuando los 3 estan destruidos
+        // (ver robTopHold en el spawn de la oleada). Mismo pool y misma logica que los de antes de Traag (mas abajo).
+        if (phase == PH_TOP && robTopSt == 0 && topIdx == L8_ROB_TOP_WAVE && wave == &topWaves[L8_ROB_TOP_WAVE] &&
+            waveSpawned >= waveTot && alive == 0 && !pilHold) {
+            robTopSt = 1;
+            camLockX = cameraX;
+            robCd = L8_ROB_TOP_START; robWait = 0; robSpawned = 0;
+        }
+        if (robTopSt == 1) {
+            camLockX = cameraX;
+            if (robCd) robCd--;
+            if (robSpawned < L8_ROB_N && !robCd) {
+                if (rob8Spawn(robSpawned, cameraX, TRUE)) {
+                    robSpawned++; robWait = 0; robCd = L8_ROB_GAP;
+                } else if (++robWait >= L8_ROB_GIVEUP) {
+                    robSpawned++; robWait = 0;       // sin VRAM: se saltea ese
+                }
+            }
+            rob8Update(pls, nPl, cameraX, fps);
+            if (robSpawned >= L8_ROB_N && !rob8AnyActive()) {
+                robTopSt = 2;
+                rob8Release();                       // el pool lo reusan los robots de abajo
+                robSpawned = 0;
+                camLockX = -1;
+            }
+        }
 
         // --- (18/11) Los 3 robots del latigo antes de Traag --------------------------------
         // Salen al limpiar la ultima oleada con la camara ya al fondo; camara trabada hasta que caen
@@ -1110,7 +1153,7 @@ SceneId showScene81() {
             camLockX = cameraX;
             if (robCd) robCd--;
             if (robSpawned < L8_ROB_N && !robCd) {
-                if (rob8Spawn(robSpawned, cameraX)) {
+                if (rob8Spawn(robSpawned, cameraX, FALSE)) {
                     robSpawned++; robWait = 0; robCd = L8_ROB_GAP;
                 } else if (++robWait >= L8_ROB_GIVEUP) {
                     robSpawned++; robWait = 0;       // sin VRAM: se saltea ese (como las oleadas)
