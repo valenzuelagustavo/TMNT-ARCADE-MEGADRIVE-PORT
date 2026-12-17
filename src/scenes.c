@@ -2048,6 +2048,11 @@ SceneId showSegaIntro() {
     SYS_doVBlankProcess();
 
     clearScene();
+#if TMNT_MULTILANG
+    // (16/12) Despues del logo de SEGA, una sola vez por encendido: el selector de idioma (lang_select.c)
+    static bool langAsked = FALSE;
+    if (!langAsked) { langAsked = TRUE; return SCENE_LANGUAGE; }
+#endif
     // (14/10) Sigue el logo animado de KONAMI (src/konami_logo.c)
     return SCENE_KONAMI;
 }

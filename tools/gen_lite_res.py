@@ -50,7 +50,8 @@ STUB_VGM = 'music/lite/silence.vgm'
 MARK = '//LITE '
 
 # --- 1. Entradas que se sacan -------------------------------------------------------------------
-DROP_FILES = ['cut_city.res', 'cut_city_far.res', 'cut_skate_far.res', 'profiles.res',      # todo el archivo
+DROP_FILES = ['lang_multi.res',   # (16/12) las imagenes ES / PT de la FULL con selector de idioma (TMNT_MULTILANG): LITE es de un solo idioma
+              'cut_city.res', 'cut_city_far.res', 'cut_skate_far.res', 'profiles.res',      # todo el archivo
               'level_snow.res', 'level_snow_far.res', 'level_dojo.res', 'level_dojo_far.res']   # (07/12) sin 3-1 (nieve) ni 5-2 (dojo)
 DROP_NAMES = {                                                                          # solo estas entradas
     'chars.res': ['leo_player_toys', 'mike_player_toys', 'don_player_toys', 'raph_player_toys'],
@@ -158,7 +159,7 @@ def make_stubs():
 # --- 5. (12/12) Perfil de cada edicion ----------------------------------------------------------
 # MEGA5 = FULL (mapper SSF, tope de 5 MB) menos: hojas COMICS, selector MEGA / ARCADE, intro cantada, cutscene de la ciudad, perfiles,
 # SFX unificados y jefes en APLIB. Conserva los voice over, la nieve, el dojo, el skate, el credito de SanSenpai y las iniciales.
-MEGA5_DROP_FILES = ['cut_city.res', 'cut_city_far.res', 'profiles.res']
+MEGA5_DROP_FILES = ['lang_multi.res', 'cut_city.res', 'cut_city_far.res', 'profiles.res']   # (16/12) lang_multi.res: solo la FULL lleva los tres idiomas
 MEGA5_DROP_NAMES = {
     'chars.res': DROP_NAMES['chars.res'],
     'mode_select.res': DROP_NAMES['mode_select.res'],

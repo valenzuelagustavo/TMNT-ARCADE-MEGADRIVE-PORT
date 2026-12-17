@@ -44,6 +44,9 @@ int main()
         case SCENE_SEGA:
             currentScene = showSegaIntro();
             break;
+        case SCENE_LANGUAGE:                // (16/12) selector de idioma (TMNT_MULTILANG)
+            currentScene = showLanguageSelect();
+            break;
         case SCENE_KONAMI:
             currentScene = showKonamiIntro();
             break;

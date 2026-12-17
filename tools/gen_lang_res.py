@@ -13,7 +13,7 @@ Los .res que se SUBEN al repositorio son los de INGLES (el build de siempre, sin
 tools/mapper/build_rom_*.bat con un idioma lo corren antes de compilar y vuelven a poner "en" al terminar.
 Lo que no esta en la tabla es igual en los tres idiomas.
 """
-import glob, os, sys
+import glob, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 RES = os.path.join(ROOT, 'res')
@@ -102,6 +102,8 @@ def apply(lang):
             repl[('"' + a.get(l, a['en']) + '"').encode()] = ('"' + target + '"').encode()
     changed, total = [], 0
     for f in sorted(glob.glob(os.path.join(RES, '*.res'))):
+        if os.path.basename(f) == 'lang_multi.res':
+            continue          # (16/12) sus rutas son SIEMPRE las de cada idioma (fuentes latinas, imagenes ES / PT): ver multi()
         b = open(f, 'rb').read()
         o = b
         for k, v in repl.items():
@@ -113,7 +115,34 @@ def apply(lang):
             open(f, 'wb').write(b)
             changed.append(os.path.basename(f))
     print('idioma %s: %s' % (lang, ('reescritos ' + ', '.join(changed)) if changed else 'los .res ya estaban asi'))
+    multi(lang)
     return 0
+
+
+MULTI_RES = 'lang_multi.res'
+MULTI_MARK = b'//LANG '
+MULTI_ENTRY = re.compile(rb'^\s*[A-Z]+\s+\w+\s+"')
+
+
+def multi(lang):
+    """(16/12) res/lang_multi.res = las imagenes ES / PT de la FULL con selector de idioma (TMNT_MULTILANG). Solo la ROM en ingles
+    (`en`) lo lleva: las ROM ES / PT son de un idioma fijo (ya usan las imagenes de su idioma en los .res de siempre), asi que aca
+    se COMENTAN sus entradas (//LANG ) y al volver a `en` se descomentan."""
+    f = os.path.join(RES, MULTI_RES)
+    if not os.path.isfile(f):
+        return
+    b = open(f, 'rb').read()
+    out = []
+    for l in b.split(b'\n'):
+        if lang == 'en' and l.startswith(MULTI_MARK):
+            l = l[len(MULTI_MARK):]
+        elif lang != 'en' and MULTI_ENTRY.match(l):
+            l = MULTI_MARK + l
+        out.append(l)
+    nb = b'\n'.join(out)
+    if nb != b:
+        open(f, 'wb').write(nb)
+        print('%s: %s' % (MULTI_RES, 'entradas apagadas (ROM de un solo idioma)' if lang != 'en' else 'entradas encendidas'))
 
 
 def main():

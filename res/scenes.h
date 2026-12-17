@@ -66,7 +66,8 @@ typedef enum {
     SCENE_GAME_OVER,
     SCENE_HISCORE_ENTRY,// (20/10) carga de iniciales (hiscore.c)
     SCENE_HISCORE_BOARD,// (20/10) "BEST 10 PLAYERS"
-    SCENE_DEMO          // (10/12) modo atracto: un nivel al azar jugado por la CPU (demo.c), antes de los perfiles
+    SCENE_DEMO,         // (10/12) modo atracto: un nivel al azar jugado por la CPU (demo.c), antes de los perfiles
+    SCENE_LANGUAGE      // (16/12) seleccion de idioma (lang_select.c), solo TMNT_MULTILANG: despues del logo de SEGA
 } SceneId;
 
 // (03/11) MODO DE JUEGO (pantalla showModeSelect, scenes.c).
@@ -94,6 +95,7 @@ SceneId gameModeSkip(SceneId s);
 
 // Prototipos de las funciones de cada escena
 SceneId showSegaIntro();
+SceneId showLanguageSelect(void);   // (16/12) lang_select.c
 SceneId showKonamiIntro();
 SceneId showPoweredByIntro();
 SceneId showSGDKIntro();
