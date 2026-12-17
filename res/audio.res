@@ -442,7 +442,9 @@ WAV van_crash_sfx           "audio/6650/gen/van_crash.wav" XGM2 6650
 // (17/12) Rugido de la explosion del Technodrome del EPILOGO (ending.c, epxIntro): el audio de la grabacion del epilogo del arcade,
 // 7,75 s (tools/gen_epilogue_boom.py), 51 KB. Suena una vez, a los 0,95 s de la intro. LITE no lo lleva (gen_lite_res.py): encadena
 // tres explosiones de foot soldiers.
-WAV epilogue_boom_sfx       "audio/6650/gen/epilogue_boom.wav" XGM2 6650
+// (17/12) APAGADO: con esta muestra (51 KB, y va en NEAR porque la lee el Z80) mas el Fire alternativo, lo NEAR paso de 3 MB por 29,9 KB.
+// Se vuelve a prender con EPX_ROAR 1 en src/ending.c cuando haya ~52 KB libres en NEAR.
+//WAV epilogue_boom_sfx       "audio/6650/gen/epilogue_boom.wav" XGM2 6650
 // (18/10) A MEDIA FRECUENCIA (6650 Hz, se toca con halfRate en level8_1.c):
 // son 8 s en loop y a 13300 ocupaban 106 KB; con eso la ROM pasaba los 4 MB.
 // (18/10) LOOP CORTO: 4 ciclos (1,617 s) de elevator_tecnodrome.wav con volumen

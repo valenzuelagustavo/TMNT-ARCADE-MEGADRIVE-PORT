@@ -141,9 +141,14 @@ static const struct { LStr text; u16 row; } epiLines[] = {
 //                  (los huecos de la ventana, igual que las tortugas de showCutTechnodrome); desde 3,3 s la pantalla se va al blanco
 //    ~5,7 s        todo blanco: se cambia al fondo del epilogo (Technodrome destruido) sin que se vea
 //    5,7 - 8,0 s   fundido de blanco a la paleta del fondo del epilogo; a los 8,75 s entran la musica y el texto (los ve el codigo de abajo)
-// SONIDO: FULL, el rugido de la grabacion (epilogue_boom_sfx, 7,75 s, desde 0,95 s; tools/gen_epilogue_boom.py); LITE (no lo lleva, 51 KB)
-// encadena tres explosiones de foot soldiers, como el choque de la camioneta (cutCrashSfx). START corta la intro.
+// SONIDO: tres explosiones de foot soldiers encadenadas, como el choque de la camioneta (cutCrashSfx). El rugido de la grabacion del arcade
+// (epilogue_boom_sfx, 7,75 s, tools/gen_epilogue_boom.py) queda apagado con EPX_ROAR 0 (ver arriba: no entra en NEAR). START corta la intro.
 // Tiempos en centesimas de segundo (epxCs los pasa a cuadros NTSC / PAL).
+// (17/12) EPX_ROAR 1 = el rugido del arcade (epilogue_boom_sfx, 51 KB) en FULL. En 0 (hoy) suenan tres explosiones de foot soldiers,
+// como en LITE: el audio va en la zona NEAR (los primeros 3 MB, que el Z80 lee directo) y con el rugido + el Fire alternativo la ROM FULL
+// quedo 29,9 KB pasada del limite (check_mapper). Para volver a prenderlo: EPX_ROAR 1, descomentar la linea WAV de res/audio.res y
+// agregar 'epilogue_boom_sfx' a la lista de audio.res de tools/gen_lite_res.py; hace falta liberar al menos ~52 KB de NEAR.
+#define EPX_ROAR           0
 #define EPX_GAP_A        1664      // 0xD000 / 32: hueco de la ventana (la ventana se manda a 0xE000)
 #define EPX_GAP_B        1976      // 0xF700 / 32
 #define EPX_GAP_A_LEN     128
@@ -279,7 +284,7 @@ static void epxIntro(void) {
     bool floorOn = FALSE;
     u8 nextBoom = 0;
     const u16 frameTicks = (u16)((4 * epxFps + 30) / 60);              // cada cuadro de la explosion dura 4 cuadros de 1/60 s (0,47 s en total: asi entran mas en tres lugares)
-    const u16 tSfx = epxCs(EPX_T_SFX), tSwap = epxCs(EPX_T_SWAP);
+    const u16 tSwap = epxCs(EPX_T_SWAP);
     const u16 tRedA = epxCs(EPX_T_RED_A), tRedB = epxCs(EPX_T_RED_B);
     const u16 tWhA = epxCs(EPX_T_WHITE_A), tWhB = epxCs(EPX_T_WHITE_B);
 
@@ -313,11 +318,10 @@ static void epxIntro(void) {
         epxPalette(b0, b1, redK, whiteK);
 
         // Sonido
-        if (t == tSfx) {
-#if TMNT_FULL
+#if EPX_ROAR && TMNT_FULL
+        if (t == tSfx)
             XGM2_playPCMEx(epilogue_boom_sfx, sizeof(epilogue_boom_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
 #endif
-        }
 
         // Explosiones: las que estan en curso avanzan de cuadro, y las que tocan arrancan en un lugar libre
         for (u8 k = 0; k < EPX_SLOTS; k++) {
@@ -334,7 +338,7 @@ static void epxIntro(void) {
             SPR_setPosition(spr[k], (s16)(epxBooms[nextBoom].x - 32), (s16)(epxBooms[nextBoom].y - 32));
             SPR_setFrame(spr[k], 0);
             SPR_setVisibility(spr[k], VISIBLE);
-#if !TMNT_FULL
+#if !(EPX_ROAR && TMNT_FULL)
             if ((nextBoom % 3) == 0)
                 XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
                                (nextBoom & 1) ? SOUND_PCM_CH3 : SOUND_PCM_CH2, 15, TRUE, FALSE);
