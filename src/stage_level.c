@@ -170,6 +170,7 @@ static u16 aliveCap(bool dos) {
                 : (cur->maxAlive1P ? cur->maxAlive1P : STAGE_MAX_ALIVE_1P);
     return (v > MAX_ENEMIES) ? MAX_ENEMIES : v;
 }
+u16 stageLastDma;                   // (17/12) bytes de DMA encolados en el cuadro anterior (ver stage_level.h)
 static s16 stageCamXv;              // (12/10) la camara en curso (para los actores)
 static s16 stageSpawnY;             // (12/10) y de STAGE_JUMP_IN / STAGE_IN_PLACE
 static s16 stageTruckVxQ;            // (18/11) velocidad en X (Q8) del que salta de la camioneta (STAGE_FROM_TRUCK_JUMP)
@@ -2016,6 +2017,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         heapGuardFix();                 // (24/11) ver heap_guard.h
         cpuMeterTick(hudPl);
         SPR_update();
+        stageLastDma = DMA_getQueueTransferSize();   // (17/12) lo pide dojo_props (reparacion de sprites fijos)
         SYS_doVBlankProcess();
     }
 

@@ -143,10 +143,16 @@ void dojoTigerInit(void) {
     buildFlashPals();
 }
 
-void dojoTigerHeal(void) {
+// (17/12) Los sprites de cuadro fijo (puerta pintada y silueta) de los tigres dormidos / en el aviso: dojo_props.c les pide
+// volver a subir los tiles de a uno (antes se soltaban y recreaban: dojoTigerHeal).
+u8 dojoTigerFixedSprites(Sprite** out) {
+    u8 n = 0;
     for (u8 i = 0; i < TG_N; i++) {
-        if (tg[i].st == TS_DORMANT || tg[i].st == TS_FLASH) { sprFree(&tg[i].door); sprFree(&tg[i].sil); }
+        if (tg[i].st != TS_DORMANT && tg[i].st != TS_FLASH) continue;
+        if (tg[i].door) out[n++] = tg[i].door;
+        if (tg[i].sil)  out[n++] = tg[i].sil;
     }
+    return n;
 }
 
 void dojoTigerRelease(void) {

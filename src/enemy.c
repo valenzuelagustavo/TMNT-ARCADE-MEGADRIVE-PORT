@@ -1169,6 +1169,7 @@ static Boomerang boomerangs[MAX_BOOMERANGS];
 u8 sprDefragLock = 0;
 u16 sprDefragCount = 0;     // (09/11) cuantas veces se desfragmento (ver enemy.h)
 void (*sprDefragHook)(void) = NULL;     // (13/12) ver enemy.h
+void sprReupload(Sprite* s) { if (s) s->status |= 0x0004; }      // (17/12) NEED_TILES_UPLOAD (privado de sprite_eng.c; igual que scenes.c)
 
 // (27/11) Tiles que un nivel aparta para un sprite que NO puede fallar (el globo de la pizza del sewer):
 // mientras sea != 0 los demas pedidos necesitan ese margen de mas. 0 = sin reserva (el resto de los niveles).

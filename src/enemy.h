@@ -1538,6 +1538,10 @@ extern u16 sprDefragCount;
 // (13/12) Si no es NULL, sprVramFits lo llama justo despues de desfragmentar (antes del SPR_update del cuadro). Lo usa la
 // perforadora de la nieve (snow_drill.c): 240 tiles que la mudanza vuelve a subir de a poco, y mientras tanto se veia basura.
 extern void (*sprDefragHook)(void);
+// (17/12) Pide que el SPR_update siguiente vuelva a subir los tiles del cuadro actual de un sprite (bit NEED_TILES_UPLOAD de
+// sprite_eng.c). Repara un sprite de cuadro fijo cuya subida se perdio por la cola de DMA, SIN soltarlo y recrearlo (eso
+// pedia VRAM de nuevo y hacia parpadear al sprite). NULL se ignora.
+void sprReupload(Sprite* s);
 // (12/10) TRUE en la Scene 6 (patinetas): la caminata usa la pose quieta.
 extern bool enemySkateMode;
 bool sprVramFits(u16 need);

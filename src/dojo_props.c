@@ -690,43 +690,43 @@ static void palCycleRestore(void) {
 // que ocupaba el lugar antes (se veian los huecos rotos, con restos de otro sprite). Mismo remedio que level6_1.c (staticHeal):
 // unos cuadros despues de cada desfragmentacion (y otra vez mas tarde, por si la cola de DMA estaba llena) se sueltan esos
 // sprites; los bucles de arriba los vuelven a crear en el mismo cuadro con su cuadro actual, y eso los sube de nuevo entero.
-#define PHEAL_DELAY   4
-#define PHEAL_AGAIN  40
-// (29/11, 2) Tambien se repara sola cada PHEAL_PERIOD cuadros (huecos y la puerta/silueta del tigre, que se procesan ANTES
-// que el escorpion en el mismo cuadro: lo soltado se recrea sin que nadie les quite el lugar): una subida perdida sin
-// desfragmentacion de por medio (se vio la puerta del tigre rota hasta que salio) dura como mucho ~2,5 s.
-#define PHEAL_PERIOD 150
-static u16 phealSeen, phealPer;
-static u8  phealT, phealN;
+// (17/12) REPARACION SIN PARPADEO. Antes (157/158) se soltaban y recreaban todos los sprites fijos (huecos, puertas, canas,
+// puerta/silueta del tigre) cada ~2,5 s y despues de cada desfragmentacion. Soltar y recrear pide VRAM de nuevo (puede
+// no haber lugar -> el sprite desaparece unos cuadros) y sube TODOS los tiles juntos en un cuadro (hasta ~2,5 KB por hueco:
+// sumado a lo que ya sube el cuadro pasaba el tope de DMA y la subida se perdia: el sprite quedaba roto hasta la proxima
+// vuelta). Gustavo: "muchos parpadeos de graficos que se rompen y se arreglan, durante todo el nivel".
+// Ahora: de a UN sprite fijo por vez (round-robin) se pide volver a subir su cuadro actual (sprReupload), solo si el cuadro
+// anterior dejo poco DMA en cola (stageLastDma). Nada se suelta. Cada PHEAL_STEP cuadros uno; tras una desfragmentacion
+// (la mudanza si pierde subidas) PHEAL_FAST_T cuadros de a uno por cuadro.
+#define PHEAL_STEP      6          // cuadros entre pedidos en regimen normal
+#define PHEAL_FAST_T   90          // cuadros de ritmo rapido despues de desfragmentar
+#define PHEAL_BUDGET 3000          // si el cuadro anterior encolo mas que esto (bytes), se espera
+#define PHEAL_MAXSPR (HOLE_N + DOOR_N + CANE_LINES * CANE_PER_LINE + 8)
+static u16 phealSeen;
+static u8  phealPer, phealFast, phealRR;
 
 static void propsHeal(void) {
-    if (sprDefragCount != phealSeen) { phealSeen = sprDefragCount; phealT = PHEAL_DELAY; phealN = 2; }
-    if (++phealPer >= PHEAL_PERIOD) {
-        if (DMA_getQueueSize() + 8 < DMA_getMaxQueueSize()) {        // la cola, llena: el proximo cuadro
-            phealPer = 0;
-            if (!phealT) {                                           // (si hay una por desfragmentacion en curso, ella ya lo hace)
-                for (u16 i = 0; i < HOLE_N; i++) {
-                    if (hSpr[i]) { SPR_releaseSprite(hSpr[i]); hSpr[i] = NULL; hLook[i] = 0; }
-                }
-                dojoTigerHeal();
-            }
-        }
-    }
-    if (!phealT) return;
-    if (DMA_getQueueSize() + 8 >= DMA_getMaxQueueSize()) return;     // la cola, llena: despues
-    if (--phealT) return;
-    dojoTigerHeal();
-    for (u16 i = 0; i < HOLE_N; i++) {
-        if (hSpr[i]) { SPR_releaseSprite(hSpr[i]); hSpr[i] = NULL; hLook[i] = 0; }
-    }
-    for (u16 i = 0; i < DOOR_N; i++) doorRelease(i);
-    for (u16 l = 0; l < CANE_LINES; l++) caneReleaseLine(l);
-    if (--phealN) phealT = PHEAL_AGAIN;
+    if (sprDefragCount != phealSeen) { phealSeen = sprDefragCount; phealFast = PHEAL_FAST_T; }
+    if (phealFast) phealFast--;
+    if (phealPer < 255) phealPer++;
+    if (phealPer < (phealFast ? 1 : PHEAL_STEP)) return;
+    if (stageLastDma > PHEAL_BUDGET) return;           // cuadro cargado de DMA: se reintenta el que viene
+    Sprite* list[PHEAL_MAXSPR];
+    u8 n = 0;
+    for (u16 i = 0; i < HOLE_N; i++) if (hSpr[i]) list[n++] = hSpr[i];
+    for (u16 i = 0; i < DOOR_N; i++) if (dSpr[i]) list[n++] = dSpr[i];
+    for (u16 l = 0; l < CANE_LINES; l++)
+        for (u16 k = 0; k < CANE_PER_LINE; k++) if (caneSpr[l][k]) list[n++] = caneSpr[l][k];
+    n = (u8)(n + dojoTigerFixedSprites(&list[n]));
+    phealPer = 0;
+    if (!n) return;
+    if (++phealRR >= n) phealRR = 0;
+    sprReupload(list[phealRR]);
 }
 
 // ===========================================================================
 void dojoPropsInit(void) {
-    phealSeen = sprDefragCount; phealT = 0; phealN = 0; phealPer = 0;      // (29/11)
+    phealSeen = sprDefragCount; phealFast = 0; phealRR = 0; phealPer = 0;      // (29/11; 17/12)
     for (u16 i = 0; i < HOLE_N; i++) { hSt[i] = HS_DORMANT; hT[i] = 0; hSpr[i] = NULL; hLook[i] = 0; hArm[i] = 0; }
     hBubble = NULL;
     for (u16 i = 0; i < CND_N; i++) {

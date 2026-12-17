@@ -98,8 +98,9 @@ bool dojoTigerStart(u8 door);
 u16  dojoTigerAlive(void);
 bool dojoTigerGone(u8 door);   // (10/11) ya murio (el 2do tigre frena los huecos del piso)
 void dojoTigerRelease(void);
-// (29/11) Suelta la puerta pintada y la silueta (cuadros fijos que SGDK no vuelve a subir): dojoTigerUpdate las recrea
-// en el mismo cuadro y se suben de nuevo enteras. La llama dojo_props.c (propsHeal) por si una subida se perdio.
-void dojoTigerHeal(void);
+// (17/12) Puerta pintada y silueta (cuadros fijos que SGDK no vuelve a subir) de los tigres dormidos / en el aviso: las
+// devuelve en 'out' (hasta 2 por tigre) para que dojo_props.c (propsHeal) les pida volver a subir los tiles por si una
+// subida se perdio. Antes (29/11) se las soltaba y recreaba: pedia VRAM de nuevo y parpadeaban.
+u8 dojoTigerFixedSprites(Sprite** out);
 
 #endif
