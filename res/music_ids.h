@@ -10,7 +10,7 @@
 #define MUSIC_PACK_COUNT  31
 #define MUSIC_PACK_TRACK(n)  ((const u8*)music_pack + (n))
 
-#define music_level1               MUSIC_PACK_TRACK( 0)   /* music/04 - Fire.vgm */
+#define music_level1               MUSIC_PACK_TRACK( 0)   /* music/fire prueba samples switch bank.vgm */
 #define music_level2               MUSIC_PACK_TRACK( 1)   /* music/05 - April's Room.vgm */
 #define music_charselect           MUSIC_PACK_TRACK( 2)   /* music/03 - Choose Your Turtle.vgm */
 #define music_profiles             MUSIC_PACK_TRACK( 3)   /* music/02 - Character Profiles.vgm */

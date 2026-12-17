@@ -47,6 +47,10 @@ ACTIVE = os.path.join(BAK, 'ACTIVE')
 
 STUB_WAV = 'audio/lite/silence.wav'
 STUB_VGM = 'music/lite/silence.vgm'
+# (17/12) FIRE! (nivel 1-1): FULL toca la version alternativa del musico ("fire prueba samples switch bank", 2 bloques PCM mas: +8 KB de vgm);
+# LITE y MEGA5 siguen con el "04 - Fire" de siempre. tools/music_pack.txt (la fuente del paquete) apunta a la de FULL.
+FIRE_FULL = 'music/fire prueba samples switch bank.vgm'
+FIRE_SLIM = 'music/04 - Fire.vgm'
 MARK = '//LITE '
 
 # --- 1. Entradas que se sacan -------------------------------------------------------------------
@@ -237,6 +241,7 @@ def transform(fname, text):
             if m and m.group(2) == 'music_pack':
                 for t in P['tracks']:
                     l = l.replace('"%s"' % t, '"%s"' % STUB_VGM)
+                l = l.replace('"%s"' % FIRE_FULL, '"%s"' % FIRE_SLIM)    # (17/12) las ediciones recortadas conservan el Fire original
         out.append(l)
     return '\n'.join(out)
 
@@ -290,6 +295,8 @@ def apply(ed):
                  % (len(P['tracks']), ntrk))
     if (nstub > 0) != P['vo']:
         sys.exit('ERROR: voice over -> silencio: %d (edicion %s)' % (nstub, P['label']))
+    if '"%s"' % FIRE_FULL in a or '"%s"' % FIRE_SLIM not in a:
+        sys.exit('ERROR: el paquete de musica de %s tiene que usar %s (no la alternativa de FULL)' % (P['label'], FIRE_SLIM))
     if not re.search(r'^XGM2\s+music_intro_arcade\s+"', a, re.M):
         sys.exit('ERROR: no se pudo activar music_intro_arcade en audio.res (cambio esa linea?)')
     if re.search(r'^WAV\s+intro_title_pcm', a, re.M):

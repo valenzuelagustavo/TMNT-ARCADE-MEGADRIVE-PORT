@@ -2,7 +2,7 @@
 # El ORDEN es el indice de pista: no reordenar sin regenerar. Tras tocar este archivo: python tools/gen_music_pack.py
 # (reescribe el bloque MUSIC_PACK de res/audio.res y res/music_ids.h). Motivo: el rescomp de un XGM2 multi-pista COMPARTE las
 # muestras PCM iguales entre temas (las baterias del musico se repetian en cada tema: ~282 KB de PCM, ~72 KB distintas).
-music_level1|music/04 - Fire.vgm
+music_level1|music/fire prueba samples switch bank.vgm
 music_level2|music/05 - April's Room.vgm
 music_charselect|music/03 - Choose Your Turtle.vgm
 music_profiles|music/02 - Character Profiles.vgm
