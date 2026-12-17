@@ -11,7 +11,7 @@
 #define MUSIC_PACK_TRACK(n)  ((const u8*)music_pack + (n))
 
 #define music_level1               MUSIC_PACK_TRACK( 0)   /* music/fire prueba samples switch bank.vgm */
-#define music_level2               MUSIC_PACK_TRACK( 1)   /* music/05 - April's Room.vgm */
+#define music_level2               MUSIC_PACK_TRACK( 1)   /* music/aprils room prueba samples switch bank.vgm */
 #define music_charselect           MUSIC_PACK_TRACK( 2)   /* music/03 - Choose Your Turtle.vgm */
 #define music_profiles             MUSIC_PACK_TRACK( 3)   /* music/02 - Character Profiles.vgm */
 #define music_credits              MUSIC_PACK_TRACK( 4)   /* music/00 - SanSenpai Credit.vgm */
@@ -19,8 +19,8 @@
 #define music_continue             MUSIC_PACK_TRACK( 6)   /* music/27 - Continue.vgm */
 #define music_ending               MUSIC_PACK_TRACK( 7)   /* music/07 - April is Kidnapped.vgm */
 #define music_level3               MUSIC_PACK_TRACK( 8)   /* music/10 - The Sewers.vgm */
-#define music_garage               MUSIC_PACK_TRACK( 9)   /* music/11 - Parking Garage - The Factory.vgm */
-#define music_freeway              MUSIC_PACK_TRACK(10)   /* music/14 - Highway Blockade.vgm */
+#define music_garage               MUSIC_PACK_TRACK( 9)   /* music/parking garage prueba samples switch bank.vgm */
+#define music_freeway              MUSIC_PACK_TRACK(10)   /* music/highway blockade prueba samples bank.vgm */
 #define music_skate                MUSIC_PACK_TRACK(11)   /* music/16 - Highway Chaser.vgm */
 #define music_technodrome          MUSIC_PACK_TRACK(12)   /* music/17 - The Technodrome.vgm */
 #define music_stage2_1             MUSIC_PACK_TRACK(13)   /* music/08 - Downtown.vgm */
@@ -29,7 +29,7 @@
 #define music_spring               MUSIC_PACK_TRACK(16)   /* music/15 - Spring is Here (Cutscene).vgm */
 #define music_turtle_soup          MUSIC_PACK_TRACK(17)   /* music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm */
 #define music_techno_cutscene      MUSIC_PACK_TRACK(18)   /* music/18 - It's Technodrome (Cutscene).vgm */
-#define music_boss                 MUSIC_PACK_TRACK(19)   /* music/06 - Fight!.vgm */
+#define music_boss                 MUSIC_PACK_TRACK(19)   /* music/fight prueba samples switch bank.vgm */
 #define music_vs_krang             MUSIC_PACK_TRACK(20)   /* music/20 - VS. Krank.vgm */
 #define music_vs_shredder          MUSIC_PACK_TRACK(21)   /* music/22 - VS. Shredder.vgm */
 #define music_shogun               MUSIC_PACK_TRACK(22)   /* music/24 - Shogun.vgm */

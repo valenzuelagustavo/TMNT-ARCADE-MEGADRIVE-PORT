@@ -51,6 +51,13 @@ STUB_VGM = 'music/lite/silence.vgm'
 # LITE y MEGA5 siguen con el "04 - Fire" de siempre. tools/music_pack.txt (la fuente del paquete) apunta a la de FULL.
 FIRE_FULL = 'music/fire prueba samples switch bank.vgm'
 FIRE_SLIM = 'music/04 - Fire.vgm'
+# (17/12) Idem con otros 4 temas (April's Room, Parking Garage, Highway Blockade, Fight!): FULL toca las versiones nuevas del musico
+# ("... prueba samples ..."); LITE y MEGA5 conservan los originales. SLIM_SWAPS = [(version de FULL, version de las ediciones recortadas)].
+SLIM_SWAPS = [(FIRE_FULL, FIRE_SLIM),
+              ('music/aprils room prueba samples switch bank.vgm', "music/05 - April's Room.vgm"),
+              ('music/parking garage prueba samples switch bank.vgm', 'music/11 - Parking Garage - The Factory.vgm'),
+              ('music/highway blockade prueba samples bank.vgm', 'music/14 - Highway Blockade.vgm'),
+              ('music/fight prueba samples switch bank.vgm', 'music/06 - Fight!.vgm')]
 MARK = '//LITE '
 
 # --- 1. Entradas que se sacan -------------------------------------------------------------------
@@ -241,7 +248,8 @@ def transform(fname, text):
             if m and m.group(2) == 'music_pack':
                 for t in P['tracks']:
                     l = l.replace('"%s"' % t, '"%s"' % STUB_VGM)
-                l = l.replace('"%s"' % FIRE_FULL, '"%s"' % FIRE_SLIM)    # (17/12) las ediciones recortadas conservan el Fire original
+                for fa, sl in SLIM_SWAPS:
+                    l = l.replace('"%s"' % fa, '"%s"' % sl)    # (17/12) las ediciones recortadas conservan los temas originales
         out.append(l)
     return '\n'.join(out)
 
@@ -295,8 +303,9 @@ def apply(ed):
                  % (len(P['tracks']), ntrk))
     if (nstub > 0) != P['vo']:
         sys.exit('ERROR: voice over -> silencio: %d (edicion %s)' % (nstub, P['label']))
-    if '"%s"' % FIRE_FULL in a or '"%s"' % FIRE_SLIM not in a:
-        sys.exit('ERROR: el paquete de musica de %s tiene que usar %s (no la alternativa de FULL)' % (P['label'], FIRE_SLIM))
+    for fa, sl in SLIM_SWAPS:
+        if '"%s"' % fa in a or '"%s"' % sl not in a:
+            sys.exit('ERROR: el paquete de musica de %s tiene que usar %s (no la alternativa de FULL)' % (P['label'], sl))
     if not re.search(r'^XGM2\s+music_intro_arcade\s+"', a, re.M):
         sys.exit('ERROR: no se pudo activar music_intro_arcade en audio.res (cambio esa linea?)')
     if re.search(r'^WAV\s+intro_title_pcm', a, re.M):
