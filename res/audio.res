@@ -439,6 +439,10 @@ WAV motorcycle_sfx          "audio/6650/gen/motorcycle.wav" XGM2 6650
 // renderizado con tools/arcade_sfx/snd.c desde la placa de sonido del port de PC; tools/gen_sfx_arcade.py -> audio/gen/van_crash.wav
 // y de ahi a 6650 Hz (gen_wav_6650.convert). 3,14 s, 21 KB. LITE no lo lleva (gen_lite_res.py): encadena 3 explosiones de foot soldiers.
 WAV van_crash_sfx           "audio/6650/gen/van_crash.wav" XGM2 6650
+// (17/12) Rugido de la explosion del Technodrome del EPILOGO (ending.c, epxIntro): el audio de la grabacion del epilogo del arcade,
+// 7,75 s (tools/gen_epilogue_boom.py), 51 KB. Suena una vez, a los 0,95 s de la intro. LITE no lo lleva (gen_lite_res.py): encadena
+// tres explosiones de foot soldiers.
+WAV epilogue_boom_sfx       "audio/6650/gen/epilogue_boom.wav" XGM2 6650
 // (18/10) A MEDIA FRECUENCIA (6650 Hz, se toca con halfRate en level8_1.c):
 // son 8 s en loop y a 13300 ocupaban 106 KB; con eso la ROM pasaba los 4 MB.
 // (18/10) LOOP CORTO: 4 ciclos (1,617 s) de elevator_tecnodrome.wav con volumen

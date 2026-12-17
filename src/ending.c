@@ -40,6 +40,8 @@
 #include "credits.h"      // credits_turtle_0..3, credits_konami
 #include "audio.h"        // (30/10) music_epilogue, music_turtle_boogie
 #include "text.h"         // (29/11) textos en ingles / espanol / portugues
+#include "cutscenes.h"    // (17/12) cut_techno_bg / cut_techno_fg: el Technodrome entero (intro del epilogo)
+#include "enemies.h"       // (17/12) explosion_sprite
 
 // (30/10) Duracion de una pasada de cada vgm, en cuadros (campo "total # samples"
 // del header @ 44100 Hz; el driver mantiene el tiempo real en PAL, ver
@@ -125,24 +127,269 @@ static const struct { LStr text; u16 row; } epiLines[] = {
 #include "text_static_off.h"
 #define EPI_LINES  ((u16)(sizeof(epiLines) / sizeof(epiLines[0])))
 
+// ---------------------------------------------------------------------------
+// 1a. (17/12) INTRO DEL EPILOGO: explota el Technodrome
+// ---------------------------------------------------------------------------
+// Primera parte del epilogo del arcade (grabacion que paso Gustavo, ~8,7 s antes de la musica). Todo sale de lo que ya esta en la
+// ROM, sin arte nuevo:
+//    0,0 - 0,4 s   el Technodrome entero (cut_techno_bg + cut_techno_fg, los de la cutscene "There it is") aparece desde el centro, por
+//                  tiles (el arcade lo agranda con un zoom; aca es un recuadro que crece: 4 pasos de 0,1 s)
+//    0,4 - 1,3 s   quieto
+//    1,3 - 2,7 s   el Technodrome se tine de rojo (paleta PAL1 = el fg; el fondo / cueva queda como esta) y el piso se aplana
+//                  (a ~45 % del tinte se pone un tile liso sobre las filas 22..27 de BG_A, con un indice de PAL1 que la imagen no usa)
+//    3,2 - 4,8 s   explosiones: explosion_sprite (la del TNT de los foot soldiers, 64x64, 7 cuadros) en 3 lugares de VRAM a la vez
+//                  (los huecos de la ventana, igual que las tortugas de showCutTechnodrome); desde 3,3 s la pantalla se va al blanco
+//    ~5,7 s        todo blanco: se cambia al fondo del epilogo (Technodrome destruido) sin que se vea
+//    5,7 - 8,0 s   fundido de blanco a la paleta del fondo del epilogo; a los 8,75 s entran la musica y el texto (los ve el codigo de abajo)
+// SONIDO: FULL, el rugido de la grabacion (epilogue_boom_sfx, 7,75 s, desde 0,95 s; tools/gen_epilogue_boom.py); LITE (no lo lleva, 51 KB)
+// encadena tres explosiones de foot soldiers, como el choque de la camioneta (cutCrashSfx). START corta la intro.
+// Tiempos en centesimas de segundo (epxCs los pasa a cuadros NTSC / PAL).
+#define EPX_GAP_A        1664      // 0xD000 / 32: hueco de la ventana (la ventana se manda a 0xE000)
+#define EPX_GAP_B        1976      // 0xF700 / 32
+#define EPX_GAP_A_LEN     128
+#define EPX_GAP_B_LEN      72
+#define EPX_SLOTS           3
+#define EPX_BOOM_FRAMES     7
+#define EPX_FLOOR_ROW      22      // desde y = 176 el piso del arcade queda liso
+#define EPX_FLOOR_IDX      14      // indice de PAL1 que cut_techno_fg no usa: el tile liso del piso
+#define EPX_T_REVEAL        0      // 4 pasos, cada EPX_T_REVEAL_STEP
+#define EPX_T_REVEAL_STEP  10
+#define EPX_T_RED_A       130
+#define EPX_T_RED_B       270
+#define EPX_T_FLOOR_K     115      // tinte (0..256) a partir del cual el piso queda liso
+#define EPX_T_WHITE_A     333
+#define EPX_T_WHITE_B     430
+#define EPX_T_SFX          95
+#define EPX_T_SWAP        570      // blanco total: se cambia el fondo
+#define EPX_T_FADE_B      800
+#define EPX_T_END         875      // aca entran la musica y el texto
+
+// Explosiones: cuando empiezan (centesimas) y el centro (px). Si no hay un lugar libre esperan al proximo.
+static const struct { u16 cs; s16 x, y; } epxBooms[] = {
+    { 317, 157,  80 }, { 328, 125,  18 }, { 340, 205, 122 }, { 364,  60,  64 }, { 375, 152,  66 },
+    { 387, 212, 106 }, { 411, 128, 112 }, { 422,  96,  40 }, { 434, 186,  40 },
+};
+#define EPX_BOOMS  ((u8)(sizeof(epxBooms) / sizeof(epxBooms[0])))
+
+static u16 epxFps;
+static u16 epxCs(u16 cs) { return (u16)(((u32)cs * epxFps + 50) / 100); }
+
+// Colores MD de 3 bits por canal: (b << 9) | (g << 5) | (r << 1)
+static inline void epxSplit(u16 c, s16* r, s16* g, s16* b) { *r = (s16)((c >> 1) & 7); *g = (s16)((c >> 5) & 7); *b = (s16)((c >> 9) & 7); }
+static inline u16 epxPack(s16 r, s16 g, s16 b) { return (u16)((b << 9) | (g << 5) | (r << 1)); }
+static inline s16 epxMix(s16 a, s16 b, u16 k) { return (s16)(a + (((b - a) * (s16)k + 128) >> 8)); }   // k = 0..256
+
+// Un color hacia otro (k = 0..256)
+static u16 epxLerp(u16 c0, u16 c1, u16 k) {
+    s16 r0, g0, b0, r1, g1, b1;
+    epxSplit(c0, &r0, &g0, &b0); epxSplit(c1, &r1, &g1, &b1);
+    return epxPack(epxMix(r0, r1, k), epxMix(g0, g1, k), epxMix(b0, b1, k));
+}
+
+// El mismo color pasado a rojo (el arcade: lo claro queda rojo vivo, lo oscuro rojo oscuro; el negro sigue negro)
+static u16 epxRed(u16 c) {
+    s16 r, g, b; epxSplit(c, &r, &g, &b);
+    s16 l = (s16)((3 * r + 6 * g + b + 5) / 10);       // luminancia 0..7
+    s16 tr = (s16)((l * 5 + 2) / 4); if (tr > 7) tr = 7;
+    s16 tg = (s16)((l + 3) / 8);                       // 0 en las sombras, 1 en las luces
+    return epxPack(tr, tg, tg);
+}
+
+// Paletas PAL0 (fondo) y PAL1 (Technodrome) segun el tinte rojo (redK), el piso liso (floorK) y el blanco (whiteK), todos 0..256
+static void epxPalette(const u16* b0, const u16* b1, u16 redK, u16 whiteK) {
+    u16 p[32];
+    for (u8 i = 0; i < 16; i++) {
+        u16 c0 = (i == 0) ? 0 : b0[i];
+        u16 c1 = b1[i];
+        if (redK) c1 = epxLerp(c1, epxRed(c1), redK);
+        if (i == EPX_FLOOR_IDX) c1 = epxLerp(epxPack(4, 0, 2), epxPack(5, 0, 0), redK);   // el piso: del tono medio de las olas al rojo liso
+        if (whiteK) { c0 = epxLerp(c0, 0x0EEE, whiteK); c1 = epxLerp(c1, 0x0EEE, whiteK); }
+        p[i] = c0;
+        p[16 + i] = c1;
+    }
+    PAL_setColors(0, p, 32, DMA);
+}
+
+// TRUE si apretaron START (flanco)
+static bool epxStart(void) {
+    u16 joy = JOY_readJoypad(JOY_1);
+    bool hit = (joy & BUTTON_START) && !(endPrevJoy & BUTTON_START);
+    endPrevJoy = joy;
+    return hit;
+}
+
+// Termina la intro (completa o cortada): el fondo del epilogo queda dibujado y en su paleta, los sprites y el hueco de la ventana
+// como los espera el resto de la escena.
+static void epxFinish(bool bgDrawn) {
+    XGM2_stopPCM(SOUND_PCM_CH3);
+    SPR_end();
+    if (!bgDrawn) {
+        VDP_clearPlane(BG_A, TRUE);
+        VDP_drawImageEx(BG_B, &epilogue_bg, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, TILE_USER_INDEX),
+                        0, 0, FALSE, DMA);
+    }
+    PAL_setPalette(PAL1, epilogue_bg.palette->data, DMA);
+    VDP_setWindowAddress(0xD000);     // como lo deja VDP_setPlaneSize(64x32)
+    VDP_fillTileData(0, EPX_GAP_A, EPX_GAP_A_LEN, TRUE);
+    VDP_fillTileData(0, EPX_GAP_B, EPX_GAP_B_LEN, TRUE);
+    SYS_doVBlankProcess();
+}
+
+static void epxIntro(void) {
+    epxFps = IS_PAL_SYSTEM ? 50 : 60;
+    endPrevJoy = JOY_readJoypad(JOY_1);
+
+    VDP_setPlaneSize(64, 32, TRUE);   // ~1440 tiles de usuario
+    VDP_setWindowAddress(0xE000);     // la ventana no se usa: libera 0xD000-0xDFFF para los tiles de las explosiones
+    VDP_setBackgroundColor(0);
+    SPR_end();
+    SPR_initEx(8);                    // las explosiones van con VRAM manual
+
+    // Tiles del Technodrome (mapas vacios hasta que crece el recuadro) y un tile liso para el piso
+    u16 ti = TILE_USER_INDEX;
+    const u16 tiB = ti;
+    VDP_loadTileSet(cut_techno_bg.tileset, ti, DMA);
+    ti = (u16)(ti + cut_techno_bg.tileset->numTile);
+    const u16 tiA = ti;
+    VDP_loadTileSet(cut_techno_fg.tileset, ti, DMA);
+    ti = (u16)(ti + cut_techno_fg.tileset->numTile);
+    const u16 tiFloor = ti;
+    VDP_fillTileData((u8)((EPX_FLOOR_IDX << 4) | EPX_FLOOR_IDX), tiFloor, 1, TRUE);
+
+    // Las explosiones: tres lugares de 64 tiles (dos en el primer hueco, uno en el segundo)
+    static const u16 slotBase[EPX_SLOTS] = { EPX_GAP_A, EPX_GAP_A + 64, EPX_GAP_B };
+    Sprite* spr[EPX_SLOTS];
+    s16 slotT0[EPX_SLOTS];
+    for (u8 k = 0; k < EPX_SLOTS; k++) {
+        slotT0[k] = -1;
+        spr[k] = SPR_addSpriteEx(&explosion_sprite, -64, -64,
+                                 TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, slotBase[k]), SPR_FLAG_AUTO_TILE_UPLOAD);
+        if (spr[k]) { SPR_setAutoAnimation(spr[k], FALSE); SPR_setFrame(spr[k], 0); SPR_setVisibility(spr[k], HIDDEN); }
+    }
+    SPR_update();
+
+    u16 b0[16], b1[16];
+    memcpy(b0, cut_techno_bg.palette->data, sizeof(b0));
+    memcpy(b1, cut_techno_fg.palette->data, sizeof(b1));
+    PAL_setColors(32, explosion_sprite.palette->data, 16, DMA);       // PAL2: las explosiones
+    epxPalette(b0, b1, 0, 0);
+    SYS_doVBlankProcess();
+
+    bool skip = FALSE;
+    bool floorOn = FALSE;
+    u8 nextBoom = 0;
+    const u16 frameTicks = (u16)((4 * epxFps + 30) / 60);              // cada cuadro de la explosion dura 4 cuadros de 1/60 s (0,47 s en total: asi entran mas en tres lugares)
+    const u16 tSfx = epxCs(EPX_T_SFX), tSwap = epxCs(EPX_T_SWAP);
+    const u16 tRedA = epxCs(EPX_T_RED_A), tRedB = epxCs(EPX_T_RED_B);
+    const u16 tWhA = epxCs(EPX_T_WHITE_A), tWhB = epxCs(EPX_T_WHITE_B);
+
+    // --- Parte 1: del recuadro al blanco total ---
+    for (u16 t = 0; t < tSwap && !skip; t++) {
+        // El recuadro crece desde el centro: 4 x 3, 14 x 10, 24 x 17 y la pantalla entera (40 x 28 tiles)
+        for (u8 s = 0; s < 4; s++) {
+            if (t != epxCs((u16)(EPX_T_REVEAL + s * EPX_T_REVEAL_STEP))) continue;
+            static const u8 rw[4] = { 4, 14, 24, 40 }, rh[4] = { 3, 10, 17, 28 };
+            const u16 x0 = (u16)((40 - rw[s]) / 2), y0 = (u16)((28 - rh[s]) / 2);
+            VDP_setTileMapEx(BG_B, cut_techno_bg.tilemap, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, tiB),
+                             x0, y0, x0, y0, rw[s], rh[s], DMA);
+            VDP_setTileMapEx(BG_A, cut_techno_fg.tilemap, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, tiA),
+                             x0, y0, x0, y0, rw[s], rh[s], DMA);
+        }
+
+        // Tinte rojo
+        u16 redK = 0, whiteK = 0;
+        if (t >= tRedB) redK = 256;
+        else if (t > tRedA) redK = (u16)(((u32)(t - tRedA) * 256) / (tRedB - tRedA));
+        if (!floorOn && redK >= EPX_T_FLOOR_K) {
+            floorOn = TRUE;
+            VDP_fillTileMapRect(BG_A, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, tiFloor), 0, EPX_FLOOR_ROW, 40, (u16)(28 - EPX_FLOOR_ROW));
+        }
+        // Blanco: sube rapido y frena (x * (512 - x) / 256)
+        if (t >= tWhB) whiteK = 256;
+        else if (t > tWhA) {
+            const u32 x = ((u32)(t - tWhA) * 256) / (tWhB - tWhA);
+            whiteK = (u16)((x * (512 - x)) >> 8);
+        }
+        epxPalette(b0, b1, redK, whiteK);
+
+        // Sonido
+        if (t == tSfx) {
+#if TMNT_FULL
+            XGM2_playPCMEx(epilogue_boom_sfx, sizeof(epilogue_boom_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+#endif
+        }
+
+        // Explosiones: las que estan en curso avanzan de cuadro, y las que tocan arrancan en un lugar libre
+        for (u8 k = 0; k < EPX_SLOTS; k++) {
+            if (slotT0[k] < 0 || !spr[k]) continue;
+            const u16 f = (u16)((t - (u16)slotT0[k]) / frameTicks);
+            if (f >= EPX_BOOM_FRAMES) { SPR_setVisibility(spr[k], HIDDEN); slotT0[k] = -1; }
+            else SPR_setFrame(spr[k], (s16)f);
+        }
+        while (nextBoom < EPX_BOOMS && t >= epxCs(epxBooms[nextBoom].cs)) {
+            u8 k = 0;
+            while (k < EPX_SLOTS && (slotT0[k] >= 0 || !spr[k])) k++;
+            if (k >= EPX_SLOTS) break;                                  // no hay lugar: espera
+            slotT0[k] = (s16)t;
+            SPR_setPosition(spr[k], (s16)(epxBooms[nextBoom].x - 32), (s16)(epxBooms[nextBoom].y - 32));
+            SPR_setFrame(spr[k], 0);
+            SPR_setVisibility(spr[k], VISIBLE);
+#if !TMNT_FULL
+            if ((nextBoom % 3) == 0)
+                XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode),
+                               (nextBoom & 1) ? SOUND_PCM_CH3 : SOUND_PCM_CH2, 15, TRUE, FALSE);
+#endif
+            nextBoom++;
+        }
+
+        skip = epxStart();
+        SPR_update();
+        SYS_doVBlankProcess();
+    }
+    if (skip) { epxFinish(FALSE); return; }
+
+    // --- Pantalla toda blanca: se cambia al fondo del epilogo sin que se vea ---
+    for (u8 k = 0; k < EPX_SLOTS; k++) if (spr[k]) SPR_setVisibility(spr[k], HIDDEN);
+    SPR_update();
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_drawImageEx(BG_B, &epilogue_bg, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, TILE_USER_INDEX),
+                    0, 0, FALSE, DMA);
+    PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);   // PAL0 = el texto del epilogo (trae mas de 16 colores: pisa tambien PAL1)
+    u16 w1[16], pal1[16];
+    for (u8 i = 0; i < 16; i++) w1[i] = 0x0EEE;
+    PAL_setColors(16, w1, 16, DMA);                                      // PAL1 vuelve a blanco antes de que se vea el cuadro
+    SYS_doVBlankProcess();
+
+    // --- Parte 2: del blanco a la paleta del fondo del epilogo ---
+    const u16 tFadeB = epxCs(EPX_T_FADE_B), tEnd = epxCs(EPX_T_END);
+    memcpy(pal1, epilogue_bg.palette->data, sizeof(pal1));
+    for (u16 t = tSwap; t < tEnd && !skip; t++) {
+        u16 k = 256;
+        if (t < tFadeB) k = (u16)(((u32)(t - tSwap) * 256) / (tFadeB - tSwap));
+        for (u8 i = 0; i < 16; i++) w1[i] = epxLerp(0x0EEE, pal1[i], k);
+        PAL_setColors(16, w1, 16, DMA);
+        skip = epxStart();
+        SYS_doVBlankProcess();
+    }
+    epxFinish(TRUE);
+}
+
 SceneId showEpilogue() {
     clearScene();
+    VDP_setScreenWidth320();
+
+    // (17/12) Primero explota el Technodrome (epxIntro); al volver, el fondo del epilogo ya esta dibujado y con su paleta
+    // (25/10: en BG_B / PAL1, sin indice 0: no se usa el color transparente). La musica y el texto entran despues, como en el arcade.
+    epxIntro();
     endMusicStart(music_epilogue);
 
-    VDP_setScreenWidth320();
     VDP_loadFont(LRESLAT(title_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(0);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
-
-    // (25/10) Fondo provisorio del epilogo en BG_B (PAL1, sin indice 0: no se
-    // usa el color transparente); el texto sigue en BG_A / PAL0 encima.
-    PAL_setPalette(PAL1, epilogue_bg.palette->data, DMA);
-    VDP_drawImageEx(BG_B, &epilogue_bg,
-                    TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, TILE_USER_INDEX),
-                    0, 0, FALSE, DMA);
+    PAL_setPalette(PAL1, epilogue_bg.palette->data, DMA);   // (17/12) title_font_pal trae mas de 16 colores y pisa PAL1: se vuelve a poner la del fondo
     END_TRACE("E1");
 
     endPrevJoy = JOY_readJoypad(JOY_1);
@@ -172,6 +419,7 @@ SceneId showEpilogue() {
     endMusicStop();
 
     FONT_DEFAULT_LOAD();
+    SPR_initEx(752);                  // (17/12) el motor de sprites que dejo epxIntro (SPR_end), como lo esperan clearScene y las demas escenas
     clearScene();
     END_TRACE("E4");
     return SCENE_STAFF_CREDITS;

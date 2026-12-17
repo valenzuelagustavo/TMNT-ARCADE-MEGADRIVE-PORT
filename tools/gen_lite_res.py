@@ -58,7 +58,7 @@ DROP_NAMES = {                                                                  
     'menus.res': ['sansenpai_logo', 'skeleton_music'],
     'cutscenes.res': ['cut_tt_leo', 'cut_tt_mike', 'cut_tt_don', 'cut_tt_raph'],   # (13/12) las tortugas que saltan al Technodrome (cut_scenes.c, #if !TMNT_LITE)
     'mode_select.res': ['ms2_banner', 'ms2_mega', 'ms2_arcade'],   # ms2_bg se queda: es el fondo animado de la seleccion de jugadores
-    'audio.res': ['intro_title_pcm', 'van_crash_sfx', 'missile_launch_sfx', 'slash_swing_sfx', 'tiger_sfx', 'dojo_door_sfx', 'spring_vo', 'atk_leo1_vo', 'atk_leo3_vo', 'atk_mike_vo', 'atk_don_vo', 'atk_raph_vo', 'knife_stab_sfx'],   # (15/12) knife_stab_sfx: la cuchillada del arcade, solo FULL   # (14/12) spring_vo: la voz de la cutscene de la ciudad (que LITE no tiene)   # (11/12) los dos ultimos: solo la nieve y el dojo (FULL)   # (+ los alias de SFX_ALIAS, ver abajo) (08/12) van_crash_sfx: en LITE el choque encadena explosiones (cut_scenes.c)
+    'audio.res': ['intro_title_pcm', 'van_crash_sfx', 'epilogue_boom_sfx', 'missile_launch_sfx', 'slash_swing_sfx', 'tiger_sfx', 'dojo_door_sfx', 'spring_vo', 'atk_leo1_vo', 'atk_leo3_vo', 'atk_mike_vo', 'atk_don_vo', 'atk_raph_vo', 'knife_stab_sfx'],   # (15/12) knife_stab_sfx: la cuchillada del arcade, solo FULL   # (14/12) spring_vo: la voz de la cutscene de la ciudad (que LITE no tiene)   # (11/12) los dos ultimos: solo la nieve y el dojo (FULL)   # (17/12) epilogue_boom_sfx: el rugido de la explosion del epilogo (solo FULL)   # (+ los alias de SFX_ALIAS, ver abajo) (08/12) van_crash_sfx: en LITE el choque encadena explosiones (cut_scenes.c)
 }
 
 # --- 2. Voice over -> silencio ------------------------------------------------------------------
