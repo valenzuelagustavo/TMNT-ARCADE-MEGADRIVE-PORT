@@ -44,12 +44,13 @@
 // nivel: agregarlo aca (hasta 3 subniveles por fila).
 #define MAX_SUB 3
 typedef struct {
-    const char* name;
+    LStr        name;      // (16/12) LStr: ver text.h
     u8          n;
     const char* sub[MAX_SUB];
     SceneId     scene[MAX_SUB];
 } PauseRow;
 
+#include "text_static_on.h"
 static const PauseRow levelRows[] = {
     // (18/10) Recorrido nuevo (ver scenes.h): 2 niveles por SCENE. Los
     // niveles del port de NES (3-1, 5-2) son por ahora la pantalla provisoria.
@@ -61,6 +62,7 @@ static const PauseRow levelRows[] = {
     { TXT_SCENE_6, 2, { "6-1", "6-2" }, { SCENE_8_1,  SCENE_9_1 } },
     { TXT_PAUSE_FINAL, 2, { "EPI", "CRE" }, { SCENE_EPILOGUE, SCENE_STAFF_CREDITS } },
 };
+#include "text_static_off.h"
 #define LEVEL_ROWS  ((u16)(sizeof(levelRows) / sizeof(levelRows[0])))
 #define ITEMS       ((u16)(LEVEL_ROWS + 1))   // item 0 = SEGUIR
 
@@ -248,7 +250,7 @@ static void drawItem(u16 item, bool blinkOff) {
         return;
     }
     const PauseRow* r = &levelRows[item - 1];
-    boxText(r->name, COL_NAME, y);
+    boxText(LSTR(r->name), COL_NAME, y);
     for (u8 s = 0; s < r->n; s++) {
         if (blinkOff && selItem == item && selSub == s) continue;
         boxText(r->sub[s], (u16)(COL_SUB0 + s * SUB_STEP), y);

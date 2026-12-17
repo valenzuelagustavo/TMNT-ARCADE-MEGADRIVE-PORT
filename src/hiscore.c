@@ -382,10 +382,12 @@ static void hsText(u16 x, u16 y, const char* s, u8 color) {
     for (; *s; s++, x++) hsPutChar(x, y, *s, color);
 }
 
-static const char* const hsRankStr[HS_N] = {
+#include "text_static_on.h"
+static const LStr hsRankStr[HS_N] = {
     TXT_HS_RANK_1, TXT_HS_RANK_2, TXT_HS_RANK_3, TXT_HS_RANK_4, TXT_HS_RANK_5,
     TXT_HS_RANK_6, TXT_HS_RANK_7, TXT_HS_RANK_8, TXT_HS_RANK_9, TXT_HS_RANK_10
 };
+#include "text_static_off.h"
 
 static void hsFrame(u16 x0, u16 y0, u16 x1, u16 y1) {
     u16 b = hsFrameBase;
@@ -544,7 +546,7 @@ static void hsEntryAll(HsInput* in, u8 n) {
         char up[4] = { (char)('1' + p->k), 'U', 'P', 0 };
         hsText((u16)(x0 + 2), 2, up, HS_LAV);
         hsNumber((u16)(x0 + 8), 2, p->score, HS_WHITE, 1);
-        hsText((u16)(x0 + 3), 5, hsRankStr[p->rank], HS_WHITE);
+        hsText((u16)(x0 + 3), 5, LSTR(hsRankStr[p->rank]), HS_WHITE);
         p->name[0] = p->name[1] = p->name[2] = 'A';
         p->cur = 0; p->sel = 0; p->prev = 0xFFFF; p->rep = 0; p->blink = 0;
         p->joy = playerJoy(p->k);
@@ -671,7 +673,7 @@ static void hsBoardRow(u8 i, bool show) {
         VDP_clearTileMapRect(BG_A, 3, y, 33, 2);
         return;
     }
-    const char* r = hsRankStr[i];
+    const char* r = LSTR(hsRankStr[i]);
     u16 len = (u16)strlen(r);   // (29/11) antes (r[3]) ? 4 : 3: en PT los ordinales miden 2 o 3
     hsText((u16)(8 - len), y, r, c);
     hsPutChar(12, y, hsTable[i].name[0], c);

@@ -2278,7 +2278,9 @@ static void buildVersionDraw(void) {
     char buf[40];
     const char* d = __DATE__;            // "Oct 27 2026"
     u16 n = 0;
-    const char* v = TXT_VERSION GAME_VERSION " " GAME_EDITION_TAG;
+    const char* v = TXT_VERSION;     // (16/12) TXT_VERSION ya no es un literal (selector de idioma): se copian por separado
+    for (u16 i = 0; v[i]; i++) buf[n++] = v[i];
+    v = GAME_VERSION " " GAME_EDITION_TAG;
     for (u16 i = 0; v[i]; i++) buf[n++] = v[i];
     for (u16 i = 0; d[i] && n < 39; i++) buf[n++] = (d[i] >= 'a' && d[i] <= 'z') ? (char)(d[i] - 32) : d[i];
     buf[n] = 0;
@@ -2596,7 +2598,7 @@ SceneId showModeSelect() {
     VDP_setTextPriority(0);
     msDrawCentered(TXT_MODE_HINT, MS_HINT_ROW);
 
-    static const char* const desc[2] = {
+    LSTATIC const char* const desc[2] = {     // (16/12) LSTATIC: ver text.h
         TXT_MODE_DESC_MEGA,
         TXT_MODE_DESC_ARC,
     };
@@ -2752,17 +2754,19 @@ SceneId gameModeSkip(SceneId s) {
 
 // Fila de texto (en tiles) de cada opcion. CONTROL PAD ocupa 4 renglones
 // (TYPE + los tres botones), por eso SOUND TEST salta a la 18.
+#include "text_static_on.h"   // (16/12) optLabels es una tabla estatica de LStr (text.h)
 #if TMNT_MEGA5
 static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20, 22 };   // EXIT sube al lugar de COLOR MODE
-static const char* const optLabels[OPT_ROW_COUNT] = {
+static const LStr optLabels[OPT_ROW_COUNT] = {
     TXT_OPT_REST, TXT_OPT_CONTINUE, TXT_OPT_PAD, TXT_OPT_SOUND, TXT_OPT_MUSIC, TXT_OPT_EXIT
 };
 #else
 static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20, 22, 24 };
-static const char* const optLabels[OPT_ROW_COUNT] = {
+static const LStr optLabels[OPT_ROW_COUNT] = {
     TXT_OPT_REST, TXT_OPT_CONTINUE, TXT_OPT_PAD, TXT_OPT_SOUND, TXT_OPT_MUSIC, TXT_OPT_COLOR, TXT_OPT_EXIT
 };
 #endif
+#include "text_static_off.h"
 static const s16 optHeadX[4] = { 45, 73, 227, 255 };
 
 // Sound test: TODOS los VGM de musica del juego (29/11: sin codigo secreto ni
@@ -2810,14 +2814,24 @@ static const u8* const soundTracks[] = {
 #define SOUND_TRACK_COUNT  (sizeof(soundTracks) / sizeof(soundTracks[0]))
 
 // Que hace cada boton en cada TYPE (mismo orden que controlTipo, player.c).
-static const char* const optPadText[CONTROL_TIPOS][3] = {
-    { "A." TXT_BTN_RUN, "B." TXT_BTN_ATTACK, "C." TXT_BTN_JUMP    },   // TYPE A (el de siempre)
-    { "A." TXT_BTN_ATTACK,  "B." TXT_BTN_JUMP,   "C." TXT_BTN_RUN },   // TYPE B
-    { "A." TXT_BTN_JUMP,    "B." TXT_BTN_ATTACK, "C." TXT_BTN_RUN },   // TYPE C (el de por defecto)
-    { "A." TXT_BTN_RUN, "B." TXT_BTN_JUMP,   "C." TXT_BTN_ATTACK  },   // TYPE D (02/11)
-    { "A." TXT_BTN_JUMP,   "B." TXT_BTN_ATTACK, "C." TXT_BTN_SPECIAL },   // TYPE E (13/12; correr: doble toque)
-    { "A." TXT_BTN_ATTACK, "B." TXT_BTN_JUMP,   "C." TXT_BTN_SPECIAL },   // TYPE F (13/12; correr: doble toque)
+// (16/12) Ahora son ids de boton: el texto "A.RUN" se arma al dibujar (TXT_BTN_* ya no son literales para pegar: selector de idioma).
+enum { PB_RUN, PB_ATTACK, PB_JUMP, PB_SPECIAL };
+static const u8 optPadBtn[CONTROL_TIPOS][3] = {
+    { PB_RUN,    PB_ATTACK, PB_JUMP    },   // TYPE A (el de siempre)
+    { PB_ATTACK, PB_JUMP,   PB_RUN     },   // TYPE B
+    { PB_JUMP,   PB_ATTACK, PB_RUN     },   // TYPE C (el de por defecto)
+    { PB_RUN,    PB_JUMP,   PB_ATTACK  },   // TYPE D (02/11)
+    { PB_JUMP,   PB_ATTACK, PB_SPECIAL },   // TYPE E (13/12; correr: doble toque)
+    { PB_ATTACK, PB_JUMP,   PB_SPECIAL },   // TYPE F (13/12; correr: doble toque)
 };
+static const char* optPadBtnName(u8 id) {
+    switch (id) {
+        case PB_RUN:    return TXT_BTN_RUN;
+        case PB_ATTACK: return TXT_BTN_ATTACK;
+        case PB_JUMP:   return TXT_BTN_JUMP;
+        default:        return TXT_BTN_SPECIAL;
+    }
+}
 
 static void optDrawValue(u8 row, const char* text) {
     VDP_clearText(OPT_VALUE_COL, optTileRow[row], OPT_VALUE_W);
@@ -2830,13 +2844,26 @@ static void optDraw2Digits(u8 row, u8 n) {
 }
 
 static void optDrawPad(void) {
-    char buf[8] = TXT_PAD_TYPE "A";
-    buf[sizeof(TXT_PAD_TYPE) - 1] = (char)('A' + controlTipo);   // (29/11) EN: buf[5]
+    char buf[8];
+    {   // (16/12) "TYPE " / "TIPO " + la letra (TXT_PAD_TYPE ya no es un literal: selector de idioma). EN: buf[5]
+        const char* t = TXT_PAD_TYPE;
+        u8 k = 0;
+        for (; t[k] && k < 6; k++) buf[k] = t[k];
+        buf[k++] = (char)('A' + controlTipo);
+        buf[k] = 0;
+    }
     optDrawValue(OPT_ROW_PAD, buf);
     for (u8 b = 0; b < 3; b++) {
         u8 r = optTileRow[OPT_ROW_PAD] + 2 * (b + 1);
         VDP_clearText(OPT_VALUE_COL, r, OPT_VALUE_W);
-        VDP_drawText(optPadText[controlTipo][b], OPT_VALUE_COL, r);
+        char line[16];
+        line[0] = (char)('A' + b);
+        line[1] = '.';
+        const char* bt = optPadBtnName(optPadBtn[controlTipo][b]);
+        u8 k = 2;
+        for (; bt[k - 2] && k < 15; k++) line[k] = bt[k - 2];
+        line[k] = 0;
+        VDP_drawText(line, OPT_VALUE_COL, r);
     }
     // (13/12) TYPE E / F: aviso de como se corre, en la columna de las etiquetas (vacia a esa altura), a la altura de la linea B.
     {
@@ -2901,7 +2928,7 @@ SceneId showOptions() {
     VDP_setTextPriority(1);
 
     for (u8 r = 0; r < OPT_ROW_COUNT; r++)
-        VDP_drawText(optLabels[r], OPT_LABEL_COL, optTileRow[r]);
+        VDP_drawText(LSTR(optLabels[r]), OPT_LABEL_COL, optTileRow[r]);
 
     // Cabecitas (PAL1 = paleta de la seleccion de personaje, que tiene los
     // colores de las cuatro bandanas).
@@ -3633,7 +3660,7 @@ SceneId showSGDKIntro() {
     VDP_setBackgroundColor(0);
 
     // Líneas centradas en las 40 columnas de pantalla: x = (40 - len) / 2
-    static const struct { const char* text; u16 x; u16 y; } lines[] = {
+    LSTATIC const struct { const char* text; u16 x; u16 y; } lines[] = {     // (16/12) LSTATIC: ver text.h
         //   texto                                     x   y     len
         // (26/11) Credito nuevo: equipo del port + agradecimientos especiales
         // (sin los ripeadores de sprites, por ahora). Filas impares, la 15 vacia

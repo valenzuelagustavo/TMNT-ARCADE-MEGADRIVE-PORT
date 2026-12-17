@@ -91,36 +91,37 @@ SceneId showProfiles(void) {
 // es el mismo que usa el resto del juego: 0=Leo 1=Mike 2=Don 3=Raph (+ 4=April 5=Splinter).
 // ---------------------------------------------------------------------------
 typedef struct {
-    const char             *data[DATA_LINES];   // nombre, edad, altura, peso, arma
-    const char             *info[INFO_LINES];   // descripcion
+    LStr                    data[DATA_LINES];   // nombre, edad, altura, peso, arma   (16/12) LStr: ver text.h
+    LStr                    info[INFO_LINES];   // descripcion
     u8                      nInfo;              // (22/11) cuantas lineas de descripcion hay
     u8                      infoRow;            // (22/11) fila de la primera (5 lineas: una antes, para entrar en pantalla)
 } TurtleProfile;
 
+#include "text_static_on.h"
 static const TurtleProfile turtleProfiles[PROFILE_COUNT] = {
     {
-        { "LEONARDO", "16", "5'01''", "155 LBS", TXT_WEAPON_LEO },
+        { LS_LIT("LEONARDO"), LS_LIT("16"), LS_LIT("5'01''"), LS_LIT("155 LBS"), TXT_WEAPON_LEO },
         { TXT_BIO_LEO_1,
           TXT_BIO_LEO_2,
           TXT_BIO_LEO_3,
           TXT_BIO_LEO_4 }, 4, INFO_ROW },
 
     {
-        { "MICHAELANGELO", "15", "5'00''", "150 LBS", TXT_WEAPON_MIKE },
+        { LS_LIT("MICHAELANGELO"), LS_LIT("15"), LS_LIT("5'00''"), LS_LIT("150 LBS"), TXT_WEAPON_MIKE },
         { TXT_BIO_MIKE_1,
           TXT_BIO_MIKE_2,
           TXT_BIO_MIKE_3,
           TXT_BIO_MIKE_4 }, 4, INFO_ROW },   // (23/11) faltaban nInfo/infoRow (quedaban en 0: sin descripcion)
 
     {
-        { "DONATELLO", "15", "4'09''", "145 LBS", TXT_WEAPON_DON },
+        { LS_LIT("DONATELLO"), LS_LIT("15"), LS_LIT("4'09''"), LS_LIT("145 LBS"), TXT_WEAPON_DON },
         { TXT_BIO_DON_1,
           TXT_BIO_DON_2,
           TXT_BIO_DON_3,
           TXT_BIO_DON_4 }, 4, INFO_ROW },   // (23/11) idem Mike
 
     {
-        { "RAPHAEL", "15", "5'01''", "147 LBS", TXT_WEAPON_RAPH },
+        { LS_LIT("RAPHAEL"), LS_LIT("15"), LS_LIT("5'01''"), LS_LIT("147 LBS"), TXT_WEAPON_RAPH },
         { TXT_BIO_RAPH_1,
           TXT_BIO_RAPH_2,
           TXT_BIO_RAPH_3,
@@ -130,19 +131,20 @@ static const TurtleProfile turtleProfiles[PROFILE_COUNT] = {
     // "splinter data.png" y splinter_bio.png. Esas imagenes de datos traen 4 lineas (sin el nombre): el
     // nombre de la primera linea se agrego igual que en las tortugas.
     {
-        { "APRIL O'NEIL", "27", "5'08''", "115 LBS", TXT_JOB_APRIL },
+        { LS_LIT("APRIL O'NEIL"), LS_LIT("27"), LS_LIT("5'08''"), LS_LIT("115 LBS"), TXT_JOB_APRIL },
         { TXT_BIO_APRIL_1,
           TXT_BIO_APRIL_2,
-          TXT_BIO_APRIL_3, "", "" }, 3, INFO_ROW },
+          TXT_BIO_APRIL_3, LS_LIT(""), LS_LIT("") }, 3, INFO_ROW },
 
     {
-        { "SPLINTER", "30", "4'00''", "125 LBS", TXT_JOB_SPLINTER },
+        { LS_LIT("SPLINTER"), LS_LIT("30"), LS_LIT("4'00''"), LS_LIT("125 LBS"), TXT_JOB_SPLINTER },
         { TXT_BIO_SPL_1,
           TXT_BIO_SPL_2,
           TXT_BIO_SPL_3,
           TXT_BIO_SPL_4,
           TXT_BIO_SPL_5 }, 5, (INFO_ROW - INFO_ROW_STEP) },
 };
+#include "text_static_off.h"
 
 // Ultima tortuga mostrada, para no repetirla dos veces seguidas.
 static u8 lastProfileShown = 0xFF;
@@ -253,13 +255,13 @@ SceneId showProfiles(void) {
 
     // --- 2. Los datos aparecen a la derecha del retrato, linea por linea ---
     for (u16 i = 0; i < DATA_LINES && !quit; i++) {
-        VDP_drawText(tp->data[i], DATA_COL, DATA_ROW + i * DATA_ROW_STEP);
+        VDP_drawText(LSTR(tp->data[i]), DATA_COL, DATA_ROW + i * DATA_ROW_STEP);
         quit = profileWait(PROFILE_DATA_DELAY);
     }
 
     // --- 3. La descripcion, letra a letra, abajo de los dos ---
     for (u16 i = 0; i < tp->nInfo && !quit; i++)
-        quit = profileTypewriter(tp->info[i], INFO_COL, tp->infoRow + i * INFO_ROW_STEP);
+        quit = profileTypewriter(LSTR(tp->info[i]), INFO_COL, tp->infoRow + i * INFO_ROW_STEP);
 
     // --- 4. Se queda un rato con todo en pantalla (April guina el ojo con el corazon) ---
     if (!quit) {

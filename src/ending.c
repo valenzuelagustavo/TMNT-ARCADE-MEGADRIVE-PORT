@@ -107,7 +107,8 @@ static bool endWait(u16 frames) {
 // parrafos. Cada linea se centra sola.
 #define EPI_CHAR_DELAY   3
 
-static const struct { const char* text; u16 row; } epiLines[] = {
+#include "text_static_on.h"
+static const struct { LStr text; u16 row; } epiLines[] = {
     { TXT_EPI_TITLE,                             2 },
     { TXT_EPI_1,                                 5 },
     { TXT_EPI_2,                                 7 },
@@ -120,6 +121,7 @@ static const struct { const char* text; u16 row; } epiLines[] = {
     { TXT_EPI_9,                                23 },
     { TXT_EPI_10,                               25 },
 };
+#include "text_static_off.h"
 #define EPI_LINES  ((u16)(sizeof(epiLines) / sizeof(epiLines[0])))
 
 SceneId showEpilogue() {
@@ -147,7 +149,7 @@ SceneId showEpilogue() {
     bool skipped = FALSE;
     char buf[2] = { 0, 0 };
     for (u16 i = 0; i < EPI_LINES && !skipped; i++) {
-        const char* t = epiLines[i].text;
+        const char* t = LSTR(epiLines[i].text);
         u16 x = (u16)((40 - strlen(t)) / 2);
         for (u16 c = 0; t[c] && !skipped; c++) {
             buf[0] = t[c];
@@ -158,8 +160,8 @@ SceneId showEpilogue() {
     }
     if (skipped)
         for (u16 i = 0; i < EPI_LINES; i++)
-            VDP_drawText(epiLines[i].text,
-                         (u16)((40 - strlen(epiLines[i].text)) / 2), epiLines[i].row);
+            VDP_drawText(LSTR(epiLines[i].text),
+                         (u16)((40 - strlen(LSTR(epiLines[i].text))) / 2), epiLines[i].row);
 
     // Pausa final: hasta que termina el vgm (START la corta).
     END_TRACE("E2");
@@ -204,8 +206,8 @@ SceneId showEpilogue() {
 // glifos que tiene la fuente arcade (letras, digitos y ! " ' ( ) , - . : ; ?).
 // Maximo 32 caracteres por linea (H32).
 typedef struct {
-    const char* role;
-    const char* role2;
+    LStr        role;       // (16/12) LStr: ver text.h
+    LStr        role2;
     const char* name1;
     const char* name2;
     bool        logo;
@@ -214,31 +216,33 @@ typedef struct {
     const char* more[3];
 } CreditEntry;
 
+#include "text_static_on.h"
 static const CreditEntry crEntries[] = {
     // --- Staff del arcade (1989) ---
-    { TXT_ROLE_DIRECTOR,      NULL, "H, OHYAMA",          NULL,         FALSE },
-    { TXT_ROLE_SUBDIRECTOR,  NULL, "K, TAKABAYASHI",     NULL,         FALSE },
-    { TXT_ROLE_PROGRAMMER,   NULL, "G, SUZUKI",          NULL,         FALSE },
-    { TXT_ROLE_CHARACTER,    NULL, "MORIYAMA 25",        NULL,         FALSE },
-    { TXT_ROLE_GRAPHIC,      NULL, "K, HATTORI",         NULL,         FALSE },
-    { TXT_ROLE_VISUAL,       NULL, "Y, ASANO",           NULL,         FALSE },
-    { TXT_ROLE_ANIMATION,    NULL, "K, YAMASHITA",       NULL,         FALSE },
-    { TXT_ROLE_SOUND_DIR,    NULL, "S, TASAKA",          NULL,         FALSE },
-    { TXT_ROLE_SOUND_DES,    NULL, "IMO, HIDETO",        NULL,         FALSE },
-    { TXT_ROLE_COMPOSER,     NULL, "M, IZUMI",           "MIKI CHANG", FALSE },
-    { TXT_ROLE_HARDWARE,     NULL, "S, MATSUMOTO",       NULL,         FALSE },
-    { TXT_ROLE_THANKS,     NULL, "M, INOUE",           NULL,         FALSE },
-    { TXT_ROLE_PRODUCED,     NULL, NULL,                 NULL,         TRUE  },
+    { TXT_ROLE_DIRECTOR,      LS_NONE, "H, OHYAMA",          NULL,         FALSE },
+    { TXT_ROLE_SUBDIRECTOR,  LS_NONE, "K, TAKABAYASHI",     NULL,         FALSE },
+    { TXT_ROLE_PROGRAMMER,   LS_NONE, "G, SUZUKI",          NULL,         FALSE },
+    { TXT_ROLE_CHARACTER,    LS_NONE, "MORIYAMA 25",        NULL,         FALSE },
+    { TXT_ROLE_GRAPHIC,      LS_NONE, "K, HATTORI",         NULL,         FALSE },
+    { TXT_ROLE_VISUAL,       LS_NONE, "Y, ASANO",           NULL,         FALSE },
+    { TXT_ROLE_ANIMATION,    LS_NONE, "K, YAMASHITA",       NULL,         FALSE },
+    { TXT_ROLE_SOUND_DIR,    LS_NONE, "S, TASAKA",          NULL,         FALSE },
+    { TXT_ROLE_SOUND_DES,    LS_NONE, "IMO, HIDETO",        NULL,         FALSE },
+    { TXT_ROLE_COMPOSER,     LS_NONE, "M, IZUMI",           "MIKI CHANG", FALSE },
+    { TXT_ROLE_HARDWARE,     LS_NONE, "S, MATSUMOTO",       NULL,         FALSE },
+    { TXT_ROLE_THANKS,     LS_NONE, "M, INOUE",           NULL,         FALSE },
+    { TXT_ROLE_PRODUCED,     LS_NONE, NULL,                 NULL,         TRUE  },
     // --- El port ---
-    { TXT_ROLE_PORT,         NULL, NULL,                 NULL,         FALSE },
-    { TXT_ROLE_DEVELOPER,    NULL, "GUSTAVO VALENZUELA", NULL,         FALSE },
-    { TXT_ROLE_MUSIC,        NULL, "SANSENPAI35",        NULL,         FALSE },
+    { TXT_ROLE_PORT,         LS_NONE, NULL,                 NULL,         FALSE },
+    { TXT_ROLE_DEVELOPER,    LS_NONE, "GUSTAVO VALENZUELA", NULL,         FALSE },
+    { TXT_ROLE_MUSIC,        LS_NONE, "SANSENPAI35",        NULL,         FALSE },
     { TXT_ROLE_ASSETS,       TXT_ROLE_GFX_ADAPT, "ROBSON RICARDO", NULL, FALSE },
     { TXT_ROLE_ASSETS,       TXT_ROLE_DEVELOPMENT, "RAY CASTELLO",   NULL, FALSE },
-    { TXT_ROLE_TESTER,       NULL, "ROBOT-RANDOM",       "ZEROVOLT",   FALSE, { "SEGAJOHN99", NULL, NULL } },   // (01/11) (03/11) + ZeroVolt (24/11) + SegaJohn99
+    { TXT_ROLE_TESTER,       LS_NONE, "ROBOT-RANDOM",       "ZEROVOLT",   FALSE, { "SEGAJOHN99", NULL, NULL } },   // (01/11) (03/11) + ZeroVolt (24/11) + SegaJohn99
     // (03/12) Los Special Thanks de la comunidad ya no son pantallas tipeadas: van en su propia escena con scroll
     // vertical (crThanks, mas abajo). Antes eran 11 pantallas de 5 nombres.
 };
+#include "text_static_off.h"
 #define CR_ENTRIES  ((u16)(sizeof(crEntries) / sizeof(crEntries[0])))
 
 // (03/12) ESCENA DE AGRADECIMIENTOS: despues del staff, "SPECIAL THANKS" y los nombres de la comunidad (itch.io)
@@ -268,8 +272,8 @@ static const char* const crThanks[] = {
 // Cuadros que tarda en escribirse una pantalla (CR_CHAR_DELAY por caracter).
 static u16 crTypeFrames(const CreditEntry* ce) {
     u16 n = 0;
-    if (ce->role)  n += (u16)strlen(ce->role);
-    if (ce->role2) n += (u16)strlen(ce->role2);
+    if (LSTR(ce->role))  n += (u16)strlen(LSTR(ce->role));
+    if (LSTR(ce->role2)) n += (u16)strlen(LSTR(ce->role2));
     if (ce->name1) n += (u16)strlen(ce->name1);
     if (ce->name2) n += (u16)strlen(ce->name2);
     for (u8 m = 0; m < 3; m++) if (ce->more[m]) n += (u16)strlen(ce->more[m]);
@@ -471,8 +475,8 @@ SceneId showStaffCredits() {
         const CreditEntry* ce = &crEntries[e];
         VDP_clearTileMapRect(BG_A, 0, 0, 64, CR_TEXT_ROWS);
         const bool many = (ce->more[0] != NULL);   // (18/11) 5 nombres: filas 1 / 3,5,7,9,11
-        skipped = crTypewriter(ce->role, many ? 1 : CR_ROW_ROLE, PAL2);
-        if (!skipped) skipped = crTypewriter(ce->role2, CR_ROW_ROLE2, PAL2);
+        skipped = crTypewriter(LSTR(ce->role), many ? 1 : CR_ROW_ROLE, PAL2);
+        if (!skipped) skipped = crTypewriter(LSTR(ce->role2), CR_ROW_ROLE2, PAL2);
         if (ce->logo)
             VDP_drawImageEx(BG_A, &credits_konami,
                             TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE, crKonamiTile),

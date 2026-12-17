@@ -21,12 +21,39 @@
 // ---------------------------------------------------------------------------
 #include "build_config.h"
 
-#if   TMNT_LANG == TMNT_LANG_ES
+#if TMNT_MULTILANG
+  // (16/12) FULL con selector: el texto se elige al EJECUTAR segun gameLang (lang.h, lang_select.c). Los tres literales
+  // quedan en la ROM. Ojo: ya no es una constante, asi que no sirve en inicializadores estaticos ni para pegar literales
+  // ("A." TXT_BTN_RUN, TXT_PAD_TYPE "A", sizeof(TXT_...)): esos usos se resolvieron aparte (ver los TXTL_ de abajo).
+  #include "lang.h"
+  #define L3_RUNTIME(en, es, pt)  ((const char*)(gameLang == LANG_ES ? (es) : (gameLang == LANG_PT ? (pt) : (en))))
+  #define L3_STATIC(en, es, pt)   {{ en, es, pt }}      // inicializador de un LStr (ver text_static_on.h)
+  #define L3(en, es, pt)          L3_RUNTIME(en, es, pt)
+#elif TMNT_LANG == TMNT_LANG_ES
   #define L3(en, es, pt)  es
 #elif TMNT_LANG == TMNT_LANG_PT
   #define L3(en, es, pt)  pt
 #else
   #define L3(en, es, pt)  en
+#endif
+
+// (16/12) TEXTOS EN TABLAS ESTATICAS. LStr es el tipo del campo: en la FULL con selector guarda los tres idiomas y se lee con
+// LSTR(campo) (elige por gameLang); en las demas ediciones es un const char* y LSTR no hace nada. LS_NONE = sin texto (NULL),
+// LS_LIT("literal") = un texto que no se traduce (nombres propios) dentro de una tabla de LStr. La tabla va entre
+// #include "text_static_on.h" y "text_static_off.h". Para un array LOCAL (dentro de una funcion) alcanza con LSTATIC en lugar
+// de static: en la FULL con selector se arma al entrar (puede usar L3 normal); en las demas es el static de siempre.
+#if TMNT_MULTILANG
+typedef struct { const char* s[LANG_COUNT]; } LStr;
+#define LSTR(x)       ((x).s[gameLang])
+#define LS_NONE       {{ NULL, NULL, NULL }}
+#define LS_LIT(x)     {{ x, x, x }}
+#define LSTATIC
+#else
+typedef const char* LStr;
+#define LSTR(x)       (x)
+#define LS_NONE       NULL
+#define LS_LIT(x)     x
+#define LSTATIC       static
 #endif
 
 // Glifos con acento. Cada macro es UN caracter de la fuente (ocupa el lugar de una minuscula).
