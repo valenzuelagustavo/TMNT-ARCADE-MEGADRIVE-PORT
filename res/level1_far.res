@@ -79,3 +79,6 @@ SPRITE robot_whip "sprites/robot_whip.png" 23 10 FAST 6
 // integrado en el sprite del robot). Frame 96x16 (12x2 tiles). Comparte PAL2.
 SPRITE whip_waves "sprites/whip_waves.png" 12 2 FAST 8
 SPRITE final_turtles "images/lvl_1_scene/final_turtles_gen.png" 8 8 FAST 0
+// (17/12) Desde level1.res (zona NEAR -> FAR; mas lugar en los primeros 3 MB). fondo del epilogo; solo VDP_drawImageEx (scenes.c).
+IMAGE bg_b_final "images/lvl_1_scene/background.png" NONE
+IMAGE bg_a_final "images/lvl_1_scene/april_final_gen.png" NONE

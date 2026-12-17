@@ -19,3 +19,5 @@ SPRITE we_got_to_save_splinter_bubble "sprites/we_got_to_save_splinter_baloon.pn
 // (30/11) Vidrios que caen al romperse una ventana (src/glass_fall.c, tools/gen_glass_fall.py). PAL0: el gris es el indice 5
 // (el gris claro de bg_factory). Solo los carga SPR_addSprite: FAR.
 SPRITE factory_glass_fall "sprites/glass_fall_71.png" 6 6 FAST 0
+// (17/12) Desde level7_1.res (zona NEAR -> FAR; mas lugar en los primeros 3 MB). intro de Splinter; solo SPR_addSprite (level7_1.c).
+SPRITE mousers_splinter "images/lvl_7_factory/mousers_splinter_gen.png" 9 8 FAST 0

@@ -53,3 +53,5 @@ SPRITE  dojo_scboom    "images/lvl_dojo/dojo_scboom.png"    8 8  FAST 0
 // (30/11) Desde res/level_dojo.res: los tiles del fondo streameado. Solo los lee stage_bg.c (tileCpu / slotAcquire),
 // los dos con FAR_SAFE. El mapa (bg_dojo_map) y las bandas siguen NEAR.
 BIN     bg_dojo_tiles  "images/lvl_dojo/bg_dojo_tiles.bin"       2 2 0 NONE
+// (17/12) Desde level_dojo.res (zona NEAR -> FAR; mas lugar en los primeros 3 MB). puerta secreta del dojo; solo SPR_addSprite (level_dojo.c).
+SPRITE  dojo_exit_hole "images/lvl_dojo/dojo_exit_hole.png" 13 6 FAST 0

@@ -223,5 +223,5 @@ SPRITE spark_ascensor "sprites/spark_ascensor_anim.png" 5 3 NONE 0
 // NONE (no BEST): con BEST VDP_drawImageEx pide al heap un buffer de ~22 KB
 // para descomprimir y, con el motor de sprites armado, no hay lugar: el fondo
 // no se dibujaba (mismo caso que char_select_bg, ver char-select-arcade).
-IMAGE bg_b_final "images/lvl_1_scene/background.png" NONE
-IMAGE bg_a_final "images/lvl_1_scene/april_final_gen.png" NONE
+// (17/12) bg_b_final: movido a level1_far.res (NEAR -> FAR, mas lugar en los 3 MB)
+// (17/12) bg_a_final: movido a level1_far.res (NEAR -> FAR, mas lugar en los 3 MB)

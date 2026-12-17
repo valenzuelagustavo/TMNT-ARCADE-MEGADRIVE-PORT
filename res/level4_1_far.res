@@ -71,3 +71,5 @@ SPRITE  garage_car_r    "images/lvl_4_garage/garage_car_r.png"   11 13 FAST 0
 // (18/11) garage_boom (la del TNT) ya no se usa: el barril explota con garage_boom_big (level4_1_far.res).
 // (12/11) garage_pizza ya no existe: la caja de pizza es una sola, pizza_box (pizza_far.res, PAL1 = la de las tortugas).
 SPRITE  april_garage    "sprites/april_gen.png"                  4 10 FAST 12
+// (17/12) Desde level4_1.res (zona NEAR -> FAR; mas lugar en los primeros 3 MB). overlay de control de Baxter; solo VDP_drawImageEx (level4_1.c).
+IMAGE   bxc_overlay "images/lvl_4_garage/baxter_fly_control.png" NONE ALL

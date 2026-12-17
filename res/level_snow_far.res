@@ -53,3 +53,5 @@ SPRITE  snow_trator_r  "images/lvl_central_park/snow_trator_r.png"  16 14 FAST 0
 // (30/11) Desde res/level_snow.res: los tiles del fondo streameado. Solo los lee stage_bg.c (tileCpu / slotAcquire),
 // los dos con FAR_SAFE. El mapa (bg_snow_map) y las bandas siguen NEAR.
 BIN     bg_snow_tiles  "images/lvl_central_park/bg_snow_tiles.bin" 2 2 0 NONE
+// (17/12) Desde level_snow.res (zona NEAR -> FAR; mas lugar en los primeros 3 MB). igual que snow_trator_r: solo SPR_addSprite (level_snow.c).
+SPRITE  snow_trator_l  "images/lvl_central_park/snow_trator_l.png"  16 14 FAST 0 NONE TILE MEDIUM

@@ -117,9 +117,8 @@ APLIB_SPRITES = {                                   # archivo -> sprites (los qu
     'level3_1_far.res': ['sewer_explosao', 'sewer_mis_splash', 'sewer_mouser', 'sewer_ratking'],
     'level4_1_far.res': ['baxter_fly', 'baxter_fly_beam_h', 'garage_boom_big', 'garage_capsule', 'garage_car_l', 'garage_car_r'],
     'level5_1_far.res': ['fw_bomb_boom', 'fw_moto_alone', 'fw_thr_body', 'fw_tire_pile', 'fw_valla', 'mouser_boom', 'mouser_boss'],
-    'level6_1.res': ['sk_van_b0', 'sk_van_b1', 'sk_van_b2'],     # (08/12) antes sk_van_body (3 cuadros)
-    'level7_1.res': ['mousers_splinter'],
-    'level7_1_far.res': ['factory_bee', 'splinter_free'],
+    'level6_1_far.res': ['sk_van_b0', 'sk_van_b1', 'sk_van_b2'],     # (08/12) antes sk_van_body (3 cuadros); (17/12) movidas a FAR
+    'level7_1_far.res': ['factory_bee', 'splinter_free', 'mousers_splinter'],   # (17/12) mousers_splinter movida a FAR
     'level8_1_far.res': ['techno_bolt', 'techno_spray'],
     'menus.res': ['hs_portraits'],
     'props_2_1_far.res': ['l21_bill_flat', 'l21_bill_front', 'l21_hydrant_spray'],

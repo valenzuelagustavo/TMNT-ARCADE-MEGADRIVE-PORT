@@ -59,9 +59,9 @@ SPRITE  sk_shadow        "images/lvl_6_skate/sk_shadow.png"       6 3  FAST 0
 // Paleta propia (PAL3: al final ya no hay helicopteros).
 // (08/12) El cuerpo de la camioneta son 3 sprites de UN cuadro (antes sk_van_body: 3 cuadros). SGDK reserva en la VRAM el maximo de
 // tiles de todos los cuadros por Sprite (3 x 172); asi cada tira reserva solo los suyos (165 + 163 + 138). tools/gen_skate_van.py.
-SPRITE  sk_van_b0        "images/lvl_6_skate/sk_van_b0.png"       9 17 FAST 0
-SPRITE  sk_van_b1        "images/lvl_6_skate/sk_van_b1.png"       9 17 FAST 0
-SPRITE  sk_van_b2        "images/lvl_6_skate/sk_van_b2.png"       9 17 FAST 0
+// (17/12) sk_van_b0: movido a level6_1_far.res (NEAR -> FAR, mas lugar en los 3 MB)
+// (17/12) sk_van_b1: movido a level6_1_far.res (NEAR -> FAR, mas lugar en los 3 MB)
+// (17/12) sk_van_b2: movido a level6_1_far.res (NEAR -> FAR, mas lugar en los 3 MB)
 // (10/12) Sin sk_van_door: la puerta son los 4 cuadros de sk_van_b0/b1 (hojas de 288x136). La camioneta AL 90 % (sk_van_body_90.png / sk_van_door_90.png de Gustavo): 3 tiras de 72x136 (9x17 tiles, antes 80x144) y la puerta de 64x64 (antes 72x64). tools/gen_skate_van.py.
 // (20/11) Globo "Hang on, guys!" sobre la camioneta (tools/gen_globos.py), con la paleta de las tortugas (PAL1).
 SPRITE  hang_on_guys_bubble "sprites/hang_on_guys_baloon.png" 8 4 FAST 0

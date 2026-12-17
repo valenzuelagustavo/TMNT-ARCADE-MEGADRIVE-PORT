@@ -121,6 +121,7 @@
 #include "bebop.h"    // jefe del nivel (24/09)
 #include "meters_2_1.h" // parquimetros (25/09)
 #include "street_2_1.h" // (11/10) ventanas rotas, hidrantes, cartel, chica en skate
+#include "props_2_1_far.h" // (17/12) tv_april (movida a FAR: solo SPR_addSprite)
 #include "pause_menu.h" // pausa con START del control 1 + selector de niveles (26/09)
 #include "audio.h"    // music_stage2_1, music_scene_clear, music_boss, boss_scream_bebop_vo
 #include "boss_vo.h"  // (01/10) voz de entrada de Bebop antes del tema

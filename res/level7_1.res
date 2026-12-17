@@ -28,7 +28,7 @@ SPRITE factory_fg_top "images/lvl_7_factory/factory_fg_top.png" 1 4 FAST 0
 // derecha antes de que entren las tortugas. 3 frames de 72x64 (9x8 tiles),
 // paleta propia (va en PAL3, que en la fabrica esta libre hasta Granitor).
 // Sale de tools/gen_factory_intro.py (desde mousers_splinter.png).
-SPRITE mousers_splinter "images/lvl_7_factory/mousers_splinter_gen.png" 9 8 FAST 0
+// (17/12) mousers_splinter: movido a level7_1_far.res (NEAR -> FAR, mas lugar en los 3 MB)
 
 // (18/10) SPLINTER ATADO en la pared de la sala de Granitor (0 quieto, 1-3
 // forcejea), de tools/gen_factory_splinter.py (desde splinter_tide.png), con
