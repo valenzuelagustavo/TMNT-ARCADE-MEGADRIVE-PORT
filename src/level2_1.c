@@ -1771,6 +1771,7 @@ SceneId showScene21() {
     // numero fijo (616) se quedo viejo y el ring del fondo y el motor de
     // sprites se pisaban 12 tiles.
     //
+    //   (18/12: el ring pasa de 832 a LVL21_RING_TILES = 784 -> 48 tiles mas para sprites; ver tools/gen_level2_1_bg.py)
     //   2 jugadores: 1440 - 16 - 20 - 832 = 572
     //   4 jugadores: 1440 - 16 - 40 - 832 = 552
     //
@@ -1807,6 +1808,9 @@ SceneId showScene21() {
     u16 bgVram  = TILE_USER_INDEX + barBlocks;
     lvl21BgInit(bgVram, cameraX, cameraY);
 
+    // (18/12) HUD compacto (-28 tiles de VRAM de sprites, ver hudCompact en hud.h): menos desfragmentaciones (cada una sube de golpe los
+    // tiles de todos los sprites = tiron) y sin cuellos de VRAM con CPU/2P. clearScene lo vuelve a FALSE al salir.
+    hudCompact = TRUE;
     hudInit();
 
     // (01/12) Pool compartido en RAM fija, no en la pila (ver scene_players.h): 672 B menos de pila.
