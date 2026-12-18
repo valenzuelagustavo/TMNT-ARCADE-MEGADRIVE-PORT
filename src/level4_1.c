@@ -1981,6 +1981,10 @@ static const StageLevel level41 = {
     .bgSlots      = LVL41_BG_WORST + 64,
     .maxAlive1P   = 4,               // (18/11) tope pedido: nunca mas de 4 foots a la vez (antes 5: VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles)
     .maxAlive2P   = 4,
+    // (18/12) HUD compacto (-28 tiles de sprites, ver hudCompact en hud.h). Con 2 jugadores la camioneta final
+    // (garage_van.c) pide 468 tiles SEGUIDOS de VRAM de sprites y con el HUD normal quedaban ~452: nunca
+    // entraba y el nivel cerraba sin ella. Con el compacto quedan ~480 (medido en emulador: 56 sprites max, 15 por linea).
+    .compactHud   = TRUE,
     .levelW       = LVL41_W,
     // (18/11) Al empezar, las tortugas saltan desde la marca del piso (rombo oscuro abajo a la
     // izquierda del fondo). Pies en coordenadas de mundo; ajustar si no cae justo sobre la marca.

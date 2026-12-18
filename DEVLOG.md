@@ -9901,3 +9901,11 @@ Reporte de Gustavo: en la nieve Tora levanta los brazos pero no cae ninguna bola
 - Por que no los tres compactos: en la nieve con 2 jugadores el jefe llega a 79 de 80 sprites de hardware (con el marco del P1 solo: 73; con P1 + arriba: 75; sin compactar y sin esferas: 60). El limite por linea es 20 y se midio 18.
 - Emulador (2 jugadores, 9000 cuadros, jefe pasivo, sin soldiers durante el jefe): 13 esferas, 0 fallas (antes 16 de 16 fallaban); maximo 75 sprites de hardware, 18 por linea. Con 1 jugador igual de bien. Quedan ~12 tiles de margen con 2 jugadores. El marco se ve igual (comparado en 464).
 - Sin probar en consola. Ojo: si vuelve a pasar con 2 jugadores y algo mas en pantalla (explosiones, soldiers) el margen es chico; la salida siguiente seria compactar tambien el marco del P2 (+9 tiles, +2 sprites).
+
+## 471 - 18/12 - Garage (4-1): la camioneta final no entraba con 2 jugadores
+
+- Sintoma: en el garage con 2 jugadores (y coop con CPU) al final del nivel no aparece la camioneta de las tortugas; el nivel cierra sin ella.
+- Causa: garage_van.c reserva con un sprite oculto VAN_TILES = 468 tiles SEGUIDOS de VRAM de sprites para los tiles de BG_A de la camioneta, y si en 120 cuadros no hay lugar se rinde (sin camioneta, sin aviso). Con 2 jugadores el HUD normal (40+60+33 tiles) y las dos tortugas (64 + 64) dejan unos 452 tiles libres: no alcanzan.
+- Arreglo: level4_1.c pide compactHud = TRUE (el mismo HUD compacto de la cloaca, el 2-1 y el 3-1: -28 tiles de sprites). Quedan ~480 libres con 2 jugadores (12 de margen) y 512 con 1.
+- Medido en emulador (la camioneta forzada directo, con la pizza y los props ya liberados como en el final real): 2 jugadores antes -> sin lugar a los 120 cuadros; ahora -> reserva OK. Ademas, nivel completo en coop con la CPU hasta el jefe volador: maximo 56 sprites de hardware y 15 por linea (limites 80 y 20).
+- Sin probar en consola. Ojo: el margen con 2 jugadores es de ~12 tiles; si se agrega algo que quede cargado hasta el final del nivel, la camioneta vuelve a quedarse sin lugar. No se toco bgSlots (el cache del fondo no tiene holgura para achicarlo sin riesgo de celdas negras).
