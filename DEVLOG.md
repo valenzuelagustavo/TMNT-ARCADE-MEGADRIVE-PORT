@@ -9878,3 +9878,6 @@ Gustavo pidio mirar el nivel del skate. Medido en el emulador (build de prueba c
 - Tambien medi una unificacion APROXIMADA (tiles que difieren en 1-4 pixeles, 0,02-0,12 % de pixeles cambiados): 909 -> 675 tiles unicos pero solo ~0,2 subidas menos por columna. No vale la pena, NO se aplica.
 - ROM: ~-38 KB en total. NEAR -28,5 KB (skate_cols.bin 34160 sale; entran upoff + slot, 3,8 KB), FAR -8,2 KB. `res/images/lvl_6_skate/skate_cols.bin` ya NO lo usa ningun .res (queda como archivo del repo, el generador lo sigue escribiendo; se puede borrar a mano). Archivos nuevos a versionar: skate_rcols/up/upoff/slot.bin y src/level6_1_skate.h.
 - Tras este cambio conviene recompilar y correr `check_mapper.py` (cambian NEAR y FAR). Sin probar en consola: mirar la ruta completa (curva del final incluida) y el 1P/2P con enemigos.
+
+## 468 - 18/12 - GAME_VERSION 0.8.9 -> 0.9.0
+- `src/scenes.c`, pedido de Gustavo. Incluye desde la 0.8.9: Sewer con HUD compacto y fondo con tiles casi iguales unificados, 2P/coop con 3 enemigos (464, 465; Gustavo lo confirmo en consola), 2-1 con HUD compacto y ring 784 (466), patinetas con cache estatico (467, solo emulador). Nada de 466/467 probado en consola.

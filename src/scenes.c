@@ -2269,7 +2269,7 @@ static void menuDraw(void) {
 // (26/10) Version del juego + fecha de compilacion en el menu de titulo, para
 // que los jugadores la indiquen al reportar bugs. Subir GAME_VERSION al
 // publicar una version nueva.
-#define GAME_VERSION "0.8.9"
+#define GAME_VERSION "0.9.0"
 // (01/11) La edicion LITE (sin mapper) lo dice en el titulo; la FULL queda igual.
 #if TMNT_LITE
 #define GAME_EDITION_BASE "LITE "
