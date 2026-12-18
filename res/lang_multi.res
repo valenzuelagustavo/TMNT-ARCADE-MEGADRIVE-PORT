@@ -67,3 +67,6 @@ SPRITE cut_sewer_bubble_es "images/lang/es/cut_rock_bubble.png" 12 4 FAST 0
 SPRITE cut_sewer_bubble_pt "images/lang/pt/cut_rock_bubble.png" 12 4 FAST 0
 SPRITE kiss_bubble_es "images/lang/es/kiss_bubble.png" 8 4 FAST 0
 SPRITE kiss_bubble_pt "images/lang/pt/kiss_bubble.png" 8 4 FAST 0
+IMAGE ls_bg "images/lang_select/ls_bg.png" NONE ALL
+IMAGE ls_ui "images/lang_select/ls_ui.png" NONE ALL
+SPRITE ls_opt "images/lang_select/ls_opt.png" 14 3 FAST 0

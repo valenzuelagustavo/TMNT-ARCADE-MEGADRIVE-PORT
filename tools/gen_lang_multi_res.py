@@ -30,6 +30,15 @@ HEADER = '''// lang_multi.res -- GENERADO por tools/gen_lang_multi_res.py (no ed
 '''
 
 
+# (17/12) La pantalla de seleccion de idioma (src/lang_select.c, arte de res/images/lang_select/, tools/gen_lang_select.py): sale antes de
+# elegir idioma, asi que no tiene variantes. Sin la marca NEAR (este archivo es FAR): se dibujan con VDP_drawImageEx / SPR_addSprite.
+EXTRA = [
+    'IMAGE ls_bg "images/lang_select/ls_bg.png" NONE ALL',
+    'IMAGE ls_ui "images/lang_select/ls_ui.png" NONE ALL',
+    'SPRITE ls_opt "images/lang_select/ls_opt.png" 14 3 FAST 0',
+]
+
+
 def base_entries():
     """{ruta en ingles: (tipo, simbolo, resto)} de los .res (sin lang_multi.res ni lineas comentadas)."""
     found = {}
@@ -68,6 +77,7 @@ def build():
                     continue
                 seen.add(key)
                 lines.append('%s %s "%s"%s' % (typ, key, path, (' ' + rest.strip()) if rest.strip() else ''))
+    lines += EXTRA          # (17/12) recursos propios de la FULL con selector que no son una variante de idioma
     return HEADER + '\n'.join(lines) + '\n'
 
 
