@@ -3367,8 +3367,13 @@ static HudPlayer titleHud[MAX_PLAYERS];
 
 // (29/11) Columna para centrar 'text' en las 40 columnas. En INGLES devuelve 'enX', el x que ya tenia
 // cada texto a mano (asi la ROM en ingles no cambia ni un tile); en los demas idiomas se centra por largo.
+// (17/12) FULL con selector (TMNT_MULTILANG): la ROM es "EN" por compilacion pero el idioma se elige al ejecutar, asi que en ES / PT
+// tambien se centra por largo (antes usaban el x del ingles y los creditos iniciales quedaban corridos).
 static u16 txtCenterX(const char* text, u16 enX) {
 #if TMNT_LANG == TMNT_LANG_EN
+#if TMNT_MULTILANG
+    if (gameLang != LANG_EN) return (u16)((40 - strlen(text)) / 2);
+#endif
     (void)text;
     return enX;
 #else

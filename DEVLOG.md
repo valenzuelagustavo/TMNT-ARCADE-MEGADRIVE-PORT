@@ -9826,3 +9826,9 @@ El artista mando "modelo arcade turtles.png" y "paleta turtles arcade.act". El m
 
 ## 462 - 17/12 - GAME_VERSION 0.8.7 -> 0.8.9
 - `src/scenes.c`, pedido de Gustavo (se salta la 0.8.8). Incluye desde la 0.8.7: NEAR -> FAR de 13 recursos (459), pantalla de idioma con el arte nuevo (460) y fuego del 1-2 animado como el del 1-1 (461). Nada probado en consola.
+
+## 463 - 17/12 - Creditos iniciales (SGDK / POWERED BY / OST) en ES y PT: centrados por largo
+- Reporte de Gustavo (capturas): en espanol y portugues el texto de los creditos iniciales ("EQUIPO DE LA VERSION MEGADRIVE ...") no estaba centrado como en ingles.
+- Causa: `txtCenterX` (src/scenes.c) devuelve el x que cada texto tiene A MANO en ingles cuando la ROM es "EN" por compilacion (TMNT_LANG == EN), para que la ROM en ingles no cambie. La FULL con selector es EN por compilacion pero elige el idioma al ejecutar, asi que en ES / PT seguia usando el x del ingles. Solo las ROM de un solo idioma (`build_rom_lang`) centraban por largo.
+- Arreglo: con TMNT_MULTILANG y gameLang != LANG_EN se centra por largo, (40 - largo) / 2, igual que las ROM de un solo idioma. El ingles queda exactamente igual. Lo usan SGDK intro (equipo / agradecimientos), POWERED BY y la linea de la adaptacion de la banda sonora (showCredits).
+- Verificado SOLO en emulador (FULL con selector, escena SGDK en EN / ES / PT): las tres quedan centradas, EN sin cambios. Compila FULL con selector y LITE. Nada probado en consola.
