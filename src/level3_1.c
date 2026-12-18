@@ -1404,6 +1404,7 @@ static const StageLevel level31 = {
     .ledgeTop     = LVL31_LEDGE_TOP,
     .ledgeBot     = LVL31_LEDGE_BOT,
     .ledgeInBoss  = TRUE,           // (03/12) como en el arcade: los dos pisos siguen durante la pelea con Baxter
+    .compactHud   = TRUE,           // (18/12) HUD compacto: -28 tiles de sprites; sin esto, con CPU/2P entraba UN solo enemigo (DEVLOG 464)
     .maxAlive2P   = 3,              // (04/12) 3 foots a la vez con 2 jugadores (antes el 2 de STAGE_MAX_ALIVE_2P); con 3-4 sigue en 2
     .waves        = waves31,
     .nWaves       = sizeof(waves31) / sizeof(waves31[0]),

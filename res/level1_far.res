@@ -82,3 +82,9 @@ SPRITE final_turtles "images/lvl_1_scene/final_turtles_gen.png" 8 8 FAST 0
 // (17/12) Desde level1.res (zona NEAR -> FAR; mas lugar en los primeros 3 MB). fondo del epilogo; solo VDP_drawImageEx (scenes.c).
 IMAGE bg_b_final "images/lvl_1_scene/background.png" NONE
 IMAGE bg_a_final "images/lvl_1_scene/april_final_gen.png" NONE
+// (18/12) HUD COMPACTO: los mismos 3 marcos recortados con opt TILE (solo los tiles que no estan vacios; mas sprites de hardware).
+// Libera ~28 tiles de la region de sprites: lo usa el Sewer (StageLevel.compactHud) donde, con CPU/2P, solo entraba un enemigo
+// a la vez. NO usarlo en todos los niveles: suma ~13 sprites de hardware (tope 80). Ver DEVLOG 464.
+SPRITE hud_1p_c  "images/hud/hud_1p.png"  10 4 FAST 0 NONE TILE
+SPRITE hud_2p_c  "images/hud/hud_2p.png"  10 6 FAST 0 NONE TILE
+SPRITE hud_top_c "images/hud/hud_top.png" 11 3 FAST 0 NONE TILE

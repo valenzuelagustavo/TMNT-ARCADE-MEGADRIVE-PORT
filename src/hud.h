@@ -79,6 +79,10 @@ typedef struct {
 // (17/09) YA NO crea los retratos: durante la partida no van.
 void hudInit(void);
 
+// (18/12) TRUE: hudInit usa los marcos COMPACTOS (hud_1p_c/hud_2p_c/hud_top_c: ~28 tiles menos de VRAM de sprites, ~13 sprites de
+// hardware mas). Lo fija stageLevelRun desde StageLevel.compactHud antes de hudInit; clearScene lo vuelve a FALSE.
+extern bool hudCompact;
+
 // (26/09) Plano donde van los tiles del HUD (barra, vidas). BG_A por defecto;
 // los niveles con capa lejana lo pasan a BG_B. clearScene lo vuelve a BG_A.
 // El texto (puntaje, CONTINUE) sigue a VDP_setTextPlane: el nivel fija los dos.

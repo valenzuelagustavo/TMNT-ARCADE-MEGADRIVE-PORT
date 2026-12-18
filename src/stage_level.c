@@ -1444,6 +1444,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     applyScroll(cameraX, DMA);
 
     hudSetPlane(hudPl);
+    hudCompact = L->compactHud;      // (18/12)
     hudInit();
     fgTopInit((u16)(fgVram + fgTiles + bandTiles));
 
