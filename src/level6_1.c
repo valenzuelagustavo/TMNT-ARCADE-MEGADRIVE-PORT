@@ -45,6 +45,7 @@
 #include "player.h"            // (05/12) dificultad, DIFICULTAD_ARCADE (esperas del helicoptero)
 #include "hud.h"               // (22/11) hudHealSoon (vanMakeRoom)
 #include "build_config.h"       // (08/12) TMNT_TESTER (marca de VRAM si no entra la camioneta)
+#include "cpu_ally.h"          // (18/12) cpuAllyTarget: el co-op CPU ataca a los helicopteros
 #include "cpu_meter.h"        // (08/12) CPU_METER_COL (la marca de la camioneta va debajo del medidor)
 #include "enemies.h"           // explosion_sprite
 #include "audio.h"
@@ -746,6 +747,8 @@ static void copUpdate(Player** pls, u8 nPl) {
             break;
         }
         if (cop[i].st == COP_DEAD) continue;
+        // (18/12) Co-op CPU: el helicoptero es un objetivo volador que SI exige carril (salta debajo y patea).
+        if (cop[i].st == COP_FLY) cpuAllyTarget(cop[i].x, cop[i].lane, CPU_T_AIR | CPU_T_LANE);
         // (20/11) los VIOLETAS ya no cruzan bombardeando: hacen lo mismo que los rosas (abajo) pero sueltan misiles.
         // (09/11) Arcade: pasados los 900 frames se queda atras (1 px/f) y se va por la izquierda.
         if (cop[i].t > COP_LIFE) {

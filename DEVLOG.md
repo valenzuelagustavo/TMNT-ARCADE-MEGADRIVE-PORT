@@ -9881,3 +9881,12 @@ Gustavo pidio mirar el nivel del skate. Medido en el emulador (build de prueba c
 
 ## 468 - 18/12 - GAME_VERSION 0.8.9 -> 0.9.0
 - `src/scenes.c`, pedido de Gustavo. Incluye desde la 0.8.9: Sewer con HUD compacto y fondo con tiles casi iguales unificados, 2P/coop con 3 enemigos (464, 465; Gustavo lo confirmo en consola), 2-1 con HUD compacto y ring 784 (466), patinetas con cache estatico (467, solo emulador). Nada de 466/467 probado en consola.
+
+## 469 - 18/12 - Skate: el CO-OP CPU ataca a los helicopteros (salto + patada)
+
+Reporte de Gustavo: en las patinetas la tortuga de la CPU se quedaba quieta cuando habia helicopteros.
+- Causa: los helicopteros (`level6_1.c`) no se registraban como objetivos con `cpuAllyTarget`; la IA (`cpu_ally.c`) solo ve soldiers del pool y lo que los modulos registran, asi que sin soldiers se ponia a seguir al P1.
+- `level6_1.c copUpdate`: cada helicoptero en vuelo llama `cpuAllyTarget(x, lane, CPU_T_AIR | CPU_T_LANE)`.
+- `cpu_ally.h/.c`: flag nuevo `CPU_T_LANE` (con `CPU_T_AIR`): a diferencia de la nave de Baxter (que no exige carril), el helicoptero solo se golpea si la tortuga esta en su carril (COP_HIT_DY 16), asi que la CPU se acomoda al carril (tolerancia 10), se acerca hasta 24 px (HELI_STAND_DX; contra la pared no llegaba a los 14 de AIR_DX y se quedaba saltando "atascada" sin patear), salta desde 40 px (HELI_JUMP_DX) con la espera entre saltos en 45 cuadros (JUMP_CD_HELI; antes 150: el helicoptero se va a los 480) y en el aire vuelve a elegir el objetivo cada cuadro para seguir al helicoptero, que se mueve. Con la patada en el aire (B una vez, al llegar a la altura de la patada) el golpe entra por la regla normal de `copUpdate` (salto + patada voladora). La nave de Baxter queda igual (sin CPU_T_LANE).
+- Emulador (CO-OP CPU, 1800 cuadros, P1 quieto y con god mode; build de prueba con contadores): 0 golpes en 1500 cuadros con el primer intento (se atascaba contra el borde) -> 24 golpes y 6 helicopteros derribados por la CPU en 1800 cuadros con los umbrales finales. No toca el 1P ni el 2P con dos personas (cpuAllyTarget no hace nada sin coopCpu).
+- Sin probar en consola. Ajustable: HELI_STAND_DX / HELI_JUMP_DX / JUMP_CD_HELI en cpu_ally.c.

@@ -31,6 +31,9 @@ bool coopCpu = FALSE;
 #define JUMP_DX_MIN      58    // patada voladora contra un objetivo a esta distancia ...
 #define JUMP_DX_MAX      110   // ... hasta esta
 #define JUMP_CD          150   // cuadros (2,5 s) entre saltos de ataque
+#define JUMP_CD_HELI     45    // (18/12) contra un helicoptero (CPU_T_LANE): el salto es lo unico que lo toca y el helicoptero se va a los 8 s
+#define HELI_STAND_DX    24    // (18/12) helicoptero: se acerca hasta aca (la patada llega a 64 px; contra la pared no alcanza a 14)
+#define HELI_JUMP_DX     40    // ...y desde esta distancia ya salta (en el aire sigue al helicoptero)
 #define JUMP_CHANCE      3     // 1 de cada tantas decisiones salta cuando se dan las condiciones
 #define ENGAGE_LEAD_R    30000 // (sin correa: va por cualquier enemigo en pantalla; antes 120) // solo va por enemigos a esta distancia del P1 ...
 #define ENGAGE_NEAR_R    50    // ... o que ya le caen encima (a esta distancia de ella)
@@ -167,13 +170,13 @@ static bool pickTarget(const Player* me, s16 mcx, Tgt* out) {
         if ((u32)(now - r->stamp) > TGT_FRESH) continue;
         if (r->cx < me->boundLeft - TARGET_MARGIN || r->cx > me->boundLeft + SCREEN_W + TARGET_MARGIN) continue;
         if (leadOk && iabs((s16)(r->cx - lcx)) > ENGAGE_LEAD_R && iabs((s16)(r->cx - mcx)) > ENGAGE_NEAR_R) continue;
-        s16 dy = (r->flags & CPU_T_AIR) ? 0 : (s16)(r->y - me->y);        // el volador no obliga a cambiar de carril
+        s16 dy = ((r->flags & CPU_T_AIR) && !(r->flags & CPU_T_LANE)) ? 0 : (s16)(r->y - me->y);   // el volador no obliga a cambiar de carril (salvo CPU_T_LANE)
         s16 cost = (s16)(iabs((s16)(r->cx - mcx)) + 2 * iabs(dy));
         if (leadHits && iabs((s16)(r->cx - lcx)) < LEAD_HIT_DX && iabs((s16)(r->y - s_lead->y)) < 10)
             cost = (s16)(cost + LEAD_HIT_PEN);
         if (cost < bestCost) {
             bestCost = cost; out->cx = r->cx;
-            out->y = (r->flags & CPU_T_AIR) ? me->y : r->y;
+            out->y = ((r->flags & CPU_T_AIR) && !(r->flags & CPU_T_LANE)) ? me->y : r->y;
             out->flags = r->flags; found = TRUE;
         }
     }
@@ -213,7 +216,8 @@ static void think(Player* me) {
         const s16 dy = (s16)(tg.y - me->y);
         const s16 adx = iabs(dx), ady = iabs(dy);
         const s8  side = (dx >= 0) ? 1 : -1;
-        const s16 standDx = air ? AIR_DX : STAND_DX;
+        const bool heli = (tg.flags & CPU_T_LANE) != 0;   // (18/12) helicoptero del skate
+        const s16 standDx = air ? (heli ? HELI_STAND_DX : AIR_DX) : STAND_DX;
         const s16 laneTol = air ? AIR_DY : LANE_DY;
         if (ady > laneTol) { j |= (dy > 0) ? BUTTON_DOWN : BUTTON_UP; wantMove = TRUE; goUp = (dy < 0); }
         if (adx > standDx) { j |= (side > 0) ? BUTTON_RIGHT : BUTTON_LEFT; wantMove = TRUE; goDir = side; }
@@ -221,8 +225,8 @@ static void think(Player* me) {
         if (air) {
             // Volador: nada de golpes en el suelo; debajo de el, salta y patea (la altura del salto lo alcanza).
             s_bHeld = FALSE;
-            if (grounded && !s_jumpCd && adx <= AIR_DX + 6 && ady <= AIR_DY) {
-                j = BUTTON_C; s_airKick = TRUE; s_jumpCd = JUMP_CD; wantMove = FALSE;
+            if (grounded && !s_jumpCd && adx <= (heli ? HELI_JUMP_DX : AIR_DX + 6) && ady <= AIR_DY) {
+                j = BUTTON_C; s_airKick = TRUE; s_jumpCd = (tg.flags & CPU_T_LANE) ? JUMP_CD_HELI : JUMP_CD; wantMove = FALSE;
             }
         } else if (adx <= ATK_DX && ady <= ATK_DY) {
             if (me->dir != side) {
@@ -320,6 +324,11 @@ u16 cpuAllyJoy(Player* p) {
             if (s_airKick) {
                 // Salto de ataque: vuela hacia el objetivo y, al llegar a la altura de la patada media (la altura elige el
                 // golpe, ver PLAYER_AJ_KICK_*), aprieta B una sola vez (el cuadro anterior no tenia B: es un apretado nuevo).
+                // (18/12) Helicoptero (CPU_T_LANE): se mueve mientras ella esta en el aire; se sigue donde esta ahora.
+                if (s_tgt.flags & CPU_T_LANE) {
+                    Tgt t;
+                    if (pickTarget(p, (s16)(p->x + PLAYER_SPRITE_W / 2), &t) && (t.flags & CPU_T_LANE)) s_tgt = t;
+                }
                 const s16 dx = (s16)(s_tgt.cx - (p->x + PLAYER_SPRITE_W / 2));
                 j &= (u16)~(BUTTON_LEFT | BUTTON_RIGHT);
                 if (iabs(dx) > AIR_DX) j |= (dx > 0) ? BUTTON_RIGHT : BUTTON_LEFT;

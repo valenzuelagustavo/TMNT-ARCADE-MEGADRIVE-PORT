@@ -32,6 +32,7 @@ extern bool coopCpu;                 // elegido en el menu (showPlayerSelect)
 // Objetivos que no son soldiers del pool (jefes, Mousers, ...): cada modulo llama a esto desde su update, una vez por
 // cuadro por cada uno que este vivo y se pueda golpear. cx = centro (mundo), feetY = carril (pies).
 #define CPU_T_AIR   1   // volador (nave de Baxter): no se le pega en el suelo, se salta debajo y se patea
+#define CPU_T_LANE  2   // (18/12) con CPU_T_AIR: el volador SI se pega solo en su carril (helicopteros del skate): se acomoda al carril, salta y patea, y en el aire lo sigue
 void cpuAllyTarget(s16 cx, s16 feetY, u8 flags);
 
 bool cpuAllyActive(void);            // coopCpu y partida de 2 jugadores
