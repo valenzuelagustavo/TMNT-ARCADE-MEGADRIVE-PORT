@@ -100,15 +100,32 @@ static void sfxHitFoot(void) {
 #define BOOM_T      42      // 7 frames de 6
 static struct { Sprite* s; s16 x, y; u16 t; } boom[BOOM_MAX];
 
-static void boomAt(s16 cx, s16 feet) {
-    sfxBoom(15);
+// (18/12) Si no hay VRAM de sprites para la explosion (64 tiles seguidos) en ese cuadro, queda PENDIENTE y se reintenta
+// cada cuadro hasta BOOM_PEND_T (el misil, la goma y otro soldier liberan lugar y SPR_defragVRAM la junta): antes se
+// perdia en silencio (con 2 jugadores casi nunca aparecia la explosion del misil).
+#define BOOM_PEND_MAX  3
+#define BOOM_PEND_T    120
+static struct { s16 cx, feet; u8 t; bool on; } boomPend[BOOM_PEND_MAX];
+
+static bool boomSpawn(s16 cx, s16 feet) {
     for (u16 i = 0; i < BOOM_MAX; i++) {
         if (boom[i].s) continue;
-        if (!sprVramFits(explosion_sprite.maxNumTile)) return;
+        if (!sprVramFits(explosion_sprite.maxNumTile)) return FALSE;
         boom[i].s = SPR_addSprite(&explosion_sprite, -64, -64, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-        if (!boom[i].s) return;
+        if (!boom[i].s) return FALSE;
         boom[i].x = (s16)(cx - 32); boom[i].y = (s16)(feet - 60); boom[i].t = 0;
         SPR_setDepth(boom[i].s, SPR_MIN_DEPTH + 1);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void boomAt(s16 cx, s16 feet) {
+    sfxBoom(15);
+    if (boomSpawn(cx, feet)) return;
+    for (u16 i = 0; i < BOOM_PEND_MAX; i++) {
+        if (boomPend[i].on) continue;
+        boomPend[i].on = TRUE; boomPend[i].cx = cx; boomPend[i].feet = feet; boomPend[i].t = 0;
         return;
     }
 }
@@ -118,6 +135,10 @@ static void boomUpdate(s16 camX) {
         if (!boom[i].s) continue;
         if (++boom[i].t >= BOOM_T) { SPR_releaseSprite(boom[i].s); boom[i].s = NULL; continue; }
         SPR_setPosition(boom[i].s, (s16)(boom[i].x - camX), (s16)(boom[i].y - stageCamY));
+    }
+    for (u16 i = 0; i < BOOM_PEND_MAX; i++) {
+        if (!boomPend[i].on) continue;
+        if (boomSpawn(boomPend[i].cx, boomPend[i].feet) || ++boomPend[i].t >= BOOM_PEND_T) boomPend[i].on = FALSE;
     }
 }
 
@@ -1158,6 +1179,7 @@ static void lvl51Init(void) {
     for (u16 i = 0; i < ROD_MAX; i++) robotInit(&rod[i]);
     for (u16 i = 0; i < SHOT_MAX; i++) { shot[i].on = 0; shot[i].s = NULL; }
     for (u16 i = 0; i < BOOM_MAX; i++) boom[i].s = NULL;
+    for (u16 i = 0; i < BOOM_PEND_MAX; i++) boomPend[i].on = FALSE;
     for (u16 q = 0; q < 4; q++) bigBoom.s[q] = NULL;
     pzSt = PZ_WAIT; pzT = 0; pzSpr = NULL; pzBubSt = 0; pzBubT = 0; pzBub = NULL; pzVo = 0;
     for (u16 i = 0; i < BIKE_MAX; i++) { rider[i].s = NULL; bike[i].a = NULL; bike[i].alone = 0; }
@@ -1462,6 +1484,12 @@ static const StageWave waves51[] = {
 #undef RD
 #undef KN
 
+// (18/12) Con 2 jugadores las oleadas del misil salen de a DOS (no 3): cada uno que tira pasa a ser un morado comun
+// (56 tiles) y, con la moto/auto, el misil en el aire y la explosion (64 o 128 tiles seguidos), la VRAM no alcanzaba.
+static u8 lvl51WaveCap2P(s16 i) {
+    return (waves51[i].type[0] == SP_MISSILE) ? 2 : 0;
+}
+
 static const StageLevel level51 = {
     .bg           = NULL,
     .bgRaw        = &road51,
@@ -1481,6 +1509,7 @@ static const StageLevel level51 = {
     .walkYMin     = LVL51_WALK_Y_MIN,   // borde de abajo del guardarrail
     .walkYMax     = LVL51_WALK_Y_MAX,
     .waves        = waves51,
+    .waveCap2P    = lvl51WaveCap2P,
     .nWaves       = sizeof(waves51) / sizeof(waves51[0]),
     .bossFeetX    = END_WALL_X - 80,   // (23/10) antes de las vallas (2000 ya es pared)
     .bossInit     = bossInit51,        // (22/11) jefe Mouser, solo Mega Mode (en Arcade no hacen nada)

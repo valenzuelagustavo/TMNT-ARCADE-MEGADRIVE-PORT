@@ -304,6 +304,9 @@ typedef struct {
     // (maxAlive1P/2P): los que sobran esperan y entra uno cada vez que cae uno. Lo usa la nieve (3-1) para
     // la oleada de antes del jefe.
     u16  (*waveAliveCap)(s16 waveIdx);
+    // (18/12) tope de enemigos TOTALES de la oleada con 2+ jugadores (0 = sin tope): se queda con los primeros
+    // de la lista. NULL = ninguna. Para oleadas cuyos actores pesan mucho en VRAM (los del misil de la autopista).
+    u8   (*waveCap2P)(s16 waveIdx);
     // --- Salida ---
     SceneId       nextScene;    // al ganar
     // (21/10, nieve) RELLENO DE BG_A: un patron de aPatW x aPatH celdas (los
