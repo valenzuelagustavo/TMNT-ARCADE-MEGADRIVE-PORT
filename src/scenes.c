@@ -454,7 +454,7 @@ void clearSceneEx(bool keepAudio) {
     if (!keepAudio) { XGM2_stop(); victoryMusicEnd(); }   // (28/11) cualquier escena que corta el audio cierra la musica de victoria
     SPR_reset();
     hudForgetSprites();   // (27/09) SPR_reset ya los libero: olvidar los punteros
-    hudCompact = FALSE;   // (18/12) el HUD compacto lo pide cada nivel (StageLevel.compactHud)
+    hudCompact = 0;   // (18/12) el HUD compacto lo pide cada nivel (StageLevel.compactHud)
     contBigForget();      // (02/11) idem el CONTINUE grande
     // Vaciar YA la tabla de sprites del VDP: SPR_reset() limpia el estado
     // interno del motor (y los tiles del region de sprites) pero NO pisa la
@@ -1057,7 +1057,7 @@ static u8 hudInviteAnim(void) {
     return (u8)(4 + (charFirstFree((s8)personajeSeleccionado) & 3));
 }
 
-bool hudCompact = FALSE;
+u8 hudCompact = 0;
 
 static void hudCreateSprites(void) {
     // hudInit va siempre despues del SPR_initEx de la escena: cualquier
@@ -1075,14 +1075,14 @@ static void hudCreateSprites(void) {
     // El marco del P2 se crea SIEMPRE (17/09): con dos jugadores es el suyo, y
     // con uno queda vacio para invitarlo a entrar ("PRESS START", ver
     // p2JoinPoll). (08/12) Anims 0..3 = marco con la tortuga, 4..7 = marco vacio con cabecita y cartel.
-    hudSprite2 = SPR_addSprite(hudCompact ? &hud_2p_c : &hud_2p, HUD_P2_X, HUD_FRAME_Y,
+    hudSprite2 = SPR_addSprite((hudCompact == HUDC_ALL) ? &hud_2p_c : &hud_2p, HUD_P2_X, HUD_FRAME_Y,
                                TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (hudSprite2)
         SPR_setAnim(hudSprite2, (cantidadJugadores == 2) ? hudAnimForChar[personaje2Seleccionado & 3]
                                                          : hudInviteAnim());
 
     // (08/12) Marco TOP: el cartel en el color de la tortuga que va ganando (hudTopUpdate lo cambia).
-    hudSpriteTop = SPR_addSprite(hudCompact ? &hud_top_c : &hud_top, HUD_TOP_X, HUD_FRAME_Y,
+    hudSpriteTop = SPR_addSprite((hudCompact == HUDC_ALL || hudCompact == HUDC_P1_TOP) ? &hud_top_c : &hud_top, HUD_TOP_X, HUD_FRAME_Y,
                                  TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (hudSpriteTop)
         SPR_setAnim(hudSpriteTop, hudAnimForChar[personajeSeleccionado & 3]);

@@ -81,7 +81,12 @@ void hudInit(void);
 
 // (18/12) TRUE: hudInit usa los marcos COMPACTOS (hud_1p_c/hud_2p_c/hud_top_c: ~28 tiles menos de VRAM de sprites, ~13 sprites de
 // hardware mas). Lo fija stageLevelRun desde StageLevel.compactHud antes de hudInit; clearScene lo vuelve a FALSE.
-extern bool hudCompact;
+// (18/12, nieve) Ahora es un modo (u8): HUDC_ALL / TRUE = los tres compactos; HUDC_P1_TOP = solo el del P1 y el de arriba (-19 tiles, +~4 sprites
+// de hardware: en la nieve con 2 jugadores el HUD entero compacto dejaba 79 de 80 sprites); HUDC_P1 = solo el del P1; 0 = los normales.
+#define HUDC_ALL     1
+#define HUDC_P1      2
+#define HUDC_P1_TOP  3
+extern u8 hudCompact;
 
 // (26/09) Plano donde van los tiles del HUD (barra, vidas). BG_A por defecto;
 // los niveles con capa lejana lo pasan a BG_B. clearScene lo vuelve a BG_A.

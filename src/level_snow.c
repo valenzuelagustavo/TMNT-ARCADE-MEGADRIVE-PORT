@@ -1308,6 +1308,9 @@ static const StageLevel levelSnow = {
     .waveBusy     = lvlSnowWaveBusy,    // (27/10) la oleada siguiente espera a Frosty
     .waveAliveCap = lvlSnowWaveAliveCap, // (26/11) ultima oleada: 3 vivos a la vez
     .specialFallback = lvlSnowFallback,
+    // (18/12) Con 2 jugadores la esfera de hielo de Tora (65 tiles + 17 de la sombra) no entraba en la VRAM de sprites (quedaban 75): Tora
+    // levantaba los brazos y no caia nada. El marco del P1 y el de arriba compactos dan +19 tiles (DEVLOG 470).
+    .compactHud   = HUDC_P1_TOP,
 };
 
 SceneId showSceneSnow() {

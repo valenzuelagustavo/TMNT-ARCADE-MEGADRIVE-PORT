@@ -326,7 +326,7 @@ typedef struct {
     u16           maxAlive2P;
     // (18/12) TRUE: HUD con los marcos compactos (hud_*_c): ~28 tiles menos de VRAM de sprites (ver hudCompact en hud.h). Para los
     // niveles donde la VRAM de sprites no alcanza para los enemigos que pide maxAlive*.
-    bool          compactHud;
+    u8            compactHud;      // (18/12) 0 / HUDC_ALL (TRUE) / HUDC_P1 / HUDC_P1_TOP (hud.h)
     // (08/12) TRUE: con 2 o mas jugadores las oleadas NO suman los soldiers extra de la dificultad (diffWaveExtra: +50 % en 2P). Para
     // los niveles donde la CPU ya no da (6-1). Con 1 jugador no cambia nada.
     bool          noWaveExtra2P;
