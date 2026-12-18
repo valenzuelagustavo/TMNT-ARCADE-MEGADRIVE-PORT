@@ -12,3 +12,6 @@ BIN     skate_tiles   "images/lvl_6_skate/skate_tiles.bin"  2 2 0 NONE
 SPRITE  sk_van_b0        "images/lvl_6_skate/sk_van_b0.png"       9 17 FAST 0
 SPRITE  sk_van_b1        "images/lvl_6_skate/sk_van_b1.png"       9 17 FAST 0
 SPRITE  sk_van_b2        "images/lvl_6_skate/sk_van_b2.png"       9 17 FAST 0
+// (18/12) Cache estatico de la ruta (tools/gen_level6_skate_cols.py): columnas resueltas y tiles por columna; stage_bg los lee con FAR_SAFE.
+BIN     skate_rcols   "images/lvl_6_skate/skate_rcols.bin"  2 2 0 NONE
+BIN     skate_up      "images/lvl_6_skate/skate_up.bin"     2 2 0 NONE

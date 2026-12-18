@@ -37,6 +37,7 @@
 #include "scenes.h"
 #include "level6_1.h"          // skate_*, pal_skate, bg_skate_far, sk_* (rescomp)
 #include "level6_1_far.h"      // (30/11) skate_tiles (FAR: stage_bg lo lee con FAR_SAFE)
+#include "level6_1_skate.h"    // (18/12) LVL61_SKATE_SLOTS (generado por tools/gen_level6_skate_cols.py)
 #include "stage_level.h"
 #include "stage_bg.h"            // (09/11) sbgSetWrapCols / sbgCurveArm: la curva del final
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits, enemySkateMode
@@ -1412,10 +1413,14 @@ static const StageWave waves61[] = {
 // (18/10) La ruta por diccionario de columnas (ver level6_1.res).
 static const SbgRaw skate61 = {
     (const u32*) skate_tiles,
-    (const u16*) skate_cols,
+    NULL,                           // (18/12) el mapa dinamico (skate_cols) ya no va a la ROM: ver rcols
     LVL61_ROAD_COLS + LVL61_CURVE_COLS, 28,    // (09/11) la ruta + la curva del final
     &pal_skate,
     (const u16*) skate_coloff,
+    (const u16*) skate_rcols,       // (18/12) cache ESTATICO (ver SbgRaw): columnas resueltas, tiles por columna, slots fijos
+    (const u16*) skate_up,
+    (const u16*) skate_upoff,
+    (const u16*) skate_slot,
 };
 
 static const StageLevel level61 = {
@@ -1428,7 +1433,7 @@ static const StageLevel level61 = {
     .farPal0      = TRUE,           // (12/10) PAL3 queda para el helicoptero
     .pal3         = NULL,
     .backdrop     = 9,              // PAL0[9]: el celeste del cielo (gen_level6_skate.py)
-    .bgSlots      = 448,            // >= 415, el peor caso medido
+    .bgSlots      = LVL61_SKATE_SLOTS,   // (18/12) cache estatico: los slots del generador (305; antes 448 con el dinamico)
     .maxAlive1P   = 4,               // (20/11) 5 -> 4 (menos foots a la vez); (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
     .maxAlive2P   = 3,               // (20/11) 4 -> 3
     .noWaveExtra2P = TRUE,           // (08/12) 2P: sin el +50 % de soldiers por dificultad (CPU: video del nivel, 85-115 %)

@@ -50,6 +50,16 @@ typedef struct {
     // Si no es NULL, 'map' son las columnas unicas (h celdas seguidas cada
     // una) y colOff[c] el desplazamiento (en u16) de la columna c de la imagen.
     const u16* colOff;
+    // (18/12, DEVLOG 467) Opcional: CACHE ESTATICO (tools/stage_raw.py build_cols_static; lo usan las patinetas). Si rcols no es
+    // NULL cada tile tiene un slot FIJO de VRAM (dos tiles que alguna vez estan en pantalla a la vez no comparten slot): no hay
+    // conteo de referencias ni se sueltan columnas; colLoad copia la columna ya RESUELTA y sube solo los tiles que no estan en su
+    // slot. 'slots' de sbgInitRaw tiene que ser >= la cantidad de slots del generador (el slot 0 es un tile vacio).
+    //   rcols[colOff[c] + fila] = flips (bits 11/12 de un atributo) + slot, para la columna c de la imagen
+    //   upList[upOff[c]] = n, y los n tiles distintos (no vacios) de la columna;  slotOf[tile] = su slot
+    const u16* rcols;
+    const u16* upList;
+    const u16* upOff;
+    const u16* slotOf;
 } SbgRaw;
 
 // img: IMAGE de rescomp (NONE). plane/pal: donde y con que paleta se dibuja.

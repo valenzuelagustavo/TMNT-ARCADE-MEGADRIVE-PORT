@@ -22,7 +22,10 @@ NEAR
 
 PALETTE pal_skate     "images/lvl_6_skate/bg_skate_p.png"
 // (30/11) skate_tiles se mudo a level6_1_far.res (zona FAR): stage_bg lo lee con FAR_SAFE.
-BIN     skate_cols    "images/lvl_6_skate/skate_cols.bin"   2 2 0 NONE
+// (18/12, DEVLOG 467) skate_cols ya no va a la ROM: el cache de la ruta es ESTATICO (ver SbgRaw.rcols en stage_bg.h). skate_rcols y skate_up
+// (las columnas resueltas y los tiles de cada una) estan en level6_1_far.res; aca, lo chico que stage_bg lee sin FAR_SAFE.
+BIN     skate_upoff   "images/lvl_6_skate/skate_upoff.bin"  2 2 0 NONE
+BIN     skate_slot    "images/lvl_6_skate/skate_slot.bin"   2 2 0 NONE
 BIN     skate_coloff  "images/lvl_6_skate/skate_coloff.bin" 2 2 0 NONE
 IMAGE bg_skate_far "images/lvl_6_skate/bg_skate_far_p0.png" NONE ALL
 
