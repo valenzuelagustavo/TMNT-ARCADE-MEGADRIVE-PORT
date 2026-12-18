@@ -11,6 +11,7 @@
 #     en VRAM) y el dibujo repite a los 256, asi que se saca una ventana de 64 px y se la hace PERIODICA mezclando con puntos
 #     (dither ordenado) el borde derecho con lo que hay 64 px a la izquierda, para que no se vea la costura al repetirla;
 #   - humo: celda de 128x64 y 3 cuadros, que lee tools/gen_nivel1_2_artista.py (get_smoke_frames).
+# (17/12: el fuego ya NO se arma asi, usa los cuadros dibujados del 1-1 recoloreados; ver fire_frames_from_11. El humo si.)
 # La animacion se arma por codigo a partir del cuadro unico (no hay mas arte): cada columna se estira/encoge un poco desde su
 # base (las llamas "respiran") y las filas se mecen de costado (mas arriba, mas), con indices intactos (vecino mas cercano).
 #
@@ -98,7 +99,28 @@ def fire_cell(a):
     return T, cost, x0
 
 
+# (17/12) Los 8 cuadros del fuego son los DIBUJADOS del 1-1 (res/sprites/fire_strip_new.png: mismas llamas, misma animacion, que es
+# lo que Gustavo quiere en la sala; la version sintetica de abajo no se veia bien animada) con los colores de la sala (PAL0): cada
+# indice del 1-1 (paleta de los foot soldiers) pasa al color equivalente de la paleta de la sala. La sala tiene 5 tonos de fuego
+# (15 amarillo palido, 5 amarillo, 3 naranja, 4 naranja rojizo, 8 rojo oscuro) y el 1-1 tiene 7: los dos palidos se juntan en 15 y
+# los dos rojos en 8. FIRE_SYNTH=1 vuelve a la animacion armada por codigo.
+FIRE11 = os.path.join(SPR, 'fire_strip_new.png')
+FIRE11_MAP = {4: 15, 5: 15, 6: 5, 7: 3, 9: 4, 10: 8, 11: 8}
+
+
+def fire_frames_from_11():
+    src = np.array(Image.open(FIRE11)).astype(np.uint8)
+    assert src.shape == (CELL * FIRE_FRAMES, CELL), src.shape
+    out = np.zeros_like(src)
+    for k, v in FIRE11_MAP.items():
+        out[src == k] = v
+    assert set(np.unique(src).tolist()) <= set([0] + list(FIRE11_MAP)), 'el fuego del 1-1 usa indices que no estan en FIRE11_MAP'
+    return [out[i * CELL:(i + 1) * CELL] for i in range(FIRE_FRAMES)]
+
+
 def get_fire_frames():
+    if not os.environ.get('FIRE_SYNTH'):
+        return fire_frames_from_11(), (0.0, 0)
     a, _ = load_src()
     T, cost, x0 = fire_cell(a)
     return [fire_frame(T, t) for t in range(FIRE_FRAMES)], (cost, x0)
