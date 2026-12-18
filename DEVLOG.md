@@ -9823,3 +9823,6 @@ El artista mando "modelo arcade turtles.png" y "paleta turtles arcade.act". El m
 - El humo del techo NO se toco (sigue con los 3 cuadros de DEVLOG 433).
 - Ojo: la celda de 64 px del 1-1 ya tiene una costura en la parte de abajo (el borde izquierdo es amarillo palido y el derecho naranja); se ve igual en el 1-1. Se dejo asi para que sea identico; si molesta, se puede suavizar con dither (se probo, queda con puntitos).
 - Verificado SOLO en emulador (build FULL de prueba, EN, 1-2): las llamas bailan como las del 1-1 (comparadas lado a lado con las anteriores). Colores: los de la sala, sin tocar la paleta. Sin cambios de ROM de importancia (misma celda de 8 cuadros). NADA probado en consola.
+
+## 462 - 17/12 - GAME_VERSION 0.8.7 -> 0.8.9
+- `src/scenes.c`, pedido de Gustavo (se salta la 0.8.8). Incluye desde la 0.8.7: NEAR -> FAR de 13 recursos (459), pantalla de idioma con el arte nuevo (460) y fuego del 1-2 animado como el del 1-1 (461). Nada probado en consola.
