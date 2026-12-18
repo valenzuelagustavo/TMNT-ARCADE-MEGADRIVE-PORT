@@ -61,6 +61,14 @@
 #     dos dan 3,2,1 en 3 bits por canal): sus pixeles pasan al 7.
 # Solo se remapean los 4/5 del agua (filas >= WATER_ROW0).
 #
+# TILES CASI IGUALES (18/12, DEVLOG 465). El fondo tiene 2442 tiles distintos y 1598 se usan UNA sola vez (puro dithering). La VRAM
+# de sprites es lo que sobra despues del cache del fondo (bgSlots), asi que cada tile menos en el peor caso es un tile mas para los
+# enemigos. Antes de armar tiles/mapa se unifican los tiles que difieren en pocos pixeles Y solo entre colores casi iguales (ver
+# near_dedup): tolerancia suave = se pegan si, contando solo los pixeles con un color a distancia > NEAR_COLOR_L1 (suma de
+# |dR|+|dG|+|dB| en pasos de 3 bits), hay a lo sumo NEAR_MAX_PX; los de color casi igual no cuentan. El agua animada (indices 14/15) y el indice 0 (transparente) no se mezclan con nada. NO toca
+# bg_sewer_md.png (la paleta y la fuente siguen intactas): solo cambian bg_sewer_tiles.bin / bg_sewer_map.bin. SEWER_NEAR=0 en el
+# entorno lo apaga (vuelve el peor caso de 861).
+#
 # Uso: python3 tools/gen_level3_1_bg.py
 # =============================================================================
 import os
@@ -94,6 +102,69 @@ PIPE_TIPS = ((112, 124), (1076, 1088))
 OLD_MD2NEW = {0: 0, 2: 1, 3: 3, 4: 2, 5: 4, 6: 9, 7: 8, 8: 6, 9: 7, 10: 10,
               11: 11, 12: 13, 13: 12, 15: 5}
 TOP = 64              # filas del fondo que pueden quedar debajo del HUD
+NEAR_MAX_PX = 4       # (18/12) tiles casi iguales: a lo sumo 4 pixeles con otro color...
+NEAR_COLOR_L1 = 1     # ...y ese color a distancia <= 1 (en pasos de 3 bits por canal) del original
+
+
+def near_dedup(img):
+    """Devuelve (imagen P con los tiles casi iguales unificados, cantidad de celdas cambiadas, pixeles cambiados)."""
+    import numpy as np
+    a = np.array(img)
+    pal = np.array(img.getpalette()[:48]).reshape(16, 3).astype(int) >> 5   # lo que ve la VDP
+    h, w = a.shape
+    th, tw = h // 8, w // 8
+    tl = a.reshape(th, 8, tw, 8).transpose(0, 2, 1, 3)
+    ids, cell = {}, np.zeros((th, tw), int)
+    for r in range(th):
+        for c in range(tw):
+            t = tl[r, c]
+            k = min(x.tobytes() for x in (t, t[:, ::-1], t[::-1], t[::-1, ::-1]))
+            cell[r, c] = ids.setdefault(k, len(ids))
+    n = len(ids)
+    rep = np.zeros((n, 8, 8), np.uint8)
+    cnt = np.zeros(n, int)
+    for r in range(th):
+        for c in range(tw):
+            i = cell[r, c]
+            if cnt[i] == 0:
+                rep[i] = tl[r, c]
+            cnt[i] += 1
+    # costo de cambiar un indice por otro: 0 si es el mismo o el color es casi igual, 1 si no
+    d = np.abs(pal[:, None, :] - pal[None, :, :]).sum(2)
+    cost = (d > NEAR_COLOR_L1).astype(np.int16)
+    for s in (0, WATER_A, WATER_B):      # transparente y agua animada: NUNCA se cambian (costo prohibitivo), solo se pegan con ellos mismos
+        cost[s, :] = 99
+        cost[:, s] = 99
+        cost[s, s] = 0
+    var = np.stack([rep, rep[:, :, ::-1], rep[:, ::-1], rep[:, ::-1, ::-1]], 1).reshape(n, 4, 64)
+    kept, mp = [], np.arange(n)
+    for i in np.argsort(-cnt, kind='stable'):      # los mas usados quedan; los raros se pegan a ellos
+        t = rep[i].reshape(64)
+        if kept:
+            cst = cost[var[kept], t[None, None, :]].sum(2).min(1)
+            j = int(cst.argmin())
+            if cst[j] <= NEAR_MAX_PX:
+                mp[i] = kept[j]
+                continue
+        kept.append(int(i))
+    out = a.reshape(th, 8, tw, 8).transpose(0, 2, 1, 3).copy()
+    ncell = npx = 0
+    for r in range(th):
+        for c in range(tw):
+            j = mp[cell[r, c]]
+            if j == cell[r, c]:
+                continue
+            best = None
+            for v in (rep[j], rep[j][:, ::-1], rep[j][::-1], rep[j][::-1, ::-1]):
+                e = int((v != tl[r, c]).sum())
+                if best is None or e < best[0]:
+                    best = (e, v)
+            out[r, c] = best[1]
+            ncell += 1
+            npx += best[0]
+    res = Image.fromarray(out.transpose(0, 2, 1, 3).reshape(h, w).astype(np.uint8), 'P')
+    res.putpalette(img.getpalette())
+    return res, ncell, npx
 
 
 def main():
@@ -201,7 +272,17 @@ def main():
     print('caños: %d tiles (sin contar flips), %d columnas debajo del HUD (%d distintas)'
           % (len(fgt), len(cols), len(frames)))
 
-    n, worst = stage_raw.build(os.path.join(D, 'bg_sewer_md.png'), D, 'bg_sewer')
+    src_png = os.path.join(D, 'bg_sewer_md.png')
+    tmpdir = None
+    if os.environ.get('SEWER_NEAR', '1') != '0':
+        import tempfile
+        near, ncell, npx = near_dedup(Image.open(src_png))
+        print('tiles casi iguales: %d celdas cambiadas, %d pixeles (%.2f%% del fondo)'
+              % (ncell, npx, 100.0 * npx / (W * H)))
+        tmpdir = tempfile.mkdtemp()
+        src_png = os.path.join(tmpdir, 'bg_sewer_near.png')
+        near.save(src_png)
+    n, worst = stage_raw.build(src_png, D, 'bg_sewer')
     print('bg_sewer: %d tiles, peor caso %d (bgSlots de level3_1.c tiene que ser >=)'
           % (n, worst))
 

@@ -10,7 +10,7 @@
 //             32 px sobre el recorte viejo (camYMin en level3_1.c). 2443 tiles
 //             unicos (fondo NUEVO del 09/12, bg_sewer_nuevo.png): NO entra en
 //             un IMAGE, va en el formato ancho de stage_bg.c y se streamea por
-//             columnas. Peor caso en 42 columnas: 861. PAL0, con el agua
+//             columnas. Peor caso en 42 columnas: 767 (18/12: con los tiles casi iguales unificados, antes 861). PAL0, con el agua
 //             animada (indices 14 y 15).
 // bg_sewer_fg Los caños que pasan por DELANTE, mismas 256 filas: entran
 //             enteros y se dibujan en BG_A con prioridad alta. PAL0, el

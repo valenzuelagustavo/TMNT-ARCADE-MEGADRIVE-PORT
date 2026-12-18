@@ -1393,7 +1393,7 @@ static const StageLevel level31 = {
     .camYMin      = -32,            // (29/09) la camara sube 32 px: se ve el techo
     .waveBgY      = 214,            // (02/12) el agua (morada) empieza en la fila 214 de la imagen: oleaje por fila de tile
     .waveAmp      = 2,
-    .bgSlots      = 864,            // >= 861, el peor caso medido (fondo de 32 filas)
+    .bgSlots      = 770,            // >= 767, el peor caso medido (fondo de 32 filas, con los tiles casi iguales unificados: gen_level3_1_bg.py, DEVLOG 465; era 864)
     .levelW       = LVL31_W,
     .flipSpans    = lvl31FlipSpans,  // (14/11) voltereta: la diagonal del fondo del canal
     .flipN        = 1,
