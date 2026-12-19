@@ -16,7 +16,9 @@ bool coopCpu = FALSE;
 #define FOLLOW_NEAR      56    // ...y para al llegar a esta distancia
 #define FOLLOW_LANE_DY   10
 #define SCREEN_W         320
-#define TARGET_MARGIN    16    // enemigos hasta este margen fuera de la pantalla cuentan
+#define TARGET_MARGIN    0     // (19/12) solo cuentan los enemigos DENTRO de la pantalla (antes 16 afuera: iba a pegarse contra el borde de la camara esperandolo)
+#define OFF_R            160   // (19/12) enemigo vivo hasta esta distancia FUERA de la pantalla: si ella esta pegada a ese borde, retrocede
+#define EDGE_BACK        56    // ...hasta quedar a esta distancia del borde, para que el enemigo vuelva a entrar
 #define LEAD_HIT_DX      44    // un enemigo a esta distancia del P1 que esta pegando se penaliza
 #define LEAD_HIT_PEN     60
 #define HURT_PEN         30    // el que esta siendo golpeado (HURT) tambien
@@ -35,7 +37,7 @@ bool coopCpu = FALSE;
 #define HELI_STAND_DX    24    // (18/12) helicoptero: se acerca hasta aca (la patada llega a 64 px; contra la pared no alcanza a 14)
 #define HELI_JUMP_DX     40    // ...y desde esta distancia ya salta (en el aire sigue al helicoptero)
 #define JUMP_CHANCE      3     // 1 de cada tantas decisiones salta cuando se dan las condiciones
-#define ENGAGE_LEAD_R    30000 // (sin correa: va por cualquier enemigo en pantalla; antes 120) // solo va por enemigos a esta distancia del P1 ...
+#define ENGAGE_LEAD_R    150   // (19/12) correa: solo va por enemigos a esta distancia del P1 (estuvo en 120, despues sin correa: perseguia de mas) ...
 #define ENGAGE_NEAR_R    50    // ... o que ya le caen encima (a esta distancia de ella)
 #define REACT_FRAMES     0     // (sin pausa; antes 30) // pausa al ver un enemigo nuevo antes de moverse
 #define COMBO_HITS       3     // golpes seguidos y despues descansa
@@ -138,6 +140,26 @@ static inline bool enemyLive(const Enemy* e) {
         default:
             return FALSE;
     }
+}
+
+// (19/12) Lado (-1 izquierda / +1 derecha) del enemigo vivo mas cercano que esta FUERA de la camara (a OFF_R o menos del borde); 0 si no hay.
+static s8 offscreenSide(const Player* me) {
+    Enemy* pool = enemyPool();
+    if (!pool) return 0;
+    const s16 l = me->boundLeft, r = (s16)(me->boundLeft + SCREEN_W);
+    s16 best = (s16)(OFF_R + 1);
+    s8  side = 0;
+    for (u8 i = 0; i < MAX_ENEMIES; i++) {
+        const Enemy* e = &pool[i];
+        if (!enemyLive(e)) continue;
+        const s16 ecx = (s16)(e->x + e->w / 2);
+        s16 d; s8 s;
+        if (ecx < l)      { d = (s16)(l - ecx); s = -1; }
+        else if (ecx > r) { d = (s16)(ecx - r); s = 1; }
+        else continue;
+        if (d < best) { best = d; side = s; }
+    }
+    return side;
 }
 
 // Objetivo al que ir: el de menor "costo" (distancia + 2 x carril + penalidades), entre los que estan en
@@ -257,6 +279,18 @@ static void think(Player* me) {
         else if (adx < FOLLOW_NEAR) s_follow = FALSE;
         if (s_follow) { j |= (dx > 0) ? BUTTON_RIGHT : BUTTON_LEFT; wantMove = TRUE; goDir = (dx > 0) ? 1 : -1; }
         if (iabs(dy) > FOLLOW_LANE_DY) { j |= (dy > 0) ? BUTTON_DOWN : BUTTON_UP; wantMove = TRUE; goUp = (dy < 0); }
+        // (19/12) Hay un enemigo esperando FUERA de la camara y ella esta pegada a ese borde: retrocede (sin alejarse mucho del P1)
+        // para que el enemigo vuelva a entrar, en lugar de quedarse contra el borde empujando.
+        const s8 os = offscreenSide(me);
+        if (os) {
+            const s16 edge   = (os > 0) ? (s16)(me->boundLeft + SCREEN_W) : me->boundLeft;
+            const s16 inside = (os > 0) ? (s16)(edge - mcx) : (s16)(mcx - edge);
+            if (inside < EDGE_BACK && adx < FOLLOW_FAR) {
+                j &= (u16)~(BUTTON_LEFT | BUTTON_RIGHT);
+                j |= (os > 0) ? BUTTON_LEFT : BUTTON_RIGHT;
+                wantMove = TRUE; goDir = (s8)-os; s_follow = FALSE;
+            }
+        }
         s_bHeld = FALSE;
     } else {
         // El P1 esta fuera de juego: la camara la sigue a ella; avanza para que el nivel no se trabe.

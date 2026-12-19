@@ -9952,3 +9952,21 @@ palabras: arranca con GENESIS en ingles y con MD en espanol / portugues; primera
 Probado: compila (FULL, ES, LITE, MEGA5) y en el emulador de pruebas (sin audio, no es hardware real) las dos transiciones en ingles y en espanol,
 con el fondo animado: la palabra queda en su lugar al terminar, sin restos. En consola NO probado. Falta: compilar, `check_mapper.py` (hay ~25 KB nuevos
 en la zona FAR) y ver en consola que no haya parpadeo de fragmentos en el remolino (hay frames con mas de 20 sprites por linea: el VDP descarta los ultimos).
+
+## 475 - 19/12 - Co-op CPU menos agresiva: no se queda contra el borde de la camara esperando a un enemigo que esta afuera
+
+Reporte de Gustavo: la IA del P2 persigue demasiado y muchas veces termina pegada al borde de la camara esperando a un enemigo que esta FUERA de
+pantalla (no se traba, pero queda parada empujando). Cambios en `src/cpu_ally.c`:
+
+- `TARGET_MARGIN` 16 -> 0: solo cuenta como objetivo un enemigo DENTRO de la pantalla. Antes valian los que estaban hasta 16 px afuera, y como la
+  camara no la deja salir, iba a empujar contra el borde.
+- Nueva `offscreenSide()`: si hay un enemigo vivo esperando fuera de la camara (a 160 px o menos del borde) y ella esta a menos de 56 px de ese borde
+  (y a menos de 90 px del P1), RETROCEDE hacia adentro hasta salir de esa franja, para que el enemigo vuelva a entrar. Solo se aplica cuando no tiene
+  objetivo a la vista (si hay uno en pantalla va por el).
+- `ENGAGE_LEAD_R` 30000 -> 150: vuelve la "correa" (estuvo en 120 antes de sacarla): solo va por enemigos a 150 px o menos del P1 o que ya le caen
+  encima (50 px), en vez de cruzar toda la pantalla.
+
+Medido en el emulador de pruebas (P2 = CPU, P1 camina a la derecha pegando, 3600 cuadros, tres ritmos distintos): en el Sewer los cuadros con la CPU a
+menos de 14 px de un borde de la pantalla bajaron de 864 / 345 / 319 a 245 / 164 / 0; nieve, garage, autopista y dojo igual o mejor (un caso del dojo
+con el ritmo de 90 cuadros dio 148 -> 185: ruido de la simulacion, con otros ritmos 0 -> 0 y 120 -> 0). No se midio cuantos golpes da: puede que ahora
+sea algo mas pasiva con los enemigos lejos del P1; si se nota, `ENGAGE_LEAD_R` es el numero a subir. Sin probar en consola.

@@ -18,6 +18,8 @@
 // Que hace (contra soldiers del pool y todo lo que los modulos registren con cpuAllyTarget: jefes, Mousers, ...):
 //   - PATADA VOLADORA: a 58..110 px y alineada salta hacia el objetivo y patea (una de cada ~3 veces, cada 2,5 s).
 //   - SEGUIR: sin enemigos a la vista se mantiene a 56..90 px del P1 y a su altura de carril.
+//   - (19/12) Menos agresiva: solo va por enemigos DENTRO de la pantalla y a 150 px o menos del P1 (o ya encima de ella); si hay uno
+//     esperando fuera de la camara y ella esta pegada a ese borde, retrocede para que vuelva a entrar.
 //   - ADQUIRIR: elige el soldier mas cercano (penaliza los que el P1 esta golpeando) y se
 //     acomoda en su carril.
 //   - ATACAR: a distancia de golpe, lo mira y apreta B (suelta entre golpes: combo).
