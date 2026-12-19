@@ -19,9 +19,10 @@
 //   snow_disco      56x48: la esfera que flota al final (3 cuadros; 11/12: arte nuevo del artista, mas chico)
 //   snow_disco_sh   56x16: su sombra
 //   snow_drill*     (11/12) la PERFORADORA de la que sale Tora (src/snow_drill.c, tools/gen_snow_drill.py, desde PERFURADORA.png)
-SPRITE  snow_tora      "images/lvl_central_park/snow_tora.png"      13 13 FAST 0
-SPRITE  snow_iceball   "images/lvl_central_park/snow_iceball.png"   12 8  FAST 0
-SPRITE  snow_iceshadow "images/lvl_central_park/snow_iceshadow.png" 7 3   FAST 0
+// (19/12) PRUEBA: Tora, la esfera de hielo y su sombra al 90% (tools/scale_sprite_sheet.py, mismas celdas). Para volver: quitar el sufijo _s90 de estas 3 rutas.
+SPRITE  snow_tora      "images/lvl_central_park/snow_tora_s90.png"      13 13 FAST 0
+SPRITE  snow_iceball   "images/lvl_central_park/snow_iceball_s90.png"   12 8  FAST 0
+SPRITE  snow_iceshadow "images/lvl_central_park/snow_iceshadow_s90.png" 7 3   FAST 0
 SPRITE  snow_disco     "images/lvl_central_park/snow_disco.png"     7 6   FAST 0
 SPRITE  snow_disco_sh  "images/lvl_central_park/snow_disco_sh.png"  7 2   FAST 0
 SPRITE  snow_drill       "images/lvl_central_park/snow_drill.png"       10 24 FAST 0

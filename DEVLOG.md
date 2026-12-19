@@ -9970,3 +9970,15 @@ Medido en el emulador de pruebas (P2 = CPU, P1 camina a la derecha pegando, 3600
 menos de 14 px de un borde de la pantalla bajaron de 864 / 345 / 319 a 245 / 164 / 0; nieve, garage, autopista y dojo igual o mejor (un caso del dojo
 con el ritmo de 90 cuadros dio 148 -> 185: ruido de la simulacion, con otros ritmos 0 -> 0 y 120 -> 0). No se midio cuantos golpes da: puede que ahora
 sea algo mas pasiva con los enemigos lejos del P1; si se nota, `ENGAGE_LEAD_R` es el numero a subir. Sin probar en consola.
+
+## 476 - 19/12 - PRUEBA: Tora, la esfera de hielo y su sombra al 90%
+
+Pedido de Gustavo para testear: achicar un 10% la piedra de hielo que cae en la nieve y el sprite de Tora. `tools/scale_sprite_sheet.py` escala cada cuadro de
+una hoja indexada alrededor de un pivote de la celda (Tora: centro-abajo, para que los pies no se muevan; esfera y sombra: el centro de la celda), con
+remuestreo bilineal y despues cada pixel al color mas cercano de la paleta (no inventa colores). La hoja y las celdas quedan IGUALES (416x520 con
+celdas de 104x104, 384x64 de 96x64, 56x24), asi que no cambia ningun tamano de sprite, tile, VRAM ni paleta: solo el dibujo es 10% mas chico.
+Hojas nuevas `snow_tora_s90.png`, `snow_iceball_s90.png`, `snow_iceshadow_s90.png` (se achico tambien la sombra para que siga pareja con la esfera);
+`res/level_snow_far.res` apunta a ellas y las originales siguen en el repo. **Para volver al tamano de antes: quitar el sufijo `_s90` de las 3 rutas.**
+Ojo: las cajas de golpe / de dano de Tora y de la esfera (tora.c) son numeros fijos y NO se tocaron, asi que el area que golpea queda igual que antes
+(Tora ya no llena toda su caja, ni la esfera). Tora sale tambien en la escena de titulo "SCENE 3" (silueta), que usa el mismo recurso y se ve mas chica.
+Probado: rescomp compila el .res. No se corrio el jefe en el emulador ni en consola.
