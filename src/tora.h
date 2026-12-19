@@ -82,7 +82,7 @@
 #define TORA_EDGE_IN        28     // se para a esto del borde de la arena
 #define TORA_CATCH_LANE    194     // (23/10) atrapa adelante: la esfera en alto queda debajo del HUD
 #define TORA_HUD_BOTTOM     32     // filas 0-3: el HUD
-#define TORA_HOLD_Z        117     // centro de la esfera sobre los pies (en las manos)
+#define TORA_HOLD_Z        105     // centro de la esfera sobre los pies (en las manos). (19/12) 117 -> 105: Tora y la esfera al 90 % (res/level_snow_far.res, _s90): manos a 84 px + radio 22
 #define TORA_HOLD_DX         3
 #define TORA_HOLD_T         20     // con la esfera arriba antes de lanzarla
 #define TORA_THROW_T        24     // pose de lanzar
@@ -99,7 +99,7 @@
 #define TORA_SAY_TAIL_X     71     // la punta del globo, en x del globo
 #define TORA_SAY_W          96
 #define TORA_SAY_H          32
-#define TORA_SAY_DY         90     // la boca, sobre los pies
+#define TORA_SAY_DY         81     // la boca, sobre los pies (19/12: 90 -> 81, Tora al 90 %)
 #define TORA_SAY_TOP_MIN    34     // debajo del HUD
 #define TORA_HURT_TICKS     12
 #define TORA_STREAK_MAX      2    // (07/11: 4 -> 2, feedback)
@@ -109,7 +109,7 @@
 
 // Esferas
 #define TORA_ICE_MAX         3
-#define TORA_ICE_R          25     // radio: apoyada en el piso, centro a esto (15/12: 27 -> 25, la esfera al 90 %: tools/scale_snow_iceball.py)
+#define TORA_ICE_R          22     // radio: apoyada en el piso, centro a esto (15/12: 27 -> 25, la esfera al 90 %: tools/scale_snow_iceball.py; 19/12: 25 -> 22, otra vez al 90 %)
 #define TORA_ICE_SKY_Z     210
 #define TORA_ICE_WARN       44     // la sombra sola, avisando
 #define TORA_ICE_HIT_DX     21

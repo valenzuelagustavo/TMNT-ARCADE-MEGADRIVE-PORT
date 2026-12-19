@@ -65,9 +65,13 @@ static void sdrPark(void) {
     if (sdr.inner) SPR_setPosition(sdr.inner, 0, SDR_PARK_Y);
 }
 
+static bool sdrUploadPending(void);
 static void sdrDefragged(void) {
     // Antes de que suba (RUMBLE) el cuerpo esta escondido: sus tiles se suben cuando aparece.
     if (sdr.st != SDR_EMERGE && sdr.st != SDR_DOOR && sdr.st != SDR_DONE) return;
+    // (19/12) Solo si la desfragmentacion MUDO a la perforadora (SPR_defragVRAM deja NEED_TILES_UPLOAD en los sprites que movio). Si quedo
+    // donde estaba, sus tiles siguen buenos: estacionarla igual la hacia desaparecer 2 cuadros cada vez que cae una esfera (5 de cada 6 veces).
+    if (!sdrUploadPending()) return;
     sdr.defT = 1; sdr.defSettle = SDR_DEFRAG_SETTLE;
     sdrPark();
 }

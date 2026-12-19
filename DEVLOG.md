@@ -9986,3 +9986,24 @@ Probado: rescomp compila el .res. No se corrio el jefe en el emulador ni en cons
 ## 477 - 19/12 - Version 0.9.1
 
 GAME_VERSION 0.9.0 -> 0.9.1 (src/scenes.c; es el unico lugar donde esta el numero). Incluye: morph GENESIS <-> MD en el menu de jugadores (474), co-op CPU menos agresiva (475) y la prueba de Tora / esfera al 90% (476).
+
+## 478 - 19/12 - Nieve: la esfera vuelve a quedar en las manos de Tora (al 90 %) y la perforadora ya no desaparece cada vez que cae una esfera
+
+Dos problemas despues de achicar Tora y la esfera (476):
+
+1. **La esfera quedaba lejos de las manos.** Las alturas de `tora.h` estaban medidas con el arte anterior: las manos de Tora con los brazos arriba estaban a 93 px de los
+   pies y ahora (Tora al 90 %, pies fijos) estan a 84; la esfera (que YA estaba al 90 % desde el 15/12, DEVLOG 425, y ahora quedo al 81 % del original) tiene radio 22
+   en vez de 25. `TORA_HOLD_Z` 117 -> 105 (84 + 22 - 1 de apoyo, como antes), `TORA_ICE_R` 25 -> 22 (apoyada en el piso, centro a esta altura: si no, flotaba 3 px) y
+   `TORA_SAY_DY` 90 -> 81 (la boca, donde sale el globo "Time to put you on ice!"). Verificado en el emulador: la esfera apoya sobre las manos.
+2. **La perforadora (la "drill capsule", el torre azul) desaparecia al caer cada esfera.** Pedir lugar para la esfera (+ sombra, 117 tiles) hace que `sprVramFits`
+   desfragmente la VRAM de sprites; el gancho `sprDefragHook` de `snow_drill.c` (DEVLOG 399) estacionaba la perforadora fuera de la pantalla SIEMPRE, la hubiera
+   movido la desfragmentacion o no. Medido en el emulador (1 jugador, 9000 cuadros, jefe en pantalla): 6 desfragmentaciones durante la pelea, y solo UNA movio a la
+   perforadora (en 2 jugadores: 1 de 13): las otras 5 (12 de 13) la escondian 3-4 cuadros sin necesidad. Ahora `sdrDefragged` solo la estaciona si
+   `sdrUploadPending()` (SPR_defragVRAM deja NEED_TILES_UPLOAD en los sprites que movio). Ya se desfragmentaba igual con las hojas viejas (15 desfragmentaciones en 14 esferas),
+   asi que el parpadeo no lo causo el achicado.
+   **Queda UNA vez por pelea** (la primera esfera despues de que algo debajo de la perforadora se libera): debajo de ella en la VRAM hay ~12 copitos de nieve de 1 tile
+   (`snow_flake_spr`) que nacen y mueren, y cuando mueren dejan un hueco que la desfragmentacion cierra mudando a la perforadora (240 tiles que la cola de DMA tarda en
+   subir: 3-4 cuadros invisible). Se podria evitar sacando los copos de esa zona o subiendo los tiles de la perforadora a mano; no se hizo (`SDR_DEFRAG_SETTLE` 1 se dejo
+   como estaba: bajarlo a 0 quita un cuadro en el emulador pero no se probo en consola).
+
+Probado solo en el emulador de pruebas. En consola NO probado.
