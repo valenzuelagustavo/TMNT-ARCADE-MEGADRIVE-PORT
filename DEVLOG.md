@@ -10011,3 +10011,9 @@ Dos problemas despues de achicar Tora y la esfera (476):
    sin probar en consola).
 
 Probado solo en el emulador de pruebas. En consola NO probado.
+## 479 - 19/12 - Tora sale agachado por la puerta de la perforadora
+Tora (con el 90%) mide 81 px y el hueco de la perforadora 73 px: al salir la cabeza chocaba con el arco. Gustavo mando un cuadro con la cabeza agachada (76x95, colores de la paleta de la hoja) y se agrego como cuadro 0 de una fila nueva (la 5) de la hoja:
+- res/images/lvl_central_park/snow_tora.png (416x624, la hoja original con la fila nueva) y snow_tora_s90.png (la que usa el juego; se regenero con tools/scale_sprite_sheet.py ... 104 104 52 104 0.9: las filas 0-4 salen pixel por pixel iguales a las de antes). El arte esta guardado en tora_duck_src.png y tools/gen_snow_boss.py lo vuelve a poner si se regenera la hoja (el cuadro va pegado con los pies en la fila de abajo y +18 px en X, igual que el cuadro 0 de la caminata).
+- src/tora.h: TORA_ANIM_DUCK 5 y el campo duckX. src/tora.c: toraDuck(); al entrar por la puerta (doorWait != 0) Tora se queda agachado mientras asoma y sigue agachado hasta que sus pies pasan 36 px (TORA_DUCK_OUT) a la izquierda de donde salio; ahi se para y camina como siempre. La entrada sin perforadora (wait 0) no se toca.
+Probado SOLO en emulador (escena 22, pelea completa): la cabeza pasa por debajo del arco y se endereza una vez afuera; no hay VRAM extra (mismo sprite, 13x13 tiles por cuadro). En consola sin probar. Si se ve que se endereza muy pronto o tarde, ajustar TORA_DUCK_OUT.
+

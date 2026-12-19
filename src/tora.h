@@ -43,6 +43,7 @@
 #define TORA_ANIM_PUNCH      2
 #define TORA_ANIM_HURT       3
 #define TORA_ANIM_DEATH      4
+#define TORA_ANIM_DUCK       5     // (19/12) cabeza agachada (cuadro 0): sale por la puerta de la perforadora (mas baja que el)
 
 // Hurtbox (sobre los pies)
 #define TORA_BODY_HALF_W    20
@@ -146,6 +147,7 @@ typedef struct {
     s16         enterToX;     // (11/12) donde termina de entrar (x de los pies, mundo)
     s16         enterToY;     // (13/12) carril (y de los pies, mundo) al que baja mientras entra; no sube nunca
     u8          doorWait;     // (11/12) frames quieto (caminando en el lugar) antes de empezar a entrar
+    s16         duckX;        // (19/12) sale por la puerta: va agachado hasta que sus pies pasan de esta X (mundo); S16_MIN = nunca
     Sprite*     say;          // (24/10) el globo
     s8          ball;         // esfera que tiene en las manos (-1 ninguna)
     BossFlash   flashLow;
