@@ -311,9 +311,16 @@ static void toraManual(Tora* t, u8 a, u8 f) {
 // (19/12) Salida por la puerta de la perforadora: Tora es mas alto que el hueco (73 px; Tora al 90% mide 81), asi que sale con la cabeza
 // agachada: se queda agachado mientras asoma (doorWait) y hasta que sus pies pasan de duckX (TORA_DUCK_OUT px a la izquierda de la puerta).
 #define TORA_DUCK_OUT 36
-static void toraDuck(Tora* t) {
-    if (t->anim == TORA_ANIM_DUCK) return;
-    toraManual(t, TORA_ANIM_DUCK, 0);
+// Camina agachado: los mismos 4 cuadros y el mismo ritmo que la caminata normal (para que no parezca que se desliza).
+static void toraDuck(Tora* t, u8 ticks) {
+    if (t->anim != TORA_ANIM_DUCK) {
+        t->anim = TORA_ANIM_DUCK;
+        t->walkT = 0;
+        SPR_setAutoAnimation(t->sprite, FALSE);
+        SPR_setAnimAndFrame(t->sprite, TORA_ANIM_DUCK, 0);
+    }
+    t->walkT++;
+    SPR_setFrame(t->sprite, (s16)((t->walkT / ticks) & 3));
 }
 
 static void toraNextDash(Tora* t) {
@@ -478,7 +485,7 @@ void toraUpdate(Tora* t, Player** pls, u8 nPl, s16 camX) {
     switch (t->state) {
 
     case TORA_ENTER:
-        if (t->doorWait || (t->xq >> 2) > t->duckX) toraDuck(t);
+        if (t->doorWait || (t->xq >> 2) > t->duckX) toraDuck(t, TORA_WALK_TICKS);
         else toraWalk(t, TORA_WALK_TICKS);
         t->dir = -1;
         if (t->doorWait) { t->doorWait--; break; }     // (11/12) asoma por la puerta, sin avanzar

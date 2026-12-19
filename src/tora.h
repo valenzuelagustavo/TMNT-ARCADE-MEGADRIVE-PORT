@@ -43,7 +43,7 @@
 #define TORA_ANIM_PUNCH      2
 #define TORA_ANIM_HURT       3
 #define TORA_ANIM_DEATH      4
-#define TORA_ANIM_DUCK       5     // (19/12) cabeza agachada (cuadro 0): sale por la puerta de la perforadora (mas baja que el)
+#define TORA_ANIM_DUCK       5     // (19/12) cabeza agachada, 4 cuadros de caminata (como la WALK): sale por la puerta de la perforadora (mas baja que el)
 
 // Hurtbox (sobre los pies)
 #define TORA_BODY_HALF_W    20

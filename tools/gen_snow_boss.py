@@ -112,17 +112,6 @@ def tora():
             ax = int(np.median(xs)) if len(xs) else (x1 - x0) // 2
             cell = grid[r * CH:(r + 1) * CH, c * CW:(c + 1) * CW]
             paste(cell, part, AX - ax, CH - h)
-    # (19/12) Fila 5, cuadro 0: Tora AGACHADO (sale por la puerta de la perforadora, que es mas baja que el). Arte del artista
-    # (tora_duck_src.png, RGBA con los colores de la paleta de la hoja): pies en la fila de abajo, el mismo corrimiento en X que
-    # el cuadro 0 de la caminata (pies de x 25..73 -> 27..74, +18).
-    duck = np.array(Image.open(os.path.join(D, 'tora_duck_src.png')).convert('RGBA')).astype(int)
-    pal = np.array(src.getpalette()[:48]).reshape(16, 3)
-    row = np.zeros((CH, CW * 4), np.uint8)
-    for y, x in zip(*np.nonzero(duck[..., 3] > 0)):
-        d = ((pal[1:] - duck[y, x, :3]) ** 2).sum(1)
-        assert d.min() == 0, 'color fuera de la paleta en tora_duck_src.png'
-        row[y + 16, x + 18] = d.argmin() + 1
-    grid = np.vstack([grid, row])
     save(grid, src.getpalette()[:48], 'snow_tora.png')
 
 
@@ -208,6 +197,9 @@ def disco():
 
 if __name__ == '__main__':
     tora()
+    # (19/12) fila 5 de la hoja de Tora: agachado (sale por la puerta de la perforadora)
+    import gen_tora_duck
+    gen_tora_duck.main()
     iceball()
     # (12/12) Las sombras de Tora (horneada en la hoja) y de las esferas (snow_iceshadow) en negro con tramado completo.
     import gen_tora_shadow
