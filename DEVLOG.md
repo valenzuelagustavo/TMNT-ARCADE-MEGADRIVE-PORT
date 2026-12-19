@@ -10001,9 +10001,13 @@ Dos problemas despues de achicar Tora y la esfera (476):
    perforadora (en 2 jugadores: 1 de 13): las otras 5 (12 de 13) la escondian 3-4 cuadros sin necesidad. Ahora `sdrDefragged` solo la estaciona si
    `sdrUploadPending()` (SPR_defragVRAM deja NEED_TILES_UPLOAD en los sprites que movio). Ya se desfragmentaba igual con las hojas viejas (15 desfragmentaciones en 14 esferas),
    asi que el parpadeo no lo causo el achicado.
-   **Queda UNA vez por pelea** (la primera esfera despues de que algo debajo de la perforadora se libera): debajo de ella en la VRAM hay ~12 copitos de nieve de 1 tile
-   (`snow_flake_spr`) que nacen y mueren, y cuando mueren dejan un hueco que la desfragmentacion cierra mudando a la perforadora (240 tiles que la cola de DMA tarda en
-   subir: 3-4 cuadros invisible). Se podria evitar sacando los copos de esa zona o subiendo los tiles de la perforadora a mano; no se hizo (`SDR_DEFRAG_SETTLE` 1 se dejo
-   como estaba: bajarlo a 0 quita un cuadro en el emulador pero no se probo en consola).
+   **Queda UNA vez por pelea**, y NO es por los copos de nieve (lo primero que se penso: los copos usan tiles fijos, no VRAM de sprites, y no dejan huecos; se
+   comprobo volcando la lista de sprites antes y despues de la desfragmentacion). La causa es el ORDEN: `SPR_defragVRAM` vuelve a ubicar los sprites en el orden de la
+   LISTA (que va por profundidad), y Tora (profundidad -y, adelante) esta antes que la perforadora y el disco (al fondo) en la lista, pero se pidio DESPUES en la VRAM
+   (sale cuando se abre la puerta). La primera desfragmentacion con la perforadora ya "atras" mete a Tora (en el indice 911) antes y corre el disco, su sombra, la
+   perforadora y el interior (+72 tiles): 240 tiles que la cola de DMA tarda 3-4 cuadros en subir. Despues el orden ya coincide y no vuelve a pasar (1 vez en 6 con 1
+   jugador, 1 en 13 con 2). Opciones no hechas: pedir el sprite de Tora antes que la perforadora (no hay VRAM para los dos a la vez: por eso se reintenta cuando la
+   puerta suelta sus tiles), o forzar esa mudanza en un momento menos notorio. `SDR_DEFRAG_SETTLE` 1 se dejo como estaba (bajarlo a 0 quita un cuadro en el emulador;
+   sin probar en consola).
 
 Probado solo en el emulador de pruebas. En consola NO probado.
