@@ -1,5 +1,6 @@
 #include "cpu_ally.h"       // (03/12) co-op CPU
 #include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
+#include "logo_morph.h"    // (19/12) GENESIS <-> MD: la palabra del logo del menu de jugadores se rompe y se arma la otra
 #include "heap_guard.h"      // (26/11) repara el fin del heap si la pila lo piso
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
@@ -2186,22 +2187,27 @@ static void animBgStep(void) {
 // el "VERSION ..." de la build TESTER, que es mas largo y llega a las 2 columnas del logo de Konami de la
 // fila 27) y el fondo va en el plano B con su paleta en PAL3 (indices 1 y 2). Con 0 queda como antes.
 #define PLAYER_SELECT_ANIM_BG  1
-static void titleBgLoad(void) {
-    PAL_setPalette(PAL0, LRESMD(title_menu_bg)->palette->data, CPU);
+// (19/12) `bg` es el fondo a dibujar: title_menu_bg (OPCIONES) o, en la pantalla de jugadores de la FULL con selector, title_menu_base[_md] (el
+// mismo arte SIN la palabra GENESIS / MD, que la animan los sprites de logo_morph.c).
+static void titleBgLoadEx(const Image *bg) {
+    PAL_setPalette(PAL0, bg->palette->data, CPU);
     VDP_setBackgroundColor(0);
-    VDP_loadTileSet(LRESMD(title_menu_bg)->tileset, TILE_USER_INDEX, CPU);
+    VDP_loadTileSet(bg->tileset, TILE_USER_INDEX, CPU);
 #if PLAYER_SELECT_ANIM_BG
-    VDP_setTileMapEx(BG_A, LRESMD(title_menu_bg)->tilemap,
+    VDP_setTileMapEx(BG_A, bg->tilemap,
                      TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
-                     0, 0, 0, 0, LRESMD(title_menu_bg)->tilemap->w, LRESMD(title_menu_bg)->tilemap->h, CPU);
+                     0, 0, 0, 0, bg->tilemap->w, bg->tilemap->h, CPU);
     PAL_setPalette(PAL3, LRESMD(ms2_bg)->palette->data, CPU);
     animBgReset();
-    animBgLoad((u16)(TILE_USER_INDEX + LRESMD(title_menu_bg)->tileset->numTile), PAL3, CPU);
+    animBgLoad((u16)(TILE_USER_INDEX + bg->tileset->numTile), PAL3, CPU);
 #else
-    VDP_setTileMapEx(BG_B, LRESMD(title_menu_bg)->tilemap,
+    VDP_setTileMapEx(BG_B, bg->tilemap,
                      TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
-                     0, 0, 0, 0, LRESMD(title_menu_bg)->tilemap->w, LRESMD(title_menu_bg)->tilemap->h, CPU);
+                     0, 0, 0, 0, bg->tilemap->w, bg->tilemap->h, CPU);
 #endif
+}
+static void titleBgLoad(void) {
+    titleBgLoadEx(LRESMD(title_menu_bg));
 }
 
 // ---------------------------------------------------------------------------
@@ -2320,7 +2326,11 @@ SceneId showPlayerSelect() {
 
     // Fondo: 320x224 px en BG_B. CPU para evitar condiciones de carrera.
     // El celeste es el color 0 de la paleta: el backdrop del VDP.
+#if TMNT_MULTILANG
+    titleBgLoadEx(LRESMD(title_menu_base));      // (19/12) sin la palabra: la ponen los sprites de logo_morph.c
+#else
     titleBgLoad();
+#endif
 
     // Fuente arcade en PAL2. OJO: title_font_pal tiene 64 entradas
     // (rescomp exporta la paleta completa del PNG). Si copiamos las 64 con
@@ -2339,6 +2349,9 @@ SceneId showPlayerSelect() {
     Sprite *cursor = SPR_addSprite(&title_cursor, MENU_CURSOR_X,
                                    MENU_ITEM_Y0 + MENU_CURSOR_DY,
                                    TILE_ATTR(PAL0, TRUE, FALSE, FALSE));
+#if TMNT_MULTILANG
+    logoMorphInit();        // (19/12) GENESIS <-> MD cada tanto
+#endif
 
     u8  selectedOption = 0;
     u16 prev = 0;
@@ -2431,6 +2444,9 @@ SceneId showPlayerSelect() {
         if (value & BUTTON_START) break;
 
         prev = value;
+#if TMNT_MULTILANG
+        logoMorphUpdate();
+#endif
         SPR_update();
         SYS_doVBlankProcess();
     }
@@ -2458,6 +2474,9 @@ SceneId showPlayerSelect() {
         for (u16 t = 0; t < COWABUNGA_HOLD_FRAMES; t++) {
 #if PLAYER_SELECT_ANIM_BG
             animBgStep();
+#endif
+#if TMNT_MULTILANG
+            logoMorphUpdate();
 #endif
             SPR_update();
             SYS_doVBlankProcess();

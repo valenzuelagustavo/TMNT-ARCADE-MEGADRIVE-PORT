@@ -70,3 +70,6 @@ SPRITE kiss_bubble_pt "images/lang/pt/kiss_bubble.png" 8 4 FAST 0
 IMAGE ls_bg "images/lang_select/ls_bg.png" NONE ALL
 IMAGE ls_ui "images/lang_select/ls_ui.png" NONE ALL
 SPRITE ls_opt "images/lang_select/ls_opt.png" 14 3 FAST 0
+IMAGE title_menu_base "images/intro_tmnt/genesis/title_menu_base.png" NONE ALL
+IMAGE title_menu_base_md "images/lang/md/title_menu_base.png" NONE ALL
+SPRITE logo_shard "images/intro_tmnt/genesis/logo_shards.png" 1 2 FAST 0

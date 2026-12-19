@@ -9925,3 +9925,30 @@ Reporte de Gustavo: en la nieve Tora levanta los brazos pero no cae ninguna bola
 - COLOR MODE por defecto ARCADE (res/player.c, colorMode): pedido del tester ("el modo Mega pone rojas la bandana y las munequeras de Mike"). El Mega usa el indice 15 de la paleta de las hojas (FF5700, que en el VDP queda FF4900, rojo anaranjado); ARCADE usa FF7300 (FF6D00, naranja). Siguen todos los modos en OPCIONES. En la edicion MEGA5 (sin fila COLOR MODE ni ARCADE) queda MEGA. No se toco la paleta MEGA.
 - Globos de dialogo ilegibles. Los globos se dibujan en PAL1 (la paleta de las tortugas) con el texto en los indices 7 / 8 y el relleno en el 11, asi que dependen del color de cada modo. Contraste texto (8) sobre relleno (11): MEGA 7,7; COMICS 5,3; ARCADE 2,3 (lima sobre lila: flojo); TOYS 1,1 (marron sobre azul: ilegible); MIRAGE / EASTMAN bien (blanco o lima sobre rojo). Se cambio SOLO el indice del relleno / texto en las paletas de esos dos modos: ARCADE 11 = 9571C5 -> 6D49B6 (el violeta de Don y las puntas de Leo quedan algo mas oscuros: contraste 5,0) y TOYS 8 = 6D4924 -> B69249 (piel de Don, arena) y 11 = 244992 -> 24006D (mascara de Don, violeta oscuro: contraste 5,6). Vistas previas en Claude outputs/color_bubbles/ (bubbles_modes.png antes, bubbles_fix_preview.png y toys_options.png). Si se prefiere no tocar los colores de las tortugas, la alternativa es una variante de cada globo con indices fijos (negro / blanco) segun el modo: ~40 recursos (~50 KB de FAR).
 - Sin probar en consola.
+
+## 474 - 19/12 - Menu de jugadores: GENESIS <-> MD se rompe en fragmentos y se arma la otra palabra
+
+Idea de Gustavo (estilo logo de Street Fighter II SCE): cada tanto la palabra del logo del menu de cantidad de jugadores se desarma, los
+fragmentos hacen un remolino y se arma la otra palabra. Solo en la FULL con selector de idioma (TMNT_MULTILANG), que es la que lleva las dos
+palabras: arranca con GENESIS en ingles y con MD en espanol / portugues; primera transicion a los 2,5 s, despues cada ~2,8 s de espera + 1,6 s de efecto.
+
+- **Fragmentos = 39 sprites de 8x16** (GENESIS son 39, MD 21: a cada palabra le toca un subconjunto repartido parejo de los 39 casilleros, los
+  que sobran se esconden). Con 8x8 eran 81 (limite 80 del VDP). Solo se mueven (no hay rotacion ni escala en el hardware).
+- **Fondo sin la palabra**: `title_menu_base` (EN) y `title_menu_base_md` (ES / PT), el mismo arte del menu con la palabra borrada (3,6 KB cada uno en
+  PNG, ~12 KB de ROM sin comprimir, FAR). OPCIONES sigue usando `title_menu_bg` completo. No se puede usar una sola base: el arte MD no es el EN
+  corrido 1 px (7000 px de diferencia fuera de la palabra), asi que cada idioma lleva el suyo. La palabra se borra por componente conexa
+  (la que vive debajo de TURTLES), no por celdas del tilemap: GENESIS / MD y el borde de TURTLES comparten filas de tiles.
+- **Movimiento** en `src/logo_morph_core.h` (enteros y tablas, sin SGDK: se probo tambien compilado en la PC): 0..9 tiembla y se abre, 10..33 estalla y
+  se enrosca en un remolino (elipse ~52x22 px, cada fragmento con su fase / radio / giro), 34..51 gira (entre el 40 y el 45 cada uno cambia al
+  fragmento de la palabra nueva, escalonado para no subir 78 tiles de golpe), 52..95 se arma de izquierda a derecha frenando. 96 cuadros.
+  El remolino se hizo ALTO a proposito: el VDP dibuja 20 sprites por linea como mucho y con 39 fragmentos en 30 px de alto se perdian.
+- `tools/gen_logo_morph.py` genera las dos bases, la hoja `logo_shards.png` (60 cuadros de 8x16: 0..38 GENESIS, 39..59 MD) y `src/logo_morph_data.h`
+  (tabla por casillero + tablas de seno / suavizado, semilla fija). Los 3 recursos van por `tools/gen_lang_multi_res.py` (EXTRA, FAR) a
+  `res/lang_multi.res`, que LITE / MEGA5 / ROM de un idioma no llevan; el codigo de `src/logo_morph.c` es `#if TMNT_MULTILANG`.
+- `scenes.c`: `titleBgLoad` ahora es `titleBgLoadEx(const Image*)`; showPlayerSelect carga la base y llama a `logoMorphInit()` / `logoMorphUpdate()`
+  (tambien durante el COWABUNGA de despues de START, para que no quede congelado a mitad de remolino).
+- Con el fondo MD (ES / PT) todo se sube 1 px (el logo MD esta 1 px mas arriba que el EN).
+
+Probado: compila (FULL, ES, LITE, MEGA5) y en el emulador de pruebas (sin audio, no es hardware real) las dos transiciones en ingles y en espanol,
+con el fondo animado: la palabra queda en su lugar al terminar, sin restos. En consola NO probado. Falta: compilar, `check_mapper.py` (hay ~25 KB nuevos
+en la zona FAR) y ver en consola que no haya parpadeo de fragmentos en el remolino (hay frames con mas de 20 sprites por linea: el VDP descarta los ultimos).
