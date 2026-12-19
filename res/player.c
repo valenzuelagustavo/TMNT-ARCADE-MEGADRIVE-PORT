@@ -366,6 +366,9 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
         p->health     = 0;
         p->state      = STATE_KO;
         p->koTimer    = 0;
+        // (19/12) FUERA DE JUEGO (koArcadeStep, rama default). Con koPhase = 0 (volando) corria volteoStep sin haber pasado por
+        // startVolteo (kdAirTotal = 0) y T * T = 0 -> ZERO DIVIDE al empezar el nivel siguiente (reporte: co-op, tras el Mouser).
+        p->koPhase    = 4;
         if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
     }
 }
@@ -2349,7 +2352,7 @@ static const u16 turtleArcadePal[16] = {
     RGB24_TO_VDPCOLOR(0x8DDE00),
     RGB24_TO_VDPCOLOR(0x00BDFF),
     RGB24_TO_VDPCOLOR(0xA5A5A5),
-    RGB24_TO_VDPCOLOR(0x9571C5),   // 11 lila (Don oscuro; puntas de Leo)
+    RGB24_TO_VDPCOLOR(0x6D49B6),   // 11 violeta (Don oscuro; puntas de Leo; (19/12) era el lila 9571C5: el texto lima de los globos casi no se leia)
     RGB24_TO_VDPCOLOR(0xDC00F3),
     RGB24_TO_VDPCOLOR(0xFFFFFF),
     RGB24_TO_VDPCOLOR(0xCE0000),   // 14 rojo de Raph: el .act del artista trae 9C0084 (magenta) y Raph quedaba naranja como Mike; se deja el de antes
@@ -2363,7 +2366,13 @@ static const u16 turtleArcadePal[16] = {
 // de Mike, el 12 el claro de Don). Limite: el amarillo de las cintas de Mike es el indice 7, el mismo del
 // plastron de todas, asi que a Mike le quedan esas partes amarillas. Tambien cambian los cuadros de efectos y
 // el HUD que usan esos indices en PAL1.
-u8 colorMode = COLOR_MODE_MEGA;      // (08/12) default MEGA (antes NORMAL)
+// (19/12) Default ARCADE (pedido de los testers: en MEGA la bandana y las munequeras de Mike salen rojas, no naranjas). MEGA5 no tiene
+// ARCADE (ver build_config.h): ahi queda MEGA.
+#if TMNT_MEGA5
+u8 colorMode = COLOR_MODE_MEGA;
+#else
+u8 colorMode = COLOR_MODE_ARCADE;      // (08/12) era MEGA (antes NORMAL)
+#endif
 
 // (06/12) COLOR MODE = COMICS: los colores del artista para las CUATRO tortugas en una sola paleta (PAL1). Cada una
 // tiene su paleta (COMIC_DON/RAPH/MIKE/LEO.act) con los mismos indices pero colores distintos (la piel); como en el
@@ -2410,10 +2419,10 @@ static const u16 turtleToyFigPal[16] = {
     RGB24_TO_VDPCOLOR(0x496D49),   // 5  verde, piel de Raph / sombra de piel de las otras
     RGB24_TO_VDPCOLOR(0x6D4924),   // 6  marron
     RGB24_TO_VDPCOLOR(0xB69249),   // 7  arena, plastron
-    RGB24_TO_VDPCOLOR(0x6D4924),   // 8  marron, piel de Don
+    RGB24_TO_VDPCOLOR(0xB69249),   // 8  arena, piel de Don ((19/12) era el marron 6D4924: el texto de los globos, indice 8 sobre el 11, no se leia)
     RGB24_TO_VDPCOLOR(0x0092DB),   // 9  azul, Leo
     RGB24_TO_VDPCOLOR(0x494949),   // 10 gris oscuro
-    RGB24_TO_VDPCOLOR(0x244992),   // 11 azul violaceo, Don
+    RGB24_TO_VDPCOLOR(0x24006D),   // 11 violeta oscuro, Don ((19/12) era el azul violaceo 244992: relleno de los globos)
     RGB24_TO_VDPCOLOR(0x6D6D49),   // 12 oliva, piel de Leo
     RGB24_TO_VDPCOLOR(0xDBDBDB),   // 13 blanco hueso
     RGB24_TO_VDPCOLOR(0x920024),   // 14 carmesi, Raph
@@ -2659,6 +2668,7 @@ static bool volteoStep(Player* p, s16 effRight, bool stopAtFloor) {
     const KdStep* k = &t[p->kdIdx];
     if (k->air) {
         s32 tt = ++p->kdAirT, T = p->kdAirTotal;
+        if (T < 1) T = 1;                                       // (19/12) nunca dividir por 0 (ver initPlayer: koPhase 4)
         s32 kz = p->kdFly ? PLAYER_KD_Z_FLY  : PLAYER_KD_Z;     // (13/11) vuelo del arcade
         s16 kv = p->kdFly ? PLAYER_KD_VX_FLY : PLAYER_KD_VX;
         p->jumpZ = (s16)((4 * kz * tt * (T - tt)) / (T * T));
