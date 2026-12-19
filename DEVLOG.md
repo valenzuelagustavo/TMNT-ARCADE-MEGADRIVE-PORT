@@ -9982,3 +9982,7 @@ Hojas nuevas `snow_tora_s90.png`, `snow_iceball_s90.png`, `snow_iceshadow_s90.pn
 Ojo: las cajas de golpe / de dano de Tora y de la esfera (tora.c) son numeros fijos y NO se tocaron, asi que el area que golpea queda igual que antes
 (Tora ya no llena toda su caja, ni la esfera). Tora sale tambien en la escena de titulo "SCENE 3" (silueta), que usa el mismo recurso y se ve mas chica.
 Probado: rescomp compila el .res. No se corrio el jefe en el emulador ni en consola.
+
+## 477 - 19/12 - Version 0.9.1
+
+GAME_VERSION 0.9.0 -> 0.9.1 (src/scenes.c; es el unico lugar donde esta el numero). Incluye: morph GENESIS <-> MD en el menu de jugadores (474), co-op CPU menos agresiva (475) y la prueba de Tora / esfera al 90% (476).
