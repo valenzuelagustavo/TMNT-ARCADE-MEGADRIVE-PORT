@@ -138,6 +138,9 @@ def main():
     save(glow, pal, 'krang_eyeglow_gen.png')
     print('krang_eyeglow: esquina en la celda (%d, %d) -> KRANG_GLOW_X / KRANG_GLOW_Y de krang.h' % (gx, gy))
     save(body, pal, 'krang_boss_gen.png')
+    # (20/12) la fila 8 (la entrada por el portal, KRANG_ANIM_GROW) se agrega sobre la hoja recien hecha
+    import gen_krang_grow
+    gen_krang_grow.main()
 
 
 if __name__ == '__main__':

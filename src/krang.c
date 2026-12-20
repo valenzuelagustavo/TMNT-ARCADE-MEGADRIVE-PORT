@@ -548,8 +548,8 @@ void krangSpawn(Krang* k, s16 x, s16 arenaL, s16 arenaR, s16 laneT, s16 laneB) {
     k->arenaL = arenaL; k->arenaR = arenaR;
     k->laneT = laneT;   k->laneB = laneB;
     k->x8 = (s32)x << 8;
-    k->y8 = (s32)((laneT + laneB) / 2) << 8;
-    k->z = KRANG_DROP_Z;
+    k->y8 = (s32)laneT << 8;           // (20/12) sale del portal: con los pies en el borde de atras de la sala (antes caia al medio)
+    k->z = 0;
     k->vz = 0;
     k->dir = -1;
     k->vx = k->vy = 0;
@@ -557,10 +557,10 @@ void krangSpawn(Krang* k, s16 x, s16 arenaL, s16 arenaR, s16 laneT, s16 laneB) {
     k->vuln = 0;
     k->hitDelay = 0;
     k->posedLast = 0;
-    enter(k, KRANG_DROP);
+    enter(k, KRANG_GROW);
     if (k->sprite) {
         SPR_setAutoAnimation(k->sprite, FALSE);
-        setFrame(k, KRANG_ANIM_IDLE, 0);
+        setFrame(k, KRANG_ANIM_GROW, 0);
         SPR_setVisibility(k->sprite, VISIBLE);
     }
 }
@@ -779,7 +779,7 @@ static void render(Krang* k, bool visible) {
     s16 y = KY(k);
     SPR_setHFlip(k->sprite, k->dir < 0);
     SPR_setPosition(k->sprite, x - k->camX - KRANG_FRAME_W / 2,
-                    y - k->camY - KRANG_FOOT_OFFSET - (k->state == KRANG_DROP ? k->z : 0));
+                    y - k->camY - KRANG_FOOT_OFFSET);
     SPR_setDepth(k->sprite, (s16)(-y));
     SPR_setVisibility(k->sprite, visible ? VISIBLE : HIDDEN);
 }
@@ -885,17 +885,17 @@ void krangUpdate(Krang* k, Player** pls, u8 nPl, s16 camX, s16 camY) {
 
     switch (k->state) {
 
-    case KRANG_DROP: {
-        // (la nuestra) Cae del techo; al tocar el piso, la pose de entrada.
-        k->vz += 1;
-        k->z -= k->vz;
+    case KRANG_GROW: {
+        // (20/12) Entra por el portal como en el arcade: se materializa en el medio del cuerpo y crece hasta quedar de
+        // pie (8 cuadros achicados de la anim 8), intocable. Despues una pausa con el cuadro normal y la pose de entrada.
         Player* t = pls[0];
         for (u8 i = 0; i < nPl; i++) if (!isPlayerGameOver(pls[i])) { t = pls[i]; break; }
         k->dir = (pcx(t) >= x) ? 1 : -1;
-        setFrame(k, KRANG_ANIM_IDLE, 0);
-        if (k->z <= 0) {
-            k->z = 0;
-            XGM2_playPCMEx(krang_drop_sfx, sizeof(krang_drop_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);   // (31/10)
+        if (k->timer < KRANG_GROW_FRAMES * KRANG_GROW_TICK)
+            setFrame(k, KRANG_ANIM_GROW, (u8)(k->timer / KRANG_GROW_TICK));
+        else
+            setFrame(k, KRANG_ANIM_IDLE, 0);
+        if (k->timer >= KRANG_GROW_FRAMES * KRANG_GROW_TICK + KRANG_GROW_HOLD) {
             enter(k, KRANG_APPEAR);
             // (23/10) "I'm invincible!" al empezar la pelea: la voz la arranca level9_1 (bossVoStart); aca el globo.
             landedNow = TRUE;

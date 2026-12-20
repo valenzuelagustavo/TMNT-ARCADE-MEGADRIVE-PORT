@@ -44,6 +44,7 @@
 #define KRANG_ANIM_TAUNT    5
 #define KRANG_ANIM_HURT     6
 #define KRANG_ANIM_DEATH    7
+#define KRANG_ANIM_GROW     8     // (20/12) la entrada por el portal: 8 cuadros del normal achicados (tools/gen_krang_grow.py)
 
 #define KRANG_FRAME_W     144
 #define KRANG_FOOT_OFFSET 144
@@ -121,7 +122,11 @@
 #define KRANG_FIST_DMG      2
 
 // Entrada (la nuestra) y muerte (krang_explode / krang_escape)
-#define KRANG_DROP_Z      200
+// (20/12) ENTRADA por el portal (como el arcade: se materializa y crece, no cae del techo): cada cuadro de la anim 8
+// dura KRANG_GROW_TICK; despues queda de pie KRANG_GROW_HOLD cuadros con el cuadro normal y recien ahi "I'm invincible!".
+#define KRANG_GROW_FRAMES   8
+#define KRANG_GROW_TICK     7
+#define KRANG_GROW_HOLD    10
 #define KRANG_SHOCK_T     140     // krang_explode_start: timer 0x8C
 #define KRANG_YELLOW_T     96     // anim 9, cuadro 0
 #define KRANG_BOOMS        10     // explosiones, una cada KRANG_BOOM_GAP
@@ -139,7 +144,7 @@
 #define KRANG_FLAME_DY     26     // (18/11) el fueguito nace a esta altura dentro de la celda de la cabeza
 
 typedef enum {
-    KRANG_INACTIVE, KRANG_DROP, KRANG_APPEAR, KRANG_WALK, KRANG_KICK, KRANG_LASER,
+    KRANG_INACTIVE, KRANG_GROW, KRANG_APPEAR, KRANG_WALK, KRANG_KICK, KRANG_LASER,
     KRANG_ARM, KRANG_HURT, KRANG_DEATH, KRANG_HEAD, KRANG_GONE
 } KrangState;
 
