@@ -933,9 +933,12 @@ static bool roofSceneB(void) {
 // Anclaje por los pies + profundidad por altura: la que esta mas abajo en
 // pantalla tapa a las de atras (y a Mike, que cae ultimo y mas abajo, lo deja
 // justo por delante de Raph).
-static void roofPlaceFeet(Sprite *s, s16 fx, s16 fy) {
+// (20/12) 'back' > 0 manda al sprite DETRAS de todos los demas (Mike, que cae encima de Leo y queda sentado:
+// antes, por estar mas abajo, quedaba por delante de Don al pasar al lado). Mas profundidad = mas atras.
+#define ROOF_BACK_DEPTH  256
+static void roofPlaceFeet(Sprite *s, s16 fx, s16 fy, bool back) {
     SPR_setPosition(s, fx - PLAYER_SPRITE_W / 2, fy - PLAYER_FOOT_OFFSET);
-    SPR_setDepth(s, (s16)(ROOF_SCREEN_H - fy));
+    SPR_setDepth(s, (s16)(ROOF_SCREEN_H - fy + (back ? ROOF_BACK_DEPTH : 0)));
 }
 
 // (20/10) Setea anim+frame con CLAMP al largo real de la anim de ESA hoja.
@@ -1031,16 +1034,16 @@ static bool roofSceneCBody(void) {
                 s16 fy = (s16)((lerpS(C_FALL_FROM_Y, ly, e, T_C_FALL)
                               + accelS(C_FALL_FROM_Y, ly, e, T_C_FALL)) / 2);
                 roofSetAF(roofSpr[i], ANIM_JUMP, C_JUMP_LAND_FRAME);
-                roofPlaceFeet(roofSpr[i], fx, fy);
+                roofPlaceFeet(roofSpr[i], fx, fy, arriveDown[i] != 0);
             } else if (e < endDown) {
                 // --- Mike: cayo encima de Leo y queda SENTADO en el piso (29/11: frame 0 de ANIM_GET_UP_2,
                 //     fijo todo el tiempo que esta caido; antes la pose de tirado de HIT_BEHIND_2) ---
                 roofSetAF(roofSpr[i], ANIM_GET_UP_2, C_SIT_FRAME);
-                roofPlaceFeet(roofSpr[i], lx, ly);
+                roofPlaceFeet(roofSpr[i], lx, ly, arriveDown[i] != 0);
             } else if (e < endGetUp) {
                 // --- ...y se para: agachado para incorporarse (frame 2 de ANIM_GET_UP_2) y de ahi camina ---
                 roofSetAF(roofSpr[i], ANIM_GET_UP_2, C_STAND_FRAME);
-                roofPlaceFeet(roofSpr[i], lx, ly);
+                roofPlaceFeet(roofSpr[i], lx, ly, arriveDown[i] != 0);
             } else {
                 // --- "Toca el piso": recien ACA arranca a caminar ---
                 // Recta pura del punto de caida al umbral (antes tenian un
@@ -1053,7 +1056,7 @@ static bool roofSceneCBody(void) {
                 s16 fy = lerpS(ly, C_DOOR_Y, lt, arriveWalkT[i]);
                 u16 fr = (u16)((lt / C_WALK_ANIM_PERIOD) % C_WALK_FRAMES);
                 roofSetAF(roofSpr[i], C_WALK_ANIM, fr);
-                roofPlaceFeet(roofSpr[i], fx, fy);
+                roofPlaceFeet(roofSpr[i], fx, fy, arriveDown[i] != 0);
             }
         }
 
