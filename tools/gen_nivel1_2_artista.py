@@ -342,6 +342,8 @@ def main():
     if COLLAGE == COLLAGE_OLD:
         env['TIP_GRAY'] = '1,2,6,11,13'
     subprocess.check_call([sys.executable, os.path.join(ROOT, 'tools', 'fix_taladro_tip.py'), OUT_CAPS, OUT_CAPS], env=env)
+    # (20/12) El interior de la capsula (granate) pasa al gris oscuro del interior de la biblioteca (solo con la paleta de la sala)
+    subprocess.check_call([sys.executable, os.path.join(ROOT, 'tools', 'fix_taladro_interior.py'), OUT_CAPS, OUT_CAPS])
     print("taladro_capsula_v2.png %dx%d  (fila 0: %d frames, fila 1: %d)"
           % (sheet.shape[1], sheet.shape[0], len(row0), len(row1)))
     print("  posiciones de mundo: taladro %s, capsula %s"

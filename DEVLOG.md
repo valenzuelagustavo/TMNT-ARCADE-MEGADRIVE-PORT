@@ -10094,3 +10094,8 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 
 ## 500 - 20/12 - Version 0.9.5
 - src/scenes.c: GAME_VERSION 0.9.4 -> 0.9.5 (unico lugar). Incluye: April repintada en la hoja de Shredder (1-2) y salto de Shredder mas alto.
+
+## 501 - 20/12 - Interior de la capsula del taladro (1-2) en gris oscuro como la biblioteca
+- res/sprites/taladro_capsula_v2.png: el interior del arco (granate (4,0,0), color 8) que se ve al hundirse/abrirse la puerta pasa al color 9 (1,1,1), el gris casi negro del interior de la biblioteca de bg_nivel1_2.png. Fila 1, cuadros 1-5, solo dentro de la caja del arco (7697 pixeles); el granate del escombro de la base y de los bordes de la capsula no se toca. Sin cambio de paleta: ambos colores ya estaban en PAL0.
+- tools/fix_taladro_interior.py hace el cambio (idempotente) y lo llama tools/gen_nivel1_2_artista.py (CRLF) tras fix_taladro_tip.py, para que no se pierda al regenerar la hoja.
+- Verificado solo en imagen (antes/despues); no probado en emulador ni consola.
