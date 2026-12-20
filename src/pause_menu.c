@@ -245,6 +245,13 @@ static u16 selItem;     // 0 = SEGUIR, 1.. = fila de levelRows
 static u8  selSub;
 static u16 firstItem;   // primer item visible (scroll)
 
+// (20/12) En ARCADE no existen los niveles exclusivos de Mega Mode (Central Park 3-1, el dojo 5-2: gameModeSkip los salta en el
+// recorrido): el selector tampoco los ofrece (ni se dibujan ni se puede parar el cursor en ellos). En Mega estan todos.
+static bool subOk(u16 item, u8 s) {
+    const SceneId sc = levelRows[item - 1].scene[s];
+    return (bool)(gameModeSkip(sc) == sc);
+}
+
 // Dibuja un item; 'on' = FALSE lo borra (para el parpadeo del seleccionado).
 static void drawItem(u16 item, bool blinkOff) {
     if (item < firstItem || item >= firstItem + VIS_ITEMS) return;
@@ -257,6 +264,7 @@ static void drawItem(u16 item, bool blinkOff) {
     const PauseRow* r = &levelRows[item - 1];
     boxText(LSTR(r->name), COL_NAME, y);
     for (u8 s = 0; s < r->n; s++) {
+        if (!subOk(item, s)) continue;
         if (blinkOff && selItem == item && selSub == s) continue;
         boxText(r->sub[s], (u16)(COL_SUB0 + s * SUB_STEP), y);
     }
@@ -274,6 +282,12 @@ static void clampSub(void) {
     if (selItem == 0) { selSub = 0; return; }
     u8 n = levelRows[selItem - 1].n;
     if (selSub >= n) selSub = (u8)(n - 1);
+    if (subOk(selItem, selSub)) return;
+    // (20/12) ese subnivel no esta en este modo: el disponible mas cercano
+    for (u8 d = 1; d < n; d++) {
+        if (selSub >= d && subOk(selItem, (u8)(selSub - d))) { selSub = (u8)(selSub - d); return; }
+        if (selSub + d < n && subOk(selItem, (u8)(selSub + d))) { selSub = (u8)(selSub + d); return; }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -370,9 +384,14 @@ SceneId pausePoll(Player** pls, u8 nPl) {
         bool moved = FALSE;
         if ((hit & BUTTON_UP) && selItem > 0)               { selItem--; moved = TRUE; }
         if ((hit & BUTTON_DOWN) && selItem + 1 < ITEMS)     { selItem++; moved = TRUE; }
-        if ((hit & BUTTON_LEFT) && selSub > 0)              { selSub--;  moved = TRUE; }
-        if ((hit & BUTTON_RIGHT) && selItem > 0 &&
-            selSub + 1 < levelRows[selItem - 1].n)          { selSub++;  moved = TRUE; }
+        if ((hit & BUTTON_LEFT) && selItem > 0) {           // (20/12) saltea los subniveles que no estan en este modo
+            for (s16 q = (s16)selSub - 1; q >= 0; q--)
+                if (subOk(selItem, (u8)q)) { selSub = (u8)q; moved = TRUE; break; }
+        }
+        if ((hit & BUTTON_RIGHT) && selItem > 0) {
+            for (u8 q = (u8)(selSub + 1); q < levelRows[selItem - 1].n; q++)
+                if (subOk(selItem, q)) { selSub = q; moved = TRUE; break; }
+        }
         if (moved) {
             clampSub();
             if (selItem < firstItem) firstItem = selItem;
