@@ -10135,3 +10135,6 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
   - Oleadas NUEVAS de 3 de hielo: x2085 (lock 1905), en el tramo 1880-2290 (410 px sin enemigos), y x2880 (lock 2700), en el tramo 2700-3060 (360 px). Siguen en orden de trigX; la ultima (x3060, tope de 3 vivos) sigue siendo la ultima. No se tocaron el tractor, Frosty ni la lluvia.
 - Cuidado de dificultad: el de hielo tiene 4 golpes y tira a distancia (como el naranja), asi que el nivel queda algo mas duro; los numeros por oleada son faciles de bajar.
 - Solo comprobado que compila (syntax-check); no corrido entero en emulador ni consola.
+
+## 508 - 20/12 - Version 0.9.7
+- src/scenes.c: GAME_VERSION 0.9.6 -> 0.9.7 (unico lugar). Incluye: Pizza time! apenas entra la caja, misiles del 5-1 escalonados, foot soldier de hielo y nuevas oleadas en la nieve.
