@@ -2366,13 +2366,9 @@ static const u16 turtleArcadePal[16] = {
 // de Mike, el 12 el claro de Don). Limite: el amarillo de las cintas de Mike es el indice 7, el mismo del
 // plastron de todas, asi que a Mike le quedan esas partes amarillas. Tambien cambian los cuadros de efectos y
 // el HUD que usan esos indices en PAL1.
-// (19/12) Default ARCADE (pedido de los testers: en MEGA la bandana y las munequeras de Mike salen rojas, no naranjas). MEGA5 no tiene
-// ARCADE (ver build_config.h): ahi queda MEGA.
-#if TMNT_MEGA5
-u8 colorMode = COLOR_MODE_MEGA;
-#else
-u8 colorMode = COLOR_MODE_ARCADE;      // (08/12) era MEGA (antes NORMAL)
-#endif
+// (19/12) Default MEGA otra vez (el 19/12 a la manana se habia puesto ARCADE por el reporte de los testers: en MEGA la bandana y las
+// munequeras de Mike salen rojas, no naranjas; Gustavo pidio volver a MEGA). ARCADE sigue en el menu de OPTIONS (en MEGA5 no existe).
+u8 colorMode = COLOR_MODE_MEGA;      // (08/12) default MEGA (antes NORMAL)
 
 // (06/12) COLOR MODE = COMICS: los colores del artista para las CUATRO tortugas en una sola paleta (PAL1). Cada una
 // tiene su paleta (COMIC_DON/RAPH/MIKE/LEO.act) con los mismos indices pero colores distintos (la piel); como en el

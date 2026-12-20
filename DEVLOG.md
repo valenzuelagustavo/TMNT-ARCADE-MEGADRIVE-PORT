@@ -10023,3 +10023,6 @@ Con un solo cuadro agachado Tora parecia deslizarse por la puerta. Ahora la fila
 - src/tora.c: toraDuck(t, ticks) anima los 4 cuadros igual que toraWalk (tambien mientras asoma, caminando en el lugar); src/tora.h: comentario de TORA_ANIM_DUCK.
 Probado SOLO en emulador (escena 22, la pelea completa): al salir se ven los pasos con la cabeza baja y se endereza al pasar la puerta. Sin VRAM extra. En consola sin probar. Las piernas de los pasos son las de la caminata normal (no tienen las rodillas mas flexionadas que el cuadro 0); si hace falta retocar un cuadro a mano, esta en la fila 5 de snow_tora.png.
 
+## 481 - 19/12 - COLOR MODE por defecto: MEGA otra vez
+Vuelve el default de COLOR MODE a MEGA (res/player.c, `u8 colorMode`): en la 473 se habia puesto ARCADE por el reporte de los testers (bandana y munequeras de Mike rojas en MEGA). ARCADE sigue en el menu OPTIONS; los ajustes de paleta de la 473 (indice 11 de ARCADE, indices 8 y 11 de TOYS, para que se lea el texto de los globos) se quedan. Es el unico lugar donde se define el default (demo.c fuerza MEGA durante la demo y despues restaura). Cambio de una linea, sin probar en consola; verificado solo por lectura del codigo (no hace falta emulador: no toca nada mas).
+
