@@ -896,6 +896,7 @@ static void pizzaUpdate41(Player** pls, u8 nPl, s16 camX) {
         pzState = PZ_SLIDE;
         pzX = LVL41_W;
         pzAcc = 0;
+        bossVoPizzaTime();                // (20/12) la voz apenas entra la caja en camara (antes, recien al frenar)
     }
 
     if (pzState == PZ_SLIDE) {
@@ -904,17 +905,17 @@ static void pizzaUpdate41(Player** pls, u8 nPl, s16 camX) {
         pzX = (s16)(pzX - (s16)(t >> 8));
         if (pzX <= PZ41_STOP_X) {
             pzX = PZ41_STOP_X; pzState = PZ_WAIT;
-            bossVoPizzaTime();            // (10/12) la voz al frenar, haya o no VRAM para el globo (antes iba con el globo)
         }
-    } else if (pzState == PZ_WAIT) {
-        // El globo, una vez, apenas se frena.
-        if (pzBubSt == 0 && sprVramFits(LRES(pizza_time_bubble)->maxNumTile)) {
-            pzBub = SPR_addSprite(LRES(pizza_time_bubble), 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-            if (pzBub) {
-                SPR_setDepth(pzBub, SPR_MIN_DEPTH);
-                pzBubSt = 1; pzBubT = 0;
-            }
+    }
+    // (20/12) El globo, una vez, apenas entra la caja en camara (antes esperaba a que frenara) y acompana a la caja.
+    if ((pzState == PZ_SLIDE || pzState == PZ_WAIT) && pzBubSt == 0 && sprVramFits(LRES(pizza_time_bubble)->maxNumTile)) {
+        pzBub = SPR_addSprite(LRES(pizza_time_bubble), 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (pzBub) {
+            SPR_setDepth(pzBub, SPR_MIN_DEPTH);
+            pzBubSt = 1; pzBubT = 0;
         }
+    }
+    if (pzState == PZ_WAIT) {
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
             if (isPlayerGameOver(p) || p->state == STATE_KO) continue;

@@ -438,7 +438,9 @@ static Sprite* pizzaSpr;
 // (11/10) "PIZZA TIME!": en el video el globo sale en el frame 16173 con la
 // camara en 990 (la caja ya entera en pantalla) y la cola apuntando a la caja
 // (globo en mundo x 1199..1262, y 65..96), 64 frames. Con el voice over.
-#define PIZZA_TIME_CAM    990
+// (20/12) 990 -> 942: voz y globo apenas la caja entra en camara (cuando el globo, mundo 1199..1262, ya entra entero en
+// los 320 px); antes salian con la caja 50 px adentro.
+#define PIZZA_TIME_CAM    942
 #define PIZZA_BUB_X      1199
 #define PIZZA_BUB_Y        65
 #define PIZZA_BUB_T        64

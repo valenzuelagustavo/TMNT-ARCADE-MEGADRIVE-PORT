@@ -605,7 +605,8 @@ static void swPoleUpdate(Player** pls, u8 nPl, s16 camX) {
 #define SW_PZ_SHOW_T      68
 // (27/11) 264 y no 240: la oleada que traba la camara en x=576 dejaba la camara en 576 < 596 y el globo
 // (con su voz) no salia hasta despejarla; con 264 el globo (sx-56 .. sx+8) entra entero en los 320 px.
-#define SW_PZ_BUB_CAM   (SW_PZ_X - 264)
+// (20/12) 264 -> 312: voz y globo apenas la caja entra en camara (el globo, sx-56..sx+8, ya entra entero con sx = 312).
+#define SW_PZ_BUB_CAM   (SW_PZ_X - 312)
 #define SW_PZ_RESERVE_T   90        // cuadros que se aparta VRAM para el globo antes de resignarse
 #define SW_PZ_BUB_DX    (-56)
 #define SW_PZ_BUB_DY    (-10)

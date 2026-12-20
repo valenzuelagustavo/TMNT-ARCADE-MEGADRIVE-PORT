@@ -1040,7 +1040,8 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
 #define PZ_PICK_DY      14
 #define PZ_OPEN_T        8
 #define PZ_SHOW_T       68
-#define PZ_BUB_CAM    (PZ_X - 240)
+// (20/12) 240 -> 312: voz y globo apenas la caja entra en camara (el globo, sx-56..sx+8, ya entra entero con sx = 312).
+#define PZ_BUB_CAM    (PZ_X - 312)
 #define PZ_BUB_DX     (-56)
 #define PZ_BUB_DY     (-10)
 #define PZ_BUB_T        64

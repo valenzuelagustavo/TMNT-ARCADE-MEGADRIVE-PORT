@@ -10107,3 +10107,11 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 
 ## 503 - 20/12 - Version 0.9.6
 - src/scenes.c: GAME_VERSION 0.9.5 -> 0.9.6 (unico lugar). Incluye: interior y bordes de la capsula del taladro (1-2) en gris oscuro.
+
+## 504 - 20/12 - "Pizza time!" (voz y globo) apenas la caja entra en camara
+- Antes la voz y el globo salian con la caja ya bastante adentro de la pantalla (2-1: ~50 px; 3-1: 56 px; 5-1: 80 px) y en el garage (4-1) recien cuando la caja terminaba de deslizarse y frenaba. Ahora salen cuando la caja entra en camara (en el momento en que el globo, que va arriba a la izquierda de la caja, ya entra entero en los 320 px):
+  - src/street_2_1.c: PIZZA_TIME_CAM 990 -> 942.
+  - src/level3_1.c (CRLF): SW_PZ_BUB_CAM = SW_PZ_X - 312 (antes -264).
+  - src/level5_1.c: PZ_BUB_CAM = PZ_X - 312 (antes -240).
+  - src/level4_1.c: la voz suena al aparecer la caja por el borde derecho y el globo sale ahi mismo y acompana a la caja mientras se desliza (antes: al frenar).
+- Compila (syntax-check de los 4 archivos); no probado en emulador ni consola. En el 7-1 y el 8-1 la voz ya salia al aparecer la caja y no tienen globo: sin cambios.
