@@ -54,6 +54,11 @@ typedef struct {
     u8      anim;              // animacion puesta (0xFF = ninguna)
     u8      look;              // cuadro puesto + 1 (0 = ninguno)
     u8      pal;               // linea de paleta del sprite del tigre
+    s8      reSide;            // (20/12) por que borde salio (-1 izquierda, +1 derecha): ahi vuelve a entrar
+    u8      streak;            // (20/12) golpes seguidos (TG_COMBO_T)
+    u16     lastHit;           // frameCnt del ultimo golpe
+    u8      counterK;          // tortuga que lo golpeo por segunda vez + 1: al terminar el retroceso la salta
+    u8      counter;           // el salto en curso es el contraataque (intocable, y despues no embiste)
 } Tiger;
 
 static Tiger tg[TG_N];
@@ -199,6 +204,33 @@ static void tigerRoar(void) {
         XGM2_playPCMEx(tiger_sfx, sizeof(tiger_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
 }
 
+// (20/12) Otro punto del eje Y para volver a entrar: al menos TG_REENTER_DY del que tenia al salir.
+static s16 otherLane(s16 old) {
+    bool up   = (s16)(old - LVLDOJO_WALK_Y_MIN) >= TG_REENTER_DY;
+    bool down = (s16)(LVLDOJO_WALK_Y_MAX - old) >= TG_REENTER_DY;
+    if (up && (!down || (random() & 1))) {
+        s16 top = (s16)(old - TG_REENTER_DY);                       // [MIN .. old - DY]
+        return (s16)(LVLDOJO_WALK_Y_MIN + (s16)(random() % (u16)(top - LVLDOJO_WALK_Y_MIN + 1)));
+    }
+    if (down) {
+        s16 lo = (s16)(old + TG_REENTER_DY);                        // [old + DY .. MAX]
+        return (s16)(lo + (s16)(random() % (u16)(LVLDOJO_WALK_Y_MAX - lo + 1)));
+    }
+    return tclamp(old, LVLDOJO_WALK_Y_MIN, LVLDOJO_WALK_Y_MAX);
+}
+
+// Se va de la camara por el borde 'side' (-1 / +1): se esconde y despues vuelve a entrar por ahi, en otro Y.
+static void goOff(Tiger* t, s8 side) {
+    t->st = TS_OFF;
+    t->t = 0;
+    t->reSide = side;
+    t->counterK = 0;
+    t->streak = 0;
+    t->counter = 0;
+    if (t->spr) SPR_setVisibility(t->spr, HIDDEN);
+    if (t->sh)  SPR_setVisibility(t->sh, HIDDEN);
+}
+
 // Arco: ground (x, lane) interpolado, z en parabola.
 static void arcStart(Tiger* t, s16 x1, s16 l1, s16 peak, u16 T) {
     tigerRoar();            // (11/12) todo arco del tigre es un salto: el de la puerta (TS_CROUCH -> TS_LEAP) y la embestida (TS_POUNCE)
@@ -250,6 +282,12 @@ static bool tigerGetsHit(Tiger* t, Player** pls, u8 nPl) {
             XGM2_playPCMEx(tiger_sfx, sizeof(tiger_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (11/12) rugido al morir
             sfxBoom(12);
         } else {
+            // (20/12) Dos golpes seguidos: al terminar de retroceder salta sobre la tortuga que lo golpeo.
+            if (t->streak && (u16)(frameCnt - t->lastHit) <= TG_COMBO_T) t->streak++;
+            else t->streak = 1;
+            t->lastHit = frameCnt;
+            if (t->streak >= 2) { t->counterK = (u8)(k + 1); t->streak = 0; }
+            else t->counterK = 0;
             // Retrocede (en contra de su direccion) y despues sigue corriendo.
             t->st = TS_KNOCK;
             t->invuln = (TG_INVULN > TG_KNOCK_T) ? TG_INVULN : TG_KNOCK_T;
@@ -258,6 +296,27 @@ static bool tigerGetsHit(Tiger* t, Player** pls, u8 nPl) {
         return TRUE;
     }
     return FALSE;
+}
+
+// (20/12) Contraataque: salta sobre la tortuga que lo golpeo (la sobrevuela y cae del otro lado, intocable en el aire) y
+// despues sigue corriendo hasta salir de la camara (sin embestir: cd al maximo). FALSE si ya no hay a quien saltar.
+static bool counterStart(Tiger* t, Player** pls, u8 nPl) {
+    Player* p = (t->counterK && t->counterK <= nPl) ? pls[t->counterK - 1] : NULL;
+    t->counterK = 0;
+    if (!p || isPlayerGameOver(p)) return FALSE;
+    s16 px = getPlayerHurtCX(p);
+    t->dir = (px >= t->x) ? 1 : -1;
+    s16 x1 = (s16)(px + t->dir * TG_COUNTER_BEYOND);
+    s16 dist = tabs((s16)(x1 - t->x));
+    u16 T = (u16)(dist / 4);
+    if (T < TG_POUNCE_T) T = TG_POUNCE_T;
+    if (T > TG_COUNTER_TMAX) T = TG_COUNTER_TMAX;
+    arcStart(t, x1, tclamp(getPlayerY(p), LVLDOJO_WALK_Y_MIN, LVLDOJO_WALK_Y_MAX), TG_POUNCE_PEAK, T);
+    t->counter = 1;
+    t->invuln = (u8)(T + 1);
+    t->st = TS_POUNCE;
+    tigerAnim(t, TA_LEAP, 0);
+    return TRUE;
 }
 
 static void dyingFlames(Tiger* t, s16 camX) {
@@ -293,6 +352,7 @@ static bool startCrouch(Tiger* t, u8 i, Player** pls, u8 nPl) {
     t->look = 0;
     t->pal = PAL0;
     t->hp = TG_HP;
+    t->streak = 0; t->counterK = 0; t->counter = 0; t->lastHit = 0; t->reSide = 0;
     t->invuln = 0;
     t->flash = 0;
     Player* np = nearestPlayer(pls, nPl, t->x);
@@ -405,10 +465,7 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
         // (07/11) Salio de pantalla: se esconde y despues vuelve a entrar.
         if ((t->dir < 0 && t->x < camX - TG_EXIT_MARGIN) ||
             (t->dir > 0 && t->x > camX + 320 + TG_EXIT_MARGIN)) {
-            t->st = TS_OFF;
-            t->t = 0;
-            if (t->spr) SPR_setVisibility(t->spr, HIDDEN);
-            if (t->sh)  SPR_setVisibility(t->sh, HIDDEN);
+            goOff(t, (s8)((t->dir > 0) ? 1 : -1));
         }
         break;
     }
@@ -418,8 +475,13 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
         s16 v = (s16)(TG_KNOCK_V0 - (TG_KNOCK_V0 * (s16)t->t) / TG_KNOCK_T);
         if (v > 0) t->x = (s16)(t->x - t->dir * v);
         if (t->z > 0) { t->z = (s16)(t->z - 4); if (t->z < 0) t->z = 0; }
+        // (20/12) Si el retroceso lo saca de la camara, sale y vuelve a entrar por otro Y.
+        if (t->x < camX - TG_EXIT_MARGIN) { t->z = 0; goOff(t, -1); break; }
+        if (t->x > camX + 320 + TG_EXIT_MARGIN) { t->z = 0; goOff(t, 1); break; }
         if (t->t >= TG_KNOCK_T) {
             t->z = 0;
+            if (t->counterK && counterStart(t, pls, nPl)) break;     // (20/12) dos golpes seguidos: salta sobre la tortuga
+            t->counterK = 0;
             t->st = TS_RUN;
             t->t = 0;
             if (t->cd < 20) t->cd = 20;
@@ -429,12 +491,11 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
     }
 
     case TS_OFF:
-        // Vuelve por el MISMO lado, corriendo hacia el otro extremo.
+        // Vuelve por el MISMO borde por el que salio, corriendo hacia el otro extremo, (20/12) en OTRO punto del eje Y.
         if (t->t >= TG_REENTER_T) {
-            t->dir = (s8)-t->dir;
+            t->dir = (s8)((t->reSide < 0) ? 1 : -1);
             t->x = (t->dir > 0) ? (s16)(camX - TG_REENTER_X) : (s16)(camX + 320 + TG_REENTER_X);
-            Player* np = nearestPlayer(pls, nPl, t->x);
-            if (np) t->lane = tclamp(getPlayerY(np), LVLDOJO_WALK_Y_MIN, LVLDOJO_WALK_Y_MAX);
+            t->lane = otherLane(t->lane);
             t->z = 0;
             t->st = TS_RUN;
             t->t = 0;
@@ -452,9 +513,11 @@ static void tigerUpdate(Tiger* t, u8 i, Player** pls, u8 nPl, s16 camX) {
         if (tigerGetsHit(t, pls, nPl)) break;
         if (t->t >= t->arcT) {
             t->x = t->x1; t->z = 0;
+            if (t->counter) t->lane = t->l1;                 // (20/12) el contraataque cae en la lane de la tortuga
             t->st = TS_RUN;
             t->t = 0;
-            t->cd = TG_POUNCE_CD;
+            t->cd = t->counter ? 255 : TG_POUNCE_CD;         // (20/12) tras el contraataque corre hasta salir (sin embestir)
+            t->counter = 0;
             t->hitMask = 0;
             tigerAnim(t, TA_RUN, 0);
         }
