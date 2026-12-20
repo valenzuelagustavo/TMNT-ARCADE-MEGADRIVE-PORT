@@ -2493,7 +2493,10 @@ const u16* playerSheetPalette(void) {
         // y las munequeras de Mike (casi todo el 15) se veian rojas. Pasa al naranja FF7300 (FF6D00 en el VDP), el mismo que ARCADE.
         // Limite: Raph tambien usa el 15 (los claros de su mascara, ~7600 px) y esos se aclaran un poco; el 14 (rojo oscuro) no cambia.
         for (u16 i = 0; i < 16; i++) megaPal[i] = base[i];
-        megaPal[15] = RGB24_TO_VDPCOLOR(0xFF7300);
+        // (20/12) Termino medio: con FF7300 la bandana de Raph (relleno = el mismo 15) salia naranja. El VDP tiene 8 niveles por canal, asi que
+        // entre FF4900 y FF6D00 no hay un color intermedio: FF6D24 (7,3,1) queda en el medio por tono (~20 grados contra 17 y 26) y mantiene
+        // el contraste con el rojo oscuro del contorno (el 14). Algo mas claro / menos saturado que los dos.
+        megaPal[15] = RGB24_TO_VDPCOLOR(0xFF6D24);
         base = megaPal;
     }
     if (colorMode != COLOR_MODE_IDW) return base;

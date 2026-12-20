@@ -10193,3 +10193,9 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 
 - `iceHits` (src/tora.c) usaba `playerCanBeHit` + `playerHitBarsKnockdown`, que ignoran a la tortuga saltando (esquive aereo): la lluvia de esferas y la que lanza Tora le pasaban de largo si estaba en el aire. Ahora usa `playerCanBeHitAir` y compara la esfera (centro +- TORA_ICE_R) con el torso de la tortuga en el aire (pies + 23 .. pies + 58: TORA_ICE_AIR_BOT / TORA_ICE_AIR_TOP en tora.h); si se cruzan, la derriba con `playerHitBarsKnockdownAir`. En el piso la regla es la de siempre (borde de abajo por debajo de TORA_ICE_HIT_Z); saltando por encima de la esfera sigue esquivandola.
 - Verificado en el emulador de pruebas (escena 22, 1P, lluvia forzada): saltando justo cuando la esfera cruza la altura de la tortuga la derriba en el aire; sin saltar, tambien. No probado en consola.
+
+## 519 - 20/12 - MEGA: naranja de Mike / rojo de Raph, termino medio (indice 15)
+
+- El 19/12 el indice 15 de la paleta MEGA paso de FF5700 (en el VDP FF4900, rojo anaranjado) a FF7300 (FF6D00) para que la bandana de Mike saliera naranja; pero ese indice es tambien el relleno de la bandana, las munequeras y las rodilleras de Raph, que quedaron naranjas con el contorno rojo (el 14, CE0000). Por eso parecian "invertidos" los colores (no hay cuadros ni indices cambiados en la hoja: el 14 es el contorno / sombra y el 15 el relleno, como en las otras tortugas).
+- `playerSheetPalette` (res/player.c): en MEGA el 15 pasa a FF6D24 (VDP 7,3,1). El VDP solo tiene 8 niveles por canal y entre FF4900 (7,2,0) y FF6D00 (7,3,0) no hay un valor intermedio; FF6D24 queda en el medio por tono (~20 grados contra 17 y 26) y conserva el contraste con el contorno oscuro, a costa de ser un poco menos saturado. ARCADE no cambia.
+- Comparado solo en renders de la hoja con la paleta (sin verlo en el juego ni en consola). Si no convence: FF4900 deja a Raph bien rojo y a Mike rojizo; FF6D00 al reves.
