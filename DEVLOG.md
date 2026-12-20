@@ -10213,3 +10213,7 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 
 ## 522 - 20/12 - Version 1.0.0
 - `GAME_VERSION` pasa de "0.9.9" a "1.0.0" (`src/scenes.c`, unico lugar donde se define). Solo cambia el texto de la version; sin cambios de logica. Pendiente: reconstruir.
+
+## 523 - 20/12 - Creditos: 8 nombres mas en los Special Thanks (donaciones de diciembre)
+- Gustavo paso el CSV de ventas de diciembre (itch.io). Se comparo la parte del mail antes del arroba (en mayusculas) contra `crThanks[]` de `src/ending.c`: 8 de las 16 donaciones no estaban. Agregados al final: ANTONIO.CARLOS.F.SILVA, VJ.VALTERJR, JACINTOLOZANO, AEPEREZ, DIEGOBENAVENTE2, JENSYAM, DAREFOOTER, NX4X. Los otros 8 (LUCASDOSANJOS, OTTERPOPDOTORG, JUSTIN122122122, DANEVANSJACKSON, CHAMITOTHECLOWN, EVGON77, MORAR.MICHAEL, GTBURNS48215) ya estaban.
+- Lista: 58 -> 66 nombres, sin repetidos; el mas largo tiene 23 caracteres (tope 32) y el punto ya lo usan otros nombres. La escena dura igual (CR_TH_SECS = 30 s): solo sube un poco mas rapido (recorrido ~1040 -> ~1184 px, por calculo). Solo datos, no se compilo ni se vio en emulador: falta reconstruir y mirar los creditos.

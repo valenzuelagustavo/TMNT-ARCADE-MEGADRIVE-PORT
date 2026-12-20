@@ -512,6 +512,8 @@ static const char* const crThanks[] = {
     "ROBF228", "SARTUZZO", "JUSTIN122122122", "WODAHSEHT", "TREVOR.DELICATA", "THSALVO", "OMAR.FONSECA",
     "OTTERPOPDOTORG", "LUCASDOSANJOS", "GWSAND3RS", "HECTOR.LEN12", "GTBURNS48215", "ARLEY LAURINDO",
     "MORAR.MICHAEL", "EVGON77", "CHAMITOTHECLOWN",   // (09/12) + DANEVANSJACKSON ya estaba
+    "ANTONIO.CARLOS.F.SILVA", "VJ.VALTERJR", "JACINTOLOZANO", "AEPEREZ", "DIEGOBENAVENTE2", "JENSYAM",
+    "DAREFOOTER", "NX4X",   // (20/12) donaciones de diciembre (parte del mail antes del arroba)
 };
 #define CR_THANKS_N     ((u16)(sizeof(crThanks) / sizeof(crThanks[0])))
 #define CR_TH_SECS        30         // segundos que dura el scroll (las pantallas del staff se reparten el resto de la musica)
