@@ -2481,11 +2481,21 @@ static const u16 turtleEastmanPal[16] = {
     RGB24_TO_VDPCOLOR(0xE61800)    // 15 rojo claro (Mike, Raph)
 };
 
+static u16 megaPal[16];
+
 const u16* playerSheetPalette(void) {
     if (colorMode == COLOR_MODE_COMICS) return turtleToysPal;      // (06/12) manda sobre ARCADE
     if (colorMode == COLOR_MODE_TOYS) return turtleToyFigPal;      // (17/12) idem: las hojas de COMICS con los colores de los munecos
     if (colorMode == COLOR_MODE_EASTMAN) return turtleEastmanPal;  // (13/12) idem
     const u16* base = ARCADE_COLORS() ? turtleArcadePal : leo_player.palette->data;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
+    if (!ARCADE_COLORS()) {
+        // (19/12) MEGA: el indice 15 de la hoja es FF5700, que en el VDP (3 bits por canal) queda FF4900, un rojo anaranjado: la bandana
+        // y las munequeras de Mike (casi todo el 15) se veian rojas. Pasa al naranja FF7300 (FF6D00 en el VDP), el mismo que ARCADE.
+        // Limite: Raph tambien usa el 15 (los claros de su mascara, ~7600 px) y esos se aclaran un poco; el 14 (rojo oscuro) no cambia.
+        for (u16 i = 0; i < 16; i++) megaPal[i] = base[i];
+        megaPal[15] = RGB24_TO_VDPCOLOR(0xFF7300);
+        base = megaPal;
+    }
     if (colorMode != COLOR_MODE_IDW) return base;
     for (u16 i = 0; i < 16; i++) idwPal[i] = base[i];
     idwPal[9]  = base[14];
