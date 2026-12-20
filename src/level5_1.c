@@ -224,7 +224,10 @@ static void carUpdate(Player** pls, u8 nPl, s16 camX) {
                            SOUND_PCM_CH3, 13, TRUE, FALSE);
         }
         if (car.gap) car.gap--;
-        if (car.left && !car.gap && sc >= CAR_LEAP_X0 && sc <= CAR_LEAP_X1) {
+        // (20/12) Con 2 jugadores NO saltan del auto: con 2 tortugas + soldiers + el auto no alcanza la VRAM y el soldier del salto
+        // salia a medio cargar (se veia un cuadro suelto del morado debajo). Los que quedan entran caminando por la izquierda
+        // cuando el auto ya se fue (la rama de abajo), asi que no se pierde ninguno.
+        if (car.left && !car.gap && nPl < 2 && sc >= CAR_LEAP_X0 && sc <= CAR_LEAP_X1) {
             s16 lx = (s16)(car.x + 50 + (s16)(random() % 90));
             s16 ly = (s16)(CAR_FEET - 10 + (s16)(random() % 30));
             if (stageSpawnEnemyAt(carRiderType[car.color], STAGE_JUMP_IN, lx, ly)) {
@@ -1482,12 +1485,13 @@ static const StageWave waves51[] = {
     { 1396, 1216, 4, { KN, H, KN, H }, { +1, +1, +1, +1 }, { 0 } },
     // cam 1280 (layer x >= 0x50000): el auto AZUL; sus 3 martilleros son x1632-1634
     { 1460, 1280, 2, { WT, CB }, { 0, 0 }, { 0 } },
-    // x1920: cuchillos; (23/10) todos por la izquierda (a la derecha estan las vallas)
-    { 1748, 1568, 3, { KN, KN, KN }, { -1, -1, -1 }, { 0 } },
+    // x1920: cuchillos; (23/10) todos por la izquierda (a la derecha estan las vallas). (20/12) +3 (son 6) e intercalados: dos por la izquierda y
+    // uno por la derecha, de a uno (entra el siguiente cuando cae uno: tope de vivos del nivel)
+    { 1748, 1568, 6, { KN, KN, KN, KN, KN, KN }, { -1, -1, +1, -1, -1, +1 }, { 0 } },
     // x1968-2004: los de las gomas, de atras de las pilas
     { 1796, 1616, 3, { TR, TR, TR }, { +1, +1, +1 }, { 0 } },
-    // x1977-1992: seis cuchillos por la izquierda
-    { 1832, 1652, 6, { KN, KN, KN, KN, KN, KN }, { -1, -1, -1, -1, -1, -1 }, { 0 } },
+    // x1977-1992: seis cuchillos por la izquierda. (20/12) intercalados: dos por la izquierda y uno por la derecha
+    { 1832, 1652, 6, { KN, KN, KN, KN, KN, KN }, { -1, -1, +1, -1, -1, +1 }, { 0 } },
 };
 #undef P
 #undef W
