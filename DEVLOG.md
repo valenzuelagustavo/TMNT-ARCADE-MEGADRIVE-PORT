@@ -10182,3 +10182,9 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 ## 516 - 20/12 - Version 0.9.9
 
 - `GAME_VERSION` pasa de 0.9.8 a 0.9.9 (src/scenes.c).
+
+## 517 - 20/12 - Freeway 5-1: oleadas balanceadas ~60% derecha / 40% izquierda
+
+- Contando soldiers y Rodney (sin autos, motos, misiles ni gomas), las oleadas de `waves51[]` tenian 33 de 43 soldiers entrando por la derecha (+5 Rodney tambien por la derecha). Se pasaron 9 a la izquierda: hammers (x212 y x1396 doble), lanzas (x308 y x1236), un cuchillo (x596), el morado de la oleada de las motos (x668), un hammer (x1125) y un cuchillo (x1300). Queda 29 derecha / 19 izquierda (60,4% / 39,6%).
+- Las oleadas del misil y la goma siguen entrando por la derecha, y las dos ultimas de cuchillos (2 a 1) no se tocaron. La oleada inicial (camara 0) tampoco: por la izquierda saldrian fuera del mundo.
+- Solo datos de la tabla; sin probar en emulador ni en consola.

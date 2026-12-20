@@ -1441,6 +1441,9 @@ static void bossRelease51(void) {
 // que antes iban como blancos de espada eran los Roadkill Rodney (kind 53): ahora son
 // el robot del latigo de verdad (SP_RODNEY); los blancos del arcade de esta area son los
 // del CUCHILLO (kind 03).
+// (20/12) Reparto de lados: el arcade los hace entrar casi todos por la derecha (33 de 43 soldiers). Se pasaron 9 a la izquierda para
+// ~60% derecha / 40% izquierda (contando soldiers y Rodney; sin autos, motos, misiles ni gomas, que no cambian): 29 derecha, 19 izquierda.
+// Las dos ultimas oleadas de cuchillos ya iban 2 a 1 (pedido de Gustavo) y no se tocaron.
 #define P   ENEMY_TYPE_FOOT_SOLDIER
 #define W   ENEMY_TYPE_FOOT_SOLDIER_WHITE
 #define H   ENEMY_TYPE_FOOT_SOLDIER_HAMMER
@@ -1465,9 +1468,9 @@ static const StageWave waves51[] = {
     // x320: tres morados al arrancar
     {    0,    0, 3, { P, P, P }, { +1, +1, +1 }, { 0 } },
     // x384: martillos
-    {  212,   32, 3, { H, H, H }, { +1, +1, +1 }, { 0 } },
+    {  212,   32, 3, { H, H, H }, { +1, -1, +1 }, { 0 } },
     // x480: lanzas
-    {  308,  128, 3, { S, S, S }, { +1, +1, +1 }, { 0 } },
+    {  308,  128, 3, { S, S, S }, { -1, +1, +1 }, { 0 } },
     // cam 256 (layer x >= 0x10000): el auto ROJO; sus 4 morados son los registros p7 x576-593
     {  434,  254, 1, { CR }, { 0 }, { 0 } },
     // x688: tres con misil (entran por la derecha, lentos)
@@ -1475,9 +1478,9 @@ static const StageWave waves51[] = {
     // x736: tres Rodney (kind 53)
     {  564,  384, 3, { RD, RD, RD }, { +1, +1, +1 }, { 0 } },
     // x768: cuchillos
-    {  596,  416, 2, { KN, KN }, { +1, +1 }, { 0 } },
+    {  596,  416, 2, { KN, KN }, { +1, -1 }, { 0 } },
     // x840: tres motos; x872 un morado
-    {  668,  488, 3, { WT, B3W, P }, { 0, 0, +1 }, { 0 } },
+    {  668,  488, 3, { WT, B3W, P }, { 0, 0, -1 }, { 0 } },
     // x896: misiles
     {  724,  544, 2, { MS, MS }, { +1, +1 }, { 0 } },
     // x944: dos motos (de izquierda a derecha)
@@ -1491,17 +1494,17 @@ static const StageWave waves51[] = {
     // x1232: tres con misil (la pizza, x1280, ya esta en el nivel)
     { 1060,  880, 3, { MS, MS, MS }, { +1, +1, +1 }, { 0 } },
     // x1297: martillos y un cuchillo
-    { 1125,  945, 3, { H, H, KN }, { +1, +1, +1 }, { 0 } },
+    { 1125,  945, 3, { H, H, KN }, { -1, +1, +1 }, { 0 } },
     // x1344: martillo, lanza (viene por la izquierda), martillo
     { 1172,  992, 3, { H, S, H }, { +1, -1, +1 }, { 0 } },
     // x1408: lanzas
-    { 1236, 1056, 3, { S, S, S }, { +1, +1, +1 }, { 0 } },
+    { 1236, 1056, 3, { S, S, S }, { +1, -1, +1 }, { 0 } },
     // x1472: cuchillos
-    { 1300, 1120, 3, { KN, KN, KN }, { +1, +1, +1 }, { 0 } },
+    { 1300, 1120, 3, { KN, KN, KN }, { +1, +1, -1 }, { 0 } },
     // x1504
     { 1332, 1152, 3, { H, S, H }, { +1, -1, +1 }, { 0 } },
     // x1568
-    { 1396, 1216, 4, { KN, H, KN, H }, { +1, +1, +1, +1 }, { 0 } },
+    { 1396, 1216, 4, { KN, H, KN, H }, { +1, -1, +1, -1 }, { 0 } },
     // cam 1280 (layer x >= 0x50000): el auto AZUL; sus 3 martilleros son x1632-1634
     { 1460, 1280, 2, { WT, CB }, { 0, 0 }, { 0 } },
     // x1920: cuchillos; (23/10) todos por la izquierda (a la derecha estan las vallas). (20/12) +3 (son 6) e intercalados: dos por la izquierda y
