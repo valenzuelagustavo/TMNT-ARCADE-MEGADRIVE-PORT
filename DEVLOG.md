@@ -10115,3 +10115,8 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
   - src/level5_1.c: PZ_BUB_CAM = PZ_X - 312 (antes -240).
   - src/level4_1.c: la voz suena al aparecer la caja por el borde derecho y el globo sale ahi mismo y acompana a la caja mientras se desliza (antes: al frenar).
 - Compila (syntax-check de los 4 archivos); no probado en emulador ni consola. En el 7-1 y el 8-1 la voz ya salia al aparecer la caja y no tienen globo: sin cambios.
+
+## 505 - 20/12 - 5-1: los dos foot soldiers del misil ya no tiran juntos ni en el mismo lugar
+- Causa: los dos elegian a la misma tortuga, caminaban hasta THR_RANGE (120) y se alineaban a 4 px de su carril: quedaban superpuestos, tiraban a la vez y las dos bombas (mismo punto, mismo vuelo de 36 cuadros) explotaban juntas; la explosion grande es de a una (bigBoom) y pide mucha VRAM, asi que salia la chica o no se veia.
+- src/level5_1.c, thrUpdate (1) cada casillero se planta a otra distancia y en otro carril: thrRange = {120, 80} y thrLane = {-10, +10} (la bomba cae a <= 16 de la tortuga, BOMB_HIT_DY); (2) escalonado: la bomba se suelta recien pasados THR_ROCKET_GAP = 36 cuadros de la anterior (explota a los 36 y su explosion dura 8x4 = 32, asi la siguiente explota cuando la anterior ya termino); mientras espera el soldier queda apuntando. La goma no se escalona (no explota).
+- Probado en emulador (1P, 2 misiles en la primera oleada, build de prueba): soltaron a los cuadros 240 y 278 (38 de diferencia), x 239/229 e y 143/163 (antes: mismo punto y mismo cuadro). No probado en consola.

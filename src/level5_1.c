@@ -684,6 +684,16 @@ static struct {
     u8 st, kind; s16 x, y; s8 dir; u16 t; u8 accX, accY, hp, cd; Sprite* s; Sprite* o;
     s16 aimX;                    // (13/10) x de la tortuga: ahi apunta la bomba
 } thr[THR_MAX];
+// (20/12) Dos foot soldiers del misil se alineaban en el mismo punto y tiraban a la vez: las dos bombas caian en el mismo
+// lugar y el mismo cuadro y explotaban juntas (la explosion grande es de a una y pide mucha VRAM: se veia solo la chica o
+// ninguna). Ahora (1) cada uno se planta a OTRA distancia y en OTRO carril de la tortuga (por casillero), y (2) la bomba
+// se suelta recien pasado THR_ROCKET_GAP cuadros de la anterior: la primera explota (SHOT_FLIGHT = 36 cuadros) y su
+// explosion dura BIGBOOM_FRAMES x BIGBOOM_TICKS = 32, asi que la siguiente explota despues de que termino. Mientras
+// espera, el soldier queda apuntando.
+#define THR_ROCKET_GAP  36
+static const u8 thrRange[THR_MAX] = { THR_RANGE, 80 };   // distancia de tiro por casillero
+static const s8 thrLane[THR_MAX]  = { -10, 10 };         // desvio de carril respecto de la tortuga (la bomba cae a <= 16)
+static u8 thrRocketGap;                                  // cuadros hasta que otra bomba puede soltarse
 
 // Proyectiles (13/10, como el arcade): los dos salen de la mano y caen en un
 // arco (parabola en z, Q8). La BOMBA cae donde estaba la tortuga y al tocar
@@ -913,6 +923,7 @@ static void thrRelease(u16 i) {
 }
 
 static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
+    if (thrRocketGap) thrRocketGap--;
     for (u16 i = 0; i < THR_MAX; i++) {
         if (thr[i].st == THR_OFF) continue;
         // La tortuga mas cercana.
@@ -936,13 +947,15 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
             break;
         }
         if (thr[i].st == THR_OFF) continue;
-        thr[i].t++;
+        // (20/12) escalonado: la bomba espera apuntando (t queda en THR_RELEASE_T - 1) hasta que pase el hueco
+        if (!(thr[i].st == THR_THROW && !thr[i].kind && thr[i].t == THR_RELEASE_T - 1 && thrRocketGap)) thr[i].t++;
         s16 ox = 0, oy = 0;          // objeto en la mano (mirando a la izquierda); oy 0 = sin objeto
         u8 ofr = 0;
         bool rowLeft = TRUE;         // (11/12) la fila MISSILE mira a la izquierda; STANCE y WALK, como el resto de la hoja, a la derecha
         if (thr[i].st == THR_WALK) {
             if (tg) {
-                s16 tx = getPlayerHurtCX(tg), ty = getPlayerY(tg);
+                s16 tx = getPlayerHurtCX(tg), ty = (s16)(getPlayerY(tg) + thrLane[i]);   // (20/12) carril propio
+                const s16 rng = thrRange[i];                                           // (20/12) distancia propia
                 thr[i].aimX = tx;
                 thr[i].dir = (tx < thr[i].x) ? -1 : 1;
                 u16 t = (u16)(thr[i].accX + THR_WALK_Q);
@@ -951,7 +964,7 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
                 // en pantalla, aunque la tortuga este cerca del borde).
                 bool outside = (bool)(thr[i].x < camX + 40 || thr[i].x > camX + SCREEN_W - 40);
                 if (outside) thr[i].dir = (thr[i].x < camX + SCREEN_W / 2) ? 1 : -1;
-                if (outside || a16((s16)(tx - thr[i].x)) > THR_RANGE)
+                if (outside || a16((s16)(tx - thr[i].x)) > rng)
                     thr[i].x = (s16)(thr[i].x + thr[i].dir * (s16)(t >> 8));
                 if (!outside) thr[i].dir = (tx < thr[i].x) ? -1 : 1;
                 t = (u16)(thr[i].accY + THR_LANE_Q);
@@ -960,7 +973,7 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
                 if (thr[i].y < ty) thr[i].y = (s16)((ty - thr[i].y < vy) ? ty : thr[i].y + vy);
                 else if (thr[i].y > ty) thr[i].y = (s16)((thr[i].y - ty < vy) ? ty : thr[i].y - vy);
                 bool inView = (bool)(thr[i].x >= camX + 40 && thr[i].x <= camX + SCREEN_W - 40);
-                bool ready  = (bool)(a16((s16)(tx - thr[i].x)) <= THR_RANGE &&
+                bool ready  = (bool)(a16((s16)(tx - thr[i].x)) <= rng &&
                                      a16((s16)(ty - thr[i].y)) <= THR_ALIGN_DY);
                 if (inView && (ready || thr[i].t >= THR_WALK_MAX)) {
                     thr[i].st = THR_THROW; thr[i].t = 0;
@@ -986,9 +999,11 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
                 else { SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_STANCE, 0); rowLeft = FALSE; }
                 thrObjFree(i);
             }
-            if (thr[i].t == THR_RELEASE_T)
+            if (thr[i].t == THR_RELEASE_T) {
+                if (!thr[i].kind) thrRocketGap = THR_ROCKET_GAP;
                 shotFire(thr[i].kind, (s16)(thr[i].x + thr[i].dir * 24), thr[i].y, thr[i].dir,
                          a16((s16)(thr[i].aimX - thr[i].x - thr[i].dir * 24)));
+            }
             if (thr[i].t >= THR_THROW_T) thr[i].st = THR_DONE;
         } else if (thr[i].x > END_WALL_X - 16) {
             // (23/10) THR_DONE detras de la barricada: primero sale caminando
@@ -1177,6 +1192,7 @@ static void lvl51Init(void) {
     for (u16 i = 0; i < BIKE_MAX; i++) { bike[i].on = 0; bike[i].s = NULL; }
     bikesOn = 0;
     for (u16 i = 0; i < THR_MAX; i++) { thr[i].st = THR_OFF; thr[i].s = NULL; thr[i].o = NULL; }
+    thrRocketGap = 0;
     for (u16 i = 0; i < ROD_MAX; i++) robotInit(&rod[i]);
     for (u16 i = 0; i < SHOT_MAX; i++) { shot[i].on = 0; shot[i].s = NULL; }
     for (u16 i = 0; i < BOOM_MAX; i++) boom[i].s = NULL;
