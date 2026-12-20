@@ -368,6 +368,8 @@ static u8  trkNeed;
 static u16 trkStall;
 static bool trkWatch;             // (18/11) salieron los 3: la oleada siguiente espera a que no quede ninguno vivo
 
+static bool endCleared41;   // (19/12) ver endClear41
+
 static void lvl41Init(void) {
     for (u16 i = 0; i < N_PROPS; i++) {
         props[i].spr = NULL;
@@ -386,6 +388,7 @@ static void lvl41Init(void) {
     car.hitMask = 0;
     for (u16 i = 0; i < CARV_N; i++) { carv[i].s = NULL; carv[i].st = 0; }
     pizzaInit41();
+    endCleared41 = FALSE;
     trkState = TRK_IDLE;
     trkOut = 0;
     trkWatch = FALSE;
@@ -1849,6 +1852,18 @@ static void rockHits(Player** pls, u8 nPl) {
     }
 }
 
+// (19/12) Al caer los jefes (antes de la capsula y de la camioneta) se sueltan la pizza y los props (barriles, etc.) que sigan en
+// pantalla. Con 2 jugadores la camioneta (garage_van.c, ~411 tiles seguidos) entra por muy poco: en el emulador, con la pizza (24
+// tiles) y un barril (32) todavia cargados quedaban 392 libres con el bloque mas grande en 103 y la camioneta no aparecia (reporte
+// "volvemos a tener el problema de la camioneta" en coop con CPU; el 18/12 se probo con los props ya liberados a mano).
+static void endClear41(void) {
+    if (endCleared41) return;
+    endCleared41 = TRUE;
+    pizzaRelease41();
+    pzState = PZ_DONE;
+    for (u16 i = 0; i < N_PROPS; i++) { propRelease(&props[i]); props[i].state = PS_GONE; }
+}
+
 static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
     // (21/11) pantalla de control: el ascensor sigue cerrado hasta que termina
     if (flyMode && bxcSt != BXC_OFF && bxcSt != BXC_DONE) { bxcUpdate(pls, nPl, camX); return FALSE; }
@@ -1925,6 +1940,7 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
                                      rockOut && rock.state == ROCKSTEADY_GONE);
     if (aprState == APR_TIED && bossDying41()) { aprState = APR_STRUGGLE; aprT = 0; }
     if (!bothGone) return FALSE;
+    endClear41();
     // (25/10) Ya no se cierra con April saludando: sale la capsula del taladro.
     // (30/10) Despues de la capsula llega la camioneta de las tortugas: entra
     // por la izquierda, abren la puerta, suben, vibra y sale por la derecha
@@ -1982,7 +1998,7 @@ static const StageLevel level41 = {
     .maxAlive1P   = 4,               // (18/11) tope pedido: nunca mas de 4 foots a la vez (antes 5: VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles)
     .maxAlive2P   = 4,
     // (18/12) HUD compacto (-28 tiles de sprites, ver hudCompact en hud.h). Con 2 jugadores la camioneta final
-    // (garage_van.c) pide 468 tiles SEGUIDOS de VRAM de sprites y con el HUD normal quedaban ~452: nunca
+    // (garage_van.c) pide 468 tiles SEGUIDOS (desde el 19/12 411, ver endClear41 y gen_garage_van.py) de VRAM de sprites y con el HUD normal quedaban ~452: nunca
     // entraba y el nivel cerraba sin ella. Con el compacto quedan ~480 (medido en emulador: 56 sprites max, 15 por linea).
     .compactHud   = TRUE,
     .levelW       = LVL41_W,

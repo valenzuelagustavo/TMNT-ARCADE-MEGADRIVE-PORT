@@ -12,7 +12,7 @@
 // COMO SE DIBUJA: como dibujo de BG_A (30x18 tiles) que se desliza con el
 // scroll del plano (stageAOffX / stageAOffY de stage_level; en el garage BG_A
 // esta libre). Como sprites serian ~48 sprites de hardware y pasaria el limite
-// de tiles por linea con el HUD y las tortugas. Los 468 tiles se guardan en la
+// de tiles por linea con el HUD y las tortugas. Los 411 tiles se guardan en la
 // VRAM de sprites con un sprite OCULTO que reserva el bloque (maxNumTile). Se
 // dibuja con prioridad baja: las tortugas (sprites) quedan por delante.
 // El plano tiene 512 px de ancho: lo que se sale por un lado volveria a
