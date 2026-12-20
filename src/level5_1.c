@@ -682,7 +682,9 @@ static const u8 thrHandUp[4] = { 65,  63,  64, 69 };
 #define THR_BANIM_AIM    1
 #define THR_BANIM_THROW  2
 #define THR_BANIM_WALK   3
-enum { THR_OFF = 0, THR_WALK, THR_THROW, THR_DONE };
+// (20/12) THR_HURT: golpeado con el objeto en la mano (o despues de tirarlo): hace la pose de golpe y pasa a THR_DONE.
+enum { THR_OFF = 0, THR_WALK, THR_THROW, THR_DONE, THR_HURT };
+#define THR_HURT_T      16
 static struct {
     u8 st, kind; s16 x, y; s8 dir; u16 t; u8 accX, accY, hp, cd; Sprite* s; Sprite* o;
     s16 aimX;                    // (13/10) x de la tortuga: ahi apunta la bomba
@@ -720,6 +722,7 @@ static u8 thrRocketGap;                                  // cuadros hasta que ot
 static struct {
     u8 on, kind, ground; s16 x, y; s8 dir; u16 vxq; u8 acc; u16 t;
     s32 zq; s16 vzq; Sprite* s;
+    u8 drop;                     // (20/12) lo soltó un soldier golpeado: cae en el lugar y no lastima
 } shot[SHOT_MAX];
 
 // --- La explosion de la bomba: la de Baxter (fw_bomb_boom, PAL2) ------------
@@ -796,7 +799,7 @@ static void bigBoomUpdate(s16 camX) {
                                           (s16)(y0 + (q >> 1) * BIGBOOM_HALF));
 }
 
-static void shotFire(u8 kind, s16 x, s16 y, s8 dir, s16 dist) {
+static void shotFire(u8 kind, s16 x, s16 y, s8 dir, s16 dist, bool drop) {
     for (u16 i = 0; i < SHOT_MAX; i++) {
         if (shot[i].on) continue;
         const SpriteDefinition* d = kind ? &fw_tire : &fw_missile;
@@ -806,11 +809,12 @@ static void shotFire(u8 kind, s16 x, s16 y, s8 dir, s16 dist) {
         SPR_setHFlip(shot[i].s, dir > 0);         // la punta de la bomba mira a la izquierda
         if (dist < SHOT_DIST_MIN) dist = SHOT_DIST_MIN;
         if (dist > SHOT_DIST_MAX) dist = SHOT_DIST_MAX;
-        shot[i].on = 1; shot[i].kind = kind; shot[i].ground = 0;
+        shot[i].on = 1; shot[i].kind = kind; shot[i].ground = 0; shot[i].drop = drop ? 1 : 0;
         shot[i].x = x; shot[i].y = y; shot[i].dir = dir; shot[i].acc = 0; shot[i].t = 0;
         // la bomba llega justo a la tortuga en SHOT_FLIGHT frames
         shot[i].vxq = kind ? TIRE_VX_Q : (u16)((dist * 256) / SHOT_FLIGHT);
         shot[i].zq = (s32)SHOT_Z0 << 8; shot[i].vzq = SHOT_VZ0;
+        if (drop) { shot[i].vxq = 0; shot[i].vzq = 0; }      // (20/12) cae derecho de la mano
         return;
     }
 }
@@ -839,7 +843,7 @@ static void shotUpdate(Player** pls, u8 nPl, s16 camX) {
         if (z <= 0) {                       // toco el piso
             if (shot[i].kind == 0) {        // la bomba explota y pega alrededor
                 bigBoomAt(shot[i].x, shot[i].y);
-                for (u8 k = 0; k < nPl; k++) {
+                for (u8 k = 0; k < nPl && !shot[i].drop; k++) {     // (20/12) la que se le cae a un soldier golpeado explota sin lastimar
                     if (!playerCanBeHitAir(pls[k])) continue;
                     if (a16((s16)(getPlayerY(pls[k]) - shot[i].y)) > BOMB_HIT_DY) continue;
                     if (a16((s16)(getPlayerHurtCX(pls[k]) - shot[i].x)) > BOMB_HIT_DX) continue;
@@ -858,7 +862,7 @@ static void shotUpdate(Player** pls, u8 nPl, s16 camX) {
         }
         bool gone = (shot[i].x < camX - 80 || shot[i].x > camX + SCREEN_W + 80);
         // La goma pega en el aire (saltando bien alto se la esquiva).
-        for (u8 k = 0; k < nPl && !gone && shot[i].kind; k++) {
+        for (u8 k = 0; k < nPl && !gone && shot[i].kind && !shot[i].drop; k++) {
             if (!playerCanBeHitAir(pls[k])) continue;
             if (a16((s16)(getPlayerY(pls[k]) - shot[i].y)) > SHOT_HIT_DY) continue;
             if (a16((s16)(getPlayerHurtCX(pls[k]) - shot[i].x)) > SHOT_HIT_DX) continue;
@@ -927,20 +931,22 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
             s16 d = a16((s16)(getPlayerHurtCX(pls[k]) - thr[i].x));
             if (d < best) { best = d; tg = pls[k]; }
         }
-        // Golpes de las tortugas: con THR_HP explota.
+        // Golpes de las tortugas. (20/12) Antes con THR_HP golpes explotaba y lo que cargaba desaparecia. Ahora el primer golpe lo
+        // hace reaccionar (pose de golpe, THR_HURT) y lo que tenia en la mano se le cae ahi (shotFire con drop: la bomba explota al
+        // tocar el piso sin lastimar, la goma queda parpadeando); despues pasa a ser un morado comun (THR_DONE).
         if (thr[i].cd) thr[i].cd--;
-        else for (u8 k = 0; k < nPl; k++) {
+        else if (thr[i].st != THR_HURT) for (u8 k = 0; k < nPl; k++) {
             if (!playerAttackHitsBox(pls[k], thr[i].x, thr[i].y, THR_HALF_W, THR_BODY_H)) continue;
             sfxHitFoot();
             thr[i].cd = THR_HIT_CD;
-            if (--thr[i].hp == 0) {
-                boomAt(thr[i].x, thr[i].y);
-                addPlayerScore(pls[k], 1);
-                thrRelease(i);
+            if (thr[i].o) {                                  // todavia lo carga
+                thrObjFree(i);
+                shotFire(thr[i].kind, (s16)(thr[i].x + thr[i].dir * 8), thr[i].y, thr[i].dir, 0, TRUE);
             }
+            thr[i].st = THR_HURT; thr[i].t = 0;
+            thr[i].dir = (getPlayerHurtCX(pls[k]) < thr[i].x) ? -1 : 1;     // mira a la tortuga que lo golpeo
             break;
         }
-        if (thr[i].st == THR_OFF) continue;
         // (20/12) escalonado: la bomba espera apuntando (t queda en THR_RELEASE_T - 1) hasta que pase el hueco
         if (!(thr[i].st == THR_THROW && !thr[i].kind && thr[i].t == THR_RELEASE_T - 1 && thrRocketGap)) thr[i].t++;
         s16 ox = 0, oy = 0;          // objeto en la mano (mirando a la izquierda); oy 0 = sin objeto
@@ -996,9 +1002,17 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
             if (thr[i].t == THR_RELEASE_T) {
                 if (!thr[i].kind) thrRocketGap = THR_ROCKET_GAP;
                 shotFire(thr[i].kind, (s16)(thr[i].x + thr[i].dir * 24), thr[i].y, thr[i].dir,
-                         a16((s16)(thr[i].aimX - thr[i].x - thr[i].dir * 24)));
+                         a16((s16)(thr[i].aimX - thr[i].x - thr[i].dir * 24)), FALSE);
             }
             if (thr[i].t >= THR_THROW_T) thr[i].st = THR_DONE;
+        } else if (thr[i].st == THR_HURT) {
+            const u8 hitAnim = (u8)(ENEMY_ANIM_HIT_1 + (u8)(i % 3));
+            const u8 nf = thr[i].s->animation->numFrame;
+            u8 f = (u8)(thr[i].t >> 2);
+            if (f >= nf) f = (u8)(nf - 1);
+            SPR_setAnimAndFrame(thr[i].s, hitAnim, f);
+            rowLeft = FALSE;
+            if (thr[i].t >= THR_HURT_T) { thr[i].st = THR_DONE; thr[i].t = 0; }
         } else if (thr[i].x > END_WALL_X - 16) {
             // (23/10) THR_DONE detras de la barricada: primero sale caminando
             // del otro lado de la pared (un morado ahi quedaria trabado).
