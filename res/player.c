@@ -2481,24 +2481,13 @@ static const u16 turtleEastmanPal[16] = {
     RGB24_TO_VDPCOLOR(0xE61800)    // 15 rojo claro (Mike, Raph)
 };
 
-static u16 megaPal[16];
-
 const u16* playerSheetPalette(void) {
     if (colorMode == COLOR_MODE_COMICS) return turtleToysPal;      // (06/12) manda sobre ARCADE
     if (colorMode == COLOR_MODE_TOYS) return turtleToyFigPal;      // (17/12) idem: las hojas de COMICS con los colores de los munecos
     if (colorMode == COLOR_MODE_EASTMAN) return turtleEastmanPal;  // (13/12) idem
     const u16* base = ARCADE_COLORS() ? turtleArcadePal : leo_player.palette->data;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
-    if (!ARCADE_COLORS()) {
-        // (19/12) MEGA: el indice 15 de la hoja es FF5700, que en el VDP (3 bits por canal) queda FF4900, un rojo anaranjado: la bandana
-        // y las munequeras de Mike (casi todo el 15) se veian rojas. Pasa al naranja FF7300 (FF6D00 en el VDP), el mismo que ARCADE.
-        // Limite: Raph tambien usa el 15 (los claros de su mascara, ~7600 px) y esos se aclaran un poco; el 14 (rojo oscuro) no cambia.
-        for (u16 i = 0; i < 16; i++) megaPal[i] = base[i];
-        // (20/12) Termino medio: con FF7300 la bandana de Raph (relleno = el mismo 15) salia naranja. El VDP tiene 8 niveles por canal, asi que
-        // entre FF4900 y FF6D00 no hay un color intermedio: FF6D24 (7,3,1) queda en el medio por tono (~20 grados contra 17 y 26) y mantiene
-        // el contraste con el rojo oscuro del contorno (el 14). Algo mas claro / menos saturado que los dos.
-        megaPal[15] = RGB24_TO_VDPCOLOR(0xFF6D24);
-        base = megaPal;
-    }
+    // (20/12) MEGA: el indice 15 vuelve a ser el de la hoja (FF5700, en el VDP FF4900), como antes del 19/12: Raph rojo y Mike rojizo.
+    // (El 19/12 se paso a FF7300 / FF6D24 para el naranja de Mike y la bandana de Raph salia anaranjada: comparten ese indice.)
     if (colorMode != COLOR_MODE_IDW) return base;
     for (u16 i = 0; i < 16; i++) idwPal[i] = base[i];
     idwPal[9]  = base[14];
