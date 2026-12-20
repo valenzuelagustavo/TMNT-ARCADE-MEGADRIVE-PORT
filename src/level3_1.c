@@ -1322,7 +1322,11 @@ static bool bossExit31(Player** pls, u8 nPl, s16 camX) {
                 all = FALSE;
             }
         }
-        if (all) { xtSt = XT_RATS; xtT = 0; xrBegin(); }   // (03/12) las ratas y el Rey Rata antes de cortar
+        if (all) {
+            // (03/12) las ratas y el Rey Rata antes de cortar. (20/12) Solo en Mega Mode: en ARCADE se corta apenas saltan.
+            if (gameMode == GAME_MODE_ARCADE) { xtSt = XT_HOLD; xtT = 0; }
+            else { xtSt = XT_RATS; xtT = 0; xrBegin(); }
+        }
         break;
     }
     case XT_RATS:
@@ -1345,7 +1349,8 @@ static bool bossUpdate31(Player** pls, u8 nPl, s16 camX) {
     baxterRatPlayerHits(pls, nPl);
     if (slPhase == 0) {
         if (!(baxterIsGone(&baxter) && baxterRatBusyCount() == 0)) return FALSE;
-        slPhase = 1; slWaitT = 0;
+        // (20/12) Slash es exclusivo de Mega Mode: en ARCADE, tras Baxter, las tortugas salen con el salto y listo.
+        slPhase = (gameMode == GAME_MODE_ARCADE) ? 3 : 1; slWaitT = 0;
     }
     // (04/12) Baxter cayo: una sombra entra nadando desde la derecha, emerge y salta a la plataforma: Slash.
     if (slPhase == 1) {

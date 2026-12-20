@@ -10217,3 +10217,8 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 ## 523 - 20/12 - Creditos: 8 nombres mas en los Special Thanks (donaciones de diciembre)
 - Gustavo paso el CSV de ventas de diciembre (itch.io). Se comparo la parte del mail antes del arroba (en mayusculas) contra `crThanks[]` de `src/ending.c`: 8 de las 16 donaciones no estaban. Agregados al final: ANTONIO.CARLOS.F.SILVA, VJ.VALTERJR, JACINTOLOZANO, AEPEREZ, DIEGOBENAVENTE2, JENSYAM, DAREFOOTER, NX4X. Los otros 8 (LUCASDOSANJOS, OTTERPOPDOTORG, JUSTIN122122122, DANEVANSJACKSON, CHAMITOTHECLOWN, EVGON77, MORAR.MICHAEL, GTBURNS48215) ya estaban.
 - Lista: 58 -> 66 nombres, sin repetidos; el mas largo tiene 23 caracteres (tope 32) y el punto ya lo usan otros nombres. La escena dura igual (CR_TH_SECS = 30 s): solo sube un poco mas rapido (recorrido ~1040 -> ~1184 px, por calculo). Solo datos, no se compilo ni se vio en emulador: falta reconstruir y mirar los creditos.
+
+## 524 - 20/12 - The Sewers (3-1/2-2) en ARCADE: sin Slash ni Rey Rata
+- Gustavo paso el juego en los dos modos en un Genesis 2 con CRT y vio que en ARCADE, despues de Baxter, aparecian Slash (04/12) y el easter egg del Rey Rata (03/12): ambos son exclusivos de Mega Mode.
+- `src/level3_1.c`: al caer Baxter y no quedar Mousers, `slPhase` pasa a 3 directo en ARCADE (en Mega sigue 1 = Slash). Al terminar el salto de salida, en ARCADE `xtSt = XT_HOLD` (se corta tras `XT_HOLD_T`) en vez de `XT_RATS` (ratas + Rey Rata). Resultado en ARCADE: Baxter cae -> salto de alegria -> las tortugas salen con el salto -> fin del nivel, como el arcade. Mega Mode no cambia.
+- Solo chequeo de sintaxis del archivo (sin errores); no se corrio en emulador ni en consola. Falta reconstruir y probar los dos modos.
