@@ -723,11 +723,8 @@ static struct {
 } shot[SHOT_MAX];
 
 // --- La explosion de la bomba: la de Baxter (fw_bomb_boom, PAL2) ------------
-// Los dos cuartos de la IZQUIERDA (arriba = anim 0, abajo = anim 1) con su
-// arte, y los de la derecha espejados apuntando a sus tiles: 128 tiles. Si no
-// entran, el de arriba y 3 espejos (64). Si SPR_defragVRAM muda a un dueno,
-// sus espejos lo siguen (bigBoomUpdate). Una a la vez; si hay otra en curso o
-// no hay VRAM, sale la explosion chica de siempre.
+// (20/12) Ahora SOLO la mitad de arriba (ver bigBoomAt): el cuarto 0 (arriba-izq, anim 0) y su espejo (cuarto 1). Si SPR_defragVRAM
+// muda al dueno, el espejo lo sigue (bigBoomUpdate). Una a la vez; si hay otra en curso o no hay VRAM, sale la explosion chica.
 // Cuartos: 0 arriba-izq, 1 arriba-der, 2 abajo-izq, 3 abajo-der.
 #define BIGBOOM_FRAMES   8
 #define BIGBOOM_TICKS    4      // 8 x 4 = ~0,5 s
@@ -757,30 +754,24 @@ static Sprite* bigBoomMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
     return s;
 }
 
+// (20/12) Solo la MITAD DE ARRIBA de la explosion de Baxter (como la del misil del skate, level6_1.c halfBoomAt): el cuarto
+// superior izquierdo (anim 0 de fw_bomb_boom, 64 tiles) y su espejo horizontal = 2 sprites en vez de 4, y nunca pide los 128
+// tiles de antes (el pico que dejaba sin VRAM al soldier que entraba o a la segunda explosion en 2P). El borde plano de
+// abajo queda en el piso (cy = feet: y0 = cy - 64).
 static void bigBoomAt(s16 cx, s16 feet) {
     const u16 T = fw_bomb_boom.maxNumTile;
     if (bigBoom.s[0] || !sprVramFits(T)) { boomAt(cx, feet); return; }
-    sfxBoom(15);
     Sprite** sp = bigBoom.s;
     sp[0] = bigBoomMaster(0);
-    if (!sp[0]) return;
-    if (SPR_getLargestFreeVRAMBlock() >= T) sp[2] = bigBoomMaster(1);
-    if (sp[2]) {                                   // mitad izquierda propia
-        sp[1] = bigBoomMirror(sp[0], 0, TRUE, FALSE);
-        sp[3] = bigBoomMirror(sp[2], 1, TRUE, FALSE);
-        bigBoom.owner[1] = 0; bigBoom.owner[2] = 2; bigBoom.owner[3] = 2;
-    } else {                                       // un cuarto y 3 espejos
-        sp[1] = bigBoomMirror(sp[0], 0, TRUE,  FALSE);
-        sp[2] = bigBoomMirror(sp[0], 0, FALSE, TRUE);
-        sp[3] = bigBoomMirror(sp[0], 0, TRUE,  TRUE);
-        bigBoom.owner[1] = bigBoom.owner[2] = bigBoom.owner[3] = 0;
-    }
-    bigBoom.owner[0] = 0;
-    for (u16 q = 0; q < 4; q++) if (sp[q]) {
+    if (!sp[0]) { boomAt(cx, feet); return; }
+    sfxBoom(15);
+    sp[1] = bigBoomMirror(sp[0], 0, TRUE, FALSE);
+    bigBoom.owner[0] = bigBoom.owner[1] = bigBoom.owner[2] = bigBoom.owner[3] = 0;
+    for (u16 q = 0; q < 2; q++) if (sp[q]) {
         SPR_setAutoAnimation(sp[q], FALSE);
         SPR_setDepth(sp[q], SPR_MIN_DEPTH + 1);
     }
-    bigBoom.cx = cx; bigBoom.cy = (s16)(feet - 40);   // el centro del fuego
+    bigBoom.cx = cx; bigBoom.cy = feet;
     bigBoom.frame = 0; bigBoom.tick = 0;
 }
 

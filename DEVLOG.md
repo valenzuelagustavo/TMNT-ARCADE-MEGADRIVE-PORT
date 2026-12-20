@@ -10160,3 +10160,9 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 - Con 2 jugadores, a veces los dos primeros soldiers del misil tiraban la bomba y no explotaba: si entran mientras quedan otros soldiers, el auto o un Rodney, la VRAM no alcanza para el misil / la explosion (`bigBoomAt` / `boomAt` salen sin dibujar).
 - `lvl51Special` (SP_MISSILE): con 2 jugadores no sale el primero hasta que no queda nadie vivo ni el auto ni un Rodney (ademas de las motos, que ya se esperaban). Una vez que sale el primero, el resto de la oleada tiene 150 cuadros (`msOpenT`) para entrar sin esperar: el primero, al tirar, se vuelve un morado comun y si no el segundo quedaria esperando a que lo maten. En 1 jugador no cambia nada.
 - Solo compilado (syntax check). Sin probar en emulador ni en consola.
+
+## 513 - 20/12 - Freeway 5-1: la explosion del misil es solo la mitad de arriba
+
+- `bigBoomAt` (level5_1.c) ya no arma la explosion de Baxter completa: usa solo el cuarto superior izquierdo de `fw_bomb_boom` (anim 0, 64 tiles) y su espejo horizontal, como la del misil del skate (`halfBoomAt` de level6_1.c). 2 sprites en vez de 4, y ya no intenta los 128 tiles (el pico que dejaba sin VRAM al soldier que entraba o a la segunda explosion en 2P). El minimo sigue siendo un bloque de 64 tiles; si no entra, sale la explosion chica de siempre.
+- El borde plano de abajo cae en el piso (`cy = feet`; antes el centro del fuego estaba 40 px sobre los pies). Vale para 1P y 2P.
+- Verificado en el emulador de pruebas (1P, escena 27): se ve la media cupula apoyada en el piso, con la animacion de 8 cuadros. No probado en 2P ni en consola.
