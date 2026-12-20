@@ -218,7 +218,11 @@ static void bigBoomUpdate(void) {
 #define BOARD_H        24
 #define BOARD_PL_BACK   6      // (13/10) la de las tortugas, corrida hacia atras
 #define BOARD_DECK     11      // fila de la tabla donde apoyan los pies (el medio de la cubierta)
-static Sprite* boardBaseT;     // la base de las de las tortugas
+// (19/12) Cada tortuga tiene su propia base de tiles: la patineta lleva el color de SU bandana (hoja sk_board_turtle de 4 filas =
+// una por tortuga, indice de charIndex: 0 Leo azul, 1 Mike naranja, 2 Don violeta, 3 Raph rojo; cada fila con los 2 cuadros de la
+// llama). Los colores son los indices de bandana de la paleta PAL1 (9, 15, 11, 14), asi que cambian solos con el COLOR MODE.
+static Sprite* boardBaseP[MAX_PLAYERS];   // la base de la patineta de cada tortuga
+static u8      boardAnimP[MAX_PLAYERS];   // la fila de la hoja (tortuga) que tiene cargada
 static Sprite* boardBaseF;     // y la de los foot soldiers
 static Sprite* boardPl[MAX_PLAYERS];
 static Sprite* boardEn[MAX_ENEMIES];
@@ -230,7 +234,7 @@ static bool    vanIn[MAX_PLAYERS];   // (09/11) adentro de la camioneta del fina
 // final del SAT: con la pantalla llena (soldiers de 9 sprites, helicopteros) no entraban, y si
 // SPR_defragVRAM las mudaba la subida no llegaba nunca: las tablas de los soldiers mostraban lo que
 // habia quedado en esa VRAM (los restos naranjas de la explosion).
-static u16 boardTileT, boardTileF;   // donde estan los tiles de cada base
+static u16 boardTileP[MAX_PLAYERS], boardTileF;   // donde estan los tiles de cada base
 
 // (22/11) LLAMITA de atras: la hoja de cada patineta tiene 2 cuadros que solo difieren en los tiles 0 y 1 (la
 // llama; sin compresion, ver level6_1.res). Se titila subiendo SOLO esos 2 tiles (64 bytes) a la base de cada tipo:
@@ -240,9 +244,9 @@ static u16 boardTileT, boardTileF;   // donde estan los tiles de cada base
 static u8 boardFlameF;             // cuadro de llama que esta en la VRAM (0 / 1)
 static u8 boardFlameT;
 
-static const TileSet* sprTsF(const SpriteDefinition* d, u8 f) { return d->animations[0]->frames[f]->tileset; }
+static const TileSet* sprTsF(const SpriteDefinition* d, u8 a, u8 f) { return d->animations[a]->frames[f]->tileset; }
 
-static Sprite* boardBase(const SpriteDefinition* d, u16* tile) {
+static Sprite* boardBase(const SpriteDefinition* d, u8 anim, u16* tile) {
     if (!sprVramFits(d->maxNumTile)) return NULL;
     Sprite* s = SPR_addSpriteEx(d, -96, 0, TILE_ATTR(PAL1, FALSE, FALSE, FALSE),
                                 SPR_FLAG_AUTO_VRAM_ALLOC);
@@ -250,17 +254,17 @@ static Sprite* boardBase(const SpriteDefinition* d, u16* tile) {
     SPR_setAutoAnimation(s, FALSE);
     SPR_setVisibility(s, HIDDEN);           // no gasta SAT
     *tile = s->attribut & TILE_INDEX_MASK;
-    VDP_loadTileSet(sprTsF(d, boardFlameF), *tile, DMA_QUEUE);
+    VDP_loadTileSet(sprTsF(d, anim, boardFlameF), *tile, DMA_QUEUE);
     return s;
 }
 
 // La base mudada (SPR_defragVRAM): los tiles van al lugar nuevo.
-static void boardBaseFollow(Sprite* base, const SpriteDefinition* d, u16* tile, bool force) {
+static void boardBaseFollow(Sprite* base, const SpriteDefinition* d, u8 anim, u16* tile, bool force) {
     if (!base) return;
     u16 idx = base->attribut & TILE_INDEX_MASK;
     if (idx == *tile && !force) return;
     *tile = idx;
-    VDP_loadTileSet(sprTsF(d, boardFlameF), idx, DMA_QUEUE);
+    VDP_loadTileSet(sprTsF(d, anim, boardFlameF), idx, DMA_QUEUE);
 }
 
 static Sprite* boardCopy(Sprite* base, const SpriteDefinition* d) {
@@ -305,8 +309,9 @@ static void staticHeal(void) {
         if (DMA_getQueueSize() + 8 >= DMA_getMaxQueueSize()) return;   // la cola, llena: despues
         if (--healT == 0) force = TRUE;
     }
-    boardBaseFollow(boardBaseT, &sk_board_turtle, &boardTileT, force);
-    boardBaseFollow(boardBaseF, &sk_board_foot,   &boardTileF, force);
+    for (u16 k = 0; k < MAX_PLAYERS; k++)
+        boardBaseFollow(boardBaseP[k], &sk_board_turtle, boardAnimP[k], &boardTileP[k], force);
+    boardBaseFollow(boardBaseF, &sk_board_foot, 0, &boardTileF, force);
     if (!force) return;
     for (u16 i = 0; i < COP_MAX_HEAL; i++) {
         Sprite* sh = copShadow(i);
@@ -317,22 +322,34 @@ static void staticHeal(void) {
 // La llama titila: cada BOARD_FLAME_T cuadros se suben los 2 tiles del otro cuadro a las dos bases. Si la cola
 // de DMA esta llena se espera al proximo cuadro (el contador no avanza).
 static void boardFlameUpdate(void) {
-    if (!boardBaseT && !boardBaseF) return;
+    bool any = (boardBaseF != NULL);
+    for (u16 k = 0; k < MAX_PLAYERS; k++) if (boardBaseP[k]) any = TRUE;
+    if (!any) return;
     if (++boardFlameT < BOARD_FLAME_T) return;
-    if (DMA_getQueueSize() + 4 >= DMA_getMaxQueueSize()) { boardFlameT = BOARD_FLAME_T - 1; return; }
+    if (DMA_getQueueSize() + 2 * MAX_PLAYERS + 2 >= DMA_getMaxQueueSize()) { boardFlameT = BOARD_FLAME_T - 1; return; }
     boardFlameT = 0;
     boardFlameF ^= 1;
-    if (boardBaseT) VDP_loadTileData(sprTsF(&sk_board_turtle, boardFlameF)->tiles, boardTileT, BOARD_FLAME_TILES, DMA_QUEUE);
-    if (boardBaseF) VDP_loadTileData(sprTsF(&sk_board_foot,   boardFlameF)->tiles, boardTileF, BOARD_FLAME_TILES, DMA_QUEUE);
+    for (u16 k = 0; k < MAX_PLAYERS; k++)
+        if (boardBaseP[k]) VDP_loadTileData(sprTsF(&sk_board_turtle, boardAnimP[k], boardFlameF)->tiles, boardTileP[k], BOARD_FLAME_TILES, DMA_QUEUE);
+    if (boardBaseF) VDP_loadTileData(sprTsF(&sk_board_foot, 0, boardFlameF)->tiles, boardTileF, BOARD_FLAME_TILES, DMA_QUEUE);
 }
 
 static void boardsUpdate(Player** pls, u8 nPl) {
     staticHeal();
     boardFlameUpdate();
     for (u8 k = 0; k < nPl && k < MAX_PLAYERS; k++) {
-        if (!boardPl[k]) boardPl[k] = boardCopy(boardBaseT, &sk_board_turtle);
-        boardFollow(boardPl[k], boardBaseT);
         Player* p = pls[k];
+        // (19/12) la base de SU tortuga (la crea la primera vez que se ve la tortuga: hay que saber cual es)
+        u8 bch = (u8)((p->charIndex < 4) ? p->charIndex : 0);
+        if (!boardBaseP[k]) {
+            boardBaseP[k] = boardBase(&sk_board_turtle, bch, &boardTileP[k]);
+            boardAnimP[k] = bch;
+        } else if (boardAnimP[k] != bch) {        // cambio de tortuga: sube los tiles de su color
+            boardAnimP[k] = bch;
+            VDP_loadTileSet(sprTsF(&sk_board_turtle, bch, boardFlameF), boardTileP[k], DMA_QUEUE);
+        }
+        if (!boardPl[k]) boardPl[k] = boardCopy(boardBaseP[k], &sk_board_turtle);
+        boardFollow(boardPl[k], boardBaseP[k]);
         bool show = (bool)(p->sprite && !isPlayerGameOver(p) && !vanIn[k]);   // (09/11) adentro de la camioneta: sin tabla
         // (13/10) la tabla corrida hacia atras: el cuerpo de la tortuga queda
         // centrado sobre la tabla (antes se la veia corrida hacia la cola)
@@ -1323,8 +1340,8 @@ static void lvl61Init(void) {
     // Las bases de las tablas: viven todo el nivel.
     healSeen = sprDefragCount; healT = 0;               // (09/11)
     boardFlameF = 0; boardFlameT = 0;
-    boardBaseT = boardBase(&sk_board_turtle, &boardTileT);
-    boardBaseF = boardBase(&sk_board_foot,   &boardTileF);
+    for (u16 k = 0; k < MAX_PLAYERS; k++) { boardBaseP[k] = NULL; boardAnimP[k] = 0; }   // (19/12) las crea boardsUpdate
+    boardBaseF = boardBase(&sk_board_foot, 0, &boardTileF);
 }
 
 static void lvl61Release(void) {
@@ -1337,7 +1354,7 @@ static void lvl61Release(void) {
     bigBoomRelease();                                    // (09/11)
     for (u16 k = 0; k < MAX_PLAYERS; k++) if (boardPl[k]) { SPR_releaseSprite(boardPl[k]); boardPl[k] = NULL; }
     for (u16 i = 0; i < MAX_ENEMIES; i++) if (boardEn[i]) { SPR_releaseSprite(boardEn[i]); boardEn[i] = NULL; }
-    if (boardBaseT) { SPR_releaseSprite(boardBaseT); boardBaseT = NULL; }
+    for (u16 k = 0; k < MAX_PLAYERS; k++) if (boardBaseP[k]) { SPR_releaseSprite(boardBaseP[k]); boardBaseP[k] = NULL; }
     if (boardBaseF) { SPR_releaseSprite(boardBaseF); boardBaseF = NULL; }
 }
 

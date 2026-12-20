@@ -53,7 +53,9 @@ SPRITE  sk_missile       "sprites/skate_missile.png"              10 2 FAST 4
 // (22/11) Patinetas: hoja de 2 cuadros (128x24, tools/gen_board_flame.py): el cuadro 0 y el 1 solo difieren en la
 // llamita de atras (2 tiles). SIN compresion y opt NONE: el layout de tiles es fijo y el juego sube solo los 2 tiles
 // que cambian (level6_1.c, boardFlameUpdate). La de los foots va espejada: mira a la derecha como la de las tortugas.
-SPRITE  sk_board_turtle  "images/lvl_6_skate/sk_board_turtle_f.png" 8 3  NONE 0 NONE NONE
+// (19/12) La de las tortugas: 4 filas (una por tortuga, en el orden de charIndex: Leo, Mike, Don, Raph) x 2 cuadros de llama,
+// la cubierta con el color de la bandana de cada una (tools/gen_board_colors.py, sobre sk_board_turtle_f.png).
+SPRITE  sk_board_turtle  "images/lvl_6_skate/sk_board_turtle_c.png" 8 3  NONE 0 NONE NONE
 SPRITE  sk_board_foot    "images/lvl_6_skate/sk_board_foot_f.png"   8 3  NONE 0 NONE NONE
 SPRITE  sk_shadow        "images/lvl_6_skate/sk_shadow.png"       6 3  FAST 0
 
