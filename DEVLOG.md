@@ -10104,3 +10104,6 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 - res/sprites/taladro_capsula_v2.png: las tiras granate de los costados de la capsula (izquierda y derecha, desde el aro de arriba hasta el escombro de la base) pasan tambien al gris oscuro (color 9), igual que el interior del arco. Fila 1 cuadros 0-5 y fila 0 cuadro 8 (la cerrada); ~6900 pixeles. El granate del escombro de la base y las rayas del aro superior no se tocan.
 - tools/fix_taladro_interior.py amplia su alcance (EDGE_Y0/EDGE_Y1/EDGE_CELLS); lo sigue llamando gen_nivel1_2_artista.py. Idempotente.
 - Verificado solo en imagen; no probado en emulador ni consola.
+
+## 503 - 20/12 - Version 0.9.6
+- src/scenes.c: GAME_VERSION 0.9.5 -> 0.9.6 (unico lugar). Incluye: interior y bordes de la capsula del taladro (1-2) en gris oscuro.
