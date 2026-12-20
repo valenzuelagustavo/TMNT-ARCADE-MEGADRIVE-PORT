@@ -87,7 +87,11 @@ static const DojoHole holes[HOLE_N] = {
 //   0 puerta 375 | 1 hueco 430 + puerta 457 | 2 puerta 704 | 3 huecos 724, 748 y 860 | 4 puerta 786
 //   (aca van las 2 oleadas de lanceros de las canas y los 2 tigres) | 5 huecos 1646, 1695 y 1704 (al
 //   morir el 2do tigre) | 6 huecos 1780, 1843 y 1962 | 7 puertas 2100 y 2182 + hueco 2150.
-static const s8 holeStop[HOLE_N] = { 1, 3, 3, 3, -1, 5, 5, 5, 6, 6, 6, 7 };
+// (19/12) NUNCA_ARMA (99): el hueco de x 1330 (tramo de las canas) y los de la parada 5 (1646, 1695, 1704) ya no sacan
+// soldiers: Gustavo saco los foots de las canas y, al morir el 2do tigre, entran 3 oleadas de lanceros / boomerang
+// (level_dojo.c, AFTER_TIGER_*). Ninguna oleada arma la parada 5 ni la 99, asi que esos huecos quedan dormidos.
+#define HOLE_NEVER 99
+static const s8 holeStop[HOLE_N] = { 1, 3, 3, 3, HOLE_NEVER, HOLE_NEVER, HOLE_NEVER, HOLE_NEVER, 6, 6, 6, 7 };
 enum { HS_DORMANT = 0, HS_DIG, HS_PENDING, HS_DONE };
 static u8      hArm[HOLE_N];           // (12/11) su parada ya empezo
 static u8      hSt[HOLE_N];
