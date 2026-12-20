@@ -52,12 +52,13 @@ STUB_VGM = 'music/lite/silence.vgm'
 FIRE_FULL = 'music/fire prueba samples switch bank.vgm'
 FIRE_SLIM = 'music/04 - Fire.vgm'
 # (17/12) Idem con otros 4 temas (April's Room, Parking Garage, Highway Blockade, Fight!): FULL toca las versiones nuevas del musico
-# ("... prueba samples ..."); LITE y MEGA5 conservan los originales. SLIM_SWAPS = [(version de FULL, version de las ediciones recortadas)].
+# ("... prueba samples ..."); LITE y MEGA5 conservan los originales. (20/12) Parking Garage, Highway Blockade y Fight! de FULL pasan a las
+# versiones corregidas del musico (06 - Fight! (Boss Fight), 14 - Parking Garage ..., 15 - Highway Blockade ...); April's Room y Fire siguen con la "prueba". SLIM_SWAPS = [(version de FULL, version de las ediciones recortadas)].
 SLIM_SWAPS = [(FIRE_FULL, FIRE_SLIM),
               ('music/aprils room prueba samples switch bank.vgm', "music/05 - April's Room.vgm"),
-              ('music/parking garage prueba samples switch bank.vgm', 'music/11 - Parking Garage - The Factory.vgm'),
-              ('music/highway blockade prueba samples bank.vgm', 'music/14 - Highway Blockade.vgm'),
-              ('music/fight prueba samples switch bank.vgm', 'music/06 - Fight!.vgm')]
+              ('music/14 - Parking Garage - The Factory (Scene 3-2 & Scene 5-1).vgm', 'music/11 - Parking Garage - The Factory.vgm'),
+              ('music/15 - Highway Blockade (Scene 4-1).vgm', 'music/14 - Highway Blockade.vgm'),
+              ('music/06 - Fight! (Boss Fight).vgm', 'music/06 - Fight!.vgm')]
 MARK = '//LITE '
 
 # --- 1. Entradas que se sacan -------------------------------------------------------------------

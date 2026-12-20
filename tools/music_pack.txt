@@ -14,8 +14,8 @@ music_ending|music/07 - April is Kidnapped.vgm
 # ya no usan el vgm. El archivo quedo en res/music/_sin_usar. Para volver al vgm: devolverlo a res/music, agregar aca la linea
 # music_intro_arcade|music/01 - Opening Demo.vgm (en el mismo lugar: indice 8), correr gen_music_pack.py y poner INTRO_TITLE_PCM 0.
 music_level3|music/10 - The Sewers.vgm
-music_garage|music/parking garage prueba samples switch bank.vgm
-music_freeway|music/highway blockade prueba samples bank.vgm
+music_garage|music/14 - Parking Garage - The Factory (Scene 3-2 & Scene 5-1).vgm
+music_freeway|music/15 - Highway Blockade (Scene 4-1).vgm
 music_skate|music/16 - Highway Chaser.vgm
 music_technodrome|music/17 - The Technodrome.vgm
 music_stage2_1|music/08 - Downtown.vgm
@@ -24,7 +24,7 @@ music_splinter_thanks|music/21 - Thank You My Turtles (Cutscene).vgm
 music_spring|music/15 - Spring is Here (Cutscene).vgm
 music_turtle_soup|music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm
 music_techno_cutscene|music/18 - It's Technodrome (Cutscene).vgm
-music_boss|music/fight prueba samples switch bank.vgm
+music_boss|music/06 - Fight! (Boss Fight).vgm
 music_vs_krang|music/20 - VS. Krank.vgm
 music_vs_shredder|music/22 - VS. Shredder.vgm
 music_shogun|music/24 - Shogun.vgm
