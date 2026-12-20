@@ -448,6 +448,7 @@ void clearSceneEx(bool keepAudio) {
     enemySetWallProbe(NULL);
     enemySetOpenRight(FALSE);          // (15/11)
     enemySetFootPal12(FALSE);          // (10/12) la PAL2 del 1-2 solo vale en el 1-2 (showScene12 la prende)
+    enemySetFootIce(FALSE);            // (20/12) y la de hielo solo en la nieve (lvlSnowInit la prende)
     PAL_fadeOutAll(20, FALSE);
     while(PAL_isDoingFade()) {
         SYS_doVBlankProcess();

@@ -155,6 +155,9 @@ SPRITE water_splash "sprites/water_splash_gen.png" 8 6 FAST 0
 // (27/09) TRES frames que giran en loop (time 4 = 15 fps): la tira
 // shuriken_anim.png la arma tools/gen_shuriken.py con shuriken1..3.png.
 SPRITE shuriken_sprite "sprites/shuriken_anim.png" 2 2 FAST 4
+// (20/12) Bola de nieve: lo que tira el foot soldier de HIELO (nivel de nieve) en lugar del shuriken. Mismo tamano (16x16),
+// 3 cuadros, paleta PAL2 (slots 11 blanco y 7, 9 y 10 celestes: los pone footIce en PAL2). tools/gen_snowball.py.
+SPRITE snowball_sprite "sprites/snowball_anim.png" 2 2 FAST 4
 
 // Foot Soldier AMARILLO, el del boomerang (29/09): frames de 64x80 (8x10
 // tiles, la grilla del morado, pies en el borde de abajo). Mismo orden de

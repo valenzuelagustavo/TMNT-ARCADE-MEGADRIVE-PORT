@@ -1498,6 +1498,7 @@ const u16* enemySheetPalette(void);
 // (10/12) 1-2: la PAL2 de los foot soldiers con 2 slots cambiados (4 -> blanco, 6 -> amarillo del artista) para April y las llamas nuevas
 // (tools/pal_l12.py). showScene12 lo prende despues de clearScene; clearSceneEx lo apaga. Con COLOR MODE / dificultad ARCADE no cambia nada.
 void enemySetFootPal12(bool on);
+void enemySetFootIce(bool on);   // (20/12) nivel de nieve: el naranja (tira estrellas) pasa a CELESTE y tira bolas de nieve
 s16 enemySpriteW(u8 type);
 
 // ---------------------------------------------------------------------------

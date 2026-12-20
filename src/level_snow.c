@@ -1208,6 +1208,7 @@ static bool bossDyingSnow(void) { return toraIsDying(&tora); }
 static void bossReleaseSnow(void) { toraRelease(&tora); endRelease(); sdrRelease(); stageSolidClear(); }
 
 static void lvlSnowInit(void) {
+    enemySetFootIce(TRUE);          // (20/12) el naranja de la nieve es de hielo y tira bolas de nieve (enemy.c)
     hudFramesToFront();             // (12/12) la perforadora asoma por la franja del HUD: los marcos van por delante
     stageSolidClear();              // (11/12) la perforadora de una partida anterior
     signsInit();

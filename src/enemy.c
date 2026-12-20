@@ -790,6 +790,7 @@ static void leaveAttackState(Enemy* e) {
 // SISTEMA DE SHURIKENS — proyectiles del foot soldier naranja
 // ---------------------------------------------------------------------------
 static Shuriken shurikens[MAX_SHURIKENS];
+static bool footIce;   // (20/12) nivel de nieve: el naranja es de hielo y tira bolas de nieve (ver enemySetFootIce)
 
 void shurikenInit(void) {
     for (u16 i = 0; i < MAX_SHURIKENS; i++) {
@@ -826,7 +827,7 @@ void shurikenSpawn(s16 x, s16 y, s8 dir, u8 palette) {
     shurikens[i].spark = 0;
     shurikens[i].acc = 0;
     shurikens[i].zq = 0;
-    shurikens[i].sprite = SPR_addSprite(&shuriken_sprite,
+    shurikens[i].sprite = SPR_addSprite(footIce ? &snowball_sprite : &shuriken_sprite,   // (20/12) nieve: bola de nieve
                                         x, y - ENEMY_FOOT_OFFSET_ORANGE + 40,
                                         TILE_ATTR(palette, FALSE, FALSE, FALSE));
     if (shurikens[i].sprite) {
@@ -1801,9 +1802,29 @@ static const u16* footPal12Of(const u16* base) {
     return footPal12Buf;
 }
 
+// (20/12) FOOT SOLDIER DE HIELO (solo el nivel de nieve): es el naranja (misma hoja, mismos golpes, tira lo mismo pero
+// BOLAS DE NIEVE en vez de shuriken) con sus tres tonos de traje (slots 7, 9 y 10 de PAL2: naranja claro, naranja, rojo
+// oscuro) pasados a la gama del celeste; el slot 11 (libre) pasa a blanco para la bola. Los slots 1-3 (el morado) y el resto no se tocan, y la explosion TNT (que usa
+// el 7) no se usa en la nieve. tools/gen_snowball.py hace la bola.
+void enemySetFootIce(bool on) { footIce = on; }
+#define ICE_TONE_LIGHT  0x0EEA   // slot 7  (5,7,7) celeste palido
+#define ICE_TONE_MID    0x0EA6   // slot 9  (3,5,7) celeste
+#define ICE_TONE_DARK   0x0C62   // slot 10 (1,3,6) azul hielo
+#define ICE_TONE_WHITE  0x0EEE   // slot 11 (7,7,7) blanco: libre en PAL2 (lo usa solo la bola de nieve)
+static u16 footIceBuf[16];
+static const u16* footIceOf(const u16* base) {
+    if (base != footIceBuf) memcpy(footIceBuf, base, 32);
+    footIceBuf[7]  = ICE_TONE_LIGHT;
+    footIceBuf[9]  = ICE_TONE_MID;
+    footIceBuf[10] = ICE_TONE_DARK;
+    footIceBuf[11] = ICE_TONE_WHITE;
+    return footIceBuf;
+}
+
 const u16* enemySheetPalette(void) {
-    if (ARCADE_COLORS()) return footArcadePal;                         // (08/12) COLOR MODE = ARCADE o modo ARCADE
-    return footPal12 ? footPal12Of(foot_soldier.palette->data) : foot_soldier.palette->data;
+    if (ARCADE_COLORS()) return footIce ? footIceOf(footArcadePal) : footArcadePal;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
+    const u16* b = footPal12 ? footPal12Of(foot_soldier.palette->data) : foot_soldier.palette->data;
+    return footIce ? footIceOf(b) : b;
 }
 
 // (06/10) Hoja y ancho de celda de cada tipo.
@@ -1978,9 +1999,11 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
         ? &foot_soldier
         : (type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? &foot_soldier_white_mega : sheetDef;
     // (10/12) en el 1-2 cada spawn recarga PAL2 con los 2 slots del artista (si no, se perderian en el primer foot que sale)
-    PAL_setPalette(palette,
-                   (footPal12 && palette == PAL2 && !ARCADE_COLORS()) ? footPal12Of(palDef->palette->data) : palDef->palette->data,
-                   DMA);
+    {
+        const u16* pd = (footPal12 && palette == PAL2 && !ARCADE_COLORS()) ? footPal12Of(palDef->palette->data) : palDef->palette->data;
+        if (footIce && palette == PAL2) pd = footIceOf(pd);      // (20/12) nieve: el naranja es de hielo
+        PAL_setPalette(palette, pd, DMA);
+    }
 
     if (type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) {
         e->flankTimer     = (u8)(random() % YELLOW_RANGE_JITTER);   // su distancia
