@@ -1543,6 +1543,13 @@ extern void (*sprDefragHook)(void);
 // sprite_eng.c). Repara un sprite de cuadro fijo cuya subida se perdio por la cola de DMA, SIN soltarlo y recrearlo (eso
 // pedia VRAM de nuevo y hacia parpadear al sprite). NULL se ignora.
 void sprReupload(Sprite* s);
+// (20/12) SPR_update + tapa (solo en la tabla de sprites de ESTE cuadro) a los sprites que SGDK dibujaria con tiles que no son
+// los suyos: (a) el PRIMER cuadro de un sprite nuevo cuando la cola de DMA del cuadro ya paso el tope (SGDK le pone el cuadro
+// igual y no sube los tiles: se veia lo que habia antes en ese bloque de VRAM, casi siempre otro foot) y (b) hasta 30 cuadros
+// despues de una desfragmentacion de sprVramFits, los mudados cuya subida no entro (el HUD con basura). El sprite sigue igual
+// (estado, visibilidad, animacion): solo no se lo ve hasta que tiene sus tiles. sprHideCount cuenta cuantas veces tapo uno.
+void sprUpdateSafe(void);
+extern u16 sprHideCount;
 // (12/10) TRUE en la Scene 6 (patinetas): la caminata usa la pose quieta.
 extern bool enemySkateMode;
 bool sprVramFits(u16 need);

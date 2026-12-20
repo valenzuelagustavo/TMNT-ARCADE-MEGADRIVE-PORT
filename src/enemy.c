@@ -1175,6 +1175,62 @@ u16 sprDefragCount = 0;     // (09/11) cuantas veces se desfragmento (ver enemy.
 void (*sprDefragHook)(void) = NULL;     // (13/12) ver enemy.h
 void sprReupload(Sprite* s) { if (s) s->status |= 0x0004; }      // (17/12) NEED_TILES_UPLOAD (privado de sprite_eng.c; igual que scenes.c)
 
+// (20/12) SPR_update SIN CUADROS "DE OTRO SPRITE" (ver enemy.h). Bits privados de sprite_eng.c (SGDK 2.11).
+#define SPRS_NEED_FRAME   0x0002      // NEED_FRAME_UPDATE
+#define SPRS_NEED_TILES   0x0004      // NEED_TILES_UPLOAD
+#define SPRS_PEND_MAX     16
+#define SPRS_DEFRAG_WIN   30          // cuadros despues de una desfragmentacion en los que se tapan los que no recibieron sus tiles
+static Sprite* sprPend[SPRS_PEND_MAX];   // sprites nuevos cuyo primer cuadro SGDK todavia no subio
+static u8  sprPendN;
+static u32 sprDefragAt;                  // vtimer de la ultima desfragmentacion de sprVramFits
+u16 sprHideCount;
+
+// Saca de la tabla de sprites del cuadro (vdpSpriteCache, que SPR_update dejo en la cola de DMA y se manda en el VBlank) las
+// entradas que usan los tiles del bloque de 's' (las de sus espejos tambien: comparten bloque). y = 0 = fuera de pantalla.
+static void sprBlankSat(const Sprite* s) {
+    const u16 base = (u16)(s->attribut & 0x07FF);
+    const u16 n = s->definition ? s->definition->maxNumTile : 0;
+    if (!n) return;
+    VDPSprite* v = vdpSpriteCache;
+    for (u16 g = 0; g < SAT_MAX_SIZE; g++) {
+        if ((u16)((v->attribut & 0x07FF) - base) < n) v->y = 0;
+        if (!v->link) break;
+        v = &vdpSpriteCache[v->link];
+    }
+    sprHideCount++;
+}
+
+void sprUpdateSafe(void) {
+    // 1) candidatos: los que nunca pasaron por SPR_update (frame NULL) y los que quedaron pendientes el cuadro anterior
+    Sprite* cand[SPRS_PEND_MAX];
+    u8 nc = 0;
+    for (Sprite* s = firstSprite; s && nc < SPRS_PEND_MAX; s = s->next) {
+        if (!(s->status & SPR_FLAG_AUTO_TILE_UPLOAD)) continue;
+        bool c = (s->frame == NULL);
+        if (!c && (s->status & SPRS_NEED_FRAME))
+            for (u8 k = 0; k < sprPendN; k++) if (sprPend[k] == s) { c = TRUE; break; }
+        if (c) cand[nc++] = s;
+    }
+    SPR_update();
+    // 2) primer cuadro demorado por el tope de DMA: SGDK le puso el cuadro (y lo dibuja) sin subir sus tiles
+    sprPendN = 0;
+    for (u8 k = 0; k < nc; k++) {
+        Sprite* s = cand[k];
+        if ((s->status & SPRS_NEED_FRAME) && s->frame) {
+            sprPend[sprPendN++] = s;
+            if (s->visibility) sprBlankSat(s);
+        }
+    }
+    // 3) despues de desfragmentar: los mudados cuya subida no entro (siguen con NEED_TILES_UPLOAD) muestran lo que habia en el
+    //    bloque nuevo (el HUD con pedazos de tortugas / foots).
+    if (vtimer - sprDefragAt < SPRS_DEFRAG_WIN) {
+        for (Sprite* s = firstSprite; s; s = s->next)
+            if ((s->status & (SPRS_NEED_TILES | SPR_FLAG_AUTO_TILE_UPLOAD)) == (SPRS_NEED_TILES | SPR_FLAG_AUTO_TILE_UPLOAD) &&
+                s->visibility && s->frame)
+                sprBlankSat(s);
+    }
+}
+
 // (27/11) Tiles que un nivel aparta para un sprite que NO puede fallar (el globo de la pizza del sewer):
 // mientras sea != 0 los demas pedidos necesitan ese margen de mas. 0 = sin reserva (el resto de los niveles).
 u16 sprVramReserve = 0;
@@ -1188,6 +1244,7 @@ bool sprVramFits(u16 need) {
     last = vtimer;
     SPR_defragVRAM();
     sprDefragCount++;
+    sprDefragAt = vtimer;                     // (20/12) ver sprUpdateSafe
     if (sprDefragHook) sprDefragHook();       // (13/12) la perforadora de la nieve se esconde hasta que le suban los tiles
     hudHealSoon();      // (31/10) la mudanza de bloques pide subir de golpe: puede perder tiles del HUD
     return SPR_getLargestFreeVRAMBlock() >= need;

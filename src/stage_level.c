@@ -2032,7 +2032,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         playerBadgeUpdate(pls, nPl, cameraX, stageCamY);   // (12/11)
         heapGuardFix();                 // (24/11) ver heap_guard.h
         cpuMeterTick(hudPl);
-        SPR_update();
+        sprUpdateSafe();                // (20/12) SPR_update sin cuadros "de otro sprite" (enemy.h)
         stageLastDma = DMA_getQueueTransferSize();   // (17/12) lo pide dojo_props (reparacion de sprites fijos)
         SYS_doVBlankProcess();
     }
