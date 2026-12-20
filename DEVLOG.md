@@ -10091,3 +10091,6 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 ## 499 - 20/12 - Salto de Shredder con April hacia la ventana mas alto
 - src/scenes.c: SHREDDER_ARC_HEIGHT 24 -> 40. El apice del arco sube 16 px (ancla del sprite ~y45 -> ~y29, pies ~125 -> ~109); mismo tiempo de vuelo (36 frames), mismo punto de salida y de rotura del vidrio.
 - Verificado solo por calculo; no probado en emulador ni consola.
+
+## 500 - 20/12 - Version 0.9.5
+- src/scenes.c: GAME_VERSION 0.9.4 -> 0.9.5 (unico lugar). Incluye: April repintada en la hoja de Shredder (1-2) y salto de Shredder mas alto.
