@@ -116,6 +116,9 @@
 #define TORA_ICE_HIT_DX     21
 #define TORA_ICE_HIT_DY     10
 #define TORA_ICE_HIT_Z      45     // borde de abajo por debajo de esto: pega
+// (20/12) A la tortuga EN EL AIRE tambien le pega: la esfera se cruza con su torso (pies + 23 .. pies + 58, como en dojo_scorpion.c).
+#define TORA_ICE_AIR_BOT    23
+#define TORA_ICE_AIR_TOP    58
 #define TORA_RAIN_DMG        2
 #define TORA_RAIN_DMG_ARCADE 3
 

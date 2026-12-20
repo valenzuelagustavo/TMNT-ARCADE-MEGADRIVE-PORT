@@ -179,17 +179,22 @@ static void iceThrow(s16 i, s16 x1, s16 l1) {
 
 // Aplasta / golpea a las tortugas en su camino. TRUE si pego.
 static bool iceHits(u16 i, Player** pls, u8 nPl, s16 fromX) {
-    s16 bottom = (s16)((ice[i].zq >> 4) - TORA_ICE_R);
-    if (bottom >= TORA_ICE_HIT_Z) return FALSE;
+    const s16 zc = (s16)(ice[i].zq >> 4);
+    const s16 bottom = (s16)(zc - TORA_ICE_R), top = (s16)(zc + TORA_ICE_R);
     bool hit = FALSE;
     for (u8 k = 0; k < nPl; k++) {
         u8 bit = (u8)(1 << k);
-        if ((ice[i].hitMask & bit) || !playerCanBeHit(pls[k])) continue;
+        // (20/12) Antes (playerCanBeHit) la tortuga saltando era intocable y la esfera le pasaba de largo. Ahora tambien la golpea en el
+        // aire si la esfera se cruza con su torso; en el piso, la regla de siempre (borde de abajo por debajo de TORA_ICE_HIT_Z).
+        if ((ice[i].hitMask & bit) || !playerCanBeHitAir(pls[k])) continue;
+        const s16 pz = isPlayerJumping(pls[k]) ? getPlayerJumpZ(pls[k]) : 0;
+        if (pz > 0) { if (bottom >= pz + TORA_ICE_AIR_TOP || top <= pz + TORA_ICE_AIR_BOT) continue; }
+        else if (bottom >= TORA_ICE_HIT_Z) continue;
         if (tabs((s16)(getPlayerHurtCX(pls[k]) - ice[i].x)) >= TORA_ICE_HIT_DX) continue;
         if (tabs((s16)(getPlayerY(pls[k]) - ice[i].lane)) > TORA_ICE_HIT_DY) continue;
         ice[i].hitMask |= bit;
         XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        playerHitBarsKnockdown(pls[k], fromX, ice[i].dmg);
+        playerHitBarsKnockdownAir(pls[k], fromX, ice[i].dmg);
         hit = TRUE;
     }
     return hit;
