@@ -10178,3 +10178,7 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 
 - El selector de la pausa (`src/pause_menu.c`) listaba todos los niveles aunque la partida fuera ARCADE, y se podia saltar a Central Park (3-1) y al dojo (5-2), que en ese modo el recorrido saltea (`gameModeSkip`). Ahora `subOk()` consulta a `gameModeSkip`: en ARCADE esos subniveles no se dibujan, el cursor no se puede parar en ellos (izquierda/derecha los saltean) y si al cambiar de fila caia en uno, va al disponible mas cercano. En MEGA no cambia nada (estan todos). En LITE tampoco se ofrecen (no estan en la ROM).
 - Verificado en el emulador de pruebas (escena 2-1 con `gameMode` forzado): en ARCADE la fila SCENE 3 muestra solo 3-2 y la 5 solo 5-1; en MEGA aparecen los dos. No probado en consola.
+
+## 516 - 20/12 - Version 0.9.9
+
+- `GAME_VERSION` pasa de 0.9.8 a 0.9.9 (src/scenes.c).
