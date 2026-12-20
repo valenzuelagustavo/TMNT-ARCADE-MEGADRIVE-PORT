@@ -235,13 +235,15 @@
 // con A y B tales que el vertice queda CLIMB_RISE px arriba del arranque y el
 // final en CLIMB_END_Y:  A = 2R + 2*sqrt(R*(R+D)),  B = A + D  (R = 96,
 // D = END_Y - FROM_Y = 44)  ->  A = 424, B = 468, vertice en t = A/2B = 0,45.
+// (20/12) Llegan MAS ALTO, como el arcade (captura de Gustavo: Raph llega unos 18 px mas arriba): R = 96 -> 114
+// ->  A = 496, B = 540 (vertice en t = 0,459, 114 px arriba del arranque).
 // La X avanza pareja; con TO_X = 212 el vertice cae en x ~164.
 #define CLIMB_FROM_X       124
 #define CLIMB_FROM_Y       206
 #define CLIMB_TO_X         212
 #define CLIMB_END_Y        250   // pies al final: ya fuera de cuadro o detras del borde
-#define CLIMB_ARC_A        424
-#define CLIMB_ARC_B        468
+#define CLIMB_ARC_A        496   // (20/12) antes 424 (R = 114, ver arriba)
+#define CLIMB_ARC_B        540   // (20/12) antes 468
 // Borde del techo: la linea donde empieza el piso gris de la azotea, medida
 // sobre ese fondo (256x224): y ~ 132 + 0,453*x (a partir de x~205 cae debajo de la
 // pantalla). Una tortuga que YA paso el vertice y tiene los pies mas abajo que
