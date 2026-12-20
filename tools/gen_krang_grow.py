@@ -10,6 +10,10 @@
 # indice de color que mas se repite), asi los cuadros chicos conservan el rojo del calzoncillo y no se llenan de ruido.
 # El mismo costo de VRAM que antes: los cuadros son mas chicos que los de la hoja, no cambia el maximo de tiles.
 #
+# (20/12) Gustavo REDIBUJO los cuadros 0 a 6 a mano; esos cuadros (ya alineados en x: el cinturon centrado en x 71.5 como el
+# cuadro normal, y el cuadro 7 = el normal exacto) viven en res/sprites/krang_grow_art.png (1152x144, misma paleta) y es
+# lo que se pega en la fila 8. El calculo de abajo (cuadros achicados por moda) queda solo de respaldo si ese archivo no esta.
+#
 # Entrada/salida: res/sprites/krang_boss_gen.png (agrega o reemplaza la fila 8). Lo llama tools/gen_krang_art.py al final;
 # tambien se puede correr solo:  python3 tools/gen_krang_grow.py
 # =============================================================================
@@ -18,6 +22,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ART = os.path.join(ROOT, 'res', 'sprites', 'krang_grow_art.png')
 SHEET = os.path.join(ROOT, 'res', 'sprites', 'krang_boss_gen.png')
 C = 144
 ROW = 8                                   # KRANG_ANIM_GROW
@@ -52,6 +57,15 @@ def main():
     src = a[0:C, 0:C]
     body = np.zeros((9 * C, 8 * C), np.uint8)
     body[:8 * C] = a
+    if os.path.exists(ART):
+        art = Image.open(ART)
+        assert art.mode == 'P' and art.size == (8 * C, C), art.size
+        body[ROW * C:(ROW + 1) * C] = np.array(art)
+        out = Image.fromarray(body, 'P')
+        out.putpalette(pal)
+        out.save(SHEET, transparency=0)
+        print('krang_boss_gen.png: fila %d = krang_grow_art.png (dibujada a mano)' % ROW)
+        return
     for n, s in enumerate(SCALES):
         sm, (ox, oy) = shrink(src, s)
         ax, ay = ANCHOR
