@@ -10087,3 +10087,7 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 - La paleta de la hoja tiene los 16 slots ocupados: se reciclaron el 15 (mono), el 12 (naranja) y el 3 y 11 (pixeles sueltos). La empunadura amarilla de Shredder paso del slot 15 al 12 (dorado); el resto de Shredder queda identico (69 pixeles reindexados de 85.000, sin cambio visible). El slot 1 no se toca (blanco del HUD).
 - tools/gen_shredder_april_colors.py hace el repintado (idempotente). Los grises de botas/cinturon ya coincidian casi con los de April y no se tocaron.
 - Verificado solo en imagen (antes/despues); no probado en emulador ni consola.
+
+## 499 - 20/12 - Salto de Shredder con April hacia la ventana mas alto
+- src/scenes.c: SHREDDER_ARC_HEIGHT 24 -> 40. El apice del arco sube 16 px (ancla del sprite ~y45 -> ~y29, pies ~125 -> ~109); mismo tiempo de vuelo (36 frames), mismo punto de salida y de rotura del vidrio.
+- Verificado solo por calculo; no probado en emulador ni consola.

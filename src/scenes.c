@@ -5634,7 +5634,7 @@ static s16 capsuleShake(u16 tick) {
 #define SHREDDER_JUMP_FRAMES   36    // Duración del vuelo en arco (frames) — reducido ~1s
 #define SHREDDER_JUMP_X_END    356   // X de mundo al salir (pantalla 336: FUERA por la derecha)
 #define SHREDDER_JUMP_Y_END    70    // Y de ancla al salir (pies ~150, en la banda del cielo)
-#define SHREDDER_ARC_HEIGHT    24    // Elevación extra del ápice del arco (px)
+#define SHREDDER_ARC_HEIGHT    40    // Elevación extra del ápice del arco (px). (20/12) 24 -> 40: salto más alto hacia la ventana
 // (01/11) Suena el vidrio roto (window_broken_sfx, el mismo de las ventanas del
 // 2-1) cuando Shredder revienta la ventana: en este cuadro del arco (0..JUMP_FRAMES-1),
 // poco antes de que termine el vuelo. Ajustar a ojo si queda adelantado o tarde.
