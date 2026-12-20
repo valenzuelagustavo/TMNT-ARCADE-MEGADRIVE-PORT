@@ -56,3 +56,7 @@ SPRITE  snow_trator_r  "images/lvl_central_park/snow_trator_r.png"  16 14 FAST 0
 BIN     bg_snow_tiles  "images/lvl_central_park/bg_snow_tiles.bin" 2 2 0 NONE
 // (17/12) Desde level_snow.res (zona NEAR -> FAR; mas lugar en los primeros 3 MB). igual que snow_trator_r: solo SPR_addSprite (level_snow.c).
 SPRITE  snow_trator_l  "images/lvl_central_park/snow_trator_l.png"  16 14 FAST 0 NONE TILE MEDIUM
+// (20/12) Foot soldier de HIELO (la nieve): la hoja del naranja (13x13 tiles, FAST 4, 18 filas) con la bola de nieve dibujada en la
+// mano en los 2 primeros cuadros del tiro (el naranja trae el shuriken). Lo arma tools/gen_foot_ice.py. Se pide con enemySheetDef
+// (enemy.c, footIce): solo SPR_addSprite, igual que el resto de lo FAR. Aca y no en enemies.res para que LITE (sin nieve) no la lleve.
+SPRITE  foot_soldier_ice "sprites/soldiers/foot_soldier_ice.png" 13 13 FAST 4

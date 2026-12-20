@@ -6,6 +6,9 @@
 #include "fast_lerp.h"   // (10/12) lerpDiv16: la pared diagonal sin __mulsi3/__divsi3
 #include "baxter_boom.h"   // (20/11) la dinamita explota con la explosion de Baxter
 #include "stage_level.h"   // (14/11) stageShakeAmp: vibracion al golpe contra la pantalla
+#if TMNT_FULL
+#include "level_snow_far.h"   // (20/12) foot_soldier_ice (FAR): la hoja del foot de hielo, con la bola de nieve en la mano
+#endif
 
 // Ancho visible de la MegaDrive en píxeles. Se redefine localmente (igual
 // que en scenes.c/intro_arcade.c) para no acoplar enemy.c a un header de
@@ -1830,7 +1833,11 @@ const u16* enemySheetPalette(void) {
 // (06/10) Hoja y ancho de celda de cada tipo.
 const SpriteDefinition* enemySheetDef(u8 type) {
     switch (type) {
+#if TMNT_FULL
+        case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return footIce ? &foot_soldier_ice : &foot_soldier_orange;   // (20/12) nieve: hoja con la bola en la mano (no el shuriken)
+#else
         case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return &foot_soldier_orange;
+#endif
         case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return &foot_soldier_white_mega;       // (07/12) una sola hoja: en ARCADE cambia la paleta (footArcadePal)
         case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return &foot_soldier_knife_mega;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return &foot_soldier_yellow;

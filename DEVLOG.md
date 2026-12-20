@@ -10138,3 +10138,9 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 
 ## 508 - 20/12 - Version 0.9.7
 - src/scenes.c: GAME_VERSION 0.9.6 -> 0.9.7 (unico lugar). Incluye: Pizza time! apenas entra la caja, misiles del 5-1 escalonados, foot soldier de hielo y nuevas oleadas en la nieve.
+
+## 509 - 20/12 - Foot soldier de hielo: la bola de nieve en la mano al lanzar (hoja propia)
+- Problema (Gustavo): los dos primeros cuadros del tiro de la hoja del naranja traen el SHURIKEN dibujado en la mano (puntos amarillos, indice 6, mas el centro negro), asi que el de hielo mostraba una estrella en la mano y despues tiraba una bola.
+- res/sprites/soldiers/foot_soldier_ice.png (tools/gen_foot_ice.py): copia de la hoja del naranja con, en la fila 3 (ORANGE_ANIM_SHURIKEN) cuadros 0 y 1, el shuriken borrado (32 pixeles c/u) y en su lugar la bola de nieve (la de snowball_anim.png, radio 5: contorno 10, blanco 11, celestes 7 y 9), pintada detras del punio. El resto de la hoja es identico al naranja (mismos indices; el celeste lo pone la paleta, DEVLOG 506).
+- res/level_snow_far.res: SPRITE foot_soldier_ice 13 13 FAST 4 (zona FAR, ~47 KB; en level_snow_far.res y no en enemies.res para que LITE, sin nieve, no la lleve). src/enemy.c: enemySheetDef devuelve foot_soldier_ice para el naranja cuando footIce (solo #if TMNT_FULL; en LITE sigue foot_soldier_orange) e incluye level_snow_far.h. El naranja del resto de los niveles no cambia.
+- Probado en emulador (build de prueba, oleada de 3 de hielo): al apuntar levantan la bola de nieve en la mano y la lanzan; ya no hay estrella. No probado en consola. El margen NEAR no cambia (va en FAR); falta medir el tamano total con tools/mapper/check_mapper.py en tu build.
