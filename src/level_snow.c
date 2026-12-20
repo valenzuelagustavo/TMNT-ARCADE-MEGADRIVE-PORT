@@ -369,7 +369,18 @@ static bool tracStart(s16 camX) {
     return TRUE;
 }
 
+// (19/12) El tractor al atropellar: el golpe (hit_turtles, CH3) y, unos cuadros despues, el "Shell shock!" de las tortugas (CH2, prio 13:
+// pisa al grito de vida perdida que ya puso playerEnterKO; si era la ultima vida es el mismo VO y solo se reinicia).
+#define TRAC_VO_DELAY   10
+static u8 tracVoT;
+
+static void tracVoTick(void) {
+    if (tracVoT && --tracVoT == 0)
+        XGM2_playPCMEx(shell_shock_vo, sizeof(shell_shock_vo), SOUND_PCM_CH2, 13, TRUE, FALSE);
+}
+
 static void tracUpdate(Player** pls, u8 nPl, s16 camX) {
+    tracVoTick();
     if (!trac.on) return;
     trac.xq -= TRAC_SPEED_Q4;
     trac.t++;
@@ -402,6 +413,8 @@ static void tracUpdate(Player** pls, u8 nPl, s16 camX) {
         // viene de la derecha: la empuja hacia la izquierda
         playerHitBarsKnockdown(pls[k], (s16)(pcx + 16), TRAC_BARS);
         trac.hitMask |= (u8)(1 << k);
+        XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        tracVoT = TRAC_VO_DELAY;
     }
 }
 
@@ -1199,6 +1212,7 @@ static void lvlSnowInit(void) {
     stageSolidClear();              // (11/12) la perforadora de una partida anterior
     signsInit();
     trac.on = FALSE;
+    tracVoT = 0;
     trac.s[0] = trac.s[1] = NULL;
     VDP_loadTileData((const u32*) snow_flakes, stageExtraVram(), LVLSNOW_FLAKES, DMA);
     snowCamX = 0;
