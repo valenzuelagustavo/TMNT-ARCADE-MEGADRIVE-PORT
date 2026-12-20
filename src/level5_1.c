@@ -1190,7 +1190,12 @@ static void rodRelease(void) {
     }
 }
 
+static u8 lvl51Pl;                      // (20/12) jugadores de la partida (lo fija lvl51Update)
+static u8 msOpenT;                      // (20/12) cuadros que le quedan a la oleada del misil para sacar a los que faltan
+#define MS_OPEN_FRAMES 150
+
 static void lvl51Init(void) {
+    msOpenT = 0;
     car.on = 0; car.left = 0; car.s[0] = car.s[1] = NULL;
     for (u16 i = 0; i < BIKE_MAX; i++) { bike[i].on = 0; bike[i].s = NULL; }
     bikesOn = 0;
@@ -1223,6 +1228,8 @@ static void lvl51Release(void) {
 }
 
 static void lvl51Update(Player** pls, u8 nPl, s16 camX) {
+    lvl51Pl = nPl;
+    if (msOpenT) msOpenT--;
     carUpdate(pls, nPl, camX);
     bikesUpdate(pls, nPl, camX);
     riderUpdate(camX);       // (23/10) el que se cae de la moto
@@ -1278,8 +1285,15 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
     case SP_BIKES3W:    return bikesStart(3, camX, TRUE);
     // (19/12) Los foot soldiers del misil no salen mientras pasan motos (pedido de Gustavo): esperan (FALSE = se reintenta cada cuadro,
     // como SP_WAIT) a que se vaya la ultima. Ademas libera la VRAM que se llevan las motos (~100 tiles c/u, ver DEVLOG 472).
+    // (20/12) En 2P los del misil salen SOLO cuando no queda nadie en pantalla (enemigos, auto, Rodney): sumados a otros soldiers la VRAM
+    // no alcanzaba para el misil / la explosion y la bomba caia sin explotar. Una vez que sale el primero, el resto de la oleada (msOpenT)
+    // entra sin esperar: el primero, al tirar, pasa a ser un morado comun y si no el segundo quedaria esperando a que lo maten.
     case SP_MISSILE:    if (bikesOn) return FALSE;
-                        return thrStart(0, side, camX);
+                        if (lvl51Pl >= 2 && !msOpenT &&
+                            (stageAliveEnemies() != 0 || car.on || car.left || rodActive() != 0)) return FALSE;
+                        if (!thrStart(0, side, camX)) return FALSE;
+                        msOpenT = MS_OPEN_FRAMES;
+                        return TRUE;
     case SP_TIRE:       return thrStart(1, side, camX);
     case SP_RODNEY:     return rodStart(side, camX);
     default:            return TRUE;

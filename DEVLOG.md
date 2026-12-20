@@ -10154,3 +10154,9 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 ## 511 - 20/12 - Version 0.9.8
 
 - `GAME_VERSION` pasa de 0.9.7 a 0.9.8 (src/scenes.c).
+
+## 512 - 20/12 - Freeway 5-1: en 2P los del misil salen solo con la pantalla limpia
+
+- Con 2 jugadores, a veces los dos primeros soldiers del misil tiraban la bomba y no explotaba: si entran mientras quedan otros soldiers, el auto o un Rodney, la VRAM no alcanza para el misil / la explosion (`bigBoomAt` / `boomAt` salen sin dibujar).
+- `lvl51Special` (SP_MISSILE): con 2 jugadores no sale el primero hasta que no queda nadie vivo ni el auto ni un Rodney (ademas de las motos, que ya se esperaban). Una vez que sale el primero, el resto de la oleada tiene 150 cuadros (`msOpenT`) para entrar sin esperar: el primero, al tirar, se vuelve un morado comun y si no el segundo quedaria esperando a que lo maten. En 1 jugador no cambia nada.
+- Solo compilado (syntax check). Sin probar en emulador ni en consola.
