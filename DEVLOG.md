@@ -10150,3 +10150,7 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 - En 2 jugadores los autos ya no sueltan al soldier que salta (`carUpdate`: `nPl < 2`). Con 2 tortugas + enemigos + el auto la VRAM no alcanza y el soldier se veia a medio cargar (un cuadro suelto del morado debajo del auto). Los que le quedaban al auto (`car.left`) entran caminando por la izquierda cuando el auto ya se fue, asi que no se pierde ninguno. En 1 jugador sigue igual.
 - Ultimas oleadas de cuchillos (blancos): la de x1920 pasa de 3 a 6 (+3 en total) y las dos oleadas (6 y 6) ahora van intercaladas: dos por la izquierda y uno por la derecha (`{-1,-1,+1,-1,-1,+1}`). Los lockX (1568 y 1652) dejan el borde derecho de camara en 1888 y 1972, antes de END_WALL_X (1976), asi que los de la derecha entran por una zona caminable. Entran de a poco por el tope de vivos del nivel (4 en 1P, 3 en 2P): el siguiente entra cuando cae uno.
 - Solo compilado (syntax check). Sin probar en emulador ni en consola.
+
+## 511 - 20/12 - Version 0.9.8
+
+- `GAME_VERSION` pasa de 0.9.7 a 0.9.8 (src/scenes.c).
