@@ -107,16 +107,18 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 #define FY SP_FROSTY
 static const StageWave wavesSnow[] = {
     {  450,  270, 2, { P, P },             { +1, -1 },                 { 0 } },
-    {  760,  580, 3, { O, O, O },          { +1, +1, -1 },             { 0 } },   // (29/11) 3 que tiran estrellas, junto al tacho (x 790)
+    {  760,  580, 3, { O, O, O },          { +1, +1, -1 },             { 0 } },   // (29/11) 3 que tiran estrellas, junto al tacho (x 790). (20/12) O = el foot de HIELO (celeste, tira bolas de nieve)
     { 1000,  850, 1, { TR },               { +1 },                     { 0 } },
     { 1130, 1050, 1, { FY },               { +1 },                     { 0 } },   // (27/10) Frosty, pasado el tractor
-    { 1420, 1240, 3, { P, P, P },          { +1, +1, -1 },             { 0 } },
+    { 1420, 1240, 3, { P, O, P },          { +1, +1, -1 },             { 0 } },   // (20/12) mezcla con los de hielo
     { 1640, 1480, 1, { RN },               { +1 },                     { 0 } },   // (24/10) lluvia
-    { 1880, 1700, 4, { P, P, P, P },       { +1, -1, +1, -1 },         { 0 } },
+    { 1880, 1700, 4, { O, P, O, P },       { +1, -1, +1, -1 },         { 0 } },   // (20/12) mezcla
+    { 2085, 1905, 3, { O, O, O },          { +1, -1, +1 },             { 0 } },   // (20/12) NUEVA: el tramo 1880-2290 (410 px) quedaba sin enemigos
     { 2290, 2140, 1, { TR },               { +1 },                     { 0 } },
     { 2480, 2330, 1, { RN },               { +1 },                     { 0 } },   // (24/10) lluvia
-    { 2700, 2520, 5, { P, P, P, P, P },    { +1, +1, -1, +1, -1 },     { 0 } },
-    { 3060, 2880, 4, { P, P, P, P },       { +1, -1, +1, -1 },         { 0 } },   // (24/10) 6 -> 4
+    { 2700, 2520, 5, { P, O, P, O, P },    { +1, +1, -1, +1, -1 },     { 0 } },   // (20/12) mezcla
+    { 2880, 2700, 3, { O, O, O },          { +1, -1, +1 },             { 0 } },   // (20/12) NUEVA: el tramo 2700-3060 (360 px) quedaba sin enemigos
+    { 3060, 2880, 4, { P, O, P, O },       { +1, -1, +1, -1 },         { 0 } },   // (24/10) 6 -> 4. (20/12) mezcla
 };
 #undef P
 #undef O

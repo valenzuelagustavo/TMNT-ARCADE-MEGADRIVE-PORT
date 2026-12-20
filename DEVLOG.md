@@ -10128,3 +10128,10 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 - src/level_snow.c: lvlSnowInit prende el flag; src/scenes.c: clearSceneEx lo apaga (como footPal12). Los 3 naranjas de la oleada de x760 (los que antes tiraban estrellas) son ahora los de hielo; no cambia ninguna oleada.
 - Limite: en la nieve el naranja y el de hielo son el mismo tipo (comparten la PAL2), asi que no pueden convivir los dos colores en el mismo nivel; para eso haria falta otra paleta (PAL3 la usan el tractor/Frosty/la lluvia).
 - Probado en emulador (build de prueba, oleada de 3 al inicio): se ven celestes y tiran las bolas blancas con contorno azul. No probado en consola ni en modo ARCADE.
+
+## 507 - 20/12 - Nieve: mezcla de morados y foot de hielo, y dos oleadas nuevas de hielo en los tramos vacios
+- src/level_snow.c, wavesSnow (O = foot de hielo, DEVLOG 506):
+  - Mezcla (se cambian algunos morados, el resto queda): x1420 {P,O,P} (antes 3 P), x1880 {O,P,O,P} (4 P), x2700 {P,O,P,O,P} (5 P), x3060 {P,O,P,O} (4 P). La de x760 ya era de 3 de hielo; la de x450 (2 P, la primera) queda como estaba, igual que las alcantarillas.
+  - Oleadas NUEVAS de 3 de hielo: x2085 (lock 1905), en el tramo 1880-2290 (410 px sin enemigos), y x2880 (lock 2700), en el tramo 2700-3060 (360 px). Siguen en orden de trigX; la ultima (x3060, tope de 3 vivos) sigue siendo la ultima. No se tocaron el tractor, Frosty ni la lluvia.
+- Cuidado de dificultad: el de hielo tiene 4 golpes y tira a distancia (como el naranja), asi que el nivel queda algo mas duro; los numeros por oleada son faciles de bajar.
+- Solo comprobado que compila (syntax-check); no corrido entero en emulador ni consola.
