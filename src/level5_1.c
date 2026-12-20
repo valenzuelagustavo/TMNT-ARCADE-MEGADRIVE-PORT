@@ -1256,7 +1256,10 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
     case SP_BIKES3:     return bikesStart(3, camX, FALSE);
     case SP_BIKES2W:    return bikesStart(2, camX, TRUE);
     case SP_BIKES3W:    return bikesStart(3, camX, TRUE);
-    case SP_MISSILE:    return thrStart(0, side, camX);
+    // (19/12) Los foot soldiers del misil no salen mientras pasan motos (pedido de Gustavo): esperan (FALSE = se reintenta cada cuadro,
+    // como SP_WAIT) a que se vaya la ultima. Ademas libera la VRAM que se llevan las motos (~100 tiles c/u, ver DEVLOG 472).
+    case SP_MISSILE:    if (bikesOn) return FALSE;
+                        return thrStart(0, side, camX);
     case SP_TIRE:       return thrStart(1, side, camX);
     case SP_RODNEY:     return rodStart(side, camX);
     default:            return TRUE;
@@ -1274,7 +1277,9 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
 #define MB51_END_T         30
 // (23/11) PRUEBA: 1 = el 2do jefe sale TAMBIEN con un solo jugador, al mismo tiempo que el 1ro (para ver si el nivel
 // aguanta VRAM / sprites / Mousers de los dos). 0 = como antes: el 2do solo con 2 o mas jugadores, y si hay VRAM.
-#define MB51_TWO_BOSSES_1P  1
+// (19/12) Vuelve a 0 (pedido de Gustavo): con UN jugador un solo Mouser Madre; con DOS (tambien coop con CPU) siguen los dos,
+// el 2do lo suelta bossUpdate51 en el primer cuadro en que hay VRAM (tope MB51_SECOND_WAIT).
+#define MB51_TWO_BOSSES_1P  0
 #define MB51_SETTLE_MAX   90     // cuadros esperando que las tortugas terminen lo que hacian antes del festejo
 static MouserBoss mouser[2];
 static u16  mbT;
