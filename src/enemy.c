@@ -2613,9 +2613,18 @@ void enemyDeathPush(Enemy* e, s16 fromX, s8 facing, bool special) {
 }
 
 bool enemyCanBeHit(const Enemy* e) {
-    if (e->state == ENEMY_STATE_DEAD || e->state == ENEMY_STATE_INACTIVE ||
-        e->state == ENEMY_STATE_SPAWNING)
+    if (e->state == ENEMY_STATE_DEAD || e->state == ENEMY_STATE_INACTIVE)
         return FALSE;
+    if (e->state == ENEMY_STATE_SPAWNING) {
+        // (19/12) Los que ENTRAN CAMINANDO (somersault 2: lanza, espada, pistola, etc.) eran intocables todo el SPAWNING, y como el
+        // timer es (w/2 + 24) / 1 px por cuadro, los de celda ancha (blanco 152, fusil 144, lanza 144) pasaban ~45 cuadros YA A LA
+        // VISTA sin poder golpearlos (reporte: "parecen inmunes durante la entrada"). Ahora se los puede golpear desde que el CENTRO
+        // del cuerpo esta adentro de la pantalla (8 px de margen). Las otras entradas (voltereta, patada, salto, escalera,
+        // alcantarilla, camioneta...) siguen intocables.
+        if (e->somersault != 2 || e->lidThrow != 0) return FALSE;
+        s16 cx = getEnemyCenterX(e);
+        if (cx < (s16)(e->cameraOffsetX + 8) || cx > (s16)(e->cameraOffsetX + ENEMY_SCREEN_W - 8)) return FALSE;
+    }
     if (e->invincible > 0 || e->state == ENEMY_STATE_HURT)
         return FALSE;
     return TRUE;
