@@ -10099,3 +10099,8 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 - res/sprites/taladro_capsula_v2.png: el interior del arco (granate (4,0,0), color 8) que se ve al hundirse/abrirse la puerta pasa al color 9 (1,1,1), el gris casi negro del interior de la biblioteca de bg_nivel1_2.png. Fila 1, cuadros 1-5, solo dentro de la caja del arco (7697 pixeles); el granate del escombro de la base y de los bordes de la capsula no se toca. Sin cambio de paleta: ambos colores ya estaban en PAL0.
 - tools/fix_taladro_interior.py hace el cambio (idempotente) y lo llama tools/gen_nivel1_2_artista.py (CRLF) tras fix_taladro_tip.py, para que no se pierda al regenerar la hoja.
 - Verificado solo en imagen (antes/despues); no probado en emulador ni consola.
+
+## 502 - 20/12 - Bordes del costado de la capsula del taladro (1-2) tambien oscuros
+- res/sprites/taladro_capsula_v2.png: las tiras granate de los costados de la capsula (izquierda y derecha, desde el aro de arriba hasta el escombro de la base) pasan tambien al gris oscuro (color 9), igual que el interior del arco. Fila 1 cuadros 0-5 y fila 0 cuadro 8 (la cerrada); ~6900 pixeles. El granate del escombro de la base y las rayas del aro superior no se tocan.
+- tools/fix_taladro_interior.py amplia su alcance (EDGE_Y0/EDGE_Y1/EDGE_CELLS); lo sigue llamando gen_nivel1_2_artista.py. Idempotente.
+- Verificado solo en imagen; no probado en emulador ni consola.
