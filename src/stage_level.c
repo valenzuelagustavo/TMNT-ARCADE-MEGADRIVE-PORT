@@ -1227,6 +1227,18 @@ void stageDismissEnemies(void) {
     }
 }
 
+// (20/12) Ubica en pantalla un soldier recien creado por fuera del bucle de soldiers (con la misma cuenta que ese bucle): ver
+// stageSpawnEnemyAt.
+static void stagePlaceNew(Enemy* e) {
+    if (!e->sprite || !stageEnemyList) return;
+    const u16 i = (u16)(e - stageEnemyList);
+    setEnemyCamera(e, stageCamXv);
+    SPR_setPosition(e->sprite, e->x - stageCamXv,
+                    e->y - e->footOffset - e->jumpZ - ((i < MAX_ENEMIES) ? eStepZ[i] : 0) - cur->skateLift - stageCamY);
+    SPR_setHFlip(e->sprite, (e->dir < 0));
+    SPR_setDepth(e->sprite, -(e->y));
+}
+
 bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
     if (!cur || !stageEnemyList) return FALSE;
     // STAGE_IN_PLACE reemplaza a un actor que ya estaba peleando (el del
@@ -1245,19 +1257,15 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
         stageEnemyList[i].state = ENEMY_STATE_INACTIVE;
         return FALSE;
     }
-    if (side == STAGE_FROM_TRUCK || side == STAGE_FROM_BACK || side == STAGE_FROM_TRUCK_JUMP || side == STAGE_FROM_BACK_DOWN ||
-        side == STAGE_PIPE_L || side == STAGE_PIPE_R) {
-        // (31/10) levelUpdate corre DESPUES del bucle de soldiers: sin esto el
-        // sprite nuevo se veria un cuadro en su posicion cruda (de mundo, en el
-        // piso) antes de que su primer update lo suba a la caja.
-        // (09/11) Tambien STAGE_FROM_BACK (las puertas del dojo): un soldier aparecia un cuadro
-        // abajo a la izquierda (su x de mundo sin la camara).
-        Enemy* e = &stageEnemyList[i];
-        setEnemyCamera(e, stageCamXv);
-        SPR_setPosition(e->sprite, e->x - e->cameraOffsetX, e->y - e->footOffset - e->jumpZ - stageCamY);
-        SPR_setHFlip(e->sprite, (e->dir < 0));
-        SPR_setDepth(e->sprite, -(e->y));
-    }
+    // (31/10) levelUpdate corre DESPUES del bucle de soldiers: sin esto el
+    // sprite nuevo se veria un cuadro en su posicion cruda (de mundo, en el
+    // piso) antes de que su primer update lo suba a la caja.
+    // (09/11) Tambien STAGE_FROM_BACK (las puertas del dojo): un soldier aparecia un cuadro
+    // abajo a la izquierda (su x de mundo sin la camara).
+    // (20/12) Para TODOS los lados (antes solo camioneta / puertas / caños): en la autopista el morado en que se convierte el del
+    // misil (STAGE_IN_PLACE), los del auto que entran por la izquierda y los que saltan del auto se veian un cuadro abajo / a la
+    // derecha (SPR_addSprite de initEnemy los crea en su x, y de MUNDO).
+    stagePlaceNew(&stageEnemyList[i]);
     if (side != STAGE_IN_PLACE) spawnDone();
     return TRUE;
 }
@@ -1290,6 +1298,7 @@ bool stageSpawnManhole(s16 holeX, s16 holeY, s8 dir) {
                           (s16)(holeY + STAGE_MANHOLE_DY + ENEMY_MANHOLE_HOP_DROP), dir, PAL2);
     if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
     setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    stagePlaceNew(e);                                             // (20/12)
     spawnDone();
     return TRUE;
 }
@@ -1333,6 +1342,7 @@ Enemy* stageClaimEnemy(u8 type) {
 bool stageClaimDone(Enemy* e) {
     if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
     setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    stagePlaceNew(e);                                             // (20/12)
     spawnDone();                                                  // (11/11)
     return TRUE;
 }
@@ -1356,6 +1366,7 @@ bool stageSpawnHole(s16 holeX, s16 holeY, s8 dir) {
     }
     if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
     setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    stagePlaceNew(e);                                             // (20/12)
     spawnDone();
     return TRUE;
 }

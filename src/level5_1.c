@@ -1538,6 +1538,16 @@ static u8 lvl51WaveCap2P(s16 i) {
     return (waves51[i].type[0] == SP_MISSILE) ? 2 : 0;
 }
 
+// (20/12) FRENOS DE CAMARA CON 2 JUGADORES: la oleada siguiente no se dispara hasta que la actual quedo LIMPIA (ni soldiers ni
+// actores: auto y los que le quedan, motos, los del misil / la goma, Rodney). Asi la camara queda clavada en el lockX de cada
+// oleada hasta matar a todos y nunca se juntan dos (antes bastaba con que la oleada hubiera terminado de SALIR: con la camara
+// clavada se caminaba hasta el trigX de la siguiente y entraba con la anterior viva: auto + sus 4 + el del misil, etc.). Es la
+// regla de 2P de este nivel (tope de 3 vivos, misil con la pantalla limpia, sin salto del auto) llevada a todas las oleadas: lo
+// que no entraba era la VRAM de sprites. Con 1 jugador no cambia nada (las oleadas se pisan como en el arcade).
+static bool lvl51WaveBusy(void) {
+    return (bool)(lvl51Pl >= 2 && (stageAliveEnemies() != 0 || lvl51SpecialAlive() != 0));
+}
+
 static const StageLevel level51 = {
     .bg           = NULL,
     .bgRaw        = &road51,
@@ -1558,6 +1568,7 @@ static const StageLevel level51 = {
     .walkYMax     = LVL51_WALK_Y_MAX,
     .waves        = waves51,
     .waveCap2P    = lvl51WaveCap2P,
+    .waveBusy     = lvl51WaveBusy,     // (20/12) 2P: una oleada por vez (ver lvl51WaveBusy)
     .nWaves       = sizeof(waves51) / sizeof(waves51[0]),
     .bossFeetX    = END_WALL_X - 80,   // (23/10) antes de las vallas (2000 ya es pared)
     .bossInit     = bossInit51,        // (22/11) jefe Mouser, solo Mega Mode (en Arcade no hacen nada)
