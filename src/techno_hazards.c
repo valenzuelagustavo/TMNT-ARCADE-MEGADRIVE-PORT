@@ -60,11 +60,13 @@
 // tercera a la DERECHA. (20/11, Gustavo) Las TRES miran y disparan a la IZQUIERDA. Velocidades 0,69 / 1,0 / 0,875 px por cuadro: la
 // segunda es la mas rapida de las tres. Cabeza a 8-10 px del
 // piso: el laser va a la altura del pecho y se esquiva saltando.
+// (20/12, Gustavo) 60 px mas a la izquierda (antes 560 / 614 / 668): con la camara en 380 quedan entre x ~120 y ~250 de la
+// pantalla. La camara ya no se traba en ellas (level8_1.c): se las pasa caminando.
 const ThPillarDef thTechnoPillars[TH_TECHNO_PILLARS] = {
     // x    lane zMin zMax  vel  1er tiro  laneMin laneMax dir
-    {  560, 200,   8,   8,  19,  50,       140,    240,   -1 },
-    {  614, 150,  10,  10,  28,  20,       140,    240,   -1 },
-    {  668, 232,   8,   8,  24,  35,       140,    240,   -1 },   // (20/11) la tercera tambien a la IZQUIERDA (era +1)
+    {  500, 200,   8,   8,  19,  50,       140,    240,   -1 },
+    {  554, 150,  10,  10,  28,  20,       140,    240,   -1 },
+    {  608, 232,   8,   8,  24,  35,       140,    240,   -1 },   // (20/11) la tercera tambien a la IZQUIERDA (era +1)
     // (14/11) vel x1,75 (antes 11 / 16 / 14 = 0,69 / 1,0 / 0,875 px/f): 1,19 / 1,75 / 1,5 px/f.
 };
 

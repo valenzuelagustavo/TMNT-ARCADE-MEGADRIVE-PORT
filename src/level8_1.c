@@ -303,20 +303,18 @@ typedef enum { PH_TOP, PH_RIDE, PH_BOTTOM } TechnoPhase;
 #define L8_FDOOR_STEP      12          // cuadros de reloj por cuadro de animacion (1..4)
 #define L8_FDOOR_HOLD      16          // cuadros con la puerta abierta antes de descartarla y soltar al 1ro
 #define D L8_SIDE_DOOR
-// (14/11) Columnas con laser (techno_hazards.c, x 560/614/668): al llegar a L8_PIL_TRIG (pies del lider) la
-// camara se traba en L8_PIL_LOCK (las 3 a la vista) hasta que las 3 estan rotas (thPillarsAllDead); despues
-// se destraba y la oleada de la puerta (x 760) la vuelve a trabar en 632.
-#define L8_PIL_TRIG   500
-#define L8_PIL_LOCK   380
+// (14/11) Columnas con laser (techno_hazards.c): la camara se trababa en 380 hasta romper las 3.
+// (20/12, Gustavo) Ya no: las columnas (ahora en x 500/554/608) se pasan caminando y la camara se frena recien con la
+// oleada de la puerta, cuando ya quedaron fuera de pantalla (ver topWaves).
 typedef struct { s16 trigX, lockX; u8 n; s8 side[TW_MAX]; u8 type[TW_MAX]; } TechnoWave;
 static const TechnoWave topWaves[] = {
     {  200,    0, 3, { +1, -1, +1 },             { W, W, W } },
     // (14/11) Zona de las columnas con laser: la 1ra oleada de la zona (x 540, 4 blancos) y la de x 820
-    // (blancos y lanzas) se sacaron por rendimiento. La camara se traba en L8_PIL_LOCK mientras haya
-    // columnas en pie (ver L8_PIL_*, mas abajo) y despues salen los 3 morados por la puerta.
-    // (23/10) 3 morados por el hueco de la puerta (14/11: camara en 632, que solo deja ver la ultima
-    // columna; la puerta queda en x 136-167 de pantalla).
-    {  760,  632, 3, { D, D, D },                { P, P, P } },
+    // (blancos y lanzas) se sacaron por rendimiento.
+    // (23/10) 3 morados por el hueco de la puerta (camara en 632; la puerta queda en x 136-167 de pantalla).
+    // (20/12, Gustavo) trigX 760 -> 804: se dispara (y se abre la puerta) recien con la camara ya en 632 (camara = pies - 172),
+    // cuando la ultima columna (x 608) ya salio por la izquierda. Hasta ahi la camara no se frena.
+    {  804,  632, 3, { D, D, D },                { P, P, P } },
     // {  820,  640, 4, { -1, +1, +1, -1 },         { W, S, W, S } },   // (14/11) desactivada
     // (26/10) Las oleadas de x 1080 (blancos del cuchillo + morados) y x 1300
     // (morados + lanzas) se sacaron: de x 1040 a 1390 (el piso de los
@@ -751,8 +749,7 @@ SceneId showScene81() {
     u8  waveSpawned = 0;
     u8  waveTot     = 0;               // (20/10) n + extra de la dificultad
     s16 camLockX    = -1;
-    bool pilHold    = FALSE;           // (14/11) camara trabada por las columnas
-    bool pilDone    = FALSE;           // (14/11) ya se rompieron las 3
+    const bool pilHold = FALSE;        // (14/11) camara trabada por las columnas. (20/12) ya no se traba (ver el comentario de las columnas, arriba)
     u8  arm         = 0;               // frames con todos encima del ascensor
     u16 spawnWait   = 0;               // (10/10) frames sin poder hacer entrar al siguiente
     u16 doorCd      = 0;               // (23/10) espera entre los que salen por la puerta
@@ -867,18 +864,7 @@ SceneId showScene81() {
                 camLockX = wave->lockX;
                 if (camLockX < cameraX) camLockX = cameraX;
             }
-            // (14/11) Columnas: traba la camara y la suelta cuando estan las 3 rotas.
-            if (!pilDone) {
-                if (!pilHold && leadFeetX >= L8_PIL_TRIG) {
-                    pilHold = TRUE;
-                    camLockX = L8_PIL_LOCK;
-                    if (camLockX < cameraX) camLockX = cameraX;
-                } else if (pilHold && thPillarsAllDead()) {
-                    pilHold = FALSE;
-                    pilDone = TRUE;
-                    camLockX = -1;
-                }
-            }
+            // (14/11) Columnas: trababan la camara hasta romper las 3. (20/12) Ya no (pedido de Gustavo).
             bool wavesDone = (topIdx == TOP_WAVES - 1 && wave && waveSpawned >= waveTot &&
                               alive == 0);
             // El ascensor arranca con todos los que siguen en juego encima.

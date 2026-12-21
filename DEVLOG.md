@@ -10268,3 +10268,10 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 ## 531 - 20/12 - Creditos: el tester SegaJohn99 aparece como JOHN BARCUME
 - Pedido de Gustavo: en la pantalla de TESTER de los creditos (`crEntries`, `src/ending.c`) va "JOHN BARCUME" en lugar de "SEGAJOHN99". En los Special Thanks (`crThanks[]`) sigue "SEGAJOHN99" (no se pidio cambiarlo).
 - Solo texto (12 caracteres, letras y espacio de la fuente). No compilado ni visto en emulador.
+
+## 532 - 20/12 - Technodrome (6-1): columnas mas a la izquierda sin frenar la camara, y explosion chica en las boquillas de hielo
+- Pedido de Gustavo (con captura marcada): las 3 columnas que disparan, dentro del recuadro rojo (mas a la izquierda); que la camara no se trabe en ellas y que se frene recien cuando ya quedaron fuera de pantalla, y ahi se abra la puerta y salgan los foots. Y que las boquillas de spray congelante, al romperlas, muestren la explosion chica.
+- `src/techno_hazards.c`: columnas de x 560 / 614 / 668 a 500 / 554 / 608 (-60 px). Con la camara en 380 (la de la captura) quedan entre x ~120 y ~250 de la pantalla.
+- `src/level8_1.c`: fuera la traba de camara de las columnas (`L8_PIL_TRIG` / `L8_PIL_LOCK`, `pilHold` queda siempre en FALSE). La oleada de la puerta (3 morados) pasa de trigX 760 a 804: como la camara va a pies - 172, se dispara con la camara ya en su lockX (632), cuando la ultima columna (x 608, media de 16 px) ya salio por la izquierda. Ahi se frena la camara, se abre la puerta y salen los morados. Las columnas no hace falta romperlas.
+- `src/techno_tubes.c`: al romper una boquilla, `sfxBoom` y la explosion chica (`explosion_sprite`, la del TNT de los foot soldiers, 64x64, en PAL2 como en la autopista) sobre la boquilla; si no hay VRAM en ese cuadro se reintenta hasta 30 cuadros. Se libera en `ttRelease`. Ojo: si en ese momento hay una tortuga congelada, PAL2 tiene la paleta del hielo y la explosion sale con esos colores.
+- Solo chequeo de sintaxis (gcc, sin errores ni warnings). No probado en emulador (el entorno de pruebas se reinicio) ni en consola.
