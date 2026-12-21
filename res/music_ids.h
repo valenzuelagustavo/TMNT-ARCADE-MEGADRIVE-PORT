@@ -11,7 +11,7 @@
 #define MUSIC_PACK_TRACK(n)  ((const u8*)music_pack + (n))
 
 #define music_level1               MUSIC_PACK_TRACK( 0)   /* music/fire prueba samples switch bank.vgm */
-#define music_level2               MUSIC_PACK_TRACK( 1)   /* music/aprils room prueba samples switch bank.vgm */
+#define music_level2               MUSIC_PACK_TRACK( 1)   /* music/05 - April's Room (Scene 1-2).vgm */
 #define music_charselect           MUSIC_PACK_TRACK( 2)   /* music/03 - Choose Your Turtle.vgm */
 #define music_profiles             MUSIC_PACK_TRACK( 3)   /* music/02 - Character Profiles.vgm */
 #define music_credits              MUSIC_PACK_TRACK( 4)   /* music/00 - SanSenpai Credit.vgm */

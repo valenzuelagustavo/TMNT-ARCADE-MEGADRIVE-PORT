@@ -3,7 +3,7 @@
 # (reescribe el bloque MUSIC_PACK de res/audio.res y res/music_ids.h). Motivo: el rescomp de un XGM2 multi-pista COMPARTE las
 # muestras PCM iguales entre temas (las baterias del musico se repetian en cada tema: ~282 KB de PCM, ~72 KB distintas).
 music_level1|music/fire prueba samples switch bank.vgm
-music_level2|music/aprils room prueba samples switch bank.vgm
+music_level2|music/05 - April's Room (Scene 1-2).vgm
 music_charselect|music/03 - Choose Your Turtle.vgm
 music_profiles|music/02 - Character Profiles.vgm
 music_credits|music/00 - SanSenpai Credit.vgm

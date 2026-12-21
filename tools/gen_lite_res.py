@@ -53,9 +53,10 @@ FIRE_FULL = 'music/fire prueba samples switch bank.vgm'
 FIRE_SLIM = 'music/04 - Fire.vgm'
 # (17/12) Idem con otros 4 temas (April's Room, Parking Garage, Highway Blockade, Fight!): FULL toca las versiones nuevas del musico
 # ("... prueba samples ..."); LITE y MEGA5 conservan los originales. (20/12) Parking Garage, Highway Blockade y Fight! de FULL pasan a las
-# versiones corregidas del musico (06 - Fight! (Boss Fight), 14 - Parking Garage ..., 15 - Highway Blockade ...); April's Room y Fire siguen con la "prueba". SLIM_SWAPS = [(version de FULL, version de las ediciones recortadas)].
+# versiones corregidas del musico (06 - Fight! (Boss Fight), 14 - Parking Garage ..., 15 - Highway Blockade ...); (20/12, 2da tanda) April's Room tambien pasa a la version corregida del musico (05 - April's Room (Scene 1-2)) y Parking Garage /
+# Highway Blockade se actualizan con el mismo nombre de archivo; Fire sigue con la "prueba". SLIM_SWAPS = [(version de FULL, version de las ediciones recortadas)].
 SLIM_SWAPS = [(FIRE_FULL, FIRE_SLIM),
-              ('music/aprils room prueba samples switch bank.vgm', "music/05 - April's Room.vgm"),
+              ("music/05 - April's Room (Scene 1-2).vgm", "music/05 - April's Room.vgm"),
               ('music/14 - Parking Garage - The Factory (Scene 3-2 & Scene 5-1).vgm', 'music/11 - Parking Garage - The Factory.vgm'),
               ('music/15 - Highway Blockade (Scene 4-1).vgm', 'music/14 - Highway Blockade.vgm'),
               ('music/06 - Fight! (Boss Fight).vgm', 'music/06 - Fight!.vgm')]
