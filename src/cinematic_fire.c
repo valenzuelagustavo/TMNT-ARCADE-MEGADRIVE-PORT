@@ -487,32 +487,39 @@ static u16 roofLayerLoad(RoofLayer *L, u16 vram) {
     return (u16)(vram + L->img->tileset->numTile);
 }
 
-// Buffer de RAM por el que pasan los cuadros (los TILESET de los cuadros son FAR: ni el DMA en cola ni la
-// CPU pueden leerlos directo, la ventana de banco puede apuntar a otro lado). Lo reserva cada escena
-// (roofSceneA/C) y lo suelta al salir. Tamano: A sube la capa de atras (70 celdas) y la de adelante (114)
-// en el mismo cuadro, C una tanda de hasta ROOF_CHUNK celdas por vez.
+// Los cuadros pasan por RAM (los TILESET de los cuadros son FAR: ni el DMA en cola ni la CPU pueden leerlos
+// directo, la ventana de banco puede apuntar a otro lado). Tamano por cuadro: A sube la capa de atras (70
+// celdas) y la de adelante (114) en el mismo cuadro (5.888 B), C una tanda de hasta ROOF_CHUNK celdas.
+// (20/12) Antes era un buffer propio (roofBuf, MEM_alloc de 5.888 B en cada escena A y C): el heap libre del
+// juego anda por los 5.600-6.300 B y si no alcanzaba la escena se salteaba ENTERA sin avisar (reporte de un
+// tester: despues de terminar el juego, la partida nueva arrancaba sin Splinter ni la azotea y sin musica,
+// que entra en la escena A). Ahora usa el buffer temporal del DMA de SGDK (8 KB, ya reservado desde el
+// arranque): DMA_allocateAndQueueDma para lo que va en cola y DMA_allocateTemp para las cargas directas.
 #define ROOF_CHUNK      124                       // celdas por tanda (C: adelante va en 2 mitades)
-#define ROOF_BUF_BYTES  ((u32)(ROOF_A_BACK_N + ROOF_A_FRONT_N) * 32)    // 5888 >= 124 * 32
-static u8 *roofBuf = NULL;
 
-// Copia las celdas [from, from+count) del 'frame' de la capa al buffer (en 'bufOff') y devuelve su direccion.
-static const u32 *roofLayerStage(const RoofLayer *L, u16 frame, u16 from, u16 count, u16 bufOff) {
-    const u32 bytes = (u32)count * 32;
-    const u32 *src = L->anim->tiles + ((u32)(frame * L->n + from) * 8);
-    memcpy(roofBuf + bufOff, FAR_SAFE(src, bytes), bytes);
-    return (const u32 *)(roofBuf + bufOff);
+static const u32 *roofLayerSrc(const RoofLayer *L, u16 frame, u16 from) {
+    return L->anim->tiles + ((u32)(frame * L->n + from) * 8);
 }
 
-// Ubica los bloques de cuadros de la capa (cada uno: n tiles seguidos) y sube el cuadro 0 al bloque 0.
-// idx1 solo hace falta con doble bloque (escena C). Necesita roofBuf.
+// Ubica los bloques de cuadros de la capa (cada uno: n tiles seguidos) y sube el cuadro 0 al bloque 0
+// (DMA directo, de a ROOF_CHUNK celdas por el buffer temporal del DMA). idx1 solo hace falta con doble
+// bloque (escena C).
 static void roofLayerBlocks(RoofLayer *L, u16 idx0, u16 idx1) {
     L->animIdx[0] = idx0;
     L->animIdx[1] = idx1;
-    if (!L->n || !roofBuf) return;
+    if (!L->n) return;
     for (u16 from = 0; from < L->n; from += ROOF_CHUNK) {
         u16 cnt = (u16)(L->n - from);
         if (cnt > ROOF_CHUNK) cnt = ROOF_CHUNK;
-        VDP_loadTileData(roofLayerStage(L, 0, from, cnt, 0), (u16)(idx0 + from), cnt, DMA);
+        const u32 bytes = (u32)cnt * 32;
+        SYS_disableInts();              // SGDK: el buffer temporal se puede vaciar en una interrupcion
+        u8 *b = (u8 *)DMA_allocateTemp((u16)(bytes / 2));
+        if (b) {
+            memcpy(b, FAR_SAFE(roofLayerSrc(L, 0, from), bytes), bytes);
+            VDP_loadTileData((const u32 *)b, (u16)(idx0 + from), cnt, DMA);
+            DMA_releaseTemp((u16)(bytes / 2));
+        }
+        SYS_enableInts();
     }
 }
 
@@ -543,12 +550,15 @@ static void roofLayerDrawAll(const RoofLayer *L) {
     roofLayerCells(L, 64, 32);
 }
 
-// Carga (por DMA en cola, pasando por roofBuf en 'bufOff') las celdas [from, from+count) del 'frame' en el
-// bloque 'blk'. El buffer tiene que quedar intacto hasta el proximo vblank (la cola corre en roofTick).
+// Carga (por DMA en cola, pasando por el buffer temporal del DMA) las celdas [from, from+count) del 'frame'
+// en el bloque 'blk'. (20/12) 'bufOff' ya no se usa (era el lugar dentro de roofBuf). Si el buffer del cuadro
+// no alcanza, esa tanda no se sube (la capa queda un cuadro sin animar) en lugar de saltearse la escena.
 static void roofLayerFill(const RoofLayer *L, u16 blk, u16 frame, u16 from, u16 count, u16 bufOff) {
-    if (!L->n || !count || !roofBuf) return;
-    VDP_loadTileData(roofLayerStage(L, frame, from, count, bufOff),
-                     (u16)(L->animIdx[blk] + from), count, DMA_QUEUE);
+    (void)bufOff;
+    if (!L->n || !count) return;
+    const u32 bytes = (u32)count * 32;
+    u8 *b = (u8 *)DMA_allocateAndQueueDma(DMA_VRAM, (u16)((L->animIdx[blk] + from) * 32), (u16)(bytes / 2), 2);
+    if (b) memcpy(b, FAR_SAFE(roofLayerSrc(L, frame, from), bytes), bytes);
 }
 
 // Muestra el bloque 'blk': todas las celdas de la capa pasan a apuntarlo (solo tilemap, no hay DMA).
@@ -1069,24 +1079,14 @@ static bool roofSceneCBody(void) {
     return TRUE;
 }
 
-// (10/11) Las escenas A y C reservan el buffer de RAM de los cuadros (roofBuf) y lo sueltan al salir, salga
-// por donde salga (START incluido). Si no hay memoria se saltea la escena (no deberia pasar).
+// (10/11) Las escenas A y C reservaban aca el buffer de RAM de los cuadros (roofBuf) y si no habia memoria
+// se salteaban. (20/12) Ya no reservan nada: ver roofLayerFill.
 static bool roofSceneA(void) {
-    roofBuf = (u8 *)MEM_alloc(ROOF_BUF_BYTES);
-    if (!roofBuf) return TRUE;
-    bool ok = roofSceneABody();
-    MEM_free(roofBuf);
-    roofBuf = NULL;
-    return ok;
+    return roofSceneABody();
 }
 
 static bool roofSceneC(void) {
-    roofBuf = (u8 *)MEM_alloc(ROOF_BUF_BYTES);
-    if (!roofBuf) return TRUE;
-    bool ok = roofSceneCBody();
-    MEM_free(roofBuf);
-    roofBuf = NULL;
-    return ok;
+    return roofSceneCBody();
 }
 
 // ===========================================================================
