@@ -307,6 +307,9 @@ typedef struct {
     // (18/12) tope de enemigos TOTALES de la oleada con 2+ jugadores (0 = sin tope): se queda con los primeros
     // de la lista. NULL = ninguna. Para oleadas cuyos actores pesan mucho en VRAM (los del misil de la autopista).
     u8   (*waveCap2P)(s16 waveIdx);
+    // (20/12) Igual pero con CUALQUIER cantidad de jugadores (tambien 1P en Arcade, que suma extras de dificultad): tope de
+    // enemigos TOTALES de la oleada (0 = sin tope). NULL = ninguna. Lo usa la reja del Sewer (2 foots de espada, pedido de Gustavo).
+    u8   (*waveCap)(s16 waveIdx);
     // --- Salida ---
     SceneId       nextScene;    // al ganar
     // (21/10, nieve) RELLENO DE BG_A: un patron de aPatW x aPatH celdas (los

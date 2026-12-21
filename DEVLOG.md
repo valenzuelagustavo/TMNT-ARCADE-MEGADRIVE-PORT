@@ -10258,3 +10258,9 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 - `src/level3_1.c`: `.compactHud = HUDC_P1` (solo el marco del P1 compacto: -14 tiles de VRAM en vez de -28, y 7 sprites de hardware menos que con los tres compactos). Emulador: 0 cuadros sin el parche en la misma zona. 2P sigue llegando a 3 foots a la vez en las primeras oleadas; en la oleada de los caños el bot vio 2 (antes 3) y en la zona de la reja 2 en los dos casos (ahi la VRAM ya era el tope: postes 44 tiles + parche 30).
 - Los 3 foots de espada: esa oleada (x 748) tiene 3 desde el 08/11 (sale de los spawns del arcade). Antes de los DEVLOG 464/465 (18/12), con 2 jugadores la VRAM solo dejaba entrar a uno por vez; ahora entran hasta el tope de 2P (3, pedido de Gustavo). Con 1 jugador siempre fueron hasta 3. No se cambio.
 - Probado solo en el emulador. Falta consola.
+
+## 530 - 20/12 - Sewer (2-2): la reja con 2 foots de espada
+- Pedido de Gustavo (tras el reporte del tester, DEVLOG 529): en la reja de los postes, 2 foots de espada en vez de 3.
+- `src/level3_1.c`: la oleada de x 748 pasa a `{ SWD, SWD }` y `lvl31WaveCap` la topea en 2 en total, asi los extras de dificultad (2 jugadores: +50 %; Arcade con 1 jugador: +50 %) no la vuelven a subir.
+- `src/stage_level.c/.h`: `StageLevel.waveCap` nuevo, igual que `waveCap2P` pero con cualquier cantidad de jugadores (tope de enemigos TOTALES de la oleada; NULL / 0 = sin tope). Ningun otro nivel lo usa.
+- Emulador (bot con god mode): 1P y 2P salen 2 en total en esa oleada (en 1P los 2 a la vez; en 2P el bot vio de a uno, por la VRAM de la zona). Falta consola.

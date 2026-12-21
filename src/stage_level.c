@@ -1772,6 +1772,10 @@ SceneId stageLevelRun(const StageLevel* L) {
                 const u8 cap = L->waveCap2P(waveIdx);
                 if (cap && waveTot > cap) waveTot = cap;
             }
+            if (L->waveCap) {                          // (20/12) ver StageLevel.waveCap
+                const u8 cap = L->waveCap(waveIdx);
+                if (cap && waveTot > cap) waveTot = cap;
+            }
             // (18/11b) ultima oleada: se completa el total de la pelea larga
             if (L->fillTotal && waveIdx == (s16)L->nWaves - 1 && fillSpawned < L->fillTotal &&
                 (u16)fillSpawned + waveTot < L->fillTotal)

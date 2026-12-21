@@ -94,7 +94,9 @@ static const StageWave waves31[] = {
     // tuberias del primer plano (x 385..721 de la imagen) cubran toda la pantalla.
     {  568,  396, 6, { P, P, P, P, P, MO }, { WA, WA, WA, STAGE_PIPE_R, STAGE_PIPE_L, 7 }, { 643, 599, 555, 0, 0, 1 } },
     {  658,  486, 1, { MO }, { 6 }, { 2 } },
-    {  748,  576, 3, { SWD, SWD, SWD }, { +1, +1, +1 }, { 0, 0, 0 } },
+    // (20/12) La reja de los postes: 2 foots de espada (antes 3, los del arcade; pedido de Gustavo tras un reporte de un tester).
+    // Son 2 en TOTAL con cualquier cantidad de jugadores y dificultad: lvl31WaveCap no deja que los extras los suban.
+    {  748,  576, 2, { SWD, SWD }, { +1, +1 }, { 0, 0 } },
     {  844,  672, 4, { KN, KN, KN, MO }, { +1, +1, +1, 5 }, { 0, 0, 0, 3 } },
     // (04/12) Camara trabada en 816 (antes 800): con 800 el ultimo poste (x 797..813, la reja) asomaba en el borde izquierdo de
     // la pantalla; con 816 sale entero, se sueltan los postes (SW_POLE_CAM1) y se libera su VRAM. trigX = lockX + 172 (la camara
@@ -109,6 +111,9 @@ static const StageWave waves31[] = {
 #undef H
 #undef WA
 #undef MO
+
+#define LVL31_WAVE_GATE   6     // (20/12) indice en waves31 de la oleada de la reja (x 748)
+static u8 lvl31WaveCap(s16 i) { return (i == LVL31_WAVE_GATE) ? 2 : 0; }
 
 // ---------------------------------------------------------------------------
 // MISILES DEL AGUA (29/09)
@@ -1417,6 +1422,7 @@ static const StageLevel level31 = {
     // hueco de los Mousers (sewer_hole_4, el ultimo de la lista porque va detras de todo) se quedaba sin dibujar y parpadeaba
     // (reporte de un tester; medido en el emulador: 106 de 1500 cuadros sin el parche, 0 con HUDC_P1).
     .compactHud   = HUDC_P1,
+    .waveCap      = lvl31WaveCap,   // (20/12) la reja: 2 foots de espada en total
     .maxAlive2P   = 3,              // (04/12) 3 foots a la vez con 2 jugadores (antes el 2 de STAGE_MAX_ALIVE_2P); con 3-4 sigue en 2
     .waves        = waves31,
     .nWaves       = sizeof(waves31) / sizeof(waves31[0]),
