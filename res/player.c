@@ -2481,13 +2481,21 @@ static const u16 turtleEastmanPal[16] = {
     RGB24_TO_VDPCOLOR(0xE61800)    // 15 rojo claro (Mike, Raph)
 };
 
+static u16 megaPal[16];             // (21/12) MEGA con el indice 15 naranja (ver playerSheetPalette)
 const u16* playerSheetPalette(void) {
     if (colorMode == COLOR_MODE_COMICS) return turtleToysPal;      // (06/12) manda sobre ARCADE
     if (colorMode == COLOR_MODE_TOYS) return turtleToyFigPal;      // (17/12) idem: las hojas de COMICS con los colores de los munecos
     if (colorMode == COLOR_MODE_EASTMAN) return turtleEastmanPal;  // (13/12) idem
     const u16* base = ARCADE_COLORS() ? turtleArcadePal : leo_player.palette->data;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
-    // (20/12) MEGA: el indice 15 vuelve a ser el de la hoja (FF5700, en el VDP FF4900), como antes del 19/12: Raph rojo y Mike rojizo.
-    // (El 19/12 se paso a FF7300 / FF6D24 para el naranja de Mike y la bandana de Raph salia anaranjada: comparten ese indice.)
+    // (21/12) MEGA: el indice 15 (FF5700 en la hoja, FF4900 en el VDP: rojizo) pasa a FF7300 (FF6D00 en el VDP, el naranja de ARCADE) y
+    // queda SOLO para Mike: la hoja de Raph (raph_new_13x13.png) ya no usa el 15, toda su bandana va en el 14 (CE0000, un solo tono rojo),
+    // igual que su marco del HUD (frames_hud fila 3) y su invitacion del P2 (hud_2p anim 7). Historia: el 19/12 se probo FF7300 / FF6D24
+    // con Raph todavia en el 15 (bandana anaranjada) y el 20/12 se volvio a FF5700.
+    if (!ARCADE_COLORS()) {
+        for (u16 i = 0; i < 16; i++) megaPal[i] = base[i];
+        megaPal[15] = RGB24_TO_VDPCOLOR(0xFF7300);
+        base = megaPal;
+    }
     if (colorMode != COLOR_MODE_IDW) return base;
     for (u16 i = 0; i < 16; i++) idwPal[i] = base[i];
     idwPal[9]  = base[14];
