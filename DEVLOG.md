@@ -10264,3 +10264,7 @@ Pedido de Gustavo (captura del arcade con hasta donde llega Raph): las tortugas 
 - `src/level3_1.c`: la oleada de x 748 pasa a `{ SWD, SWD }` y `lvl31WaveCap` la topea en 2 en total, asi los extras de dificultad (2 jugadores: +50 %; Arcade con 1 jugador: +50 %) no la vuelven a subir.
 - `src/stage_level.c/.h`: `StageLevel.waveCap` nuevo, igual que `waveCap2P` pero con cualquier cantidad de jugadores (tope de enemigos TOTALES de la oleada; NULL / 0 = sin tope). Ningun otro nivel lo usa.
 - Emulador (bot con god mode): 1P y 2P salen 2 en total en esa oleada (en 1P los 2 a la vez; en 2P el bot vio de a uno, por la VRAM de la zona). Falta consola.
+
+## 531 - 20/12 - Creditos: el tester SegaJohn99 aparece como JOHN BARCUME
+- Pedido de Gustavo: en la pantalla de TESTER de los creditos (`crEntries`, `src/ending.c`) va "JOHN BARCUME" en lugar de "SEGAJOHN99". En los Special Thanks (`crThanks[]`) sigue "SEGAJOHN99" (no se pidio cambiarlo).
+- Solo texto (12 caracteres, letras y espacio de la fuente). No compilado ni visto en emulador.

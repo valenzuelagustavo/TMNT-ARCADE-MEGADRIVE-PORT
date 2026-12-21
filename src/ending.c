@@ -491,7 +491,7 @@ static const CreditEntry crEntries[] = {
     { TXT_ROLE_MUSIC,        LS_NONE, "SANSENPAI35",        NULL,         FALSE },
     { TXT_ROLE_ASSETS,       TXT_ROLE_GFX_ADAPT, "ROBSON RICARDO", NULL, FALSE },
     { TXT_ROLE_ASSETS,       TXT_ROLE_DEVELOPMENT, "RAY CASTELLO",   NULL, FALSE },
-    { TXT_ROLE_TESTER,       LS_NONE, "ROBOT-RANDOM",       "ZEROVOLT",   FALSE, { "SEGAJOHN99", NULL, NULL } },   // (01/11) (03/11) + ZeroVolt (24/11) + SegaJohn99
+    { TXT_ROLE_TESTER,       LS_NONE, "ROBOT-RANDOM",       "ZEROVOLT",   FALSE, { "JOHN BARCUME", NULL, NULL } },   // (01/11) (03/11) + ZeroVolt (24/11) + SegaJohn99 (20/12: con su nombre, John Barcume)
     // (03/12) Los Special Thanks de la comunidad ya no son pantallas tipeadas: van en su propia escena con scroll
     // vertical (crThanks, mas abajo). Antes eran 11 pantallas de 5 nombres.
 };
