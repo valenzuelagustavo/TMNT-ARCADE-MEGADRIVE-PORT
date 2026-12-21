@@ -37,6 +37,7 @@
 #include "level3_1_limits.h"   // lvl31WalkTop (generado)
 #include "level3_1_fgtop.h"    // lvl31FgTopX (generado, tools/gen_level3_1_bg.py)
 #include "stage_level.h"
+#include "hud.h"               // (20/12) HUDC_P1
 #include "enemy.h"             // ENEMY_TYPE_*
 #include "baxter.h"
 #include "slash_boss.h"      // (04/12) Slash: la pelea entre Baxter y la escena final
@@ -1410,7 +1411,12 @@ static const StageLevel level31 = {
     .ledgeTop     = LVL31_LEDGE_TOP,
     .ledgeBot     = LVL31_LEDGE_BOT,
     .ledgeInBoss  = TRUE,           // (03/12) como en el arcade: los dos pisos siguen durante la pelea con Baxter
-    .compactHud   = TRUE,           // (18/12) HUD compacto: -28 tiles de sprites; sin esto, con CPU/2P entraba UN solo enemigo (DEVLOG 464)
+    // (18/12) HUD compacto: -28 tiles de sprites; sin esto, con CPU/2P entraba UN solo enemigo (DEVLOG 464).
+    // (20/12) Solo el marco del P1 (HUDC_P1: -14 tiles en vez de -28): los tres compactos usan 22-26 sprites de hardware en vez de
+    // 12 y en la reja de los postes (6 postes de 6 sprites cada uno) se llegaba al tope de 80 del VDP: el parche de la pared del
+    // hueco de los Mousers (sewer_hole_4, el ultimo de la lista porque va detras de todo) se quedaba sin dibujar y parpadeaba
+    // (reporte de un tester; medido en el emulador: 106 de 1500 cuadros sin el parche, 0 con HUDC_P1).
+    .compactHud   = HUDC_P1,
     .maxAlive2P   = 3,              // (04/12) 3 foots a la vez con 2 jugadores (antes el 2 de STAGE_MAX_ALIVE_2P); con 3-4 sigue en 2
     .waves        = waves31,
     .nWaves       = sizeof(waves31) / sizeof(waves31[0]),
