@@ -1,8 +1,11 @@
 #include "pause_menu.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "hud.h"       // playerJoy
 #include "level1.h"    // hud_font: la fuente que cargan los tres niveles
 #include "audio.h"     // pause_sfx
 #include "text.h"      // (29/11) textos en ingles / espanol / portugues
+#include "stage_level.h" // (07/12) stageMusicChoice*: elegir el tema (Mega / Arcade) desde la pausa
+#include "demo.h"        // (10/12) demo del modo atracto: demoPoll
 
 // ===========================================================================
 // PAUSA + SELECTOR DE NIVELES — ver pause_menu.h
@@ -42,12 +45,13 @@
 // nivel: agregarlo aca (hasta 3 subniveles por fila).
 #define MAX_SUB 3
 typedef struct {
-    const char* name;
+    LStr        name;      // (16/12) LStr: ver text.h
     u8          n;
     const char* sub[MAX_SUB];
     SceneId     scene[MAX_SUB];
 } PauseRow;
 
+#include "text_static_on.h"
 static const PauseRow levelRows[] = {
     // (18/10) Recorrido nuevo (ver scenes.h): 2 niveles por SCENE. Los
     // niveles del port de NES (3-1, 5-2) son por ahora la pantalla provisoria.
@@ -59,6 +63,7 @@ static const PauseRow levelRows[] = {
     { TXT_SCENE_6, 2, { "6-1", "6-2" }, { SCENE_8_1,  SCENE_9_1 } },
     { TXT_PAUSE_FINAL, 2, { "EPI", "CRE" }, { SCENE_EPILOGUE, SCENE_STAFF_CREDITS } },
 };
+#include "text_static_off.h"
 #define LEVEL_ROWS  ((u16)(sizeof(levelRows) / sizeof(levelRows[0])))
 #define ITEMS       ((u16)(LEVEL_ROWS + 1))   // item 0 = SEGUIR
 
@@ -137,7 +142,9 @@ static void restoreUnderBox(void) {
             VDP_setTileMapXY(BG_A, savedMap[r * PAUSE_BOX_W + c], planeCol(c),
                              boxRow(r));
     VDP_loadTileData(savedSolid, SOLID_TILE, 1, CPU);
-    VDP_loadTileData(hud_font.tiles, TILE_FONT_INDEX, hud_font.numTile, CPU);
+    // (17/12) VDP_loadTileSet (FAR_SAFE adentro): en espanol / portugues la fuente con acentos (hud_font_lat) esta en la zona FAR y
+    // leer ->tiles crudo daba tiles de otro banco: texto roto en la pausa y en el HUD al volver (reporte del musico, FULL con selector).
+    VDP_loadTileSet(LRESLAT(hud_font), TILE_FONT_INDEX, CPU);
 }
 
 // Indice del color mas oscuro de PAL1 (sin contar el 0, que es transparente).
@@ -159,8 +166,10 @@ static u8 darkestPal1(void) {
 // (con el selector, que es de prueba, si se pintan: "1-1", "2-1"...).
 #define FONT_DIGIT0  ('0' - 32)
 static void opaqueFont(u8 bg, bool digits) {
-    const u32* src = hud_font.tiles;
-    u16 total = hud_font.numTile;
+    const TileSet* fnt = LRESLAT(hud_font);
+    u16 total = fnt->numTile;
+    // (17/12) FAR_SAFE: ver restoreUnderBox. El pedido de banco se hace aca, sin otra llamada FAR_SAFE en el medio del bucle.
+    const u32* src = (const u32*) FAR_SAFE(fnt->tiles, (u32)total * 32);
     for (u16 t0 = 1; t0 < total; t0 += 8) {
         u16 n = (u16)((total - t0 < 8) ? (total - t0) : 8);
         if (!digits && t0 + n > FONT_DIGIT0 && t0 < FONT_DIGIT0 + 10) {
@@ -219,9 +228,29 @@ static void boxTextCentered(const char* s, u16 relY) {
     boxText(s, (u16)((PAUSE_BOX_W - textLen(s)) / 2), relY);
 }
 
+// (07/12) Linea "MUSIC: MEGA" / "MUSIC: ARCADE" (solo en los niveles con tema propio de Mega Mode, ver stageMusicChoiceAvail).
+static void drawMusicLine(u16 relY) {
+    char buf[PAUSE_BOX_W];
+    u16 n = 0;
+    for (const char* a = TXT_PAUSE_MUSIC; *a && n < 12; a++) buf[n++] = *a;
+    buf[n++] = ':';
+    buf[n++] = ' ';
+    for (const char* b = stageMusicChoiceArcade() ? TXT_PAUSE_MUS_ARC : TXT_PAUSE_MUS_MEGA; *b && n < PAUSE_BOX_W - 1; b++) buf[n++] = *b;
+    buf[n] = 0;
+    boxClear(0, relY, PAUSE_BOX_W);
+    boxTextCentered(buf, relY);
+}
+
 static u16 selItem;     // 0 = SEGUIR, 1.. = fila de levelRows
 static u8  selSub;
 static u16 firstItem;   // primer item visible (scroll)
+
+// (20/12) En ARCADE no existen los niveles exclusivos de Mega Mode (Central Park 3-1, el dojo 5-2: gameModeSkip los salta en el
+// recorrido): el selector tampoco los ofrece (ni se dibujan ni se puede parar el cursor en ellos). En Mega estan todos.
+static bool subOk(u16 item, u8 s) {
+    const SceneId sc = levelRows[item - 1].scene[s];
+    return (bool)(gameModeSkip(sc) == sc);
+}
 
 // Dibuja un item; 'on' = FALSE lo borra (para el parpadeo del seleccionado).
 static void drawItem(u16 item, bool blinkOff) {
@@ -233,8 +262,9 @@ static void drawItem(u16 item, bool blinkOff) {
         return;
     }
     const PauseRow* r = &levelRows[item - 1];
-    boxText(r->name, COL_NAME, y);
+    boxText(LSTR(r->name), COL_NAME, y);
     for (u8 s = 0; s < r->n; s++) {
+        if (!subOk(item, s)) continue;
         if (blinkOff && selItem == item && selSub == s) continue;
         boxText(r->sub[s], (u16)(COL_SUB0 + s * SUB_STEP), y);
     }
@@ -252,6 +282,12 @@ static void clampSub(void) {
     if (selItem == 0) { selSub = 0; return; }
     u8 n = levelRows[selItem - 1].n;
     if (selSub >= n) selSub = (u8)(n - 1);
+    if (subOk(selItem, selSub)) return;
+    // (20/12) ese subnivel no esta en este modo: el disponible mas cercano
+    for (u8 d = 1; d < n; d++) {
+        if (selSub >= d && subOk(selItem, (u8)(selSub - d))) { selSub = (u8)(selSub - d); return; }
+        if (selSub + d < n && subOk(selItem, (u8)(selSub + d))) { selSub = (u8)(selSub + d); return; }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -273,6 +309,8 @@ void pauseReset(void) {
 }
 
 SceneId pausePoll(Player** pls, u8 nPl) {
+    // (10/12) En la demo no hay pausa: un boton la corta (seleccion de jugadores) y el reloj la termina (perfiles).
+    if (demoMode) return demoPoll(pls, nPl);
     u16 joy = JOY_readJoypad(playerJoy(0));
     bool pressed = (joy & BUTTON_START) && !(prevJoy & BUTTON_START);
     prevJoy = joy;
@@ -295,17 +333,30 @@ SceneId pausePoll(Player** pls, u8 nPl) {
     SceneId result = PAUSE_NO_JUMP;
 
     const bool withSelect = levelSelectOn;
+    // (07/12) Mega Mode + tema propio (The Sewer): la pausa deja elegir entre el tema de Mega y el del Arcade (A, o izquierda /
+    // derecha en la pausa simple). El tema nuevo arranca al salir de la pausa. Fila de la linea: 1 con el selector, 3 sin el.
+    const bool musicOpt = stageMusicChoiceAvail();
+    const bool startArcade = stageMusicChoiceArcade();
+    const u16 musicRow = withSelect ? 1 : 3;
     if (withSelect) {
         boxTextCentered(TXT_PAUSE, ROW_TITLE);
         boxTextCentered(TXT_PAUSE_SELECT, ROW_HINT);
+        if (musicOpt) { drawMusicLine(musicRow); boxTextCentered(TXT_PAUSE_MUS_HINT, 6); }
         // Arranca siempre en RESUME (SEGUIR): START, START sale de la pausa.
         selItem = 0;
         selSub = 0;
         firstItem = 0;
         drawItems(FALSE);
     } else {
-        boxTextCentered(TXT_PAUSE, 2);
-        boxTextCentered(TXT_PAUSE_RESUME, 5);
+        if (musicOpt) {
+            boxTextCentered(TXT_PAUSE, 1);
+            drawMusicLine(musicRow);
+            boxTextCentered(TXT_PAUSE_RESUME, 5);
+            boxTextCentered(TXT_PAUSE_MUS_HINT, 6);
+        } else {
+            boxTextCentered(TXT_PAUSE, 2);
+            boxTextCentered(TXT_PAUSE_RESUME, 5);
+        }
     }
 
     u16 blink = 0;
@@ -322,6 +373,10 @@ SceneId pausePoll(Player** pls, u8 nPl) {
         u16 hit = (u16)(joy & ~prevJoy);
         prevJoy = joy;
 
+        if (musicOpt && ((hit & BUTTON_A) || (!withSelect && (hit & (BUTTON_LEFT | BUTTON_RIGHT))))) {
+            stageMusicChoiceToggle();
+            drawMusicLine(musicRow);
+        }
         if (!withSelect) {
             if (hit & BUTTON_START) break;
             continue;
@@ -329,9 +384,14 @@ SceneId pausePoll(Player** pls, u8 nPl) {
         bool moved = FALSE;
         if ((hit & BUTTON_UP) && selItem > 0)               { selItem--; moved = TRUE; }
         if ((hit & BUTTON_DOWN) && selItem + 1 < ITEMS)     { selItem++; moved = TRUE; }
-        if ((hit & BUTTON_LEFT) && selSub > 0)              { selSub--;  moved = TRUE; }
-        if ((hit & BUTTON_RIGHT) && selItem > 0 &&
-            selSub + 1 < levelRows[selItem - 1].n)          { selSub++;  moved = TRUE; }
+        if ((hit & BUTTON_LEFT) && selItem > 0) {           // (20/12) saltea los subniveles que no estan en este modo
+            for (s16 q = (s16)selSub - 1; q >= 0; q--)
+                if (subOk(selItem, (u8)q)) { selSub = (u8)q; moved = TRUE; break; }
+        }
+        if ((hit & BUTTON_RIGHT) && selItem > 0) {
+            for (u8 q = (u8)(selSub + 1); q < levelRows[selItem - 1].n; q++)
+                if (subOk(selItem, q)) { selSub = q; moved = TRUE; break; }
+        }
         if (moved) {
             clampSub();
             if (selItem < firstItem) firstItem = selItem;
@@ -354,7 +414,9 @@ SceneId pausePoll(Player** pls, u8 nPl) {
     // --- Cerrar --------------------------------------------------------------
     restoreUnderBox();
     if (result == PAUSE_NO_JUMP) {
-        XGM2_resume();
+        // (07/12) Si se cambio de tema, el nuevo arranca de cero (XGM2_playTrack limpia la pausa); si no, se sigue donde estaba.
+        if (musicOpt && stageMusicChoiceArcade() != startArcade) stageMusicChoiceApply();
+        else XGM2_resume();
         return PAUSE_NO_JUMP;
     }
 

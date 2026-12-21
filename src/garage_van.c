@@ -3,6 +3,7 @@
 // Ver garage_van.h.
 // ===========================================================================
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "garage_van.h"
 #include "level4_1.h"          // van_tiles, van_map, pal_van, garage_cone (rescomp, NEAR)
 #include "level4_1_far.h"      // lets_move_bubble (FAR)
@@ -397,8 +398,8 @@ bool vanUpdate(Player** pls, u8 nPl, s16 camX) {
         shy = on ? VAN_BUMP_DY : 0;
         if (t == VAN_BUB_T) {
             XGM2_playPCMEx(lets_move_vo, sizeof(lets_move_vo), VAN_BUB_VOL_CH, 15, TRUE, FALSE);
-            if (!bub && SPR_getLargestFreeVRAMBlock() >= lets_move_bubble.maxNumTile) {
-                bub = SPR_addSprite(&lets_move_bubble, VAN_BUB_X, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+            if (!bub && SPR_getLargestFreeVRAMBlock() >= LRES(lets_move_bubble)->maxNumTile) {
+                bub = SPR_addSprite(LRES(lets_move_bubble), VAN_BUB_X, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
                 if (bub) SPR_setDepth(bub, SPR_MIN_DEPTH);
             }
         }

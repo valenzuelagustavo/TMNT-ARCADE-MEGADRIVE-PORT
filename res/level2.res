@@ -35,6 +35,9 @@ IMAGE bg_test "images/lvl_1_scene/bg_nivel1_2.png" NONE
 // (22/09) Humo nuevo: tiles UNICOS de cada frame (3 filas de tiles, una por
 // frame) + el mapa en src/smoke_lvl1_2.h. Ahora va en PAL0 con el fondo.
 TILESET smoke_tiles "sprites/smoke_lvl1_2.png" NONE NONE
+// (15/12) Fuego de primer plano de la sala con la paleta de la sala (PAL0): 8 cuadros de 64x64, igual que fire_tiles del 1-1
+// (NONE NONE: se indexa directo desde la ROM). Lo arma tools/gen_fuego_humo_sala.py a partir de "CHAMAS SALA.png" del artista.
+TILESET fire12_tiles "sprites/fire_strip_sala.png" NONE NONE
 
 // =============================================================================
 // Jefe Rocksteady (pasillo en llamas)

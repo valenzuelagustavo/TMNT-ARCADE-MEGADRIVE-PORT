@@ -77,6 +77,7 @@
 // ===========================================================================
 
 #include "scenes.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "roof_april_far.h"   // (23/10, mapper) roof_a_*/roof_bg_b/roof_c_*, roof_climb, roof_climb_far,
                           // roof_tiny, roof_far, roof_near, roof_splinter, roof_baloon y (10/11) los cuadros
                           // roof_[ac]_{back,front}_anim del humo/fuego (FAR: se leen con FAR_SAFE)
@@ -234,13 +235,15 @@
 // con A y B tales que el vertice queda CLIMB_RISE px arriba del arranque y el
 // final en CLIMB_END_Y:  A = 2R + 2*sqrt(R*(R+D)),  B = A + D  (R = 96,
 // D = END_Y - FROM_Y = 44)  ->  A = 424, B = 468, vertice en t = A/2B = 0,45.
+// (20/12) Llegan MAS ALTO, como el arcade (captura de Gustavo: Raph llega unos 18 px mas arriba): R = 96 -> 114
+// ->  A = 496, B = 540 (vertice en t = 0,459, 114 px arriba del arranque).
 // La X avanza pareja; con TO_X = 212 el vertice cae en x ~164.
 #define CLIMB_FROM_X       124
 #define CLIMB_FROM_Y       206
 #define CLIMB_TO_X         212
 #define CLIMB_END_Y        250   // pies al final: ya fuera de cuadro o detras del borde
-#define CLIMB_ARC_A        424
-#define CLIMB_ARC_B        468
+#define CLIMB_ARC_A        496   // (20/12) antes 424 (R = 114, ver arriba)
+#define CLIMB_ARC_B        540   // (20/12) antes 468
 // Borde del techo: la linea donde empieza el piso gris de la azotea, medida
 // sobre ese fondo (256x224): y ~ 132 + 0,453*x (a partir de x~205 cae debajo de la
 // pantalla). Una tortuga que YA paso el vertice y tiene los pies mas abajo que
@@ -395,9 +398,7 @@ static Sprite *roofSpr[C_ARRIVALS];   // Escena C: uno por LLEGADA (no por
                                       // del juego (169 tiles c/u) en VRAM.
 
 // Hojas del juego indexadas como personajeSeleccionado: 0=Leo 1=Mike 2=Don 3=Raph
-static const SpriteDefinition* const charSheet[4] = {
-    &leo_player, &mike_player, &don_player, &raph_player
-};
+// (06/12) la elige playerSheetDef() (COLOR MODE COMICS: hojas recoloreadas)
 
 static u16 roofPal[64];         // CRAM completa de la escena en curso
 static const u16 roofBlack[64] = { 0 };
@@ -486,32 +487,39 @@ static u16 roofLayerLoad(RoofLayer *L, u16 vram) {
     return (u16)(vram + L->img->tileset->numTile);
 }
 
-// Buffer de RAM por el que pasan los cuadros (los TILESET de los cuadros son FAR: ni el DMA en cola ni la
-// CPU pueden leerlos directo, la ventana de banco puede apuntar a otro lado). Lo reserva cada escena
-// (roofSceneA/C) y lo suelta al salir. Tamano: A sube la capa de atras (70 celdas) y la de adelante (114)
-// en el mismo cuadro, C una tanda de hasta ROOF_CHUNK celdas por vez.
+// Los cuadros pasan por RAM (los TILESET de los cuadros son FAR: ni el DMA en cola ni la CPU pueden leerlos
+// directo, la ventana de banco puede apuntar a otro lado). Tamano por cuadro: A sube la capa de atras (70
+// celdas) y la de adelante (114) en el mismo cuadro (5.888 B), C una tanda de hasta ROOF_CHUNK celdas.
+// (20/12) Antes era un buffer propio (roofBuf, MEM_alloc de 5.888 B en cada escena A y C): el heap libre del
+// juego anda por los 5.600-6.300 B y si no alcanzaba la escena se salteaba ENTERA sin avisar (reporte de un
+// tester: despues de terminar el juego, la partida nueva arrancaba sin Splinter ni la azotea y sin musica,
+// que entra en la escena A). Ahora usa el buffer temporal del DMA de SGDK (8 KB, ya reservado desde el
+// arranque): DMA_allocateAndQueueDma para lo que va en cola y DMA_allocateTemp para las cargas directas.
 #define ROOF_CHUNK      124                       // celdas por tanda (C: adelante va en 2 mitades)
-#define ROOF_BUF_BYTES  ((u32)(ROOF_A_BACK_N + ROOF_A_FRONT_N) * 32)    // 5888 >= 124 * 32
-static u8 *roofBuf = NULL;
 
-// Copia las celdas [from, from+count) del 'frame' de la capa al buffer (en 'bufOff') y devuelve su direccion.
-static const u32 *roofLayerStage(const RoofLayer *L, u16 frame, u16 from, u16 count, u16 bufOff) {
-    const u32 bytes = (u32)count * 32;
-    const u32 *src = L->anim->tiles + ((u32)(frame * L->n + from) * 8);
-    memcpy(roofBuf + bufOff, FAR_SAFE(src, bytes), bytes);
-    return (const u32 *)(roofBuf + bufOff);
+static const u32 *roofLayerSrc(const RoofLayer *L, u16 frame, u16 from) {
+    return L->anim->tiles + ((u32)(frame * L->n + from) * 8);
 }
 
-// Ubica los bloques de cuadros de la capa (cada uno: n tiles seguidos) y sube el cuadro 0 al bloque 0.
-// idx1 solo hace falta con doble bloque (escena C). Necesita roofBuf.
+// Ubica los bloques de cuadros de la capa (cada uno: n tiles seguidos) y sube el cuadro 0 al bloque 0
+// (DMA directo, de a ROOF_CHUNK celdas por el buffer temporal del DMA). idx1 solo hace falta con doble
+// bloque (escena C).
 static void roofLayerBlocks(RoofLayer *L, u16 idx0, u16 idx1) {
     L->animIdx[0] = idx0;
     L->animIdx[1] = idx1;
-    if (!L->n || !roofBuf) return;
+    if (!L->n) return;
     for (u16 from = 0; from < L->n; from += ROOF_CHUNK) {
         u16 cnt = (u16)(L->n - from);
         if (cnt > ROOF_CHUNK) cnt = ROOF_CHUNK;
-        VDP_loadTileData(roofLayerStage(L, 0, from, cnt, 0), (u16)(idx0 + from), cnt, DMA);
+        const u32 bytes = (u32)cnt * 32;
+        SYS_disableInts();              // SGDK: el buffer temporal se puede vaciar en una interrupcion
+        u8 *b = (u8 *)DMA_allocateTemp((u16)(bytes / 2));
+        if (b) {
+            memcpy(b, FAR_SAFE(roofLayerSrc(L, 0, from), bytes), bytes);
+            VDP_loadTileData((const u32 *)b, (u16)(idx0 + from), cnt, DMA);
+            DMA_releaseTemp((u16)(bytes / 2));
+        }
+        SYS_enableInts();
     }
 }
 
@@ -542,12 +550,15 @@ static void roofLayerDrawAll(const RoofLayer *L) {
     roofLayerCells(L, 64, 32);
 }
 
-// Carga (por DMA en cola, pasando por roofBuf en 'bufOff') las celdas [from, from+count) del 'frame' en el
-// bloque 'blk'. El buffer tiene que quedar intacto hasta el proximo vblank (la cola corre en roofTick).
+// Carga (por DMA en cola, pasando por el buffer temporal del DMA) las celdas [from, from+count) del 'frame'
+// en el bloque 'blk'. (20/12) 'bufOff' ya no se usa (era el lugar dentro de roofBuf). Si el buffer del cuadro
+// no alcanza, esa tanda no se sube (la capa queda un cuadro sin animar) en lugar de saltearse la escena.
 static void roofLayerFill(const RoofLayer *L, u16 blk, u16 frame, u16 from, u16 count, u16 bufOff) {
-    if (!L->n || !count || !roofBuf) return;
-    VDP_loadTileData(roofLayerStage(L, frame, from, count, bufOff),
-                     (u16)(L->animIdx[blk] + from), count, DMA_QUEUE);
+    (void)bufOff;
+    if (!L->n || !count) return;
+    const u32 bytes = (u32)count * 32;
+    u8 *b = (u8 *)DMA_allocateAndQueueDma(DMA_VRAM, (u16)((L->animIdx[blk] + from) * 32), (u16)(bytes / 2), 2);
+    if (b) memcpy(b, FAR_SAFE(roofLayerSrc(L, frame, from), bytes), bytes);
 }
 
 // Muestra el bloque 'blk': todas las celdas de la capa pasan a apuntarlo (solo tilemap, no hay DMA).
@@ -747,7 +758,7 @@ static bool roofSceneABody(void) {
     SPR_setAnimAndFrame(splinterSpr, 0, SPL_FRAME_IDLE);
     SPR_setDepth(splinterSpr, -1);   // Splinter, en la vereda, delante de todos
 
-    baloonSpr = SPR_addSprite(&roof_baloon, BAL_X, BAL_Y,
+    baloonSpr = SPR_addSprite(LRES(roof_baloon), BAL_X, BAL_Y,
                               TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
     if (!baloonSpr) return FALSE;
     SPR_setVisibility(baloonSpr, HIDDEN);
@@ -934,9 +945,12 @@ static bool roofSceneB(void) {
 // Anclaje por los pies + profundidad por altura: la que esta mas abajo en
 // pantalla tapa a las de atras (y a Mike, que cae ultimo y mas abajo, lo deja
 // justo por delante de Raph).
-static void roofPlaceFeet(Sprite *s, s16 fx, s16 fy) {
+// (20/12) 'back' > 0 manda al sprite DETRAS de todos los demas (Mike, que cae encima de Leo y queda sentado:
+// antes, por estar mas abajo, quedaba por delante de Don al pasar al lado). Mas profundidad = mas atras.
+#define ROOF_BACK_DEPTH  256
+static void roofPlaceFeet(Sprite *s, s16 fx, s16 fy, bool back) {
     SPR_setPosition(s, fx - PLAYER_SPRITE_W / 2, fy - PLAYER_FOOT_OFFSET);
-    SPR_setDepth(s, (s16)(ROOF_SCREEN_H - fy));
+    SPR_setDepth(s, (s16)(ROOF_SCREEN_H - fy + (back ? ROOF_BACK_DEPTH : 0)));
 }
 
 // (20/10) Setea anim+frame con CLAMP al largo real de la anim de ESA hoja.
@@ -1011,7 +1025,7 @@ static bool roofSceneCBody(void) {
                 continue;
             }
             if (!roofSpr[i]) {
-                roofSpr[i] = SPR_addSprite(charSheet[arriveChar[i]], 0, 0,
+                roofSpr[i] = SPR_addSprite(playerSheetDef((u8)arriveChar[i]), 0, 0,
                                  TILE_ATTR(PAL1, FALSE, FALSE, C_WALK_FLIP));
                 if (!roofSpr[i]) continue;
                 // Control MANUAL de frame durante toda la llegada (caida
@@ -1032,16 +1046,16 @@ static bool roofSceneCBody(void) {
                 s16 fy = (s16)((lerpS(C_FALL_FROM_Y, ly, e, T_C_FALL)
                               + accelS(C_FALL_FROM_Y, ly, e, T_C_FALL)) / 2);
                 roofSetAF(roofSpr[i], ANIM_JUMP, C_JUMP_LAND_FRAME);
-                roofPlaceFeet(roofSpr[i], fx, fy);
+                roofPlaceFeet(roofSpr[i], fx, fy, arriveDown[i] != 0);
             } else if (e < endDown) {
                 // --- Mike: cayo encima de Leo y queda SENTADO en el piso (29/11: frame 0 de ANIM_GET_UP_2,
                 //     fijo todo el tiempo que esta caido; antes la pose de tirado de HIT_BEHIND_2) ---
                 roofSetAF(roofSpr[i], ANIM_GET_UP_2, C_SIT_FRAME);
-                roofPlaceFeet(roofSpr[i], lx, ly);
+                roofPlaceFeet(roofSpr[i], lx, ly, arriveDown[i] != 0);
             } else if (e < endGetUp) {
                 // --- ...y se para: agachado para incorporarse (frame 2 de ANIM_GET_UP_2) y de ahi camina ---
                 roofSetAF(roofSpr[i], ANIM_GET_UP_2, C_STAND_FRAME);
-                roofPlaceFeet(roofSpr[i], lx, ly);
+                roofPlaceFeet(roofSpr[i], lx, ly, arriveDown[i] != 0);
             } else {
                 // --- "Toca el piso": recien ACA arranca a caminar ---
                 // Recta pura del punto de caida al umbral (antes tenian un
@@ -1054,7 +1068,7 @@ static bool roofSceneCBody(void) {
                 s16 fy = lerpS(ly, C_DOOR_Y, lt, arriveWalkT[i]);
                 u16 fr = (u16)((lt / C_WALK_ANIM_PERIOD) % C_WALK_FRAMES);
                 roofSetAF(roofSpr[i], C_WALK_ANIM, fr);
-                roofPlaceFeet(roofSpr[i], fx, fy);
+                roofPlaceFeet(roofSpr[i], fx, fy, arriveDown[i] != 0);
             }
         }
 
@@ -1065,24 +1079,14 @@ static bool roofSceneCBody(void) {
     return TRUE;
 }
 
-// (10/11) Las escenas A y C reservan el buffer de RAM de los cuadros (roofBuf) y lo sueltan al salir, salga
-// por donde salga (START incluido). Si no hay memoria se saltea la escena (no deberia pasar).
+// (10/11) Las escenas A y C reservaban aca el buffer de RAM de los cuadros (roofBuf) y si no habia memoria
+// se salteaban. (20/12) Ya no reservan nada: ver roofLayerFill.
 static bool roofSceneA(void) {
-    roofBuf = (u8 *)MEM_alloc(ROOF_BUF_BYTES);
-    if (!roofBuf) return TRUE;
-    bool ok = roofSceneABody();
-    MEM_free(roofBuf);
-    roofBuf = NULL;
-    return ok;
+    return roofSceneABody();
 }
 
 static bool roofSceneC(void) {
-    roofBuf = (u8 *)MEM_alloc(ROOF_BUF_BYTES);
-    if (!roofBuf) return TRUE;
-    bool ok = roofSceneCBody();
-    MEM_free(roofBuf);
-    roofBuf = NULL;
-    return ok;
+    return roofSceneCBody();
 }
 
 // ===========================================================================

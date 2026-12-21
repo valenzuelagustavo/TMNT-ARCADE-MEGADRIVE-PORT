@@ -85,7 +85,7 @@ tire = render(synth([(0x13F0, S4, 0x99, -32, 64)]))
 tr = tire.crop((128, 176, 192, 240))
 
 # --- a la paleta del morado (PAL2) -------------------------------------------------------------
-fim = Image.open(ROOT / 'res/sprites/foot_soldier_purple_13x13.png')
+fim = Image.open(ROOT / 'res/sprites/soldiers/foot_soldier_purple_13x13.png')
 fp = fim.getpalette()[:48]
 fpal = [tuple(fp[i * 3:i * 3 + 3]) for i in range(16)]
 cache = {}

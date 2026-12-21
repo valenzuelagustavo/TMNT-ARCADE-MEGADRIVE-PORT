@@ -3,8 +3,12 @@
 #include "hud.h"     // (31/10) hudHealSoon
 #include "audio.h"   // foot_soldier_explode (la llave), hit_foot_sfx, shuriken_throw_sfx
 #include "sfx_mix.h"
+#include "fast_lerp.h"   // (10/12) lerpDiv16: la pared diagonal sin __mulsi3/__divsi3
 #include "baxter_boom.h"   // (20/11) la dinamita explota con la explosion de Baxter
 #include "stage_level.h"   // (14/11) stageShakeAmp: vibracion al golpe contra la pantalla
+#if TMNT_FULL
+#include "level_snow_far.h"   // (20/12) foot_soldier_ice (FAR): la hoja del foot de hielo, con la bola de nieve en la mano
+#endif
 
 // Ancho visible de la MegaDrive en píxeles. Se redefine localmente (igual
 // que en scenes.c/intro_arcade.c) para no acoplar enemy.c a un header de
@@ -19,6 +23,17 @@
 static void enemyAutoBack(Enemy* e) {
     // (10/10) Venia de un paso con frames a mano: auto-animacion de vuelta.
     if (e->manualAnim) { e->manualAnim = 0; SPR_setAutoAnimation(e->sprite, TRUE); }
+}
+
+// (02/12) Arranca el agarre por la espalda: el soldier pasa a su fila ENEMY_ANIM_HELD (cuadros a mano: los
+// elige la tortuga, player.c heldFootFollow) y se registra en la tortuga que sujeta.
+static void enemyHeldStart(Enemy* e, Player* gp) {
+    enemyAutoBack(e);
+    e->anim = ENEMY_ANIM_HELD;
+    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_HELD, 0);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+    e->manualAnim = 1;
+    playerHeldFootOn(gp, e->sprite);
 }
 
 static void enemySetAnim(Enemy* e, u8 anim, bool loop) {
@@ -39,6 +54,37 @@ static void enemyRestartAnim(Enemy* e, u8 anim, bool loop) {
     e->anim = anim;
     SPR_setAnimAndFrame(e->sprite, anim, 0);
     SPR_setAnimationLoop(e->sprite, loop);
+}
+
+// (11/12) La fila CIRCLE del morado va a ENEMY_CIRCLE_TICKS por cuadro y no a los 4 de toda la hoja: el motor llama
+// a esto en cada cambio de cuadro y ahi se estira el tiempo del cuadro nuevo (las otras filas no se tocan).
+static void enemyCircleFrameCb(Sprite* s) {
+    if (s->animInd == ENEMY_ANIM_CIRCLE) s->timer = ENEMY_CIRCLE_TICKS;
+}
+
+// (02/12) TRUE si es el morado y su hoja trae la fila 'row' (las filas nuevas del 02/12: 26..30).
+static bool enemyPurpleHasRow(const Enemy* e, s16 row) {
+    return e->type == ENEMY_TYPE_FOOT_SOLDIER && e->sprite && e->sprite->definition &&
+           row < (s16)e->sprite->definition->numAnimation;
+}
+
+// (15/12) EMBESTIDA: fila y primer cuadro de los 2 cuadros de "golpeado por la embestida" de cada hoja. FALSE si el tipo no los
+// tiene o si la hoja no trae la fila / los cuadros (queda la pose de golpe comun).
+static bool enemyRunHitFrames(const Enemy* e, u8* row, u8* f0) {
+    switch (e->type) {
+        case ENEMY_TYPE_FOOT_SOLDIER:        *row = ENEMY_ANIM_JUMP_UP;  *f0 = 1; break;   // cuadros 1 y 2 (el 0 es el del salto)
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  *row = WHITE_ANIM_KNOCK;    *f0 = 1; break;   // cuadros 1 y 2 (el 0 es el tirado)
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  *row = KNIFE_ANIM_KNOCK;    *f0 = 1; break;
+        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: *row = YELLOW_ANIM_KNOCK;   *f0 = 1; break;
+        case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: *row = ORANGE_ANIM_RUNHIT;  *f0 = 0; break;   // fila nueva: cuadros 0 y 1
+        case ENEMY_TYPE_FOOT_SOLDIER_FAN:
+        case ENEMY_TYPE_FOOT_SOLDIER_GUN:    *row = GUN_ANIM_RUNHIT;     *f0 = 0; break;
+        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: *row = HAMMER_ANIM_RUNHIT;  *f0 = 0; break;
+        case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  *row = SPEAR_ANIM_RUNHIT;   *f0 = 0; break;
+        default: return FALSE;
+    }
+    return e->sprite && e->sprite->definition && *row < (s16)e->sprite->definition->numAnimation &&
+           e->sprite->definition->animations[*row]->numFrame >= (s16)(*f0 + 2);
 }
 
 // ---------------------------------------------------------------------------
@@ -216,14 +262,20 @@ static u16 enemyExplodeTime(const Enemy* e) {
 // (08/11) Los de martillo y lanza llevan sus cuadros de la muerte a mano (9 x 4 ticks): la
 // hoja va a 6 ticks por cuadro y se veia lenta y se cortaba antes del ultimo cuadro.
 // (13/11) Tambien el amarillo (boomerang): su explosion tiene 6 cuadros, no 9.
+// (08/12) Y todos los demas foot soldiers menos el morado y el naranja (que van con la auto-animacion de su hoja a 4 ticks):
+// white, knife, gun y fan tambien, para que dure lo mismo (antes iban a 5-8 ticks por cuadro y se veian lentos).
 static bool enemyDeathManual(const Enemy* e) {
     return e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER || e->type == ENEMY_TYPE_FOOT_SOLDIER_SPEAR ||
-           e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW;
+           e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW || e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE ||
+           e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE  || e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN   ||
+           e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN;
 }
 
 // Cuadros de la fila de explosion normal (la de boca abajo siempre tiene 9: FW_DEATH_FRAMES).
+// (08/12) Todas de 11 cuadros (antes el amarillo 6, el martillo y la lanza 9).
 static u16 enemyDeathFrames(const Enemy* e) {
-    return (e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) ? 6 : FW_DEATH_FRAMES;
+    (void)e;
+    return FW_DEATH_BACK_FRAMES;
 }
 
 // Ticks que le quedan a la muerte despues de la caida (se retoma desde el cuadro tirado, el 1).
@@ -601,7 +653,7 @@ static s16 enemyMaxX(const Enemy* e) {
     s16 laneRange = e->laneBottom - e->laneTop;
     if (laneRange <= 0) return levelMax;
     s32 wallRange = e->wallXBottom - e->wallXTop;
-    s16 wallX     = e->wallXTop + (s16)(wallRange * (e->y - e->laneTop) / laneRange);
+    s16 wallX     = e->wallXTop + lerpDiv16(wallRange, (s32)(e->y - e->laneTop), laneRange);   // (10/12) misma cuenta, ver fast_lerp.h
     s16 wallMax   = wallX - e->w;
     return (wallMax < levelMax) ? wallMax : levelMax;
 }
@@ -741,6 +793,7 @@ static void leaveAttackState(Enemy* e) {
 // SISTEMA DE SHURIKENS — proyectiles del foot soldier naranja
 // ---------------------------------------------------------------------------
 static Shuriken shurikens[MAX_SHURIKENS];
+static bool footIce;   // (20/12) nivel de nieve: el naranja es de hielo y tira bolas de nieve (ver enemySetFootIce)
 
 void shurikenInit(void) {
     for (u16 i = 0; i < MAX_SHURIKENS; i++) {
@@ -777,7 +830,7 @@ void shurikenSpawn(s16 x, s16 y, s8 dir, u8 palette) {
     shurikens[i].spark = 0;
     shurikens[i].acc = 0;
     shurikens[i].zq = 0;
-    shurikens[i].sprite = SPR_addSprite(&shuriken_sprite,
+    shurikens[i].sprite = SPR_addSprite(footIce ? &snowball_sprite : &shuriken_sprite,   // (20/12) nieve: bola de nieve
                                         x, y - ENEMY_FOOT_OFFSET_ORANGE + 40,
                                         TILE_ATTR(palette, FALSE, FALSE, FALSE));
     if (shurikens[i].sprite) {
@@ -977,6 +1030,17 @@ bool shurikenLastHitLight(void) {
     return lastShotKind == SHOT_SHURIKEN || lastShotKind == SHOT_KNIFE;
 }
 
+// (15/12) El arcade suena lo mismo (turtle_hit_sounds[enemy_knife_throw = 24] = 0xA5) cuando el cuchillo tirado pega que cuando acuchilla.
+void shurikenHitPlayerSfx(void) {
+#if !TMNT_SLIM
+    if (lastShotKind == SHOT_KNIFE) {
+        XGM2_playPCMEx(knife_stab_sfx, sizeof(knife_stab_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        return;
+    }
+#endif
+    XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+}
+
 bool shurikenCheckHitPlayer(s16 px, s16 py, s16* hitX) {
     // px = borde izquierdo del frame del jugador (frame de 104px)
     s16 pcx = px + PLAYER_SPRITE_W / 2;   // centro del jugador
@@ -1042,6 +1106,9 @@ bool shurikenBreakByPlayerAttack(const Player* p) {
     // hay que estar en el piso y golpear.
     // (06/10) La lanza tirada tambien se rompe; la bala del fusil no.
     if (isPlayerJumpKicking(p)) return FALSE;
+    // (10/12) Ralentizaciones: sin golpe activo playerAttackHits devuelve FALSE para todos (es lo primero que mira): se sale antes
+    // de recorrer los proyectiles. Se llama por tortuga y por cuadro en todos los niveles. Mismo resultado.
+    if (!isPlayerAttackActive(p)) return FALSE;
 
     bool broke = FALSE;
     for (u16 i = 0; i < MAX_SHURIKENS; i++) {
@@ -1105,6 +1172,64 @@ static Boomerang boomerangs[MAX_BOOMERANGS];
 
 u8 sprDefragLock = 0;
 u16 sprDefragCount = 0;     // (09/11) cuantas veces se desfragmento (ver enemy.h)
+void (*sprDefragHook)(void) = NULL;     // (13/12) ver enemy.h
+void sprReupload(Sprite* s) { if (s) s->status |= 0x0004; }      // (17/12) NEED_TILES_UPLOAD (privado de sprite_eng.c; igual que scenes.c)
+
+// (20/12) SPR_update SIN CUADROS "DE OTRO SPRITE" (ver enemy.h). Bits privados de sprite_eng.c (SGDK 2.11).
+#define SPRS_NEED_FRAME   0x0002      // NEED_FRAME_UPDATE
+#define SPRS_NEED_TILES   0x0004      // NEED_TILES_UPLOAD
+#define SPRS_PEND_MAX     16
+#define SPRS_DEFRAG_WIN   30          // cuadros despues de una desfragmentacion en los que se tapan los que no recibieron sus tiles
+static Sprite* sprPend[SPRS_PEND_MAX];   // sprites nuevos cuyo primer cuadro SGDK todavia no subio
+static u8  sprPendN;
+static u32 sprDefragAt;                  // vtimer de la ultima desfragmentacion de sprVramFits
+u16 sprHideCount;
+
+// Saca de la tabla de sprites del cuadro (vdpSpriteCache, que SPR_update dejo en la cola de DMA y se manda en el VBlank) las
+// entradas que usan los tiles del bloque de 's' (las de sus espejos tambien: comparten bloque). y = 0 = fuera de pantalla.
+static void sprBlankSat(const Sprite* s) {
+    const u16 base = (u16)(s->attribut & 0x07FF);
+    const u16 n = s->definition ? s->definition->maxNumTile : 0;
+    if (!n) return;
+    VDPSprite* v = vdpSpriteCache;
+    for (u16 g = 0; g < SAT_MAX_SIZE; g++) {
+        if ((u16)((v->attribut & 0x07FF) - base) < n) v->y = 0;
+        if (!v->link) break;
+        v = &vdpSpriteCache[v->link];
+    }
+    sprHideCount++;
+}
+
+void sprUpdateSafe(void) {
+    // 1) candidatos: los que nunca pasaron por SPR_update (frame NULL) y los que quedaron pendientes el cuadro anterior
+    Sprite* cand[SPRS_PEND_MAX];
+    u8 nc = 0;
+    for (Sprite* s = firstSprite; s && nc < SPRS_PEND_MAX; s = s->next) {
+        if (!(s->status & SPR_FLAG_AUTO_TILE_UPLOAD)) continue;
+        bool c = (s->frame == NULL);
+        if (!c && (s->status & SPRS_NEED_FRAME))
+            for (u8 k = 0; k < sprPendN; k++) if (sprPend[k] == s) { c = TRUE; break; }
+        if (c) cand[nc++] = s;
+    }
+    SPR_update();
+    // 2) primer cuadro demorado por el tope de DMA: SGDK le puso el cuadro (y lo dibuja) sin subir sus tiles
+    sprPendN = 0;
+    for (u8 k = 0; k < nc; k++) {
+        Sprite* s = cand[k];
+        if ((s->status & SPRS_NEED_FRAME) && s->frame) {
+            sprPend[sprPendN++] = s;
+            if (s->visibility) sprBlankSat(s);
+        }
+    }
+    // 3) despues de desfragmentar: los mudados cuya subida no entro (siguen con NEED_TILES_UPLOAD) muestran lo que habia en el
+    //    bloque nuevo (el HUD con pedazos de tortugas / foots).
+    if (vtimer - sprDefragAt < SPRS_DEFRAG_WIN) {
+        for (Sprite* s = firstSprite; s; s = s->next)
+            if ((s->status & (SPRS_NEED_TILES | SPR_FLAG_AUTO_TILE_UPLOAD)) == (SPRS_NEED_TILES | SPR_FLAG_AUTO_TILE_UPLOAD) &&
+                s->visibility && s->frame)
+                sprBlankSat(s);
+    }
+}
 
 // (27/11) Tiles que un nivel aparta para un sprite que NO puede fallar (el globo de la pizza del sewer):
 // mientras sea != 0 los demas pedidos necesitan ese margen de mas. 0 = sin reserva (el resto de los niveles).
@@ -1119,6 +1244,8 @@ bool sprVramFits(u16 need) {
     last = vtimer;
     SPR_defragVRAM();
     sprDefragCount++;
+    sprDefragAt = vtimer;                     // (20/12) ver sprUpdateSafe
+    if (sprDefragHook) sprDefragHook();       // (13/12) la perforadora de la nieve se esconde hasta que le suban los tiles
     hudHealSoon();      // (31/10) la mudanza de bloques pide subir de golpe: puede perder tiles del HUD
     return SPR_getLargestFreeVRAMBlock() >= need;
 }
@@ -1352,9 +1479,30 @@ static struct {
     bool     big;            // (20/11) la explosion es la de Baxter (baxter_boom.c) y no la chica (sin VRAM)
 } tnt;
 
+// (10/12) RESERVA DE VRAM PARA LA EXPLOSION. En el 2-1 en CO-OP (2 tortugas + soldiers + el anillo del fondo) al
+// explotar quedaban ~50 tiles de sprites libres: no entraba ni la explosion de Baxter (57) ni la chica (64) y la dinamita
+// explotaba sin verse (el dano si). Ahora, mientras el cartucho vuela, se aparta un bloque del tamano de la explosion chica
+// (un sprite escondido, sin animar) en cuanto haya lugar (sprVramFits, que desfragmenta si hace falta); al explotar se
+// suelta y la explosion entra en ese hueco. Si nunca hubo lugar, queda como antes.
+static Sprite* tntRsv;
+
+static void tntReserveTry(void) {
+    if (tntRsv) return;
+    if (!sprVramFits(explosion_sprite.maxNumTile)) return;
+    tntRsv = SPR_addSprite(&explosion_sprite, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    if (!tntRsv) return;
+    SPR_setAutoAnimation(tntRsv, FALSE);
+    SPR_setVisibility(tntRsv, HIDDEN);
+}
+
+static void tntReserveFree(void) {
+    if (tntRsv) { SPR_releaseSprite(tntRsv); tntRsv = NULL; }
+}
+
 void tntInit(void) {
     tnt.state  = TNT_OFF;
     tnt.sprite = NULL;
+    tntRsv     = NULL;                 // (10/12) como tnt.sprite: el motor de sprites ya se reinicio
     tnt.t      = 0;
     tnt.big    = FALSE;
     baxBoomForget();
@@ -1392,6 +1540,7 @@ void tntLaunch(s16 x, s16 y, s8 dir, s16 landX, s16 landY, u8 palette) {
     // depende del sprite. Se ve raro pero no rompe la escena, que es la regla
     // que ya seguimos con los robots del final.
     tnt.state = TNT_FLYING;
+    tntReserveTry();                   // (10/12) lugar para la explosion
 }
 
 // Dibuja el cartucho o la explosion en pantalla segun la camara.
@@ -1416,6 +1565,7 @@ bool tntUpdate(s16 camX) { return tntUpdateEx(camX, 0); }
 
 bool tntUpdateEx(s16 camX, s16 camY) {
     if (tnt.state == TNT_OFF) return FALSE;
+    if (tnt.state != TNT_BLAST) tntReserveTry();   // (10/12) si al tirar no habia lugar, se sigue intentando en el vuelo
 
     if (tnt.state == TNT_FLYING) {
         tnt.t++;
@@ -1459,8 +1609,11 @@ bool tntUpdateEx(s16 camX, s16 camY) {
             // se pide el de la explosion (64), asi nunca conviven los dos.
             if (tnt.sprite) SPR_releaseSprite(tnt.sprite);
             tnt.sprite = NULL;
+            tntReserveFree();          // (10/12) el lugar apartado en el vuelo, para la explosion
             // (20/11) La explosion de Baxter (128x128), centrada donde la chica; si no entra en la VRAM, la chica de antes.
-            tnt.big = baxBoomStart(tnt.x1, (s16)(tnt.y1 - TNT_EXPLOSION_W / 2), tnt.palette, camX, camY);
+            // (11/12) En 2 jugadores (reales o CPU) siempre la mediana (explosion_sprite, 64x64): la grande solo en 1 jugador.
+            tnt.big = (bool)(numJugadores() < 2) &&
+                      baxBoomStart(tnt.x1, (s16)(tnt.y1 - TNT_EXPLOSION_W / 2), tnt.palette, camX, camY);
             if (!tnt.big) {
                 tnt.sprite = SPR_addSprite(&explosion_sprite, 0, 0,
                                            TILE_ATTR(tnt.palette, TRUE, FALSE, FALSE));
@@ -1506,6 +1659,7 @@ bool tntBlastHits(s16 px, s16 py, s16 halfW) {
 void tntReleaseAll(void) {
     if (tnt.sprite) SPR_releaseSprite(tnt.sprite);
     tnt.sprite = NULL;
+    tntReserveFree();                  // (10/12)
     baxBoomRelease();
     tnt.big    = FALSE;
     tnt.state  = TNT_OFF;
@@ -1534,6 +1688,7 @@ static struct {
     u8      friendly;    // 1 = devuelta de un golpe: ya no pega a las tortugas
     s8      owner;       // jugador que la devolvio (para el puntaje), -1 = nadie
     u8      hitMask;     // enemigos ya golpeados por ESTA tapa (bit por indice)
+    u8      pal;         // (11/12) paleta (para reintentar el sprite)
 } lids[LID_MAX];
 
 void lidInit(void) {
@@ -1564,6 +1719,7 @@ void lidLaunch(s16 x, s16 y, s8 dir, u8 palette) {
         lids[i].friendly = 0;
         lids[i].owner    = -1;
         lids[i].hitMask  = 0;
+        lids[i].pal      = palette;
         // Prioridad alta por la misma razon que el TNT: que ningun plano de
         // primer plano se la coma. En el 2-1 da igual, pero es gratis.
         lids[i].sprite = SPR_addSprite(&lid_sprite, 0, 0,
@@ -1591,6 +1747,11 @@ void lidUpdate(s16 camX, s16 camY) {
             continue;
         }
 
+        // (11/12) Sin sprite al tirarla (no habia lugar): se reintenta cada cuadro mientras vuela.
+        if (!lids[i].sprite) {
+            lids[i].sprite = SPR_addSprite(&lid_sprite, 0, 0, TILE_ATTR(lids[i].pal, TRUE, FALSE, FALSE));
+            if (lids[i].sprite && lids[i].friendly) SPR_setHFlip(lids[i].sprite, (bool)(lids[i].dir < 0));
+        }
         if (lids[i].sprite) {
             SPR_setPosition(lids[i].sprite,
                             (s16)(sx - LID_W / 2),
@@ -1654,6 +1815,13 @@ bool lidHitsEnemy(u16 enemyIdx, s16 ex, s16 ey, s16 halfW, s8* owner) {
     return FALSE;
 }
 
+// (10/12) Hay alguna tapa en vuelo (devuelta o no)? La nieve la pregunta antes de mover y chocar las tapas.
+bool lidAnyActive(void) {
+    for (u16 i = 0; i < LID_MAX; i++)
+        if (lids[i].active) return TRUE;
+    return FALSE;
+}
+
 // (26/11) Hay alguna tapa devuelta en vuelo? Para no recorrer los soldiers en cada cuadro por nada.
 bool lidAnyFriendly(void) {
     for (u16 i = 0; i < LID_MAX; i++)
@@ -1683,20 +1851,56 @@ static const u16 footArcadePal[16] = {
     RGB24_TO_VDPCOLOR(0x000000)
 };
 
+// (10/12) PAL2 del 1-2 (April y las llamas nuevas): la de siempre con el slot 4 en blanco y el 6 en amarillo (tools/pal_l12.py).
+static bool footPal12;
+static u16  footPal12Buf[16];
+void enemySetFootPal12(bool on) { footPal12 = on; }
+static const u16* footPal12Of(const u16* base) {
+    memcpy(footPal12Buf, base, 32);
+    footPal12Buf[4] = 0x0EEE;      // blanco (7,7,7)
+    footPal12Buf[6] = 0x00CE;      // amarillo (7,6,0)
+    return footPal12Buf;
+}
+
+// (20/12) FOOT SOLDIER DE HIELO (solo el nivel de nieve): es el naranja (misma hoja, mismos golpes, tira lo mismo pero
+// BOLAS DE NIEVE en vez de shuriken) con sus tres tonos de traje (slots 7, 9 y 10 de PAL2: naranja claro, naranja, rojo
+// oscuro) pasados a la gama del celeste; el slot 11 (libre) pasa a blanco para la bola. Los slots 1-3 (el morado) y el resto no se tocan, y la explosion TNT (que usa
+// el 7) no se usa en la nieve. tools/gen_snowball.py hace la bola.
+void enemySetFootIce(bool on) { footIce = on; }
+#define ICE_TONE_LIGHT  0x0EEA   // slot 7  (5,7,7) celeste palido
+#define ICE_TONE_MID    0x0EA6   // slot 9  (3,5,7) celeste
+#define ICE_TONE_DARK   0x0C62   // slot 10 (1,3,6) azul hielo
+#define ICE_TONE_WHITE  0x0EEE   // slot 11 (7,7,7) blanco: libre en PAL2 (lo usa solo la bola de nieve)
+static u16 footIceBuf[16];
+static const u16* footIceOf(const u16* base) {
+    if (base != footIceBuf) memcpy(footIceBuf, base, 32);
+    footIceBuf[7]  = ICE_TONE_LIGHT;
+    footIceBuf[9]  = ICE_TONE_MID;
+    footIceBuf[10] = ICE_TONE_DARK;
+    footIceBuf[11] = ICE_TONE_WHITE;
+    return footIceBuf;
+}
+
 const u16* enemySheetPalette(void) {
-    return (dificultad == DIFICULTAD_ARCADE) ? footArcadePal : foot_soldier.palette->data;
+    if (ARCADE_COLORS()) return footIce ? footIceOf(footArcadePal) : footArcadePal;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
+    const u16* b = footPal12 ? footPal12Of(foot_soldier.palette->data) : foot_soldier.palette->data;
+    return footIce ? footIceOf(b) : b;
 }
 
 // (06/10) Hoja y ancho de celda de cada tipo.
 const SpriteDefinition* enemySheetDef(u8 type) {
     switch (type) {
+#if TMNT_FULL
+        case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return footIce ? &foot_soldier_ice : &foot_soldier_orange;   // (20/12) nieve: hoja con la bola en la mano (no el shuriken)
+#else
         case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return &foot_soldier_orange;
-        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return (dificultad == DIFICULTAD_ARCADE) ? &foot_soldier_white : &foot_soldier_white_mega;
-        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return (dificultad == DIFICULTAD_ARCADE) ? &foot_soldier_knife : &foot_soldier_knife_mega;
+#endif
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return &foot_soldier_white_mega;       // (07/12) una sola hoja: en ARCADE cambia la paleta (footArcadePal)
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return &foot_soldier_knife_mega;
         case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return &foot_soldier_yellow;
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return &foot_gun;
         case ENEMY_TYPE_FOOT_SOLDIER_FAN:    return &foot_fan;      // (09/11)
-        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return (dificultad == DIFICULTAD_ARCADE) ? &foot_hammer : &foot_hammer_mega;
+        case ENEMY_TYPE_FOOT_SOLDIER_HAMMER: return &foot_hammer_mega;
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return &foot_spear;
         default:                             return &foot_soldier;
     }
@@ -1749,6 +1953,8 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     e->attackType  = ENEMY_ATTACK_PUNCH;
     e->attackHit   = 0;
     e->hitToggle   = 0;
+    e->hitRun      = 0;     // (14/12)
+    e->hurtRun     = 0;
     e->flankTimer  = 0;
     e->circling   = 0;
     e->circleDY   = 0;
@@ -1783,6 +1989,10 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     e->thrown   = 0;
     e->kickHits = 0;
     e->knockPh  = 0;
+    e->knockFD  = 0;
+    e->winFront = 0;
+    e->jumpPose = 0; e->pipeHang = 0; e->pipeT = 0; e->pipeAcc = 0; e->pipeTgtX = 0;
+    e->hurtAir  = 0;
     e->throwT   = 0;
     e->throwDir = 1;
     e->thrower  = NULL;
@@ -1851,8 +2061,13 @@ void initEnemySpawn(Enemy* e, s16 spawnX, s16 y, s16 patrolRange, u8 palette, u8
     const SpriteDefinition* palDef =
         (type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW || enemyHasWeapon(type))
         ? &foot_soldier
-        : (type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? &foot_soldier_white : sheetDef;
-    PAL_setPalette(palette, palDef->palette->data, DMA);
+        : (type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? &foot_soldier_white_mega : sheetDef;
+    // (10/12) en el 1-2 cada spawn recarga PAL2 con los 2 slots del artista (si no, se perderian en el primer foot que sale)
+    {
+        const u16* pd = (footPal12 && palette == PAL2 && !ARCADE_COLORS()) ? footPal12Of(palDef->palette->data) : palDef->palette->data;
+        if (footIce && palette == PAL2) pd = footIceOf(pd);      // (20/12) nieve: el naranja es de hielo
+        PAL_setPalette(palette, pd, DMA);
+    }
 
     if (type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW) {
         e->flankTimer     = (u8)(random() % YELLOW_RANGE_JITTER);   // su distancia
@@ -1896,6 +2111,143 @@ void initEnemyKickSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type
               ? ORANGE_ANIM_KICK : ENEMY_ANIM_KICK;
     SPR_setAnimAndFrame(e->sprite, e->anim, 0);
     SPR_setAnimationLoop(e->sprite, FALSE);
+}
+
+// (02/12) Salida del agua: ver enemy.h. Mismo arco que la patada (jumpZq/jumpVel los fija el nivel), pero con el
+// cuadro JUMP_UP; avanza ENEMY_KICK_LUNGE ticks a ENEMY_KICK_SPEED como la patada; al tocar el piso,
+// ENEMY_WATERJUMP_LAND_T ticks con el cuadro agachado de JUMP_ENTER y a CHASE.
+#define ENEMY_WATERJUMP_LAND_T 8
+bool enemyJumpUpAvail(const Enemy* e) { return enemyPurpleHasRow(e, ENEMY_ANIM_JUMP_UP); }
+
+// (03/12) Cuadro del AIRE del salto del escalon (subir a una plataforma). Morado: su fila JUMP_UP. Blanco de espada y
+// del cuchillo: el 2o cuadro de su patada voladora (el cuerpo subiendo, sin patear; es el cuadro que marco Gustavo,
+// ya esta en las hojas arcade y mega). FALSE = otro tipo o la hoja no tiene esa fila: el cuadro de aire del salto.
+bool enemyLedgeAirPose(const Enemy* e, s16* anim, u8* frame) {
+    if (!e->sprite || !e->sprite->definition) return FALSE;
+    s16 a, f = 0;
+    switch (e->type) {
+        case ENEMY_TYPE_FOOT_SOLDIER:       a = ENEMY_ANIM_JUMP_UP;  break;
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE: a = WHITE_ANIM_KICK;     f = 1; break;
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE: a = KNIFE_ANIM_FLYKICK;  f = 1; break;
+        default: return FALSE;
+    }
+    if (a >= (s16)e->sprite->definition->numAnimation) return FALSE;
+    if (f >= (s16)e->sprite->definition->animations[a]->numFrame) return FALSE;
+    *anim = a; *frame = (u8)f;
+    return TRUE;
+}
+
+void initEnemyWaterJumpSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type) {
+    initEnemyKickSpawn(e, spawnX, y, dir, palette, type);
+    if (!e->sprite || !enemyPurpleHasRow(e, ENEMY_ANIM_JUMP_UP)) return;   // otro tipo o sin la fila: la patada
+    e->jumpPose = 1;
+    e->pipeT    = 0;
+    e->timer    = 90;                       // tope: el aterrizaje (waterJumpStep) pone el timer real
+    e->anim     = ENEMY_ANIM_JUMP_UP;
+    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_UP, 0);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+}
+
+static void waterJumpStep(Enemy* e) {
+    if (e->jumpPose == 1) {
+        if (e->pipeT < ENEMY_KICK_LUNGE) {
+            e->x += e->dir * ENEMY_KICK_SPEED;
+            e->x  = clampS16(e->x, enemyMinX(e), enemyMaxX(e));
+            e->pipeT++;
+        }
+        if (e->jumpZq <= 0) {               // toco el piso
+            e->jumpZq = 0; e->jumpVel = 0; e->jumpZ = 0;
+            e->jumpPose = 2;
+            e->timer = ENEMY_WATERJUMP_LAND_T;
+        }
+    }
+    if (e->sprite) {
+        if (e->jumpPose == 2) SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_ENTER, 1);
+        else                  SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_UP, 0);
+    }
+}
+
+// (02/12) Ventana DE FRENTE: en el arcade solo las ventanas laterales (la diagonal del 2-1) se cruzan con patada.
+// Aca el morado usa JUMP_ENTER con los cuadros a mano: 0 agachado en el alfeizar, 2 en el aire (brazos arriba,
+// rompiendo el vidrio) y 1 al acercarse al piso. La caida es la misma de la patada (ENEMY_WINDOW_FALL_GRAV_Q).
+void initEnemyFrontWindowSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type) {
+    initEnemyKickSpawn(e, spawnX, y, dir, palette, type);
+    if (!enemyPurpleHasRow(e, ENEMY_ANIM_JUMP_ENTER)) return;   // otro tipo o sin la fila: la patada
+    e->winFront = 1;
+    e->anim = ENEMY_ANIM_JUMP_ENTER;
+    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_ENTER, 0);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+}
+
+#define ENEMY_WINFRONT_CROUCH  4    // ticks agachado antes de saltar
+#define ENEMY_WINFRONT_LAND_Z  14   // por debajo de esta altura: cuadro de aterrizaje
+static void winFrontStep(Enemy* e) {
+    u16 el = (u16)(ENEMY_KICK_TIME - e->timer);
+    s16 f;
+    if (el >= ENEMY_WINFRONT_CROUCH && e->jumpZq > 0) {
+        e->jumpVel += ENEMY_WINDOW_FALL_GRAV_Q;
+        e->jumpZq  -= e->jumpVel;
+        if (e->jumpZq < 0) e->jumpZq = 0;
+        e->jumpZ = (s16)(e->jumpZq >> 8);
+    }
+    if (el < ENEMY_WINFRONT_CROUCH && e->jumpZq > 0) f = 0;
+    else if (e->jumpZ > ENEMY_WINFRONT_LAND_Z)       f = 2;
+    else                                              f = 1;
+    if (e->jumpZq <= 0 && el >= ENEMY_WINFRONT_CROUCH && e->timer > 6) e->timer = 6;   // ya aterrizo: sigue
+    if (e->sprite) SPR_setFrame(e->sprite, f);
+}
+
+// (02/12) SEWER: entra colgado de las tuberias del primer plano. Fase 1: TUBE_HANG (2 cuadros a mano, uno cada 8 ticks)
+// avanzando ENEMY_PIPE_SPEED_Q (Q8) px por cuadro hacia tgtX; fase 2: se suelta, cae con la gravedad de las ventanas
+// (JUMP_ENTER: brazos arriba y, cerca del piso, el cuadro de aterrizaje); fase 3: aterrizado, ENEMY_PIPE_LAND_T ticks y a CHASE.
+#define ENEMY_PIPE_SPEED_Q   384
+#define ENEMY_PIPE_LAND_T      8
+void initEnemyPipeHangSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type, s16 z, s16 tgtX) {
+    initEnemySpawn(e, spawnX, y, 0, palette, type);
+    e->state = ENEMY_STATE_SPAWNING;
+    e->dir   = dir;
+    e->timer = 60;
+    e->jumpZ = z; e->jumpZq = (s32)z << 8; e->jumpVel = 0;
+    if (!enemyPurpleHasRow(e, ENEMY_ANIM_TUBE_HANG)) {          // sin la fila: cae derecho como una patada de ventana
+        e->timer = ENEMY_KICK_TIME;
+        e->anim  = ENEMY_ANIM_KICK;
+        SPR_setAnimAndFrame(e->sprite, e->anim, 0);
+        SPR_setAnimationLoop(e->sprite, FALSE);
+        return;
+    }
+    e->pipeHang = 1; e->pipeT = 0; e->pipeAcc = 0; e->pipeTgtX = tgtX;
+    e->anim = ENEMY_ANIM_TUBE_HANG;
+    SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_TUBE_HANG, 0);
+    SPR_setAutoAnimation(e->sprite, FALSE);
+}
+
+static void pipeHangStep(Enemy* e) {
+    if (e->pipeHang == 1) {                                   // colgado, avanzando
+        e->timer = 60;
+        e->pipeAcc = (u16)(e->pipeAcc + ENEMY_PIPE_SPEED_Q);
+        e->x = (s16)(e->x + e->dir * (s16)(e->pipeAcc >> 8));
+        e->pipeAcc &= 0xFF;
+        e->pipeT++;
+        s16 cx = getEnemyCenterX(e);
+        if (e->dir > 0 ? (cx >= e->pipeTgtX) : (cx <= e->pipeTgtX)) { e->pipeHang = 2; e->jumpVel = 0; }
+        else if (e->sprite) SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_TUBE_HANG, (s16)((e->pipeT >> 3) & 1));
+    }
+    if (e->pipeHang == 2) {                                   // se suelta y cae
+        e->timer = 60;
+        e->jumpVel += ENEMY_WINDOW_FALL_GRAV_Q;
+        e->jumpZq  -= e->jumpVel;
+        if (e->jumpZq <= 0) {
+            e->jumpZq = 0; e->jumpVel = 0;
+            e->pipeHang = 3;
+            e->timer = ENEMY_PIPE_LAND_T;
+        }
+        e->jumpZ = (s16)(e->jumpZq >> 8);
+        if (e->sprite) SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_ENTER,
+                                           (s16)((e->pipeHang == 2 && e->jumpZ > ENEMY_WINFRONT_LAND_Z) ? 2 : 1));
+    } else if (e->pipeHang == 3) {                            // aterrizo: cuadro de aterrizaje hasta pasar a CHASE
+        e->jumpZ = 0;
+        if (e->sprite) SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_JUMP_ENTER, 1);
+    }
 }
 
 // (13/11) Caida desde el ANDAMIO del cartel del 2-1 (ver ENEMY_SCAF_*). Antes entraban con la
@@ -2234,13 +2586,21 @@ void enemySetScreenWalls(bool on) { enemyScreenWalls = on; (void)enemyScreenWall
 bool damageEnemy(Enemy* e, s16 dmg) {
     if (e->state == ENEMY_STATE_DEAD || e->state == ENEMY_STATE_INACTIVE)
         return FALSE;
+    const bool runHit = (e->hitRun != 0);     // (14/12) EMBESTIDA: lo puso enemyPlayerDamage justo antes; se consume aca
+    e->hitRun  = 0;
+    e->hurtRun = 0;
 
     // (16/10) El golpe del arcade a un foot soldier ("hit foot"). Suena aca
     // y no en cada nivel: cualquier cosa que le pegue (tortuga, tapa, chorro
     // del hidrante, cono, auto) dispara el mismo sonido. CH2 como los golpes.
     XGM2_playPCMEx(hit_foot_sfx, sizeof(hit_foot_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
     // (16/10) Y el sprite vibra unos frames (ver enemyShakeX).
-    e->shake = ENEMY_SHAKE_TICKS;
+    e->shake = runHit ? ENEMY_SHAKE_RUN_TICKS : ENEMY_SHAKE_TICKS;   // (15/12) la embestida vibra mas
+
+    // (07/12) El blanco golpeado en pleno salto con espadazo conserva la altura (antes se lo bajaba al piso de una y
+    // parecia un golpe en el suelo): sigue el golpe/la muerte en el aire y cae.
+    const bool airSlash = (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE && e->state == ENEMY_STATE_ATTACK &&
+                           e->attackType == ENEMY_ATTACK_JUMP && e->jumpZ > 0);
 
     // Si estaba AGARRANDO a un jugador, el golpe lo libera (el otro jugador
     // le pega al soldier para rescatar al agarrado).
@@ -2265,7 +2625,12 @@ bool damageEnemy(Enemy* e, s16 dmg) {
     // saca al enemigo de los dos. (Bug del 13/09: "uno
     // salta y queda desfasado, como si su piso estuviera a la altura de la
     // cabeza de April".)
-    whiteJumpStop(e);
+    // (07/12) Excepcion: el espadazo en el aire (airSlash) NO se baja de una: HURT lo hace caer (hurtAir) y, si el
+    // golpe mata, enemyDeathPush arranca el vuelo desde esa altura; si nadie lo empuja, la red de seguridad de
+    // updateEnemy lo baja.
+    e->hurtAir = 0;
+    if (!airSlash) whiteJumpStop(e);
+    else { e->jumpVel = 0; e->jumpZq = (s32)e->jumpZ << 8; }
 
     e->hp -= CHEAT_DMG(dmg);   // (30/11) codigo de prueba: de un golpe
     if (e->hp <= 0) {
@@ -2282,7 +2647,8 @@ bool damageEnemy(Enemy* e, s16 dmg) {
 
     // Golpe NO fatal: estado HURT sin retroceso (el enemigo no se mueve en X).
     e->state = ENEMY_STATE_HURT;
-    e->timer = ENEMY_HURT_TICKS;
+    e->timer = runHit ? ENEMY_HURT_RUN_TICKS : ENEMY_HURT_TICKS;   // (14/12) la embestida lo deja quieto mas tiempo
+    e->hurtAir = airSlash ? 1 : 0;      // (07/12) cae desde su altura mientras muestra el golpe (ver ENEMY_STATE_HURT)
     e->invincible = ENEMY_INVINCIBLE;
     enemyRestartAnim(e, enemyAnimHit(e), FALSE);
     // (15/10) El blanco (espada y cuchillo) tiene 4 poses de golpe: van a
@@ -2294,6 +2660,16 @@ bool damageEnemy(Enemy* e, s16 dmg) {
         e->hurtPose = whiteHurtPose[e->hitToggle % 3];
         if (++e->hitToggle >= 3) e->hitToggle = 0;
         SPR_setFrame(e->sprite, e->hurtPose);
+    }
+    // (14/12) Golpeado por la EMBESTIDA: 2 cuadros de la ultima fila de su hoja (a mano, ver ENEMY_STATE_HURT). (15/12) Todos los
+    // tipos. Si la hoja no los trae, queda la pose de golpe comun con el tiempo largo.
+    u8 rhRow, rhF0;
+    if (runHit && enemyRunHitFrames(e, &rhRow, &rhF0)) {
+        e->hurtRun    = (u8)(rhF0 + 1);
+        e->manualAnim = 1;
+        e->anim       = rhRow;
+        SPR_setAutoAnimation(e->sprite, FALSE);
+        SPR_setAnimAndFrame(e->sprite, rhRow, rhF0);
     }
     return TRUE;
 }
@@ -2324,9 +2700,18 @@ void enemyDeathPush(Enemy* e, s16 fromX, s8 facing, bool special) {
 }
 
 bool enemyCanBeHit(const Enemy* e) {
-    if (e->state == ENEMY_STATE_DEAD || e->state == ENEMY_STATE_INACTIVE ||
-        e->state == ENEMY_STATE_SPAWNING)
+    if (e->state == ENEMY_STATE_DEAD || e->state == ENEMY_STATE_INACTIVE)
         return FALSE;
+    if (e->state == ENEMY_STATE_SPAWNING) {
+        // (19/12) Los que ENTRAN CAMINANDO (somersault 2: lanza, espada, pistola, etc.) eran intocables todo el SPAWNING, y como el
+        // timer es (w/2 + 24) / 1 px por cuadro, los de celda ancha (blanco 152, fusil 144, lanza 144) pasaban ~45 cuadros YA A LA
+        // VISTA sin poder golpearlos (reporte: "parecen inmunes durante la entrada"). Ahora se los puede golpear desde que el CENTRO
+        // del cuerpo esta adentro de la pantalla (8 px de margen). Las otras entradas (voltereta, patada, salto, escalera,
+        // alcantarilla, camioneta...) siguen intocables.
+        if (e->somersault != 2 || e->lidThrow != 0) return FALSE;
+        s16 cx = getEnemyCenterX(e);
+        if (cx < (s16)(e->cameraOffsetX + 8) || cx > (s16)(e->cameraOffsetX + ENEMY_SCREEN_W - 8)) return FALSE;
+    }
     if (e->invincible > 0 || e->state == ENEMY_STATE_HURT)
         return FALSE;
     return TRUE;
@@ -2530,11 +2915,12 @@ static s16 enemyFaceDownAnim(const Enemy* e) {
 // Cuanto dura la caida boca abajo + explosion (cuadros 2..) de cada tipo, en ticks.
 static u16 enemyFaceDownTime(const Enemy* e) {
     switch (e->type) {
-        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:  return WHITE_FACEDOWN_TIME;
-        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:  return KNIFE_FACEDOWN_TIME;
-        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW: return YELLOW_FACEDOWN_TIME;
+        // (08/12) white, knife, yellow, gun y fan: a mano, 4 ticks por cuadro (cuadros 2..8), como el morado (enemyDeathManual).
+        case ENEMY_TYPE_FOOT_SOLDIER_WHITE:
+        case ENEMY_TYPE_FOOT_SOLDIER_KNIFE:
+        case ENEMY_TYPE_FOOT_SOLDIER_YELLOW:
         case ENEMY_TYPE_FOOT_SOLDIER_FAN:
-        case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return GUN_FACEDOWN_TIME;
+        case ENEMY_TYPE_FOOT_SOLDIER_GUN:    return FW_FACEDOWN_TIME;
         case ENEMY_TYPE_FOOT_SOLDIER_ORANGE: return ORANGE_FACEDOWN_TIME;
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER:
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:  return FW_FACEDOWN_TIME;     // a mano: 4 ticks por cuadro
@@ -2801,6 +3187,19 @@ void enemyDamagePlayer(const Enemy* e, Player* p) {
     else                                damagePlayerMelee(p, getEnemyCenterX(e));
 }
 
+// (15/12) Sonido de un golpe de soldier que CONECTA con una tortuga. El del cuchillo (cuchillada: todo ataque suyo cuerpo a cuerpo que no
+// sea la patada, la voladora o el cuchillo tirado) suena como en el arcade: turtle_hit_sounds[enemy_knife_stab] = 0xA5 (knife_stab_sfx).
+void enemyHitPlayerSfx(const Enemy* e) {
+#if !TMNT_SLIM
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE && e->attackType != ENEMY_ATTACK_KICK &&
+        e->attackType != ENEMY_ATTACK_FLYKICK && e->attackType != ENEMY_ATTACK_KNIFE_THROW) {
+        XGM2_playPCMEx(knife_stab_sfx, sizeof(knife_stab_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        return;
+    }
+#endif
+    XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+}
+
 bool playerAttackHitsEnemy(const Player* p, const Enemy* e) {
     if (whiteAirSlashVsJumpKick(e, p)) return FALSE;
     bool hit = playerAttackHitsEnemyBox(p, e);
@@ -2821,14 +3220,11 @@ static bool playerAttackHitsEnemyBox(const Player* p, const Enemy* e) {
         case ENEMY_TYPE_FOOT_SOLDIER_GUN:
         case ENEMY_TYPE_FOOT_SOLDIER_HAMMER:
         case ENEMY_TYPE_FOOT_SOLDIER_SPEAR:
-            return playerAttackHitsBox(p, cx, e->y, enemyBodyHalfW(e), enemyBodyH(e));
-        default: {
-            // morado: caja asimetrica -> centro corrido hacia adelante
-            s16 dx = (s16)((ENEMY_HURT_FRONT_PURPLE - ENEMY_HURT_BACK_PURPLE) / 2);
-            cx = (s16)((e->dir >= 0) ? cx + dx : cx - dx);
-            return playerAttackHitsBand(p, cx, e->y, ENEMY_BODY_HALF_W_PURPLE,
+            return playerAttackHitsBox(p, cx, e->y, ENEMY_ATK_HALF_W, enemyBodyH(e));   // (11/12) ancho del arcade
+        default:
+            // morado: la franja de alto de su hurtbox; (11/12) el ancho, el del arcade y centrado en los pies.
+            return playerAttackHitsBand(p, cx, e->y, ENEMY_ATK_HALF_W,
                                         ENEMY_HURT_TOP_PURPLE, ENEMY_HURT_BOT_PURPLE);
-        }
     }
 }
 
@@ -2861,6 +3257,8 @@ static void enemySpearToPurple(Enemy* e) {
     e->hopT       = 0;
     e->hopZ       = 0;
     e->hitToggle  = 0;
+    e->hitRun     = 0;      // (14/12)
+    e->hurtRun    = 0;
     SPR_setDefinition(e->sprite, &foot_soldier);
     SPR_setAutoAnimation(e->sprite, TRUE);
     e->anim = 0xFF;
@@ -2880,6 +3278,7 @@ void updateEnemy(Enemy* e, Player* player1, Player* player2, bool twoPlayers) {
 s16 enemyShakeX(const Enemy* e) {
     if (e->shake == 0) return 0;
     s16 amp = (e->shake > ENEMY_SHAKE_SOFT_TICKS) ? ENEMY_SHAKE_AMP : 1;
+    if (e->shake > ENEMY_SHAKE_TICKS && e->shake > ENEMY_SHAKE_RUN_BIG_TICKS) amp = ENEMY_SHAKE_RUN_AMP;   // (15/12) embestida
     return (e->shake & 1) ? amp : (s16)-amp;
 }
 
@@ -2979,6 +3378,11 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     if (e->paApp >= 3) mayAttack = FALSE;
 
     // --- ataques (arcade: 4 franjas por distancia, lane <= 4 px) ---
+    // (02/12) Una tortuga SUJETADA POR UN FOOT si se puede golpear: los otros soldiers le pegan (playerCanBeHit lo
+    // permite y damagePlayer le muestra el cuadro 3 de ANIM_HELD sin soltarla). Antes todos menos el naranja se
+    // quedaban al lado sin atacar mientras estuviera agarrada. Con el latigo del robot o un Mouser (otro tipo de
+    // agarre) sigue como antes.
+    const bool atkOk = !playerIsGrabbed(p) || playerIsFootGrabbed(p);
     s16 sx = (s16)(ecx - e->cameraOffsetX);
     bool orange = (e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE);
     bool yellow = (e->type == ENEMY_TYPE_FOOT_SOLDIER_YELLOW);
@@ -2989,7 +3393,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     bool hammer = (e->type == ENEMY_TYPE_FOOT_SOLDIER_HAMMER);
     bool gun    = (e->type == ENEMY_TYPE_FOOT_SOLDIER_GUN || e->type == ENEMY_TYPE_FOOT_SOLDIER_FAN);   // (09/11) el abanico usa su tabla
     if (gun && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        adx >= 1 && !playerIsGrabbed(p)) {
+        adx >= 1 && atkOk) {
         // (08/11) Pistola: su tabla del arcade (ver GUN_ARCADE_AI).
         u8 atk = 0;
         if (adx >= 32 && adx <= 160 && ady <= PA_LANE && (u16)(random() % 100) < 99)
@@ -3010,7 +3414,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     }
     bool plainAnim = sword || knife || yellow || spear || hammer || gun;   // hojas con sus propias filas
     if (hammer && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        ady <= PA_LANE + 1 && adx >= 1 && adx <= 48 && !playerIsGrabbed(p) &&
+        ady <= PA_LANE + 1 && adx >= 1 && adx <= 48 && atkOk &&
         (u16)(random() % 100) < 50) {
         // (08/11) Martillo: su tabla del arcade (ver HAMMER_ARCADE_AI).
         if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
@@ -3024,7 +3428,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         return ENEMY_STATE_ATTACK;
     }
     if (spear && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        ady <= PA_LANE && adx >= 1 && atkOk) {
         // (08/11) Lanza: su tabla del arcade (ver SPEAR_ARCADE_AI).
         u8 atk = 0;
         if (adx <= 63) { if ((u16)(random() % 100) < 50) atk = ENEMY_ATTACK_FRONT; }
@@ -3043,7 +3447,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         }
     }
     if (knife && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        ady <= PA_LANE && adx >= 1 && atkOk) {
         // (08/11) Cuchillo: su tabla del arcade (ver KNIFE_ARCADE_AI).
         u8 band = 0xFF;
         if      (adx <= 48)               band = 0;
@@ -3066,7 +3470,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         }
     }
     if (sword && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        ady <= PA_LANE && adx >= 1 && atkOk) {
         // (08/11) Espada: su tabla del arcade (ver WHITE_ARCADE_AI).
         u8 chance = 0, band = 0xFF;
         if      (adx <= 31)               { chance = 40; band = 0; }
@@ -3128,7 +3532,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         }
     }
     if (!orangeLike && !sword && !knife && !spear && !hammer && !gun && mayAttack && !down && e->attackCooldown == 0 && sx > 0 && sx < ENEMY_SCREEN_W &&
-        ady <= PA_LANE && adx >= 1 && !playerIsGrabbed(p)) {
+        ady <= PA_LANE && adx >= 1 && atkOk) {
         u8 chance = 0, band = 0xFF;
         if      (adx <= 31)               { chance = 60; band = 0; }
         else if (adx >= 32 && adx <= 40)  { chance = 30; band = 1; }
@@ -3148,6 +3552,8 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
             default: atk = ENEMY_ATTACK_KICK; break;
             }
             if (dxs != 0) e->dir = (dxs > 0) ? 1 : -1;
+            // (02/12) Ya sujetada por otro foot no hay agarre doble: el soldier le pega.
+            if (atk == -2 && playerIsGrabbed(p)) atk = ENEMY_ATTACK_SWING;
             if (atk == -2) {
                 // Agarre: solo por la espalda (la tortuga mirando para el otro lado).
                 bool onBack = ((s32)(ecx - pcx) * getPlayerDir(p)) < 0;
@@ -3159,7 +3565,7 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
                     e->grabbed    = p;
                     e->grabTimer  = ENEMY_GRAB_MAX_TIME;
                     e->attackCooldown = (u8)diffCooldown(PA_ATK_CD);
-                    enemyRestartAnim(e, ENEMY_ANIM_GRAB, FALSE);
+                    enemyHeldStart(e, p);
                     return ENEMY_STATE_GRAB;
                 }
             } else {
@@ -3242,9 +3648,19 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
     case PA_MV_CIRCLE: {                   // corre alrededor: hacia ella girado +-
         e->paT--;
         // girado ~+112 / -67 grados: perpendicular con un poco de ida / vuelta
-        s16 px = (s16)(-dys * e->paCw), py2 = (s16)(dxs * e->paCw);
-        if (e->paCw > 0) paAim(e, (s16)(px - dxs / 3), (s16)(py2 - dys / 3), 384);
-        else             paAim(e, (s16)(px + dxs / 3), (s16)(py2 + dys / 3), 384);
+        // (02/12) Siempre por DEBAJO de la tortuga (mas abajo en pantalla): por arriba le daria la espalda. Si el
+        // giro lo llevaria hacia arriba estando arriba de ella (dys > 6), invierte el sentido: asi recorre solo la
+        // mitad de abajo (de un costado, por debajo, al otro costado) y vuelve.
+        s16 cvx = 0, cvy = 0;
+        for (u8 tryN = 0; tryN < 2; tryN++) {
+            s16 px = (s16)(-dys * e->paCw), py2 = (s16)(dxs * e->paCw);
+            cvx = (e->paCw > 0) ? (s16)(px - dxs / 3) : (s16)(px + dxs / 3);
+            cvy = (e->paCw > 0) ? (s16)(py2 - dys / 3) : (s16)(py2 + dys / 3);
+            if (!(dys > 6 && cvy < 0)) break;
+            e->paCw = (s8)-e->paCw;
+        }
+        if (dys > 6 && cvy < 0) cvy = (s16)-cvy;
+        paAim(e, cvx, cvy, 384);
         if (e->paApp != 1) e->paT = 0;
         break;
     }
@@ -3322,11 +3738,19 @@ static EnemyState purpleArcadeChase(Enemy* e, Player* p, u8 ti) {
         else if (orange) enemySetAnim(e, crouch ? ORANGE_ANIM_GUARD : ORANGE_ANIM_IDLE, TRUE);
         else if (crouch) enemySetAnim(e, ENEMY_ANIM_GUARD, TRUE);
         else enemySetAnim(e, (enemiesAttacking > 0) ? ENEMY_ANIM_STANCE : ENEMY_ANIM_IDLE, TRUE);
+    } else if (e->paMove == PA_MV_CIRCLE && !plainAnim && !orange) {
+        if (e->sprite->onFrameChange != enemyCircleFrameCb) SPR_setFrameChangeCallback(e->sprite, enemyCircleFrameCb);
+        enemySetAnim(e, ENEMY_ANIM_CIRCLE, TRUE);   // (02/12) el morado rodea a la tortuga en guardia (antes: la carrera)
     } else if (e->paMove == PA_MV_CHARGE || e->paMove == PA_MV_CIRCLE ||
                e->paMove == PA_MV_RUN) {
         enemySetAnim(e, plainAnim ? enemyAnimWalk(e) : orange ? ORANGE_ANIM_RUN : ENEMY_ANIM_RUN, TRUE);   // (08/11) corre (dash del arcade)
     } else if (e->paVy < 0 && absS16(e->paVy) > absS16(e->paVx)) {
         enemySetAnim(e, enemyAnimWalkUp(e), TRUE);
+    } else if (!plainAnim && !orange && enemyPurpleHasRow(e, ENEMY_ANIM_GUARD_WALK) &&
+               (e->paMove == PA_MV_KEEP || e->paMove == PA_MV_SHUFFLE)) {
+        // (02/12) camina con la guardia alta SOLO cuando guarda distancia (KEEP) o da pasitos (SHUFFLE); (reporte: salia
+        // demasiado, antes tambien en SIDE / BACKOFF / ACROSS y al acercarse esperando turno). El resto, la caminata normal.
+        enemySetAnim(e, ENEMY_ANIM_GUARD_WALK, TRUE);
     } else {
         enemySetAnim(e, enemyAnimWalk(e), TRUE);
     }
@@ -3351,6 +3775,10 @@ static s16 enemyKnockAnim(const Enemy* e) {
     return (e->sprite && e->sprite->definition && a < (s16)e->sprite->definition->numAnimation) ? a : -1;
 }
 
+// (02/12) El morado se levanta con sus filas GETUP (la hoja nueva); si la hoja no las trae, como antes.
+static bool enemyHasGetUp(const Enemy* e) { return enemyPurpleHasRow(e, ENEMY_ANIM_GETUP_FRONT); }
+#define ENEMY_KNOCK_LIE_T_GETUP  22    // ticks tirado antes de levantarse (con la animacion: 5 x ENEMY_GETUP_TICKS mas)
+
 static bool enemyCanKnock(const Enemy* e) {
     return e->type == ENEMY_TYPE_FOOT_SOLDIER        || e->type == ENEMY_TYPE_FOOT_SOLDIER_ORANGE ||
            e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE  || e->type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE  ||
@@ -3363,6 +3791,7 @@ bool enemyKickKills(void)       { return kickKillsOn; }
 
 s16 enemyPlayerDamage(Enemy* e, const Player* p, bool* knock) {
     *knock = FALSE;
+    e->hitRun = isPlayerRunStrike(p) ? 1 : 0;   // (14/12) la EMBESTIDA deja al soldier quieto mas tiempo (damageEnemy lo consume)
     // (15/11) El giro con patada de Raph (A) pegaba como una patada voladora (1/3 de la vida y derribo; la 3ra lo
     // mataba). (20/11) Feedback de un video: con el especial cobrando vida no rendia (3 golpes para un soldier, en el
     // arcade son 2). Ahora, como el resto de los especiales, mata de una (isPlayerKillAttack).
@@ -3395,12 +3824,16 @@ void enemyKnockdown(Enemy* e, const Player* p) {
     e->flyVx    = ENEMY_KNOCK_VX_Q;
     e->jumpZq   = (s32)e->jumpZ << 8;
     e->jumpVel  = ENEMY_KNOCK_VZ_Q;
-    e->dir      = (s8)-dir;                      // mira a la tortuga: sale de espaldas
+    // (02/12) El morado que miraba para el lado del golpe (de espaldas a la tortuga) cae BOCA ABAJO: conserva su
+    // direccion (la cabeza va adelante) y se levanta con GETUP_FRONT; el que miraba a la tortuga cae de espaldas.
+    e->knockFD  = (enemyHasGetUp(e) && e->dir == dir) ? 1 : 0;
+    if (!e->knockFD) e->dir = (s8)-dir;          // mira a la tortuga: sale de espaldas
     e->flyWall  = FALSE;
     e->deathFaceDown = FALSE;
     e->invincible = 3;
     s16 ka = enemyKnockAnim(e);
-    enemyRestartAnim(e, (ka >= 0) ? (u8)ka : enemyAnimExplode(e), FALSE);   // (13/11) sin chispa si la hoja trae el cuadro limpio
+    if (e->knockFD) enemyRestartAnim(e, ENEMY_ANIM_WALL_SLIDE, FALSE);      // boca abajo en el aire: cuadros 0-1
+    else            enemyRestartAnim(e, (ka >= 0) ? (u8)ka : enemyAnimExplode(e), FALSE);   // (13/11) sin chispa si la hoja trae el cuadro limpio
     SPR_setAutoAnimation(e->sprite, FALSE);
     SPR_setFrame(e->sprite, 0);
 }
@@ -3421,7 +3854,15 @@ static void knockStep(Enemy* e) {
             e->jumpZq = 0;
             e->knockPh = 1;
             e->flyT = 0;
+            if (e->knockFD) {                    // (02/12) boca abajo: el 1er cuadro de GETUP_FRONT es el de tirado
+                e->anim = ENEMY_ANIM_GETUP_FRONT;
+                SPR_setAnimAndFrame(e->sprite, ENEMY_ANIM_GETUP_FRONT, 0);
+                SPR_setAnimationLoop(e->sprite, FALSE);
+                SPR_setAutoAnimation(e->sprite, FALSE);
+            } else
             SPR_setFrame(e->sprite, (enemyKnockAnim(e) >= 0) ? 0 : 1);   // tirado (la fila nueva tiene un solo cuadro)
+        } else if (e->knockFD) {
+            SPR_setFrame(e->sprite, (e->jumpVel > 0) ? 0 : 1);           // (02/12) boca abajo: sube / baja
         }
     } else {                                     // tirado, deslizandose
         if (e->flyVx > 0) {
@@ -3429,7 +3870,27 @@ static void knockStep(Enemy* e) {
             e->flyXq += (s32)e->deathDir * e->flyVx;
             e->x = clampS16((s16)(e->flyXq >> 8), enemyMinX(e), enemyFlyMaxX(e));
         }
-        if (++e->flyT >= ENEMY_KNOCK_LIE_T) {    // se para y sigue
+        bool getUp = enemyHasGetUp(e);
+        bool done = FALSE;
+        if (e->knockPh == 1) {
+            if (++e->flyT >= (getUp ? ENEMY_KNOCK_LIE_T_GETUP : ENEMY_KNOCK_LIE_T)) {
+                if (getUp) {
+                    // (02/12) se levanta con su animacion (de espaldas o boca abajo): 5 cuadros a mano
+                    e->knockPh = 2;
+                    e->flyT = 0;
+                    u8 ga = e->knockFD ? ENEMY_ANIM_GETUP_FRONT : ENEMY_ANIM_GETUP_BACK;
+                    e->anim = ga;
+                    SPR_setAnimAndFrame(e->sprite, ga, 0);
+                    SPR_setAnimationLoop(e->sprite, FALSE);
+                    SPR_setAutoAnimation(e->sprite, FALSE);
+                } else done = TRUE;
+            }
+        } else {                                  // knockPh 2: se levanta
+            if (++e->flyT >= 5 * ENEMY_GETUP_TICKS) done = TRUE;
+            else SPR_setFrame(e->sprite, (s16)(e->flyT / ENEMY_GETUP_TICKS));
+        }
+        if (done) {                               // se para y sigue
+            e->knockFD   = 0;
             e->thrown    = 0;
             e->knockPh   = 0;
             e->jumpZ     = 0;
@@ -3483,6 +3944,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
     // imposible que un enemigo quede "desfasado del piso" por esta via.
     if (e->jumpZ != 0 && !e->thrown &&
         !(e->state == ENEMY_STATE_SPAWNING) &&
+        !(e->state == ENEMY_STATE_HURT && e->hurtAir) &&      // (07/12) golpeado en el aire: cae en HURT
         !(e->state == ENEMY_STATE_ATTACK && e->attackType == ENEMY_ATTACK_JUMP)) {
         whiteJumpStop(e);
     }
@@ -3555,13 +4017,16 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         // la arranca con jumpZ/jumpZq en alto y aca cae con gravedad (Q8)
         // mientras dura la patada. Las patadas de entrada comunes tienen
         // jumpZq = 0 y no pasan por aca.
-        if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->anim == ENEMY_ANIM_KICK &&
+        if (e->winFront) winFrontStep(e);
+        if (e->pipeHang) pipeHangStep(e);
+        if (e->type == ENEMY_TYPE_FOOT_SOLDIER && (e->anim == ENEMY_ANIM_KICK || e->jumpPose == 1) &&
             e->jumpZq > 0) {
             e->jumpVel += ENEMY_WINDOW_FALL_GRAV_Q;
             e->jumpZq  -= e->jumpVel;
             if (e->jumpZq < 0) e->jumpZq = 0;
             e->jumpZ = (s16)(e->jumpZq >> 8);
         }
+        if (e->jumpPose) waterJumpStep(e);          // (02/12) salida del agua con JUMP_UP
         // Entrada SALTANDO del blanco: el arco manda sobre el timer, igual que
         // en su ataque; al tocar el piso se corta el SPAWNING y pasa a CHASE.
         if (e->type == ENEMY_TYPE_FOOT_SOLDIER_WHITE && e->jumpZ > 0) {
@@ -3627,6 +4092,9 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
             e->jumpZ = 0;
             e->jumpZq = 0; e->jumpVel = 0;      // (13/11) nada de altura que quede colgada al pasar a CHASE
             e->lidThrow = 0;
+            e->winFront = 0;
+            e->pipeHang = 0;
+            e->jumpPose = 0;
             // La salida por alcantarilla corre con la animacion automatica
             // APAGADA (ver manholeStep): si no se vuelve a prender, el soldier
             // se queda congelado en el ultimo frame para el resto del nivel.
@@ -3744,7 +4212,7 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
                     e->attackCooldown = (u8)diffCooldown(ENEMY_ATTACK_COOLDOWN);
                     e->flankTimer = 0;
                     if (dx != 0) e->dir = (dx > 0) ? 1 : -1;
-                    enemyRestartAnim(e, ENEMY_ANIM_GRAB, FALSE);
+                    enemyHeldStart(e, gp);
                     break;   // salta el resto del CHASE este frame
                 }
             }
@@ -4398,17 +4866,33 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         case ENEMY_STATE_HURT: {
             // Sin retroceso: el golpe NO desplaza al enemigo en X (queda clavado
             // en el lugar mientras muestra la anim de daño).
-            if (e->manualAnim && enemyHurt4(e)) {
+            if (e->manualAnim && enemyHurt4(e) && !e->hurtRun) {
                 // (21/10) Una pose por golpe; la de pie al final.
                 u8 f = (e->timer <= ENEMY_HURT_RECOVER_TICKS) ? 2 : e->hurtPose;
                 if (e->sprite->frameInd != (s16)f) SPR_setFrame(e->sprite, f);
             }
-            if (e->timer > 0) {
+            if (e->hurtRun) {   // (14/12) golpeado por la embestida: el 1er cuadro y despues el 2do (15/12: de cualquier tipo)
+                u8 f = (u8)(e->hurtRun - 1 + ((e->timer > ENEMY_HURT_RUN_POSE2_AT) ? 0 : 1));
+                if (e->sprite->frameInd != (s16)f) SPR_setFrame(e->sprite, f);
+            }
+            // (07/12) Golpeado EN EL AIRE (espadazo en salto): cae desde su altura con el golpe puesto; el
+            // temporizador del HURT no corre hasta que toca el piso.
+            if (e->hurtAir) {
+                e->jumpVel += ENEMY_HURT_AIR_GRAV_Q;
+                e->jumpZq  -= e->jumpVel;
+                if (e->jumpZq <= 0) { e->jumpZq = 0; e->jumpVel = 0; e->hurtAir = 0; }
+                e->jumpZ = (s16)(e->jumpZq >> 8);
+            }
+            if (e->hurtAir) {
+                // sigue en el aire: sin descontar el timer
+            } else if (e->timer > 0) {
                 e->timer--;
             } else {
                 newState = ENEMY_STATE_CHASE;
-                if (e->manualAnim && enemyHurt4(e))       // vuelve la auto-animacion
+                if (e->manualAnim && (enemyHurt4(e) || e->hurtRun)) {      // vuelve la auto-animacion
+                    e->hurtRun = 0;
                     enemySetAnim(e, enemyAnimWalk(e), TRUE);
+                }
             }
             break;
         }
@@ -4507,14 +4991,25 @@ void updateEnemyN(Enemy* e, Player** pls, u8 nPl) {
         }
     }
 
+    // (02/12) Agarrando a una tortuga el morado se dibuja como sprite propio (ENEMY_ANIM_HELD) pegado a ella y
+    // detras: posicion, espejo, cuadro y profundidad los pone la tortuga (player.c heldFootFollow, desde
+    // playerSetSpritePos), asi sigue a quien la ubique con cualquier camara. (08/11: antes se ocultaba porque la
+    // hoja de la tortuga ya lo traia.) Si la tortuga no se hace cargo (sin sprite, cambio de estado), se oculta:
+    // por codigo y no con una fila vacia, que rescomp descarta corriendo todos los indices siguientes.
+    bool heldFootDrawn = FALSE;
+    if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state == ENEMY_STATE_GRAB) {
+        heldFootDrawn = (e->grabbed && playerHeldFootOn(e->grabbed, e->sprite));
+        if (!heldFootDrawn) SPR_setVisibility(e->sprite, HIDDEN);
+    }
+    if (heldFootDrawn) return;
     SPR_setHFlip(e->sprite, (e->dir < 0));
-    // (08/11) Agarrando a una tortuga el morado NO se dibuja: la hoja de la tortuga (ANIM_HELD) ya lo trae.
-    // Se oculta por codigo y no con una fila vacia en la hoja: rescomp descarta las animaciones vacias
-    // y corre todos los indices siguientes (ENEMY_ANIM_RUN pasaba a mostrar la de la pared, etc.).
-    if (e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state == ENEMY_STATE_GRAB)
-        SPR_setVisibility(e->sprite, HIDDEN);
     SPR_setPosition(e->sprite, e->x - e->cameraOffsetX + enemyShakeX(e), e->y - e->footOffset - e->jumpZ - e->hopZ - stageCamY);
     SPR_setDepth(e->sprite, -(e->y));
+}
+
+bool enemyHeldFootDrawn(const Enemy* e) {
+    return e->type == ENEMY_TYPE_FOOT_SOLDIER && e->state == ENEMY_STATE_GRAB && e->grabbed &&
+           e->grabbed->heldFoot == e->sprite && e->grabbed->heldFootT;
 }
 
 // ---------------------------------------------------------------------------
@@ -4631,6 +5126,33 @@ bool enemyTryHitPlayerBox(Enemy* e, s16 px, s16 py, s16 targetHalfW) {
 }
 
 // (28/10) Fila del salto del escalon segun el tipo (ver enemy.h). -1 = esa hoja no la tiene.
+s16 enemyLedgeJumpAnim(const Enemy* e);
+// (03/12) Pose del salto del escalon, la misma para el motor generico de niveles (stage_level.c) y para la
+// trepada a la cornisa del 2-1. phase: 0 parado, 1 inicio, 2 en el aire, 3 aterrizaje (el blanco de espada
+// trae 3 cuadros: agachado, aire, agachado, y se remapea). Subiendo (up) y en el aire usa enemyLedgeAirPose
+// (el cuadro de "subiendo" de cada tipo) si lo tiene; bajando, el cuadro de aire de la propia fila del salto.
+// FALSE = ese tipo no tiene fila de salto: el cuadro queda como estaba.
+bool enemyLedgeJumpPose(Enemy* e, u8 phase, bool up) {
+    s16 a = enemyLedgeJumpAnim(e);
+    if (a < 0) return FALSE;
+    u8 fr = phase;
+    if (e->sprite->definition->animations[a]->numFrame == 3) {
+        static const u8 fr3[4] = { 0, 0, 1, 2 };
+        fr = fr3[fr & 3];
+    }
+    SPR_setAutoAnimation(e->sprite, FALSE);
+    s16 airAnim; u8 airFrame;
+    if (phase == 2 && up && enemyLedgeAirPose(e, &airAnim, &airFrame)) {
+        SPR_setAnimAndFrame(e->sprite, airAnim, airFrame);
+        e->anim = (u8)airAnim;
+    } else {
+        SPR_setAnimAndFrame(e->sprite, a, fr);
+        e->anim = (u8)a;
+    }
+    e->manualAnim = 1;            // la proxima enemySetAnim vuelve a prender la auto-animacion
+    return TRUE;
+}
+
 s16 enemyLedgeJumpAnim(const Enemy* e) {
     s16 a;
     switch (e->type) {
@@ -4652,7 +5174,26 @@ s16 enemyLedgeJumpAnim(const Enemy* e) {
 
 // (25/11) Ver enemy.h: un solo pool para los 5 niveles (ahorra ~4.5 KB de heap).
 static Enemy gEnemyPool[MAX_ENEMIES];
+// (03/12) TRUE desde que un nivel lo pide hasta que el siguiente inicializa a sus jugadores sin pedirlo (los niveles que no lo
+// usan lo dejarian con soldiers del nivel anterior). Solo lo lee la IA del co-op CPU (enemyPool).
+static bool gEnemyPoolLive = FALSE;
 Enemy* enemyPoolAcquire(void) {
     memset(gEnemyPool, 0, sizeof(gEnemyPool));
+    gEnemyPoolLive = TRUE;
     return gEnemyPool;
+}
+Enemy* enemyPool(void) { return gEnemyPoolLive ? gEnemyPool : NULL; }
+bool enemyPoolLive(void) { return gEnemyPoolLive; }
+void enemyPoolSetLive(bool on) { gEnemyPoolLive = on; }
+// (09/12) TRUE si hay algun soldier del pool en juego (en cualquier estado menos INACTIVE) con el centro del cuerpo dentro
+// de la pantalla. Lo usa hurry.c: con enemigos a la vista no aparece el cartel HURRY UP!. x es el borde izquierdo del
+// frame; el cuerpo queda ~48 px a la derecha (los frames miden 96-152 px).
+bool enemyAnyOnScreen(s16 camX) {
+    for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        const Enemy* e = &gEnemyPool[i];
+        if (e->state == ENEMY_STATE_INACTIVE) continue;
+        s16 cx = (s16)(e->x + 48 - camX);
+        if (cx >= 0 && cx < 320) return TRUE;
+    }
+    return FALSE;
 }

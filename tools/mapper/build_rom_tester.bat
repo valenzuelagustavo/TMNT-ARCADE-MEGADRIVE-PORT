@@ -34,10 +34,18 @@ goto FIN
 
 :LITE
 make -f "%GDK_WIN%\makefile.gen" clean
+rem (07/12) LITE: ver tools\gen_lite_res.py
+python tools\gen_lite_res.py lite
+if errorlevel 1 (
+    set ERR=1
+    goto LITE_FIN
+)
 make -f "%GDK_WIN%\makefile.gen" "EXTRA_FLAGS=-DTMNT_TESTER=1" release
 set ERR=%ERRORLEVEL%
 if "%ERR%"=="0" python tools\mapper\check_edition.py lite tester
 if "%ERR%"=="0" set ERR=%ERRORLEVEL%
+:LITE_FIN
+python tools\gen_lite_res.py full
 
 :FIN
 popd

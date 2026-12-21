@@ -1,4 +1,5 @@
 #include "rocksteady.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"   // hit_turtles (sonido de patada del jefe)
@@ -476,6 +477,7 @@ void rocksteadyUpdateN(Rocksteady* r, s16 cameraX, Player** pls, u8 nPl) {
     if (r->state == ROCKSTEADY_INACTIVE || r->state == ROCKSTEADY_GONE ||
         !r->sprite) return;
     r->cameraOffsetX = cameraX;
+    switch (r->state) { case ROCKSTEADY_IDLE: case ROCKSTEADY_WALK: case ROCKSTEADY_WINDUP: case ROCKSTEADY_CHARGE: case ROCKSTEADY_KICK: case ROCKSTEADY_HURT: case ROCKSTEADY_DRAW: case ROCKSTEADY_HOLSTER: case ROCKSTEADY_WALK_ARMS: case ROCKSTEADY_SHOOT: case ROCKSTEADY_FRENZY: case ROCKSTEADY_DUO_MOVE: case ROCKSTEADY_DUO_WAIT: cpuAllyTarget((s16)(r->x + ROCKSTEADY_FRAME_W / 2), r->y, 0); break; default: break; }   // (03/12) co-op CPU
     if (r->chargeHitCD > 0) r->chargeHitCD--;
 
     // Objetivo: la tortuga mas cercana en X (las que estan fuera de juego no

@@ -98,12 +98,16 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "difficulty.h"  // (20/10) foot soldiers extra por evento
+#include "cpu_ally.h"    // (03/12) co-op CPU (cpuAllyHeld)
 #include "heap_guard.h"   // (30/11) heapGuardFix cada cuadro
 #include "scene_players.h"   // (01/12) pool compartido de Player (fuera de la pila)
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
+#include "build_config.h"  // (06/12) TMNT_LANG (voces de Bebop en espanol, dlgUpdate)
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "hurry.h"           // (06/12) cartel HURRY UP! (todos los niveles)
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level2_1.h"        // lvl21_pal, lvl21_sec00..10 (generado por rescomp)
 #include "level2_1_map.h"    // lvl21Map, tablas de secciones y de camara
@@ -117,6 +121,7 @@
 #include "bebop.h"    // jefe del nivel (24/09)
 #include "meters_2_1.h" // parquimetros (25/09)
 #include "street_2_1.h" // (11/10) ventanas rotas, hidrantes, cartel, chica en skate
+#include "props_2_1_far.h" // (17/12) tv_april (movida a FAR: solo SPR_addSprite)
 #include "pause_menu.h" // pausa con START del control 1 + selector de niveles (26/09)
 #include "audio.h"    // music_stage2_1, music_scene_clear, music_boss, boss_scream_bebop_vo
 #include "boss_vo.h"  // (01/10) voz de entrada de Bebop antes del tema
@@ -307,7 +312,8 @@ extern u8 cantidadJugadores;
 // jugadores y 3 soldiers: ~490 de 572.
 #define LVL21_MAX_ALIVE_1P     4
 // (17/11) 2P 3 -> 2: con 2 jugadores se sentian ralentizaciones (CPU/DMA, no VRAM: la VRAM alcanzaria).
-#define LVL21_MAX_ALIVE_2P     2
+// (04/12) 2P 2 -> 3 (pedido de Gustavo: 3 foots a la vez con 2 jugadores).
+#define LVL21_MAX_ALIVE_2P     3
 
 // (11/11) ESPACIAR LAS ENTRADAS (ver STAGE_SPAWN_GAP en stage_level.c): un soldier por vez y con
 // la cola de DMA del cuadro baja; si nunca baja, pasados SPAWN_FORCE cuadros entra igual.
@@ -408,8 +414,6 @@ static void spawnDone(void) { spawnCd = SPAWN_GAP; spawnDmaWait = 0; }
 #define START_P1_X        40
 #define START_P1_Y       210
 #define START_P2_Y       232     // un poco mas abajo que el P1
-#define START_P3_Y       188
-#define START_P4_Y       248
 
 // (17/09) El P2 nacia fuera de la franja muerta de la camara
 // (CAM_DEAD_ZONE_RIGHT = 120) y el nivel arrancaba con un scroll involuntario.
@@ -720,6 +724,32 @@ static bool canStep(s16 fx, s16 fy, bool air, bool ignoreMeters) {
     return TRUE;
 }
 
+// (09/12) Ralentizaciones: ANTI-TRABA de showScene21. Es la busqueda que antes se hacia probando canStep(fx, y0 +- k, FALSE,
+// TRUE) = walkable(fx, y, FALSE) para k = 2, 4 .. 40 (hasta 80 consultas por soldier trabado Y POR CUADRO, ~10% del cuadro en
+// el 2-1). walkable() son solo dos intervalos de Y para una X dada: la calle [top, bot] y la cornisa [PLAT_Y0, PLAT_Y1] (si X
+// esta en ella), asi que se resuelve con cuentas: menor k par >= 2 (hasta 40) con y0 + k adentro de algun intervalo y lo
+// mismo con y0 - k; si empatan gana el de abajo (y0 + k, que se probaba primero). Devuelve el corrimiento (+-2 o +-3, el
+// mismo que aplicaba el bucle) o 0 si no hay lane. Comprobado contra el bucle original con X de -50 a 2619 e Y de -60 a 399
+// (1.228.200 casos, 0 diferencias).
+static s16 lane21Search(s16 fx, s16 y0) {
+    s16 lo[2], hi[2]; u8 n = 0;
+    if (fx >= 0 && fx < LVL21_WORLD_W) {
+        s16 t = walkTopAt(fx), b = walkBotAt(fx);
+        if (t <= b) { lo[n] = t; hi[n] = b; n++; }
+    }
+    if (inPlatX(fx)) { lo[n] = LVL21_PLAT_Y0; hi[n] = LVL21_PLAT_Y1; n++; }
+    s16 kPlus = 0x7FFF, kMinus = 0x7FFF;
+    for (u8 j = 0; j < n; j++) {
+        s16 kp = (s16)(lo[j] - y0); if (kp < 2) kp = 2; if (kp & 1) kp++;
+        if (kp <= 40 && (s16)(y0 + kp) <= hi[j] && kp < kPlus) kPlus = kp;
+        s16 km = (s16)(y0 - hi[j]); if (km < 2) km = 2; if (km & 1) km++;
+        if (km <= 40 && (s16)(y0 - km) >= lo[j] && km < kMinus) kMinus = km;
+    }
+    if (kPlus == 0x7FFF && kMinus == 0x7FFF) return 0;
+    if (kPlus <= kMinus) return (s16)((kPlus > 3) ? 3 : kPlus);
+    return (s16)(-((kMinus > 3) ? 3 : kMinus));
+}
+
 static void clampToWalk(s16* px, s16* py, s16 prevX, s16 prevY,
                         s16 footDx, bool air) {
     // (26/11) Sin movimiento no hay nada que recortar (el soldier parado / atacando): el resultado seria
@@ -768,7 +798,7 @@ static void playerStepStreet(Player* p, u8 k, s16 prevX, s16 prevY,
     }
 
     // SUBIRSE: el tiron extra de los ultimos px, mientras se pide arriba.
-    if (air && !plFall[k] && inPlatX(fx) && (JOY_readJoypad(p->joyId) & BUTTON_UP) &&
+    if (air && !plFall[k] && inPlatX(fx) && ((p->cpu ? cpuAllyHeld(p) : JOY_readJoypad(p->joyId)) & BUTTON_UP) &&
         p->y > LVL21_PLAT_Y1 && p->y <= LVL21_PLAT_Y1 + LVL21_LEDGE_ASSIST) {
         p->y -= LVL21_LEDGE_PULL;
         if (p->y < LVL21_PLAT_Y1) p->y = LVL21_PLAT_Y1;
@@ -833,8 +863,13 @@ static void playerStepStreet(Player* p, u8 k, s16 prevX, s16 prevY,
         } else {
             *onPlat = FALSE;
             if (!onStreet(fx, p->y)) {      // aterrizo contra los portones
-                playerFallTo(p, walkTopAt(fx));
-                plFall[k] = TRUE;           // (12/11) cae a la calle sin volver a subir
+                if (plFall[k]) {            // (04/12) venia cayendo y apreto ARRIBA justo al tocar: queda en la calle (sin otro rebote)
+                    p->y = walkTopAt(fx);
+                    plFall[k] = FALSE;
+                } else {
+                    playerFallTo(p, walkTopAt(fx));
+                    plFall[k] = TRUE;       // (12/11) cae a la calle sin volver a subir
+                }
             } else {
                 plFall[k] = FALSE;          // piso la calle: se puede volver a intentar
             }
@@ -926,12 +961,12 @@ static void tvStartPhase(u8 phase) {
     tvPhase = phase;
     tvTick  = 0;
     if (phase == 0) {
-        tvBubbleSet(&tv_help_bubble);
+        tvBubbleSet(LRES(tv_help_bubble));
         XGM2_playPCMEx(help_me_april_vo, sizeof(help_me_april_vo),
                        SOUND_PCM_CH2, 15, TRUE, FALSE);
         tvPhaseLen = tvVoFrames(sizeof(help_me_april_vo));
     } else {
-        tvBubbleSet(&tv_dine_bubble);
+        tvBubbleSet(LRES(tv_dine_bubble));
         XGM2_playPCMEx(dinne_turtle_vo, sizeof(dinne_turtle_vo),
                        SOUND_PCM_CH2, 15, TRUE, FALSE);
         tvPhaseLen = tvVoFrames(sizeof(dinne_turtle_vo));
@@ -960,6 +995,15 @@ static void tvStartPhase(u8 phase) {
 //   E2  sale el de la 1ra boca (por la espalda): 1 morado por la izquierda.
 //   E3  tirador de dinamita de la puerta amarilla + 1 morado por la derecha
 //       (camara 194, frames 13246-13280).
+//   (11/12) PEDIDO DE GUSTAVO: el principio estaba sobrecargado (en Genesis Plus GX con 2 jugadores no
+//   alcanzaban los sprites y el parquimetro golpeado y la tapa tirada no se dibujaban). Ahora va por fases:
+//     1) E1 = el de la ventana + UN morado por la derecha (sin extras por dificultad).
+//     2) Recien con esos dos liquidados (y la tortuga pasada la boca) sale el de la 1ra boca, y con el
+//        E2 = 1 morado por la izquierda + 1 por la derecha (el otro de E1); E2 tambien frena la camara.
+//     3) E3 (el tirador de dinamita) ya no sale por la X de la tortuga sino por la camara: cuando ella se
+//        mueve y la puerta amarilla entra en cuadro (LVL21_TNT_CAM_X), y solo despues de la fase 2. Antes,
+//        con la camara frenada por E1, la tortuga llegaba al borde derecho y la dinamita entraba volando
+//        desde fuera de cuadro.
 //   E4  sale el de la 2da boca: 2 morados por la izquierda + 1 por la derecha
 //       (camara 246, frames 13812-13870).
 //   E5  camara 300: 3 morados por la derecha (frames 14634-14690).
@@ -1024,7 +1068,8 @@ typedef struct {
     u8 kind;     // L21Kind
     s8 side;     // +1 derecha, -1 izquierda (WALK/SOMERSAULT)
     u8 arg;      // TNT: cual tirador; DROP/POINT: indice en su tabla
-} L21Req;
+} __attribute__((aligned(2))) L21Req;   // (11/12) par: dentro de L21Event (detras de 'n') quedaba en direccion impar
+
 
 typedef struct { u8 n; L21Req r[6]; } L21Event;
 
@@ -1047,8 +1092,8 @@ static const L21Point l21Points[] = {
 #define R_(t, s) { t, L21K_WALK, s, 0 }
 #define K_(t, k, a) { t, k, 1, a }
 static const L21Event l21Ev[] = {
-    /* E1  */ { 3, { R_(L21_P, 1), R_(L21_P, 1), K_(L21_P, L21K_WINDOW, L21W_FRONT) } },
-    /* E2  */ { 1, { R_(L21_P, -1) } },
+    /* E1  */ { 2, { K_(L21_P, L21K_WINDOW, L21W_FRONT), R_(L21_P, 1) } },   // (11/12) uno solo por la derecha
+    /* E2  */ { 2, { R_(L21_P, -1), R_(L21_P, 1) } },                       // (11/12) + el 2do de E1
     /* E3  */ { 2, { K_(L21_P, L21K_TNT, 0), R_(L21_P, 1) } },
     /* E4  */ { 3, { R_(L21_P, -1), R_(L21_P, -1), R_(L21_P, 1) } },
     /* E5  */ { 3, { R_(L21_P, 1), R_(L21_P, 1), R_(L21_P, 1) } },
@@ -1086,15 +1131,18 @@ enum { L21E1, L21E2, L21E3, L21E4, L21E5, L21E6, L21E7, L21E8, L21E9,
 // Por seguridad (un soldier trabado en algun lado) se suelta sola a los
 // LVL21_HOLD_MAX frames.
 // (11/10) E15/E17/E18 (ventanas) y E20 (cartel) medidos en el video nuevo.
+// (11/12) E3 (la dinamita de la puerta amarilla, centro x 371) por la camara: con 104 el tirador queda entero en
+// cuadro (pantalla x ~267). Ademas espera la fase 2 (ver el barrido de eventos).
+#define LVL21_TNT_CAM_X  104
 static const s16 l21EvCamX[L21E_COUNT] = {
-    0, 0, 0, 0, 300, 0, 394, 0, 513, 662, 845, 962, 1044, 1143,
+    0, 0, LVL21_TNT_CAM_X, 0, 300, 0, 394, 0, 513, 662, 845, 962, 1044, 1143,
     1370, 1416, 1411, 1490, 1693, 1860, 2025
 };
 
-// Eventos que frenan la camara (bit por evento). No frenan: E2 (el de la
-// boca de atras), E6 (2do tirador) ni E8 (refuerzo por bajas).
+// Eventos que frenan la camara (bit por evento). No frenan: E6 (2do tirador) ni E8 (refuerzo por bajas).
+// (11/12) E2 (la fase 2 del principio) ahora si: la camara no avanza hasta liquidarla.
 #define EVB(e) (1UL << (e))
-static const u32 l21EvHold = ~(EVB(1) | EVB(5) | EVB(7));
+static const u32 l21EvHold = ~(EVB(5) | EVB(7));
 #undef EVB
 #define LVL21_HOLD_MAX     3600   // 60 s
 
@@ -1203,7 +1251,7 @@ static bool l21Fire(u8 ev) {
     u8 walkers = 0;
     for (u8 k = 0; k < E->n; k++)
         if (E->r[k].kind == L21K_WALK || E->r[k].kind == L21K_SOMERSAULT) walkers++;
-    u8 extra = walkers ? diffWaveExtra(walkers) : 0;
+    u8 extra = (walkers && ev != L21E1) ? diffWaveExtra(walkers) : 0;   // (11/12) E1: uno solo por la derecha
     for (u8 k = 0; extra > 0 && l21qN < L21Q_SIZE; k++) {
         const L21Req* r = &E->r[k % E->n];
         if (r->kind != L21K_WALK && r->kind != L21K_SOMERSAULT) continue;
@@ -1301,7 +1349,9 @@ static bool l21SpawnReq(Enemy* e, const L21Req* r, s16 camX, s16 camY,
         if (feet < camY + LVL21_WINDOW_HUD_Y) feet = (s16)(camY + LVL21_WINDOW_HUD_Y);
         s16 z = (s16)(y - feet);
         if (z < 0) z = 0;
-        initEnemyKickSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, r->type);
+        // (02/12) La ventana de FRENTE (la del principio) se cruza sin patada; las de la diagonal, con patada.
+        if (w == L21W_FRONT) initEnemyFrontWindowSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, r->type);
+        else                 initEnemyKickSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, r->type);
         e->jumpZ   = z;
         e->jumpZq  = (s32)z << 8;
         e->jumpVel = 0;
@@ -1389,7 +1439,7 @@ static void tvUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, bool allow) {
         bool onScreen = sx > -(LVL21_TV_W + LVL21_TV_MARGIN) &&
                         sx < (s16)(SCREEN_PIXEL_WIDTH + LVL21_TV_MARGIN);
         if (!allow || !onScreen) { tvState = TV_DONE; return; }   // se la perdio
-        u16 need = tv_april.maxNumTile + tv_help_bubble.maxNumTile;
+        u16 need = tv_april.maxNumTile + LRES(tv_help_bubble)->maxNumTile;
         if (SPR_getFreeVRAM() >= need && sprVramFits(tv_april.maxNumTile)) {
             tvSpr = SPR_addSprite(&tv_april, 0, 0, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
             if (tvSpr) {
@@ -1454,7 +1504,7 @@ static void mhReleaseAll(void) {
 // Crea / mueve / libera las tapas cerradas segun donde esta la camara.
 static void mhUpdateLids(s16 camX, s16 camY) {
     for (u16 i = 0; i < LVL21_MANHOLES; i++) {
-        if (mhState[i] != MH_DORMANT) { mhReleaseLid(i); continue; }
+        if (mhState[i] == MH_DONE) { mhReleaseLid(i); continue; }   // (11/12) PENDING: la tapa sigue en el piso
 
         s16 sx = (s16)(manholes[i].holeX - camX);
         bool cerca = (sx > -(LID_W / 2 + LVL21_MANHOLE_ARM_MARGIN)) &&
@@ -1519,10 +1569,10 @@ static void dlgBubOff(void) {
 }
 
 static void dlgUpdate(const Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) {
-    static const L21Line lines[L21_DLG_LINES] = {
-        { &youre_dead_bubble,   youre_dead_vo,      sizeof(youre_dead_vo),      0, 39, 64, 63 },
-        { &any_prettier_bubble, any_prettier_vo,    sizeof(any_prettier_vo),    1, 71, 96, 95 },
-        { &watch_mouth_bubble,  shut_your_mouth_vo, sizeof(shut_your_mouth_vo), 0, 71, 96, 61 },
+    LSTATIC const L21Line lines[L21_DLG_LINES] = {     // (16/12) LSTATIC: los globos dependen del idioma (LRES)
+        { LRES(youre_dead_bubble),   youre_dead_vo,      sizeof(youre_dead_vo),      0, 39, 64, 63 },
+        { LRES(any_prettier_bubble), any_prettier_vo,    sizeof(any_prettier_vo),    1, 71, 96, 95 },
+        { LRES(watch_mouth_bubble),  shut_your_mouth_vo, sizeof(shut_your_mouth_vo), 0, 71, 96, 61 },
     };
     // Bebop muerto o fuera: se corta.
     if (b->state == BEBOP_DEAD || b->state == BEBOP_GONE || b->state == BEBOP_INACTIVE) {
@@ -1547,7 +1597,12 @@ static void dlgUpdate(const Bebop* b, Player** pls, u8 nPl, s16 camX, s16 camY) 
     }
     const L21Line* L = &lines[dlgLine];
     dlgT++;
-    if (dlgBub && dlgT >= L->show) dlgBubOff();
+    u16 show = L->show;
+#if TMNT_LANG == TMNT_LANG_ES
+    // (06/12) Voces en espanol de Bebop (estas_muerto / cuida_tu_boca_baboso): el globo no se va antes de que termine la voz.
+    { u16 vf = tvVoFrames(L->len); if (show < vf) show = vf; }
+#endif
+    if (dlgBub && dlgT >= show) dlgBubOff();
     if (dlgT >= tvVoFrames(L->len) + L21_DLG_GAP) {      // termino la voz + pausa
         dlgBubOff();
         dlgOn = FALSE;
@@ -1716,6 +1771,7 @@ SceneId showScene21() {
     // numero fijo (616) se quedo viejo y el ring del fondo y el motor de
     // sprites se pisaban 12 tiles.
     //
+    //   (18/12: el ring pasa de 832 a LVL21_RING_TILES = 784 -> 48 tiles mas para sprites; ver tools/gen_level2_1_bg.py)
     //   2 jugadores: 1440 - 16 - 20 - 832 = 572
     //   4 jugadores: 1440 - 16 - 40 - 832 = 552
     //
@@ -1725,8 +1781,7 @@ SceneId showScene21() {
     // (128) + retratos (32) + 3 soldiers (168) + los props de una pantalla (~160).
     // Antes estaba en 768 de ring / 636 de sprites con las cuentas viejas (169
     // por tortuga, 80 por morado).
-    const u16 hudTiles = (u16)(((numJugadores() > 2) ? MAX_PLAYERS : 2)
-                               * HUD_VRAM_PER_PLAYER);
+    const u16 hudTiles = (u16)(2 * HUD_VRAM_PER_PLAYER);
     SPR_initEx((u16)(TILE_FONT_INDEX - (TILE_USER_INDEX + hudTiles
                                         + LVL21_RING_TILES)));
 
@@ -1749,19 +1804,22 @@ SceneId showScene21() {
     u16 hudVram = TILE_USER_INDEX;
     // Un bloque de barra POR JUGADOR (minimo 2, para que con 1-2 jugadores el
     // fondo arranque exactamente donde arrancaba antes).
-    u16 barBlocks = (u16)((nPl > 2) ? MAX_PLAYERS : 2) * HUD_VRAM_PER_PLAYER;
+    u16 barBlocks = (u16)2 * HUD_VRAM_PER_PLAYER;
     u16 bgVram  = TILE_USER_INDEX + barBlocks;
     lvl21BgInit(bgVram, cameraX, cameraY);
 
+    // (18/12) HUD compacto (-28 tiles de VRAM de sprites, ver hudCompact en hud.h): menos desfragmentaciones (cada una sube de golpe los
+    // tiles de todos los sprites = tiron) y sin cuellos de VRAM con CPU/2P. clearScene lo vuelve a FALSE al salir.
+    hudCompact = TRUE;
     hudInit();
 
     // (01/12) Pool compartido en RAM fija, no en la pila (ver scene_players.h): 672 B menos de pila.
     memset(scenePlayers, 0, sizeof(scenePlayers));
-    Player* pls[MAX_PLAYERS] = { &scenePlayers[0], &scenePlayers[1], &scenePlayers[2], &scenePlayers[3] };
+    Player* pls[MAX_PLAYERS] = { &scenePlayers[0], &scenePlayers[1] };
     // Estado de la cornisa por jugador: si esta parado arriba y si venia del
     // aire (para detectar el frame del aterrizaje).
-    bool plOnPlat[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
-    bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
+    bool plOnPlat[MAX_PLAYERS] = { FALSE, FALSE };
+    bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE };
     for (u8 k = 0; k < MAX_PLAYERS; k++) { plFall[k] = FALSE; plMount[k] = FALSE; }   // (12/11)
     for (u8 k = 0; k < nPl; k++) {
         // La calle no es un pasillo recto: al motor se le da la franja de
@@ -1769,7 +1827,7 @@ SceneId showScene21() {
         // clampToWalk() contra la tabla de limites. Todos nacen en la misma
         // X y en distinta lane (ver START_P*_Y).
         static const s16 startY[MAX_PLAYERS] = {
-            START_P1_Y, START_P2_Y, START_P3_Y, START_P4_Y };
+            START_P1_Y, START_P2_Y };
         initPlayer(pls[k], playerChar(k), playerJoy(k), PAL1,
                    START_P1_X, startY[k]);
         setPlayerLane(pls[k], LVL21_WALK_Y_MIN, LVL21_WALK_Y_MAX);
@@ -1783,7 +1841,7 @@ SceneId showScene21() {
     enemySetWallProbe(lvl21EnemyWall);    // (14/11) y los soldiers contra la misma pared
     u16 dropTicks = LVL21_DROP_TICKS;
 
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -1811,12 +1869,15 @@ SceneId showScene21() {
     static bool eOnPlat[MAX_ENEMIES];
     static s8   eClimb[MAX_ENEMIES];
     static u8   eStuck[MAX_ENEMIES];     // (14/11) frames seguidos pegado a una pared (ver ANTI-TRABA)
+    static u8   eClimbT[MAX_ENEMIES];    // (03/12) cuadros de la trepada en curso
+    static u8   eClimbN[MAX_ENEMIES];    // (03/12) cuadros que dura (0 = sin calcular / sin trepada)
     for (u16 i = 0; i < MAX_ENEMIES; i++) {
         enemies[i].state  = ENEMY_STATE_INACTIVE;
         enemies[i].sprite = NULL;
         eOnPlat[i] = FALSE;
         eClimb[i]  = 0;
         eStuck[i]  = 0;
+        eClimbT[i] = 0; eClimbN[i] = 0;
     }
     u16 maxAlive = dosJugadores ? LVL21_MAX_ALIVE_2P : LVL21_MAX_ALIVE_1P;
     spawnCd = 0; spawnDmaWait = 0;                    // (11/11)
@@ -1894,6 +1955,7 @@ SceneId showScene21() {
     SceneId jump = PAUSE_NO_JUMP;   // (26/09) nivel elegido en el menu de pausa
     pauseReset();
     idleMissileReset();
+    hurryReset();
     playerBadgeReset();   // (12/11)
     bossVoReset();
     while (running) {
@@ -1920,7 +1982,11 @@ SceneId showScene21() {
             if (playerInManhole(pls[k])) { playerManholeStep(pls[k]); continue; }
 
             s16 prevX = pls[k]->x, prevY = pls[k]->y;
+            // (10/12) Ralentizaciones: updatePlayer no ubica el sprite (lo pisaba siempre el bucle de mas abajo,
+            // que lo ubica con cameraY despues de mover la camara: mismo resultado, una ubicacion menos por tortuga).
+            playerDeferPlace = TRUE;
             updatePlayer(pls[k]);
+            playerDeferPlace = FALSE;
             playerStepStreet(pls[k], k, prevX, prevY, &plOnPlat[k], &plWasAir[k]);
 
             // ¿Piso una boca de tormenta ya destapada? (saltando no cuenta:
@@ -2000,6 +2066,7 @@ SceneId showScene21() {
             newCamX = l21HoldX;
         if (newCamX < cameraX) newCamX = cameraX;      // nunca retrocede
         cameraX = newCamX;
+        hurryUpdate(cameraX, cameraY, !bossStarted && !outro);   // (06/12) "HURRY UP!": no con el jefe ni en la salida
 
         // --- Limites del jugador contra la camara -------------------------
         s16 rightBound = cameraX + SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W;
@@ -2038,7 +2105,7 @@ SceneId showScene21() {
                 if (lightBubble) { SPR_releaseSprite(lightBubble); lightBubble = NULL; }
             } else {
                 if (!lightBubble) {
-                    lightBubble = SPR_addSprite(&light_out_bubble, 0, 0,
+                    lightBubble = SPR_addSprite(LRES(light_out_bubble), 0, 0,
                                                 TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
                     // El voice over arranca con el globo, una sola vez.
                     XGM2_playPCMEx(who_put_light_vo, sizeof(who_put_light_vo),
@@ -2083,8 +2150,11 @@ SceneId showScene21() {
             if (mhState[m] == MH_DONE) continue;
             if (mhState[m] == MH_DORMANT) {
                 if (leadFeetX < manholes[m].trigX) continue;
+                // (11/12) La 1ra boca es la fase 2 del principio: espera a que E1 este liquidado.
+                if (m == 0 && !(l21Done(L21E1) && l21qN == 0 && alive == 0)) continue;
                 mhState[m] = MH_PENDING;
-                mhReleaseLid(m);           // la tapa pasa a ser la del sprite
+                // (11/12) La tapa cerrada sigue en el piso hasta que el soldier sale de verdad (antes se soltaba
+                // aca y, mientras esperaba lugar, se veia la boca abierta).
             }
             if (alive >= maxAlive) continue;          // se reintenta el frame que viene
             if (!spawnGate()) continue;               // (11/11) de a uno
@@ -2106,6 +2176,7 @@ SceneId showScene21() {
                 eOnPlat[i] = FALSE;
                 eClimb[i]  = 0;
                 mhState[m] = MH_DONE;
+                mhReleaseLid(m);                      // la tapa pasa a ser la del sprite
                 alive++;
                 spawnDone();                          // (11/11)
                 // (30/09) Guion: la 2da boca (frente a la tele) dispara E3, la
@@ -2136,7 +2207,6 @@ SceneId showScene21() {
                 ((l21qN == 0 && alive == 0) || ++l21HoldT >= LVL21_HOLD_MAX))
                 l21HoldX = -1;
             if (dropTicks == 0)                           l21Fire(L21E1);
-            if (leadFeetX >= LVL21_TNT_TRIG_X)            l21Fire(L21E3);
             if (leadFeetX >= LVL21_TNT2_TRIG_X)           l21Fire(L21E6);
             if (l21Done(L21E7) && l21Kills >= LVL21_E8_KILLS) l21Fire(L21E8);
             // (03/10) Los demas: por la X de la camara (donde se frenaba la
@@ -2147,6 +2217,8 @@ SceneId showScene21() {
                     if (!l21EvCamX[ev] || l21Done(ev)) continue;
                     if (cameraX < l21EvCamX[ev]) continue;
                     if (ev >= L21E15 && ev <= L21E18 && cameraY <= LVL21_CAM_Y_MIN) continue;
+                    // (11/12) La dinamita del principio, despues de la fase 2 (la 1ra boca y E2 en juego).
+                    if (ev == L21E3 && !(mhState[0] == MH_DONE && l21Done(L21E2) && l21qN == 0)) continue;
                     l21Fire(ev);
                 }
             }
@@ -2206,7 +2278,7 @@ SceneId showScene21() {
         separateEnemies(enemies, MAX_ENEMIES);
         for (u16 i = 0; i < MAX_ENEMIES; i++) {
             Enemy* e = &enemies[i];
-            if (e->state == ENEMY_STATE_INACTIVE) { eStuck[i] = 0; continue; }
+            if (e->state == ENEMY_STATE_INACTIVE) { eStuck[i] = 0; eClimbN[i] = 0; continue; }
             s16 prevEX = e->x, prevEY = e->y;
             setEnemyCamera(e, cameraX);
             updateEnemyN(e, pls, nPl);
@@ -2247,12 +2319,21 @@ SceneId showScene21() {
                 }
             }
 
+            // (03/12) Arranca la trepada: cuantos cuadros dura (para repartir los cuadros del salto).
+            if (eClimb[i] != 0 && eClimbN[i] == 0) {
+                s16 dist = (eClimb[i] > 0) ? (s16)(e->y - LVL21_PLAT_Y1) : (s16)(walkTopAt(ecx) - e->y);
+                if (dist < 1) dist = 1;
+                eClimbN[i] = (u8)((dist + LVL21_CLIMB_SPEED - 1) / LVL21_CLIMB_SPEED);
+                eClimbT[i] = 0;
+            }
+
             if (eClimb[i] > 0) {                      // SUBIENDO
                 e->y -= LVL21_CLIMB_SPEED;
                 if (e->y <= LVL21_PLAT_Y1) {
                     e->y = LVL21_PLAT_Y1;
                     eOnPlat[i] = TRUE;
                     eClimb[i]  = 0;
+                    eClimbN[i] = 0;
                 }
             } else if (eClimb[i] < 0) {               // BAJANDO
                 s16 destino = walkTopAt(ecx);
@@ -2261,6 +2342,7 @@ SceneId showScene21() {
                     e->y = destino;
                     eOnPlat[i] = FALSE;
                     eClimb[i]  = 0;
+                    eClimbN[i] = 0;
                 }
             } else {
                 // Recorte normal contra la tabla. Estando en la cornisa se le
@@ -2281,14 +2363,8 @@ SceneId showScene21() {
                     if (eStuck[i] < 255) eStuck[i]++;
                     if (eStuck[i] >= 10) {
                         s16 fdx = (s16)(ecx - wantX);
-                        for (s16 k = 2; k <= 40; k += 2) {
-                            if (canStep((s16)(wantX + fdx), (s16)(prevEY + k), FALSE, TRUE)) {
-                                e->y = (s16)(prevEY + ((k > 3) ? 3 : k)); break;
-                            }
-                            if (canStep((s16)(wantX + fdx), (s16)(prevEY - k), FALSE, TRUE)) {
-                                e->y = (s16)(prevEY - ((k > 3) ? 3 : k)); break;
-                            }
-                        }
+                        s16 dl = lane21Search((s16)(wantX + fdx), prevEY);
+                        if (dl) e->y = (s16)(prevEY + dl);
                     }
                 } else {
                     eStuck[i] = 0;
@@ -2296,9 +2372,21 @@ SceneId showScene21() {
                 (void)wantY;
             }
 
+            // (03/12) Trepando o bajando: la animacion del SALTO del escalon (la misma del 1-1), no la caminata.
+            // Los primeros 2 cuadros el inicio (agachado), despues el cuadro de aire (el de "subiendo" de cada
+            // tipo) y los ultimos 3 el aterrizaje. Si esta atacando, golpeado, etc. (no camina), se lo deja como esta.
+            if (eClimb[i] != 0) {
+                if ((e->state == ENEMY_STATE_CHASE || e->state == ENEMY_STATE_PATROL) &&
+                    e->jumpZ == 0 && e->thrown == 0) {
+                    u8 ph = (eClimbT[i] < 2) ? 1 : ((eClimbT[i] + 3 >= eClimbN[i]) ? 3 : 2);
+                    enemyLedgeJumpPose(e, ph, eClimb[i] > 0);
+                }
+                if (eClimbT[i] < 255) eClimbT[i]++;
+            }
+
             // La Y de pantalla va corregida por el scroll vertical
             // (updateEnemy solo sabe de camX) y por jumpZ (el blanco salta).
-            if (e->sprite && e->state != ENEMY_STATE_INACTIVE) {
+            if (e->sprite && e->state != ENEMY_STATE_INACTIVE && !enemyHeldFootDrawn(e)) {   // (02/12) el foot que sujeta lo ubica la tortuga
                 s16 up = 0;                                 // (20/11) ver LVL21_PLAT_FOE_UP
                 if ((eOnPlat[i] || eClimb[i] != 0) && inPlatX(ecx)) {
                     if (e->y <= LVL21_PLAT_Y1) up = LVL21_PLAT_FOE_UP;
@@ -2314,8 +2402,11 @@ SceneId showScene21() {
         // Golpe del jugador al soldier.
         // (26/11) Solo si alguna tortuga esta golpeando (si no, playerAttackHitsEnemy da FALSE por soldier y
         // por jugador, cada cuadro).
-        bool anyAtk = FALSE;
-        for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) { anyAtk = TRUE; break; }
+        // (10/12) Mascara de quienes golpean: el que no esta golpeando da FALSE con cada soldier (playerAttackHitsEnemy
+        // no tiene efectos en ese caso), asi que no se lo prueba. En CO-OP casi siempre golpea uno solo.
+        u8 atkMask = 0;
+        for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) atkMask |= (u8)(1 << k);
+        bool anyAtk = (atkMask != 0);
         // (01/12) Tramo de la DIAGONAL (diagonal_scroll del arcade): desde que la camara arranca a bajar la esquina
         // hasta que termina de bajar (ahi esperan los dos amarillos del boomerang y la patada vuelve a la normal).
         enemySetKickKills(cameraX >= LVL21_DIAG_KICK_X0 && cameraY < LVL21_CAM_Y_MAX);
@@ -2325,6 +2416,7 @@ SceneId showScene21() {
             bool    knock = FALSE;   // (13/11) patada voladora: derriba
             s16 dmg = 0;
             for (u8 k = 0; k < nPl; k++) {
+                if (!(atkMask & (1 << k))) continue;                          // (10/12) no esta golpeando
                 if (!playerAttackHitsEnemy(pls[k], &enemies[i])) continue;   // (02/10) hurtbox por tipo
                 dmg = enemyPlayerDamage(&enemies[i], pls[k], &knock); att = pls[k];
                 break;
@@ -2353,8 +2445,7 @@ SceneId showScene21() {
                 if (!enemyCanHitPlayer(e, pls[k])) continue;   // (15/10)
                 if (!enemyTryHitPlayerBox(e, getPlayerHurtX(pls[k]), getPlayerY(pls[k]),
                                           PLAYER_BODY_HALF_W)) continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                enemyHitPlayerSfx(e);   // (15/12) hit_turtles, o la cuchillada del arcade
                 enemyDamagePlayer(e, pls[k]);
                 break;
             }
@@ -2363,7 +2454,12 @@ SceneId showScene21() {
         // --- Boomerangs de los amarillos (29/09) ----------------------------
         // Despues de updateEnemyN (los lanza ahi) y de los golpes: el que
         // vuelve a la mano dispara la atrapada del soldier.
-        if (boomerangStep(pls, nPl, cameraX, cameraY))
+        // (08/12) Roto en el aire por un golpe: el de los robots del latigo; si le pega a una tortuga, el golpe comun.
+        u8 boomEv = boomerangStep(pls, nPl, cameraX, cameraY);
+        if (boomEv & BOOM_EV_BROKE)
+            XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx),
+                           SOUND_PCM_CH3, 15, TRUE, FALSE);
+        else if (boomEv)
             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
                            SOUND_PCM_CH3, 15, TRUE, FALSE);
 
@@ -2553,8 +2649,8 @@ SceneId showScene21() {
                                // dinamita en el aire su sprite quedaba huerfano
             // (01/10) Primero el grito completo (con prioridad, CH1 y el
             // tema parado) y despues el tema del jefe. Ver boss_vo.h.
-            bossVoStart(boss_scream_bebop_vo, sizeof(boss_scream_bebop_vo),
-                        music_boss, VOL_MUSIC_BOSS_2_1);
+            // (09/12) Sin el grito de entrada (vo NULL): solo el corte y el tema del jefe.
+            bossVoStart(NULL, 0, music_boss, VOL_MUSIC_BOSS_2_1);
             bebopSpawn(&bebop);
         }
 
@@ -2577,7 +2673,7 @@ SceneId showScene21() {
                     // (24/10) Golpe al jefe: boss_hit (como Rocksteady y Tora).
                     XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx),
                                    SOUND_PCM_CH3, 15, TRUE, FALSE);
-                    if (bebopDamage(&bebop, dmg)) addPlayerScore(pls[k], 5);
+                    if (bebopDamageFrom(&bebop, dmg, getPlayerHurtCX(pls[k]))) addPlayerScore(pls[k], 5);
                     break;
                 }
             }
@@ -2656,6 +2752,7 @@ SceneId showScene21() {
     if (won)
         for (u8 k = 0; k < nPl; k++) playerPersistSave(pls[k]);
 
+    hurryRelease();
     clearScene();
     DMA_setMaxQueueSizeToDefault();
     if (jump != PAUSE_NO_JUMP) return jump;

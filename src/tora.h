@@ -43,6 +43,7 @@
 #define TORA_ANIM_PUNCH      2
 #define TORA_ANIM_HURT       3
 #define TORA_ANIM_DEATH      4
+#define TORA_ANIM_DUCK       5     // (19/12) cabeza agachada, 4 cuadros de caminata (como la WALK): sale por la puerta de la perforadora (mas baja que el)
 
 // Hurtbox (sobre los pies)
 #define TORA_BODY_HALF_W    20
@@ -82,7 +83,7 @@
 #define TORA_EDGE_IN        28     // se para a esto del borde de la arena
 #define TORA_CATCH_LANE    194     // (23/10) atrapa adelante: la esfera en alto queda debajo del HUD
 #define TORA_HUD_BOTTOM     32     // filas 0-3: el HUD
-#define TORA_HOLD_Z        117     // centro de la esfera sobre los pies (en las manos)
+#define TORA_HOLD_Z        105     // centro de la esfera sobre los pies (en las manos). (19/12) 117 -> 105: Tora y la esfera al 90 % (res/level_snow_far.res, _s90): manos a 84 px + radio 22
 #define TORA_HOLD_DX         3
 #define TORA_HOLD_T         20     // con la esfera arriba antes de lanzarla
 #define TORA_THROW_T        24     // pose de lanzar
@@ -99,7 +100,7 @@
 #define TORA_SAY_TAIL_X     71     // la punta del globo, en x del globo
 #define TORA_SAY_W          96
 #define TORA_SAY_H          32
-#define TORA_SAY_DY         90     // la boca, sobre los pies
+#define TORA_SAY_DY         81     // la boca, sobre los pies (19/12: 90 -> 81, Tora al 90 %)
 #define TORA_SAY_TOP_MIN    34     // debajo del HUD
 #define TORA_HURT_TICKS     12
 #define TORA_STREAK_MAX      2    // (07/11: 4 -> 2, feedback)
@@ -109,12 +110,15 @@
 
 // Esferas
 #define TORA_ICE_MAX         3
-#define TORA_ICE_R          27     // radio: apoyada en el piso, centro a esto
+#define TORA_ICE_R          22     // radio: apoyada en el piso, centro a esto (15/12: 27 -> 25, la esfera al 90 %: tools/scale_snow_iceball.py; 19/12: 25 -> 22, otra vez al 90 %)
 #define TORA_ICE_SKY_Z     210
 #define TORA_ICE_WARN       44     // la sombra sola, avisando
 #define TORA_ICE_HIT_DX     21
 #define TORA_ICE_HIT_DY     10
 #define TORA_ICE_HIT_Z      45     // borde de abajo por debajo de esto: pega
+// (20/12) A la tortuga EN EL AIRE tambien le pega: la esfera se cruza con su torso (pies + 23 .. pies + 58, como en dojo_scorpion.c).
+#define TORA_ICE_AIR_BOT    23
+#define TORA_ICE_AIR_TOP    58
 #define TORA_RAIN_DMG        2
 #define TORA_RAIN_DMG_ARCADE 3
 
@@ -143,6 +147,10 @@ typedef struct {
     u8          punchCd;
     u8          blinks;
     bool        arrived;      // (24/10) un frame: recien llego (la voz)
+    s16         enterToX;     // (11/12) donde termina de entrar (x de los pies, mundo)
+    s16         enterToY;     // (13/12) carril (y de los pies, mundo) al que baja mientras entra; no sube nunca
+    u8          doorWait;     // (11/12) frames quieto (caminando en el lugar) antes de empezar a entrar
+    s16         duckX;        // (19/12) sale por la puerta: va agachado hasta que sus pies pasan de esta X (mundo); S16_MIN = nunca
     Sprite*     say;          // (24/10) el globo
     s8          ball;         // esfera que tiene en las manos (-1 ninguna)
     BossFlash   flashLow;
@@ -154,6 +162,12 @@ void toraInit(Tora* t);
 // Arena en X de mundo (camara clavada) y franja de pies. Carga PAL3.
 void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
                ToraTopAtFn topAt);
+// (11/12) Igual, pero entra desde (startX, startY) (la puerta de la perforadora): se queda 'wait' frames caminando en el
+// lugar (asoma por el hueco) y despues camina hasta toX, bajando (1 px cada 2 cuadros) hasta toY si esta mas abajo que startY.
+void toraSpawnAt(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
+                 ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, s16 toY, u8 wait);
+// TRUE mientras sigue asomando por la puerta (quieto).
+bool toraDoorWaiting(const Tora* t);
 void toraUpdate(Tora* t, Player** pls, u8 nPl, s16 camX);
 bool toraIsDying(const Tora* t);
 bool toraIsGone(const Tora* t);

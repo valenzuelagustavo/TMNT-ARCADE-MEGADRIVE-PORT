@@ -18,17 +18,26 @@
 // pasada, sin loop). Si juega Leo, aparece su sprite y al rato el globo "There
 // it is". Las venas grises del tunel titilan con animacion de paleta (cut_techno_pal.h).
 // START la saltea. Arte: tools/gen_cut_techno.py.
+// (13/12) Las tortugas de los jugadores estan paradas y, a los 5,5 s, saltan una tras otra hacia el Technodrome
+// (arte del artista: tools/gen_cut_techno_turtles.py; LITE las deja paradas como antes).
 //
 // SCENE_CUT_KISS (30/10, despues del garage): April besa a la tortuga ("I owe you one"). 24 cuadros
 // del arcade en dos planos (la tortuga en BG_B, April en BG_A); la BANDANA (y las munequeras) se
 // repinta con el color de la tortuga que juega, o con la del jugador de mas puntos si juegan varios.
 // START la saltea. Arte: tools/gen_cut_kiss.py.
+//
+// SCENE_CUT_CITY (07/12, despues de la nieve): la ciudad congelada se descongela (fundido por tiles entre 3 imagenes) y la tortuga
+// del jugador 1 entra caminando y dice "Spring is here!". Arte provisorio: tools/gen_city_thaw.py.
 // ===========================================================================
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "cutscenes.h"   // cut_accident, cut_splinter_* (rescomp)
 #include "cut_kiss_near.h"  // (05/11) kiss_tiles / kiss_map / kiss_delta (NEAR: se leen crudos)
-#include "audio.h"       // thank_you_vo, come_get_vo, shell_brain_vo, there_is_vo
+#include "cut_city.h"       // (07/12) city_pal (NEAR)
+#include "cut_city_far.h"   // (07/12) city_0/1/2 (tiles crudos, FAR) + cut_city_bubble
+#include "audio.h"       // thank_you_vo, come_get_vo, shell_brain_vo, there_is_vo, spring_vo
+#include "build_config.h" // (06/12) TMNT_LANG
 #include "cut_techno_pal.h"  // (29/10) animacion por paleta del fondo del Technodrome (generado)
 #include "cut_kiss.h"        // (30/10) medidas de la cutscene del beso (generado)
 #include "hud.h"         // numJugadores, playerChar
@@ -103,6 +112,18 @@ static void cutFallStep(u16 t) {
     }
 }
 
+// (08/12) SONIDO DEL CHOQUE de la camioneta (solo con fall = TRUE: showCutVan). Arcade: comando 0x1A al mostrar el dibujo (efecto FM del
+// Z80, renderizado en van_crash_sfx). FULL: esa muestra, una vez, al empezar la imagen. LITE no la lleva (21 KB de ROM): encadena
+// TRES explosiones de foot soldiers (foot_soldier_explode, 1,2 s) a los 0, 16 y 34 cuadros, alternando CH2 y CH3 para que se superpongan.
+static void cutCrashSfx(u16 held) {
+#if TMNT_FULL
+    if (held == 0) XGM2_playPCMEx(van_crash_sfx, sizeof(van_crash_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+#else
+    if (held == 0 || held == 34) XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode), SOUND_PCM_CH2, 15, TRUE, FALSE);
+    else if (held == 16)         XGM2_playPCMEx(foot_soldier_explode, sizeof(foot_soldier_explode), SOUND_PCM_CH3, 15, TRUE, FALSE);
+#endif
+}
+
 // (27/10) ovl: sprite opcional sobre la imagen (la tortuga del choque), con su
 // paleta en PAL1; se funde junto con el fondo.
 // (20/11) keepMusic: el tema que viene del nivel (stage clear del skate, tocado UNA vez desde el choque) no se
@@ -152,7 +173,7 @@ static SceneId cutImage(const Image* img, const SpriteDefinition* ovl, s16 ovlX,
     u16 held = 0;
     while (timer > 0) {
         timer--;
-        if (fall) cutFallStep(held++);
+        if (fall) { cutCrashSfx(held); cutFallStep(held++); }
         u16 v = JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2);
         if ((v & ~prev & BUTTON_START) && prev != 0xFFFF) break;
         prev = v;
@@ -189,6 +210,11 @@ SceneId showCutVan(void) {
 // fuga (SKT_X0/Y0), cada una un rato despues de la anterior (SKT_STAGGER), creciendo y yendo a su lugar con un
 // frenado al final; asi las cuatro "encajan" como en la imagen. La capa: Mike por delante de Raph y Raph por delante de Don (se agregan en ese orden). Con el ejemplo calzado a escala 1.0: las posiciones son la esquina de la caja de cada tortuga.
 // START la saltea. En Arcade no existe: pasa de largo al 4-2.
+#if TMNT_LITE
+// (07/12) LITE: sin la cutscene de las patinetas (cut_skate_far.res no esta en la ROM, tools/gen_lite_res.py): de la autopista se
+// pasa directo al 4-2, como en Arcade.
+SceneId showCutSkate(void) { return SCENE_6_1; }
+#else
 #define SKT_FRAMES        10     // cuadros por hoja (gen_cut_skate.py: SCALES)
 #define SKT_STEP_TICKS     4     // cuantos cuadros de pantalla dura cada tamano
 #define SKT_STAGGER       13     // entre una tortuga y la siguiente (primos con el paso: nunca dos subidas a la vez)
@@ -284,6 +310,7 @@ SceneId showCutSkate(void) {
     SPR_initEx(752);                  // lo que esperan las demas escenas
     return SCENE_6_1;
 }
+#endif // TMNT_LITE (cutscene del skate)
 
 // ---------------------------------------------------------------------------
 // SCENE_CUT_SPLINTER
@@ -313,7 +340,11 @@ static void cutThemeStart(const u8* track) {
     victoryMusicWait(5);
     victoryMusicEnd();
     XGM2_setLoopNumber(0);
+#if TMNT_FULL
     playMusicVol(track, CUT_THEME_VOL);
+#else
+    (void)track;   // (07/12) LITE: sin la musica propia de las cutscenes (sus pistas son vgm vacios, tools/gen_lite_res.py)
+#endif
 }
 static void cutThemeEnd(void) {
     if (XGM2_isPlaying()) XGM2_fadeOutAndStop(CUT_FADE_TICKS - 4);   // si sigue sonando, se va con el fundido
@@ -346,7 +377,9 @@ SceneId showCutSplinter(void) {
     while (PAL_isDoingFade()) SYS_doVBlankProcess();
 
     const u16 fps = IS_PAL_SYSTEM ? 50 : 60;
-    const u16 talk = IS_PAL_SYSTEM ? SPL_TALK_PAL : SPL_TALK_NTSC;
+    // (05/12) la boca dura lo que dura la voz (sizeof / 6650 Hz): el doblaje al espanol es mas largo que el ingles.
+    // En ingles da lo mismo que antes (8248 B -> 74 cuadros NTSC / 62 PAL = SPL_TALK_*).
+    const u16 talk = (u16)(((u32)sizeof(thank_you_vo) * fps) / 6650);
     u16 prev = 0xFFFF;
     bool skip = FALSE;
 
@@ -454,7 +487,7 @@ SceneId showCutShredderApril(void) {
                                   TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
     Sprite* mouth = SPR_addSprite(&cut_sewer_mouth, SWR_MOUTH_X, SWR_MOUTH_Y,
                                   TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-    Sprite* bubble = SPR_addSprite(&cut_sewer_bubble, SWR_BUBBLE_X, SWR_BUBBLE_Y,
+    Sprite* bubble = SPR_addSprite(LRES(cut_sewer_bubble), SWR_BUBBLE_X, SWR_BUBBLE_Y,
                                    TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (april) SPR_setAutoAnimation(april, FALSE);
     if (mouth) { SPR_setAutoAnimation(mouth, FALSE); SPR_setFrame(mouth, 0); }
@@ -480,11 +513,14 @@ SceneId showCutShredderApril(void) {
         XGM2_playPCMEx(come_get_vo, sizeof(come_get_vo), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
         skip = swrTalk(mouth, (u16)(((u32)sizeof(come_get_vo) * fps) / SWR_VO_RATE), &prev);
     }
+#if TMNT_LANG != TMNT_LANG_ES
+    // (06/12) En espanol la voz (ven_por_ella.wav) es una sola toma: el "shell-brain" en ingles no suena despues.
     if (!skip) skip = swrWait(SWR_GAP_TICKS, &prev);
     if (!skip) {
         XGM2_playPCMEx(shell_brain_vo, sizeof(shell_brain_vo), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
         skip = swrTalk(mouth, (u16)(((u32)sizeof(shell_brain_vo) * fps) / SWR_VO_RATE), &prev);
     }
+#endif
     if (bubble) SPR_setVisibility(bubble, HIDDEN);
     // (03/11) Despues del dialogo de Rocksteady, la risa de Shredder (2,4 s: entra
     // entera en el instante de la boca + los SWR_POST_SECS finales).
@@ -523,22 +559,69 @@ SceneId showCutShredderApril(void) {
 #define TCH_TOTAL_SECS      10     // la musica dura 9,8 s (una pasada)
 #define TCH_MUSIC_VOL       80
 #define TCH_PAL_STEP_TICKS   8     // ticks por paso de la animacion de paleta (5 pasos = un ciclo)
+#if TMNT_LITE
 #define TCH_BUBBLE_DX     -27     // el globo va sobre la cabeza de la tortuga del jugador 1 (mira a la derecha)
 #define TCH_BUBBLE_Y       146
 #define TCH_TURTLE_Y       145    // y del cuadro de 104x104: el borde inferior de la pantalla cae en las rodillas
 #define TCH_TURTLE_CX       52    // centro del cuerpo dentro del cuadro
+#else
+// (13/12) Tortugas del artista (cut_tt_*): celda de 56x56 con el centro del caparazon en (28, 20).
+#define TCH_BUBBLE_DX     -36     // la cola del globo (a 36 px de su borde izquierdo) cae sobre la cabeza
+#define TCH_BUBBLE_Y       122
+#define TCH_TT_REF_X        28    // = REF_X / REF_Y de tools/gen_cut_techno_turtles.py
+#define TCH_TT_REF_Y        20
+#define TCH_TT_SHELL_Y     178    // y del centro del caparazon de la tortuga parada (los pies quedan ~28 px mas abajo)
+#define TCH_TT_TARGET_Y    112    // a donde llegan: el vientre del Technodrome
+#define TCH_TT_ARC          40    // cuanto sube de mas el salto (px)
+#define TCH_TT_JUMP_SECS10  55    // el primer salto, en decimas de segundo (el globo sale a los 2 s)
+#define TCH_TT_FLIGHT_SECS10 20   // duracion del vuelo de cada tortuga
+#define TCH_TT_WINDUP       14    // ticks con el cuadro de impulso
+#define TCH_TT_STAGGER      20    // ticks entre una tortuga y la siguiente
+#endif
 #define TCH_GAP_A         1664    // 0xD000 / 32
 #define TCH_GAP_A_LEN      128
 #define TCH_GAP_B         1976    // 0xF700 / 32
 #define TCH_GAP_B_LEN       72
-static const SpriteDefinition* const tchDefs[4] = {
-    &leo_player, &mike_player, &don_player, &raph_player };   // orden = playerChar()
 // Centros (x) de las tortugas segun cuantos juegan, de izquierda a derecha (jugador 1 primero).
 static const s16 tchCX[4][4] = {
     { 160,   0,   0,   0 },
     { 125, 195,   0,   0 },
     {  70, 125, 195,   0 },
     {  70, 125, 195, 250 } };
+
+#if !TMNT_LITE
+// (13/12) Las tortugas de los jugadores en el aire. 'tchTTDef' va en el orden de playerChar(): 0 Leo, 1 Mike, 2 Don, 3 Raph.
+typedef struct { Sprite* spr; s16 x0, tx; u8 frame; bool gone; } TchTT;
+static TchTT tchTT[MAX_PLAYERS];
+static const SpriteDefinition* const tchTTDef[4] = { &cut_tt_leo, &cut_tt_mike, &cut_tt_don, &cut_tt_raph };
+
+// Un tick de la animacion: parada -> impulso (cuadro 1) -> vuelo (cuadros 2..5, de grande a chico) hacia (tx, TARGET_Y), donde
+// desaparece. El salto de cada una arranca TCH_TT_STAGGER ticks despues de la anterior; la trayectoria es una parabola.
+static void tchTTStep(u8 n, u16 t, u16 fps) {
+    const u16 start0 = (u16)(fps * TCH_TT_JUMP_SECS10 / 10);
+    const u16 flight = (u16)(fps * TCH_TT_FLIGHT_SECS10 / 10);
+    for (u8 k = 0; k < n; k++) {
+        TchTT* a = &tchTT[k];
+        if (!a->spr || a->gone) continue;
+        const s16 dt = (s16)(t - (u16)(start0 + k * TCH_TT_STAGGER));
+        if (dt < 0) continue;
+        u8 fr;
+        if (dt < TCH_TT_WINDUP) {
+            fr = 1;
+        } else {
+            const u16 f = (u16)(dt - TCH_TT_WINDUP);
+            if (f >= flight) { SPR_setVisibility(a->spr, HIDDEN); a->gone = TRUE; continue; }
+            const s32 p = (s32)(((u32)f << 8) / flight);                    // 0..255
+            fr = (u8)(2 + (p < 51 ? 0 : p < 115 ? 1 : p < 179 ? 2 : 3));
+            const s32 x = a->x0 + (((s32)(a->tx - a->x0) * p) >> 8);
+            const s32 y = TCH_TT_SHELL_Y + (((s32)(TCH_TT_TARGET_Y - TCH_TT_SHELL_Y) * p) >> 8)
+                        - ((TCH_TT_ARC * 4 * p * (256 - p)) >> 16);
+            SPR_setPosition(a->spr, (s16)(x - TCH_TT_REF_X), (s16)(y - TCH_TT_REF_Y));
+        }
+        if (fr != a->frame) { a->frame = fr; SPR_setAnimAndFrame(a->spr, 0, fr); }
+    }
+}
+#endif
 
 SceneId showCutTechnodrome(void) {
     clearScene();
@@ -567,8 +650,43 @@ SceneId showCutTechnodrome(void) {
     static const u16 segBase[2] = { TCH_GAP_A, TCH_GAP_B };
     static const u16 segLen[2]  = { TCH_GAP_A_LEN, TCH_GAP_B_LEN };
     s16 firstCX = tchCX[n - 1][0];
+#if !TMNT_LITE
+    // (13/12) Las tortugas del artista: 6 cuadros cada una (0 parada, 1 impulso, 2..5 en el aire). Un recorte distinto por cuadro,
+    // asi que a cada una se le reserva a mano el maximo de tiles de sus cuadros (mismos huecos de VRAM que arriba).
     for (u8 k = 0; k < n; k++) {
-        const SpriteDefinition* def = tchDefs[playerChar(k) & 3];
+        tchTT[k].spr = NULL;
+        const u8 ch = (u8)(playerChar(k) & 3);
+        const SpriteDefinition* def = tchTTDef[ch];
+        u16 need = 0;
+        for (u16 f = 0; f < def->animations[0]->numFrame; f++) {
+            const u16 nt = def->animations[0]->frames[f]->tileset->numTile;
+            if (nt > need) need = nt;
+        }
+        u8 seg = 0;
+        if (segUsed[0] + need > segLen[0]) seg = 1;
+        if (segUsed[seg] + need > segLen[seg]) continue;       // no entra (no deberia pasar)
+        const u16 base = (u16)(segBase[seg] + segUsed[seg]);
+        segUsed[seg] = (u16)(segUsed[seg] + need);
+        const s16 cx = tchCX[n - 1][k];
+        Sprite* t = SPR_addSpriteEx(def, (s16)(cx - TCH_TT_REF_X), (s16)(TCH_TT_SHELL_Y - TCH_TT_REF_Y),
+                                    TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, base),
+                                    SPR_FLAG_AUTO_TILE_UPLOAD);
+        if (!t) continue;
+        SPR_setAutoAnimation(t, FALSE);
+        SPR_setAnimAndFrame(t, 0, 0);
+        // (17/12) Estaba al reves (reporte de Gustavo): Leo y Mike vienen dibujados con el arma del lado derecho de la imagen, Don y
+        // Raph del izquierdo. Las de la mitad izquierda de la pantalla tienen que mirar a la derecha y las de la derecha a la izquierda.
+        const bool nativeLeft = (ch < 2);
+        SPR_setHFlip(t, nativeLeft ? (cx > 160) : (cx <= 160));
+        tchTT[k].spr = t;
+        tchTT[k].x0 = cx;
+        tchTT[k].tx = (s16)(160 + (cx - 160) / 6);
+        tchTT[k].frame = 0;
+        tchTT[k].gone = FALSE;
+    }
+#else
+    for (u8 k = 0; k < n; k++) {
+        const SpriteDefinition* def = playerSheetDef((u8)(playerChar(k) & 3));   // (06/12) segun COLOR MODE
         if (ANIM_WALK_BACK >= def->numAnimation) continue;
         const u16 need = def->animations[ANIM_WALK_BACK]->frames[0]->tileset->numTile;
         u8 seg = 0;
@@ -585,9 +703,10 @@ SceneId showCutTechnodrome(void) {
         SPR_setAnimAndFrame(t, ANIM_WALK_BACK, 0);
         SPR_setHFlip(t, cx > 160);                              // la derecha mira a la izquierda
     }
+#endif
 
     // El globo "There it is" sobre la tortuga del jugador 1
-    Sprite* bubble = SPR_addSprite(&cut_techno_bubble, (s16)(firstCX + TCH_BUBBLE_DX), TCH_BUBBLE_Y,
+    Sprite* bubble = SPR_addSprite(LRES(cut_techno_bubble), (s16)(firstCX + TCH_BUBBLE_DX), TCH_BUBBLE_Y,
                                    TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (bubble) { SPR_setAutoAnimation(bubble, FALSE); SPR_setVisibility(bubble, HIDDEN); }
     SPR_update();
@@ -595,15 +714,21 @@ SceneId showCutTechnodrome(void) {
     u16 pal[64];
     memcpy(pal, cut_techno_bg.palette->data, 16 * sizeof(u16));
     memcpy(pal + 16, cut_techno_fg.palette->data, 16 * sizeof(u16));
-    memcpy(pal + 32, cut_techno_bubble.palette->data, 16 * sizeof(u16));
+    memcpy(pal + 32, LRES(cut_techno_bubble)->palette->data, 16 * sizeof(u16));
+#if TMNT_LITE
     memcpy(pal + 48, playerSheetPalette(), 16 * sizeof(u16));   // (29/11) paleta de las tortugas en PAL3
+#else
+    memcpy(pal + 48, cut_tt_leo.palette->data, 16 * sizeof(u16));   // (13/12) la del artista, igual para las cuatro (no sigue el COLOR MODE)
+#endif
     pal[0] = 0;                       // el backdrop (indice 0 de PAL0) en negro
     SYS_doVBlankProcess();
 
     // Musica: una sola pasada. setLoopNumber va SIEMPRE antes del play (el
     // driver lo latchea en ese instante); se restaura al salir.
     XGM2_setLoopNumber(0);
+#if TMNT_FULL   // (07/12) LITE: sin la musica de la cutscene
     playMusicVol(music_techno_cutscene, TCH_MUSIC_VOL);
+#endif
 
     PAL_fadeIn(0, 63, pal, CUT_FADE_TICKS, FALSE);
     while (PAL_isDoingFade()) { SPR_update(); SYS_doVBlankProcess(); }
@@ -623,6 +748,10 @@ SceneId showCutTechnodrome(void) {
             const u16* row = TCH_PAL_ANIM[(t / TCH_PAL_STEP_TICKS) % TCH_PAL_STEPS];
             for (u8 k = 0; k < TCH_PAL_N; k++) PAL_setColor(TCH_PAL_IDX[k], row[k]);
         }
+#if !TMNT_LITE
+        if (t == (u16)(fps * TCH_TT_JUMP_SECS10 / 10) && bubble) SPR_setVisibility(bubble, HIDDEN);   // el globo se va con el primer salto
+        tchTTStep(n, t, fps);
+#endif
         skip = splStart(&prev);
         SPR_update();
         SYS_doVBlankProcess();
@@ -639,6 +768,189 @@ SceneId showCutTechnodrome(void) {
     SPR_initEx(752);                  // lo que esperan las demas escenas
     return SCENE_S6_TITLE;
 }
+
+#if TMNT_SLIM
+// (07/12) LITE y (12/12) MEGA5: sin la cutscene de la ciudad (cut_city*.res no estan en la ROM, tools/gen_lite_res.py): del nivel de nieve
+// se pasa directo al garage.
+SceneId showCutCity(void) { return SCENE_4_1; }
+#else
+// ---------------------------------------------------------------------------
+// SCENE_CUT_CITY (07/12, despues del nivel de nieve de Central Park): la ciudad vuelve a la normalidad
+// ---------------------------------------------------------------------------
+// Tres imagenes de 320x224 (arte del artista, res/images/lvl_central_park/0{1,2,3}_cena.png: ciudad congelada, intermedia y
+// descongelada; las arma tools/gen_city_thaw.py -> cut_city.res / cut_city_far.res): se muestra la congelada con el tema
+// "Spring is Here" (una pasada) y se pasa a la intermedia y a la descongelada con un FUNDIDO POR TILES (en orden disperso,
+// CTY_PER_FRAME tiles por cuadro). Despues la tortuga del jugador 1 entra caminando desde la izquierda hasta la mitad de la pantalla
+// y dice "Spring is here!" (globo, sin voz). START la saltea.
+// Los 1120 tiles (40x28) de la imagen viven en BG_A (desde el 14/12; antes BG_B), un tile por slot sin deduplicar: cada tile nuevo se sube al mismo slot y su
+// celda cambia de paleta (PAL0/PAL1/PAL2 = las tres imagenes; PAL3 = tortuga + globo). Los tiles estan en la zona FAR: se leen con
+// FAR_SAFE y van directo al puerto del VDP (como tileCpu de stage_bg.c). La tortuga va con VRAM manual en el hueco de la ventana
+// (igual que showCutTechnodrome) y el globo con el motor de sprites.
+#define CTY_COLS          40
+#define CTY_ROWS          28
+#define CTY_TILES       1120      // CTY_COLS * CTY_ROWS
+#define CTY_PER_FRAME     28      // tiles que cambian por cuadro: CTY_DIS_FRAMES cuadros por fundido
+#define CTY_DIS_FRAMES    40      // CTY_TILES / CTY_PER_FRAME
+#define CTY_STRIDE       523      // primo con 1120: recorre los tiles en orden disperso
+#define CTY_HOLD0         50      // la congelada, quieta
+#define CTY_HOLD1         30      // la intermedia, quieta
+#define CTY_HOLD2         10      // la descongelada, quieta, antes de que entre la tortuga
+#define CTY_WALK_TICKS   142      // 3 px cada 2 cuadros: de afuera de la pantalla al centro
+#define CTY_END_HOLD     170      // con el globo
+#define CTY_TURTLE_CX    160      // centro del cuerpo al detenerse (la mitad de la pantalla)
+#define CTY_TURTLE_FOOT  212      // y de los pies (el suelo de la imagen: la calle)
+#define CTY_TURTLE_BODY   52      // centro del cuerpo dentro del cuadro de 104x104
+#define CTY_BUBBLE_DX    -36      // el globo de 64x32 sobre la cabeza (la cola cae a ~36 px de su borde izquierdo)
+#define CTY_BUBBLE_Y     116      // cabeza en y(pies - 96 + 34) = 150; el globo termina justo arriba
+
+static const u8* const ctyImg[3] = { city_0, city_1, city_2 };
+
+// (14/12) EL RIO de la imagen sin nieve (arte del artista, 03_rio.png). La imagen 3 trae HUECOS (indice 0 = transparente) donde se
+// ve el agua por las dos aberturas del muro (tools/gen_city_thaw.py) y DETRAS, en BG_B, va la tira del rio (40x3 tiles en las filas
+// 20..22, con los indices de la paleta de la imagen 3 = PAL2). Las imagenes 1 y 2 son opacas: el rio no se ve hasta que el fundido
+// pone los tiles de la imagen 3. Terminado el fundido, cada fila de tile del rio se corre de lado a lado (el oleaje de la cloaca y de
+// la nieve: seno de +-CTY_WAVE_AMP px en 32 pasos, filas pares a un lado e impares al otro, parejas desfasadas). Scroll horizontal
+// POR TILE (HSCROLL_TILE), sin tocar un solo tile de VRAM mientras ondula.
+#define CTY_RIV_TY0        20     // fila de tiles donde arranca el rio
+#define CTY_RIV_ROWS        3
+#define CTY_RIV_TILES     120     // CTY_COLS * CTY_RIV_ROWS
+#define CTY_WAVE_AMP        2     // px maximos (1..2: waveTab es de +-2)
+static const s8 ctyWave[32] = {
+     0,  0,  1,  1,  1,  2,  2,  2,  2,  2,  1,  1,  1,  0,  0,  0,
+     0,  0, -1, -1, -1, -2, -2, -2, -2, -2, -1, -1, -1,  0,  0,  0 };
+static s16 ctyScr[CTY_ROWS];     // tabla de scroll (una entrada por fila de tiles); static: la cola de DMA la lee despues
+
+// Sube el tile 't' del arreglo 'data' (tiles de 4 bpp seguidos) al slot de VRAM 'slot' (directo al puerto: el slot ya esta en el
+// plano, pero la celda que lo mira se cambia enseguida, en ctyDissolve).
+static void ctyTileSrc(const u8* data, u16 t, u16 slot) {
+    const u32* src = (const u32*)(data + ((u32)t << 5));
+    if ((u32)src + 32 > 0x300000UL) src = (const u32*) FAR_SAFE(src, 32);
+    vu32* const dp = (vu32*)VDP_DATA_PORT;
+    VDP_setAutoInc(2);                  // la cola de DMA puede haberlo dejado en otro valor
+    *(vu32*)VDP_CTRL_PORT = VDP_WRITE_VRAM_ADDR((u32)slot << 5);
+    *dp = src[0]; *dp = src[1]; *dp = src[2]; *dp = src[3];
+    *dp = src[4]; *dp = src[5]; *dp = src[6]; *dp = src[7];
+}
+static void ctyTile(u8 img, u16 t, u16 slot) { ctyTileSrc(ctyImg[img], t, slot); }
+
+// Pasa 'n' tiles (desde el numero de orden 'k0') a la imagen 'img' (su tile + su paleta).
+static void ctyDissolve(u8 img, u16 k0, u16 n, u16 base) {
+    const u16 pal = (u16)(img << 13);   // PAL0 / PAL1 / PAL2
+    for (u16 k = k0; k < (u16)(k0 + n); k++) {
+        const u16 t = (u16)(((u32)k * CTY_STRIDE) % CTY_TILES);
+        ctyTile(img, t, (u16)(base + t));
+        VDP_setTileMapXY(BG_A, (u16)(pal | (base + t)), (u16)(t % CTY_COLS), (u16)(t / CTY_COLS));
+    }
+}
+
+SceneId showCutCity(void) {
+    clearScene();
+    while ((JOY_readJoypad(JOY_1) | JOY_readJoypad(JOY_2)) & BUTTON_START)
+        SYS_doVBlankProcess();
+
+    VDP_setScreenWidth320();
+    SPR_end();
+    VDP_setPlaneSize(64, 32, TRUE);   // ~1440 tiles de usuario: la imagen son 1120
+    VDP_setWindowAddress(0xE000);     // la ventana no se usa: libera 0xD000-0xDFFF para los tiles de la tortuga
+    VDP_setBackgroundColor(0);
+    SPR_initEx(TCH_BUBBLE_TILES + 4); // solo el globo; la tortuga va con VRAM manual
+
+    // (14/12) Scroll horizontal por fila de tile (el oleaje del rio) con las dos tablas en 0: el nivel anterior deja la suya sucia
+    VDP_setScrollingMode(HSCROLL_TILE, VSCROLL_PLANE);
+    for (u16 r = 0; r < CTY_ROWS; r++) ctyScr[r] = 0;
+    VDP_setHorizontalScrollTile(BG_A, 0, ctyScr, CTY_ROWS, DMA);
+    VDP_setHorizontalScrollTile(BG_B, 0, ctyScr, CTY_ROWS, DMA);
+
+    // La imagen congelada completa (la pantalla sigue en negro: el fundido de paleta viene despues)
+    const u16 base = TILE_USER_INDEX;
+    for (u16 t = 0; t < CTY_TILES; t++) ctyTile(0, t, (u16)(base + t));
+    for (u16 y = 0; y < CTY_ROWS; y++)
+        for (u16 x = 0; x < CTY_COLS; x++)
+            VDP_setTileMapXY(BG_A, (u16)(base + y * CTY_COLS + x), x, y);   // PAL0
+
+    // (14/12) El rio detras (BG_B, PAL2 = la paleta de la imagen 3), a continuacion de los tiles de la imagen. Las columnas 40 y 63
+    // repiten la 0 y la 39: el oleaje corre la fila hasta +-CTY_WAVE_AMP px y por el borde de la pantalla asoma esa columna.
+    const u16 rbase = (u16)(base + CTY_TILES);
+    for (u16 t = 0; t < CTY_RIV_TILES; t++) ctyTileSrc(city_river, t, (u16)(rbase + t));
+    for (u16 r = 0; r < CTY_RIV_ROWS; r++) {
+        const u16 row = (u16)(CTY_RIV_TY0 + r), t0 = (u16)(rbase + r * CTY_COLS);
+        for (u16 c = 0; c < CTY_COLS; c++)
+            VDP_setTileMapXY(BG_B, (u16)((2 << 13) | (t0 + c)), c, row);
+        VDP_setTileMapXY(BG_B, (u16)((2 << 13) | t0), 40, row);
+        VDP_setTileMapXY(BG_B, (u16)((2 << 13) | (t0 + CTY_COLS - 1)), 63, row);
+    }
+
+    // La tortuga del jugador 1, caminando hacia la derecha desde afuera de la pantalla por la izquierda
+    Sprite* turtle = NULL;
+    const SpriteDefinition* def = playerSheetDef((u8)(playerChar(0) & 3));   // segun COLOR MODE
+    if (ANIM_WALK_FRONT < def->numAnimation) {
+        turtle = SPR_addSpriteEx(def, (s16)(-104), (s16)(CTY_TURTLE_FOOT - PLAYER_FOOT_OFFSET),
+                                 TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, TCH_GAP_A),
+                                 SPR_FLAG_AUTO_TILE_UPLOAD);
+        if (turtle) SPR_setAnim(turtle, ANIM_WALK_FRONT);
+    }
+    Sprite* bubble = SPR_addSprite(LRES(cut_city_bubble), (s16)(CTY_TURTLE_CX + CTY_BUBBLE_DX), CTY_BUBBLE_Y,
+                                   TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+    if (bubble) { SPR_setAutoAnimation(bubble, FALSE); SPR_setVisibility(bubble, HIDDEN); }
+    SPR_update();
+
+    u16 pal[64];
+    memcpy(pal, city_pal, 48 * sizeof(u16));                     // PAL0..PAL2: las tres imagenes
+    memcpy(pal + 48, playerSheetPalette(), 16 * sizeof(u16));    // PAL3: tortuga + globo
+    pal[0] = 0;                       // el backdrop (indice 0 de PAL0) en negro
+    SYS_doVBlankProcess();
+
+    cutThemeStart(music_spring);      // "Spring is Here": una pasada (6,9 s)
+    PAL_fadeIn(0, 63, pal, CUT_FADE_TICKS, FALSE);
+    while (PAL_isDoingFade()) { SPR_update(); SYS_doVBlankProcess(); }
+
+    const u16 tD1 = CTY_HOLD0;                                   // fundido congelada -> intermedia
+    const u16 tD2 = (u16)(tD1 + CTY_DIS_FRAMES + CTY_HOLD1);     // intermedia -> descongelada
+    const u16 tW  = (u16)(tD2 + CTY_DIS_FRAMES + CTY_HOLD2);     // entra la tortuga
+    const u16 tB  = (u16)(tW + CTY_WALK_TICKS);                  // se detiene: globo
+    const u16 tEnd = (u16)(tB + CTY_END_HOLD);
+    const s16 x0 = (s16)(-104);                                  // fuera de la pantalla (cuadro de 104 de ancho)
+    const s16 x1 = (s16)(CTY_TURTLE_CX - CTY_TURTLE_BODY);
+    const s16 dist = (s16)(x1 - x0);
+    u16 prev = 0xFFFF;
+    bool skip = FALSE;
+    for (u16 t = 0; t < tEnd && !skip; t++) {
+        skip = splStart(&prev);
+        if (t >= tD1 && t < tD1 + CTY_DIS_FRAMES) ctyDissolve(1, (u16)((t - tD1) * CTY_PER_FRAME), CTY_PER_FRAME, base);
+        if (t >= tD2 && t < tD2 + CTY_DIS_FRAMES) ctyDissolve(2, (u16)((t - tD2) * CTY_PER_FRAME), CTY_PER_FRAME, base);
+        if (t >= tD2 + CTY_DIS_FRAMES) {     // (14/12) la imagen sin nieve ya esta completa: el rio ondula (cada 2 cuadros un paso)
+            const u16 w0 = (u16)((t - tD2 - CTY_DIS_FRAMES) >> 1);
+            for (u16 r = 0; r < CTY_RIV_ROWS; r++) {
+                const s16 w = (s16)((s16)ctyWave[(u16)((w0 + (u16)((r >> 1) * 3)) & 31)] * CTY_WAVE_AMP / 2);
+                ctyScr[CTY_RIV_TY0 + r] = (r & 1) ? w : (s16)-w;
+            }
+            VDP_setHorizontalScrollTile(BG_B, CTY_RIV_TY0, &ctyScr[CTY_RIV_TY0], CTY_RIV_ROWS, DMA_QUEUE);
+        }
+        if (turtle && t >= tW && t < tB) {
+            s16 x = (s16)(x0 + (s16)((u32)(t - tW + 1) * dist / CTY_WALK_TICKS));
+            SPR_setPosition(turtle, x, (s16)(CTY_TURTLE_FOOT - PLAYER_FOOT_OFFSET));
+        }
+        if (t == tB) {
+            if (turtle) { SPR_setPosition(turtle, x1, (s16)(CTY_TURTLE_FOOT - PLAYER_FOOT_OFFSET)); SPR_setAnim(turtle, ANIM_IDLE); }
+            if (bubble) SPR_setVisibility(bubble, VISIBLE);
+            // (14/12) La voz entra junto con el globo ("Spring is here!", 0,8 s). Suena SIEMPRE, juegue quien juegue.
+            XGM2_playPCMEx(spring_vo, sizeof(spring_vo), SOUND_PCM_CH2, SPL_VO_PRIO, TRUE, FALSE);
+        }
+        SPR_update();
+        SYS_doVBlankProcess();
+    }
+
+    cutThemeEnd();                    // fundido a negro (y corta la musica si seguia)
+    SPR_end();
+    VDP_setScrollingMode(HSCROLL_PLANE, VSCROLL_PLANE);   // (14/12) como lo deja clearScene (la tabla por tile ya no se lee)
+    VDP_setHorizontalScroll(BG_A, 0);
+    VDP_setHorizontalScroll(BG_B, 0);
+    VDP_setWindowAddress(0xD000);     // como lo deja VDP_setPlaneSize(64x32)
+    VDP_fillTileData(0, TCH_GAP_A, TCH_GAP_A_LEN, TRUE);
+    SPR_initEx(752);                  // lo que esperan las demas escenas
+    return SCENE_4_1;
+}
+#endif // TMNT_LITE (cutscene de la ciudad)
 
 // ---------------------------------------------------------------------------
 // SCENE_CUT_KISS (30/10, despues del garage)
@@ -661,13 +973,12 @@ SceneId showCutTechnodrome(void) {
 #define KISS_BAND_DARK    11
 #define KISS_SPR_TILES   208     // (22/11) 185 de sprites + margen
 
-// Colores de la bandana por tortuga (orden de playerChar: Leo, Mike, Don, Raph; 4 = Slash)
-static const u16 KISS_BAND[5][2] = {
+// Colores de la bandana por tortuga (orden de playerChar: Leo, Mike, Don, Raph)
+static const u16 KISS_BAND[4][2] = {
     { RGB24_TO_VDPCOLOR(0x0077CE), RGB24_TO_VDPCOLOR(0x480091) },   // Leo: azul (el del arcade)
     { RGB24_TO_VDPCOLOR(0xFF5700), RGB24_TO_VDPCOLOR(0xCC3C00) },   // Mike: naranja
     { RGB24_TO_VDPCOLOR(0x9124DA), RGB24_TO_VDPCOLOR(0x480091) },   // Don: violeta
     { RGB24_TO_VDPCOLOR(0xCE0000), RGB24_TO_VDPCOLOR(0x920000) },   // Raph: rojo
-    { RGB24_TO_VDPCOLOR(0xA83080), RGB24_TO_VDPCOLOR(0x702858) },   // Slash
 };
 
 // Orden de los jugadores por puntaje: order[0] es el que recibe el beso (el de mas puntos; en empate, el de menor
@@ -769,7 +1080,7 @@ SceneId showCutKiss(void) {
     VDP_setAutoInc(2);                // kissApply escribe tandas seguidas directo al puerto de datos
 
     // (22/11) el globo con prioridad ALTA (los planos tambien la tienen: si no, quedaria detras de Leo y April)
-    Sprite* bubble = SPR_addSprite(&kiss_bubble, KISS_BUB_X, KISS_BUB_Y,
+    Sprite* bubble = SPR_addSprite(LRES(kiss_bubble), KISS_BUB_X, KISS_BUB_Y,
                                    TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
     if (bubble) { SPR_setAutoAnimation(bubble, FALSE); SPR_setVisibility(bubble, HIDDEN); }
 

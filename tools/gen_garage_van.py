@@ -14,9 +14,9 @@ cortaria. Los tiles viven en VRAM de sprites reservada con un sprite oculto.
 
 La puerta es corrediza: el panel (con las dos cajas) se corre 66 px hacia
 atras (a la izquierda) y deja ver el interior. Entre el dibujo cerrado y el
-abierto se arman 2 cuadros intermedios (corrimiento 22 y 44 px) con el mismo
+abierto se arman 2 cuadros intermedios (corrimiento 16 y 40 px) con el mismo
 panel del dibujo cerrado sobre el interior del abierto. Estados:
-    0 cerrada   1 corrida 22 px   2 corrida 44 px   3 abierta (el dibujo del usuario)
+    0 cerrada   1 corrida 16 px   2 corrida 40 px   3 abierta (el dibujo del usuario)
 
 Salida (res/images/lvl_4_garage/):
     van_tiles.bin    tiles unicos (con flips H/V), 32 bytes c/u; el 0 es vacio
@@ -44,7 +44,10 @@ CROP_Y0 = 20            # primera fila con dibujo (el alerón)
 ROWS_T = 18             # 144 px: hasta la fila 163
 COLS_T = 30
 PANEL = (67, 133, 85, 143)       # x0, x1, y0, y1 del panel de la puerta (dibujo cerrado)
-SHIFTS = (0, 22, 44, 66)         # corrimiento del panel de cada estado
+# (19/12) Corrimientos de los dos estados intermedios: 16 y 40 px (antes 22 y 44). Con multiplos de 8 el panel corrido cae
+# alineado a la grilla de tiles y comparte casi todos los tiles con el cerrado y el abierto: 468 -> 411 tiles unicos. La camioneta
+# reserva ese bloque SEGUIDO de VRAM de sprites y con 2 jugadores el margen era de ~12 tiles (garage_van.c, DEVLOG 471 y 486).
+SHIFTS = (0, 16, 40, 66)         # corrimiento del panel de cada estado
 WORLD_Y0 = CROP_Y0 - 2           # y de mundo de la fila 0 del dibujo (la camioneta parada
                                  # queda con la fila 0 de TURTLE_VAN.png en y = -2)
 

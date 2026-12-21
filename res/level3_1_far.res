@@ -48,6 +48,10 @@ SPRITE  sewer_hole_4 "images/lvl_3_sewer/sewer_hole_4.png" 6 5 FAST 0
 // rat.png (RGBA) a la paleta del fondo (PAL0). Celdas de 32x16: [0] quieta,
 // [1] corriendo (3 frames). time 0: los frames van a mano.
 SPRITE  sewer_rat "images/lvl_3_sewer/sewer_rat.png" 4 2 FAST 0
+// (03/12) El REY RATA del final del nivel (level3_1.c, xr*): 1 cuadro de 80x96 (10x12 tiles; el
+// arte es 74x90, tools/gen_sewer_ratking.py lo pasa a ese lienzo con los pies abajo). Paleta
+// PROPIA de 15 colores: va en PAL3 (la de Baxter, que ya no esta) y la carga el nivel. time 0.
+SPRITE  sewer_ratking "images/lvl_3_sewer/ratking_pad.png" 10 12 FAST 0
 // (01/11) El CAIMAN del arcade (level3_1.c, swGator): 2 cuadros de 128x32 (16x4
 // tiles): [0] boca abierta, [1] boca cerrada. PAL0 (la del fondo; ocre sobre el
 // agua violeta; sin los indices 1 y 14 del ciclo del agua). tools/gen_sewer_gator.py pal0.
@@ -57,3 +61,12 @@ SPRITE  sewer_gator "images/lvl_3_sewer/sewer_gator_pal0.png" 16 4 FAST 0
 // (2x22 tiles). PAL3 (la del foot blanco, la unica con blancos; en PAL0 salian grises azulados).
 // Los 6 postes comparten los mismos tiles. tools/gen_sewer_poles.py. time 0.
 SPRITE  sewer_pole "images/lvl_3_sewer/sewer_pole_pal3.png" 2 22 FAST 0
+
+// (04/12) Slash, jefe de la cloaca (src/slash_boss.c): la hoja de las 8 filas (la de players/, celdas de 104x104) y su granada (tools/gen_slash_boss.py)
+SPRITE  slash_boss "sprites/players/slash_new_13x13.png" 13 13 FAST 0
+SPRITE  slash_grenade "images/lvl_3_sewer/slash_grenade.png" 2 2 FAST 0
+// (04/12) sombra de Slash en picada: una elipse negra con dithering total, 4 tamanos (PAL3: indice 1 = negro)
+// (15/12) Globo de Slash al caer en la plataforma: "You're history, slimeballs!" (96x32, paleta de las tortugas, PAL1; lo arma
+// tools/gen_globos_lang.py con la forma de any_prettier). Solo lo carga SPR_addSprite (slash_boss.c): puede ir en FAR.
+SPRITE  youre_history_bubble "sprites/youre_history_slimeballs_baloon.png" 12 4 FAST 0
+SPRITE  slash_shadow "images/lvl_3_sewer/slash_shadow.png" 8 2 FAST 0

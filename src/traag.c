@@ -1,4 +1,5 @@
 #include "traag.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // boss_hit, hit_turtles, mouser_hit_sfx
@@ -482,6 +483,7 @@ static bool traagPickTarget(Traag* g, Player** pls, u8 nPl) {
 
 static void traagTauntStart(Traag* g) {
     g->state = TRAAG_TAUNT;
+    g->fired = FALSE;                   // (11/12) aca marca "ya cargo el arma" (el misil lo reinicia en traagMoveDone)
     seqStart(g, TRAAG_ANIM_TAUNT, SQ_TAUNT, 4, FALSE);
 }
 
@@ -661,6 +663,7 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
         return;
     }
     if (g->state == TRAAG_INACTIVE || g->state == TRAAG_GONE || !g->sprite) return;
+    switch (g->state) { case TRAAG_STAND: case TRAAG_WALK: case TRAAG_WALK_ON: case TRAAG_TAUNT: case TRAAG_FIRE: case TRAAG_BLOW: case TRAAG_STRUCK: cpuAllyTarget((s16)(g->xq >> 2), (s16)(g->yq >> 2), 0); break; default: break; }   // (03/12) co-op CPU
 
     g->camX = camX;
     g->camY = camY;
@@ -706,6 +709,9 @@ void traagUpdate(Traag* g, Player** pls, u8 nPl, s16 camX, s16 camY) {
 
     case TRAAG_TAUNT:
         seqTick(g);
+        // (11/12) Reporte de testers: "el jefe del 6-1 carga el arma muchas veces y no suena". El gesto es el cuadro 1 de
+        // TAUNT (levanta el arma): suena el cerrojo (clic-CLAC) al llegar a el.
+        if (!g->fired && g->step >= 1) { g->fired = TRUE; sfxTraagTaunt(13); }
         if (g->seqDone) traagMoveDone(g, pls, nPl, 4);
         break;
 

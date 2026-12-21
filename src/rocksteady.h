@@ -90,7 +90,7 @@
 
 // Hurtbox del cuerpo (media anchura desde el centro y alto sobre los pies):
 // los golpes de la tortuga conectan por solape de cajas (playerAttackHitsBox).
-#define ROCKSTEADY_BODY_HALF_W  20
+#define ROCKSTEADY_BODY_HALF_W  14   // (11/12) arcade (body_boxes de todos sus cuadros de pie: 14 x 68); era 20
 #define ROCKSTEADY_BODY_H       70
 
 // --- Duraciones de cada estado (frames) ---

@@ -34,7 +34,7 @@ def runs_of(strip):
 
 def main():
     im = Image.open(S / 'foot_soldier_white_mega.png'); a = np.array(im)
-    p = np.array(Image.open(S / 'foot_soldier_purple_13x13.png'))
+    p = np.array(Image.open(S / 'soldiers' / 'foot_soldier_purple_13x13.png'))
     for wr, pr, pcs in ROWS:
         strip = a[wr * CH:(wr + 1) * CH]
         runs = runs_of(strip > 0)

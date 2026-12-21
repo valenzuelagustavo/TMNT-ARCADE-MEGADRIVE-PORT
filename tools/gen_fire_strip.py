@@ -33,7 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPR = os.path.join(ROOT, "res", "sprites")
 SRC = os.path.join(SPR, "CHAMAS 7 CORES.png")
 DST = os.path.join(SPR, "fire_strip_new.png")
-PURPLE = os.path.join(SPR, "foot_soldier_purple_13x13.png")
+PURPLE = os.path.join(SPR, "soldiers", "foot_soldier_purple_13x13.png")
 
 CELL = 64          # celda de 8x8 tiles
 FRAMES = 8

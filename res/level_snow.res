@@ -41,7 +41,7 @@ BIN     bg_snow_band1_map   "images/lvl_central_park/bg_snow_band1_map.bin"   2 
 BIN     snow_flakes    "images/lvl_central_park/snow_flakes.bin"   2 2 0 NONE
 SPRITE  snow_flake_spr "images/lvl_central_park/snow_flake_spr.png" 1 1 NONE 0
 SPRITE  snow_oneway    "images/lvl_central_park/snow_oneway.png"    7 12 FAST 0
-SPRITE  snow_trator_l  "images/lvl_central_park/snow_trator_l.png"  16 14 FAST 0 NONE TILE MEDIUM
+// (17/12) snow_trator_l: movido a level_snow_far.res (NEAR -> FAR, mas lugar en los 3 MB)
 // (27/11) snow_trator_r -> res/level_snow_far.res (FAR): lo NEAR paso de 3 MB (check_mapper)
 // (23/10) Utileria nueva ("tampa bueiro_lixeira.png", tools/gen_snow_props.py),
 // en la paleta del nivel (PAL0):

@@ -1,5 +1,25 @@
 # Ediciones FULL / LITE y mapper SSF (bank switch)
 
+> **(07/12) LITE ya NO tiene el mismo contenido que FULL.** Es el juego en MEGA MODE solo y sin voice over, para que entre en 4 MB:
+> sin voice over (35 WAV -> una muestra de silencio), sin la intro cantada (la intro suena con el vgm "Opening Demo"), sin las hojas
+> COMICS de las tortugas (COLOR MODE = NORMAL / MIRAGE), sin el selector MEGA / ARCADE, sin el tema de The Sewers del Arcade (ni la
+> eleccion de tema en la pausa), sin la cutscene de la ciudad (tras la nieve), sin el credito de SanSenpai35, sin los perfiles (el
+> atracto va directo a la tabla de puntajes), sin la pantalla de iniciales (los puntajes entran con LEO / MIK / DON / RAF) y con 5 SFX
+> unificados (src/audio.h). Los recursos los saca `tools/gen_lite_res.py` (lo corren los .bat de LITE; deja los .res como estaban al
+> terminar) y el codigo lo acompana con `#if TMNT_LITE` / `#if TMNT_FULL`. **Un `make` pelado ya no sirve para LITE** (falta
+> `music_intro_arcade`): hay que usar `build_rom_plain.bat`, `build_rom_lang.bat <idioma> lite` o `build_rom_tester.bat lite`.
+> (07/12) Tambien sin los niveles 3-1 (Central Park con nieve) y 5-2 (el dojo): el recorrido de LITE va 2-2 -> 3-2 (garage) y 5-1 -> Splinter -> Technodrome
+> (`gameModeSkip`; ese codigo y sus .res quedan fuera). Y los jefes, explosiones grandes, capsulas y sprites de un nivel usan compresion APLIB en
+> lugar de FAST (~76 KB menos; descomprime mas lento: si en consola un jefe se ve lento al cambiar de cuadro, `set TMNT_LITE_APLIB=0` antes de
+> compilar lo desactiva). Jugadores y foot soldiers siguen en FAST.
+
+> **(12/12) Edicion MEGA5** (`tools\mapper\build_rom_mega5.bat [es|pt] [tester]`): CON mapper SSF (cabecera `SEGA SSF`) pero con tope de 5 MB.
+> Es FULL sin el modo ARCADE (ni selector MEGA / ARCADE, ni la fila COLOR MODE de OPCIONES: siempre Mega Mode), sin las paletas COMICS y MIRAGE (ni
+> las hojas COMICS), sin la intro cantada (suena el vgm), sin la cutscene de la ciudad, sin los perfiles y con los SFX parecidos unificados;
+> jefes y sprites de nivel en APLIB. Conserva voice over, nieve, dojo, skate, credito de SanSenpai35 e iniciales. Recursos: `tools/gen_lite_res.py mega5`
+> (lo corre el .bat y deja los .res como estaban); codigo: `#if TMNT_MEGA5` y `#if TMNT_SLIM` (= LITE o MEGA5, src/build_config.h).
+> `check_edition.py mega5` falla si la ROM pasa de 5 MB y deja `_mega5.bin` y `_mega5_pad5mb.bin`. Ver DEVLOG 398.
+
 **Una sola base de codigo (rama `main`), dos ediciones** (01/11; antes eran dos ramas, `main` y `mapper`):
 
 | Edicion | Script | Cabecera | Para quien |
@@ -43,8 +63,8 @@ Lo que NO puede ir mas alla de los 3 MB (va en archivos `.res` con `NEAR`):
 
 | Archivo | Reparto | Por que |
 | --- | --- | --- |
-| audio, level1, level2, level2_1, level3_1, level4_1, level5_1, level6_1, level7_1, level8_1, level9_1, level_snow, level_dojo, props_2_1, intro_tmnt, roof_april, cut_kiss_near | NEAR | lectura directa / Z80 |
-| chars, enemies, final_bosses, granitor_res, traag_res, baxter_res, profiles, intro, menus, credits, cutscenes, idle_missile_res, roof_april_far, level_snow_far, level_dojo_far, level4_1_far, level5_1_far, level6_1_far, level7_1_far, level8_1_far, props_2_1_far | FAR | solo funciones de SGDK, sprites comprimidos; (30/11) los tiles de fondo streameados (`*_tiles` de stage_bg) tambien: stage_bg los lee con FAR_SAFE |
+| audio, level1, level2, level2_1, level3_1, level4_1, level5_1, level6_1, level7_1, level8_1, level9_1, level_snow, level_dojo, props_2_1, intro_tmnt, roof_april, cut_kiss_near, cut_city | NEAR | lectura directa / Z80 |
+| chars, enemies, final_bosses, granitor_res, traag_res, baxter_res, profiles, intro, menus, credits, cutscenes, idle_missile_res, roof_april_far, level_snow_far, level_dojo_far, level4_1_far, level5_1_far, level6_1_far, level7_1_far, level8_1_far, props_2_1_far, cut_city_far | FAR | solo funciones de SGDK, sprites comprimidos; (30/11) los tiles de fondo streameados (`*_tiles` de stage_bg) tambien: stage_bg los lee con FAR_SAFE |
 
 Sprites que quedan SIN comprimir a proposito (el codigo sube sus tiles a mano
 o con `DMA_QUEUE`): `factory_capsule`, `taladro_capsula`, `sparks`,

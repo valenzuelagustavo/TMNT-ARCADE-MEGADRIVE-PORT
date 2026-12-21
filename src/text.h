@@ -20,13 +20,38 @@
 //  - Los nombres propios y los creditos de las personas NO se traducen (siguen en ending.c).
 // ---------------------------------------------------------------------------
 #include "build_config.h"
+#include "lang.h"          // (16/12) gameLang, LSTATIC
 
-#if   TMNT_LANG == TMNT_LANG_ES
+#if TMNT_MULTILANG
+  // (16/12) FULL con selector: el texto se elige al EJECUTAR segun gameLang (lang.h, lang_select.c). Los tres literales
+  // quedan en la ROM. Ojo: ya no es una constante, asi que no sirve en inicializadores estaticos ni para pegar literales
+  // ("A." TXT_BTN_RUN, TXT_PAD_TYPE "A", sizeof(TXT_...)): esos usos se resolvieron aparte (LStr, LSTR, LSTATIC y text_static_on.h: ver mas abajo).
+  #define L3_RUNTIME(en, es, pt)  ((const char*)(gameLang == LANG_ES ? (es) : (gameLang == LANG_PT ? (pt) : (en))))
+  #define L3_STATIC(en, es, pt)   {{ en, es, pt }}      // inicializador de un LStr (ver text_static_on.h)
+  #define L3(en, es, pt)          L3_RUNTIME(en, es, pt)
+#elif TMNT_LANG == TMNT_LANG_ES
   #define L3(en, es, pt)  es
 #elif TMNT_LANG == TMNT_LANG_PT
   #define L3(en, es, pt)  pt
 #else
   #define L3(en, es, pt)  en
+#endif
+
+// (16/12) TEXTOS EN TABLAS ESTATICAS. LStr es el tipo del campo: en la FULL con selector guarda los tres idiomas y se lee con
+// LSTR(campo) (elige por gameLang); en las demas ediciones es un const char* y LSTR no hace nada. LS_NONE = sin texto (NULL),
+// LS_LIT("literal") = un texto que no se traduce (nombres propios) dentro de una tabla de LStr. La tabla va entre
+// #include "text_static_on.h" y "text_static_off.h". Para un array LOCAL (dentro de una funcion) alcanza con LSTATIC (lang.h) en lugar
+// de static: en la FULL con selector se arma al entrar (puede usar L3 normal); en las demas es el static de siempre.
+#if TMNT_MULTILANG
+typedef struct { const char* s[LANG_COUNT]; } LStr;
+#define LSTR(x)       ((x).s[gameLang])
+#define LS_NONE       {{ NULL, NULL, NULL }}
+#define LS_LIT(x)     {{ x, x, x }}
+#else
+typedef const char* LStr;
+#define LSTR(x)       (x)
+#define LS_NONE       NULL
+#define LS_LIT(x)     x
 #endif
 
 // Glifos con acento. Cada macro es UN caracter de la fuente (ocupa el lugar de una minuscula).
@@ -52,11 +77,14 @@
 // "CONTINUE?" del HUD (cuando no hay VRAM para el cartel grande). Maximo 9 caracteres: despues
 // van hasta 2 digitos y a la derecha empiezan los marcos del HUD (CONT_MSG_TOTAL_W).
 #define TXT_CONTINUE_Q      L3("CONTINUE?", Q_INV "SEGUIR?", "CONTINUA?")
+// (08/12) Texto bajo el TOP del HUD (maximo 10 caracteres: entre los dos marcos caben las columnas 15..24).
+#define TXT_HUD_MODE_MEGA   L3("MEGA MODE", "MODO MEGA", "MODO MEGA")
+#define TXT_HUD_MODE_ARCADE L3("ARCADE",    "ARCADE",    "ARCADE")
 
 // Menu de cantidad de jugadores (maximo 12 caracteres: MENU_TEXT_W).
 #define TXT_MENU_1P         L3("1 TURTLE",   "1 TORTUGA",   "1 TARTARUGA")
 #define TXT_MENU_2P         L3("2 TURTLES",  "2 TORTUGAS",  "2 TARTARUGAS")
-#define TXT_MENU_4P         L3("4 TURTLES",  "4 TORTUGAS",  "4 TARTARUGAS")
+#define TXT_MENU_COOP       L3("CO-OP CPU",  "CO-OP CPU",   "CO-OP CPU")   // (03/12) 2 tortugas con la companera de la CONSOLA
 #define TXT_MENU_OPTIONS    L3("OPTIONS",    "OPCIONES",    "OP" C_CED O_TIL "ES")
 
 // Version del juego (abajo a la derecha del menu de jugadores).
@@ -79,14 +107,18 @@
 #define TXT_OPT_CONTINUE    L3("CONTINUE",     "CONTINUES",     "CONTINUES")
 #define TXT_OPT_PAD         L3("CONTROL PAD",  "CONTROL",       "CONTROLE")
 #define TXT_OPT_SOUND       L3("SOUND TEST",   "PRUEBA SONIDO", "TESTE DE SOM")
-#define TXT_OPT_MUSIC       L3("MUSIC",        "MUSICA",        "M" U_ACU "SICA")
+#define TXT_OPT_MUSIC       L3("MUSIC VOLUME", "VOLUMEN MUSICA", "VOLUME M" U_ACU "SICA")   // (11/12) antes MUSIC ON/OFF
 #define TXT_OPT_COLOR       L3("COLOR MODE",   "MODO COLOR",    "MODO DE COR")
 #define TXT_OPT_EXIT        L3("EXIT",         "SALIR",         "SAIR")
 
-#define TXT_BTN_SPECIAL     L3("SPECIAL",  "ESPECIAL", "ESPECIAL")
+// (03/12) Antes SPECIAL: el boton ahora es correr.
+#define TXT_BTN_RUN         L3("RUN",      "CORRER",   "CORRER")
 #define TXT_BTN_ATTACK      L3("ATTACK",   "ATAQUE",   "ATAQUE")
 #define TXT_BTN_JUMP        L3("JUMP",     "SALTO",    "PULO")
-#define TXT_PAD_TYPE        L3("TYPE ",    "TIPO ",    "TIPO ")      // + letra (A..D)
+#define TXT_BTN_SPECIAL     L3("SPECIAL",  "ESPECIAL", "ESPECIAL")   // (13/12) TYPE E / F
+// (13/12) TYPE E / F: se escribe en la columna de las etiquetas, a la izquierda de las lineas A / B / C (hasta 16 letras).
+#define TXT_PAD_DTAP        L3("DOUBLE TAP: RUN", "2 TOQUES: CORRER", "2 TOQUES: CORRER")
+#define TXT_PAD_TYPE        L3("TYPE ",    "TIPO ",    "TIPO ")      // + letra (A..F)
 #define TXT_ON              L3("ON",       "SI",       "SIM")
 #define TXT_OFF             L3("OFF",      "NO",       "N" A_TIL "O")
 
@@ -154,6 +186,11 @@
 #define TXT_PAUSE_RESUME    L3("START: RESUME", "START: SEGUIR",  "START: VOLTAR")
 #define TXT_PAUSE_ITEM_RES  L3("RESUME",        "SEGUIR",         "VOLTAR")
 #define TXT_PAUSE_FINAL     L3("FINAL",         "FINAL",          "FINAL")
+// (07/12) Mega Mode, The Sewer: elegir el tema (el de Mega Mode o el del Arcade) desde la pausa. Sin tildes: la fuente de la pausa no las tiene.
+#define TXT_PAUSE_MUSIC     L3("MUSIC",         "MUSICA",         "MUSICA")
+#define TXT_PAUSE_MUS_MEGA  L3("MEGA",          "MEGA",           "MEGA")
+#define TXT_PAUSE_MUS_ARC   L3("ARCADE",        "ARCADE",         "ARCADE")
+#define TXT_PAUSE_MUS_HINT  L3("A: CHANGE MUSIC", "A: CAMBIAR MUSICA", "A: TROCAR MUSICA")
 
 // ===========================================================================
 // hiscore.c (la pantalla de puntajes usa su propio alfabeto: solo A-Z y 0-9)

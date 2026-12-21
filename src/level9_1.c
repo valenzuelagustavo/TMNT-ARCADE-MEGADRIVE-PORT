@@ -27,6 +27,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "difficulty.h"  // (20/10) vida de Krang y Shredder segun jugadores
 #include "heap_guard.h"   // (30/11) heapGuardFix cada cuadro
 #include "scene_players.h"   // (01/12) pool compartido de Player (fuera de la pila)
@@ -60,7 +61,7 @@ extern u8 cantidadJugadores;
 #define L9_LANE_B         248
 #define L9_START_X        (L9_CAM_X + 24)
 #define L9_BOSS_X         256          // delante del portal
-#define L9_BOSS_Y         170
+#define L9_BOSS_Y         132          // (03/12) antes 170: nace dentro del portal (su borde de abajo ~ y 130) y baja a la lane
 #define L9_BOSS_DELAY      90          // frames antes de que aparezca
 // (30/11) Antes 172 (Krang es alto: no subia tanto por el HUD, y las tortugas tampoco). Feedback de testers: contra
 // Krang las tortugas suben hasta el mismo tope que contra Shredder (L9_LANE_T). Krang usa el mismo tope para
@@ -162,7 +163,7 @@ SceneId showScene91() {
     clearScene();
 
     const u8  nPlSetup  = numJugadores();
-    const u16 barBlocks = (u16)((nPlSetup > 2) ? MAX_PLAYERS : 2) * HUD_VRAM_PER_PLAYER;
+    const u16 barBlocks = (u16)2 * HUD_VRAM_PER_PLAYER;
     const u16 roomTiles = final_room.tileset->numTile;
     const u16 portTiles = final_portal.tileset->numTile;
 
@@ -190,8 +191,8 @@ SceneId showScene91() {
     u8 nPl = nPlSetup;
     // (01/12) Pool compartido en RAM fija, no en la pila (ver scene_players.h): 672 B menos de pila.
     memset(scenePlayers, 0, sizeof(scenePlayers));
-    Player* pls[MAX_PLAYERS] = { &scenePlayers[0], &scenePlayers[1], &scenePlayers[2], &scenePlayers[3] };
-    static const u8 frac[MAX_PLAYERS] = { 40, 65, 20, 85 };
+    Player* pls[MAX_PLAYERS] = { &scenePlayers[0], &scenePlayers[1] };
+    static const u8 frac[MAX_PLAYERS] = { 40, 65 };
     for (u8 k = 0; k < nPl; k++) {
         s16 y = (s16)(L9_LANE_T + ((L9_LANE_B - L9_LANE_T) * frac[k]) / 100);
         initPlayer(pls[k], playerChar(k), playerJoy(k), PAL1, L9_START_X, y);
@@ -202,7 +203,7 @@ SceneId showScene91() {
         setPlayerCamera(pls[k], L9_CAM_X);
     }
 
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -217,13 +218,11 @@ SceneId showScene91() {
                       (u16)(hudVram + k * HUD_VRAM_PER_PLAYER));
 
     static Krang krang;
-    static ShredderBoss shred, clone, clone2;   // (21/10) clone2 solo con 4 jugadores
+    static ShredderBoss shred, clone;
     difficultySetPlayers(nPl);          // (20/10) antes de darles la vida a los jefes
     krangInit(&krang);
     shredderInit(&shred);
     shredderInit(&clone);
-    shredderInit(&clone2);
-    clone2.second = 1;
     u8 phase = 0;                       // 0 espera, 1 Krang, 2 Shredder, 3 explota
     u16 corpseT = 0;                    // (30/11) cuadros con Shredder tirado
     u16 tdT = 0, tdNext = 0;            // (13/10) explosion del tecnodromo
@@ -236,8 +235,6 @@ SceneId showScene91() {
     for (u16 i = 0; i < TD_BOOMS; i++) tdBoom[i].s = NULL;
     s16 laneTop = L9_LANE_T;
     bool cloneOut = FALSE, cloneGone = FALSE;
-    bool clone2Out = FALSE;
-    const bool want2 = (nPlSetup >= 4);  // (21/10) 3 Shredders a la vez solo en la pelea de 4
     const s16 arenaL = L9_CAM_X + 24, arenaR = L9_CAM_X + SCREEN_W - 24;
 
     // Revelado: PAL0 la sala, PAL1 las tortugas, PAL2 en negro (la cargan
@@ -349,32 +346,22 @@ SceneId showScene91() {
             // separan); si el esta en medio de un ataque, en el proximo frame.
             if (!cloneOut && shredderIsReady(&shred) && !shredderIsDying(&shred))
                 cloneOut = shredderSpawnSplit(&clone, &shred, arenaL, arenaR, L9_LANE_T, L9_LANE_B);
-            // (21/10) Con 4 jugadores sale una 2da copia, cuando la 1ra ya termino de separarse.
-            else if (want2 && cloneOut && !clone2Out && !cloneGone && clone.state != SHRED_SPLIT &&
-                     shredderIsReady(&shred) && !shredderIsDying(&shred))
-                clone2Out = shredderSpawnSplit(&clone2, &shred, arenaL, arenaR, L9_LANE_T, L9_LANE_B);
             s8 killer = -1;
             if (shredderPlayerHits(&shred, pls, nPl, &killer) && killer >= 0)
                 addPlayerScore(pls[(u8)killer], 10);
             killer = -1;
             if (cloneOut && shredderPlayerHits(&clone, pls, nPl, &killer) && killer >= 0)
                 addPlayerScore(pls[(u8)killer], 2);
-            killer = -1;
-            if (clone2Out && shredderPlayerHits(&clone2, pls, nPl, &killer) && killer >= 0)
-                addPlayerScore(pls[(u8)killer], 2);
             shredderUpdate(&shred, pls, nPl, L9_CAM_X, L9_CAM_Y);
             if (cloneOut) shredderUpdate(&clone, pls, nPl, L9_CAM_X, L9_CAM_Y);
-            if (clone2Out) shredderUpdate(&clone2, pls, nPl, L9_CAM_X, L9_CAM_Y);
             if (shredderIsDying(&shred) && !cloneGone) {
                 cloneGone = TRUE;               // la copia se va con el
                 shredderVanish(&clone);
-                if (clone2Out) shredderVanish(&clone2);
             }
             shredderFxUpdate();
             // (30/11) Arcade: el verdadero queda tirado en el piso. El sprite se mantiene L9_CORPSE_SECS antes de
             // que explote el tecnodromo (la paleta PAL2 pasa a ser la de las explosiones: ahi se suelta).
             if (shredderIsGone(&shred) && ++corpseT == 1) {
-                shredderRelease(&clone2);
                 shredderRelease(&clone);
             }
             if (shredderIsGone(&shred) && corpseT >= (u16)((IS_PAL_SYSTEM ? 50 : 60) * L9_CORPSE_SECS)) {
@@ -525,7 +512,6 @@ SceneId showScene91() {
     }
 
     krangRelease(&krang);
-    shredderRelease(&clone2);
     shredderRelease(&clone);
     shredderRelease(&shred);
     VDP_setTextPriority(0);

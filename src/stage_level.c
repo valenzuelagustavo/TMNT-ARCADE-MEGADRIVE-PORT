@@ -6,8 +6,10 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "stage_level.h"
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "hurry.h"           // (06/12) cartel HURRY UP! (todos los niveles)
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level1.h"            // hud_font
 #include "enemies.h"           // foot_soldier (paleta)
@@ -32,6 +34,14 @@ extern u8 cantidadJugadores;
 #define STAGE_HUD_ROWS        4     // filas de BG_A que no scrollean (HUD)
 #define STAGE_VRAM_WAIT      30     // (06/10) sin VRAM y sin nadie vivo: se cambia por un morado
 #define STAGE_VRAM_SKIP     150     // ... y si ni el morado entra, se saltea
+// (11/12) Reporte de un tester (0.8.0, final del 2-2): mato a todos, la camara quedo quieta, el cartel HURRY y Baxter
+// nunca aparecio. El jefe sale solo con la ultima oleada TERMINADA (todos soltados y ninguno vivo); con el cartel en
+// pantalla no habia ningun soldier a la vista, asi que quedaba uno vivo FUERA de la pantalla que no entraba (o uno que
+// no se pudo crear y se reintentaba para siempre). Red de seguridad: con soldiers vivos y ninguno a la vista durante
+// STAGE_OFF_PULL_T se los trae al borde de la pantalla; si a los STAGE_OFF_DROP_T sigue sin verse ninguno, se los saca.
+#define STAGE_OFF_PULL_T    300     // 5 s
+#define STAGE_OFF_DROP_T    600     // 10 s
+#define STAGE_SPAWN_FAIL_SKIP 150   // sin sprite (SGDK no se lo dio) y sin nadie vivo: se saltea ese soldier
 #define STAGE_ROWS           28
 #define CAM_DEAD_ZONE_RIGHT 120
 #define CAM_MAX_SPEED_X       4
@@ -85,8 +95,11 @@ static inline bool camYOn(void) { return cur && (cur->camYMin < 0 || cur->camYMa
 // A donde quiere ir la camara: la tortuga mas ALTA (menor Y de pies) cerca de
 // STAGE_CAMY_FEET_TOP en pantalla -- arriba de la vereda se ve el techo --,
 // sin dejar a la mas BAJA por debajo de STAGE_CAMY_FEET_BOT.
+s16 stageCamYForce = STAGE_CAMY_FREE;   // (03/12) ver stage_level.h
+
 static s16 camYTarget(Player** pls, u8 nPl) {
     s16 top = 0x7FFF, bot = -0x7FFF;
+    if (stageCamYForce != STAGE_CAMY_FREE) return stageCamYForce;
     for (u8 k = 0; k < nPl; k++) {
         if (isPlayerGameOver(pls[k]) || !pls[k]->sprite) continue;
         s16 y = pls[k]->y;
@@ -152,13 +165,12 @@ static bool spawnGate(void) {
 static void spawnDone(void) { stageSpawnCd = STAGE_SPAWN_GAP; stageSpawnWait = 0; }
 
 // (21/10) Tope de vivos del nivel en curso (ver maxAlive1P/2P en stage_level.h).
-static bool stageLite;              // (15/11) declaracion adelantada (ver mas abajo)
 static u16 aliveCap(bool dos) {
-    u16 v = stageLite ? (cur->maxAlive4P ? cur->maxAlive4P : STAGE_MAX_ALIVE_2P)
-          : dos ? (cur->maxAlive2P ? cur->maxAlive2P : STAGE_MAX_ALIVE_2P)
+    u16 v = dos ? (cur->maxAlive2P ? cur->maxAlive2P : STAGE_MAX_ALIVE_2P)
                 : (cur->maxAlive1P ? cur->maxAlive1P : STAGE_MAX_ALIVE_1P);
     return (v > MAX_ENEMIES) ? MAX_ENEMIES : v;
 }
+u16 stageLastDma;                   // (17/12) bytes de DMA encolados en el cuadro anterior (ver stage_level.h)
 static s16 stageCamXv;              // (12/10) la camara en curso (para los actores)
 static s16 stageSpawnY;             // (12/10) y de STAGE_JUMP_IN / STAGE_IN_PLACE
 static s16 stageTruckVxQ;            // (18/11) velocidad en X (Q8) del que salta de la camioneta (STAGE_FROM_TRUCK_JUMP)
@@ -179,12 +191,24 @@ static bool stageEnemyWall(s16 frontX, s16 feetY) {
     return playerWallAtFront(frontX, feetY, cur->flipSpans, cur->flipN, stageWalkTopAt);
 }
 
-s16 stageWalkTopAt(s16 fx) {
+s16 stageWalkTopBase(s16 fx) {
     if (!cur || !cur->walkTop) return cur ? cur->walkYMin : 0;
     s16 c = (s16)(fx >> 3);
     if (c < 0) c = 0;
     if (c >= (s16)cur->walkCols) c = (s16)(cur->walkCols - 1);
     return (s16)cur->walkTop[c];
+}
+
+// (11/12) El obstaculo suelto (ver stage_level.h).
+static bool stSolidOn;
+static s16  stSolidX0, stSolidX1, stSolidTop;
+void stageSolidSet(s16 x0, s16 x1, s16 top) { stSolidX0 = x0; stSolidX1 = x1; stSolidTop = top; stSolidOn = TRUE; }
+void stageSolidClear(void) { stSolidOn = FALSE; }
+
+s16 stageWalkTopAt(s16 fx) {
+    s16 t = stageWalkTopBase(fx);
+    if (stSolidOn && fx >= stSolidX0 && fx <= stSolidX1 && stSolidTop > t) t = stSolidTop;
+    return t;
 }
 
 // Revierte lo justo (primero la Y, despues la X) si el paso dejo los pies por
@@ -229,6 +253,7 @@ static void clampWalk(s16* x, s16* y, s16 px, s16 py, s16 footDx) {
 // tiene que afectar la pelea del jefe). Se apaga al arrancar el jefe y vuelve
 // a prenderse en cada stageLevelRun.
 static bool ledgeOff;
+void stageLedgeOff(void) { ledgeOff = TRUE; }   // (03/12)
 static inline bool ledgeOn(void) {
     return cur && !ledgeOff && cur->ledgeBot > cur->ledgeTop;
 }
@@ -273,9 +298,11 @@ static void ledgePlayer(Player* p, s16 prevX, s16 prevY, bool* wasAir, bool* fal
     if (!isPlayerJumping(p)) {
         *mount = FALSE;
         if (*wasAir) {                              // aterrizo este frame
+            bool wasFall = *fall;
             *fall = FALSE;
             if (at && inLedge(p->y)) {
-                if (p->y <= lt + LEDGE_SNAP) p->y = lt;
+                if (wasFall) p->y = lb;             // (04/12) venia cayendo del escalon y apreto ARRIBA justo al tocar: se queda abajo
+                else if (p->y <= lt + LEDGE_SNAP) p->y = lt;
                 else { playerFallTo(p, lb); *fall = TRUE; }
             }
         } else if (at && prevY <= lt && p->y > lt) {    // se paso del borde
@@ -299,7 +326,13 @@ static void ledgePlayer(Player* p, s16 prevX, s16 prevY, bool* wasAir, bool* fal
         // caer; ahi apoya arriba. De costado (Factory) cuenta el borde mas cercano.
         if (!*mount && at && inLedge(p->y)) {
             bool below;
-            if (prevY >= lb)      below = TRUE;
+            // (09/12) ENTRA DE COSTADO: el frame anterior estaba fuera del tramo (en el piso de al lado de la plataforma), asi
+            // que nunca estuvo arriba. Antes se decidia por el borde mas cercano: con la profundidad en la mitad de atras de la
+            // cara (y < ~115) contaba como "ya arriba que se paso del borde" y lo mandaba al piso de abajo de golpe (se veia
+            // como una pared invisible en el lado izquierdo de la plataforma NFP-1 del 7-1 y no se podia subir saltando).
+            const bool sideIn = !ledgeAtX((s16)(prevX + FOOT_DX));
+            if (sideIn)           below = TRUE;
+            else if (prevY >= lb) below = TRUE;
             else if (prevY <= lt) below = FALSE;
             else                  below = ((s16)(p->y - lt) > (s16)(lb - p->y));
             if (!below) {
@@ -307,6 +340,8 @@ static void ledgePlayer(Player* p, s16 prevX, s16 prevY, bool* wasAir, bool* fal
                 *fall = TRUE;
             } else if (p->jumpZ >= LEDGE_MOUNT_Z) {
                 *mount = TRUE;
+            } else if (sideIn) {
+                p->x = prevX;                       // (09/12) de costado y muy bajo: la pared lo frena, no lo manda adelante
             } else {
                 p->y = lb;                          // muy bajo: la cara lo frena
             }
@@ -382,6 +417,7 @@ static u8  ljT[MAX_ENEMIES];     // 0 = sin salto; 1..LJ_N = cuadro del salto
 static s16 ljV0[MAX_ENEMIES];    // eStepZ al arrancar
 static s16 ljPeak[MAX_ENEMIES];
 static s16 ljAnim[MAX_ENEMIES];
+static u8  ljUp[MAX_ENEMIES];    // (03/12) 1 = el salto SUBE (step < 0): cuadro de aire de "subiendo"
 
 static inline s16 ljAbs(s16 v) { return (v < 0) ? (s16)-v : v; }
 
@@ -394,6 +430,7 @@ static void ledgeJumpStart(Enemy* e, u16 i, s16 step) {
     ljV0[i]   = eStepZ[i];
     ljPeak[i] = (step > 0) ? LJ_PEAK_DOWN : (s16)(ljAbs(step) / 2 + LJ_PEAK_UP_PAD);
     ljAnim[i] = a;
+    ljUp[i]   = (step < 0) ? 1 : 0;
 }
 
 // (19/11) tgtY = 'y' del objetivo del soldier (el mismo que persigue la IA).
@@ -463,16 +500,9 @@ static void ledgeJumpStep(Enemy* e, u16 i) {
         }
     }
     eStepZ[i] = z;
-    // (09/11) El blanco de espada trae el salto en 3 cuadros (agachado, en el aire, agachado): el
-    // parado y el inicio usan el 1o, el vuelo el 2o y el aterrizaje el 3o.
-    if (e->sprite->definition->animations[ljAnim[i]]->numFrame == 3) {
-        static const u8 fr3[4] = { 0, 0, 1, 2 };
-        fr = fr3[fr];
-    }
-    SPR_setAutoAnimation(e->sprite, FALSE);
-    SPR_setAnimAndFrame(e->sprite, ljAnim[i], fr);
-    e->anim = (u8)ljAnim[i];
-    e->manualAnim = 1;            // la proxima enemySetAnim vuelve a prender la auto-animacion
+    // (03/12) La pose (los 3 cuadros del blanco de espada, el cuadro de aire de cada tipo) vive en enemy.c: la
+    // comparte la trepada a la cornisa del 2-1 (enemyLedgeJumpPose).
+    enemyLedgeJumpPose(e, fr, ljUp[i] != 0);
     if (++ljT[i] > LJ_N) { ljT[i] = 0; eStepZ[i] = 0; }
 }
 
@@ -480,12 +510,8 @@ static void ledgeJumpStep(Enemy* e, u16 i) {
 // Primer plano (BG_A, prioridad alta, sin las filas del HUD)
 // ---------------------------------------------------------------------------
 static u16 fgVram;
-// (18/10) MODO LIVIANO con 3-4 jugadores: sin primer plano (los caños de la
-// cloaca, las columnas de la fabrica), sin sus tramos en la franja del HUD
-// (fgTop) y sin capa lejana (el skyline de la autopista y del skate). Toda
-// esa VRAM pasa a los sprites: con cuatro tortugas en pantalla no alcanzaba
-// para los enemigos y actores (el auto de la autopista no entraba nunca).
-static bool stageLite;
+// (04/12) Aca estaba el MODO LIVIANO de 3-4 jugadores (sin primer plano, sin fgTop y sin capa lejana):
+// se fue con el multitap.
 static s16 fgColRight, fgColLeft;
 static u16 fgBuf[32];
 
@@ -567,7 +593,7 @@ void stageOverlaySetPal(u16 pal) {
 
 static void fgDrawCol(s16 col) {
     // (18/10) Sin primer plano (o en modo liviano) solo se dibuja el overlay.
-    const TileMap* tm = (cur->fg && !stageLite) ? cur->fg->tilemap : NULL;
+    const TileMap* tm = cur->fg ? cur->fg->tilemap : NULL;
     // Con camara vertical el HUD va en WINDOW: se dibujan TODAS las filas.
     const u16 r0 = camYOn() ? 0 : STAGE_HUD_ROWS;
     const u16 r1 = camYOn() ? 32 : STAGE_ROWS;
@@ -610,7 +636,7 @@ static void fgDrawCol(s16 col) {
 }
 
 static void fgUpdate(s16 camX) {
-    if ((!cur->fg || stageLite) && !cur->ovW) return;
+    if (!cur->fg && !cur->ovW) return;
     s16 wantL = (s16)(camX >> 3);
     s16 wantR = (s16)(wantL + SBG_WIN_COLS - 1);
     while (fgColRight < wantR) fgDrawCol(++fgColRight);
@@ -638,6 +664,9 @@ static void aPatFill(void) {
 // negativa da la vuelta en la VDP).
 #define STAGE_FGTOP_MAX 16
 static Sprite* fgTopSpr[STAGE_FGTOP_MAX];
+static s16 fgTopKeyX, fgTopKeyY;
+static bool fgTopKeyOk;
+static u16 fgTopVis;                       // bit i = el tramo i esta VISIBLE ahora
 
 // Tiles por frame de fgTop (todos los frames miden lo mismo).
 static u16 fgTopTilesPerFrame(void) {
@@ -651,7 +680,8 @@ static u16 fgTopSharedTiles(const StageLevel* L) {
 
 static void fgTopInit(u16 sharedVram) {
     for (u16 i = 0; i < STAGE_FGTOP_MAX; i++) fgTopSpr[i] = NULL;
-    if (!cur->fgTop || stageLite) return;
+    fgTopKeyOk = FALSE; fgTopVis = 0;      // (09/12) cache de fgTopUpdate
+    if (!cur->fgTop) return;
     const u16 tpf = fgTopTilesPerFrame();
     if (cur->fgTopF) {
         // Cada frame DISTINTO se carga una sola vez; los sprites apuntan ahi.
@@ -684,15 +714,26 @@ static void fgTopInit(u16 sharedVram) {
     hudFramesToFront();
 }
 
+// (09/12) Ralentizaciones: este barrido corria CADA cuadro llamando a SPR_setVisibility (y SPR_setPosition) de hasta 16 tramos
+// aunque nada cambiara (medido en la fabrica 2P: ~2% del cuadro). Ahora: si ni la camara ni la camara vertical se movieron
+// desde el cuadro anterior no se toca ningun sprite, y SPR_setVisibility solo se llama cuando el tramo cambia de visible a oculto.
+// fgTopInit() deja la cache vacia (fgTopKey/fgTopVis).
 static void fgTopUpdate(s16 camX) {
+    const s16 vy = camYOn() ? (s16)(cur->camYMin - stageCamY) : 0;
+    if (fgTopKeyOk && camX == fgTopKeyX && vy == fgTopKeyY) return;
+    fgTopKeyOk = TRUE; fgTopKeyX = camX; fgTopKeyY = vy;
     for (u16 i = 0; i < STAGE_FGTOP_MAX; i++) {
         Sprite* s = fgTopSpr[i];
         if (!s) continue;
         s16 sx = (s16)(cur->fgTopX[i] - camX);
         bool vis = (sx > -8) && (sx < SCREEN_W);
-        SPR_setVisibility(s, vis ? VISIBLE : HIDDEN);
+        const bool was = (bool)((fgTopVis >> i) & 1);
+        if (vis != was) {
+            SPR_setVisibility(s, vis ? VISIBLE : HIDDEN);
+            if (vis) fgTopVis |= (u16)(1u << i); else fgTopVis &= (u16)~(1u << i);
+        }
         // Con camara vertical el frame arranca en la fila 0 de la imagen.
-        if (vis) SPR_setPosition(s, sx, camYOn() ? (s16)(cur->camYMin - stageCamY) : 0);
+        if (vis) SPR_setPosition(s, sx, vy);
     }
 }
 
@@ -803,22 +844,30 @@ static bool bandQueueOk(void) {
 // Trae las columnas que entraron en cada banda (y suelta las que salieron) y
 // arma el scroll por fila. Si la cola de DMA esta llena, la columna nueva
 // espera al cuadro siguiente (entra por el borde, fuera de pantalla).
+// (10/12) Ralentizaciones: con la camara quieta (las peleas) la banda no cambia: si su X es la del cuadro anterior y sus columnas
+// estan todas dibujadas, no se toca nada (bandRowScr de esa banda ya tiene ese valor). Las filas fuera de las bandas quedan en 0
+// desde bandsInit (antes se ponian en 0 todas las filas en cada cuadro). Mismo resultado.
+static s16 bandLastX[STAGE_MAX_BANDS];
 static void bandsUpdate(s16 camX) {
     const StageBands* bs = cur->bands;
-    for (u16 r = 0; r < STAGE_ROWS; r++) bandRowScr[r] = 0;
     for (u16 k = 0; k < bs->n && k < STAGE_MAX_BANDS; k++) {
         const StageBand* b = &bs->band[k];
         s16 x = bandX(b, camX);
         s16 wantL = (s16)(x >> 3);
         s16 wantR = (s16)(wantL + SBG_WIN_COLS - 1);
+        if (x == bandLastX[k] && bandL[k] == wantL && bandR[k] == wantR) continue;
+        bandLastX[k] = x;
         // primero se sueltan las que salieron (liberan lugar en el cache)
         while (bandL[k] < wantL && bandL[k] <= bandR[k]) bandDropCol(b, bandL[k]++);
         while (bandR[k] > wantR && bandR[k] >= bandL[k]) bandDropCol(b, bandR[k]--);
         if (bandL[k] > bandR[k]) { bandL[k] = wantL; bandR[k] = (s16)(wantL - 1); }
         while (bandR[k] < wantR && bandQueueOk()) bandDrawCol(b, ++bandR[k]);
         while (bandL[k] > wantL && bandQueueOk()) bandDrawCol(b, --bandL[k]);
-        for (u16 r = b->row0; r < b->row0 + b->rows && r < STAGE_ROWS; r++)
-            bandRowScr[r] = (s16)-x;
+        {
+            const u16 r1 = (u16)(b->row0 + b->rows);
+            const s16 v  = (s16)-x;
+            for (u16 r = b->row0; r < r1 && r < STAGE_ROWS; r++) bandRowScr[r] = v;
+        }
     }
 }
 
@@ -838,7 +887,9 @@ static void bandsInit(s16 camX) {
         s16 l = (k < bs->n) ? (s16)(bandX(&bs->band[k], camX) >> 3) : 0;
         bandL[k] = l;
         bandR[k] = (s16)(l - 1);
+        bandLastX[k] = 0x7FFF;                         // (10/12) fuerza el primer bandsUpdate
     }
+    for (u16 r = 0; r < STAGE_ROWS; r++) bandRowScr[r] = 0;   // (10/12) filas sin banda: 0 (antes en cada bandsUpdate)
     bandsUpdate(camX);
     bandNow = FALSE;
 }
@@ -850,6 +901,34 @@ static s16 scrA[STAGE_ROWS], scrB[STAGE_ROWS];
 // saltaba cuando el scroll u16 daba la vuelta (65536 no es multiplo de 3).
 static u16 farAccX, farRem, farLast;
 
+// (02/12) Oleaje del agua: seno de +-2 px en 32 pasos (ver StageLevel.waveAmp).
+static const s8 waveTab[32] = {
+     0,  0,  1,  1,  1,  2,  2,  2,  2,  2,  1,  1,  1,  0,  0,  0,
+     0,  0, -1, -1, -1, -2, -2, -2, -2, -2, -1, -1, -1,  0,  0,  0 };
+static u16 waveT;
+
+// (10/12) Ralentizaciones: waveTab ya multiplicada por la amplitud del nivel (w * amp / 2, la MISMA cuenta que se hacia en
+// cada fila de agua de cada cuadro, con una multiplicacion por fila). Se arma una vez por amplitud.
+static s16 waveTabS[32];
+static u8  waveTabAmp;        // amplitud con la que esta armada (0 = todavia no)
+
+// Suma el oleaje a scrB en las filas [r0, r1) (r1 recortado a STAGE_ROWS). Filas pares a un lado, impares al otro; las
+// parejas desfasadas para que no se vea una rejilla.
+static void waveAddRows(s16 r0, s16 r1, u8 amp) {
+    if (amp != waveTabAmp) {
+        for (u16 i = 0; i < 32; i++) waveTabS[i] = (s16)((s16)waveTab[i] * (s16)amp / 2);
+        waveTabAmp = amp;
+    }
+    if (r1 > STAGE_ROWS) r1 = STAGE_ROWS;
+    const u16 t = (u16)(waveT >> 1);
+    for (s16 r = r0; r < r1; r++) {
+        s16 w = waveTabS[(u16)((t + (u16)(((u16)r >> 1) * 3)) & 31)];
+        scrB[r] = (s16)(scrB[r] + ((r & 1) ? w : (s16)-w));
+    }
+}
+
+static s16 scrKX, scrKFar, scrKSh, scrKAOff;     // (09/12) ver applyScroll
+static u8  scrKCy, scrSame = 0xFF, scrAge;
 static void applyScroll(s16 camX, TransferMethod tm) {
     s16 farX = 0;
     if (cur->far) {
@@ -863,9 +942,60 @@ static void applyScroll(s16 camX, TransferMethod tm) {
             farX = (s16)-(s16)farAccX;
         } else farX = (s16)-(camX / (s16)dv);
     }
+    // (02/12) Oleaje: primera fila de PANTALLA que ya es agua (la imagen se ve corrida vs = stageCamY - camYMin;
+    // se toleran 4 px de la orilla). Sin oleaje: waveR0 fuera de pantalla.
+    // (07/12) Tambien con bandas (el rio del 3-1): waveRows limita las filas que ondulan.
+    s16 waveR0 = STAGE_ROWS, waveR1 = STAGE_ROWS;
+    if (cur->waveAmp && !cur->far) {
+        waveT++;
+        s16 vsw = (s16)(stageCamY - cur->camYMin);
+        s16 r0 = (s16)((cur->waveBgY - 4 - vsw + 7) >> 3);
+        waveR0 = (r0 < STAGE_HUD_ROWS) ? STAGE_HUD_ROWS : r0;
+        if (cur->waveRows) waveR1 = (s16)(waveR0 + cur->waveRows);
+    }
     s16 sh = stageShakeNow();
     if (drillShakeOn) drillShakeT++;
     if (shakeT) shakeT--;
+    // (09/12) Ralentizaciones: si el scroll es el mismo que el del cuadro anterior (camara quieta en una pelea, sin temblor
+    // ni oleaje ni bandas) no se rearman las 2 tablas ni se vuelven a encolar los 2 DMA de 28 palabras. Para no depender de
+    // que el DMA encolado del cuadro anterior no se haya perdido (cola llena) se reenvia 3 cuadros seguidos tras el ultimo
+    // cambio, y despues 1 de cada 32. scrSame = 0xFF: nada enviado todavia (la tabla puede ser de otra escena).
+    {
+        const u8 cy = (u8)camYOn();
+        const bool same = (scrSame != 0xFF) && !cur->bands && waveR0 >= STAGE_ROWS &&
+                          camX == scrKX && farX == scrKFar && sh == scrKSh && stageAOffX == scrKAOff && cy == scrKCy;
+        if (same) {
+            if (scrSame >= 3) { if (++scrAge & 31) return; }
+            else scrSame++;
+        } else {
+            scrKX = camX; scrKFar = farX; scrKSh = sh; scrKAOff = stageAOffX; scrKCy = cy;
+            scrSame = 0; scrAge = 0;
+        }
+    }
+    if (cur->bands) {
+        // (09/12) Camino rapido de los niveles con bandas: mismas cuentas que el bucle de abajo, con punteros y sin preguntar por
+        // cada fila que modo es. (El HUD, filas 0..STAGE_HUD_ROWS-1, no tiembla.)
+        // (10/12) Ralentizaciones: desde el 07/12 la nieve tiene el oleaje del rio y ya no entraba aca (iba por el bucle de abajo,
+        // fila por fila, preguntando el modo y con una multiplicacion por fila de agua). Ahora el oleaje se suma despues, solo en
+        // sus filas [waveR0, waveR1), con la misma cuenta que el bucle de abajo. Mismo resultado.
+        const s16 a0 = (s16)-camX;
+        const s16 a1 = (s16)(a0 + sh);
+        s16* pa = scrA; s16* pb = scrB; const s16* pr = bandRowScr;
+        for (u16 r = STAGE_HUD_ROWS; r; r--) { *pa++ = a0; *pb++ = *pr++; }
+        for (u16 r = (u16)(STAGE_ROWS - STAGE_HUD_ROWS); r; r--) { *pa++ = a1; *pb++ = (s16)(*pr++ + sh); }
+        if (waveR0 < STAGE_ROWS) waveAddRows(waveR0, waveR1, cur->waveAmp);
+    } else if (!cur->far) {
+        // (10/12) Ralentizaciones: camino rapido del fondo normal (la cloaca del 2-2, que con el oleaje rearma las tablas
+        // TODOS los cuadros): las mismas cuentas que el bucle de abajo, sin preguntar el modo ni el oleaje fila por fila.
+        const s16 a0 = (s16)-camX;
+        const s16 a1 = (s16)(a0 + sh);
+        const s16 aHud  = camYOn() ? (s16)(a0 + stageAOffX) : 0;    // el HUD no tiembla
+        const s16 aRest = (s16)(a1 + stageAOffX);
+        s16* pa = scrA; s16* pb = scrB;
+        for (u16 r = STAGE_HUD_ROWS; r; r--) { *pa++ = aHud; *pb++ = a0; }
+        for (u16 r = (u16)(STAGE_ROWS - STAGE_HUD_ROWS); r; r--) { *pa++ = aRest; *pb++ = a1; }
+        if (waveR0 < STAGE_ROWS) waveAddRows(waveR0, waveR1, cur->waveAmp);
+    } else
     for (u16 r = 0; r < STAGE_ROWS; r++) {
         s16 rs = (r < STAGE_HUD_ROWS) ? 0 : sh;     // el HUD no tiembla
         if (cur->bands) {
@@ -873,11 +1003,22 @@ static void applyScroll(s16 camX, TransferMethod tm) {
             // va en WINDOW (tapa las filas 0-3 de BG_A).
             scrA[r] = (s16)(-camX + rs);
             scrB[r] = (s16)(bandRowScr[r] + rs);
+            if ((s16)r >= waveR0 && (s16)r < waveR1) {      // (07/12) oleaje del rio (ver arriba)
+                s16 w = waveTab[(u16)(((waveT >> 1) + (u16)((r >> 1) * 3)) & 31)];
+                w = (s16)(w * cur->waveAmp / 2);
+                scrB[r] = (s16)(scrB[r] + ((r & 1) ? w : (s16)-w));
+            }
         } else if (cur->far) {
             scrA[r] = (s16)(-camX + rs);
             scrB[r] = (r < STAGE_HUD_ROWS) ? 0 : (s16)(farX + rs);
         } else {
             scrB[r] = (s16)(-camX + rs);
+            if ((s16)r >= waveR0 && (s16)r < waveR1) {
+                // filas pares a un lado, impares al otro; las parejas desfasadas para que no se vea una rejilla
+                s16 w = waveTab[(u16)(((waveT >> 1) + (u16)((r >> 1) * 3)) & 31)];
+                w = (s16)(w * cur->waveAmp / 2);
+                scrB[r] = (s16)(scrB[r] + ((r & 1) ? w : (s16)-w));
+            }
             scrA[r] = (r < STAGE_HUD_ROWS && !camYOn()) ? 0 : (s16)(-camX + rs + stageAOffX);
         }
     }
@@ -914,7 +1055,7 @@ static void splashAt(s16 x, s16 y) {
         if (!s) return;                        // sin VRAM: sale igual, sin salpicon
         // Los colores del agua estan en la paleta del blanco (PAL3, que hasta
         // el jefe es de los blancos; con capa lejana no hay agua).
-        if (!cur->far) PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+        if (!cur->far) PAL_setPalette(PAL3, foot_soldier_white_mega.palette->data, DMA_QUEUE);
         SPR_setAutoAnimation(s, FALSE);
         SPR_setFrame(s, 0);
         splash[i].spr = s; splash[i].x = x; splash[i].y = y;
@@ -947,7 +1088,8 @@ static void spawnWaveEnemy(Enemy* e, u8 type, s8 side, s16 camX, s16 atX) {
         s8  d  = (atX < camX + SCREEN_W / 2) ? 1 : -1;
         u8  pl = (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE || type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? PAL3 : PAL2;
         if (type == ENEMY_TYPE_FOOT_SOLDIER) {
-            initEnemyKickSpawn(e, (s16)(atX - w / 2), y, d, pl, type);
+            // (02/12) Sale del agua con el cuadro JUMP_UP (en el arcade no patea); sin la fila, la patada de siempre.
+            initEnemyWaterJumpSpawn(e, (s16)(atX - w / 2), y, d, pl, type);
             e->jumpZq  = 1 << 8;
             e->jumpZ   = 1;
             e->jumpVel = STAGE_WATER_V0_Q;
@@ -999,6 +1141,21 @@ static void spawnWaveEnemy(Enemy* e, u8 type, s8 side, s16 camX, s16 atX) {
         s8  d  = (atX < camX + SCREEN_W / 2) ? 1 : -1;
         u8  pl = (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE || type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? PAL3 : PAL2;
         initEnemyVanJumpSpawn(e, (s16)(atX - w / 2), y, STAGE_TRUCK_DROP_Z, d, pl, type, stageTruckVxQ);
+        setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+        return;
+    }
+    if (side == STAGE_PIPE_L || side == STAGE_PIPE_R) {
+        // (02/12) Colgado de las tuberias del primer plano (sewer): ver stage_level.h.
+        s8  d  = (side == STAGE_PIPE_L) ? 1 : -1;
+        u8  pl = (type == ENEMY_TYPE_FOOT_SOLDIER_WHITE || type == ENEMY_TYPE_FOOT_SOLDIER_KNIFE) ? PAL3 : PAL2;
+        s16 y  = ledgeSnap((s16)(STAGE_PIPE_LANE_MIN + (s16)(random() % STAGE_PIPE_LANE_SPAN)));
+        s16 startC = (d > 0) ? (s16)(camX - 24) : (s16)(camX + SCREEN_W + 24);
+        if (type == ENEMY_TYPE_FOOT_SOLDIER) {
+            s16 tgt = atX ? atX : (s16)(camX + SCREEN_W / 2 - d * 32);
+            initEnemyPipeHangSpawn(e, (s16)(startC - w / 2), y, d, pl, type, (s16)(y - STAGE_PIPE_Z_OFF), tgt);
+        } else {
+            initEnemyWalkInSpawn(e, (s16)(startC - w / 2), y, d, pl, type);
+        }
         setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
         return;
     }
@@ -1070,6 +1227,18 @@ void stageDismissEnemies(void) {
     }
 }
 
+// (20/12) Ubica en pantalla un soldier recien creado por fuera del bucle de soldiers (con la misma cuenta que ese bucle): ver
+// stageSpawnEnemyAt.
+static void stagePlaceNew(Enemy* e) {
+    if (!e->sprite || !stageEnemyList) return;
+    const u16 i = (u16)(e - stageEnemyList);
+    setEnemyCamera(e, stageCamXv);
+    SPR_setPosition(e->sprite, e->x - stageCamXv,
+                    e->y - e->footOffset - e->jumpZ - ((i < MAX_ENEMIES) ? eStepZ[i] : 0) - cur->skateLift - stageCamY);
+    SPR_setHFlip(e->sprite, (e->dir < 0));
+    SPR_setDepth(e->sprite, -(e->y));
+}
+
 bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
     if (!cur || !stageEnemyList) return FALSE;
     // STAGE_IN_PLACE reemplaza a un actor que ya estaba peleando (el del
@@ -1088,18 +1257,15 @@ bool stageSpawnEnemyAt(u8 type, s8 side, s16 x, s16 y) {
         stageEnemyList[i].state = ENEMY_STATE_INACTIVE;
         return FALSE;
     }
-    if (side == STAGE_FROM_TRUCK || side == STAGE_FROM_BACK || side == STAGE_FROM_TRUCK_JUMP || side == STAGE_FROM_BACK_DOWN) {
-        // (31/10) levelUpdate corre DESPUES del bucle de soldiers: sin esto el
-        // sprite nuevo se veria un cuadro en su posicion cruda (de mundo, en el
-        // piso) antes de que su primer update lo suba a la caja.
-        // (09/11) Tambien STAGE_FROM_BACK (las puertas del dojo): un soldier aparecia un cuadro
-        // abajo a la izquierda (su x de mundo sin la camara).
-        Enemy* e = &stageEnemyList[i];
-        setEnemyCamera(e, stageCamXv);
-        SPR_setPosition(e->sprite, e->x - e->cameraOffsetX, e->y - e->footOffset - e->jumpZ - stageCamY);
-        SPR_setHFlip(e->sprite, (e->dir < 0));
-        SPR_setDepth(e->sprite, -(e->y));
-    }
+    // (31/10) levelUpdate corre DESPUES del bucle de soldiers: sin esto el
+    // sprite nuevo se veria un cuadro en su posicion cruda (de mundo, en el
+    // piso) antes de que su primer update lo suba a la caja.
+    // (09/11) Tambien STAGE_FROM_BACK (las puertas del dojo): un soldier aparecia un cuadro
+    // abajo a la izquierda (su x de mundo sin la camara).
+    // (20/12) Para TODOS los lados (antes solo camioneta / puertas / caños): en la autopista el morado en que se convierte el del
+    // misil (STAGE_IN_PLACE), los del auto que entran por la izquierda y los que saltan del auto se veian un cuadro abajo / a la
+    // derecha (SPR_addSprite de initEnemy los crea en su x, y de MUNDO).
+    stagePlaceNew(&stageEnemyList[i]);
     if (side != STAGE_IN_PLACE) spawnDone();
     return TRUE;
 }
@@ -1132,6 +1298,7 @@ bool stageSpawnManhole(s16 holeX, s16 holeY, s8 dir) {
                           (s16)(holeY + STAGE_MANHOLE_DY + ENEMY_MANHOLE_HOP_DROP), dir, PAL2);
     if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
     setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    stagePlaceNew(e);                                             // (20/12)
     spawnDone();
     return TRUE;
 }
@@ -1140,7 +1307,24 @@ bool stageSpawnManhole(s16 holeX, s16 holeY, s8 dir) {
 // soldier libre con lugar en el tope de vivos y VRAM para la hoja de 'type'. El nivel lo
 // inicia (initEnemy*Spawn) y llama a stageClaimDone. NULL = ahora no (se reintenta).
 // (09/11) Vuelve a arrancar la musica del nivel (la capsula del taladro la corta).
-void stageResumeMusic(void) { if (cur && cur->music) playMusicVol(cur->music, cur->musicVol); }
+// (03/12) El tema del nivel: musicMega si el nivel lo tiene y se juega en Mega Mode; si no, music.
+// (07/12) Eleccion de la PAUSA (ver pause_menu.c): FALSE = el tema de Mega Mode (el de siempre en Mega), TRUE = el del ARCADE.
+static bool musicArcadeChoice = FALSE;
+static const u8* levelMusic(const StageLevel* L) {
+    return (L->musicMega && gameMode == GAME_MODE_MEGA && !musicArcadeChoice) ? L->musicMega : L->music;
+}
+bool stageMusicChoiceAvail(void) {
+#if TMNT_LITE
+    return FALSE;   // (07/12) LITE: el tema del Arcade (The Sewers) no esta en la ROM, solo el de Mega Mode (tools/gen_lite_res.py)
+#endif
+    if (!cur || !cur->musicMega || gameMode != GAME_MODE_MEGA || !bgmEnabled) return FALSE;
+    const u8* t = musicLastTrack();
+    return (bool)(t == cur->music || t == cur->musicMega);      // suena el tema del nivel (no el del jefe ni otro)
+}
+bool stageMusicChoiceArcade(void) { return musicArcadeChoice; }
+void stageMusicChoiceToggle(void) { musicArcadeChoice = (bool)!musicArcadeChoice; }
+void stageMusicChoiceApply(void) { if (cur && cur->music) playMusicVol(levelMusic(cur), cur->musicVol); }
+void stageResumeMusic(void) { if (cur && cur->music) playMusicVol(levelMusic(cur), cur->musicVol); }
 
 Enemy* stageClaimEnemy(u8 type) {
     if (!cur || !stageEnemyList) return NULL;
@@ -1158,6 +1342,7 @@ Enemy* stageClaimEnemy(u8 type) {
 bool stageClaimDone(Enemy* e) {
     if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
     setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    stagePlaceNew(e);                                             // (20/12)
     spawnDone();                                                  // (11/11)
     return TRUE;
 }
@@ -1181,6 +1366,7 @@ bool stageSpawnHole(s16 holeX, s16 holeY, s8 dir) {
     }
     if (!e->sprite) { e->state = ENEMY_STATE_INACTIVE; return FALSE; }
     setEnemyBounds(e, cur->walkYMin, cur->walkYMax, 0, 0, cur->levelW);
+    stagePlaceNew(e);                                             // (20/12)
     spawnDone();
     return TRUE;
 }
@@ -1197,13 +1383,11 @@ SceneId stageLevelRun(const StageLevel* L) {
     clearScene();
 
     const u8  nPlSetup  = numJugadores();
-    const u16 barBlocks = (u16)((nPlSetup > 2) ? MAX_PLAYERS : 2) * HUD_VRAM_PER_PLAYER;
-    stageLite = (nPlSetup > 2);         // (18/10) ver stageLite
+    const u16 barBlocks = (u16)2 * HUD_VRAM_PER_PLAYER;
     // En la variante con capa lejana, su tileset ocupa el lugar del primer plano.
-    // (18/10) En modo liviano no se carga ninguno de los dos.
-    const Image* extra  = stageLite ? NULL : (L->far ? L->far : L->fg);
+    const Image* extra  = L->far ? L->far : L->fg;
     const u16 fgTiles   = extra ? extra->tileset->numTile : 0;
-    const u16 topTiles  = stageLite ? 0 : fgTopSharedTiles(L);
+    const u16 topTiles  = fgTopSharedTiles(L);
     const bool camV = (L->camYMin < 0 || L->camYMax > 0);
     const VDPPlane hudPl = L->far ? BG_B : ((camV || L->bands) ? WINDOW : BG_A);
     // (22/10) parallax: VRAM de las bandas (enteras o el cache)
@@ -1248,7 +1432,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     ovPalNow = L->ovPal ? L->ovPal : PAL1;     // (23/11)
     extraVram = (u16)(ovVram + ovTiles);       // (18/10)
     if (extra) VDP_loadTileSet(extra->tileset, fgVram, DMA);
-    if (L->far && !stageLite) farDraw(fgVram);
+    if (L->far) farDraw(fgVram);
     // (12/10) Fondo que corre solo: la imagen se repite en X.
     stageProg = 0; stageProgAcc = 0; stageScroll = 0; stageVisAcc = 0;
     farAccX = 0; farRem = 0; farLast = 0;      // (09/11) ver applyScroll
@@ -1267,9 +1451,11 @@ SceneId stageLevelRun(const StageLevel* L) {
     fgUpdate(cameraX);
     if (L->bands) bandsInit(cameraX);          // (22/10) parallax
     if (L->aPat && !L->fg && !L->ovW && !L->far && !L->bands) aPatFill();   // (21/10) la nieve
+    scrSame = 0xFF;                    // (09/12) la tabla de scroll del nivel anterior no vale (ver applyScroll)
     applyScroll(cameraX, DMA);
 
     hudSetPlane(hudPl);
+    hudCompact = L->compactHud;      // (18/12)
     hudInit();
     fgTopInit((u16)(fgVram + fgTiles + bandTiles));
 
@@ -1279,13 +1465,13 @@ SceneId stageLevelRun(const StageLevel* L) {
     // que se superpone con la pila (crash "Line 1111" en la autopista Mega, MiSTer; mismo sindrome que el de los
     // creditos del 23/11). Cuesta ~700 bytes menos de heap, pero stageLevelRun no es reentrante y initPlayer
     // reinicializa a cada tortuga en uso.
-    static Player p1, p2, p3, p4;
-    Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
+    static Player p1, p2;
+    Player* pls[MAX_PLAYERS] = { &p1, &p2 };
     for (u8 k = 0; k < nPl; k++) {
         // Lanes repartidas en la franja (arriba de todo nadie queda comodo).
         s16 top = stageWalkTopAt(STAGE_START_X + FOOT_DX);
         s16 span = (s16)(L->walkYMax - top);
-        static const u8 frac[MAX_PLAYERS] = { 40, 65, 20, 85 };   // % de la franja
+        static const u8 frac[MAX_PLAYERS] = { 40, 65 };   // % de la franja
         s16 y = ledgeSnap((s16)(top + (span * frac[k]) / 100));
         initPlayer(pls[k], playerChar(k), playerJoy(k), PAL1, STAGE_START_X, y);
         setPlayerLane(pls[k], L->walkYMin, L->walkYMax);
@@ -1298,7 +1484,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     enemySetWallProbe((L->flipSpans && L->flipN) ? stageEnemyWall : NULL);    // (14/11) los soldiers contra la misma pared
     enemySetOpenRight(L->autoScrollQ != 0);                                   // (15/11) skate: sin pared invisible a la derecha
 
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(hudPl);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -1323,9 +1509,9 @@ SceneId stageLevelRun(const StageLevel* L) {
         enemies[i].sprite = NULL;
         eStepZ[i] = 0; ljT[i] = 0;
     }
-    bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE, FALSE, FALSE };
-    bool plMount[MAX_PLAYERS]  = { FALSE, FALSE, FALSE, FALSE };   // (19/11) ver ledgePlayer
-    bool plFall[MAX_PLAYERS]   = { FALSE, FALSE, FALSE, FALSE };   // (12/11) ver ledgePlayer
+    bool plWasAir[MAX_PLAYERS] = { FALSE, FALSE };
+    bool plMount[MAX_PLAYERS]  = { FALSE, FALSE };   // (19/11) ver ledgePlayer
+    bool plFall[MAX_PLAYERS]   = { FALSE, FALSE };   // (12/11) ver ledgePlayer
     u16 maxAlive = aliveCap(dosJugadores);
     stageMaxAliveV = maxAlive;
 
@@ -1342,6 +1528,8 @@ SceneId stageLevelRun(const StageLevel* L) {
     u8  fillSpawned = 0;        // (18/11b) soldiers soltados desde L->fillFrom (ver StageLevel.fillTotal)
     u8  waveTot     = 0;        // (20/10) entradas + extra de la dificultad
     u16 vramWait    = 0;        // frames sin VRAM para el siguiente de la oleada
+    u16 spawnFail   = 0;        // (11/12) frames seguidos en que el soldier no consiguio sprite
+    u16 offWatch    = 0;        // (11/12) frames con soldiers vivos y ninguno en pantalla
     s16 camLockX    = -1;       // -1 = camara libre
 
     // Revelado: PAL0 el fondo, PAL1 las tortugas, PAL2 los foot soldiers,
@@ -1373,7 +1561,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     SPR_update();
 
     XGM2_setLoopNumber(-1);
-    playMusicVol(L->music, L->musicVol);
+    playMusicVol(levelMusic(L), L->musicVol);
 
     static const u16 black[64] = { 0 };
     PAL_setColors(0, black, 64, DMA);
@@ -1403,8 +1591,8 @@ SceneId stageLevelRun(const StageLevel* L) {
     // hasta que aterrizan (la marca esta a la izquierda del borde normal de la pantalla).
     bool enterActive = FALSE;
     if (L->enterJump && !L->introStep) {
-        static const s8 offX[MAX_PLAYERS] = { 0, 12, 24, 36 };
-        static const s8 offY[MAX_PLAYERS] = { 0, -12, 12, -24 };
+        static const s8 offX[MAX_PLAYERS] = { 0, 12 };
+        static const s8 offY[MAX_PLAYERS] = { 0, -12 };
         for (u8 k = 0; k < nPl; k++) {
             s16 fy = (s16)(L->enterFeetY + offY[k]);
             if (fy < L->walkYMin) fy = L->walkYMin;
@@ -1425,6 +1613,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     SceneId jump = PAUSE_NO_JUMP;
     pauseReset();
     idleMissileReset();
+    hurryReset();
     playerBadgeReset();   // (12/11)
     bossVoReset();
     while (running) {
@@ -1439,7 +1628,11 @@ SceneId stageLevelRun(const StageLevel* L) {
             if (playerInManhole(pls[k])) { playerManholeStep(pls[k]); continue; }
             if (stageScriptMask & (1 << k)) continue;     // (23/10) lo mueve el nivel
             s16 prevX = pls[k]->x, prevY = pls[k]->y;
+            // (10/12) Ralentizaciones: updatePlayer no ubica el sprite (ver playerDeferPlace en player.h): lo pisaba siempre
+            // el bucle de despues de la camara ("se lo reubica"), con las mismas cuentas. Una ubicacion menos por tortuga.
+            playerDeferPlace = TRUE;
             updatePlayer(pls[k]);
+            playerDeferPlace = FALSE;
             ledgeSideDrop(pls[k], prevX, prevY, &plFall[k]);   // (19/11) antes del recorte
             clampWalk(&pls[k]->x, &pls[k]->y, prevX, prevY, FOOT_DX);
             ledgePlayer(pls[k], prevX, prevY, &plWasAir[k], &plFall[k], &plMount[k]);
@@ -1490,6 +1683,9 @@ SceneId stageLevelRun(const StageLevel* L) {
             else if (stageCamY > t) stageCamY = (s16)((stageCamY - t > STAGE_CAMY_SPEED) ? stageCamY - STAGE_CAMY_SPEED : t);
             camYApply(FALSE);
         }
+        // (06/12) "HURRY UP!": no con el jefe, ni en los scripts del nivel, ni en el skate (el fondo corre solo).
+        hurryUpdate(cameraX, stageCamY, !bossStarted && !stageScriptMask && !L->autoScrollQ &&
+                    !(L->specialAlive && L->specialAlive() > 0));   // (09/12) ni con actores en juego (capsula, Rodney...)
         for (u8 k = 0; k < nPl; k++) {
             setPlayerCamera(pls[k], cameraX);
             setPlayerLeftBound(pls[k], enterActive ? (s16)(cameraX - STAGE_ENTER_LEFT) : cameraX);
@@ -1570,7 +1766,16 @@ SceneId stageLevelRun(const StageLevel* L) {
             !(L->waveBusy && L->waveBusy())) {
             waveIdx++;
             waveSpawned = 0;
-            waveTot = (u8)(L->waves[waveIdx].n + diffWaveExtra(waveSoldiers(&L->waves[waveIdx])));
+            waveTot = (u8)(L->waves[waveIdx].n +
+                           ((L->noWaveExtra2P && nPl >= 2) ? 0 : diffWaveExtra(waveSoldiers(&L->waves[waveIdx]))));
+            if (L->waveCap2P && nPl >= 2) {            // (18/12) ver StageLevel.waveCap2P
+                const u8 cap = L->waveCap2P(waveIdx);
+                if (cap && waveTot > cap) waveTot = cap;
+            }
+            if (L->waveCap) {                          // (20/12) ver StageLevel.waveCap
+                const u8 cap = L->waveCap(waveIdx);
+                if (cap && waveTot > cap) waveTot = cap;
+            }
             // (18/11b) ultima oleada: se completa el total de la pelea larga
             if (L->fillTotal && waveIdx == (s16)L->nWaves - 1 && fillSpawned < L->fillTotal &&
                 (u16)fillSpawned + waveTot < L->fillTotal)
@@ -1643,8 +1848,12 @@ SceneId stageLevelRun(const StageLevel* L) {
                 // de una) y trababa la oleada para siempre.
                 if (!enemies[i].sprite) {
                     enemies[i].state = ENEMY_STATE_INACTIVE;
+                    // (11/12) ... pero sin tope eso podia repetirse para siempre (la oleada nunca termina y el jefe
+                    // no sale): sin nadie vivo, a los STAGE_SPAWN_FAIL_SKIP frames se lo saltea.
+                    if (alive == 0 && ++spawnFail >= STAGE_SPAWN_FAIL_SKIP) { spawnFail = 0; waveSpawned++; continue; }
                     break;
                 }
+                spawnFail = 0;
                 waveSpawned++;
                 alive++;
                 if (L->fillTotal && waveIdx >= (s16)L->fillFrom && fillSpawned < 255) fillSpawned++;   // (18/11b)
@@ -1655,6 +1864,39 @@ SceneId stageLevelRun(const StageLevel* L) {
             // se soltaba en el acto. Se vuelve a preguntar por los actores.
             if (waveSpawned >= waveTot && alive == 0 &&
                 !(L->specialAlive && L->specialAlive())) camLockX = -1;   // limpia
+        }
+
+        // (11/12) Red de seguridad: soldiers vivos que no se ven (ver STAGE_OFF_PULL_T).
+        {
+            u16 soldiers = 0;
+            for (u16 i = 0; i < MAX_ENEMIES; i++)
+                if (enemies[i].state != ENEMY_STATE_INACTIVE) soldiers++;
+            if (soldiers && !bossStarted && !forceEnd && !stageScriptMask && !L->autoScrollQ &&
+                !enemyAnyOnScreen(cameraX) && !(L->specialAlive && L->specialAlive())) {
+                offWatch++;
+                if (offWatch == STAGE_OFF_PULL_T) {
+                    // Al borde mas cercano, adentro (el centro a 24 px del borde), en su lane.
+                    for (u16 i = 0; i < MAX_ENEMIES; i++) {
+                        Enemy* e = &enemies[i];
+                        if (e->state == ENEMY_STATE_INACTIVE) continue;
+                        s16 cx = (s16)(e->x + 48);
+                        if (cx < cameraX)                  e->x = (s16)(cameraX + 24 - 48);
+                        else if (cx >= cameraX + SCREEN_W) e->x = (s16)(cameraX + SCREEN_W - 24 - 48);
+                        if (e->y < e->laneTop)    e->y = e->laneTop;
+                        if (e->y > e->laneBottom) e->y = e->laneBottom;
+                    }
+                } else if (offWatch >= STAGE_OFF_DROP_T) {
+                    // Ni asi: se van (como si los hubieran matado), para que la oleada termine.
+                    for (u16 i = 0; i < MAX_ENEMIES; i++) {
+                        if (enemies[i].state == ENEMY_STATE_INACTIVE) continue;
+                        if (enemies[i].sprite) { SPR_releaseSprite(enemies[i].sprite); enemies[i].sprite = NULL; }
+                        enemies[i].state = ENEMY_STATE_INACTIVE;
+                    }
+                    offWatch = 0;
+                }
+            } else {
+                offWatch = 0;
+            }
         }
 
         splashUpdate(cameraX);
@@ -1674,20 +1916,24 @@ SceneId stageLevelRun(const StageLevel* L) {
             clampWalk(&e->x, &e->y, prevEX, prevEY, (s16)(getEnemyCenterX(e) - e->x));
             ledgeEnemy(e, i, prevEY, (e->target < nPl) ? getPlayerY(pls[e->target]) : prevEY);
             ledgeJumpStep(e, i);
-            if (e->sprite)
+            if (e->sprite && !enemyHeldFootDrawn(e))   // (02/12) el foot que sujeta lo ubica la tortuga
                 SPR_setPosition(e->sprite, e->x - cameraX + enemyShakeX(e),
                                 e->y - e->footOffset - e->jumpZ - eStepZ[i] - L->skateLift - stageCamY);
         }
 
         // Golpe del jugador al soldier.
-        for (u16 i = 0; i < MAX_ENEMIES; i++) {
+        // (10/12) Ralentizaciones: mascara de quienes estan golpeando (como en el 2-1). El que no golpea da FALSE con cada
+        // soldier (playerAttackHitsEnemy no tiene efectos en ese caso): no se lo prueba, y sin nadie golpeando no se recorre.
+        // (Fuera ex / ey: no se usaban.)
+        u8 atkMask = 0;
+        for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) atkMask |= (u8)(1 << k);
+        for (u16 i = 0; atkMask && i < MAX_ENEMIES; i++) {
             if (!enemyCanBeHit(&enemies[i])) continue;
-            s16 ex = getEnemyCenterX(&enemies[i]);
-            s16 ey = getEnemyCenterY(&enemies[i]);
             Player* att = NULL;
             bool    knock = FALSE;   // (13/11) patada voladora: derriba
             s16 dmg = 0;
             for (u8 k = 0; k < nPl; k++) {
+                if (!(atkMask & (1 << k))) continue;                          // (10/12) no esta golpeando
                 if (!playerAttackHitsEnemy(pls[k], &enemies[i])) continue;   // (02/10) hurtbox por tipo
                 dmg = enemyPlayerDamage(&enemies[i], pls[k], &knock); att = pls[k];
                 break;
@@ -1713,8 +1959,7 @@ SceneId stageLevelRun(const StageLevel* L) {
                 if (!enemyCanHitPlayer(e, pls[k])) continue;   // (15/10)
                 if (!enemyTryHitPlayerBox(e, getPlayerHurtX(pls[k]), getPlayerY(pls[k]),
                                           PLAYER_BODY_HALF_W)) continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                enemyHitPlayerSfx(e);   // (15/12) hit_turtles, o la cuchillada del arcade
                 enemyDamagePlayer(e, pls[k]);
                 break;
             }
@@ -1723,8 +1968,8 @@ SceneId stageLevelRun(const StageLevel* L) {
         // Shurikens del naranja.
         shurikenUpdate(cameraX);
         for (u8 k = 0; k < nPl; k++)
-            if (shurikenBreakByPlayerAttack(pls[k]))
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
+            if (shurikenBreakByPlayerAttack(pls[k]))   // (08/12) romper en el aire: el golpe de los robots del latigo
+                XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx),
                                SOUND_PCM_CH3, 15, TRUE, FALSE);
         {
             s16 hitX = 0;
@@ -1732,15 +1977,19 @@ SceneId stageLevelRun(const StageLevel* L) {
                 if (!playerCanBeHit(pls[k])) continue;
                 if (!shurikenCheckHitPlayer(getPlayerWorldX(pls[k]), getPlayerY(pls[k]), &hitX))
                     continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                shurikenHitPlayerSfx();   // (15/12) hit_turtles, o la cuchillada del arcade si es el cuchillo
                 if (shurikenLastHitLight()) damagePlayerLight(pls[k], hitX);   // (01/11) shuriken y cuchillo: reaccion liviana
                 else                        damagePlayer(pls[k], hitX);
             }
         }
 
         // Boomerangs del amarillo (29/09).
-        if (boomerangStep(pls, nPl, cameraX, stageCamY))
+        // (08/12) Roto en el aire por un golpe: el de los robots del latigo; si le pega a una tortuga, el golpe comun.
+        u8 boomEv = boomerangStep(pls, nPl, cameraX, stageCamY);
+        if (boomEv & BOOM_EV_BROKE)
+            XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx),
+                           SOUND_PCM_CH3, 15, TRUE, FALSE);
+        else if (boomEv)
             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
                            SOUND_PCM_CH3, 15, TRUE, FALSE);
 
@@ -1754,7 +2003,7 @@ SceneId stageLevelRun(const StageLevel* L) {
         if (!bossStarted && wavesDone && cameraX >= camMaxX &&
             leadFeetX >= L->bossFeetX) {
             bossStarted = TRUE;
-            ledgeOff    = TRUE;    // (29/09) con el jefe, sin escalon
+            if (!L->ledgeInBoss) ledgeOff = TRUE;    // (29/09) con el jefe, sin escalon (03/12: salvo ledgeInBoss, el Sewer)
             if (L->bossStart) {
                 // (01/10) Con bossMusicByVo el nivel arranca el tema el mismo,
                 // despues de la voz del jefe (bossVoStart).
@@ -1787,7 +2036,8 @@ SceneId stageLevelRun(const StageLevel* L) {
         playerBadgeUpdate(pls, nPl, cameraX, stageCamY);   // (12/11)
         heapGuardFix();                 // (24/11) ver heap_guard.h
         cpuMeterTick(hudPl);
-        SPR_update();
+        sprUpdateSafe();                // (20/12) SPR_update sin cuadros "de otro sprite" (enemy.h)
+        stageLastDma = DMA_getQueueTransferSize();   // (17/12) lo pide dojo_props (reparacion de sprites fijos)
         SYS_doVBlankProcess();
     }
 
@@ -1808,6 +2058,7 @@ SceneId stageLevelRun(const StageLevel* L) {
     }
 
     stageScriptMask = 0;
+    hurryRelease();
     shurikenReleaseAll();
     boomerangReleaseAll();
     splashRelease();

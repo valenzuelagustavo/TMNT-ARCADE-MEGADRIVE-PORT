@@ -6,6 +6,8 @@ SHREDDER para la sala final (06/10)
 Fuentes:
     res/sprites/krang_boss.png      frames sueltos, mirando a la DERECHA
     res/sprites/shredder_boss.png   idem, con casco arriba y sin casco abajo
+    res/sprites/shredder_boss_new.png  (11/12) la hoja NUEVA del artista (15 colores, en grilla de 160 px): de ahi sale
+                                    el cuerpo de Shredder; la vieja solo aporta el rayo, los efectos y el casco
 
 Las hojas no son una grilla: cada fila del ripeo es una franja horizontal y
 los frames de la franja se separan por columnas vacias. Este script:
@@ -25,6 +27,9 @@ Salidas (las compila final_bosses.res):
 
 Las FILAS de cada hoja tienen que coincidir con KRANG_ANIM_* (krang.h) y
 SHRED_ANIM_* (shredder_boss.h).
+
+(10/12) KRANG ya no sale de aca: lo arma tools/gen_krang_art.py desde la hoja
+nueva del artista (krang_boss_art.png). Este script solo hace a Shredder.
 
 Uso:  python tools/gen_final_bosses.py
 """
@@ -207,13 +212,71 @@ def krang(shred_a, shred_pal):
     # Chispazo contra el piso: los dos pedacitos chicos del relampago.
     z1 = remap(trim(shred_a[735:752, 132:165]), shred_pal, pal)
     z2 = remap(trim(shred_a[735:752, 166:199]), shred_pal, pal)
-    place([[z1, z2]], 32, 16, 'krang_zap_gen.png', pal)
+    # (03/12) YA NO se genera: krang_zap_gen.png es ahora el chispazo del arcade hecho a mano (3 frames 40x32,
+    # commit ad59c89); regenerarlo desde aca lo pisaba con el viejo.
+    # place([[z1, z2]], 32, 16, 'krang_zap_gen.png', pal)
 
 
 # ===========================================================================
 # SHREDDER
 # ===========================================================================
-def shredder(a, pal):
+# ---------------------------------------------------------------------------
+# (11/12) HOJA NUEVA de Shredder (shredder_boss_new.png, del artista). Mismas animaciones que la vieja, en una grilla
+# de celdas de 160 px de ancho (un frame por celda) y 23 franjas; la franja 0 de la imagen (filas 0-7) es la paleta.
+# Los pies quedan en la base de la franja (la sombra), asi que se ancla igual que antes: X = centro de la sombra, Y = el
+# fondo de la franja (aca el pixel de mas abajo de la franja + SHRED_NEW_SLACK, que es lo que dejaba la hoja vieja).
+# PALETA: los 15 colores del artista se usan todos. El rayo y sus chispas (cian y azul, de la hoja vieja) necesitan dos
+# colores propios, asi que los indices 7 y 8 (dos amarillos que el artista uso solo en el destello amarillo y en el
+# puno de la espada, unos pocos pixeles) pasan a ser el azul y el cian del rayo; el destello y el puno usan en su lugar
+# el piel claro (5) y el dorado (6).
+# ---------------------------------------------------------------------------
+SHRED_NEW_ROWS = [                      # (nombre, y0, y1 de la franja, cuadros)
+    ('idle', 33, 108, 1), ('walk', 129, 205, 6), ('walk_up', 224, 301, 6), ('block', 350, 397, 1),
+    ('atk1', 419, 492, 4), ('atk2', 499, 589, 4), ('atk3', 613, 685, 4), ('atk4', 715, 781, 4),
+    ('ray', 798, 877, 3), ('hurt', 902, 973, 2), ('appear', 995, 1069, 7), ('flash', 1089, 1164, 1),
+    ('ghost', 1186, 1261, 3),
+    ('b_idle', 1282, 1357, 1), ('b_walk', 1376, 1453, 6), ('b_walkup', 1474, 1549, 6), ('b_block', 1598, 1645, 1),
+    ('b_atk1', 1668, 1741, 4), ('b_atk2', 1747, 1837, 4), ('b_atk3', 1861, 1933, 4), ('b_atk4', 1962, 2029, 4),
+    ('b_hurt', 2053, 2125, 2), ('b_death', 2161, 2213, 3),
+]
+SHRED_NEW_CELL = 160
+SHRED_NEW_SLACK = 2
+SHRED_NEW_BLOBS = 4                     # los primeros 4 cuadros de 'appear' son la esfera que crece (sin sombra)
+
+
+def shredder_rows_new(n, npal):
+    """Filas de la hoja nueva (misma estructura que las de la vieja) y su paleta (con el azul y el cian del rayo)."""
+    pal = list(npal[:48])
+    pal[21:24] = [0, 36, 182]            # 7: azul del rayo
+    pal[24:27] = [0, 219, 219]           # 8: cian del rayo
+    lut = np.arange(256, dtype=np.uint8)
+    lut[7] = 5
+    lut[8] = 6
+    n = np.where(n != 0, lut[n], 0).astype(np.uint8)
+    rows = []
+    for name, y0, y1, cnt in SHRED_NEW_ROWS:
+        cells = [(c * SHRED_NEW_CELL, (c + 1) * SHRED_NEW_CELL) for c in range(cnt)]
+        for x0, x1 in cells:
+            assert n[y0:y1 + 1, x0:x1].any(), (name, x0)
+        # fondo de la franja: el pixel de mas abajo de los cuadros con sombra de la fila + la holgura de la hoja vieja
+        low = 0
+        for i, (x0, x1) in enumerate(cells):
+            if name == 'appear' and i < SHRED_NEW_BLOBS:
+                continue
+            yy = np.nonzero(n[y0:y1 + 1, x0:x1].any(axis=1))[0]
+            low = max(low, y0 + int(yy.max()) + 1)
+        yb = low + SHRED_NEW_SLACK
+        frames = []
+        for i, (x0, x1) in enumerate(cells):
+            if name == 'appear' and i < SHRED_NEW_BLOBS:
+                frames.append(blob(n, x0, x1, y0, yb, yb))
+            else:
+                frames.append(crop(n, x0, x1, y0, yb))
+        rows.append((name, frames))
+    return rows, pal
+
+
+def shredder(a, pal, new=None):
     f = lambda b, x0, x1: crop(a, x0, x1, b[0], b[1])
     R0 = (2, 80)              # materializacion + quieto + destello amarillo
     R1 = (88, 166)            # camina
@@ -268,7 +331,16 @@ def shredder(a, pal):
         ('b_hurt',   [f(BX, 2, 42), f(BX, 49, 103)]),
         ('b_death',  [f(BX, 109, 171), f(BX, 185, 248), f(BX, 259, 323)]),
     ]
-    build('shredder_boss_gen.png', pal, rows)
+    if new is not None:
+        # (11/12) El cuerpo sale de la hoja nueva (las filas de arriba, con las coordenadas de la vieja, ya no se usan).
+        # El rayo, las chispas y el casco siguen saliendo de la hoja vieja: se pasan a la paleta nueva (el azul y el cian
+        # del rayo tienen su lugar, ver shredder_rows_new).
+        rows, npal = shredder_rows_new(*new)
+        a = remap(a, pal, npal)
+        pal = npal
+    # (11/12) La celda tiene que seguir en 160x96 (20x12 tiles, shredder_boss.h/final_bosses.res): la hoja nueva pasaba por
+    # 1 px de ancho (la punta de la espada del ataque 1); build() recorta lo que sobra.
+    build('shredder_boss_gen.png', pal, rows, W=160, H=96)
 
     # Efectos del rayo: chispitas que crecen en la espada (fila 0), la
     # llamarada (fila 1) y el resplandor de la punta (fila 2).
@@ -278,8 +350,10 @@ def shredder(a, pal):
     glow = [trim(a[RR[0]:RR[1], 298:331])]
     place([sparks, flames, glow], 32, 32, 'shredder_fx_gen.png', pal)
 
-    # Casco que sale volando (el pedacito del final de la fila de muerte).
-    place([[trim(a[BX[0]:BX[1], 336:349])]], 16, 16, 'shredder_helmet_gen.png', pal)
+    # Casco que sale volando (los 4 cuadros que giran, al final de la fila de muerte).
+    # (03/12) Antes un solo cuadro (336:349); la hoja trae 4: x 336, 379, 426 y 468.
+    place([[trim(a[BX[0]:BX[1], x0:x1]) for x0, x1 in
+            ((336, 348), (379, 391), (426, 438), (468, 480))]], 16, 16, 'shredder_helmet_gen.png', pal)
 
     # Rayo de la espada: siete frames que crecen y tres del tridente entero.
     # Origen = la bola de la izquierda (centro de las primeras columnas). Se
@@ -317,8 +391,12 @@ def shredder(a, pal):
 
 def main():
     sa, spal = load('shredder_boss.png')
-    shredder(sa, spal)
-    krang(sa, spal)
+    na, npal = load('shredder_boss_new.png')     # (11/12) hoja nueva del artista
+    shredder(sa, spal, (na, npal))
+    # (10/12) Krang ya NO se arma desde aca: sus hojas (krang_boss_gen, krang_fist_gen, krang_head_gen) salen de la
+    # hoja nueva del artista con tools/gen_krang_art.py. Llamar a krang() las pisaria con el arte y la paleta viejos
+    # de krang_boss.png.
+    # krang(sa, spal)
 
 
 if __name__ == '__main__':

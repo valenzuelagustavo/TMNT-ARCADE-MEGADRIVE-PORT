@@ -15,6 +15,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "level7_1.h"          // bg_factory, bg_factory_fg (rescomp)
 #include "level7_1_limits.h"   // lvl71WalkTop (generado)
@@ -35,6 +36,8 @@
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "glass_fall.h"       // (30/11) vidrios de las ventanas rotas
 #include "level7_1_far.h"     // (12/11) splinter_tied / splinter_free: Splinter liberado (FAR); (30/11) we_got_to_save_splinter_bubble
+#include "level7_1_belt.h"      // (02/12) fases de la cinta transportadora del fondo (generado)
+#include "stage_bg.h"           // sbgPokeCell
 #include "techno_hazards.h"    // (18/10) las columnas con laser del final
 #include "robot.h"             // (09/11) Roadkill Rodney (kind 53 del arcade)
 #include "level1.h"            // (09/11) robot_whip
@@ -106,11 +109,17 @@ static const StageWave waves71[] = {
     { 1355, 1172, 1, { C },                   { 0 },                          { CAP_X } },
     // x1568-1570 tres Roadkill Rodney
     { 1371, 1191, 3, { R, R, R },             { 0, 0, 0 },                    { 0 } },
-    // x1616-1618 y x1636 boomerang por la izquierda
-    { 1419, 1239, 2, { Y, Y },                { -1, -1 },                     { 0 } },
+    // (09/12) Sin los amarillos (boomerang) de las columnas con canon (antes { 1419, 1239, 2, { Y, Y } }).
     // x1660 el que espera de espaldas (kind 4B: es uno del cuchillo)
     { 1463, 1283, 1, { K },                   { +1 },                         { 0 } },
+    // (09/12) Pasadas las columnas con canon (la ultima, x 1580, queda fuera de camara con la camara en 1597+) la
+    // camara se frena en 1625 y entran DOS oleadas, una despues de la otra (waveBusy71 espera a que mueran los de la
+    // primera): 3 morados y despues 3 amarillos. Muertos todos se suelta la camara y se va al jefe.
+    { 1785, 1625, 3, { P, P, P },             { +1, -1, +1 },                 { 0 } },
+    // (trigX baja a proposito: si el jugador retrocede despues de la primera, la segunda entra igual)
+    { 1650, 1625, 3, { Y, Y, Y },             { -1, +1, -1 },                 { 0 } },
 };
+#define W71_FINAL_A  ((s16)(sizeof(waves71) / sizeof(waves71[0])) - 2)   // (09/12) la de los 3 morados
 #undef P
 #undef S
 #undef F
@@ -250,7 +259,7 @@ static bool window71Spawn(u8 w, s16 camX) {
     s16 y = (s16)(walkTopLow71(cx) + WN71_LANE_DY);
     s16 z = (s16)(y - WN71_SILL);
     if (z < 0) z = 0;
-    initEnemyKickSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, ENEMY_TYPE_FOOT_SOLDIER);
+    initEnemyFrontWindowSpawn(e, (s16)(cx - ENEMY_SPRITE_W_PURPLE / 2), y, -1, PAL2, ENEMY_TYPE_FOOT_SOLDIER);   // (02/12) ventana de frente: sin patada
     e->jumpZ   = z;
     e->jumpZq  = (s32)z << 8;
     e->jumpVel = 0;
@@ -392,6 +401,7 @@ static void rod71Release(void) {
 // - La arena sale de la camara en el momento de abrirse la puerta (la camara ya esta clavada).
 #define SB71_ROCK_AFTER       70     // cuadros despues de Bebop (ya salto de la capsula)
 #define SB71_VRAM_RESERVE     24     // aire para las balas y el disparo de Bebop
+#define SB71_CLEAR_GIVEUP   1800     // (03/12) 30 s esperando a que mueran soldiers/Mousers/Rodney antes de que entren los jefes
 #define SB71_VRAM_GIVEUP     900     // sin lugar para Bebop tanto tiempo: se sigue sin sub-jefes
 #define SB71_DOOR_Y          (CAP_BASE_Y + 2)   // pies de quien sale por la puerta (donde salian las abejas)
 #define SB71_BEBOP_DROP       6      // px que Bebop aparece mas abajo que la puerta (si no, asoma por detras de la capsula)
@@ -419,7 +429,7 @@ static Rocksteady  sb71R;
 static BebopArena      sb71BA;
 static RocksteadyArena sb71RA;
 static bool        sb71BOut, sb71ROut;
-static u16         sb71RWait, sb71Wait;
+static u16         sb71RWait, sb71Wait, sb71Clear;   // (03/12) sb71Clear: cuadros esperando que no quede nadie con PAL2/PAL3
 static s16         sb71Cam;            // camara de la pelea (clavada)
 static u8          sb71DuoSt;
 static u16         sb71DuoT, sb71DuoNext;
@@ -431,7 +441,7 @@ static void sb71Init(void) {
     sb71Mega = (bool)(dificultad != DIFICULTAD_ARCADE);
     sb71St = SB_OFF;
     sb71BOut = sb71ROut = FALSE;
-    sb71RWait = sb71Wait = 0;
+    sb71RWait = sb71Wait = sb71Clear = 0;
     sb71DuoSt = SBD_IDLE; sb71DuoT = 0; sb71DuoNext = SB71_DUO_FIRST_T;
     bebopInit(&sb71B);
     rocksteadyInit(&sb71R);
@@ -455,7 +465,7 @@ static void sb71BuildArenas(s16 camX) {
     sb71BA.laneBot = SB71_LANE_BOT;
     sb71BA.topAt = walkTopLow71;
     sb71BA.botAt = sb71BotAt;
-    sb71BA.carX = CAP_X;                              // parado en la puerta de la capsula
+    sb71BA.carX = (s16)(CAP_X + FFX_CAP_DOOR_DX);     // (09/12) parado en el hueco de la puerta de la capsula (esta 11 px a la izquierda del centro)
     sb71BA.carY = (s16)(SB71_DOOR_Y + SB71_BEBOP_DROP);   // (26/11) unos px mas abajo: asi sale DELANTE de la capsula y no de atras
     sb71BA.landX = (s16)(CAP_X + SB71_BEBOP_LAND_DX); // salta al piso
     sb71BA.landY = SB71_BEBOP_LAND_Y;
@@ -468,7 +478,7 @@ static void sb71BuildArenas(s16 camX) {
     sb71RA.laneBot = (s16)(SB71_LANE_BOT - 4);
     sb71RA.xMin = (s16)(camX - 40);                   // r->x = borde izquierdo del frame de 104
     sb71RA.xMax = (s16)(camX + SCREEN_W - 64);
-    sb71RA.spawnX = (s16)(CAP_X - ROCKSTEADY_FRAME_W / 2);
+    sb71RA.spawnX = (s16)(CAP_X + FFX_CAP_DOOR_DX - ROCKSTEADY_FRAME_W / 2);   // (09/12) del hueco de la puerta
     sb71RA.spawnY = SB71_DOOR_Y;
     sb71RA.emergeY = SB71_ROCK_LANE_Y;
     sb71RA.emergeStand = 40;
@@ -547,7 +557,7 @@ static void sb71Hits(Player** pls, u8 nPl) {
             s16 dmg = isPlayerSpecialAttack(pls[k]) ? BEBOP_SPECIAL_DMG
                     : (isPlayerJumpKicking(pls[k]) ? BEBOP_JUMPKICK_DMG : 1);
             XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
-            if (bebopDamage(&sb71B, dmg)) addPlayerScore(pls[k], 5);
+            if (bebopDamageFrom(&sb71B, dmg, getPlayerHurtCX(pls[k]))) addPlayerScore(pls[k], 5);
             break;
         }
     }
@@ -579,7 +589,7 @@ static void sb71Hits(Player** pls, u8 nPl) {
 // suena el tema del nivel otra vez (bossMusicDeath lo habia cortado con la muerte del segundo).
 static void sb71Finish(bool resumeMusic) {
     sb71Release();
-    PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+    PAL_setPalette(PAL3, foot_soldier_white_mega.palette->data, DMA_QUEUE);
     PAL_setPalette(PAL2, enemySheetPalette(), DMA_QUEUE);
     sb71St = SB_DONE;
     if (resumeMusic) stageResumeMusic();
@@ -589,6 +599,15 @@ static void sb71Update(Player** pls, u8 nPl, s16 camX) {
     if (sb71St == SB_OFF || sb71St == SB_DONE) return;
     if (sb71St == SB_WAIT) {
         if (!ffxCapsuleOpened()) return;
+        // (03/12) Soldiers: ya no hay (la capsula no sale con ninguno vivo, ver special71). Quedan por si acaso los Mousers de
+        // los huecos y los Rodney, que tambien usan PAL3 (la que pisa Bebop): los jefes esperan en la puerta abierta a que
+        // mueran. Red de seguridad: pasados SB71_CLEAR_GIVEUP cuadros los que sobren se sacan sin explosion.
+        if (stageAliveEnemies() + baxterRatAliveCount() + rod71Active() > 0) {
+            if (++sb71Clear < SB71_CLEAR_GIVEUP) return;
+            stageDismissEnemies();
+            baxterRatReleaseAll();
+            rod71Release();
+        }
         // La puerta ya se abrio: Bebop sale apenas haya VRAM.
         if (!sprVramFits((u16)(bebop_boss.maxNumTile + SB71_VRAM_RESERVE)) ||
             SPR_getFreeVRAM() < bebop_boss.maxNumTile + SB71_VRAM_RESERVE) {
@@ -599,7 +618,8 @@ static void sb71Update(Player** pls, u8 nPl, s16 camX) {
         sb71BOut = TRUE;
         sb71St = SB_FIGHT;
         // Grito completo y despues el tema del jefe (boss_vo.h); el tema se corta con la muerte del 2do.
-        bossVoStart(boss_scream_bebop_vo, sizeof(boss_scream_bebop_vo), music_boss, 80);
+        // (09/12) Sin el grito de entrada de Bebop (vo NULL): solo el corte y el tema del jefe.
+        bossVoStart(NULL, 0, music_boss, 80);
         bossMusicSetBosses(2);
         bebopSpawnArena(&sb71B, &sb71BA);             // carga la paleta compartida en PAL3
         bossFlashLoadLine(PAL2, bebop_boss.palette->data);   // la "quemada" (PAL2: no hay soldiers en esta pelea)
@@ -632,8 +652,11 @@ static bool special71(u8 type, s8 side, s16 x, s16 camX) {
     case SP_CAPSULE:
         // (26/11) Mega Mode: la capsula sale sin abejas y de ahi salen Bebop y Rocksteady (sb71*).
         if (sb71Mega) {
+            // (03/12) La capsula no sale mientras queden soldiers vivos (la oleada se queda esperando: el escenario reintenta):
+            // Bebop pisa PAL2/PAL3 y los soldiers vivos quedaban con los colores del jefe (tester: "Clown Foot Soldiers").
+            if (stageAliveEnemies() > 0) return FALSE;
             if (!ffxCapsuleStart(x, CAP_BASE_Y, 0)) return FALSE;
-            sb71St = SB_WAIT; sb71Wait = 0;
+            sb71St = SB_WAIT; sb71Wait = 0; sb71Clear = 0;
             return TRUE;
         }
         return ffxCapsuleStart(x, CAP_BASE_Y, CAP_BEES);
@@ -653,7 +676,12 @@ static u16 specialAlive71(void) {
 // puerta, abejas sueltas y vivas) ni queden Rodney vivos: primero la capsula, despues los del
 // latigo, y recien muertos esos sigue el resto. La camara queda clavada todo ese tiempo
 // (stage_level no suelta camLockX con specialAlive > 0).
+// (09/12) La oleada de los 3 morados del final (W71_FINAL_A) tiene que morir entera antes de que entren los 3
+// amarillos: stage_level dispara la siguiente apenas salio el ultimo de la anterior. waveAliveCap71 se llama cada
+// cuadro con la oleada en curso, asi que ahi se anota cual es.
+static s16 wave71Cur = -1;
 static bool waveBusy71(void) {
+    if (wave71Cur == W71_FINAL_A && stageAliveEnemies() > 0) return TRUE;
     return (bool)(ffxAlive() > 0 || rod71Active() > 0 || sb71Busy());
 }
 
@@ -665,6 +693,7 @@ static bool waveBusy71(void) {
 #define W71_SPEAR_LAST   5
 #define W71_SPEAR_ALIVE  2
 static u16 waveAliveCap71(s16 waveIdx) {
+    wave71Cur = waveIdx;
     return (waveIdx >= W71_SPEAR_FIRST && waveIdx <= W71_SPEAR_LAST) ? W71_SPEAR_ALIVE : 0;
 }
 
@@ -704,7 +733,7 @@ static void intro71Begin(u16* target) {
 static bool intro71Step(s16 camX) {
     (void)camX;
     if (!introSpr) {                             // sin VRAM: sin intro
-        PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+        PAL_setPalette(PAL3, foot_soldier_white_mega.palette->data, DMA_QUEUE);
         return FALSE;
     }
     if (introWait) { introWait--; return TRUE; }
@@ -721,7 +750,7 @@ static bool intro71Step(s16 camX) {
         introSpr = NULL;
         // (18/10) PAL3 pasa a ser la del blanco: Mousers, abejas, blancos
         // del cuchillo y columnas (Granitor la pisa al entrar).
-        PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+        PAL_setPalette(PAL3, foot_soldier_white_mega.palette->data, DMA_QUEUE);
         return FALSE;
     }
     SPR_setPosition(introSpr, introX, (s16)(INTRO_FEET - 64));
@@ -761,7 +790,6 @@ static void vanRelease71(void) {
 
 static void vanUpdate71(s16 camX) {
     if (camX >= VAN_W) { vanRelease71(); return; }   // ya salio de pantalla
-    if (numJugadores() > 2) return;
     if (!vanRoof)   vanRoof   = vanMake(&van_roof);
     if (!vanBumper) vanBumper = vanMake(&van_bumper);
     if (vanRoof)   SPR_setPosition(vanRoof,   (s16)(VAN_ROOF_X - camX),   VAN_ROOF_Y);
@@ -1046,6 +1074,7 @@ static void pizzaUpdate71(Player** pls, u8 nPl, s16 camX) {
             for (u8 k = 0; k < nPl; k++) {
                 Player* p = pls[k];
                 if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+                if (!cpuAllyMayEat(p)) continue;   // (03/12) co-op CPU: solo con la barra baja
                 s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
                 if (fx < pz71X[i] + PZ71_BOX_X0 - PZ71_PICK_DX || fx > pz71X[i] + PZ71_BOX_X1 + PZ71_PICK_DX) continue;
                 if (a16((s16)(p->y - pz71Feet[i])) > PZ71_PICK_DY) continue;
@@ -1215,8 +1244,8 @@ static void saveSplinterUpdate71(Player** pls, s16 camX) {
     if (saveSt == 0) {
         saveSt = 1; saveT = 0;
         XGM2_playPCMEx(we_got_to_save_splinter_vo, sizeof(we_got_to_save_splinter_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
-        if (sprVramFits(we_got_to_save_splinter_bubble.maxNumTile)) {
-            saveBub = SPR_addSprite(&we_got_to_save_splinter_bubble, 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (sprVramFits(LRES(we_got_to_save_splinter_bubble)->maxNumTile)) {
+            saveBub = SPR_addSprite(LRES(we_got_to_save_splinter_bubble), 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (saveBub) SPR_setDepth(saveBub, SPR_MIN_DEPTH);
         }
     }
@@ -1242,6 +1271,7 @@ static void saveSplinterUpdate71(Player** pls, s16 camX) {
 // columnas.
 // ---------------------------------------------------------------------------
 static void levelInit71(void) {
+    wave71Cur = -1;                              // (09/12)
     vanRoof = NULL; vanBumper = NULL;            // (30/10) los sprites los libera clearScene
     for (u8 h = 0; h < HL71_N; h++) {            // (03/11, 09/11: dos) huecos de los Mousers
         hl71Spr[h] = NULL; hl71Used[h] = FALSE; hl71Open[h] = FALSE; hl71Left[h] = 0;
@@ -1259,7 +1289,25 @@ static void levelInit71(void) {
     saveSt = 0; saveT = 0; saveBub = NULL;       // (30/11) "We gotta save Splinter" (los sprites los libera clearScene)
 }
 
+// (02/12) CINTA TRANSPORTADORA del fondo (arriba a la izquierda de la plataforma NFP-1): rayas diagonales de 12 px que
+// corren a la DERECHA a BELT_PX_PER_SEC (20 px/s = 1 px cada 3 cuadros NTSC). Se animan 5 tiles del fondo
+// reescribiendolos en VRAM al cambiar de fase (stage_bg.c sbgPokeCell); las fases las genera
+// tools/gen_factory_belt.py. Velocidad por cuadro en Q8, segun la norma (el tiempo manda, no los cuadros).
+#define BELT_STEP_Q8_NTSC  85      // 20 px/s / 60 Hz * 256
+#define BELT_STEP_Q8_PAL  102      // 20 px/s / 50 Hz * 256
+static u16 beltAcc;                // Q8, 0 .. 12*256-1
+static u8  beltPhase = 0xFF;       // ultima fase escrita (0xFF = ninguna: escribe en la primera llamada)
+static void beltStep71(void) {
+    beltAcc = (u16)(beltAcc + (IS_PAL_SYSTEM ? BELT_STEP_Q8_PAL : BELT_STEP_Q8_NTSC));
+    if (beltAcc >= (u16)(BELT_PHASES << 8)) beltAcc = (u16)(beltAcc - (BELT_PHASES << 8));
+    u8 ph = (u8)(beltAcc >> 8);
+    if (ph == beltPhase) return;
+    beltPhase = ph;
+    for (u16 k = 0; k < BELT_KINDS; k++) sbgPokeCell(beltCol[k], BELT_ROW, beltTile[k][ph]);
+}
+
 static void levelUpdate71(Player** pls, u8 nPl, s16 camX) {
+    beltStep71();                                // (02/12) cinta transportadora del fondo
     vanUpdate71(camX);                           // (30/10)
     splinterUpdate71(pls, nPl, camX);
     ffxLasersUpdate(pls, nPl, camX);
@@ -1336,7 +1384,7 @@ static const StageLevel level71 = {
     .extraTiles   = TH_VRAM_TILES,     // (18/10) columnas con laser (techno_hazards)
     .bgSlots      = 384,            // >= 358, el peor caso medido
     .maxAlive1P   = 4,               // (18/11) 5 -> 4 (se llenaba de enemigos); (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
-    .maxAlive2P   = 4,
+    .maxAlive2P   = 3,               // (04/12) 4 -> 3 (Gustavo: con 4 vivos y 2 jugadores hay ralentizacion)
     .levelW       = LVL71_W,
     .flipSpans    = lvl71FlipSpans,    // (14/11) voltereta: la diagonal del final de la fabrica
     .flipN        = 1,

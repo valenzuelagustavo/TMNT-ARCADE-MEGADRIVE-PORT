@@ -69,6 +69,15 @@
 // x[] separadas forman una "pared" delante del jugador.
 #define STAGE_FROM_BACK_DOWN 8
 #define STAGE_BACKDOWN_LANE_PCT 62
+// (02/12) STAGE_PIPE_L / STAGE_PIPE_R (sewer): el morado entra COLGADO de las tuberias del primer plano
+// (anim TUBE_HANG): STAGE_PIPE_L nace pasado el borde izquierdo y avanza a la derecha, STAGE_PIPE_R al reves;
+// al llegar a x[] (X de mundo del centro; 0 = a 1/3 de la pantalla del lado de donde vino) se suelta y cae a
+// un carril al azar del piso (initEnemyPipeHangSpawn). Los demas tipos entran caminando desde ese borde.
+#define STAGE_PIPE_L 9
+#define STAGE_PIPE_R 10
+#define STAGE_PIPE_LANE_MIN 114
+#define STAGE_PIPE_LANE_SPAN 25
+#define STAGE_PIPE_Z_OFF    96      // altura al colgar = y - 96 (las manos quedan a la altura de la tuberia)
 #define STAGE_TRUCK_DROP_Z  28
 // (12/10) type >= STAGE_SPECIAL en una oleada no es un soldier: es un ACTOR del
 // nivel (auto, motos, el del misil...). Lo arranca L->specialSpawn (FALSE =
@@ -156,6 +165,14 @@ typedef struct {
     // (fila 0 de la imagen = y 0, como siempre). Alto: 224 + camYMax. Tambien
     // manda el HUD a WINDOW. 0 = nada.
     s16           camYMax;
+    // (02/12) OLEAJE del agua (sewer): scroll horizontal por fila de tile de BG_B desde la fila de la imagen waveBgY
+    // hacia abajo, con corrimientos de +-waveAmp px (1..2) que van y vienen, de sentidos alternados fila por medio.
+    // waveAmp 0 = sin oleaje (todos los demas niveles). Con el fondo normal o con bandas de parallax (no con far).
+    // (07/12) waveRows: cuantas filas de tile de agua (0 = hasta el final de la pantalla). El 3-1 (nieve) lo usa para
+    // mover solo la banda del rio (6 filas) y no el resto de BG_B.
+    s16           waveBgY;
+    u8            waveAmp;
+    u8            waveRows;
     // (01/10) Regiones del fondo con variantes (ver SbgRegion en stage_bg.h).
     const SbgRegion* bgRegions;
     u16           nBgRegions;
@@ -181,6 +198,10 @@ typedef struct {
     // ledgeBot = 0 -> sin escalon.
     s16           ledgeTop;
     s16           ledgeBot;
+    // (03/12) TRUE = el escalon SIGUE durante la pelea con el jefe (el Sewer, como en el arcade: Baxter vuela sobre los
+    // dos pisos). FALSE (por defecto) = al arrancar el jefe la franja vuelve a ser una sola (29/09). El nivel puede
+    // apagarlo despues con stageLedgeOff() (la escena de salida).
+    bool          ledgeInBoss;
     // (18/10, fabrica) Escalon de un TRAMO: la cara existe solo con los pies
     // en [ledgeX0, ledgeX1) (0,0 = todo el ancho, como el sewer). Ahi el tope
     // caminable es el de la plataforma; fuera del tramo la banda es piso
@@ -205,6 +226,7 @@ typedef struct {
     // --- Audio ---
     const u8*     music;
     u16           musicVol;
+    const u8*     musicMega;       // (03/12) tema propio de Mega Mode (NULL = el mismo en los dos modos)
     const u8*     bossMusic;
     u16           bossMusicVol;
     // (01/10) TRUE = el jefe tiene voice over de entrada: stage_level NO
@@ -279,9 +301,15 @@ typedef struct {
     // camara clavada las tortugas llegan caminando al trigX de la que sigue.
     bool (*waveBusy)(void);
     // (26/11) Opcional: tope de vivos PROPIO de la oleada waveIdx (0 = el del nivel). Solo puede BAJAR el tope
-    // (maxAlive1P/2P/4P): los que sobran esperan y entra uno cada vez que cae uno. Lo usa la nieve (3-1) para
+    // (maxAlive1P/2P): los que sobran esperan y entra uno cada vez que cae uno. Lo usa la nieve (3-1) para
     // la oleada de antes del jefe.
     u16  (*waveAliveCap)(s16 waveIdx);
+    // (18/12) tope de enemigos TOTALES de la oleada con 2+ jugadores (0 = sin tope): se queda con los primeros
+    // de la lista. NULL = ninguna. Para oleadas cuyos actores pesan mucho en VRAM (los del misil de la autopista).
+    u8   (*waveCap2P)(s16 waveIdx);
+    // (20/12) Igual pero con CUALQUIER cantidad de jugadores (tambien 1P en Arcade, que suma extras de dificultad): tope de
+    // enemigos TOTALES de la oleada (0 = sin tope). NULL = ninguna. Lo usa la reja del Sewer (2 foots de espada, pedido de Gustavo).
+    u8   (*waveCap)(s16 waveIdx);
     // --- Salida ---
     SceneId       nextScene;    // al ganar
     // (21/10, nieve) RELLENO DE BG_A: un patron de aPatW x aPatH celdas (los
@@ -302,10 +330,12 @@ typedef struct {
     // por linea (parpadeo) y la CPU (slowdown): afinarlo probando.
     u16           maxAlive1P;
     u16           maxAlive2P;
-    // (15/11) Idem con 3-4 jugadores (modo liviano). 0 = STAGE_MAX_ALIVE_2P (2):
-    // con 4 tortugas en pantalla el parpadeo por linea ya es el limite, asi que
-    // los topes nuevos de 1P/2P NO se aplican ahi.
-    u16           maxAlive4P;
+    // (18/12) TRUE: HUD con los marcos compactos (hud_*_c): ~28 tiles menos de VRAM de sprites (ver hudCompact en hud.h). Para los
+    // niveles donde la VRAM de sprites no alcanza para los enemigos que pide maxAlive*.
+    u8            compactHud;      // (18/12) 0 / HUDC_ALL (TRUE) / HUDC_P1 / HUDC_P1_TOP (hud.h)
+    // (08/12) TRUE: con 2 o mas jugadores las oleadas NO suman los soldiers extra de la dificultad (diffWaveExtra: +50 % en 2P). Para
+    // los niveles donde la CPU ya no da (6-1). Con 1 jugador no cambia nada.
+    bool          noWaveExtra2P;
     // (22/10) PARALLAX: con bands != NULL el fondo streameado (bgRaw/bg) va en
     // BG_A como FRENTE (lo vacio, indice 0, deja ver BG_B), BG_B lleva las
     // bandas y el HUD pasa a WINDOW. Sin primer plano ni capa lejana (fg/far
@@ -324,6 +354,13 @@ SceneId stageLevelRun(const StageLevel* L);
 
 // Tope caminable del nivel en curso (para los jefes y sus secuaces).
 s16 stageWalkTopAt(s16 worldX);
+// (11/12) Lo mismo SIN el obstaculo suelto de abajo (solo la tabla del nivel).
+s16 stageWalkTopBase(s16 worldX);
+// (11/12) UN obstaculo suelto (la perforadora del nivel de nieve): entre las X de pies x0..x1 (mundo) los pies no pueden
+// estar por encima de top (y de mundo), como los canteros de la tabla del nivel. stageSolidClear lo saca. 7 bytes de RAM, sin
+// tabla: el tope por columna del nivel es const (ROM) y el heap esta justo.
+void stageSolidSet(s16 x0, s16 x1, s16 top);
+void stageSolidClear(void);
 
 // (01/10) Arreglo de MAX_ENEMIES foot soldiers del nivel en curso.
 Enemy* stageEnemies(void);
@@ -350,6 +387,12 @@ bool stageClaimDone(Enemy* e);
 // prendido / apagado, y el corrimiento de este frame (para los sprites pegados al fondo).
 void stageDrillShake(bool on);
 void stageResumeMusic(void);
+// (07/12) MEGA MODE: en los niveles con tema propio (musicMega, hoy The Sewer) la pausa deja elegir entre ese tema y el del
+// ARCADE MODE. Avail = hay nivel con musicMega, se juega en Mega Mode y suena el tema del nivel (no el del jefe).
+bool stageMusicChoiceAvail(void);
+bool stageMusicChoiceArcade(void);          // TRUE = elegido el tema del ARCADE
+void stageMusicChoiceToggle(void);
+void stageMusicChoiceApply(void);           // arranca el tema elegido (al salir de la pausa, si cambio)
 s16 stageShakeNow(void);
 // (18/10) Carga los ovW*ovH tiles de un frame del overlay (ver ovW).
 void stageOverlayFrame(const u32* tiles);
@@ -373,6 +416,8 @@ void stageShakeClear(void);
 u16 stageAliveEnemies(void);
 // (21/11) Saca (sin explosion) a todos los soldiers vivos: libera sus sprites. Para los cortes de escena del nivel.
 void stageDismissEnemies(void);
+// (17/12) Bytes de DMA que quedaron en cola en el cuadro anterior (tope NTSC 7200): los reparos opcionales esperan si es alto.
+extern u16 stageLastDma;
 u16 stageMaxAlive(void);       // (11/11) tope de vivos en curso (3 en 1P, 2 en 2P)
 // (23/10) Jugadores guionados: con el bit k prendido stage_level NO llama a
 // updatePlayer para ese jugador (lo mueve el nivel con playerCutscene*) y no
@@ -380,5 +425,11 @@ u16 stageMaxAlive(void);       // (11/11) tope de vivos en curso (3 en 1P, 2 en 
 extern u8 stageScriptMask;
 // (12/10) Avance del fondo en los niveles con autoScrollQ (px).
 s16 stageProgress(void);
+// (03/12) Apaga el escalon del nivel en curso (vuelve a prenderse en cada stageLevelRun). Ver StageLevel.ledgeInBoss.
+void stageLedgeOff(void);
+// (03/12) Camara vertical forzada: != STAGE_CAMY_FREE y la camara se acerca a ese valor en vez de seguir a
+// las tortugas (el final del Sewer la lleva a 0 para que se vea el agua). El nivel la suelta al salir.
+#define STAGE_CAMY_FREE 0x7FFF
+extern s16 stageCamYForce;
 
 #endif

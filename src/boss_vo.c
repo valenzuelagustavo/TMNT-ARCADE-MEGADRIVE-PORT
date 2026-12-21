@@ -15,6 +15,7 @@ static u16       startDelay   = 0;    // frames hasta tocar la voz
 static u16       framesLeft   = 0;    // frames hasta arrancar el tema
 static u16       pizzaLeft    = 0;    // (25/11) frames que le quedan al "Pizza time!"
 static bool      deferred     = FALSE;  // (25/11) bossVoStart esperando que termine el "Pizza time!"
+static bool      pizzaWant    = FALSE;  // (10/12) "Pizza time!" pedido mientras hablaba el jefe: suena al terminar
 
 // La voz sale DOS frames despues del XGM2_stop: el stop es un "play" de un
 // tema nulo y el Z80 lo procesa en su propio ciclo; tocar el PCM en el mismo
@@ -42,13 +43,22 @@ void bossVoReset(void) {
     framesLeft   = 0;
     pizzaLeft    = 0;
     deferred     = FALSE;
+    pizzaWant    = FALSE;
 }
 
-void bossVoPizzaTime(void) {
-    if (bossVoActive()) return;       // la voz del jefe tiene prioridad: no se la pisa
+static void pizzaVoPlay(void) {
     const u32 fps = IS_PAL_SYSTEM ? 50 : 60;
     XGM2_playPCMEx(pizza_time_vo, sizeof(pizza_time_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
     pizzaLeft = (u16)((sizeof(pizza_time_vo) * fps) / BOSS_VO_RATE + 4);
+}
+
+// (10/12) Reporte de un tester: "Pizza time!" no sonaba en las peleas con jefe. Las pizzas de la pelea (Granitor,
+// el Technodrome...) aparecen junto con la voz de entrada del jefe, y con la voz del jefe hablando esto se descartaba
+// (los niveles lo piden UNA vez). Ahora queda pedido y suena apenas termina la voz del jefe (bossVoUpdate).
+void bossVoPizzaTime(void) {
+    if (bossVoActive()) { pizzaWant = TRUE; return; }   // la voz del jefe tiene prioridad: no se la pisa
+    pizzaWant = FALSE;
+    pizzaVoPlay();
 }
 
 bool bossVoPizzaBusy(void) { return pizzaLeft > 0; }
@@ -77,6 +87,7 @@ bool bossVoActive(void) { return deferred || (startDelay > 0) || (framesLeft > 0
 
 void bossVoUpdate(void) {
     if (pizzaLeft > 0) pizzaLeft--;
+    if (pizzaWant && !bossVoActive()) { pizzaWant = FALSE; pizzaVoPlay(); }   // (10/12) ver bossVoPizzaTime
     if (deferred) {
         if (pizzaLeft > 0) return;
         deferred = FALSE;

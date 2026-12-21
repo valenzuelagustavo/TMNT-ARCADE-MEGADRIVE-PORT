@@ -47,6 +47,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "level4_1.h"          // pal_garage, bg_garage_*, garage_* (rescomp)
 #include "level4_1_far.h"      // (25/10) garage_capsule, cork_bubble (FAR)
@@ -367,6 +368,8 @@ static u8  trkNeed;
 static u16 trkStall;
 static bool trkWatch;             // (18/11) salieron los 3: la oleada siguiente espera a que no quede ninguno vivo
 
+static bool endCleared41;   // (19/12) ver endClear41
+
 static void lvl41Init(void) {
     for (u16 i = 0; i < N_PROPS; i++) {
         props[i].spr = NULL;
@@ -385,6 +388,7 @@ static void lvl41Init(void) {
     car.hitMask = 0;
     for (u16 i = 0; i < CARV_N; i++) { carv[i].s = NULL; carv[i].st = 0; }
     pizzaInit41();
+    endCleared41 = FALSE;
     trkState = TRK_IDLE;
     trkOut = 0;
     trkWatch = FALSE;
@@ -434,9 +438,11 @@ static void propArm(Prop* p, const PropInfo* in, u8 kind, s16 camX, s16 base) {
 }
 
 // Golpe de alguna tortuga: devuelve su indice (o -1).
-static s8 propHitBy(Player** pls, u8 nPl, s16 cx, s16 base, const PropInfo* in) {
+// (10/12) Ralentizaciones: 'atk' = bit k si la tortuga k esta golpeando (isPlayerAttackActive). La que no golpea da FALSE
+// en playerAttackHitsBox (sin efectos): no se la prueba.
+static s8 propHitBy(Player** pls, u8 nPl, u8 atk, s16 cx, s16 base, const PropInfo* in) {
     for (u8 k = 0; k < nPl; k++)
-        if (playerAttackHitsBox(pls[k], cx, base, in->halfW, in->bodyH)) return (s8)k;
+        if ((atk & (1 << k)) && playerAttackHitsBox(pls[k], cx, base, in->halfW, in->bodyH)) return (s8)k;
     return -1;
 }
 
@@ -538,6 +544,8 @@ static bool signFly(Prop* p, Player** pls, u8 nPl, s16 camX, s16 base) {
 }
 
 static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
+    u8 atk = 0;                                   // (10/12) ver propHitBy
+    for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) atk |= (u8)(1 << k);
     for (u16 i = 0; i < N_PROPS; i++) {
         Prop* p = &props[i];
         const u8 kind = propDefs[i].kind;
@@ -549,9 +557,9 @@ static void propsUpdate(Player** pls, u8 nPl, s16 camX) {
         s16 cx = (s16)(p->x + in->hitDx);
 
         // --- Golpe de una tortuga ---
-        if (p->spr && !p->cool &&
+        if (atk && p->spr && !p->cool &&
             (p->state == PS_IDLE || (kind == PK_ONEWAY && p->state == PS_ANIM))) {
-            s8 k = propHitBy(pls, nPl, cx, base, in);
+            s8 k = propHitBy(pls, nPl, atk, cx, base, in);
             if (k >= 0) {
                 p->cool  = PROP_HIT_COOLDOWN;
                 p->owner = k;
@@ -888,26 +896,30 @@ static void pizzaUpdate41(Player** pls, u8 nPl, s16 camX) {
         pzState = PZ_SLIDE;
         pzX = LVL41_W;
         pzAcc = 0;
+        bossVoPizzaTime();                // (20/12) la voz apenas entra la caja en camara (antes, recien al frenar)
     }
 
     if (pzState == PZ_SLIDE) {
         u16 t = (u16)(pzAcc + PZ41_SLIDE_Q);
         pzAcc = (u8)(t & 0xFF);
         pzX = (s16)(pzX - (s16)(t >> 8));
-        if (pzX <= PZ41_STOP_X) { pzX = PZ41_STOP_X; pzState = PZ_WAIT; }
-    } else if (pzState == PZ_WAIT) {
-        // El globo, una vez, apenas se frena.
-        if (pzBubSt == 0 && sprVramFits(pizza_time_bubble.maxNumTile)) {
-            pzBub = SPR_addSprite(&pizza_time_bubble, 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-            if (pzBub) {
-                SPR_setDepth(pzBub, SPR_MIN_DEPTH);
-                bossVoPizzaTime();
-                pzBubSt = 1; pzBubT = 0;
-            }
+        if (pzX <= PZ41_STOP_X) {
+            pzX = PZ41_STOP_X; pzState = PZ_WAIT;
         }
+    }
+    // (20/12) El globo, una vez, apenas entra la caja en camara (antes esperaba a que frenara) y acompana a la caja.
+    if ((pzState == PZ_SLIDE || pzState == PZ_WAIT) && pzBubSt == 0 && sprVramFits(LRES(pizza_time_bubble)->maxNumTile)) {
+        pzBub = SPR_addSprite(LRES(pizza_time_bubble), 0, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (pzBub) {
+            SPR_setDepth(pzBub, SPR_MIN_DEPTH);
+            pzBubSt = 1; pzBubT = 0;
+        }
+    }
+    if (pzState == PZ_WAIT) {
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
             if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+            if (!cpuAllyMayEat(p)) continue;   // (03/12) co-op CPU: solo con la barra baja
             s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
             if (fx < pzX + PZ41_BOX_X0 - PZ41_PICK_DX || fx > pzX + PZ41_BOX_X1 + PZ41_PICK_DX) continue;
             if (a16((s16)(p->y - PZ41_FEET)) > PZ41_PICK_DY) continue;
@@ -1089,6 +1101,12 @@ static u8   doorState;
 static u16  doorTimer;
 static u16  doorStep;
 static bool bebopOut;
+// (03/12) El ascensor NO se abre hasta que no quede ningun soldier vivo: Bebop carga su paleta "quemada" en PAL2, la de
+// los foot soldiers, y los que seguian vivos quedaban con los colores cambiados (tester: "Clown Foot Soldiers"). Red de
+// seguridad: a los DOOR_CLEAR_GIVEUP cuadros (30 s) los que sobren se sacan sin explosion para no trabar el nivel.
+static bool doorPending;
+static u16  doorClear;
+#define DOOR_CLEAR_GIVEUP 1800
 static bool rockOut;
 static u16  rockWait;
 
@@ -1266,8 +1284,8 @@ static bool capsuleUpdate41(Player** pls, u8 nPl, s16 camX) {
         SPR_setAutoAnimation(capSpr, FALSE);
         SPR_setAnimAndFrame(capSpr, 0, 0);
         SPR_setDepth(capSpr, (s16)(-CAP_LANE));
-        if (sprVramFits(cork_bubble.maxNumTile)) {
-            capBub = SPR_addSprite(&cork_bubble, 0, -64, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (sprVramFits(LRES(cork_bubble)->maxNumTile)) {
+            capBub = SPR_addSprite(LRES(cork_bubble), 0, -64, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (capBub) SPR_setDepth(capBub, SPR_MIN_DEPTH);
         }
         XGM2_playPCMEx(drill_sfx, sizeof(drill_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
@@ -1628,9 +1646,16 @@ static void bxcFoots(void) {
     bxcFootT = 0; bxcStall = 0;
 }
 
+// (11/12) Reporte de testers: la persiana del ascensor (con April adentro) se abria en silencio. El mismo sonido que las
+// puertas del ascensor del Technodrome (elevator_door_sfx: el de la capsula con +15 dB), una vez al empezar a abrir.
+static void doorOpenSfx(void) {
+    XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+}
+
 static void bxcStartDoor(void) {
     bxcSt = BXC_DONE;
     doorState = DOOR_OPENING;              // ahora si: se abre el ascensor (y sale April)
+    doorOpenSfx();
     doorTimer = 0;
     doorStep  = 0;
 }
@@ -1719,6 +1744,7 @@ static void bossInit41(void) {
     doorState = DOOR_CLOSED;
     doorTimer = doorStep = 0;
     bebopOut = rockOut = FALSE;
+    doorPending = FALSE; doorClear = 0;
     rockWait = 0;
     aprilSpr = NULL;
     aprHidden41 = FALSE;
@@ -1781,9 +1807,8 @@ static void bossStart41(s16 camX, s16 levelW) {
         bxcSt = BXC_FLASH_IN; bxcT = 0;
         return;
     }
-    doorState = DOOR_OPENING;              // primero se abre la persiana
-    doorTimer = 0;
-    doorStep  = 0;
+    doorPending = TRUE;                    // (03/12) la persiana se abre cuando no quede ningun soldier (ver bossUpdate41)
+    doorClear = 0;
 }
 
 static void bebopHits(Player** pls, u8 nPl) {
@@ -1798,7 +1823,7 @@ static void bebopHits(Player** pls, u8 nPl) {
                 : (isPlayerJumpKicking(pls[k]) ? BEBOP_JUMPKICK_DMG : 1);
         // (24/10) Golpe al jefe: boss_hit (como Rocksteady y Tora); (27/11) ahora boss_hit_v2.
         XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        if (bebopDamage(&bebop, dmg)) addPlayerScore(pls[k], 5);
+        if (bebopDamageFrom(&bebop, dmg, getPlayerHurtCX(pls[k]))) addPlayerScore(pls[k], 5);
         break;
     }
 }
@@ -1828,9 +1853,33 @@ static void rockHits(Player** pls, u8 nPl) {
     }
 }
 
+// (19/12) Al caer los jefes (antes de la capsula y de la camioneta) se sueltan la pizza y los props (barriles, etc.) que sigan en
+// pantalla. Con 2 jugadores la camioneta (garage_van.c, ~411 tiles seguidos) entra por muy poco: en el emulador, con la pizza (24
+// tiles) y un barril (32) todavia cargados quedaban 392 libres con el bloque mas grande en 103 y la camioneta no aparecia (reporte
+// "volvemos a tener el problema de la camioneta" en coop con CPU; el 18/12 se probo con los props ya liberados a mano).
+static void endClear41(void) {
+    if (endCleared41) return;
+    endCleared41 = TRUE;
+    pizzaRelease41();
+    pzState = PZ_DONE;
+    for (u16 i = 0; i < N_PROPS; i++) { propRelease(&props[i]); props[i].state = PS_GONE; }
+}
+
 static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
     // (21/11) pantalla de control: el ascensor sigue cerrado hasta que termina
     if (flyMode && bxcSt != BXC_OFF && bxcSt != BXC_DONE) { bxcUpdate(pls, nPl, camX); return FALSE; }
+    // (03/12) Primero los soldiers; recien sin ninguno vivo se abre la persiana (ya no entran mas).
+    if (doorPending) {
+        if (stageAliveEnemies() > 0) {
+            if (++doorClear < DOOR_CLEAR_GIVEUP) return FALSE;
+            stageDismissEnemies();
+        }
+        doorPending = FALSE;
+        doorState = DOOR_OPENING;          // primero se abre la persiana
+        doorOpenSfx();
+        doorTimer = 0;
+        doorStep  = 0;
+    }
     // --- La persiana: sube de a 8 px (variantes 1..N de la region) ---
     if (doorState == DOOR_OPENING) {
         if (++doorTimer >= DOOR_STEP_TICKS) {
@@ -1892,6 +1941,7 @@ static bool bossUpdate41(Player** pls, u8 nPl, s16 camX) {
                                      rockOut && rock.state == ROCKSTEADY_GONE);
     if (aprState == APR_TIED && bossDying41()) { aprState = APR_STRUGGLE; aprT = 0; }
     if (!bothGone) return FALSE;
+    endClear41();
     // (25/10) Ya no se cierra con April saludando: sale la capsula del taladro.
     // (30/10) Despues de la capsula llega la camioneta de las tortugas: entra
     // por la izquierda, abren la puerta, suben, vibra y sale por la derecha
@@ -1948,6 +1998,10 @@ static const StageLevel level41 = {
     .bgSlots      = LVL41_BG_WORST + 64,
     .maxAlive1P   = 4,               // (18/11) tope pedido: nunca mas de 4 foots a la vez (antes 5: VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles)
     .maxAlive2P   = 4,
+    // (18/12) HUD compacto (-28 tiles de sprites, ver hudCompact en hud.h). Con 2 jugadores la camioneta final
+    // (garage_van.c) pide 468 tiles SEGUIDOS (desde el 19/12 411, ver endClear41 y gen_garage_van.py) de VRAM de sprites y con el HUD normal quedaban ~452: nunca
+    // entraba y el nivel cerraba sin ella. Con el compacto quedan ~480 (medido en emulador: 56 sprites max, 15 por linea).
+    .compactHud   = TRUE,
     .levelW       = LVL41_W,
     // (18/11) Al empezar, las tortugas saltan desde la marca del piso (rombo oscuro abajo a la
     // izquierda del fondo). Pies en coordenadas de mundo; ajustar si no cae justo sobre la marca.

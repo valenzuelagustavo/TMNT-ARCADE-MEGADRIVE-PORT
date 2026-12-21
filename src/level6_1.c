@@ -29,17 +29,24 @@
 //
 // Sin jefe: el nivel se gana con las oleadas limpias al llegar al final (09/11: y la camioneta
 // que se lleva a las tortugas), y sigue la imagen del choque (SCENE_CUT_VAN).
-// Musica: music_skate, "16 - Highway Chaser (Scene 3-2)".
+// Musica: music_skate, "16 - Highway Chaser (Scene 3-2)"; en Mega Mode music_skate_mega (16/12).
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "level6_1.h"          // skate_*, pal_skate, bg_skate_far, sk_* (rescomp)
 #include "level6_1_far.h"      // (30/11) skate_tiles (FAR: stage_bg lo lee con FAR_SAFE)
+#include "level6_1_skate.h"    // (18/12) LVL61_SKATE_SLOTS (generado por tools/gen_level6_skate_cols.py)
 #include "stage_level.h"
 #include "stage_bg.h"            // (09/11) sbgSetWrapCols / sbgCurveArm: la curva del final
 #include "enemy.h"             // ENEMY_TYPE_*, sprVramFits, enemySkateMode
+#include "difficulty.h"        // (05/12) diffTier (tope de enemigos del arcade)
+#include "player.h"            // (05/12) dificultad, DIFICULTAD_ARCADE (esperas del helicoptero)
 #include "hud.h"               // (22/11) hudHealSoon (vanMakeRoom)
+#include "build_config.h"       // (08/12) TMNT_TESTER (marca de VRAM si no entra la camioneta)
+#include "cpu_ally.h"          // (18/12) cpuAllyTarget: el co-op CPU ataca a los helicopteros
+#include "cpu_meter.h"        // (08/12) CPU_METER_COL (la marca de la camioneta va debajo del medidor)
 #include "enemies.h"           // explosion_sprite
 #include "audio.h"
 #include "sfx_mix.h"
@@ -75,11 +82,19 @@ static void sfxHit(void) {
 #define BOOM_T      42
 static struct { Sprite* s; s16 x, y; u16 t; } boom[BOOM_MAX];
 
+// (08/12) CPU con 2 jugadores (medido en un video del nivel completo: 13 defragmentaciones de VRAM en 2,5 min, cada una con
+// 6600 bytes de DMA y 1-2 cuadros perdidos, casi todas al explotar un helicoptero): las explosiones (cosmeticas) NO
+// desfragmentan en 2P; si no entran sin mover nada, se pone la chica o ninguna. Con 1 jugador queda como antes.
+static bool boomRoom(u16 need) {
+    if (numJugadores() >= 2) return (bool)(SPR_getLargestFreeVRAMBlock() >= need);
+    return sprVramFits(need);
+}
+
 static void boomAt(s16 cx, s16 y) {
     sfxBoom(15);
     for (u16 i = 0; i < BOOM_MAX; i++) {
         if (boom[i].s) continue;
-        if (!sprVramFits(explosion_sprite.maxNumTile)) return;
+        if (!boomRoom(explosion_sprite.maxNumTile)) return;
         boom[i].s = SPR_addSprite(&explosion_sprite, -64, -64, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
         if (!boom[i].s) return;
         boom[i].x = (s16)(cx - 32); boom[i].y = (s16)(y - 56); boom[i].t = 0;
@@ -128,7 +143,7 @@ static Sprite* bigBoomMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
 
 static void bigBoomAt(s16 cx, s16 cy) {
     const u16 T = fw_bomb_boom.maxNumTile;
-    if (bigBoom.s[0] || !sprVramFits(T)) { boomAt(cx, (s16)(cy + 24)); return; }
+    if (bigBoom.s[0] || !boomRoom(T)) { boomAt(cx, (s16)(cy + 24)); return; }
     sfxBoom(15);
     Sprite** sp = bigBoom.s;
     sp[0] = bigBoomMaster(0);
@@ -158,7 +173,7 @@ static void bigBoomAt(s16 cx, s16 cy) {
 // abajo. (cx, lane) = el punto del piso; el borde plano de abajo queda ahi. Comparte la estructura de la
 // grande (una a la vez): si hay otra en curso o no entra en la VRAM, la chica.
 static void halfBoomAt(s16 cx, s16 lane) {
-    if (bigBoom.s[0] || !sprVramFits(fw_bomb_boom.maxNumTile)) { boomAt(cx, lane); return; }
+    if (bigBoom.s[0] || !boomRoom(fw_bomb_boom.maxNumTile)) { boomAt(cx, lane); return; }
     Sprite** sp = bigBoom.s;
     sp[0] = bigBoomMaster(0);
     if (!sp[0]) { boomAt(cx, lane); return; }
@@ -203,7 +218,11 @@ static void bigBoomUpdate(void) {
 #define BOARD_H        24
 #define BOARD_PL_BACK   6      // (13/10) la de las tortugas, corrida hacia atras
 #define BOARD_DECK     11      // fila de la tabla donde apoyan los pies (el medio de la cubierta)
-static Sprite* boardBaseT;     // la base de las de las tortugas
+// (19/12) Cada tortuga tiene su propia base de tiles: la patineta lleva el color de SU bandana (hoja sk_board_turtle de 4 filas =
+// una por tortuga, indice de charIndex: 0 Leo azul, 1 Mike naranja, 2 Don violeta, 3 Raph rojo; cada fila con los 2 cuadros de la
+// llama). Los colores son los indices de bandana de la paleta PAL1 (9, 15, 11, 14), asi que cambian solos con el COLOR MODE.
+static Sprite* boardBaseP[MAX_PLAYERS];   // la base de la patineta de cada tortuga
+static u8      boardAnimP[MAX_PLAYERS];   // la fila de la hoja (tortuga) que tiene cargada
 static Sprite* boardBaseF;     // y la de los foot soldiers
 static Sprite* boardPl[MAX_PLAYERS];
 static Sprite* boardEn[MAX_ENEMIES];
@@ -215,7 +234,7 @@ static bool    vanIn[MAX_PLAYERS];   // (09/11) adentro de la camioneta del fina
 // final del SAT: con la pantalla llena (soldiers de 9 sprites, helicopteros) no entraban, y si
 // SPR_defragVRAM las mudaba la subida no llegaba nunca: las tablas de los soldiers mostraban lo que
 // habia quedado en esa VRAM (los restos naranjas de la explosion).
-static u16 boardTileT, boardTileF;   // donde estan los tiles de cada base
+static u16 boardTileP[MAX_PLAYERS], boardTileF;   // donde estan los tiles de cada base
 
 // (22/11) LLAMITA de atras: la hoja de cada patineta tiene 2 cuadros que solo difieren en los tiles 0 y 1 (la
 // llama; sin compresion, ver level6_1.res). Se titila subiendo SOLO esos 2 tiles (64 bytes) a la base de cada tipo:
@@ -225,9 +244,9 @@ static u16 boardTileT, boardTileF;   // donde estan los tiles de cada base
 static u8 boardFlameF;             // cuadro de llama que esta en la VRAM (0 / 1)
 static u8 boardFlameT;
 
-static const TileSet* sprTsF(const SpriteDefinition* d, u8 f) { return d->animations[0]->frames[f]->tileset; }
+static const TileSet* sprTsF(const SpriteDefinition* d, u8 a, u8 f) { return d->animations[a]->frames[f]->tileset; }
 
-static Sprite* boardBase(const SpriteDefinition* d, u16* tile) {
+static Sprite* boardBase(const SpriteDefinition* d, u8 anim, u16* tile) {
     if (!sprVramFits(d->maxNumTile)) return NULL;
     Sprite* s = SPR_addSpriteEx(d, -96, 0, TILE_ATTR(PAL1, FALSE, FALSE, FALSE),
                                 SPR_FLAG_AUTO_VRAM_ALLOC);
@@ -235,17 +254,17 @@ static Sprite* boardBase(const SpriteDefinition* d, u16* tile) {
     SPR_setAutoAnimation(s, FALSE);
     SPR_setVisibility(s, HIDDEN);           // no gasta SAT
     *tile = s->attribut & TILE_INDEX_MASK;
-    VDP_loadTileSet(sprTsF(d, boardFlameF), *tile, DMA_QUEUE);
+    VDP_loadTileSet(sprTsF(d, anim, boardFlameF), *tile, DMA_QUEUE);
     return s;
 }
 
 // La base mudada (SPR_defragVRAM): los tiles van al lugar nuevo.
-static void boardBaseFollow(Sprite* base, const SpriteDefinition* d, u16* tile, bool force) {
+static void boardBaseFollow(Sprite* base, const SpriteDefinition* d, u8 anim, u16* tile, bool force) {
     if (!base) return;
     u16 idx = base->attribut & TILE_INDEX_MASK;
     if (idx == *tile && !force) return;
     *tile = idx;
-    VDP_loadTileSet(sprTsF(d, boardFlameF), idx, DMA_QUEUE);
+    VDP_loadTileSet(sprTsF(d, anim, boardFlameF), idx, DMA_QUEUE);
 }
 
 static Sprite* boardCopy(Sprite* base, const SpriteDefinition* d) {
@@ -290,8 +309,9 @@ static void staticHeal(void) {
         if (DMA_getQueueSize() + 8 >= DMA_getMaxQueueSize()) return;   // la cola, llena: despues
         if (--healT == 0) force = TRUE;
     }
-    boardBaseFollow(boardBaseT, &sk_board_turtle, &boardTileT, force);
-    boardBaseFollow(boardBaseF, &sk_board_foot,   &boardTileF, force);
+    for (u16 k = 0; k < MAX_PLAYERS; k++)
+        boardBaseFollow(boardBaseP[k], &sk_board_turtle, boardAnimP[k], &boardTileP[k], force);
+    boardBaseFollow(boardBaseF, &sk_board_foot, 0, &boardTileF, force);
     if (!force) return;
     for (u16 i = 0; i < COP_MAX_HEAL; i++) {
         Sprite* sh = copShadow(i);
@@ -302,22 +322,34 @@ static void staticHeal(void) {
 // La llama titila: cada BOARD_FLAME_T cuadros se suben los 2 tiles del otro cuadro a las dos bases. Si la cola
 // de DMA esta llena se espera al proximo cuadro (el contador no avanza).
 static void boardFlameUpdate(void) {
-    if (!boardBaseT && !boardBaseF) return;
+    bool any = (boardBaseF != NULL);
+    for (u16 k = 0; k < MAX_PLAYERS; k++) if (boardBaseP[k]) any = TRUE;
+    if (!any) return;
     if (++boardFlameT < BOARD_FLAME_T) return;
-    if (DMA_getQueueSize() + 4 >= DMA_getMaxQueueSize()) { boardFlameT = BOARD_FLAME_T - 1; return; }
+    if (DMA_getQueueSize() + 2 * MAX_PLAYERS + 2 >= DMA_getMaxQueueSize()) { boardFlameT = BOARD_FLAME_T - 1; return; }
     boardFlameT = 0;
     boardFlameF ^= 1;
-    if (boardBaseT) VDP_loadTileData(sprTsF(&sk_board_turtle, boardFlameF)->tiles, boardTileT, BOARD_FLAME_TILES, DMA_QUEUE);
-    if (boardBaseF) VDP_loadTileData(sprTsF(&sk_board_foot,   boardFlameF)->tiles, boardTileF, BOARD_FLAME_TILES, DMA_QUEUE);
+    for (u16 k = 0; k < MAX_PLAYERS; k++)
+        if (boardBaseP[k]) VDP_loadTileData(sprTsF(&sk_board_turtle, boardAnimP[k], boardFlameF)->tiles, boardTileP[k], BOARD_FLAME_TILES, DMA_QUEUE);
+    if (boardBaseF) VDP_loadTileData(sprTsF(&sk_board_foot, 0, boardFlameF)->tiles, boardTileF, BOARD_FLAME_TILES, DMA_QUEUE);
 }
 
 static void boardsUpdate(Player** pls, u8 nPl) {
     staticHeal();
     boardFlameUpdate();
     for (u8 k = 0; k < nPl && k < MAX_PLAYERS; k++) {
-        if (!boardPl[k]) boardPl[k] = boardCopy(boardBaseT, &sk_board_turtle);
-        boardFollow(boardPl[k], boardBaseT);
         Player* p = pls[k];
+        // (19/12) la base de SU tortuga (la crea la primera vez que se ve la tortuga: hay que saber cual es)
+        u8 bch = (u8)((p->charIndex < 4) ? p->charIndex : 0);
+        if (!boardBaseP[k]) {
+            boardBaseP[k] = boardBase(&sk_board_turtle, bch, &boardTileP[k]);
+            boardAnimP[k] = bch;
+        } else if (boardAnimP[k] != bch) {        // cambio de tortuga: sube los tiles de su color
+            boardAnimP[k] = bch;
+            VDP_loadTileSet(sprTsF(&sk_board_turtle, bch, boardFlameF), boardTileP[k], DMA_QUEUE);
+        }
+        if (!boardPl[k]) boardPl[k] = boardCopy(boardBaseP[k], &sk_board_turtle);
+        boardFollow(boardPl[k], boardBaseP[k]);
         bool show = (bool)(p->sprite && !isPlayerGameOver(p) && !vanIn[k]);   // (09/11) adentro de la camioneta: sin tabla
         // (13/10) la tabla corrida hacia atras: el cuerpo de la tortuga queda
         // centrado sobre la tabla (antes se la veia corrida hacia la cola)
@@ -336,8 +368,8 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 
 // ===========================================================================
 // HELICOPTEROS (PAL3). Dos sprites por helicoptero dentro del cuadro de
-// 168x168 del arte: el CUERPO (sk_cop_body, 112x120, 9 sprites de hardware) y
-// el ROTOR (sk_cop_rotor, 168x80, 2 posiciones, 5 sprites). Los tiles se
+// 152x152 del arte (10/12: AL 90 %, antes 168x168): el CUERPO (sk_cop_body, 104x112) y
+// el ROTOR (sk_cop_rotor, 152x72, 2 posiciones). Los tiles se
 // suben UNA vez a la VRAM que reservan 3 sprites base ocultos (cuerpo, rotor
 // A, rotor B) y los que vuelan los comparten: el rotor gira cambiando el
 // frame y el indice de tiles, sin DMA. (Antes eran 3 franjas de 56x168 con 3
@@ -346,16 +378,18 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 // punta del arma sobre la sombra.
 // ===========================================================================
 #define COP_MAX          2      // 3 no entran en los 80 sprites del VDP
-#define COP_FRAME_W    168      // el cuadro del arte
-#define COP_BODY_X       8      // donde va cada parte dentro del cuadro
-#define COP_BODY_Y      48      // (COP_BODY / COP_ROTOR del generador)
-#define COP_BODY_W     112
-#define COP_ROTOR_X    -16      // (13/10) el arco del rotor B sale del cuadro
+// (10/12) AL 90 %: todas las medidas del cuadro de arte pasan a 0,9 (redondeadas): cuadro 168 -> 152 (151,2), cuerpo en (8,48) -> (7,43),
+// rotor en (-16,0) -> (-14,0), ancla 64 -> 58, punta del arma (47,161) -> (42,145). Los anchos son los de los sprites (multiplos de 8).
+#define COP_FRAME_W    152      // el cuadro del arte (antes 168)
+#define COP_BODY_X       7      // donde va cada parte dentro del cuadro (antes 8)
+#define COP_BODY_Y      43      // (antes 48)
+#define COP_BODY_W     104      // (antes 112)
+#define COP_ROTOR_X    -14      // (13/10) el arco del rotor B sale del cuadro (antes -16)
 #define COP_ROTOR_Y      0
-#define COP_ROTOR_W    168
-#define COP_ANCHOR      64      // x del "centro" en el cuadro
-#define COP_MUZZLE_X    47      // la punta del arma, desde el centro
-#define COP_MUZZLE_Y   161      // fila de la punta del arma en el cuadro
+#define COP_ROTOR_W    152      // (antes 168)
+#define COP_ANCHOR      58      // x del "centro" en el cuadro (antes 64)
+#define COP_MUZZLE_X    42      // la punta del arma, desde el centro (antes 47)
+#define COP_MUZZLE_Y   145      // fila de la punta del arma en el cuadro (antes 161)
 #define COP_ALT         30      // la punta del arma, sobre la sombra (arcade ~25-35)
 #define COP_ALT_AMP      8
 #define COP_Q          384      // 1,5 px/f
@@ -367,8 +401,6 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 #define COP_HIT_DX      44
 #define COP_HIT_DY      16
 #define COP_HIT_JZ      24      // hay que estar saltando al menos esto
-#define COP_FIRE_MIN    90
-#define COP_FIRE_RND    60
 #define COP_ROTOR_T      2      // frames por posicion del rotor
 #define COP_CYCLE      240      // cada 4 s...
 #define COP_DIVE        90      // ...1,5 s encima de la tortuga
@@ -377,21 +409,24 @@ static void boardsUpdate(Player** pls, u8 nPl) {
 // cuadros (antes 120..180), y se sueltan al pasar COP_BOMBER_OUT_X (el cuadro
 // espejado termina en x + 64: ya no se ve).
 #define COP_BOMBER_OUT_X  (-72)   // (20/11) x donde el helicoptero (cualquier color) ya salio por la izquierda
-#define COP_BOMB_RND       30
-#define COP_BOMB_FIRST     30     // el primer misil: apenas esta en posicion
 // (20/11) ARCADE: el VIOLETA ya no cruza bombardeando: se queda delante de la tortuga como el rosa y suelta
 // 3 misiles (helicopter_drop_missiles) que caen al piso. Ajustes:
-#define COP_MIS_N           3     // misiles por helicoptero
-#define COP_MIS_GAP       100     // cuadros entre uno y el siguiente (+ random COP_MIS_RND): los 3 entran en COP_LIFE 480
-#define COP_MIS_RND        40
-#define COP_MIS_RANGE      90     // solo suelta si la tortuga esta a esta distancia en X
+#define COP_MIS_N           3     // misiles por rafaga (arcade: helicopter_drop_missiles, shots_left 3)
+// (05/12) Rafagas y esperas del ARCADE (air_attacks.c, ROM): el violeta suelta 3 misiles UNO CADA 7 CUADROS (antes 100 +
+// random, y solo con la tortuga a <90 px); el rosa 4 balas cada 5 (antes 3 cada 8). Entre rafaga y rafaga espera
+// helicopter_random_wait: la tabla de la ROM (helicopter_waits 0x013150 rosa, helicopter_waits_2 0x013154 violeta) al azar
+// (random_below(4)) menos difficulty_setting << 3. El helicoptero ya no tiene limite de rafagas por vida: se queda COP_LIFE.
+#define COP_MIS_GAP         7     // cuadros entre un misil y el siguiente de la rafaga
+#define COP_BURST_PINK      4     // balas por rafaga del rosa (helicopter_hover: shots_left 4)
+#define COP_BURST_PINK_GAP  5     // cuadros entre bala y bala (helicopter_fire_bullets: timer 5)
+#define COP_WAIT_MIN        8     // piso de la espera (la ROM resta en u8 y puede dar la vuelta con dificultad alta)
 #define COP_PURPLE_SIDE    44     // a que distancia de la tortuga se queda (el rosa: 100)
 #define COP_PURPLE_DIVE    12     // ... y en el pasaje rasante (el rosa: 28)
 #define MIS_MAX             3     // misiles en el aire a la vez (cada uno son ~20 tiles de VRAM)
 #define MIS_W              80     // sk_missile: el misil de Traag (80x16), espejado: la punta mira a la IZQUIERDA
 #define MIS_H              16
 #define HALFBOOM_DY         4     // la media explosion apoya su borde plano un poco debajo del piso
-#define COP_BODY_CY        53     // (09/11) el centro del cuerpo, sobre la punta del arma: 161 - 48 - 60
+#define COP_BODY_CY        48     // (09/11) el centro del cuerpo, sobre la punta del arma: 145 - 43 - 54 (10/12: antes 161 - 48 - 60 = 53)
 #define COP_LIFE          480     // (09/11) arcade: el rosa se queda 900 frames adelante y despues se va
 enum { COP_OFF = 0, COP_FLY, COP_DEAD };
 enum { CS_BODY = 0, CS_ROTOR, CS_N };
@@ -404,6 +439,16 @@ static Sprite* copBase[3];      // cuerpo, rotor A, rotor B: reservan la VRAM (o
 static u16 copTile[3];          // el indice de tiles de cada uno
 static u8  copPurple;           // los que vuelan son violetas
 static u16 copLastSpawn;
+
+// (05/12) helicopter_random_wait del arcade. difficulty_setting (0..3, DIP) se toma como NORMAL 1 / ARCADE 2 (supuesto: el
+// DIP por defecto no esta verificado); la espera del arcade es tabla[random(4)] - (setting << 3).
+static const u8 copWaitPink[4]   = { 0x40, 0x30, 0x20, 0x18 };   // helicopter_waits   (ROM 0x013150)
+static const u8 copWaitPurple[4] = { 0x70, 0x60, 0x40, 0x30 };   // helicopter_waits_2 (ROM 0x013154)
+static u16 copWait(bool purple) {
+    s16 w = (s16)(purple ? copWaitPurple[random() & 3] : copWaitPink[random() & 3]);
+    w = (s16)(w - (((dificultad == DIFICULTAD_ARCADE) ? 2 : 1) << 3));
+    return (u16)((w < COP_WAIT_MIN) ? COP_WAIT_MIN : w);
+}
 
 static u16 copActive(void) {
     u16 n = 0;
@@ -464,6 +509,8 @@ static void copRelease(u16 i) {
 }
 
 static bool copStart(bool purple) {
+    // (08/12) Con 2 jugadores UN helicoptero a la vez (CPU y VRAM: cuerpo, 2 rotores, sombra y misiles de cada uno).
+    if (numJugadores() >= 2 && copActive()) return FALSE;
     if (copActive() && (bool)copPurple != purple) return FALSE;   // un color a la vez (PAL3)
     if (copActive() && (u16)(fr61 - copLastSpawn) < COP_SPAWN_GAP) return FALSE;
     u16 i;
@@ -483,8 +530,7 @@ static bool copStart(bool purple) {
     cop[i].st = COP_FLY; cop[i].x = SCREEN_W + 100; cop[i].alt = COP_ALT + 24;
     cop[i].lane = (s16)(LVL61_WALK_Y_MIN + 10 + (s16)(random() % 40));
     cop[i].dir = -1; cop[i].hp = purple ? COP_HP_PURPLE : COP_HP_PINK; cop[i].cd = 0;
-    cop[i].slot = (u8)i; cop[i].fire = (u16)(COP_FIRE_MIN + (random() % COP_FIRE_RND));
-    if (purple) cop[i].fire = (u16)(COP_BOMB_FIRST + (random() % COP_BOMB_RND));
+    cop[i].slot = (u8)i; cop[i].fire = copWait(purple);   // (05/12) helicopter_start -> helicopter_random_wait
     cop[i].t = 0; cop[i].accX = cop[i].accY = 0; cop[i].shots = 0;
     copLastSpawn = fr61;
     return TRUE;
@@ -506,7 +552,15 @@ static bool copStart(bool purple) {
 static struct { u8 on, bomb; s16 x, lane, z; s8 dir; u8 acc; Sprite* s; } shot[SHOT_MAX];
 static struct { u8 on; s16 x, lane; u16 t; u8 hitMask; Sprite* s; } flame[FLAME_MAX];
 
+// (08/12) Con 2 jugadores, como mucho 4 balas/misiles y 4 llamas a la vez (los arreglos siguen de 6).
+#define SHOT_CAP_2P   4
+#define FLAME_CAP_2P  4
 static void flameAt(s16 x, s16 lane) {
+    if (numJugadores() >= 2) {
+        u16 n = 0;
+        for (u16 i = 0; i < FLAME_MAX; i++) if (flame[i].on) n++;
+        if (n >= FLAME_CAP_2P) return;
+    }
     for (u16 i = 0; i < FLAME_MAX; i++) {
         if (flame[i].on) continue;
         if (!sprVramFits(sk_flame.maxNumTile)) return;
@@ -521,6 +575,11 @@ static void flameAt(s16 x, s16 lane) {
 // (20/11) bomb = TRUE: MISIL del violeta (sk_missile = el misil de Traag, 80x16, punta a la izquierda, PAL2). Devuelve
 // FALSE si no pudo (VRAM, tope de misiles o lugar): el que llama reintenta mas tarde.
 static bool shotFire(s16 x, s16 lane, s16 z, s8 dir, bool bomb) {
+    if (numJugadores() >= 2) {
+        u16 n = 0;
+        for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].on) n++;
+        if (n >= SHOT_CAP_2P) return FALSE;
+    }
     if (bomb) {
         u16 nm = 0;
         for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].on && shot[i].bomb) nm++;
@@ -629,14 +688,17 @@ static void flamesUpdate(Player** pls, u8 nPl) {
 // turnan cuadro a cuadro (parpadeo, como el arcade cuando se llena).
 #define SAT_BUDGET      78
 static u16 copSatOthers(void) {
+    // (09/12) Ralentizaciones: antes, por CADA sprite visible de la lista se recorrian los 4 sprites de los helicopteros para ver
+    // si era uno. Mismo total: se suma todo lo visible y se restan los de los helicopteros que estan visibles (release los deja en
+    // NULL; un sprite de la lista que se creo y no se soltó siempre esta en la lista).
     u16 n = 0;
-    for (Sprite* sp = firstSprite; sp; sp = sp->next) {
-        if (!sp->visibility) continue;
-        bool isCop = FALSE;
-        for (u16 i = 0; i < COP_MAX && !isCop; i++)
-            for (u16 k = 0; k < CS_N; k++) if (cop[i].s[k] == sp) { isCop = TRUE; break; }
-        if (!isCop) n = (u16)(n + sp->definition->maxNumSprite);
-    }
+    for (Sprite* sp = firstSprite; sp; sp = sp->next)
+        if (sp->visibility) n = (u16)(n + sp->definition->maxNumSprite);
+    for (u16 i = 0; i < COP_MAX; i++)
+        for (u16 k = 0; k < CS_N; k++) {
+            const Sprite* c = cop[i].s[k];
+            if (c && c->visibility) n = (u16)(n - c->definition->maxNumSprite);
+        }
     return n;
 }
 
@@ -702,6 +764,8 @@ static void copUpdate(Player** pls, u8 nPl) {
             break;
         }
         if (cop[i].st == COP_DEAD) continue;
+        // (18/12) Co-op CPU: el helicoptero es un objetivo volador que SI exige carril (salta debajo y patea).
+        if (cop[i].st == COP_FLY) cpuAllyTarget(cop[i].x, cop[i].lane, CPU_T_AIR | CPU_T_LANE);
         // (20/11) los VIOLETAS ya no cruzan bombardeando: hacen lo mismo que los rosas (abajo) pero sueltan misiles.
         // (09/11) Arcade: pasados los 900 frames se queda atras (1 px/f) y se va por la izquierda.
         if (cop[i].t > COP_LIFE) {
@@ -712,14 +776,17 @@ static void copUpdate(Player** pls, u8 nPl) {
         // Revolotea adelante de la tortuga, cada uno en su lugar.
         else if (tg) {
             s16 px = getPlayerHurtCX(tg), py = getPlayerY(tg);
-            // Uno de cada lado (como el arcade) y cada tanto pasan rasantes
-            // sobre la tortuga: ahi es cuando se los puede patear.
-            s16 side = (px < SCREEN_W / 2) ? 1 : -1;
-            if (cop[i].slot & 1) side = (s16)-side;
+            // (09/12) Los helicopteros NUNCA se dan vuelta: miran siempre a la IZQUIERDA (hacia donde avanzan las tortugas) y
+            // se quedan siempre ADELANTE de ellas (a su derecha); si la tortuga avanza, retroceden sin girar. Antes uno iba de
+            // cada lado de la tortuga y se espejaba segun donde estuviera. El segundo se queda 40 px mas adelante que el primero
+            // (antes quedaba del otro lado). Cada tanto pasan rasantes sobre la tortuga: ahi es cuando se los puede patear.
             bool dive = (bool)(((cop[i].t + cop[i].slot * 120) % COP_CYCLE) >= COP_CYCLE - COP_DIVE);
-            s16 tx = (s16)(px + side * (copPurple ? (dive ? COP_PURPLE_DIVE : COP_PURPLE_SIDE) : (dive ? 28 : 100)));
+            s16 dist = copPurple ? (dive ? COP_PURPLE_DIVE : COP_PURPLE_SIDE) : (dive ? 28 : 100);
+            if (!dive && (cop[i].slot & 1)) dist = (s16)(dist + 40);
+            s16 tx = (s16)(px + dist);
             if (tx < 40) tx = 40;
-            if (tx > SCREEN_W - 30) tx = SCREEN_W - 30;
+            s16 txMax = (s16)(SCREEN_W - 30 - ((cop[i].slot & 1) ? 40 : 0));
+            if (tx > txMax) tx = txMax;
             s16 ty = (s16)(py + 4 + cop[i].slot * 10);
             if (ty < LVL61_WALK_Y_MIN) ty = LVL61_WALK_Y_MIN;
             if (ty > LVL61_WALK_Y_MAX) ty = LVL61_WALK_Y_MAX;
@@ -733,26 +800,25 @@ static void copUpdate(Player** pls, u8 nPl) {
             v = (s16)(t >> 8);
             if (cop[i].lane < ty) cop[i].lane = (s16)(cop[i].lane + v);
             else if (cop[i].lane > ty) cop[i].lane = (s16)(cop[i].lane - v);
-            cop[i].dir = (px < cop[i].x) ? -1 : 1;
-            // Dispara (los rosas: rafaga de 3 balas; los violetas: una bomba).
+            cop[i].dir = -1;                 // (09/12) siempre mirando a la izquierda
+            // Dispara (los rosas: rafaga de 4 balas; los violetas: rafaga de 3 misiles).
             if (cop[i].fire) cop[i].fire--;
             else if (a16((s16)(px - cop[i].x)) < 220 && cop[i].x < SCREEN_W - 8) {
                 if (copPurple) {
-                    // (20/11) misil: cae en el carril de la tortuga, en la X del helicoptero (3 por heli)
-                    if (cop[i].shots < COP_MIS_N && a16((s16)(px - cop[i].x)) < COP_MIS_RANGE) {
-                        if (shotFire(cop[i].x, py, (s16)(cop[i].alt + 20), cop[i].dir, TRUE)) {
-                            cop[i].shots++;
-                            cop[i].fire = (u16)(COP_MIS_GAP + (random() % COP_MIS_RND));
-                        } else cop[i].fire = 10;
-                    }
+                    // (20/11) misil: cae en el carril de la tortuga, en la X del helicoptero.
+                    // (05/12) arcade: rafaga de 3, uno cada 7 cuadros, sin condicion de alcance; despues, espera de la ROM.
+                    if (shotFire(cop[i].x, py, (s16)(cop[i].alt + 20), cop[i].dir, TRUE)) {
+                        if (++cop[i].shots >= COP_MIS_N) { cop[i].shots = 0; cop[i].fire = copWait(TRUE); }
+                        else cop[i].fire = (u16)(COP_MIS_GAP - 1);
+                    } else cop[i].fire = 2;      // sin lugar para otro misil: se reintenta enseguida
                 } else {
-                    if (cop[i].shots == 0) sfxMachinegun(12);   // (14/11) una vez por rafaga de 3 balas
+                    if (cop[i].shots == 0) sfxMachinegun(12);   // (14/11) una vez por rafaga
                     shotFire((s16)(cop[i].x + cop[i].dir * COP_MUZZLE_X), cop[i].lane,
                              cop[i].alt, cop[i].dir, FALSE);
-                    if (++cop[i].shots >= 3) {
+                    if (++cop[i].shots >= COP_BURST_PINK) {      // (05/12) arcade: 4 balas cada 5 cuadros (antes 3 cada 8)
                         cop[i].shots = 0;
-                        cop[i].fire = (u16)(COP_FIRE_MIN + (random() % COP_FIRE_RND));
-                    } else cop[i].fire = 8;
+                        cop[i].fire = copWait(FALSE);
+                    } else cop[i].fire = (u16)(COP_BURST_PINK_GAP - 1);
                 }
             }
         }
@@ -766,12 +832,21 @@ static void copUpdate(Player** pls, u8 nPl) {
         bool flip = (bool)(cop[i].dir < 0);
         s16 left = flip ? (s16)(cop[i].x - (COP_FRAME_W - 1 - COP_ANCHOR)) : (s16)(cop[i].x - COP_ANCHOR);
         s16 top  = (s16)(cop[i].lane - cop[i].alt - COP_MUZZLE_Y - stageCamY);
-        bool blink = (bool)(cop[i].cd && (cop[i].cd & 2));
+        // (09/12) Golpeado: el sprite TIEMBLA (como un foot soldier, enemyShakeX: +-2 px alternando, y +-1 en los ultimos
+        // cuadros) durante los primeros ENEMY_SHAKE_TICKS cuadros de la invulnerabilidad; antes parpadeaba (se ocultaba).
+        s16 shakeDx = 0;
+        {
+            s16 shk = (s16)((s16)cop[i].cd - (COP_HIT_CD - ENEMY_SHAKE_TICKS));
+            if (shk > 0) {
+                s16 amp = (shk > ENEMY_SHAKE_SOFT_TICKS) ? ENEMY_SHAKE_AMP : 1;
+                shakeDx = (shk & 1) ? amp : (s16)-amp;
+            }
+        }
         for (u16 k = 0; k < CS_N; k++) {
             Sprite* s = cop[i].s[k];
             s16 ox = (k == CS_BODY) ? COP_BODY_X : COP_ROTOR_X;
             s16 ow = (k == CS_BODY) ? COP_BODY_W : COP_ROTOR_W;
-            s16 sx = (s16)(left + (flip ? COP_FRAME_W - ox - ow : ox));
+            s16 sx = (s16)(left + (flip ? COP_FRAME_W - ox - ow : ox) + shakeDx);
             s16 sy = (s16)(top + ((k == CS_BODY) ? COP_BODY_Y : COP_ROTOR_Y));
             SPR_setHFlip(s, flip);
             if (k == CS_ROTOR) {                    // gira: otro frame y sus tiles
@@ -781,7 +856,7 @@ static void copUpdate(Player** pls, u8 nPl) {
             SPR_setPosition(s, sx, sy);
             // fuera de pantalla no gasta entradas del SAT
             bool off = (bool)(sx >= SCREEN_W || sx + ow <= 0 || sy >= 224);
-            cop[i].want[k] = (bool)!(blink || off);     // copBudget decide
+            cop[i].want[k] = (bool)!off;                // copBudget decide
             SPR_setDepth(s, (s16)(-cop[i].lane - 40));
         }
         if (cop[i].sh) {
@@ -798,20 +873,25 @@ static void copUpdate(Player** pls, u8 nPl) {
 // y su puerta (41) entran por la izquierda y frenan junto a las tortugas, que se acomodan y saltan
 // adentro; la puerta se cierra y la camioneta acelera y se va por la derecha (en el arcade "dobla en
 // la curva" del ultimo tramo de ruta y la pantalla se limpia); sigue SCENE_CUT_VAN (el choque).
-// Sprites (tools/gen_skate_van.py): el cuerpo en 3 tiras de 80x144 (cuadros 0-2 de sk_van_body) y el
+// Sprites (tools/gen_skate_van.py): el cuerpo en 3 tiras de 72x136 (sk_van_b0/b1/b2, un cuadro cada una; (10/12) la camioneta
+// esta AL 90 %: 216x129 en total, antes 240x144) y el
 // panel de la puerta (sk_van_door), en PAL3 (ya no hay helicopteros). Se crean de a uno (la DMA) y se
 // muestran solo si entran en el SAT (vanBudget). Sin VRAM, se saltea.
+// (10/12) La puerta ya NO es un sprite aparte: sk_van_b0 y sk_van_b1 traen 4 cuadros (puerta cerrada .. abierta, vanDoor = 0..3) y se
+// cambia el cuadro con SPR_setFrame. Asi no hay un sprite de 8 tiles encima del cuerpo (limite de 40 tiles de sprite por linea).
+// (10/12) Las tortugas bajan al borde de abajo ANTES de que entre la camioneta (VAN_PARK_Y) y despues suben de a una hasta la puerta.
 // ===========================================================================
-#define VAN_TOP           32       // y del borde de arriba del dibujo (debajo del HUD)
+// (10/12) AL 90 %: todas las medidas del dibujo (las que se miden desde el borde de la camioneta) pasan a 0,9 de lo que eran, y VAN_TOP
+// sube de 32 a 46 para que las RUEDAS queden donde estaban (el dibujo era de 144 de alto con las ruedas en la fila 142; ahora 129 con
+// las ruedas en la 128: 32 + 142 = 46 + 128).
+#define VAN_TOP           46       // y del borde de arriba del dibujo
 #define VAN_PARK_X        40
-#define VAN_STRIP_W       80
-#define VAN_DOOR_OX       67       // el panel dentro del dibujo
-#define VAN_DOOR_OY       65
-#define VAN_DOOR_CX      100       // centro del hueco de la puerta
-#define VAN_DOOR_FEET    152       // pies al caer adentro (VAN_TOP + 120)
+#define VAN_STRIP_W       72       // (antes 80)
+#define VAN_PARK_Y       204       // (10/12) donde esperan las tortugas (borde de abajo de la ruta, LVL61_WALK_Y_MAX = 206) hasta que les toca subir
+#define VAN_CLEAR_MAX    150       // tope (cuadros) para que bajen antes de que entre la camioneta
+#define VAN_DOOR_CX       90       // centro del hueco de la puerta (antes 100)
+#define VAN_DOOR_FEET    154       // pies al caer adentro (VAN_TOP + 108; antes 152 = 32 + 120)
 #define VAN_WAIT_Y       172       // donde esperan frente a la puerta
-#define VAN_WAIT_DY        8
-#define VAN_WAIT_DX       18
 #define VAN_DEPTH       (-140)     // detras de las que esperan
 #define VAN_KNOT_F         6
 #define VAN_ARRIVE_T      10
@@ -819,11 +899,11 @@ static void copUpdate(Player** pls, u8 nPl) {
 #define VAN_JUMP_F        18
 #define VAN_JUMP_PEAK     18
 #define VAN_JUMP_GAP      14
-#define VAN_BOARD_MAX    420
+#define VAN_BOARD_MAX    600
 #define VAN_INSIDE_T      12
 #define VAN_CLOSED_T      24
-#define VAN_HOLD_T        40       // (20/11) el choque: se queda un momento (suena el ascensor) y sigue la cutscene; (09/11) antes 4
-#define VAN_FRONT_X      240       // el frente de la camioneta, desde su x (3 tiras de 80)
+#define VAN_HOLD_T        21       // (15/12) 40 -> 21: el ultimo cuadro (el que queda fijo antes del fundido) es el pedido por Gustavo; (20/11) el choque: se queda un momento (suena el ascensor) y sigue la cutscene; (09/11) antes 4
+#define VAN_FRONT_X      216       // el frente de la camioneta, desde su x (3 tiras de 72; antes 240)
 #define VAN_CURVE_HIT_X  315       // donde la baranda de la curva empieza a doblar, desde su primera columna
 #define VAN_LEAVE_MAX    420       // tope de tiempo si la curva no llega
 #define VAN_SETTLE_MAX   120
@@ -831,16 +911,19 @@ static void copUpdate(Player** pls, u8 nPl) {
 static const s16 vanEnterX[] = { -248, -188, -128, -86, -48, -18, 6, 24, 34, 40 };
 #define VAN_KNOTS ((u16)(sizeof(vanEnterX) / sizeof(vanEnterX[0])))
 enum { VS_OFF = 0, VS_MAKE, VS_SETTLE, VS_ENTER, VS_OPEN, VS_BOARD, VS_CLOSE, VS_LEAVE, VS_HOLD, VS_DONE };
-enum { PS_WALK = 0, PS_READY, PS_JUMP, PS_GONE };
-static u8      vanSt, vanDoor, vanNext;
+// PS_READY: parada abajo esperando; PS_WALK: sube hasta la puerta; PS_AT: frente a la puerta; PS_JUMP: salta adentro.
+enum { PS_WALK = 0, PS_READY, PS_JUMP, PS_GONE, PS_AT };
+static u8      vanSt, vanDoor, vanDoorShown, vanDoor1, vanNext;
+static bool    vanClearDone;       // (10/12) ya bajaron todas
+static u16     vanClearT;
 static u16     vanT, vanJumpT;
 static s16     vanX;
-static Sprite* vanSpr[4];          // 3 tiras + la puerta
+static Sprite* vanSpr[3];          // 3 tiras (la puerta son cuadros de las tiras 0 y 1)
 static u8      vanPs[MAX_PLAYERS];
 // (20/11) Voz + globo "Hang on, guys!" cuando suben las tortugas; y la musica: al aparecer la camioneta el tema del nivel
 // se apaga con un fade corto y arranca el de stage clear (como en el arcade).
-#define VAN_BUB_DX        157      // del borde izquierdo de la camioneta al del globo (la punta cae sobre el parabrisas)
-#define VAN_BUB_WY        VAN_TOP  // y de mundo del globo
+#define VAN_BUB_DX        141      // del borde izquierdo de la camioneta al del globo (la punta cae sobre el parabrisas; antes 157)
+#define VAN_BUB_WY        (VAN_TOP - 3)   // y de mundo del globo (antes VAN_TOP = 32: el parabrisas esta mas arriba en el dibujo chico)
 #define VAN_BUB_TAIL        6      // cuadros que sigue el globo despues de la voz
 #define VAN_MUS_FADE_F     30      // fade del tema del nivel
 #define VAN_VOL_CLEAR      80      // volumen del tema de stage clear (el de stage_level.c)
@@ -851,7 +934,7 @@ static u8      vanMus;             // 0 nada, 1 apagando el tema del nivel, 2 so
 static u16     vanMusT;
 
 static void vanRelease(void) {
-    for (u16 k = 0; k < 4; k++) if (vanSpr[k]) { SPR_releaseSprite(vanSpr[k]); vanSpr[k] = NULL; }
+    for (u16 k = 0; k < 3; k++) if (vanSpr[k]) { SPR_releaseSprite(vanSpr[k]); vanSpr[k] = NULL; }
     if (vanBub) { SPR_releaseSprite(vanBub); vanBub = NULL; }
 }
 
@@ -861,8 +944,8 @@ static void vanHangStart(void) {
     vanHang = TRUE;
     vanBubT = 0;
     XGM2_playPCMEx(hang_on_guys_vo, sizeof(hang_on_guys_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
-    if (!vanBub && SPR_getLargestFreeVRAMBlock() >= hang_on_guys_bubble.maxNumTile) {
-        vanBub = SPR_addSprite(&hang_on_guys_bubble, (s16)(vanX + VAN_BUB_DX), 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    if (!vanBub && SPR_getLargestFreeVRAMBlock() >= LRES(hang_on_guys_bubble)->maxNumTile) {
+        vanBub = SPR_addSprite(LRES(hang_on_guys_bubble), (s16)(vanX + VAN_BUB_DX), 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
         if (vanBub) SPR_setDepth(vanBub, SPR_MIN_DEPTH);
     }
 }
@@ -897,16 +980,15 @@ static void vanBudget(void) {
     for (Sprite* sp = firstSprite; sp; sp = sp->next) {
         if (!sp->visibility) continue;
         bool mine = FALSE;
-        for (u16 k = 0; k < 4; k++) if (vanSpr[k] == sp) mine = TRUE;
+        for (u16 k = 0; k < 3; k++) if (vanSpr[k] == sp) mine = TRUE;
         if (!mine) used = (u16)(used + sp->definition->maxNumSprite);
     }
     s16 left = (s16)(SAT_BUDGET - (s16)used);
-    for (u16 k = 0; k < 4; k++) {
+    for (u16 k = 0; k < 3; k++) {
         Sprite* s = vanSpr[k];
         if (!s) continue;
-        s16 sx = (k < 3) ? (s16)(vanX + k * VAN_STRIP_W) : (s16)(vanX + VAN_DOOR_OX - 22 * vanDoor);
-        s16 w  = (k < 3) ? VAN_STRIP_W : 72;
-        bool want = (bool)(sx < SCREEN_W && sx + w > 0);   // (20/11) el panel se ve siempre: el cuerpo ya no lo trae pintado
+        s16 sx = (s16)(vanX + k * VAN_STRIP_W);
+        bool want = (bool)(sx < SCREEN_W && sx + VAN_STRIP_W > 0);
         s16 need = (s16)s->definition->maxNumSprite;
         bool show = want && need <= left;
         if (show) left = (s16)(left - need);
@@ -917,8 +999,10 @@ static void vanBudget(void) {
 static void vanPlace(void) {
     for (u16 k = 0; k < 3; k++)
         if (vanSpr[k]) SPR_setPosition(vanSpr[k], (s16)(vanX + k * VAN_STRIP_W), (s16)(VAN_TOP - stageCamY));
-    if (vanSpr[3])
-        SPR_setPosition(vanSpr[3], (s16)(vanX + VAN_DOOR_OX - 22 * vanDoor), (s16)(VAN_TOP + VAN_DOOR_OY - stageCamY));
+    // (10/12) la puerta: cuadro 0 (cerrada) .. 3 (abierta) de las tiras 0 y 1. Cada tira cambia en un cuadro distinto (cada cambio sube ~135
+    // tiles, y en la version lite se descomprimen con APLIB): una por cuadro.
+    if (vanSpr[0] && vanDoor != vanDoorShown) { vanDoorShown = vanDoor; SPR_setFrame(vanSpr[0], vanDoor); }
+    else if (vanSpr[1] && vanDoor1 != vanDoorShown) { vanDoor1 = vanDoorShown; SPR_setFrame(vanSpr[1], vanDoor1); }
     vanBudget();
 }
 
@@ -933,13 +1017,10 @@ static bool vanBoardStep(Player** pls, u8 nPl, bool jumps) {
     for (u8 k = 0; k < nPl; k++) {
         Player* p = pls[k];
         switch (vanPs[k]) {
-        case PS_WALK: {
-            s16 sx = (s16)(doorX + (k * 2 - (nPl - 1)) * (VAN_WAIT_DX / 2));
-            s16 sy = (s16)(VAN_WAIT_Y + (k & 1) * VAN_WAIT_DY);
-            if (playerCutsceneWalkTo(p, (s16)(sx - PLAYER_SPRITE_W / 2), sy)) vanPs[k] = PS_READY;
+        case PS_WALK:                                   // (10/12) sube desde abajo hasta la puerta (una por vez)
+            if (playerCutsceneWalkTo(p, (s16)(doorX - PLAYER_SPRITE_W / 2), VAN_WAIT_Y)) vanPs[k] = PS_AT;
             break;
-        }
-        case PS_READY: playerCutsceneStand(p); break;
+        case PS_READY: case PS_AT: playerCutsceneStand(p); break;
         case PS_JUMP:
             if (playerExitJumpStep(p)) {
                 if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
@@ -952,10 +1033,11 @@ static bool vanBoardStep(Player** pls, u8 nPl, bool jumps) {
     }
     if (jumps && vanNext < nPl) {
         u8 k = vanNext;
-        bool busy = FALSE;
-        for (u8 j = 0; j < nPl; j++) if (vanPs[j] == PS_JUMP) busy = TRUE;
+        bool busy = FALSE, upBusy = FALSE;
+        for (u8 j = 0; j < nPl; j++) { if (vanPs[j] == PS_JUMP) busy = TRUE; if (vanPs[j] == PS_WALK || vanPs[j] == PS_AT) upBusy = TRUE; }
         if (vanPs[k] == PS_GONE) vanNext++;
-        else if (vanPs[k] == PS_READY && !busy && vanJumpT >= VAN_JUMP_GAP) {
+        else if (vanPs[k] == PS_READY) { if (!upBusy) vanPs[k] = PS_WALK; }          // le toca subir
+        else if (vanPs[k] == PS_AT && !busy && vanJumpT >= VAN_JUMP_GAP) {
             s16 tx = (s16)(doorX + (k * 2 - (nPl - 1)) * 6 - PLAYER_SPRITE_W / 2);
             playerExitJumpStart(pls[k], tx, VAN_DOOR_FEET, VAN_JUMP_F, VAN_JUMP_PEAK);
             vanHangStart();                      // (20/11) "Hang on, guys!"
@@ -965,14 +1047,50 @@ static bool vanBoardStep(Player** pls, u8 nPl, bool jumps) {
     return allGone;
 }
 
+#if TMNT_TESTER
+// (08/12) DEPURACION (builds TMNT_TESTER = 1): mientras la camioneta espera VRAM, escribe en el hueco entre los dos HUD (columnas
+// 14-25, filas 2-4, debajo del medidor de CPU de cpu_meter.c) tres renglones de <= 12 caracteres:
+//     "VAN K3 P2"      K = que sprite de la camioneta (0-2 tiras, 3 puerta), P = jugadores
+//     "N072 L0070"     N = tiles que pide, L = el bloque libre mas grande de la VRAM de sprites
+//     "F0070"          F = el total libre
+// Con eso se ve si falta VRAM (F < N) o si esta fragmentada (F >= N pero L < N). Se borra al crearse la camioneta.
+// Con TMNT_TESTER = 0 desaparece.
+static bool vanDbgOn;
+static void vanDbgClear(void) {
+    if (!vanDbgOn) return;
+    vanDbgOn = FALSE;
+    VDP_clearTextArea(14, 2, 12, 3);
+}
+static void vanDbgVram(u16 k, u16 need, u8 nPl) {
+    if (vanT & 7) return;
+    char b[16], n[8];
+    u16 i;
+    vanDbgOn = TRUE;
+    VDP_clearTextArea(14, 2, 12, 3);
+    i = 0;
+    b[i++] = 'V'; b[i++] = 'A'; b[i++] = 'N'; b[i++] = ' ';
+    b[i++] = 'K'; b[i++] = (char)('0' + (k & 7));
+    b[i++] = ' '; b[i++] = 'P'; b[i++] = (char)('0' + (nPl & 7));
+    b[i] = 0; VDP_drawText(b, CPU_METER_COL, 2);
+    i = 0;
+    b[i++] = 'N'; uintToStr(need, n, 3);                                           for (u16 q = 0; n[q]; q++) b[i++] = n[q];
+    b[i++] = ' '; b[i++] = 'L'; uintToStr(SPR_getLargestFreeVRAMBlock(), n, 4);    for (u16 q = 0; n[q]; q++) b[i++] = n[q];
+    b[i] = 0; VDP_drawText(b, CPU_METER_COL - 1, 3);
+    i = 0;
+    b[i++] = 'F'; uintToStr(SPR_getFreeVRAM(), n, 4);                              for (u16 q = 0; n[q]; q++) b[i++] = n[q];
+    b[i] = 0; VDP_drawText(b, CPU_METER_COL + 1, 4);
+}
+#endif
+
 static void bossInit61(void) {
-    vanSt = VS_OFF; vanT = 0; vanDoor = 0; vanX = vanEnterX[0];
-    for (u16 k = 0; k < 4; k++) vanSpr[k] = NULL;
+    vanSt = VS_OFF; vanT = 0; vanDoor = 0; vanDoorShown = 0; vanDoor1 = 0; vanX = vanEnterX[0];
+    vanClearDone = FALSE; vanClearT = 0;
+    for (u16 k = 0; k < 3; k++) vanSpr[k] = NULL;
     vanBub = NULL; vanBubT = 0; vanHang = FALSE; vanMus = 0; vanMusT = 0;     // (20/11)
     for (u8 k = 0; k < MAX_PLAYERS; k++) { vanIn[k] = FALSE; vanPs[k] = PS_GONE; }
 }
 
-// (22/11) La camioneta necesita ~590 tiles (3 tiras de 172 + la puerta de 72) y con 2 jugadores el margen de la VRAM
+// (22/11) La camioneta necesitaba ~590 tiles (3 tiras de 172 + la puerta de 72; (10/12) al 90 %: ver tools/gen_skate_van.py) y con 2 jugadores el margen de la VRAM
 // de sprites casi no existe (la segunda tortuga son otros 64): sin lugar, VS_MAKE la saltea y no aparece. Antes de
 // crearla se libera lo que ya no se usa (las tablas de los foots: no queda ningun soldier en el final, 24 tiles de la
 // base + las copias) y se desfragmenta UNA vez la VRAM para que haya bloques contiguos de 172 (sprVramFits solo
@@ -1003,24 +1121,33 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
     case VS_MAKE: {
         // Un Sprite por frame (la carga de sus tiles), fuera de pantalla.
         u16 k = 0;
-        while (k < 4 && vanSpr[k]) k++;
-        if (k >= 4) {
+        while (k < 3 && vanSpr[k]) k++;
+        if (k >= 3) {
+#if TMNT_TESTER
+            vanDbgClear();
+#endif
             for (u8 j = 0; j < nPl; j++)
-                vanPs[j] = (isPlayerGameOver(pls[j]) || !pls[j]->sprite) ? PS_GONE : PS_WALK;
+                vanPs[j] = (isPlayerGameOver(pls[j]) || !pls[j]->sprite) ? PS_GONE : PS_READY;
             vanSt = VS_SETTLE; vanT = 0;
             break;
         }
-        const SpriteDefinition* d = (k < 3) ? &sk_van_body : &sk_van_door;
+        // (08/12) Cada tira es su propia definicion de UN cuadro: la VRAM se reserva por el maximo de la definicion, y con
+        // 3 x sk_van_body (172 cada una) faltaban 2 tiles para la puerta con 2 jugadores.
+        static const SpriteDefinition* const vanDef[3] = { &sk_van_b0, &sk_van_b1, &sk_van_b2 };
+        const SpriteDefinition* d = vanDef[k];
         if (!sprVramFits(d->maxNumTile)) {
+#if TMNT_TESTER
+            vanDbgVram(k, d->maxNumTile, nPl);
+#endif
             if (++vanT >= VAN_VRAM_T) { vanRelease(); vanSt = VS_DONE; }   // sin lugar: sin camioneta
             break;
         }
-        if (k == 0) PAL_setPalette(PAL3, sk_van_body.palette->data, DMA);
+        if (k == 0) PAL_setPalette(PAL3, sk_van_b0.palette->data, DMA);
         vanSpr[k] = SPR_addSprite(d, -256, -256, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
         if (!vanSpr[k]) break;
         SPR_setAutoAnimation(vanSpr[k], FALSE);
-        if (k < 3) SPR_setFrame(vanSpr[k], (s16)k);
-        SPR_setDepth(vanSpr[k], (s16)(k < 3 ? VAN_DEPTH : VAN_DEPTH - 1));
+        SPR_setDepth(vanSpr[k], VAN_DEPTH);
+        SPR_setFrame(vanSpr[k], 0);
         vanX = vanEnterX[0];
         break;
     }
@@ -1034,14 +1161,29 @@ static bool bossUpdate61(Player** pls, u8 nPl, s16 camX) {
         if (!all && ++vanT < VAN_SETTLE_MAX) break;
         for (u8 k = 0; k < nPl; k++) { pls[k]->state = STATE_IDLE; pls[k]->jumpZ = 0; pls[k]->jumpZq = 0; }
         stageScriptMask = 0x0F;
-        // (20/11) al entrar suena el mismo auto que pasa por la autopista (car_highway_sfx) y el tema del nivel se apaga
-        XGM2_playPCMEx(car_highway_sfx, sizeof(car_highway_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
-        XGM2_fadeOutAndStop(VAN_MUS_FADE_F);
-        vanMus = 1; vanMusT = 0;
         vanSt = VS_ENTER; vanT = 0;
         break;
     }
     case VS_ENTER: {
+        if (!vanClearDone) {
+            // (10/12) Antes de que entre la camioneta: las tortugas bajan solas (derecho hacia abajo) hasta VAN_PARK_Y, para no quedar en las
+            // mismas lineas de pantalla que la camioneta (limite de sprites por linea). Despues suben de a una (vanBoardStep).
+            bool ok = TRUE;
+            for (u8 k = 0; k < nPl; k++) {
+                if (vanPs[k] == PS_GONE) continue;
+                Player* p = pls[k];
+                if (p->y < VAN_PARK_Y) { if (!playerCutsceneWalkTo(p, p->x, VAN_PARK_Y)) ok = FALSE; }
+                else playerCutsceneStand(p);
+            }
+            if (ok || ++vanClearT >= VAN_CLEAR_MAX) {
+                vanClearDone = TRUE;
+                // (20/11) al entrar suena el mismo auto que pasa por la autopista (car_highway_sfx) y el tema del nivel se apaga
+                XGM2_playPCMEx(car_highway_sfx, sizeof(car_highway_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+                XGM2_fadeOutAndStop(VAN_MUS_FADE_F);
+                vanMus = 1; vanMusT = 0;
+            }
+            break;
+        }
         // Mientras entra y frena, las tortugas ya se van acomodando frente a la puerta.
         vanBoardStep(pls, nPl, FALSE);
         u16 seg = (u16)(vanT / VAN_KNOT_F), f = (u16)(vanT % VAN_KNOT_F);
@@ -1151,6 +1293,19 @@ static bool lvl61Special(u8 type, s8 side, s16 x, s16 camX) {
 
 static u16 lvl61SpecialAlive(void) { return copActive(); }
 
+// (05/12) Tope de enemigos a la vez del ARCADE: enemy_limits[stage * 8 + difficulty] (ROM 0x02F67C, fila del area 6) con
+// difficulty = difficulty_setting + jugadores (+ tiempo sin caer, no se usa). Aca el nivel de dificultad (diffTier = jugadores - 1
+// + ARCADE) equivale a difficulty - 2 (NORMAL = setting 1: supuesto). Solo BAJA el tope de maxAlive1P/2P (VRAM). Ver waveAliveCap.
+static const u8 arcadeLimit61[8] = { 2, 2, 2, 3, 3, 4, 4, 4 };
+static u16 lvl61WaveAliveCap(s16 waveIdx) {
+    (void)waveIdx;
+    u8 d = (u8)(diffTier + 2);
+    if (d > 7) d = 7;
+    // (08/12) 2 jugadores con un helicoptero en el aire: 2 vivos en total (el helicoptero cuenta como uno, ver stage_level.c)
+    if (numJugadores() >= 2 && copActive() && arcadeLimit61[d] > 2) return 2;
+    return arcadeLimit61[d];
+}
+
 // (09/11) Tope de avance (StageLevel.forceEndX): se retira lo que quede del nivel.
 // (20/11) Cada soldier que se retira a la vista explota (chica: son varios a la vez).
 static void lvl61EnemyBoom(s16 cx, s16 feetY) { boomAt(cx, feetY); }
@@ -1180,15 +1335,17 @@ static void lvl61Init(void) {
     for (u16 k = 0; k < MAX_PLAYERS; k++) boardPl[k] = NULL;
     for (u16 i = 0; i < MAX_ENEMIES; i++) boardEn[i] = NULL;
     boardFootsOff = FALSE;
+    diffCooldownFlat(numJugadores() >= 2);   // (08/12) 2P: los enemigos atacan al ritmo de 1P (CPU)
     sbgSetWrapCols(LVL61_ROAD_COLS);     // (09/11) la curva no entra en la vuelta
     // Las bases de las tablas: viven todo el nivel.
     healSeen = sprDefragCount; healT = 0;               // (09/11)
     boardFlameF = 0; boardFlameT = 0;
-    boardBaseT = boardBase(&sk_board_turtle, &boardTileT);
-    boardBaseF = boardBase(&sk_board_foot,   &boardTileF);
+    for (u16 k = 0; k < MAX_PLAYERS; k++) { boardBaseP[k] = NULL; boardAnimP[k] = 0; }   // (19/12) las crea boardsUpdate
+    boardBaseF = boardBase(&sk_board_foot, 0, &boardTileF);
 }
 
 static void lvl61Release(void) {
+    diffCooldownFlat(FALSE);                             // (08/12)
     for (u16 i = 0; i < COP_MAX; i++) if (cop[i].st != COP_OFF || cop[i].s[0]) copRelease(i);
     copBaseRelease();
     for (u16 i = 0; i < SHOT_MAX; i++) if (shot[i].s) { SPR_releaseSprite(shot[i].s); shot[i].s = NULL; shot[i].on = 0; }
@@ -1197,7 +1354,7 @@ static void lvl61Release(void) {
     bigBoomRelease();                                    // (09/11)
     for (u16 k = 0; k < MAX_PLAYERS; k++) if (boardPl[k]) { SPR_releaseSprite(boardPl[k]); boardPl[k] = NULL; }
     for (u16 i = 0; i < MAX_ENEMIES; i++) if (boardEn[i]) { SPR_releaseSprite(boardEn[i]); boardEn[i] = NULL; }
-    if (boardBaseT) { SPR_releaseSprite(boardBaseT); boardBaseT = NULL; }
+    for (u16 k = 0; k < MAX_PLAYERS; k++) if (boardBaseP[k]) { SPR_releaseSprite(boardBaseP[k]); boardBaseP[k] = NULL; }
     if (boardBaseF) { SPR_releaseSprite(boardBaseF); boardBaseF = NULL; }
 }
 
@@ -1276,10 +1433,14 @@ static const StageWave waves61[] = {
 // (18/10) La ruta por diccionario de columnas (ver level6_1.res).
 static const SbgRaw skate61 = {
     (const u32*) skate_tiles,
-    (const u16*) skate_cols,
+    NULL,                           // (18/12) el mapa dinamico (skate_cols) ya no va a la ROM: ver rcols
     LVL61_ROAD_COLS + LVL61_CURVE_COLS, 28,    // (09/11) la ruta + la curva del final
     &pal_skate,
     (const u16*) skate_coloff,
+    (const u16*) skate_rcols,       // (18/12) cache ESTATICO (ver SbgRaw): columnas resueltas, tiles por columna, slots fijos
+    (const u16*) skate_up,
+    (const u16*) skate_upoff,
+    (const u16*) skate_slot,
 };
 
 static const StageLevel level61 = {
@@ -1292,9 +1453,11 @@ static const StageLevel level61 = {
     .farPal0      = TRUE,           // (12/10) PAL3 queda para el helicoptero
     .pal3         = NULL,
     .backdrop     = 9,              // PAL0[9]: el celeste del cielo (gen_level6_skate.py)
-    .bgSlots      = 448,            // >= 415, el peor caso medido
+    .bgSlots      = LVL61_SKATE_SLOTS,   // (18/12) cache estatico: los slots del generador (305; antes 448 con el dinamico)
     .maxAlive1P   = 4,               // (20/11) 5 -> 4 (menos foots a la vez); (15/11) VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles
     .maxAlive2P   = 3,               // (20/11) 4 -> 3
+    .noWaveExtra2P = TRUE,           // (08/12) 2P: sin el +50 % de soldiers por dificultad (CPU: video del nivel, 85-115 %)
+    .waveAliveCap = lvl61WaveAliveCap,   // (05/12) tope del arcade por dificultad (2..4)
     .levelW       = SCREEN_W,       // (12/10) la camara no se mueve: corre el fondo
     .walkTop      = NULL,
     .walkCols     = 0,
@@ -1303,11 +1466,16 @@ static const StageLevel level61 = {
     .waves        = waves61,
     .nWaves       = sizeof(waves61) / sizeof(waves61[0]),
     .bossFeetX    = 28500,          // (09/11) avance al que arranca el final
-    .forceEndX    = 28000,          // (09/11) a este avance se corta todo (ver StageLevel.forceEndX)
+    // (05/12) Arcade (check_cleared_skateboard): el final arranca cuando NO QUEDA NINGUN enemigo en pantalla (helicopteros
+    // incluidos: el que se va por la izquierda cuenta hasta que sale, ~400 cuadros como mucho). Antes se cortaba todo y
+    // explotaba al avance 28000. Ahora el final espera a bossFeetX Y a que no quede nadie vivo; forceEndX queda SOLO de red de
+    // seguridad (tope del avance: ~12 s despues de bossFeetX) por si algun enemigo quedara inalcanzable.
+    .forceEndX    = 32000,
     .noClearMusic = TRUE,           // (09/11) sin el tema de nivel completo: directo a la cutscene
     .levelDismiss = lvl61Dismiss,
     .levelEnemyBoom = lvl61EnemyBoom,
-    .music        = music_skate,
+    .music        = music_skate,        // Arcade Mode: "16 - Highway Chaser"
+    .musicMega    = music_skate_mega,   // (16/12) Mega Mode: "31 - Highway Chaser (Mega Mode)" (la pausa deja elegir el del Arcade)
     .musicVol     = 80,
     .autoScrollQ  = LVL61_SCROLL_Q,
     .autoScrollVisQ = LVL61_SCROLL_VIS_Q,

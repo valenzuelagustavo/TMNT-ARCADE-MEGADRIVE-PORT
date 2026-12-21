@@ -170,7 +170,7 @@ def main():
     save_p(ww, cpal, os.path.join(D, 'fw_moto_ww.png'))
 
     # --- Los que tiran el misil / la goma (paleta del morado) ----------------
-    fpal = pal_of(Image.open(os.path.join(SPR, 'foot_soldier_purple_13x13.png')))
+    fpal = pal_of(Image.open(os.path.join(SPR, 'soldiers', 'foot_soldier_purple_13x13.png')))
     src = np.array(Image.open(os.path.join(D, 'foot_with_bomb.png')).convert('RGBA'))
     # El rojo puro marca la sombra en el rip: no se dibuja.
     idx = remap_rgba(src, fpal, drop={(255, 0, 0)})

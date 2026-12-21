@@ -110,9 +110,17 @@ void ffxLasersUpdate(Player** pls, u8 nPl, s16 camX) {
 // ---------------------------------------------------------------------------
 // CAPSULA
 // ---------------------------------------------------------------------------
-#define CAP_W            96
-#define CAP_H           120
-#define CAP_EMERGE_FR     9        // anim 0: el taladro saliendo + capsula cerrada
+// (09/12) La capsula es la de la Factory sacada de las capturas del arcade (tools/gen_factory_capsule.py), en PAL0 (la
+// paleta del fondo). Son TRES sprites que se apilan (de adelante hacia atras):
+//   cap.s     factory_capsule 10x10 tiles (80x80): anim 0 = 14 cuadros de la subida (el ultimo ya es la capsula cerrada);
+//             anim 1 cuadro 0 = la capsula SIN la puerta (el hueco arqueado transparente)
+//   cap.door  factory_capsule_door 5x8 (40x64, pegado al hueco): 14 cuadros de la puerta bajando (6 px por cuadro)
+//   cap.inner factory_capsule_inner 5x8: el interior oscuro del hueco (detras de todo)
+// Las abejas que esperan adentro van entre la puerta y el interior: la puerta las tapa hasta que baja.
+// El sprite de 80x80 va con la esquina arriba en y = baseY - CAP_TOP_DY (= la fila 32 del fondo, justo debajo del HUD).
+#define CAP_W            80
+#define CAP_TOP_DY       68
+#define CAP_EMERGE_FR    14        // anim 0: el taladro saliendo + capsula cerrada
 // (09/11) Los tiempos del arcade (stage/drill_arrival.c), los mismos de la capsula del 1-2:
 // 192 f de temblor con el taladro sonando y nada a la vista, 222 f subiendo, 112 f quieta
 // (temblor hasta los 64; ahi para el taladro y suena la puerta) y se abre.
@@ -120,21 +128,32 @@ void ffxLasersUpdate(Player** pls, u8 nPl, s16 camX) {
 #define CAP_RISE_T      222
 #define CAP_SHAKE_END    64
 #define CAP_OPEN_T      112
-#define CAP_BEE_GAP      26        // frames entre abeja y abeja
-#define CAP_DOOR_DY      44        // altura de la puerta (centro) sobre la base
+// (09/12) La puerta baja 2 px por cuadro en el arcade: 14 cuadros de 6 px cada 3 cuadros = 42 f, que terminan justo
+// cuando la capsula "se abre" (CAP_OPEN_T: de ahi salen Bebop y Rocksteady en Mega Mode, sin cambios).
+#define CAP_DOOR_FRAMES  14
+#define CAP_DOOR_STEP_T   3
+#define CAP_SLIDE_T0    (CAP_OPEN_T - CAP_DOOR_FRAMES * CAP_DOOR_STEP_T)
+// Las abejas asoman adentro cuando baja la puerta y salen todas juntas CAP_BURST_T despues de que se empezo a abrir
+// (en las capturas: la pila de abejas se ve ~20 f con la puerta ya abajo y de golpe salen en abanico).
+#define CAP_BURST_T     (CAP_OPEN_T + 16)
+#define CAP_DOOR_X       FFX_CAP_DOOR_DX   // centro del hueco respecto del centro de la capsula
 
 enum { CAP_OFF, CAP_RUMBLE, CAP_EMERGE, CAP_DOOR, CAP_RELEASE, CAP_DONE };
 static struct {
     u8      st;
     s16     x, baseY;
     u16     t;
-    u8      frame, bees;
+    u8      frame, bees, nBees;    // bees = las que faltan nacer adentro (nBees = las del principio)
+    u8      doorFr;                // cuadro de la puerta en pantalla (CAP_DOOR_FRAMES = ya no hay)
     bool    opened;                // (26/11) la puerta ya se abrio
+    bool    burst;                 // (09/12) las abejas ya salieron
     u8      anim, fr;              // frame cargado a mano (el que se ve)
     u8      wantAnim, wantFr;      // (19/10) frame pedido
     bool    pending;               // (19/10) sus tiles no entraron en la cola
     u16     vram;
     Sprite* s;
+    Sprite* door;
+    Sprite* inner;
 } cap;
 
 // ---------------------------------------------------------------------------
@@ -153,20 +172,42 @@ static struct {
 #define BEE_HIT_CD      14
 #define BEE_FIRE_MIN   100         // + random 0..127 (son el doble que antes)
 #define BEE_ANIM_T       3
-#define BEE_OUT_T       30         // saliendo de la capsula
+#define BEE_FORM_T      10         // (09/12) del apilado al abanico
+#define BEE_OUT_T       40         // (09/12) abanico + vuelo recto hacia afuera; despues sigue la IA
+#define BEE_RING_Z      52         // altura del abanico (capturas: ~52 px sobre su sombra)
 
-enum { BEE_OFF, BEE_OUT, BEE_FLY, BEE_BOOM };
+enum { BEE_OFF, BEE_STACK, BEE_OUT, BEE_FLY, BEE_BOOM };
 typedef struct {
     u8      st;
     s16     x, y, z;               // centro X, lane (sombra) y altura
     u8      accX, accY;
     u8      hp, flash, hitCd, frame, tick, face;
+    u8      ri;                    // (09/12) lugar en el abanico de salida (beeRing)
+    s16     x0, y0, z0, fx, fy;    // (09/12) donde estaba al salir y fraccion (Q8) del vuelo recto
     u16     t, fireT;
     s8      side;                  // de que lado de la tortuga se queda
     Sprite* s;
     Sprite* sh;
 } Bee;
 static Bee bees[BEE_MAX];
+
+// (09/12) SALIDA como en el arcade (capturas 2631-2643, una cada ~8 cuadros): las 8 abejas esperan adentro de la capsula
+// APILADAS en una columna (la puerta baja y las deja ver), y de golpe salen todas juntas formando un ABANICO (un
+// semicirculo debajo de la puerta, mirado desde el piso: sus sombras lo dibujan) que se abre en linea recta hacia afuera:
+// las de la izquierda casi derechas (-2,1 px/f), las de la derecha hacia abajo-adelante (+2,1 / +1,6) y las del medio
+// bajan hacia la camara (3 px/f). Despues vuelan hacia las tortugas (la IA de abajo).
+// dx = lugar respecto del centro del hueco, dy = hacia adelante respecto del piso de la puerta, vx/vy = velocidad (Q8).
+static const struct { s8 dx; u8 dy; s16 vx, vy; } beeRing[BEE_MAX] = {
+    { -47, 14, -538,  192 },
+    { -37, 31, -538,  192 },
+    { -23, 43, -528,  205 },
+    {  -3, 49, -230,  819 },
+    {   7, 49,  230,  768 },
+    {  18, 45,  538,  410 },
+    {  34, 35,  538,  410 },
+    {  46, 19,  512,  410 },
+};
+#define BEE_LANE0_DY   10          // el piso de la puerta (abajo del hueco) esta 10 px arriba de cap.baseY
 
 // Lugar de cada abeja: distancia a la tortuga, altura y corrimiento de lane.
 static const struct { u8 dx, z; s8 dy; } beeSlot[BEE_MAX / 2] = {
@@ -189,12 +230,12 @@ void ffxInit(void) {
         lz[i].t = lzWaits[(i * 3) & 7];
         for (u16 k = 0; k < LZ_SEGS; k++) lz[i].s[k] = NULL;
     }
-    cap.st = CAP_OFF; cap.s = NULL; cap.opened = FALSE;
+    cap.st = CAP_OFF; cap.s = cap.door = cap.inner = NULL; cap.opened = FALSE; cap.burst = FALSE;
     for (u16 i = 0; i < BEE_MAX; i++) { bees[i].st = BEE_OFF; bees[i].s = bees[i].sh = NULL; }
     for (u16 i = 0; i < SHOT_MAX; i++) { shots[i].on = FALSE; shots[i].s = NULL; }
 }
 
-// La capsula es grande (12x15 tiles por frame): por la cola de DMA, junto con
+// La capsula es grande (10x10 tiles por frame; antes 12x15): por la cola de DMA, junto con
 // el fondo que se streamea, el frame no entraba en la capacidad del cuadro y
 // SGDK descartaba parte de la carga (la capsula salia a medias). Sus tiles se
 // cargan A MANO con DMA directo cada vez que cambia de frame.
@@ -221,19 +262,36 @@ static void capSetFrame(u16 anim, u16 frame) {
 
 bool ffxCapsuleStart(s16 x, s16 baseY, u8 n) {
     if (cap.st != CAP_OFF) return FALSE;
-    if (!sprVramFits(factory_capsule.maxNumTile)) return FALSE;
-    cap.s = SPR_addSpriteEx(&factory_capsule, -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE),
+    // (09/12) cuerpo + puerta + interior (180 tiles en total, como el sprite de antes): se piden juntos asi nunca queda
+    // el hueco abierto sin puerta o sin fondo.
+    if (!sprVramFits((u16)(factory_capsule.maxNumTile + factory_capsule_door.maxNumTile + factory_capsule_inner.maxNumTile)))
+        return FALSE;
+    cap.s = SPR_addSpriteEx(&factory_capsule, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE),
                             SPR_FLAG_AUTO_VRAM_ALLOC | SPR_FLAG_AUTO_VISIBILITY);
     if (!cap.s) return FALSE;
+    cap.door  = SPR_addSprite(&factory_capsule_door,  -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    cap.inner = SPR_addSprite(&factory_capsule_inner, -128, -128, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+    if (!cap.door || !cap.inner) {                 // sin lugar para las tres: nada (se reintenta)
+        SPR_releaseSprite(cap.s); cap.s = NULL;
+        if (cap.door)  { SPR_releaseSprite(cap.door);  cap.door = NULL; }
+        if (cap.inner) { SPR_releaseSprite(cap.inner); cap.inner = NULL; }
+        return FALSE;
+    }
     SPR_setAutoAnimation(cap.s, FALSE);
+    SPR_setAutoAnimation(cap.door, FALSE);
+    SPR_setAutoAnimation(cap.inner, FALSE);
     capSetFrame(0, 0);
     SPR_setDepth(cap.s, (s16)-baseY);
+    SPR_setDepth(cap.door, (s16)(-baseY + 1));
+    SPR_setDepth(cap.inner, (s16)(-baseY + 3));
     SPR_setVisibility(cap.s, HIDDEN);          // (09/11) primero solo el temblor
+    SPR_setVisibility(cap.door, HIDDEN);
+    SPR_setVisibility(cap.inner, HIDDEN);
     cap.st = CAP_RUMBLE;
     cap.x = x; cap.baseY = baseY;
-    cap.t = 0; cap.frame = 0;
-    cap.bees = n;
-    cap.opened = FALSE;
+    cap.t = 0; cap.frame = 0; cap.doorFr = 0;
+    cap.bees = cap.nBees = n;
+    cap.opened = FALSE; cap.burst = FALSE;
     // (09/11) Como en el 1-2: se corta la musica y suena el taladro (se relanza mientras
     // tiembla, ver capDrillSfx), con el temblor de las tablas del arcade.
     XGM2_stop();
@@ -260,26 +318,40 @@ static Player* nearestP(Player** pls, u8 nPl, s16 x) {
     return best;
 }
 
-static bool beeSpawn(s16 x, s16 y, s16 z) {
+// (09/12) La abeja nace adentro de la capsula (BEE_STACK), en la columna que se ve cuando baja la puerta: 4 alturas, de a
+// dos por altura (en las capturas la pila es de un ancho de abeja). Sin sombra todavia (la tiene al salir).
+static Bee* beeSpawn(u8 ri, s16 x, s16 y) {
     for (u16 i = 0; i < BEE_MAX; i++) {
         Bee* b = &bees[i];
         if (b->st != BEE_OFF) continue;
-        if (!sprVramFits(factory_bee.maxNumTile)) return FALSE;
+        if (!sprVramFits(factory_bee.maxNumTile)) return NULL;
         b->s = SPR_addSprite(&factory_bee, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
-        if (!b->s) return FALSE;
+        if (!b->s) return NULL;
         SPR_setAutoAnimation(b->s, FALSE);
-        b->sh = SPR_addSprite(&techno_pillar_sh, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
-        b->st = BEE_OUT;
-        b->x = x; b->y = y; b->z = z;
-        b->accX = b->accY = 0;
+        b->sh = NULL;
+        b->st = BEE_STACK;
+        b->ri = ri;
+        b->x = x; b->y = y; b->z = (s16)(9 + 13 * (ri >> 1));
+        b->accX = b->accY = 0; b->fx = b->fy = 0;
         b->hp = BEE_HP; b->flash = 0; b->hitCd = 0;
-        b->frame = 0; b->tick = 0; b->face = 1;
+        b->frame = (u8)(ri % 3); b->tick = 0; b->face = 1;
         b->t = 0;
         b->fireT = (u16)(BEE_FIRE_MIN + (random() & 127));
         b->side = (i & 1) ? 1 : -1;
-        return TRUE;
+        SPR_setDepth(b->s, (s16)(-cap.baseY + 2));      // entre la puerta y el interior
+        return b;
     }
-    return FALSE;
+    return NULL;
+}
+
+// (09/12) Sale de la capsula: arranca el abanico (BEE_OUT) y le sale la sombra en el piso.
+static void beeBurst(Bee* b) {
+    b->st = BEE_OUT;
+    b->t = 0;
+    b->x0 = b->x; b->y0 = b->y; b->z0 = b->z;
+    b->fx = b->fy = 0;
+    if (!b->sh && sprVramFits(techno_pillar_sh.maxNumTile))
+        b->sh = SPR_addSprite(&techno_pillar_sh, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
 }
 
 static void beeFree(Bee* b) {
@@ -347,10 +419,33 @@ static void beesUpdate(Player** pls, u8 nPl, s16 camX, s16 laneTop, s16 laneBot)
         }
 
         Player* t = nearestP(pls, nPl, b->x);
+        if (b->st == BEE_STACK) {
+            // Esperando adentro, apilada: solo gira la helice (la tapa la puerta hasta que baja).
+            if (++b->tick >= BEE_ANIM_T) { b->tick = 0; if (++b->frame >= 3) b->frame = 0; }
+            SPR_setAnimAndFrame(b->s, 1, b->frame);
+            SPR_setPosition(b->s, (s16)(b->x - 16 - camX + stageShakeNow()), (s16)(b->y - b->z - 30));
+            continue;
+        }
         if (b->st == BEE_OUT) {
-            // Sale de la puerta hacia adelante (abajo) subiendo un poco.
-            b->y += 1;
-            if (b->z < BEE_Z && (b->t & 1)) b->z++;
+            // (09/12) Abanico: sale de la pila a su lugar del semicirculo (BEE_FORM_T cuadros) y de ahi vuela recto.
+            const s16 cx = (s16)(cap.x + FFX_CAP_DOOR_DX);
+            if (b->t <= BEE_FORM_T) {
+                const s16 rx = (s16)(cx + beeRing[b->ri].dx);
+                const s16 ry = (s16)(cap.baseY - BEE_LANE0_DY + beeRing[b->ri].dy);
+                b->x = (s16)(b->x0 + (s16)(((s32)(rx - b->x0) * b->t) / BEE_FORM_T));
+                b->y = (s16)(b->y0 + (s16)(((s32)(ry - b->y0) * b->t) / BEE_FORM_T));
+                b->z = (s16)(b->z0 + (s16)(((s32)(BEE_RING_Z - b->z0) * b->t) / BEE_FORM_T));
+            } else {
+                b->fx = (s16)((b->fx & 0xFF) + beeRing[b->ri].vx);
+                b->fy = (s16)((b->fy & 0xFF) + beeRing[b->ri].vy);
+                b->x += (s16)(b->fx >> 8);
+                b->y += (s16)(b->fy >> 8);
+            }
+            if (b->y < laneTop) b->y = laneTop;
+            if (b->y > laneBot) b->y = laneBot;
+            if (b->x < camX - 24) b->x = (s16)(camX - 24);
+            if (b->x > camX + SCREEN_W + 24) b->x = (s16)(camX + SCREEN_W + 24);
+            b->face = (beeRing[b->ri].vx < -100) ? 0 : ((beeRing[b->ri].vx > 100) ? 2 : 1);
             if (b->t >= BEE_OUT_T) b->st = BEE_FLY;
         } else if (t) {
             // Se queda a un costado de la tortuga, en su lane, con vaiven.
@@ -418,11 +513,22 @@ static void beesUpdate(Player** pls, u8 nPl, s16 camX, s16 laneTop, s16 laneBot)
     }
 }
 
+// (09/12) La puerta baja: cuadro k (6 px); el ultimo ya no tapa nada y se suelta.
+static void capDoorFrame(u8 k) {
+    if (k == cap.doorFr) return;
+    cap.doorFr = k;
+    if (!cap.door) return;
+    if (k >= CAP_DOOR_FRAMES - 1) { SPR_releaseSprite(cap.door); cap.door = NULL; return; }
+    SPR_setFrame(cap.door, k);
+}
+
 static void capsuleUpdate(s16 camX) {
     if (cap.st == CAP_OFF) return;
     s16 sx = (s16)(cap.x - CAP_W / 2 - camX);
     if (cap.st == CAP_DONE && (sx < -CAP_W - 16 || sx > SCREEN_W + 16)) {
-        if (cap.s) { SPR_releaseSprite(cap.s); cap.s = NULL; }
+        if (cap.s)     { SPR_releaseSprite(cap.s);     cap.s = NULL; }
+        if (cap.door)  { SPR_releaseSprite(cap.door);  cap.door = NULL; }
+        if (cap.inner) { SPR_releaseSprite(cap.inner); cap.inner = NULL; }
         return;
     }
     if (cap.s) {
@@ -438,45 +544,63 @@ static void capsuleUpdate(s16 camX) {
             if (cap.s) SPR_setVisibility(cap.s, VISIBLE);
         }
         break;
-    case CAP_EMERGE: {                         // sube: los 9 cuadros repartidos en CAP_RISE_T
+    case CAP_EMERGE: {                         // sube: los 14 cuadros repartidos en CAP_RISE_T
         capDrillSfx();
         u16 fr = (u16)(((u32)cap.t * CAP_EMERGE_FR) / CAP_RISE_T);
         if (fr >= CAP_EMERGE_FR) fr = CAP_EMERGE_FR - 1;
         if (fr != cap.frame) { cap.frame = (u8)fr; capSetFrame(0, fr); }
         if (cap.t >= CAP_RISE_T) {
-            cap.st = CAP_DOOR; cap.t = 0;
-            capSetFrame(1, 0);                 // cerrada
+            cap.st = CAP_DOOR; cap.t = 0;      // el ultimo cuadro de la subida ya es la capsula cerrada
+            if (cap.frame != CAP_EMERGE_FR - 1) { cap.frame = CAP_EMERGE_FR - 1; capSetFrame(0, CAP_EMERGE_FR - 1); }
         }
         break;
     }
     case CAP_DOOR:
+    case CAP_RELEASE:
         if (cap.t < CAP_SHAKE_END) capDrillSfx();
         if (cap.t == CAP_SHAKE_END) {          // para el taladro y suena la puerta
             stageDrillShake(FALSE);
             XGM2_stopPCM(SOUND_PCM_CH3);
             XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
         }
-        if (cap.t >= CAP_OPEN_T) {
-            cap.st = CAP_RELEASE; cap.t = CAP_BEE_GAP;
+        if (cap.t == CAP_SLIDE_T0) {           // (09/12) empieza a bajar la puerta: la capsula pasa a la version sin puerta
+            capSetFrame(1, 0);
+            if (cap.inner) { SPR_setFrame(cap.inner, 0); SPR_setVisibility(cap.inner, VISIBLE); }
+            if (cap.door)  { SPR_setFrame(cap.door, 0);  SPR_setVisibility(cap.door, VISIBLE); }
+        }
+        if (cap.t > CAP_SLIDE_T0 && cap.t <= CAP_OPEN_T)
+            capDoorFrame((u8)((cap.t - CAP_SLIDE_T0) / CAP_DOOR_STEP_T));
+        // Las abejas nacen adentro (de a una por cuadro: asi cada sprite entra en la VRAM) apenas arranca la puerta.
+        // Si alguna no encontro lugar a tiempo, nace despues y sale directo (cap.burst ya esta en TRUE).
+        if (cap.t >= CAP_SLIDE_T0 && cap.bees) {
+            Bee* nb = beeSpawn((u8)(cap.nBees - cap.bees), (s16)(cap.x + CAP_DOOR_X), (s16)(cap.baseY - BEE_LANE0_DY + 2));
+            if (nb) { cap.bees--; if (cap.burst) beeBurst(nb); }
+        }
+        if (cap.t >= CAP_OPEN_T && !cap.opened) {
+            cap.st = CAP_RELEASE;
             cap.opened = TRUE;                 // (26/11)
-            capSetFrame(1, 1);                 // abierta
             stageResumeMusic();                // (el arcade aca arranca su tema, el 66)
         }
-        break;
-    case CAP_RELEASE:
-        if (cap.bees == 0) { cap.st = CAP_DONE; break; }   // (26/11) sin abejas: nada que soltar
-        if (cap.t >= CAP_BEE_GAP) {
-            if (beeSpawn(cap.x, (s16)(cap.baseY + 2), (s16)(CAP_DOOR_DY - 10))) {
-                cap.t = 0;
-                if (--cap.bees == 0) cap.st = CAP_DONE;
+        if (cap.st == CAP_RELEASE) {
+            if (cap.nBees && cap.t >= CAP_BURST_T && !cap.burst) {
+                // (09/12) Salen todas juntas: las que esperan adentro arrancan el abanico.
+                cap.burst = TRUE;
+                for (u16 i = 0; i < BEE_MAX; i++)
+                    if (bees[i].st == BEE_STACK) beeBurst(&bees[i]);
             }
+            // Sin abejas (Mega Mode: salen Bebop y Rocksteady) no hay nada que soltar.
+            if (cap.nBees ? (cap.burst && cap.bees == 0) : TRUE) cap.st = CAP_DONE;
         }
         break;
     default:
         break;
     }
     // (09/11) Pegada al fondo: tiembla con el (stageShakeNow).
-    if (cap.s) SPR_setPosition(cap.s, (s16)(sx + stageShakeNow()), (s16)(cap.baseY - CAP_H));
+    const s16 shk = stageShakeNow();
+    const s16 sy = (s16)(cap.baseY - CAP_TOP_DY);
+    if (cap.s)     SPR_setPosition(cap.s,     (s16)(sx + shk), sy);
+    if (cap.door)  SPR_setPosition(cap.door,  (s16)(sx + shk + 8), sy);
+    if (cap.inner) SPR_setPosition(cap.inner, (s16)(sx + shk + 8), sy);
 }
 
 void ffxUpdate(Player** pls, u8 nPl, s16 camX, s16 laneTop, s16 laneBot) {
@@ -496,7 +620,9 @@ u16 ffxAlive(void) {
 
 void ffxRelease(void) {
     for (u16 i = 0; i < LZ_N; i++) lzFree(i);
-    if (cap.s) { SPR_releaseSprite(cap.s); cap.s = NULL; }
+    if (cap.s)     { SPR_releaseSprite(cap.s);     cap.s = NULL; }
+    if (cap.door)  { SPR_releaseSprite(cap.door);  cap.door = NULL; }
+    if (cap.inner) { SPR_releaseSprite(cap.inner); cap.inner = NULL; }
     if (cap.st >= CAP_RUMBLE && cap.st <= CAP_DOOR) stageDrillShake(FALSE);
     cap.st = CAP_OFF;
     for (u16 i = 0; i < BEE_MAX; i++) beeFree(&bees[i]);

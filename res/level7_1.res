@@ -28,7 +28,7 @@ SPRITE factory_fg_top "images/lvl_7_factory/factory_fg_top.png" 1 4 FAST 0
 // derecha antes de que entren las tortugas. 3 frames de 72x64 (9x8 tiles),
 // paleta propia (va en PAL3, que en la fabrica esta libre hasta Granitor).
 // Sale de tools/gen_factory_intro.py (desde mousers_splinter.png).
-SPRITE mousers_splinter "images/lvl_7_factory/mousers_splinter_gen.png" 9 8 FAST 0
+// (17/12) mousers_splinter: movido a level7_1_far.res (NEAR -> FAR, mas lugar en los 3 MB)
 
 // (18/10) SPLINTER ATADO en la pared de la sala de Granitor (0 quieto, 1-3
 // forcejea), de tools/gen_factory_splinter.py (desde splinter_tide.png), con
@@ -41,15 +41,19 @@ TILESET splinter_tide_ts "images/lvl_7_factory/splinter_tide_ts.png" NONE NONE
 SPRITE splinter_rope "images/lvl_7_factory/splinter_rope.png" 1 4 FAST 0
 
 // (18/10) Actores de la fabrica (tools/gen_factory_fx.py, ver factory_fx.c):
-//   factory_capsule   la capsula del taladro del 1-2 en la paleta de las
-//                     tortugas (PAL1, blanca): anim 0 el taladro sale (9), anim 1 la puerta (2)
+//   factory_capsule   (09/12) la capsula del taladro de la Factory, sacada de las capturas del arcade (tools/gen_factory_capsule.py)
+//                     en PAL0 (la del fondo): celdas de 80x80, anim 0 = la subida (14 cuadros, el ultimo es la capsula cerrada),
+//                     anim 1 = la capsula sin puerta. factory_capsule_door (5x8, 14 cuadros de la puerta bajando) y
+//                     factory_capsule_inner (5x8, el interior oscuro del hueco) completan la capsula (ver factory_fx.c)
 //   factory_bee       abejas 32x32 (PAL3, la del blanco): anims 0-2 azul a la
 //                     izquierda / de frente / a la derecha, 3-5 naranja (golpe);
 //                     3 frames (la helice)
 //   factory_bee_shot  sus tiros 16x24: "/" "|" "\"
 //   factory_laser     el laser de la pared, tramo 8x32: (09/11) rosa/blanco del arcade en PAL3
 //                     (tools/gen_factory_laser.py); el titileo va por codigo
-SPRITE factory_capsule  "images/lvl_7_factory/factory_capsule_gen.png" 12 15 NONE 0
+SPRITE factory_capsule       "images/lvl_7_factory/factory_capsule_gen.png"       10 10 NONE 0
+SPRITE factory_capsule_door  "images/lvl_7_factory/factory_capsule_door_gen.png"  5 8 NONE 0
+SPRITE factory_capsule_inner "images/lvl_7_factory/factory_capsule_inner_gen.png" 5 8 NONE 0
 // (27/11) factory_bee -> res/level7_1_far.res (FAR): lo NEAR paso de 3 MB (check_mapper)
 SPRITE factory_bee_shot "images/lvl_7_factory/factory_bee_shot_gen.png" 2 3 FAST 0
 SPRITE factory_laser    "images/lvl_7_factory/factory_laser_gen.png"    1 4 FAST 0

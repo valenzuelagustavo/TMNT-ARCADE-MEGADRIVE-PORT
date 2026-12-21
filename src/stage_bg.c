@@ -23,6 +23,11 @@ static bool         sbgWrapOn;        // (12/10) la imagen se repite en X (patin
 static const u16*   sbgMap;
 static u16          sbgMapW, sbgMapH;
 static const u16*   sbgColOff;        // (18/10) diccionario de columnas (ver SbgRaw)
+static bool         sbgStatic;        // (18/12) cache estatico (SbgRaw.rcols)
+static const u16*   sbgRCols;
+static const u16*   sbgUpList;
+static const u16*   sbgUpOff;
+static const u16*   sbgSlotOf;
 static VDPPlane     sbgPlane;
 static u16          sbgPal;
 static u16          sbgVram;
@@ -97,18 +102,8 @@ static void tileCpu(u16 tile, u16 slot) {
     *dp = src[4]; *dp = src[5]; *dp = src[6]; *dp = src[7];
 }
 
-static u16 slotAcquire(u16 tile) {
-    u16 s = tileSlot[tile];
-    if (s != SBG_NONE) {
-        slotRef[s]++;
-        return s;
-    }
-    if (freeTop == 0) return SBG_NONE;          // sin lugar: se dibuja negro
-    s = freeStack[--freeTop];
-    tileSlot[tile] = s;
-    slotTile[s]    = tile;
-    slotRef[s]     = 1;
-    used++;
+// (18/12) La subida del tile al slot (antes la cola de slotAcquire): la usa tambien el cache estatico.
+static void tileUpload(u16 tile, u16 s) {
     // Subida del tile. En el juego va por CPU: una columna nueva trae a lo
     // sumo 28 tiles y meterlos en la cola de DMA la desbordaria (el motor de
     // sprites tambien la usa). Escribir VRAM en pleno cuadro es legal en el
@@ -128,6 +123,21 @@ static u16 slotAcquire(u16 tile) {
     if (tm == DMA_QUEUE && (u32)sbgTiles >= 0x300000UL) tm = CPU;
     if (tm == CPU) tileCpu(tile, s);
     else           VDP_loadTileData((const u32*) FAR_SAFE(sbgTiles + (u32)tile * 8, 32), sbgVram + s, 1, tm);
+}
+
+static u16 slotAcquire(u16 tile) {
+    u16 s = tileSlot[tile];
+    if (s != SBG_NONE) {
+        slotRef[s]++;
+        return s;
+    }
+    if (freeTop == 0) return SBG_NONE;          // sin lugar: se dibuja negro
+    s = freeStack[--freeTop];
+    tileSlot[tile] = s;
+    slotTile[s]    = tile;
+    slotRef[s]     = 1;
+    used++;
+    tileUpload(tile, s);
     return s;
 }
 
@@ -270,6 +280,41 @@ static void colLoad(s16 col) {
     VDP_setTileMapDataRect(sbgPlane, buf, (u16)(col & 63), 0, 1, rows, 1, tm);
 }
 
+// (18/12, DEVLOG 467) Columna del cache ESTATICO (SbgRaw.rcols): sin conteo de referencias ni descarga. Cada tile tiene su slot
+// fijo; se sube solo si el slot no lo tiene ya (slotTile). La columna del plano sale ya resuelta de rcols (+ la base).
+// Los datos de rcols/upList pueden estar en la zona FAR: se leen con FAR_SAFE justo antes de copiarlos, y los tiles (que
+// tileUpload tambien lee de FAR) se suben ANTES de leer rcols (cada FAR_SAFE puede cambiar el banco).
+static void colLoadStatic(s16 col) {
+    const u16 rows = (sbgMapH < 32) ? sbgMapH : 32;
+    const s16 ic = imgCol(col);
+    TransferMethod tm;
+    u16* buf;
+    if (upTm == DMA)               { buf = colBuf; tm = CPU; }
+    else if (ringUsed < SBG_RING)  { buf = colRing[ringUsed++]; tm = DMA_QUEUE; }
+    else                           { buf = colBuf; tm = DMA_QUEUE_COPY; }
+
+    if (ic < 0) {
+        for (u16 r = 0; r < rows; r++) buf[r] = 0;
+    } else {
+        u16 tl[33];
+        const u16* lp = sbgUpList + sbgUpOff[ic];
+        if ((u32)lp + 66 > 0x300000UL) lp = (const u16*) FAR_SAFE(lp, 66);
+        u16 n = lp[0];
+        if (n > 32) n = 32;
+        for (u16 k = 0; k < n; k++) tl[k] = lp[1 + k];
+        for (u16 k = 0; k < n; k++) {
+            const u16 t = tl[k];
+            const u16 s = sbgSlotOf[t];
+            if (slotTile[s] != t) { slotTile[s] = t; tileUpload(t, s); }
+        }
+        const u16* rc = sbgRCols + sbgColOff[ic];
+        if ((u32)rc + 64 > 0x300000UL) rc = (const u16*) FAR_SAFE(rc, 64);
+        const u16 base = (u16)(TILE_ATTR(sbgPal, FALSE, FALSE, FALSE) + sbgVram);
+        for (u16 r = 0; r < rows; r++) buf[r] = (u16)(rc[r] + base);
+    }
+    VDP_setTileMapDataRect(sbgPlane, buf, (u16)(col & 63), 0, 1, rows, 1, tm);
+}
+
 static void colUnload(s16 col) {
     s16 ic = imgCol(col);
     if (ic < 0) return;
@@ -366,6 +411,7 @@ void sbgInit(const Image* img, VDPPlane plane, u16 pal, u16 vramBase,
     sbgTiles = img->tileset->tiles;
     sbgWide  = FALSE;
     sbgColOff = NULL;
+    sbgStatic = FALSE;
     sbgMap   = img->tilemap->tilemap;
     sbgMapW  = img->tilemap->w;
     sbgMapH  = img->tilemap->h;
@@ -377,6 +423,11 @@ void sbgInitRaw(const SbgRaw* raw, VDPPlane plane, u16 pal, u16 vramBase,
     sbgTiles = raw->tiles;
     sbgWide  = TRUE;
     sbgColOff = raw->colOff;
+    sbgStatic = (raw->rcols != NULL);
+    sbgRCols  = raw->rcols;
+    sbgUpList = raw->upList;
+    sbgUpOff  = raw->upOff;
+    sbgSlotOf = raw->slotOf;
     sbgMap   = raw->map;
     sbgMapW  = raw->w;
     sbgMapH  = raw->h;
@@ -390,11 +441,15 @@ static void sbgStart(VDPPlane plane, u16 pal, u16 vramBase, u16 slots, s16 camX)
     sbgSlots = (slots > SBG_MAX_SLOTS) ? SBG_MAX_SLOTS : slots;
 
     slotsReset();
+    if (sbgStatic) {                                // (18/12) slot 0 = tile vacio; ningun otro tiene un tile todavia
+        for (u16 s = 0; s < sbgSlots; s++) slotTile[s] = SBG_NONE;
+        VDP_fillTileData(0, sbgVram, 1, TRUE);
+    }
 
     upTm     = DMA;
     colLeft  = (s16)(camX >> 3);
     colRight = (s16)(colLeft + SBG_WIN_COLS - 1);
-    for (s16 c = colLeft; c <= colRight; c++) colLoad(c);
+    for (s16 c = colLeft; c <= colRight; c++) { if (sbgStatic) colLoadStatic(c); else colLoad(c); }
     // (14/10) En el juego los tiles nuevos van directo por CPU (tileCpu) y
     // la columna del plano por la cola de DMA (colLoad).
     upTm     = CPU;
@@ -432,6 +487,14 @@ void sbgUpdate(s16 camX) {
             if (sbgCurveOn) sbgCurveFrom = (s16)(sbgCurveFrom + d);
         }
     }
+    if (sbgStatic) {
+        // (18/12) cache estatico: lo que sale no se suelta (nadie cuenta referencias), solo se traen las columnas nuevas.
+        while (colLeft < wantL)  colLeft++;
+        while (colRight > wantR) colRight--;
+        while (colRight < wantR) colLoadStatic(++colRight);
+        while (colLeft > wantL)  colLoadStatic(--colLeft);
+        return;
+    }
     // Primero soltar lo que salio (asi el pico nunca pasa de SBG_WIN_COLS
     // columnas), despues traer lo que entro.
     while (colLeft < wantL)  colUnload(colLeft++);
@@ -441,6 +504,29 @@ void sbgUpdate(s16 camX) {
 }
 
 u16 sbgUsed(void) { return used; }
+
+// (02/12) Reescribe en VRAM el tile de la celda (col, row) de la imagen con 'data' (8 u32, 4 bpp), SOLO si ese tile
+// esta dibujado ahora. Es para animar un fondo cambiando el contenido de unos pocos tiles (la cinta de la fabrica,
+// level7_1.c): cada tile del tileset ocupa un unico slot sin importar cuantas celdas lo usen. El slot se vuelve a
+// buscar en cada llamada (el cache puede haberlo movido). Si la columna sale y vuelve, el cache lo sube con el arte
+// original: la siguiente llamada lo pisa de nuevo. 'data' se copia a RAM primero (puede estar en FAR).
+bool sbgPokeCell(u16 col, u16 row, const u32* data) {
+    if (sbgWide || col >= sbgMapW || row >= sbgMapH) return FALSE;
+    u16 tile = cellTile(cellEntry(col, row));
+    if (tile >= SBG_MAX_TILES) return FALSE;
+    u16 s = tileSlot[tile];
+    if (s == SBG_NONE) return FALSE;
+    u32 buf[8];
+    const u32* src = data;
+    if ((u32)src + 32 > 0x300000UL) src = (const u32*) FAR_SAFE(src, 32);
+    for (u16 i = 0; i < 8; i++) buf[i] = src[i];
+    vu32* const dp = (vu32*)VDP_DATA_PORT;
+    VDP_setAutoInc(2);
+    *(vu32*)VDP_CTRL_PORT = VDP_WRITE_VRAM_ADDR((u32)(sbgVram + s) << 5);
+    *dp = buf[0]; *dp = buf[1]; *dp = buf[2]; *dp = buf[3];
+    *dp = buf[4]; *dp = buf[5]; *dp = buf[6]; *dp = buf[7];
+    return TRUE;
+}
 
 // ---------------------------------------------------------------------------
 // 2D (27/09, Technodrome): ventana de SBG_WIN_COLS x SBG_WIN_ROWS celdas que
@@ -573,6 +659,7 @@ void sbgInitRaw2D(const SbgBlk2D* map, VDPPlane plane, u16 pal, u16 vramBase,
     sbgTiles = map->tiles;
     sbgWide  = TRUE;
     sbgColOff = NULL;
+    sbgStatic = FALSE;
     sbgMap   = NULL;
     sbgMapW  = map->w;
     sbgMapH  = map->h;

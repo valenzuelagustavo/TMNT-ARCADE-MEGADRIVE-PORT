@@ -1,4 +1,5 @@
 #include "granitor.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "boss_vo.h"
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // boss_hit_v2_sfx, boss_scream_bebop_vo, hit_turtles, foot_soldier_explode, flame_thrower_sfx
@@ -615,6 +616,7 @@ void granitorUpdate(Granitor* g, Player** pls, u8 nPl, s16 camX) {
         return;
     }
     if (g->state == GRAN_INACTIVE || g->state == GRAN_GONE || !g->sprite) return;
+    switch (g->state) { case GRAN_IDLE: case GRAN_WALK: case GRAN_FIRE: case GRAN_PUNCH: case GRAN_JUMP: case GRAN_HURT: cpuAllyTarget((s16)(g->xq >> 2), (s16)(g->yq >> 2), 0); break; default: break; }   // (03/12) co-op CPU
 
     g->camX = camX;
     s16 x  = (s16)(g->xq >> 2);

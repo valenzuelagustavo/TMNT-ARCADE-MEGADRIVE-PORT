@@ -1,4 +1,8 @@
+#include <genesis.h>
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 #include "shogun.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "boss_vo.h"
 #include "difficulty.h"    // diffBossHp / diffBossTrack
 #include "audio.h"         // boss_hit, hit_turtles, boss_scream_rocksteady_vo
@@ -491,6 +495,7 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
     if (!s->sprite) return;
     s->camX = camX;
     s16 x = (s16)(s->xq >> 2), y = (s16)(s->yq >> 2);
+    switch (s->state) { case SHOGUN_CHASE: case SHOGUN_ATTACK: case SHOGUN_HURT: cpuAllyTarget(x, y, 0); break; default: break; }   // (03/12) co-op CPU
     Player* tgt = shogunNearest(pls, nPl, x);
     s16 px = getPlayerHurtCX(tgt);
     s16 py = getPlayerY(tgt);
@@ -546,7 +551,10 @@ void shogunUpdate(Shogun* s, Player** pls, u8 nPl, s16 camX) {
     }
 
     case SHOGUN_ATTACK:
-        if (s->timer == SHOGUN_WIND) SPR_setFrame(s->sprite, 1);
+        if (s->timer == SHOGUN_WIND) {
+            SPR_setFrame(s->sprite, 1);
+            sfxSlash(13);                  // (11/12) reporte de testers: la lanza del jefe final no tenia sonido de tajo
+        }
         if (s->timer >= SHOGUN_WIND && s->timer < SHOGUN_WIND + SHOGUN_HIT_T) {
             s16 hx = (s16)(x + s->dir * SHOGUN_HIT_DX);
             for (u8 k = 0; k < nPl; k++) {
@@ -639,3 +647,4 @@ void shogunRelease(Shogun* s) {
     s->headState = HEAD_NONE;
     s->state = SHOGUN_INACTIVE;
 }
+#endif // TMNT_FULL

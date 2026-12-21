@@ -8,15 +8,17 @@
 // que mueren todos. Con 1 jugador entran 2, los dos por la derecha; con mas
 // de uno entran 3: dos por la derecha y uno por la izquierda.
 //
-//  1) MUNECO DE NIEVE: no ataca, solo salta (acercandose a las tortugas).
-//     Aguanta 2 golpes (cada uno lo tira un poco hacia atras).
+//  1) MUNECO DE NIEVE: salta (acercandose a las tortugas) y, cada tanto, tambien lanza su
+//     NARIZ como misil (07/12; mismo misil y misma espera que el robot, con los cuadros
+//     sin nariz / regenerandola del muneco). Aguanta 2 golpes (cada uno lo tira un poco hacia atras).
 //  2) Al segundo golpe se rompe el disfraz (3 cuadros) y queda el ROBOT.
 //     Aguanta 2 golpes mas; el segundo lo deja tirado y explota (la explosion
 //     de Baxter).
-//  3) El robot, cada tanto, lanza su NARIZ como misil: sale en arco y despues
-//     persigue a una tortuga girando de a poco (teledirigido) hasta darle o
-//     hasta que se le acaba el tiempo. El robot queda sin nariz un rato y la
-//     regenera.
+//  3) El robot, cada tanto, lanza su NARIZ como misil. (16/12, como la NES) Apunta UNA vez al
+//     pecho de la tortuga (X, lane y altura: si salto, sube en diagonal) y vuela derecho a
+//     velocidad constante, sin perseguir: si la tortuga se mueve, lo esquiva. Explota si pega
+//     o si se lo rompe de un golpe; si sale de pantalla desaparece. El robot queda sin nariz
+//     un rato y la regenera.
 // Cada golpe suena como el de Baxter.
 // ===========================================================================
 #ifndef _FROSTY_H_

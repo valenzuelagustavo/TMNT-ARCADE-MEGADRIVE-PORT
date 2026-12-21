@@ -1,4 +1,5 @@
 #include "shredder_boss.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "difficulty.h"  // (20/10) vida segun jugadores
 #include "audio.h"    // boss_hit, hit_turtles, shredder_laugh_sfx, shredder_death_vo, ...
 
@@ -64,7 +65,16 @@ static bool isOut(const Player* p) { return isPlayerGameOver(p) || p->state == S
 // derriba.
 static const u8 atkTicks[4][4] = { { 5, 5, 5, 9 }, { 4, 4, 2, 8 }, { 4, 4, 3, 10 }, { 4, 4, 3, 8 } };
 static const u8 atkHitFrame[4] = { 2, 2, 2, 2 };
-static const u8 atkReach[4]    = { 64, 46, 46, 50 };
+// (03/12) Alcance por CUADRO: punta de la espada medida en la hoja (px desde los
+// pies) + 8 (la hurtbox de la tortuga mide 12 de semiancho: se pega si la punta
+// la roza). Antes: un unico alcance por ataque {64, 46, 46, 50}, que en la
+// estocada se quedaba a 15-23 px de la punta que se dibuja.
+static const u8 atkReachF[4][4] = {
+    {  0,  0, 81, 87 },    // 1 estocada   (punta 73 / 79)
+    {  0,  0, 57, 43 },    // 2 tajo arriba (49 / 35)
+    {  0,  0, 51, 36 },    // 3 tajo        (43 / 28)
+    {  0,  0, 42, 49 },    // 4 barrida     (34 / 41)
+};
 static const u8 atkKnock[4]    = { 0, 1, 0, 1 };
 
 // El rayo: ticks de cada frame (40 en total) y hasta donde llega.
@@ -155,6 +165,9 @@ static void appear(ShredderBoss* s, s16 x, s16 y) {
     s->bare = FALSE;
     s->hits = 0;
     s->rayReady = 0;
+    s->rayWait = diffCooldown(SHRED_RAY_WAIT);   // (03/12) primer rayo a los ~9 s
+    s->knockHits = SHRED_KNOCK_HITS;
+    s->knockT = 0;
     s->invuln = s->flash = 0;
     hideExtras(s);
     enter(s, SHRED_APPEAR);
@@ -175,7 +188,10 @@ void shredderSpawn(ShredderBoss* s, s16 x, s16 y, s16 arenaL, s16 arenaR, s16 la
     s->laneT = laneT;   s->laneB = laneB;
     s->dir = -1;
     s->backTimer = 0;
-    appear(s, sclamp(x, arenaL, arenaR), sclamp(y, laneT, laneB));
+    // (03/12) El verdadero se materializa dentro del portal: puede nacer por arriba del tope de la lane
+    // (SHRED_PORTAL_RISE) y despues baja (ver el final de shredderUpdate). La copia, siempre en la lane.
+    appear(s, sclamp(x, arenaL, arenaR),
+           sclamp(y, clone ? laneT : (s16)(laneT - SHRED_PORTAL_RISE), laneB));
     // La risa del verdadero la toca level9_1 (bossVoStart, antes del tema).
     if (clone)
         XGM2_playPCMEx(shredder_laugh_sfx, sizeof(shredder_laugh_sfx), SOUND_PCM_CH2, 10, TRUE, FALSE);
@@ -230,7 +246,10 @@ bool shredderIsReady(const ShredderBoss* s) {
 
 static bool canBeHit(const ShredderBoss* s) {
     if (!s->sprite || s->invuln) return FALSE;
-    return s->state == SHRED_WALK || (s->state == SHRED_ATTACK && s->atk < 3);
+    // (03/12) Tambien alineandose y cargando el rayo. (12/12) Se lo puede golpear (recibe el dano) pero el golpe YA NO cancela
+    // el rayo (ver shredderPlayerHits).
+    return s->state == SHRED_WALK || s->state == SHRED_RAYLINE || s->state == SHRED_RAY ||
+           (s->state == SHRED_ATTACK && s->atk < 3);
 }
 
 static void helmetOff(ShredderBoss* s, s16 x, s16 y) {
@@ -242,7 +261,12 @@ static void helmetOff(ShredderBoss* s, s16 x, s16 y) {
     s->helmZ = 70 << 4;
     s->helmVz = 48;
     s->helmDir = (s8)-s->dir;
-    if (s->helmet) SPR_setVisibility(s->helmet, VISIBLE);
+    s->helmT = 0;
+    if (s->helmet) {
+        SPR_setAutoAnimation(s->helmet, FALSE);     // (03/12) 4 cuadros girando, a mano
+        SPR_setAnimAndFrame(s->helmet, 0, 0);
+        SPR_setVisibility(s->helmet, VISIBLE);
+    }
 }
 
 static void startDeath(ShredderBoss* s) {
@@ -259,10 +283,8 @@ bool shredderPlayerHits(ShredderBoss* s, Player** pls, u8 nPl, s8* killer) {
     s16 x = (s16)(s->xq >> 2);
     s16 y = (s16)(s->yq >> 2);
     for (u8 k = 0; k < nPl; k++) {
-        // Solo de frente: la tortuga lo tiene que estar mirando.
-        if (getPlayerDir(pls[k]) != -s->dir) continue;
-        if (!playerAttackHitsBoss(pls[k], x, y, SHRED_BODY_HALF_W, SHRED_BODY_H,
-                                  SHRED_HIT_DY, SHRED_HIT_DY)) continue;
+        if (!playerAttackHitsBoss(pls[k], (s16)(x + s->dir * SHRED_BODY_DX), y, SHRED_BODY_HALF_W,
+                                  SHRED_BODY_H, SHRED_BODY_DY, SHRED_BODY_DY)) continue;
         s16 dmg = isPlayerSpecialAttack(pls[k]) ? SHRED_SPECIAL_DMG
                 : (isPlayerJumpKicking(pls[k]) ? SHRED_JUMPKICK_DMG : 1);
         XGM2_playPCMEx(boss_hit_v2_sfx, sizeof(boss_hit_v2_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);   // (27/11) antes hit_turtles
@@ -270,9 +292,16 @@ bool shredderPlayerHits(ShredderBoss* s, Player** pls, u8 nPl, s8* killer) {
         s->invuln = SHRED_INVULN;
         hitFlashStart();                 // (13/10) flash blanco cortito
         u8 hurtAnim = SHRED_ANIM_HURT;
-        if (s->clone && !s->bare && s->hp < diffBossHp(SHRED_HELMET_HP)) {
-            helmetOff(s, x, y);
-            hurtAnim = 0xFF;                 // este golpe: el de casco
+        bool armorBreak = FALSE;
+        if (!s->bare) {
+            if (s->clone) {
+                if (s->hp < diffBossHp(SHRED_HELMET_HP)) {
+                    helmetOff(s, x, y);
+                    hurtAnim = 0xFF;                 // este golpe: el de casco
+                }
+            } else if (s->hp < diffBossHp(SHRED_ARMOR_HP)) {
+                armorBreak = TRUE;                   // (03/12) el verdadero suelta la armadura
+            }
         }
         if (s->hp <= 0) {
             s->hp = 0;
@@ -285,15 +314,36 @@ bool shredderPlayerHits(ShredderBoss* s, Player** pls, u8 nPl, s8* killer) {
             if (killer) *killer = (s8)k;
             return TRUE;
         }
+        // (12/12) EL RAYO NO SE CANCELA: alineandose, cargando o disparando, el golpe le saca vida (y suena, flash e invulnerabilidad
+        // corta) pero no lo interrumpe: sin retroceso, sin pose de golpeado, sin contraataque y sin romper la armadura / el casco
+        // en este golpe (el que viene despues de terminar el rayo, con la vida ya por debajo del umbral, lo hace). Antes (03/12,
+        // arcade) un golpe lo cancelaba y reintentaba enseguida (rayWait = 1).
+        if (s->state == SHRED_RAY || s->state == SHRED_RAYLINE) return FALSE;
         hideExtras(s);
-        if (++s->hits >= SHRED_COUNTER_HITS) {
-            // Cuarto golpe seguido: contraataca con la estocada.
+        if (armorBreak) {
+            helmetOff(s, x, y);              // sale volando la pieza
             s->hits = 0;
+            s->knockHits = SHRED_KNOCK_HITS;
+            s->knockT = 0;
+            enter(s, SHRED_LOSEBAR);
+            return FALSE;
+        }
+        // (03/12) De frente o por la espalda: lo empuja lejos de quien lo golpeo.
+        s16 hx = (s16)(getPlayerWorldX(pls[k]) + PLAYER_SPRITE_W / 2);
+        s8 away = (x >= hx) ? 1 : -1;
+        bool knock = FALSE;
+        if (--s->knockHits == 0) { s->knockHits = SHRED_KNOCK_HITS; knock = TRUE; }
+        if (++s->hits >= SHRED_COUNTER_HITS) {
+            // Golpe seguido: contraataca con la estocada.
+            s->hits = 0;
+            s->dir = (s8)-away;              // contraataca mirando a quien lo golpeo
             enter(s, SHRED_ATTACK);
             s->atk = 0;
         } else {
             enter(s, SHRED_HURT);
             s->atk = hurtAnim;               // que frame de golpeado usar
+            s->knockT = knock ? SHRED_KNOCK_T : 0;   // (03/12) cada tercer golpe lo empuja
+            s->knockDir = away;
         }
         return FALSE;
     }
@@ -314,9 +364,19 @@ static bool canRay(const ShredderBoss* s) {
     return !s->bare && (rayOwner == NULL || rayOwner == s);
 }
 
+// (03/12) Arcade: el temporizador de rayo se cumple -> se alinea con la
+// tortuga (golpeable) y recien ahi carga. Reserva el rayo desde ya.
+static void startRayLine(ShredderBoss* s) {
+    rayOwner = s;
+    s->rayWait = diffCooldown(SHRED_RAY_WAIT);
+    enter(s, SHRED_RAYLINE);
+}
+
 static void startRay(ShredderBoss* s) {
     rayOwner = s;
     enter(s, SHRED_RAY);
+    // (12/12) Chisporroteo de la carga del rayo (las chispas de la espada): electric_shock con mas ganancia (shredder_ray_sfx).
+    XGM2_playPCMEx(shredder_ray_sfx, sizeof(shredder_ray_sfx), SOUND_PCM_CH3, 12, TRUE, FALSE);
     if (!s->fx)
         s->fx = SPR_addSprite(&shredder_fx, -40, -40, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (s->fx) {
@@ -360,7 +420,8 @@ static void beamFire(ShredderBoss* s, s16 x, s16 y) {
         SPR_setDepth(parts[i], 0x7000);
         SPR_setVisibility(parts[i], VISIBLE);
     }
-    XGM2_playPCMEx(electric_shock_sfx, sizeof(electric_shock_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
+    // (12/12) El disparo: electric_shock sonaba casi inaudible (rms 7,6 %); shredder_ray_sfx es el mismo sonido con ganancia x2,9.
+    XGM2_playPCMEx(shredder_ray_sfx, sizeof(shredder_ray_sfx), SOUND_PCM_CH3, 14, TRUE, FALSE);
 }
 
 // (25/10) El rayo son TRES rayitos que se abren en abanico (arriba, centro,
@@ -434,6 +495,7 @@ static void helmetUpdate(ShredderBoss* s) {
         s->helmet = NULL;
         return;
     }
+    SPR_setFrame(s->helmet, (u8)((s->helmT++ >> 1) & 3));
     SPR_setPosition(s->helmet, sx - 8, s->helmY - (s->helmZ >> 4) - 12 - s->camY);
     SPR_setDepth(s->helmet, (s16)(-s->helmY - 1));
 }
@@ -467,6 +529,7 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
     s->camX = camX;
     s->camY = camY;
     helmetUpdate(s);
+    switch (s->state) { case SHRED_STANCE: case SHRED_WAIT: case SHRED_WALK: case SHRED_ATTACK: case SHRED_RAY: case SHRED_HURT: case SHRED_BLOCK: cpuAllyTarget((s16)(s->xq >> 2), (s16)(s->yq >> 2), 0); break; default: break; }   // (03/12) co-op CPU
 
     if (s->state == SHRED_GONE) {
         // La copia vuelve a los 6 s (con casco y media vida), mas abajo.
@@ -502,6 +565,9 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
     bool visible = TRUE;
 
     s->timer++;
+    if (s->rayWait && (s->state == SHRED_STANCE || s->state == SHRED_WALK ||
+                       s->state == SHRED_WAIT || s->state == SHRED_BLOCK))
+        s->rayWait--;
     if (s->invuln) s->invuln--;
     if (s->flash)  s->flash--;
     beamUpdate(s, pls, nPl);
@@ -528,14 +594,15 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
         if (f > 6) f = 6;
         setFrame(s, SHRED_ANIM_APPEAR, f);
         s->dir = (dX >= 0) ? 1 : -1;
-        if (s->timer >= SHRED_APPEAR_T) enter(s, SHRED_STANCE);
+        if (s->timer >= SHRED_APPEAR_T) enter(s, ((s->yq >> 2) < s->laneT) ? SHRED_WALK : SHRED_STANCE);   // sale del portal caminando
         break;
     }
 
     case SHRED_STANCE:
         setFrame(s, SHRED_ANIM_IDLE, 0);
         faceTarget(s, x, px);
-        if (s->timer < SHRED_STANCE_T || !gameOn) break;
+        if (s->timer < diffCooldown(SHRED_STANCE_T) || !gameOn) break;
+        if (!tgtOut && !tgtDown && !s->rayWait && canRay(s)) { startRayLine(s); break; }
         if (tgtOut) { if (!near) enter(s, SHRED_WALK); break; }
         if (!near) enter(s, SHRED_WALK);
         else if (tgtDown) enter(s, SHRED_WAIT);
@@ -559,7 +626,8 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
         s->yq = (s16)(sToward(y, py, sy) * 4);
         setFrame(s, (dY < -1) ? SHRED_ANIM_WALKUP : SHRED_ANIM_WALK,
                  (u8)((s->timer / SHRED_WALK_FRAME) % 6));
-        if (!gameOn || s->timer < SHRED_WALK_REACT) break;
+        if (!gameOn || s->timer < diffCooldown(SHRED_WALK_REACT)) break;
+        if (!tgtOut && !tgtDown && !s->rayWait && canRay(s)) { startRayLine(s); break; }
         if (tgtOut) {
             // Se acomoda a su lado y la espera parado (no a la tortuga
             // tirada: cuando reaparece, vuelve a caminar y atacar).
@@ -570,16 +638,49 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
             if (tgtDown) {
                 if (random() & 1) enter(s, SHRED_WAIT);
                 else enter(s, SHRED_BLOCK);
-            } else if (!canRay(s) || (random() & 1)) {
-                startAttack(s, (u8)(random() & 3));
             } else {
-                startRay(s);
+                startAttack(s, (u8)(random() & 3));
             }
-        } else if (far && !tgtDown && s->rayReady && canRay(s)) {
-            startRay(s);
         }
         break;
     }
+
+    case SHRED_RAYLINE: {
+        // (03/12) Arcade: a menos de SHRED_RAYLINE_DX se aleja de la tortuga
+        // (de lado); si no, va a su fila. Dispara al quedar a menos de 3 px de
+        // fila o a los SHRED_RAYLINE_MAX frames.
+        faceTarget(s, x, px);
+        if (!gameOn || tgtOut) {
+            hideExtras(s);
+            s->rayWait = 60;
+            enter(s, SHRED_WALK);
+            break;
+        }
+        s16 stx = sStep(&s->accX, SHRED_RAYLINE_Q);
+        s16 sty = sStep(&s->accY, SHRED_RAYLINE_Q);
+        bool vert = sabs(dX) >= SHRED_RAYLINE_DX;
+        if (!vert) {
+            s16 away = (dX >= 0) ? -1 : 1;
+            if ((away < 0 && x <= s->arenaL + 2) || (away > 0 && x >= s->arenaR - 2)) vert = TRUE;
+            else s->xq = (s16)(s->xq + away * stx * 4);
+        }
+        if (vert) s->yq = (s16)(sToward(y, py, sty) * 4);
+        setFrame(s, (dY < -1) ? SHRED_ANIM_WALKUP : SHRED_ANIM_WALK,
+                 (u8)((s->timer / SHRED_WALK_FRAME) % 6));
+        if (sabs(dY) < 3 || s->timer >= SHRED_RAYLINE_MAX) startRay(s);
+        break;
+    }
+
+    case SHRED_LOSEBAR:
+        // (03/12) Se le rompe la armadura: parpadea y la pieza sale volando.
+        if (s->timer < 4) SPR_setAnimAndFrame(s->sprite, SHRED_ANIM_HURT, 0);
+        else SPR_setAnimAndFrame(s->sprite, SHRED_ANIM_B_HURT, (u8)(s->timer >= 8));
+        if (!(s->timer & 3)) hitFlashStart();
+        if (s->timer >= SHRED_LOSEBAR_T) {
+            faceTarget(s, x, px);
+            enter(s, SHRED_STANCE);
+        }
+        break;
 
     case SHRED_ATTACK: {
         const u8* tk = atkTicks[s->atk];
@@ -592,7 +693,7 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
                 u8 bit = (u8)(1 << k);
                 if ((s->hitMask & bit) || !playerCanBeHit(pls[k])) continue;
                 s16 fwd = (s16)((getPlayerHurtCX(pls[k]) - x) * s->dir);
-                if (fwd < -4 || fwd > atkReach[s->atk]) continue;
+                if (fwd < -4 || fwd > atkReachF[s->atk][f]) continue;
                 if (sabs((s16)(getPlayerY(pls[k]) - y)) > SHRED_HIT_DY) continue;
                 s->hitMask |= bit;
                 XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
@@ -630,10 +731,13 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
     }
 
     case SHRED_HURT:
+        if (s->knockT) {                       // (03/12) retroceso (hacia atras)
+            s->knockT--;
+            s->xq = (s16)(s->xq + s->knockDir * SHRED_KNOCK_Q);
+        }
         if (s->atk == 0xFF) SPR_setAnimAndFrame(s->sprite, SHRED_ANIM_HURT, (u8)(s->timer >= 12));
         else setFrame(s, SHRED_ANIM_HURT, (u8)(s->timer >= 12));
         if (s->timer >= SHRED_HURT_T) {
-            s->rayReady = 1;
             if (!near || tgtOut) {
                 if ((random() % 3) == 0) enter(s, SHRED_STANCE);
                 else enter(s, SHRED_WALK);
@@ -700,7 +804,14 @@ void shredderUpdate(ShredderBoss* s, Player** pls, u8 nPl, s16 camX, s16 camY) {
 
     x = sclamp((s16)(s->xq >> 2), s->arenaL, s->arenaR);
     s->xq = (s16)(x * 4);
-    y = sclamp((s16)(s->yq >> 2), s->laneT, s->laneB);
+    y = (s16)(s->yq >> 2);
+    if (s->state == SHRED_APPEAR) {
+        y = sclamp(y, (s16)(s->laneT - SHRED_PORTAL_RISE), s->laneB);       // (03/12) adentro del portal
+    } else if (y < s->laneT) {
+        y = (s16)((y + 1 >= s->laneT) ? s->laneT : y + 1);                  // baja del portal a la lane
+    } else {
+        y = sclamp(y, s->laneT, s->laneB);
+    }
     s->yq = (s16)(y * 4);
     render(s, visible);
 }

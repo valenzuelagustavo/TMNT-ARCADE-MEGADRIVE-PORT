@@ -32,6 +32,11 @@
 //                la convierte en tortuga comun = pierde la vida entera.
 //                (07/11) En NORMAL no: le saca SHRED_BEAM_NORMAL_BARS barras
 //                exactas y queda electrocutada.
+//   (03/12) Arcade: la fase con ARMADURA (todo menos el ultimo ~15%) es la unica
+//   con rayo; al romperse (SHRED_LOSEBAR) sigue sin rayo. El rayo sale por
+//   temporizador (rayWait, por dificultad): se alinea con la tortuga
+//   (SHRED_RAYLINE, golpeable) y dispara; un golpe lo cancela y lo reintenta
+//   enseguida. Cada tercer golpe lo empuja 16 frames hacia atras.
 //   GOLPEADO 24  al cuarto golpe seguido contraataca con la estocada; despues
 //                del golpe tiene el rayo cargado; con 2 golpes seguidos, si
 //                lo siguen atacando de cerca, se cubre.
@@ -40,8 +45,9 @@
 //   Tortuga "en el piso" (espera a que se levante) = solo DERRIBADA. Si perdio
 //   una vida (KO) no la espera: se acomoda; al reaparecer parpadeando la ataca
 //   como siempre (13/10: antes los dos se quedaban quietos ~2 s).
-//   Solo recibe dano CAMINANDO o en los ataques 1-3, y DE FRENTE (la tortuga
-//   mirandolo a el).
+//   Solo recibe dano CAMINANDO o en los ataques 1-3. (03/12) Tambien por la
+//   ESPALDA, como en el arcade: el empuje lo manda lejos de quien lo golpeo y,
+//   si el golpe dispara el contraataque, se da vuelta hacia ella.
 //   LA COPIA     (13/10) sale DEL CUERPO del verdadero: los dos titilan y
 //                se separan (SHRED_SPLIT); despues tiene media vida. Con poca vida pierde el CASCO (sale
 //                rebotando) y sigue sin casco (sin rayo). Al caer, a los 6 s
@@ -67,25 +73,28 @@
 
 #define SHRED_FRAME_W      160
 #define SHRED_FOOT_OFFSET   96
-#define SHRED_BODY_HALF_W   14
-#define SHRED_BODY_H        72
+// (03/12) Hurtbox medida sobre la hoja (torso en idle/camina/ataques, mirando a la
+// derecha: x -10..+20 desde el centro de la celda, cabeza hasta 78 px sobre los
+// pies). Antes: centrada en los pies, +-14 y 72 de alto (le quedaba corrida
+// hacia la capa y cortaba el casco).
+#define SHRED_BODY_HALF_W   16
+#define SHRED_BODY_DX        4     // el centro del torso esta adelante de los pies
+#define SHRED_BODY_H        76
+#define SHRED_BODY_DY        8     // lane con la que le pegan las tortugas (arcade +-8)
 
 #define SHRED_HP            35
 #define SHRED_CLONE_HP      17
 #define SHRED_HELMET_HP     10     // la copia pierde el casco por debajo de esto
+#define SHRED_ARMOR_HP       5     // (03/12) el VERDADERO pierde la armadura por debajo de esto
+                                   // (arcade: fase armada ~85% de la vida, desarmado ~15%)
 #define SHRED_SPECIAL_DMG    4
 #define SHRED_JUMPKICK_DMG   2
 #define SHRED_INVULN        12     // un golpe por swing
 
 // Movimiento (Q8)
-#define SHRED_WALK_Q       288     // 1,125 px/f
-#define SHRED_WALK_FRAME     6
+#define SHRED_WALK_Q       384     // 1,5 px/f (03/12: antes 288 = 1,125; el arcade usa 0x180)
+#define SHRED_WALK_FRAME     5
 #define SHRED_SIDE_DX       50     // se para a esta distancia de la tortuga
-// (21/10) Modo 4 jugadores: el verdadero saca una SEGUNDA copia (3 Shredders a
-// la vez). La primera sale al empezar, la segunda cuando la primera termino de
-// separarse. La 2da copia va por la segunda tortuga mas cercana y se para a su
-// derecha (la primera, por la mas cercana y a la izquierda).
-#define SHRED_CLONES_4P      2
 #define SHRED_TURN_DZ       15
 #define SHRED_ALIGN_DY       3
 #define SHRED_NEAR_DX       57
@@ -97,6 +106,17 @@
 #define SHRED_BLOCK_T       35
 #define SHRED_HURT_T        24
 #define SHRED_COUNTER_HITS   3    // (07/11: 4 -> 3, feedback: se lo trababa a golpes)
+
+// (03/12) Del arcade (enemy_shredder_*): retroceso cada tercer golpe, perdida
+// de armadura y rayo por temporizador.
+#define SHRED_KNOCK_HITS     3     // cada tercer golpe lo empuja
+#define SHRED_KNOCK_T       16     // frames de empuje (dentro del HURT)
+#define SHRED_KNOCK_Q        8     // 2 px/f en 1/4 px (arcade 0x200)
+#define SHRED_LOSEBAR_T     12     // parpadea y suelta la armadura
+#define SHRED_RAY_WAIT     540     // frames entre rayos (arcade 600..300 segun dificultad)
+#define SHRED_RAYLINE_DX    80     // mas cerca que esto se aleja de la tortuga para alinearse
+#define SHRED_RAYLINE_Q    640     // 2,5 px/f (arcade 0x280)
+#define SHRED_RAYLINE_MAX  240     // tope de frames alineandose
 
 // Ataques
 #define SHRED_HIT_DY         5
@@ -116,6 +136,8 @@
 
 // Entradas y muertes
 #define SHRED_APPEAR_T      45
+#define SHRED_PORTAL_RISE   24     // (03/12) la materializacion puede salir hasta esto POR ARRIBA del tope de la lane
+                                   // (dentro del portal) y despues baja a la lane
 #define SHRED_CLONE_DX      67     // la copia aparece a la izquierda
 #define SHRED_CLONE_BACK   360     // 6 s hasta que vuelve
 #define SHRED_CLONE_DIE_T  120
@@ -128,7 +150,7 @@
 typedef enum {
     SHRED_INACTIVE, SHRED_APPEAR, SHRED_STANCE, SHRED_WAIT, SHRED_WALK, SHRED_ATTACK,
     SHRED_RAY, SHRED_HURT, SHRED_BLOCK, SHRED_DEATH, SHRED_DOWN, SHRED_GONE,
-    SHRED_SPLIT
+    SHRED_SPLIT, SHRED_RAYLINE, SHRED_LOSEBAR
 } ShredState;
 
 typedef struct ShredderBoss ShredderBoss;
@@ -148,7 +170,11 @@ struct ShredderBoss {
     u8         invuln, flash;
     u8         accX, accY;
     u8         hits;          // golpes seguidos
-    u8         rayReady;
+    u8         rayReady;      // (03/12) sin uso: el rayo va por rayWait
+    u16        rayWait;       // (03/12) frames hasta el proximo rayo (1 = ya, tras cancelarlo)
+    u8         knockHits;     // golpes que faltan para el retroceso
+    u8         knockT;        // frames de retroceso que quedan
+    s8         knockDir;      // hacia donde lo empuja (lejos de quien lo golpeo)
     u8         hitMask;
     u8         beamOn;
     s16        beamX, beamY;  // origen del rayo (mundo, a la altura de la punta)
@@ -157,6 +183,7 @@ struct ShredderBoss {
     bool       clone;
     bool       bare;          // sin casco
     s16        helmX, helmY, helmZ, helmVz;
+    u8         helmT;         // (03/12) ticks para girar los 4 cuadros del casco
     s8         helmDir;
     u16        backTimer;     // la copia: cuenta para volver
     s16        arenaL, arenaR, laneT, laneB;

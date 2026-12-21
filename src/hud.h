@@ -23,23 +23,25 @@
 
 // MAX_PLAYERS vive en player.h (lo usa tambien el estado persistente).
 
-#define HUD_TILE_W         9                       // Ancho del marco en tiles (72px)
-#define HUD_P1_X           40                      // P1 corrido hacia adentro (libera 40px del borde izq)
-#define HUD_P2_X           (320 - (HUD_TILE_W * 8) - 40)  // 208: P2 corrido hacia adentro
-#define HUD_P1_BASECOL     (HUD_P1_X / 8)          // 5: columna de tile donde arranca el marco P1
-#define HUD_P2_BASECOL     (HUD_P2_X / 8)          // 26: idem P2
+// (08/12) HUD NUEVO del artista (tools/gen_hud_new.py): tres marcos en la franja de 32 px, P1 | TOP | P2.
+//   P1 y P2: celda de 80x32 (el marco mide 78); TOP: celda de 88x24 (el marco mide 85x23).
+//   X = 37 (P1), 118 (TOP) y 205 (P2): deja libres 32 px a cada borde para los retratos del continue y
+//   deja la barra de vida (que arranca en x 38 del marco) con el mismo corrimiento (3 px) dentro de su
+//   bloque de 4 tiles en los dos marcos (205 - 37 = 168 = 21 tiles).
+#define HUD_TILE_W         11                      // Ancho de la celda de un marco en tiles (col base .. base + 10)
+#define HUD_P1_X           37
+#define HUD_P2_X           205
+#define HUD_TOP_X          118
+#define HUD_P1_BASECOL     (HUD_P1_X / 8)          // 4: columna de tile donde arranca el marco P1
+#define HUD_P2_BASECOL     (HUD_P2_X / 8)          // 25: idem P2
 
-// (17/09) EL MARCO BAJA 4 PIXELES, y es lo que hace que entre todo.
-// Midiendo el arte (hud_1p.png, 72x32): el borde de arriba de la caja esta en
-// y 0..2 para x >= 29 y en y 9..11 debajo de la pestana del "1UP"; el de abajo,
-// en y 28..31. O sea que el interior util es y 4..27 a la derecha (24px = 3
-// filas de tiles) pero NO arranca en multiplo de 8. Corriendo el marco a y=4,
-// esas 24 filas caen justo en las filas de tile 1, 2 y 3:
-//   fila 1 (y  8..15) -> PUNTAJE          (interior a partir de la col 4)
-//   filas 2-3 (16..31) -> BARRA 32x16 + digito de VIDAS, que ocupan el
-//                         interior completo, como en el arcade
-// Sin este offset la barra alta no entra sin comerse la fila del puntaje.
-#define HUD_FRAME_Y        4
+// (17/09) Con el marco viejo (72x32) el marco bajaba 4 px (HUD_FRAME_Y = 4) para que el interior cayera sobre
+// la grilla de tiles. (08/12) El marco nuevo ya trae su contenido sobre la grilla de 8 px: Y = 0. Dentro del marco
+// (pixeles del arte; columnas relativas a la base, ver scenes.c):
+//   fila 1 (y  8..15)  -> puntaje del jugador (texto a la derecha, cols base + 4..8; 09/12) y, en el TOP, el puntaje mas alto (4 digitos, cols 20..23)
+//   filas 2-3 (16..31) -> VIDAS "00" (cols base + 3 y + 4) y BARRA de 32x16 (bloque de 4 tiles desde base + 5)
+//   fila 3 bajo el TOP -> texto: MEGA MODE / ARCADE, o "CONTINUE? n" mientras alguien cuenta
+#define HUD_FRAME_Y        0
 
 // Retratos: ya NO se dibujan durante la partida (17/09). Vuelven a aparecer
 // SOLO mientras un jugador elige tortuga -- al continuar, o cuando el P2 se
@@ -53,10 +55,12 @@
 #define HPBAR_FRAME_TILES_H  2                                            // 16px (17/09: era 1)
 #define HPBAR_FRAME_TILES    (HPBAR_FRAME_TILES_W * HPBAR_FRAME_TILES_H)  // 8
 
-// Vidas: un digito de 8x16 (1x2 tiles) en verde, pegado a la barra.
+// Vidas: (08/12) DOS digitos de 8x16 (1x2 tiles cada uno) en verde, a la izquierda de la barra.
 #define HUDLIVES_TILES_W     1
 #define HUDLIVES_TILES_H     2
-#define HUDLIVES_TILES       (HUDLIVES_TILES_W * HUDLIVES_TILES_H)        // 2
+#define HUDLIVES_TILES       (HUDLIVES_TILES_W * HUDLIVES_TILES_H)        // 2 (un digito)
+// (09/12) Ya no se dibuja el numerito de continues (arriba a la derecha va el puntaje); el tile sigue reservado en el bloque de VRAM.
+#define HUDCONT_TILES        1
 
 // Estado del HUD de un jugador: cachea lo ultimo dibujado para redibujar solo
 // cuando cambia (evita reescribir VRAM cada frame).
@@ -64,15 +68,25 @@ typedef struct {
     Player* pl;
     u16     baseCol;    // columna de tile donde arranca el marco (0 = P1)
     u16     barVram;    // primer tile de VRAM del bloque de la barra
-    u16     livesVram;  // primer tile de VRAM del digito de vidas
+    u16     livesVram;  // primer tile de VRAM de las vidas (decenas; las unidades, 2 tiles despues)
+    u16     contVram;   // (08/12) tile de VRAM reservado (era el numerito de continues; 09/12 ya no se usa)
     s16     lastHealth;
     s16     lastLives;
-    s32     lastScore;
+    s16     lastCont;   // (09/12) ultimo puntaje dibujado (u16 guardado como s16; -1 = forzar; antes: continues)
 } HudPlayer;
 
 // Crea los marcos del HUD. Llamar con el motor de sprites ya inicializado.
 // (17/09) YA NO crea los retratos: durante la partida no van.
 void hudInit(void);
+
+// (18/12) TRUE: hudInit usa los marcos COMPACTOS (hud_1p_c/hud_2p_c/hud_top_c: ~28 tiles menos de VRAM de sprites, ~13 sprites de
+// hardware mas). Lo fija stageLevelRun desde StageLevel.compactHud antes de hudInit; clearScene lo vuelve a FALSE.
+// (18/12, nieve) Ahora es un modo (u8): HUDC_ALL / TRUE = los tres compactos; HUDC_P1_TOP = solo el del P1 y el de arriba (-19 tiles, +~4 sprites
+// de hardware: en la nieve con 2 jugadores el HUD entero compacto dejaba 79 de 80 sprites); HUDC_P1 = solo el del P1; 0 = los normales.
+#define HUDC_ALL     1
+#define HUDC_P1      2
+#define HUDC_P1_TOP  3
+extern u8 hudCompact;
 
 // (26/09) Plano donde van los tiles del HUD (barra, vidas). BG_A por defecto;
 // los niveles con capa lejana lo pasan a BG_B. clearScene lo vuelve a BG_A.
@@ -91,11 +105,16 @@ void hudFramesToFront(void);
 
 // Prepara el HUD de un jugador. Llamar DESPUES de initPlayer (PAL1 cargada) y
 // de fijar paleta/plano de texto. 'barVram' apunta a un bloque de
-// HPBAR_FRAME_TILES + HUDLIVES_TILES tiles: barra primero, digito despues.
+// HUD_VRAM_PER_PLAYER tiles: barra (8), vidas (2 digitos x 2) y el digito de continues (1).
 void hudPlayerInit(HudPlayer* h, Player* pl, u16 baseCol, u16 barVram);
 
-// Tiles de VRAM de fondo que necesita el HUD de UN jugador (barra + vidas).
-#define HUD_VRAM_PER_PLAYER  (HPBAR_FRAME_TILES + HUDLIVES_TILES)   // 10
+// Tiles de VRAM de fondo que necesita el HUD de UN jugador (barra + 2 digitos de vidas + digito de continues).
+// (08/12) Antes 10 (barra + 1 digito de vidas). El TOP no gasta: va como texto.
+// (09/12) +5: la mitad de los 10 tiles del texto MEGA MODE / MODO MEGA corrido medio tile (4 px);
+// la otra mitad va en el bloque del P2 (ver hudModeLabel en scenes.c). Total del HUD: 2 x 18 = 36 tiles.
+#define HUD_MODE_TILES_PP    5
+#define HUD_MODE_VRAM_OFF    (HPBAR_FRAME_TILES + 2 * HUDLIVES_TILES + HUDCONT_TILES)   // 13: donde empiezan en el bloque
+#define HUD_VRAM_PER_PLAYER  (HUD_MODE_VRAM_OFF + HUD_MODE_TILES_PP)                  // 18
 
 // Invitacion "PUSH START" dentro del marco vacio del P2 (solo en 1 jugador)
 // y entrada del P2 en plena partida. Devuelve el personaje elegido (0..3) el
@@ -135,26 +154,7 @@ void contResetAll(ContPlayer* conts);
 bool continueStepAll(ContPlayer* conts, Player** pls, HudPlayer* huds,
                      u8 nPl, u16 fps);
 
-// --- Modo 4 jugadores (14/09, reescrito el 16/09) --------------------------
-// Primera version: cuatro bloques pelados de 10 columnas, sin marco, para
-// ahorrar sprites. Ahora van los CUATRO MARCOS, como el arcade.
-//
-// Medido sobre la captura del arcade (320x224): los bordes inferiores de los
-// cuatro marcos caen en x = 17..86 / 89..159 / 161..231 / 233..303, o sea
-// paso de 72px EXACTOS (= el ancho de nuestro marco, 9 tiles) y el conjunto
-// centrado en pantalla. Redondeando a columna de tile (el CONTENIDO del HUD
-// son tiles de BG_A y tiene que caer alineado) queda x = 16/88/160/232, o
-// sea columnas 2/11/20/29: los cuatro bloques se tocan sin solaparse y
-// sobran 2 columnas de cada lado. Y = 0, como en el arcade.
-//
-// Sin retratos: en el arcade tampoco los hay con 4 jugadores y no queda hueco.
-#define HUD4_X0            16                      // x del marco del jugador 0
-#define HUD4_BASECOL0      (HUD4_X0 / 8)           // 2
-#define HUD4_BLOCK_COLS    HUD_TILE_W              // 9 columnas: marcos pegados
-#define HUD4_LABEL_DX      8                       // (06/10) cartel "1UP" dentro del marco
-#define HUD4_LABEL_COL     1                       // (legacy) etiqueta dentro del bloque
-
-// Columna de tile donde arranca el HUD del jugador k (0..3), segun el modo.
+// Columna de tile donde arranca el HUD del jugador k (0..1).
 u16 hudPlayerCol(u8 k);
 
 // Joystick / personaje / cantidad de jugadores (implementados en scenes.c).

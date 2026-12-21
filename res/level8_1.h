@@ -3,7 +3,7 @@
 #ifndef _RES_LEVEL8_1_H_
 #define _RES_LEVEL8_1_H_
 
-extern const u8 techno_tiles[78464];
+extern const u8 techno_tiles[79392];
 extern const u8 techno_blocks[25728];
 extern const u8 techno_bidx[3212];
 extern const Palette pal_techno;

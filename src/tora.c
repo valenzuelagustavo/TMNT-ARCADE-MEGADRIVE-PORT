@@ -1,4 +1,9 @@
+#include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 #include "tora.h"
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "difficulty.h"    // diffBossHp / diffBossTrack
 #include "audio.h"         // mouser_hit_sfx, boss_hit, hit_turtles, window_broken_sfx
 #include "boss_flash.h"
@@ -174,17 +179,22 @@ static void iceThrow(s16 i, s16 x1, s16 l1) {
 
 // Aplasta / golpea a las tortugas en su camino. TRUE si pego.
 static bool iceHits(u16 i, Player** pls, u8 nPl, s16 fromX) {
-    s16 bottom = (s16)((ice[i].zq >> 4) - TORA_ICE_R);
-    if (bottom >= TORA_ICE_HIT_Z) return FALSE;
+    const s16 zc = (s16)(ice[i].zq >> 4);
+    const s16 bottom = (s16)(zc - TORA_ICE_R), top = (s16)(zc + TORA_ICE_R);
     bool hit = FALSE;
     for (u8 k = 0; k < nPl; k++) {
         u8 bit = (u8)(1 << k);
-        if ((ice[i].hitMask & bit) || !playerCanBeHit(pls[k])) continue;
+        // (20/12) Antes (playerCanBeHit) la tortuga saltando era intocable y la esfera le pasaba de largo. Ahora tambien la golpea en el
+        // aire si la esfera se cruza con su torso; en el piso, la regla de siempre (borde de abajo por debajo de TORA_ICE_HIT_Z).
+        if ((ice[i].hitMask & bit) || !playerCanBeHitAir(pls[k])) continue;
+        const s16 pz = isPlayerJumping(pls[k]) ? getPlayerJumpZ(pls[k]) : 0;
+        if (pz > 0) { if (bottom >= pz + TORA_ICE_AIR_TOP || top <= pz + TORA_ICE_AIR_BOT) continue; }
+        else if (bottom >= TORA_ICE_HIT_Z) continue;
         if (tabs((s16)(getPlayerHurtCX(pls[k]) - ice[i].x)) >= TORA_ICE_HIT_DX) continue;
         if (tabs((s16)(getPlayerY(pls[k]) - ice[i].lane)) > TORA_ICE_HIT_DY) continue;
         ice[i].hitMask |= bit;
         XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-        playerHitBarsKnockdown(pls[k], fromX, ice[i].dmg);
+        playerHitBarsKnockdownAir(pls[k], fromX, ice[i].dmg);
         hit = TRUE;
     }
     return hit;
@@ -303,12 +313,27 @@ static void toraManual(Tora* t, u8 a, u8 f) {
     SPR_setAnimAndFrame(t->sprite, a, f);
 }
 
+// (19/12) Salida por la puerta de la perforadora: Tora es mas alto que el hueco (73 px; Tora al 90% mide 81), asi que sale con la cabeza
+// agachada: se queda agachado mientras asoma (doorWait) y hasta que sus pies pasan de duckX (TORA_DUCK_OUT px a la izquierda de la puerta).
+#define TORA_DUCK_OUT 36
+// Camina agachado: los mismos 4 cuadros y el mismo ritmo que la caminata normal (para que no parezca que se desliza).
+static void toraDuck(Tora* t, u8 ticks) {
+    if (t->anim != TORA_ANIM_DUCK) {
+        t->anim = TORA_ANIM_DUCK;
+        t->walkT = 0;
+        SPR_setAutoAnimation(t->sprite, FALSE);
+        SPR_setAnimAndFrame(t->sprite, TORA_ANIM_DUCK, 0);
+    }
+    t->walkT++;
+    SPR_setFrame(t->sprite, (s16)((t->walkT / ticks) & 3));
+}
+
 static void toraNextDash(Tora* t) {
     t->dashT = (u16)(TORA_DASH_EVERY + (random() % TORA_DASH_RND));
 }
 
-void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
-               ToraTopAtFn topAt) {
+static void toraSpawnCore(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
+                          ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, s16 toY, u8 wait) {
     toraLoadPal();
     bossFlashReset(&t->flashLow);
     if (!t->sprite)
@@ -317,9 +342,13 @@ void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
     t->arenaLeft = arenaLeft;   t->arenaRight = arenaRight;
     t->laneTop = laneTop;       t->laneBot = laneBot;
     t->topAt = topAt;
-    // Entra caminando desde afuera, por la derecha, en el medio de la franja.
-    t->xq = (s16)((arenaRight + 72) * 4);
-    t->yq = (s16)(((laneTop + laneBot) / 2) * 4);
+    // Entra caminando desde afuera, por la derecha, en el medio de la franja (o desde donde se pida: la perforadora).
+    t->xq = (s16)(startX * 4);
+    t->yq = (s16)(startY * 4);
+    t->enterToX = toX;
+    t->enterToY = toY;
+    t->doorWait = wait;
+    t->duckX = wait ? (s16)(startX - TORA_DUCK_OUT) : (s16)-32768;
     t->dir = -1;
     t->ball = -1;
     t->flash = t->invuln = 0;
@@ -333,6 +362,18 @@ void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
         toraWalk(t, TORA_WALK_TICKS);
     }
 }
+
+void toraSpawn(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
+               ToraTopAtFn topAt) {
+    toraSpawnCore(t, arenaLeft, arenaRight, laneTop, laneBot, topAt, (s16)(arenaRight + 72),
+                  (s16)((laneTop + laneBot) / 2), (s16)(arenaRight - TORA_ENTER_DX),
+                  (s16)((laneTop + laneBot) / 2), 0);
+}
+void toraSpawnAt(Tora* t, s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot,
+                 ToraTopAtFn topAt, s16 startX, s16 startY, s16 toX, s16 toY, u8 wait) {
+    toraSpawnCore(t, arenaLeft, arenaRight, laneTop, laneBot, topAt, startX, startY, toX, toY, wait);
+}
+bool toraDoorWaiting(const Tora* t) { return t->state == TORA_ENTER && t->doorWait != 0; }
 
 bool toraIsGone(const Tora* t)  { return t->state == TORA_GONE; }
 bool toraJustArrived(const Tora* t) { return t->arrived; }
@@ -431,6 +472,7 @@ void toraUpdate(Tora* t, Player** pls, u8 nPl, s16 camX) {
     if (t->state == TORA_INACTIVE || t->state == TORA_GONE || !t->sprite) return;
     t->camX = camX;
     s16 x = (s16)(t->xq >> 2), y = (s16)(t->yq >> 2);
+    switch (t->state) { case TORA_TAUNT: case TORA_CHASE: case TORA_PUNCH: case TORA_DASH: case TORA_HURT: cpuAllyTarget(x, y, 0); break; default: break; }   // (03/12) co-op CPU
     Player* tgt = toraNearest(pls, nPl, x);
     s16 px = getPlayerHurtCX(tgt);
     s16 py = getPlayerY(tgt);
@@ -448,16 +490,19 @@ void toraUpdate(Tora* t, Player** pls, u8 nPl, s16 camX) {
     switch (t->state) {
 
     case TORA_ENTER:
-        toraWalk(t, TORA_WALK_TICKS);
+        if (t->doorWait || (t->xq >> 2) > t->duckX) toraDuck(t, TORA_WALK_TICKS);
+        else toraWalk(t, TORA_WALK_TICKS);
         t->dir = -1;
+        if (t->doorWait) { t->doorWait--; break; }     // (11/12) asoma por la puerta, sin avanzar
         t->xq -= 6;                                   // 1,5 px/f
-        if ((t->xq >> 2) <= t->arenaRight - TORA_ENTER_DX) {
+        if ((t->yq >> 2) < t->enterToY && (t->timer & 1)) t->yq += 4;   // (13/12) baja a su carril (1 px cada 2 cuadros; el clamp de abajo redondea a px)
+        if ((t->xq >> 2) <= t->enterToX) {
             // (24/10) Llego: se para y habla, con su globo.
             toraEnter(t, TORA_TAUNT);
             t->arrived = TRUE;
             toraManual(t, TORA_ANIM_WALK, 0);
             if (!t->say)
-                t->say = SPR_addSprite(&tora_ice_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+                t->say = SPR_addSprite(LRES(tora_ice_bubble), -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (t->say) SPR_setDepth(t->say, SPR_MIN_DEPTH);
         }
         break;
@@ -609,3 +654,4 @@ void toraRelease(Tora* t) {
     t->ball = -1;
     toraIceReleaseAll();
 }
+#endif // TMNT_FULL

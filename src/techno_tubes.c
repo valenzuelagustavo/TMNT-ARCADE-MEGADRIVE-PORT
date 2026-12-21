@@ -7,6 +7,8 @@
 #include "level8_1_far.h"   // techno_tube, techno_spray
 #include "audio.h"
 #include "enemy.h"          // sprVramFits
+#include "enemies.h"        // (20/12) explosion_sprite
+#include "sfx_mix.h"        // (20/12) sfxBoom
 
 #define TT_HITS           1        // golpes para destruirla
 #define TT_HIT_CD        14        // un golpe por swing
@@ -57,6 +59,7 @@ typedef struct {
     u8      st;
     bool    done;          // rota: la fila no vuelve a disparar
     s16     lane;          // lane (pies) de la boquilla que salio
+    bool    low;           // (09/12) es la boquilla de ABAJO de la fila: cubre tambien el borde de abajo del piso
     u16     t;
     u8      hits;
     u8      hitCd;
@@ -66,6 +69,42 @@ typedef struct {
 } Tube;
 
 static Tube tubes[TT_ROWS];
+
+// (20/12, Gustavo) Al romper una boquilla sale la explosion chica (explosion_sprite: la del TNT de los foot soldiers,
+// 64x64, 7 cuadros de 6, en PAL2 = la paleta de los soldiers, como en la autopista). Una por fila. Si no hay VRAM en ese
+// cuadro se reintenta hasta TT_BOOM_TRY cuadros (como boomAt del 5-1); el sonido sale en el acto.
+#define TT_BOOM_T        42
+#define TT_BOOM_TRY      30
+static struct { Sprite* s; s16 x, feet; u8 t; u8 wait; } ttBoom[TT_ROWS];
+
+static void boomFree(u8 r) {
+    if (ttBoom[r].s) { SPR_releaseSprite(ttBoom[r].s); ttBoom[r].s = NULL; }
+    ttBoom[r].wait = 0;
+}
+
+static void boomStart(u8 r, s16 cx, s16 feet) {
+    boomFree(r);
+    sfxBoom(15);
+    ttBoom[r].x = cx; ttBoom[r].feet = feet; ttBoom[r].t = 0; ttBoom[r].wait = TT_BOOM_TRY;
+}
+
+static void boomUpdate(s16 camX, s16 camY) {
+    for (u8 r = 0; r < TT_ROWS; r++) {
+        if (!ttBoom[r].s) {
+            if (!ttBoom[r].wait) continue;
+            ttBoom[r].wait--;
+            if (!sprVramFits(explosion_sprite.maxNumTile)) continue;
+            ttBoom[r].s = SPR_addSprite(&explosion_sprite, -64, -64, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+            if (!ttBoom[r].s) continue;
+            ttBoom[r].wait = 0; ttBoom[r].t = 0;
+            SPR_setDepth(ttBoom[r].s, (s16)(-ttBoom[r].feet - 2));   // delante de la boquilla
+        } else if (++ttBoom[r].t >= TT_BOOM_T) {
+            boomFree(r);
+            continue;
+        }
+        SPR_setPosition(ttBoom[r].s, (s16)(ttBoom[r].x - 32 - camX), (s16)(ttBoom[r].feet - 60 - camY));
+    }
+}
 
 static s16 iabs(s16 v) { return (s16)(v < 0 ? -v : v); }
 
@@ -82,6 +121,7 @@ static void tubeFree(Tube* b) {
 void ttInit(void) {
     for (u8 i = 0; i < TT_ROWS; i++) {
         tubes[i].s = NULL; tubes[i].sp = NULL; tubes[i].st = TS_OFF; tubes[i].done = FALSE;
+        ttBoom[i].s = NULL; ttBoom[i].wait = 0;
     }
 }
 
@@ -91,7 +131,7 @@ bool ttBusy(void) {
 }
 
 void ttRelease(void) {
-    for (u8 i = 0; i < TT_ROWS; i++) tubeFree(&tubes[i]);
+    for (u8 i = 0; i < TT_ROWS; i++) { tubeFree(&tubes[i]); boomFree(i); }
 }
 
 // Dispara la fila 'r' si una tortuga esta en la zona y en la lane de una de sus boquillas.
@@ -105,13 +145,18 @@ static void tryTrigger(u8 r, Player** pls, u8 nPl, s16 laneB) {
         s16 y = getPlayerY(pls[k]);
         for (u8 p = 0; p < TT_PLACES; p++) {
             s16 lane = (s16)(laneB - places[p]);
-            if (iabs((s16)(y - lane)) >= TT_DY) continue;
+            // (09/12) Reporte de un tester (v0.7.1a, 6-1 / Technodrome): "para pasar los congeladores alcanza con ir por
+            // debajo". Las boquillas de abajo estan a 12 / 24 px del borde del piso con +-8, y la tortuga camina hasta el
+            // borde (offset 0): quedaba una franja libre de 4-16 px. La boquilla de abajo (la de lane mas grande) ahora cubre
+            // tambien todo lo que esta MAS ABAJO que ella, hasta el borde.
+            const bool lowest = (p == 0);
+            if (lowest ? (y < (s16)(lane - TT_DY)) : (iabs((s16)(y - lane)) >= TT_DY)) continue;
             if (!sprVramFits(techno_tube.maxNumTile)) return;
             b->s = SPR_addSprite(&techno_tube, -64, -64, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
             if (!b->s) return;
             SPR_setAutoAnimation(b->s, FALSE);
             SPR_setAnimAndFrame(b->s, 0, 0);
-            b->st = TS_ACTIVE; b->t = 0; b->lane = lane;
+            b->st = TS_ACTIVE; b->t = 0; b->lane = lane; b->low = lowest;
             b->hits = 0; b->hitCd = 0; b->hitMask = 0;
             return;
         }
@@ -164,7 +209,8 @@ void ttUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, s16 laneT, s16 laneB,
                             if (!playerCanBeHitAir(pls[k])) continue;
                             s16 fwd = (s16)(nx - getPlayerHurtCX(pls[k]));   // + = a la izquierda
                             if (fwd < TT_REACH_NEAR || fwd > TT_REACH_FAR) continue;
-                            if (iabs((s16)(getPlayerY(pls[k]) - b->lane)) > TT_DY) continue;
+                            s16 dyl = (s16)(getPlayerY(pls[k]) - b->lane);   // + = mas abajo que la boquilla
+                            if (b->low ? (dyl < -TT_DY) : (iabs(dyl) > TT_DY)) continue;   // (09/12) la de abajo cubre hasta el borde
                             if (getPlayerJumpZ(pls[k]) > TT_JUMP_MAX) continue;
                             b->hitMask |= bit;
                             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
@@ -197,6 +243,7 @@ void ttUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, s16 laneT, s16 laneB,
                     frame = TF_DEAD;
                     showSpray = FALSE;
                     addPlayerScore(pls[k], 1);
+                    boomStart(r, nx, b->lane);      // (20/12) la explosion chica
                 }
                 break;
             }
@@ -217,4 +264,5 @@ void ttUpdate(Player** pls, u8 nPl, s16 camX, s16 camY, s16 laneT, s16 laneB,
             SPR_setDepth(b->sp, (s16)(-b->lane + 1));
         }
     }
+    boomUpdate(camX, camY);                         // (20/12)
 }

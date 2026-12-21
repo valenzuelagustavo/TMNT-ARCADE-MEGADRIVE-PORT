@@ -194,7 +194,7 @@ SPEC = {
                         'pt': [('Esse é o insulto', 'l'), ('final!', 'r')]},
     'any_prettier':    {'es': [('¡Y no se ponen', 'l'), ('más bonitos!', 'r')],
                         'pt': [('E eles não ficam', 'l'), ('mais bonitos!', 'r')]},
-    'watch_mouth':     {'es': [('¡Cuida esa boca,', 'l'), ('baboso!', 'r')],
+    'watch_mouth':     {'es': [('¡Cuida tu boca,', 'l'), ('baboso!', 'r')],      # (06/12) como la voz nueva: cuida_tu_boca_baboso.wav
                         'pt': [('Olha essa boca,', 'l'), ('seu nojento!', 'r')]},
     'cork_screw':      {'es': [('¡Oh no, otra vez ese', 'l'), ('sacacorchos gigante!', 'r')],
                         'pt': [('Ah não, de novo esse', 'l'), ('saca-rolhas gigante!', 'r')]},
@@ -206,7 +206,7 @@ SPEC = {
     'lets_move':       {'es': [('¡Vámonos!', 'c')], 'pt': [('Vamos nessa!', 'c')]},
     'hang_on_guys':    {'es': [('¡Sujétense!', 'c')], 'pt': [('Segurem aí!', 'c')]},
     'pizza_time':      {'es': [('¡Hora de', 'c'), ('pizza!', 'c')], 'pt': [('Hora da', 'c'), ('pizza!', 'c')]},
-    'youre_dead':      {'es': [('¡Muerto,', 'l'), ('cabezota!', 'r')],
+    'youre_dead':      {'es': [('¡Estás', 'l'), ('muerto!', 'r')],      # (06/12) como la voz nueva: estas_muerto.wav
                         'pt': [('Tá morto,', 'l'), ('cabeça-oca!', 'r')]},
     'do_not_resist':   {'es': [('¡No se', 'l'), ('resistan!', 'r')],
                         'pt': [('Não resista', 'l'), ('a nós!', 'r')]},
@@ -222,8 +222,13 @@ SPEC.update({
                          'pt': [('Venham pegar,', 'l'), ('cabeça-oca!', 'r')]},
     'kiss_bubble':      {'es': [('¡Te debo una!', 'c')], 'pt': [('Te devo uma', 'c')]},
 })
+SPEC['spring_is_here'] = {'es': [('¡Llegó la', 'l'), ('primavera!', 'r')],
+                          'pt': [('Chegou a', 'l'), ('primavera!', 'r')]}
 SPEC['we_got_to_save_splinter'] = {'es': [('¡Salvemos a', 'l'), ('Splinter!', 'r')],
                                    'pt': [('Vamos salvar', 'l'), ('o Splinter!', 'r')]}
+# (15/12) Slash (cloaca, 3-1) al caer en la plataforma: "You're history, slimeballs!" (voz nueva). Forma de any_prettier (96x32).
+SPEC['youre_history_slimeballs'] = {'es': [('¡Son historia,', 'l'), ('babosos!', 'r')],
+                                    'pt': [('Já eram,', 'l'), ('seus nojentos!', 'r')]}
 TWO_LINE_BASES = (12, 22)
 ONE_LINE_BASE = {64: 18}
 
@@ -241,7 +246,11 @@ EXTRA = {
 
 # --- plantilla inglesa de "We gotta save Splinter" (30/11): no existe en el arcade como PNG, el usuario paso una captura 3,2x de un
 # globo 64x32. Se rehace con la forma de hang_on_guys (mismo contorno/cola) y la fuente de arriba, 2 lineas (bases 12 y 22).
-EN_TEMPLATES = {'we_got_to_save_splinter': ('hang_on_guys', [('We gotta', 'l'), ('save Splinter', 'r')])}
+EN_TEMPLATES = {'we_got_to_save_splinter': ('hang_on_guys', [('We gotta', 'l'), ('save Splinter', 'r')]),
+                 # (07/12) cutscene de la primavera (SCENE_CUT_CITY): la tortuga dice "Spring is here!" (sin voz)
+                 'spring_is_here': ('hang_on_guys', [('Spring', 'l'), ('is here!', 'r')]),
+                 # (15/12) Slash (3-1) al caer en la plataforma (voz nueva youre_history_slimeballs.wav)
+                 'youre_history_slimeballs': ('any_prettier', [("You're history,", 'l'), ('slimeballs!', 'r')])}
 
 
 def make_en_templates():

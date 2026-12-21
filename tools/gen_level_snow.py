@@ -127,7 +127,7 @@ SIGNS = [(210, 200)]
 # 3312; el blanco corrido a la derecha para no tapar el cartel LAP CLAP del
 # alambrado (x 2380..2424).
 PIZZA_BASE = 128
-PIZZA = [('pizza hut gold  com neve.png', 1100), ('pizza hut white com neve.png', 2440)]
+PIZZA = [('pizza hut white.png', 1100), ('pizza hut white.png', 2440)]   # (03/12) los dos con el cartel blanco nuevo (sin nieve arriba)
 
 # (22/10) EL TRACTOR (trator.png: 2 cuadros, su PROPIA paleta -los indices 6-11
 # son sus amarillos-, va en PAL3). Sale snow_trator.png: 2 celdas de TRAC_CELL
@@ -395,11 +395,15 @@ def main():
         h, w = bench.shape
         dst = items[by - h + 1:by + 1, bx:bx + w]
         dst[bench != 0] = bench[bench != 0]
+    # (03/12) Las patas de los carteles llegan a PIZZA_BASE (128 >= OBST_Y0): sin esta mascara contaban como
+    # obstaculo (pared hasta 156 en 3 columnas). Estan detras de la franja caminable: no bloquean.
+    pizzaMask = np.zeros(items.shape, bool)
     for name, px in PIZZA:
         art = crop_art(load_any(name)[0])
         h, w = art.shape
         dst = items[PIZZA_BASE - h + 1:PIZZA_BASE + 1, px:px + w]
         dst[art != 0] = art[art != 0]
+        pizzaMask[PIZZA_BASE - h + 1:PIZZA_BASE + 1, px:px + w] |= (art != 0)
     floor, fx0 = floor_periodic(floor)
     front = over(fence, floor, items)
     W = front.shape[1]
@@ -481,7 +485,7 @@ def main():
     for c in range(TW):
         bot = 0
         for x in range(c * 8, c * 8 + 8):
-            ys = [y for y in range(OBST_Y0, H) if items[y, x] != 0 and items[y, x] not in GROUND]
+            ys = [y for y in range(OBST_Y0, H) if items[y, x] != 0 and items[y, x] not in GROUND and not pizzaMask[y, x]]
             if ys:
                 bot = max(bot, max(ys))
         if bot:

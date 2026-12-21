@@ -3,6 +3,7 @@
 
 #include <genesis.h>
 #include "resources.h"
+#include "build_config.h"  // (07/12) TMNT_LITE / TMNT_FULL (INTRO_TITLE_PCM, escenas que LITE saltea)
 #include "music_ids.h"      // (28/11) music_<tema>: punteros dentro del paquete XGM2 music_pack (tools/gen_music_pack.py)
 
 // Definición de ID de cada escena para la máquina de estados
@@ -64,7 +65,9 @@ typedef enum {
     SCENE_STAFF_CREDITS,// (18/10) Creditos con los cuadros de las tortugas (ending.c)
     SCENE_GAME_OVER,
     SCENE_HISCORE_ENTRY,// (20/10) carga de iniciales (hiscore.c)
-    SCENE_HISCORE_BOARD // (20/10) "BEST 10 PLAYERS"
+    SCENE_HISCORE_BOARD,// (20/10) "BEST 10 PLAYERS"
+    SCENE_DEMO,         // (10/12) modo atracto: un nivel al azar jugado por la CPU (demo.c), antes de los perfiles
+    SCENE_LANGUAGE      // (16/12) seleccion de idioma (lang_select.c), solo TMNT_MULTILANG: despues del logo de SEGA
 } SceneId;
 
 // (03/11) MODO DE JUEGO (pantalla showModeSelect, scenes.c).
@@ -83,11 +86,16 @@ SceneId gameModeSkip(SceneId s);
 // en sus DOS lugares: la intro (intro_arcade.c, CH2) y la cinematica "Fire!!" + titulo de
 // la Scene 1 (cinematic_fire.c / showScene11Title, CH3 porque CH2 lleva las voces).
 // 0 = el vgm de siempre.
+#if TMNT_SLIM
+#define INTRO_TITLE_PCM 0   // (07/12) LITE y (12/12) MEGA5: sin la intro cantada; suena el vgm "Opening Demo" (music_intro_arcade, ver tools/gen_lite_res.py)
+#else
 #define INTRO_TITLE_PCM 1   // (29/11) PRUEBA 3: activo, ahora a 6650 Hz (halfRate). 0 = vgm + voces sueltas (INTRO_VOICE en intro_arcade.c)
+#endif
 #define INTRO_TITLE_PCM_CINE_CH  SOUND_PCM_CH3
 
 // Prototipos de las funciones de cada escena
 SceneId showSegaIntro();
+SceneId showLanguageSelect(void);   // (16/12) lang_select.c
 SceneId showKonamiIntro();
 SceneId showPoweredByIntro();
 SceneId showSGDKIntro();
@@ -127,14 +135,18 @@ SceneId showCutVan(void);   // (23/10) el choque de la camioneta (cut_scenes.c)
 SceneId showCutShredderApril(void);   // (28/10) Rocksteady provoca, Shredder se lleva a April (cut_scenes.c)
 SceneId showCutSkate(void);          // (23/11) las 4 tortugas en patineta tras el jefe Mouser (cut_scenes.c)
 SceneId showCutTechnodrome(void);   // (29/10) el Technodrome y Leo: "There it is" (cut_scenes.c)
+SceneId showCutCity(void);          // (07/12) la ciudad congelada se descongela y la tortuga dice "Spring is here!" (cut_scenes.c)
 SceneId showCutSplinter(void);   // (27/10) Splinter: "Thank you, my turtles!" (cut_scenes.c)
 SceneId showEpilogue();
 SceneId showStaffCredits();
 SceneId showGameOver();
+SceneId showDemo(void);     // (10/12) demo del modo atracto (demo.c)
+extern bool demoMode;       // (10/12) TRUE mientras se juega la demo (demo.h)
 
 // Arranca una pista con el volumen dado (XGM2 permite regular volumen en vivo).
 // Vive en scenes.c y la usan tambien los modulos de escena sueltos.
 void playMusicVol(const u8* track, u16 vol);
+const u8* musicLastTrack(void);          // (07/12) el ultimo tema pedido con playMusicVol
 
 // (28/11) Arranca un tema SIN tocar volumen ni bgmEnabled: si es del paquete (music_pack) hace XGM2_load + XGM2_playTrack(indice),
 // si no, XGM2_play. Usar esto (o playMusicVol) en vez de XGM2_play(music_xxx), que con los temas del paquete NO funciona.
@@ -156,6 +168,14 @@ void victoryMusicEnd(void);
 // (niveles, jefes, menus, game over, tema del titulo). Los efectos y las voces siguen. playMusicVol, el jingle
 // de game over, la pantalla de continue y el tema PCM del titulo la respetan; el SOUND TEST no (es explicito).
 extern bool bgmEnabled;
+
+// (11/12) La opcion MUSIC de OPTIONS pasa de ON/OFF a VOLUMEN: bgmLevel 0 (OFF) .. BGM_LEVEL_MAX (10 = como antes).
+// bgmEnabled = (bgmLevel != 0), asi que todo lo que ya miraba bgmEnabled sigue igual. musicScaleVol(vol) devuelve el volumen
+// FM/PSG (0..100) que pide el codigo, escalado por el nivel elegido: todo XGM2_setFMVolume/PSGVolume suelto debe pasar por ahi
+// (playMusicVol ya lo hace). Los PCM (efectos, voces, el titulo cantado de la intro) NO se escalan: XGM2 no regula su volumen.
+#define BGM_LEVEL_MAX 10
+extern u8 bgmLevel;
+u16 musicScaleVol(u16 vol);
 
 // Función auxiliar para limpiar la pantalla entre escenas.
 // keepAudio = TRUE: no detiene la música (para transiciones con música continua).

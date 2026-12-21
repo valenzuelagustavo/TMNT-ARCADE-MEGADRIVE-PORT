@@ -7,10 +7,11 @@
 //
 // pal_sewer / bg_sewer_tiles / bg_sewer_map
 //             El fondo, filas 0..255 (1248x256 = 156x32 tiles): la camara sube
-//             32 px sobre el recorte viejo (camYMin en level3_1.c). 2450 tiles
-//             unicos: NO entra en un IMAGE, va en el formato ancho de
-//             stage_bg.c y se streamea por columnas. Peor caso en 42
-//             columnas: 861. PAL0, con el agua animada (indices 1 y 14).
+//             32 px sobre el recorte viejo (camYMin en level3_1.c). 2443 tiles
+//             unicos (fondo NUEVO del 09/12, bg_sewer_nuevo.png): NO entra en
+//             un IMAGE, va en el formato ancho de stage_bg.c y se streamea por
+//             columnas. Peor caso en 42 columnas: 767 (18/12: con los tiles casi iguales unificados, antes 861). PAL0, con el agua
+//             animada (indices 14 y 15).
 // bg_sewer_fg Los caños que pasan por DELANTE, mismas 256 filas: entran
 //             enteros y se dibujan en BG_A con prioridad alta. PAL0, el
 //             indice 0 transparente.

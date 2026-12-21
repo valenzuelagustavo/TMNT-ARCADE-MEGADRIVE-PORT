@@ -34,7 +34,7 @@ SPRITE parking_meter_fly   "sprites/parking_meter_fly_gen.png"   7 8 FAST 0
 // Tiene paleta PROPIA (15 colores): va en PAL3, que en el 2-1 esta libre
 // hasta que aparece Bebop (ver level2_1.c). time 30 = medio segundo por frame.
 // -----------------------------------------------------------------------------
-SPRITE tv_april "sprites/tv_april.png" 7 6 FAST 30
+// (17/12) tv_april: movido a props_2_1_far.res (NEAR -> FAR, mas lugar en los 3 MB)
 
 // Globos de dialogo de la TV (27/09). 64x32 (8x4 tiles, 32 tiles cada uno;
 // nunca conviven: primero uno y despues el otro). Llegaron con paleta propia

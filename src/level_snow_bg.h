@@ -5,7 +5,7 @@
 #define LVLSNOW_W          3312  // ancho del nivel (px)
 #define LVLSNOW_BG_W       414   // frente: celdas
 #define LVLSNOW_BG_ROWS    28
-#define LVLSNOW_BG_TILES   1250  // frente: tiles unicos
+#define LVLSNOW_BG_TILES   1230  // frente: tiles unicos
 #define LVLSNOW_BG_WORST   376   // frente: peor caso en 42 columnas
 #define LVLSNOW_FLAKES     8     // tiles de copos (snow_flakes)
 #define LVLSNOW_WALK_Y_MIN 132   // tope de los pies fuera de los obstaculos

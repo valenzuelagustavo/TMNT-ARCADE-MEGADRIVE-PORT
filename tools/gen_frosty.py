@@ -4,7 +4,7 @@
 #
 # Fuente: res/images/lvl_central_park/frosty-sheet.png (353x129 desde el 27/10 (noche): Gustavo la volvio a achicar al 75%, una paleta de 16;
 # el indice 0 es transparente). Salida (misma paleta, mismos indices):
-#   frosty_snow.png    muneco: [0 en el piso, 1 saltando]
+#   frosty_snow.png    muneco: [0 en el piso, 1 saltando, 2 sin nariz, 3 regenerandola]
 #   frosty_break.png   se rompe el disfraz: [0, 1, 2]
 #   frosty_bot.png     robot: [0 piso, 1-2 saltando, 3 golpeado, 4 muerto,
 #                              5 sin nariz, 6 regenerando]
@@ -96,6 +96,36 @@ def layout(frames, W, anchor_left=None):
     return pl, FEET, H
 
 
+# (07/12) El muneco tambien dispara la nariz (como el robot): 2 cuadros mas, sacados del de "en el piso" (cuadro 0).
+#   2 = sin nariz, 3 = regenerandola (la mitad de la zanahoria). La zanahoria son los indices 1 (borde), 11, 13 y 15 en
+#   x 24..35, y 25..28 del cuadro (40 px de ancho); lo que cae sobre la cabeza (x <= 28) se rellena con el celeste de la cara.
+CARROT_IDX  = (1, 11, 13, 15)
+CARROT_BOX  = (24, 36, 25, 29)      # x0, x1, y0, y1 (sin incluir el ultimo)
+CARROT_HEAD_X = 28                  # hasta aca llega la cabeza en esas filas
+CARROT_FACE = 10                    # celeste de la cara
+CARROT_HALF_X = 31                  # al regenerar se ve hasta esta columna
+CARROT_STRAY = ((29, 24),)           # pixel gris suelto del borde de la zanahoria (solo en el cuadro sin nariz)
+
+
+def snow_nose_frames(sheet, W):
+    f0 = sheet[:, :W]
+    x0, x1, y0, y1 = CARROT_BOX
+    nonose = f0.copy()
+    regen = f0.copy()
+    for yy in range(y0, y1):
+        for xx in range(x0, x1):
+            v = f0[yy, xx]
+            carrot = v in CARROT_IDX or (xx >= x0 + 2 and v in (3, 7))
+            if not carrot:
+                continue
+            nonose[yy, xx] = CARROT_FACE if xx <= CARROT_HEAD_X else 0
+            if xx > CARROT_HALF_X:
+                regen[yy, xx] = CARROT_FACE if xx <= CARROT_HEAD_X else 0
+    for xx, yy in CARROT_STRAY:
+        nonose[yy, xx] = 0
+    return np.concatenate([sheet, nonose, regen], axis=1)
+
+
 def build(name, frames, W):
     pl, FEET, H = layout(frames, W)
     sheet = np.zeros((H, W * len(frames)), np.uint8)
@@ -108,10 +138,14 @@ def build(name, frames, W):
             for xx in range(sub.shape[1]):
                 if sub[yy, xx]:
                     sheet[y0 + yy, i * W + dx + xx] = sub[yy, xx]
+    nf = len(frames)
+    if name == 'frosty_snow':
+        sheet = snow_nose_frames(sheet, W)
+        nf += 2
     o = Image.fromarray(sheet, 'P')
     o.putpalette(pal)
     o.save(OUT + name + '.png', transparency=0)
-    print(name, 'W', W, 'H', H, 'FEET', FEET, 'frames', len(frames))
+    print(name, 'W', W, 'H', H, 'FEET', FEET, 'frames', nf)
     return W, H, FEET
 
 

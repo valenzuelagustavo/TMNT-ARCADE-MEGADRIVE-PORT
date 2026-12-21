@@ -7,7 +7,7 @@
 #define LVL21_MAP_W      320
 #define LVL21_MAP_H      80
 #define LVL21_SECTIONS   13
-#define LVL21_RING_TILES 832
+#define LVL21_RING_TILES 784
 #define LVL21_PRELOAD_PX 16
 #define LVL21_LOAD_TILES_PER_FRAME 128
 

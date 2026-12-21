@@ -45,12 +45,14 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
 #include "heap_guard.h"   // (30/11) heapGuardFix cada cuadro
 #include "scene_players.h"   // (01/12) pool compartido de Player (fuera de la pila)
 #include "difficulty.h"  // (20/10) foot soldiers extra por oleada
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "hurry.h"           // (06/12) cartel HURRY UP! (todos los niveles)
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "level8_1.h"          // pal_techno, techno_tiles/map, techno_elevator
 #include "level1.h"            // hud_font
@@ -176,7 +178,8 @@ static void elevSfxPlay(void) {
 #define CAM_MAX_SPEED_X       4
 #define FOOT_DX  (PLAYER_SPRITE_W / 2)
 #define L8_MAX_ALIVE_1P       3
-#define L8_MAX_ALIVE_2P       2
+// (04/12) 2P 2 -> 3 (pedido de Gustavo).
+#define L8_MAX_ALIVE_2P       3
 
 // (11/11) ESPACIAR LAS ENTRADAS (ver STAGE_SPAWN_GAP en stage_level.c): un soldier por vez y con
 // la cola de DMA del cuadro baja; si nunca baja, pasados SPAWN_FORCE cuadros entra igual.
@@ -229,6 +232,7 @@ static void pizzaUpdate8(Player** pls, u8 nPl, s16 camX, s16 camY) {
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
             if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+            if (!cpuAllyMayEat(p)) continue;   // (03/12) co-op CPU: solo con la barra baja
             s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
             if (fx < L8_PZ_X + L8_PZ_BOX_X0 - L8_PZ_PICK_DX || fx > L8_PZ_X + L8_PZ_BOX_X1 + L8_PZ_PICK_DX) continue;
             s16 dy = (s16)(p->y - L8_PZ_FEET);
@@ -299,20 +303,18 @@ typedef enum { PH_TOP, PH_RIDE, PH_BOTTOM } TechnoPhase;
 #define L8_FDOOR_STEP      12          // cuadros de reloj por cuadro de animacion (1..4)
 #define L8_FDOOR_HOLD      16          // cuadros con la puerta abierta antes de descartarla y soltar al 1ro
 #define D L8_SIDE_DOOR
-// (14/11) Columnas con laser (techno_hazards.c, x 560/614/668): al llegar a L8_PIL_TRIG (pies del lider) la
-// camara se traba en L8_PIL_LOCK (las 3 a la vista) hasta que las 3 estan rotas (thPillarsAllDead); despues
-// se destraba y la oleada de la puerta (x 760) la vuelve a trabar en 632.
-#define L8_PIL_TRIG   500
-#define L8_PIL_LOCK   380
+// (14/11) Columnas con laser (techno_hazards.c): la camara se trababa en 380 hasta romper las 3.
+// (20/12, Gustavo) Ya no: las columnas (ahora en x 500/554/608) se pasan caminando y la camara se frena recien con la
+// oleada de la puerta, cuando ya quedaron fuera de pantalla (ver topWaves).
 typedef struct { s16 trigX, lockX; u8 n; s8 side[TW_MAX]; u8 type[TW_MAX]; } TechnoWave;
 static const TechnoWave topWaves[] = {
     {  200,    0, 3, { +1, -1, +1 },             { W, W, W } },
     // (14/11) Zona de las columnas con laser: la 1ra oleada de la zona (x 540, 4 blancos) y la de x 820
-    // (blancos y lanzas) se sacaron por rendimiento. La camara se traba en L8_PIL_LOCK mientras haya
-    // columnas en pie (ver L8_PIL_*, mas abajo) y despues salen los 3 morados por la puerta.
-    // (23/10) 3 morados por el hueco de la puerta (14/11: camara en 632, que solo deja ver la ultima
-    // columna; la puerta queda en x 136-167 de pantalla).
-    {  760,  632, 3, { D, D, D },                { P, P, P } },
+    // (blancos y lanzas) se sacaron por rendimiento.
+    // (23/10) 3 morados por el hueco de la puerta (camara en 632; la puerta queda en x 136-167 de pantalla).
+    // (20/12, Gustavo) trigX 760 -> 804: se dispara (y se abre la puerta) recien con la camara ya en 632 (camara = pies - 172),
+    // cuando la ultima columna (x 608) ya salio por la izquierda. Hasta ahi la camara no se frena.
+    {  804,  632, 3, { D, D, D },                { P, P, P } },
     // {  820,  640, 4, { -1, +1, +1, -1 },         { W, S, W, S } },   // (14/11) desactivada
     // (26/10) Las oleadas de x 1080 (blancos del cuchillo + morados) y x 1300
     // (morados + lanzas) se sacaron: de x 1040 a 1390 (el piso de los
@@ -348,12 +350,24 @@ static const TechnoWave botWaves[] = {
 #define L8_ROB_SPAWN_DX 210          // 1er robot: borde izquierdo de pantalla + esto (los otros, 40 menos cada uno)
 static Robot rob8[L8_ROB_N];
 
-static bool rob8Spawn(u8 i, s16 camX) {
+// (17/12) Los mismos 3 robots, ARRIBA, despues de la oleada de la puerta de los foots (topWaves[L8_ROB_TOP_WAVE], x 760): cuando
+// caen los 3 morados que salen por el hueco la camara sigue trabada y salen los robots; recien cuando se destruyen los 3 se suelta.
+// Las lanes son las de arriba (L8_TOP_LANE_T / _B) y el tope derecho es el borde de pantalla (la camara esta quieta).
+#define L8_ROB_TOP_WAVE     1        // indice en topWaves de la oleada de la puerta
+#define L8_ROB_TOP_START   40        // cuadros entre que cae el ultimo foot y sale el 1er robot
+#define L8_ROB_TOP_MAX_PAD 24        // tope derecho de arriba: borde derecho de pantalla - esto
+
+static bool rob8Spawn(u8 i, s16 camX, bool top) {
     if (!sprVramFits(robot_whip.maxNumTile)) return FALSE;
-    static const s16 laneY[L8_ROB_N] = { 2716, 2756, 2796 };
+    static const s16 laneBot[L8_ROB_N] = { 2716, 2756, 2796 };
+    static const s16 laneTop[L8_ROB_N] = {  148,  188,  228 };
     robotInit(&rob8[i]);
-    robotSetBounds(&rob8[i], (s16)(camX + L8_ROB_MIN_DX), L8_ROB_MAX_X, L8_BOT_LANE_T, L8_BOT_LANE_B);
-    robotSpawn(&rob8[i], (s16)(camX + L8_ROB_SPAWN_DX - i * 40), laneY[i]);
+    if (top)
+        robotSetBounds(&rob8[i], (s16)(camX + L8_ROB_MIN_DX), (s16)(camX + SCREEN_W - L8_ROB_TOP_MAX_PAD),
+                       L8_TOP_LANE_T, L8_TOP_LANE_B);
+    else
+        robotSetBounds(&rob8[i], (s16)(camX + L8_ROB_MIN_DX), L8_ROB_MAX_X, L8_BOT_LANE_T, L8_BOT_LANE_B);
+    robotSpawn(&rob8[i], (s16)(camX + L8_ROB_SPAWN_DX - i * 40), top ? laneTop[i] : laneBot[i]);
     return TRUE;
 }
 
@@ -620,7 +634,7 @@ SceneId showScene81() {
     clearScene();
 
     const u8  nPlSetup  = numJugadores();
-    const u16 barBlocks = (u16)((nPlSetup > 2) ? MAX_PLAYERS : 2) * HUD_VRAM_PER_PLAYER;
+    const u16 barBlocks = (u16)2 * HUD_VRAM_PER_PLAYER;
     const u16 elevTiles = techno_elevator.tileset->numTile;
 
     // VRAM: HUD | ascensor | cache del mapa | columnas/laser (18/10) | sprites.
@@ -672,8 +686,8 @@ SceneId showScene81() {
 
     // (01/12) Pool compartido en RAM fija, no en la pila (ver scene_players.h): 672 B menos de pila.
     memset(scenePlayers, 0, sizeof(scenePlayers));
-    Player* pls[MAX_PLAYERS] = { &scenePlayers[0], &scenePlayers[1], &scenePlayers[2], &scenePlayers[3] };
-    static const u8 frac[MAX_PLAYERS] = { 40, 65, 20, 85 };
+    Player* pls[MAX_PLAYERS] = { &scenePlayers[0], &scenePlayers[1] };
+    static const u8 frac[MAX_PLAYERS] = { 40, 65 };
     for (u8 k = 0; k < nPl; k++) {
         s16 y = (s16)(L8_TOP_LANE_T + ((L8_TOP_LANE_B - L8_TOP_LANE_T) * frac[k]) / 100);
         initPlayer(pls[k], playerChar(k), playerJoy(k), PAL1, L8_START_X, y);
@@ -684,7 +698,7 @@ SceneId showScene81() {
         setPlayerCamera(pls[k], cameraX);
     }
 
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -716,6 +730,7 @@ SceneId showScene81() {
     u8   robSt = 0;                    // (18/11) robots del latigo: 0 sin salir, 1 en pelea, 2 destruidos
     u8   robSpawned = 0;
     u16  robCd = 0, robWait = 0;
+    u8   robTopSt = 0;                 // (17/12) robots de la puerta de los foots (arriba): 0 sin salir, 1 en pelea, 2 destruidos
     bool bossStarted = FALSE;
     u8   bossMusicDelay = 0;     // (16/11) frames hasta arrancar el tema del jefe (tras el XGM2_stop)
     u8   bossDoorSfxDelay = 0;   // (16/11) frames hasta el portazo (capsule_door_sfx)
@@ -734,8 +749,7 @@ SceneId showScene81() {
     u8  waveSpawned = 0;
     u8  waveTot     = 0;               // (20/10) n + extra de la dificultad
     s16 camLockX    = -1;
-    bool pilHold    = FALSE;           // (14/11) camara trabada por las columnas
-    bool pilDone    = FALSE;           // (14/11) ya se rompieron las 3
+    const bool pilHold = FALSE;        // (14/11) camara trabada por las columnas. (20/12) ya no se traba (ver el comentario de las columnas, arriba)
     u8  arm         = 0;               // frames con todos encima del ascensor
     u16 spawnWait   = 0;               // (10/10) frames sin poder hacer entrar al siguiente
     u16 doorCd      = 0;               // (23/10) espera entre los que salen por la puerta
@@ -752,7 +766,7 @@ SceneId showScene81() {
         target[i]      = pal_techno.data[i];
         target[16 + i] = playerSheetPalette()[i];
         target[32 + i] = enemySheetPalette()[i];
-        target[48 + i] = foot_soldier_white.palette->data[i];
+        target[48 + i] = foot_soldier_white_mega.palette->data[i];
     }
     for (u8 k = 0; k < nPl; k++) updatePlayer(pls[k]);
     drawPlayers(pls, nPl, cameraX, cameraY);
@@ -776,6 +790,7 @@ SceneId showScene81() {
     u16  endT = 0;
     pauseReset();
     idleMissileReset();
+    hurryReset();
     playerBadgeReset();   // (12/11)
     while (running) {
         jump = pausePoll(pls, nPl);
@@ -849,18 +864,7 @@ SceneId showScene81() {
                 camLockX = wave->lockX;
                 if (camLockX < cameraX) camLockX = cameraX;
             }
-            // (14/11) Columnas: traba la camara y la suelta cuando estan las 3 rotas.
-            if (!pilDone) {
-                if (!pilHold && leadFeetX >= L8_PIL_TRIG) {
-                    pilHold = TRUE;
-                    camLockX = L8_PIL_LOCK;
-                    if (camLockX < cameraX) camLockX = cameraX;
-                } else if (pilHold && thPillarsAllDead()) {
-                    pilHold = FALSE;
-                    pilDone = TRUE;
-                    camLockX = -1;
-                }
-            }
+            // (14/11) Columnas: trababan la camara hasta romper las 3. (20/12) Ya no (pedido de Gustavo).
             bool wavesDone = (topIdx == TOP_WAVES - 1 && wave && waveSpawned >= waveTot &&
                               alive == 0);
             // El ascensor arranca con todos los que siguen en juego encima.
@@ -958,6 +962,8 @@ SceneId showScene81() {
             }
         }
         for (u8 k = 0; k < nPl; k++) setPlayerCamera(pls[k], cameraX);
+        // (06/12) "HURRY UP!": no en el viaje del ascensor, ni con Traag, ni en la salida final.
+        hurryUpdate(cameraX, cameraY, phase != PH_RIDE && !bossStarted && !endWalk && !win);
 
         // --- P2 que se suma en plena partida (no durante el viaje) ------------
         if (nPl == 1 && phase != PH_RIDE) {
@@ -1007,12 +1013,18 @@ SceneId showScene81() {
                         footDoorSt = 1;
                     } else if (doorWave) {
                         footDoorSt = 3;                          // sin VRAM: sale sin animacion
+                        // (10/12) pero con el sonido de la puerta (antes salian en silencio)
+                        XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx),
+                                       SOUND_PCM_CH3, 15, TRUE, FALSE);
                     }
                 }
                 if (footDoorSt == 1 && doorWave) {
                     footDoorSt = 2;
                     footDoorT  = 0;
-                    XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx),
+                    // (10/12) Reporte de un tester: "las puertas no parecian tener sonido". capsule_door_sfx es el WAV
+                    // mas bajo de todos (pico 4424/32767); se usa la misma toma amplificada de las puertas de los
+                    // ascensores del 1-1 (elevator_door_sfx, x5,9: ver audio.res).
+                    XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx),
                                    SOUND_PCM_CH3, 15, TRUE, FALSE);
                 }
                 if (footDoorSt == 2) {
@@ -1077,12 +1089,42 @@ SceneId showScene81() {
                 waveSpawned++;
                 alive++;
             }
-            if (waveSpawned >= waveTot && alive == 0 && !pilHold && robSt != 1) camLockX = -1;
+            // (17/12) con la oleada de la puerta limpia, la camara sigue trabada hasta que caen los 3 robots de arriba
+            const bool robTopHold = (phase == PH_TOP && topIdx == L8_ROB_TOP_WAVE && robTopSt != 2);
+            if (waveSpawned >= waveTot && alive == 0 && !pilHold && robSt != 1 && !robTopHold) camLockX = -1;
         }
 
         // (18/10) La Y de camara para lo que dibuja enemy.c (soldiers y sus
         // proyectiles) y player.c.
         stageCamY = cameraY;
+
+        // --- (17/12) Los 3 robots del latigo despues de la oleada de la puerta de los foots (arriba) ---------
+        // Salen al caer el ultimo morado de la puerta; la camara queda quieta y se suelta cuando los 3 estan destruidos
+        // (ver robTopHold en el spawn de la oleada). Mismo pool y misma logica que los de antes de Traag (mas abajo).
+        if (phase == PH_TOP && robTopSt == 0 && topIdx == L8_ROB_TOP_WAVE && wave == &topWaves[L8_ROB_TOP_WAVE] &&
+            waveSpawned >= waveTot && alive == 0 && !pilHold) {
+            robTopSt = 1;
+            camLockX = cameraX;
+            robCd = L8_ROB_TOP_START; robWait = 0; robSpawned = 0;
+        }
+        if (robTopSt == 1) {
+            camLockX = cameraX;
+            if (robCd) robCd--;
+            if (robSpawned < L8_ROB_N && !robCd) {
+                if (rob8Spawn(robSpawned, cameraX, TRUE)) {
+                    robSpawned++; robWait = 0; robCd = L8_ROB_GAP;
+                } else if (++robWait >= L8_ROB_GIVEUP) {
+                    robSpawned++; robWait = 0;       // sin VRAM: se saltea ese
+                }
+            }
+            rob8Update(pls, nPl, cameraX, fps);
+            if (robSpawned >= L8_ROB_N && !rob8AnyActive()) {
+                robTopSt = 2;
+                rob8Release();                       // el pool lo reusan los robots de abajo
+                robSpawned = 0;
+                camLockX = -1;
+            }
+        }
 
         // --- (18/11) Los 3 robots del latigo antes de Traag --------------------------------
         // Salen al limpiar la ultima oleada con la camara ya al fondo; camara trabada hasta que caen
@@ -1097,7 +1139,7 @@ SceneId showScene81() {
             camLockX = cameraX;
             if (robCd) robCd--;
             if (robSpawned < L8_ROB_N && !robCd) {
-                if (rob8Spawn(robSpawned, cameraX)) {
+                if (rob8Spawn(robSpawned, cameraX, FALSE)) {
                     robSpawned++; robWait = 0; robCd = L8_ROB_GAP;
                 } else if (++robWait >= L8_ROB_GIVEUP) {
                     robSpawned++; robWait = 0;       // sin VRAM: se saltea ese (como las oleadas)
@@ -1131,7 +1173,7 @@ SceneId showScene81() {
                     }
                 } else offTime[i] = 0;
             }
-            if (e->sprite)
+            if (e->sprite && !enemyHeldFootDrawn(e))   // (02/12) el foot que sujeta lo ubica la tortuga
                 SPR_setPosition(e->sprite, e->x - cameraX + enemyShakeX(e),
                                 e->y - e->footOffset - e->jumpZ - cameraY);
         }
@@ -1165,8 +1207,7 @@ SceneId showScene81() {
                 if (!enemyCanHitPlayer(e, pls[k])) continue;   // (15/10)
                 if (!enemyTryHitPlayerBox(e, getPlayerHurtX(pls[k]), getPlayerY(pls[k]),
                                           PLAYER_BODY_HALF_W)) continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                enemyHitPlayerSfx(e);   // (15/12) hit_turtles, o la cuchillada del arcade
                 enemyDamagePlayer(e, pls[k]);
                 break;
             }
@@ -1175,8 +1216,8 @@ SceneId showScene81() {
         // --- (18/10) Lanzas, balas y cuchillos ----------------------------------
         shurikenUpdate(cameraX);
         for (u8 k = 0; k < nPl; k++)
-            if (shurikenBreakByPlayerAttack(pls[k]))
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
+            if (shurikenBreakByPlayerAttack(pls[k]))   // (08/12) romper en el aire: el golpe de los robots del latigo
+                XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx),
                                SOUND_PCM_CH3, 15, TRUE, FALSE);
         {
             s16 hitX = 0;
@@ -1184,8 +1225,7 @@ SceneId showScene81() {
                 if (!playerCanBeHit(pls[k])) continue;
                 if (!shurikenCheckHitPlayer(getPlayerWorldX(pls[k]), getPlayerY(pls[k]), &hitX))
                     continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles),
-                               SOUND_PCM_CH3, 15, TRUE, FALSE);
+                shurikenHitPlayerSfx();   // (15/12) hit_turtles, o la cuchillada del arcade si es el cuchillo
                 if (shurikenLastHitLight()) damagePlayerLight(pls[k], hitX);   // (01/11) shuriken y cuchillo: reaccion liviana
                 else                        damagePlayer(pls[k], hitX);
             }
@@ -1264,8 +1304,8 @@ SceneId showScene81() {
             XGM2_setLoopNumber(-1);        // SIEMPRE antes del play (el driver lo latchea)
             playMusicVol(music_boss, VOL_MUSIC);
         }
-        if (bossDoorSfxDelay && --bossDoorSfxDelay == 0)
-            XGM2_playPCMEx(capsule_door_sfx, sizeof(capsule_door_sfx),
+        if (bossDoorSfxDelay && --bossDoorSfxDelay == 0)          // (10/12) la toma amplificada (ver la de los foots)
+            XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx),
                            SOUND_PCM_CH3, 15, TRUE, FALSE);
         // (30/10) Las tres barras laser del hueco (electrocutan, ver techno_lasers.h).
         if (laserDelay) { if (--laserDelay == 0) tlStart(); }
@@ -1379,6 +1419,7 @@ SceneId showScene81() {
     VDP_setTextPriority(0);
     VDP_setTextPalette(PAL0);
     VDP_setTextPlane(BG_A);
+    hurryRelease();
     clearScene();          // tambien vuelve el scroll a modo plano
     if (jump != PAUSE_NO_JUMP) return jump;
     if (win && !allOut) return SCENE_9_1;   // (18/10) 6-1 -> 6-2, sin titulo

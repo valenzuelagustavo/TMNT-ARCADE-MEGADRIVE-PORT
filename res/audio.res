@@ -37,7 +37,7 @@ NEAR
 XGM2 music_sega      "musica_intro.vgm"
 // (17/10) Tanda nueva de vgm: cada archivo se llama como su escenario.
 // MUSIC_PACK_BEGIN (generado por tools/gen_music_pack.py desde tools/music_pack.txt: NO editar a mano)
-XGM2 music_pack "music/04 - Fire.vgm" "music/05 - April's Room.vgm" "music/03 - Choose Your Turtle.vgm" "music/02 - Character Profiles.vgm" "music/00 - SanSenpai Credit.vgm" "music/28 - Game Over.vgm" "music/27 - Continue.vgm" "music/07 - April is Kidnapped.vgm" "music/01 - Opening Demo.vgm" "music/10 - The Sewers.vgm" "music/11 - Parking Garage - The Factory.vgm" "music/14 - Highway Blockade.vgm" "music/16 - Highway Chaser.vgm" "music/17 - The Technodrome.vgm" "music/08 - Downtown.vgm" "music/19 - Scene Clear Theme 2.vgm" "music/21 - Thank You My Turtles (Cutscene).vgm" "music/15 - Spring is Here (Cutscene).vgm" "music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm" "music/18 - It's Technodrome (Cutscene).vgm" "music/06 - Fight!.vgm" "music/20 - VS. Krank.vgm" "music/22 - VS. Shredder.vgm" "music/24 - Shogun.vgm" "music/13 - Winter's Here (Scene 3-1).vgm" "music/25 - Epilogue.vgm" "music/26 - Turtle Boogie.vgm" "music/09 - Scene Clear Theme 1.vgm" "music/23 - Konami Logo.vgm"
+XGM2 music_pack "music/fire prueba samples switch bank.vgm" "music/05 - April's Room (Scene 1-2).vgm" "music/03 - Choose Your Turtle.vgm" "music/02 - Character Profiles.vgm" "music/00 - SanSenpai Credit.vgm" "music/28 - Game Over.vgm" "music/27 - Continue.vgm" "music/07 - April is Kidnapped.vgm" "music/10 - The Sewers.vgm" "music/14 - Parking Garage - The Factory (Scene 3-2 & Scene 5-1).vgm" "music/15 - Highway Blockade (Scene 4-1).vgm" "music/16 - Highway Chaser.vgm" "music/17 - The Technodrome.vgm" "music/08 - Downtown.vgm" "music/19 - Scene Clear Theme 2.vgm" "music/21 - Thank You My Turtles (Cutscene).vgm" "music/15 - Spring is Here (Cutscene).vgm" "music/12 - Tonight I dine on Turtle Soup (Cutscene).vgm" "music/18 - It's Technodrome (Cutscene).vgm" "music/06 - Fight! (Boss Fight).vgm" "music/20 - VS. Krank.vgm" "music/22 - VS. Shredder.vgm" "music/24 - Shogun.vgm" "music/13 - Winter's Here (Scene 3-1).vgm" "music/25 - Epilogue.vgm" "music/26 - Turtle Boogie.vgm" "music/09 - Scene Clear Theme 1.vgm" "music/23 - Konami Logo.vgm" "music/29 - Enter Your Name.vgm" "music/30 - The Sewers (Mega Mode).vgm" "music/31 - Highway Chaser (Mega Mode).vgm"
 // MUSIC_PACK_END
 //PACK XGM2 music_level1    "music/04 - Fire.vgm"
 //PACK XGM2 music_level2    "music/05 - April's Room.vgm"
@@ -49,6 +49,13 @@ XGM2 music_pack "music/04 - Fire.vgm" "music/05 - April's Room.vgm" "music/03 - 
 // (02/11) Tema del CONTINUE (35 s, sin loop): suena durante la cuenta grande
 // (un solo jugador), scenes.c contMusic.
 //PACK XGM2 music_continue  "music/27 - Continue.vgm"
+// (02/12) Tema de la CARGA DE INICIALES del score (hiscore.c, en loop de 17 s). Version nueva del musico
+// ("28 - Enter Your Name"; en el proyecto es el 29: el 28 ya era el Game Over). Ultima pista del paquete.
+//PACK XGM2 music_hiscore   "music/29 - Enter Your Name.vgm"
+// (02/12) VERSIONES NUEVAS del musico (carpeta res/music/nuevas, ya copiadas sobre los archivos de abajo con el nombre de
+// siempre): 00 SanSenpai (2,98 s), 10 Sewers, 17 Technodrome (ya no trae la bateria cruda: -480 KB de vgm), 20 VS. Krank
+// (40,3 s, loop 38,3), 22 VS. Shredder (42,2 s, loop 37,2), 25 Epilogue (38,6 s), 26 Turtle Boogie (79,55 s), 27 Continue
+// (35,9 s), 28 Game Over (3,9 s). Todas con muestras PCM de bateria (comandos de stream): el paquete XGM2 pasa de 287 a 255 KB.
 //PACK XGM2 music_ending    "music/07 - April is Kidnapped.vgm"
 // (12/10) Version con FM6 LIBRE (tools/vgm_free_fm6.py): el original usaba
 // FM6 como canal FM y apagaba el DAC, y con eso la voz de la intro (PCM)
@@ -219,6 +226,7 @@ WAV capsule_door_sfx "audio/6650/capsule_door.wav" XGM2 6650
 // (26/11) Puertas de los ascensores del 1-1: el mismo sonido de capsule_door.wav (pico 4424/32767, el mas bajo de todos)
 // con ganancia x5,9 (pico 26000, rms ~7600 como attack/lets_move). capsule_door_sfx queda igual para la capsula, la van y el 8-1.
 WAV elevator_door_sfx "audio/6650/elevator_door.wav" XGM2 6650
+// (04/12) ROM en espanol: gen_lang_res.py cambia esta ruta por audio/6650/es/recen_su_plegaria.wav (tools/gen_voice_es.py).
 WAV say_your_p_sfx "audio/6650/say_your_p.wav" XGM2 6650
 WAV shredder_laugh_sfx "audio/6650/shredder_laugh.wav" XGM2 6650
 
@@ -239,6 +247,7 @@ WAV shredder_death_vo  "audio/6650/shredder_death.wav" XGM2 6650
 WAV fire_vo "audio/6650/fire.wav" XGM2 6650
 WAV hang_on_april_vo "audio/6650/hang_on_april.wav" XGM2 6650
 WAV robot_twip_sfx "audio/6650/robot_twip.wav" XGM2 6650
+// (04/12) ROM en espanol: gen_lang_res.py cambia esta ruta por audio/6650/es/ayuda_april.wav (tools/gen_voice_es.py).
 WAV help_me_april_vo "audio/6650/help_me_april.wav" XGM2 6650
 
 // --- Tanda del 14/09 -------------------------------------------------------
@@ -259,6 +268,27 @@ WAV help_me_april_vo "audio/6650/help_me_april.wav" XGM2 6650
 // audio/reemplazados/. Los nuevos salen de tools/gen_sfx_arcade.py.
 WAV leo_raph_attack_vo  "audio/6650/gen/leo_raph_attack.wav" XGM2 6650
 WAV mike_don_attack_vo  "audio/6650/gen/mike_don_attack.wav" XGM2 6650
+// (14/12) EL GOLPE DE CADA TORTUGA, el del arcade (solo FULL; LITE y MEGA5 siguen con los dos de arriba, que son los que tienen). En el
+// port de PC (tmnt-port-1.0.5, turtle_attack_sounds_by_move) cada tortuga manda su comando de sonido: Leo 0x27 (A1, A2, la llave) y 0x2F
+// (patada, A3, A4), Mike 0x3B, Don 0xA1, Raph 0xA0. Renderizados con tools/arcade_sfx/snd.c (placa de sonido emulada) y pasados por
+// tools/gen_turtle_attack_sfx.py (6650 Hz, rms 27 %, rodilla tanh, multiplo de 256). Los originales: res/audio/arcade_attack_*.wav.
+//   atk_leo1_vo 0,385 s 2.560 B | atk_leo3_vo 0,423 s 2.816 B | atk_mike_vo 0,693 s 4.608 B | atk_don_vo 0,423 s 2.816 B | atk_raph_vo 0,500 s 3.328 B
+WAV atk_leo1_vo         "audio/6650/attack_leo1.wav" XGM2 6650
+WAV atk_leo3_vo         "audio/6650/attack_leo3.wav" XGM2 6650
+WAV atk_mike_vo         "audio/6650/attack_mike.wav" XGM2 6650
+WAV atk_don_vo          "audio/6650/attack_don.wav" XGM2 6650
+WAV atk_raph_vo         "audio/6650/attack_raph.wav" XGM2 6650
+// (15/12) LA CUCHILLADA DEL FOOT SOLDIER DEL CUCHILLO al impactar a una tortuga, la del arcade (solo FULL; LITE y MEGA5 siguen con hit_turtles).
+// Port de PC (tmnt-port-1.0.5): turtle_hit manda turtle_hit_sounds[hit_sound >> 2] (ROM 01D556) y el "move" del cuchillo (enemy_knife_stab = 21 en
+// enemy_attacks) da 0xA5. Renderizado con tools/arcade_sfx/snd.c y pasado por tools/gen_knife_stab_sfx.py (6650 Hz, rms 27 %, rodilla tanh,
+// multiplo de 256). Original: res/audio/arcade_knife_stab.wav. 0,308 s 2.048 B
+WAV knife_stab_sfx      "audio/6650/knife_stab.wav" XGM2 6650
+// (15/12) Slash (cloaca, 3-1, src/slash_boss.c) al caer en la plataforma: "You're history, slimeballs!" (con el globo
+// youre_history_bubble). Llego MONO float32 24000 Hz de 2,24 s (pico 106 %, recortado en el original; rms 21 % sobre la voz): mismo
+// tratamiento que spring_is_here (tools/gen_youre_history_slimeballs.py: puntas recortadas, 6650 Hz, rms ~21 %, rodilla tanh desde
+// el 60 % hasta pico 78 %). El original queda en res/audio/youre_history_slimeballs.wav.
+//   youre_history_slimeballs_vo   2,06 s  13.685 muestras (13.824 B en ROM)  pico 77 %  rms 21 %
+WAV youre_history_slimeballs_vo "audio/6650/youre_history_slimeballs.wav" XGM2 6650
 WAV cowabunga_vo        "audio/6650/cowabunga.wav" XGM2 6650
 WAV boss_scream_rocksteady_vo "audio/6650/boss_scream_rocksteady.wav" XGM2 6650
 WAV lost_life_turtles_vo "audio/6650/lost_life_turtles.wav" XGM2 6650
@@ -283,6 +313,7 @@ WAV boss_scream_bebop_vo "audio/6650/boss_scream_bebop.wav" XGM2 6650
 // El RMS cae justo en la banda de voz (20-24%), asi que se mezcla igual que
 // el resto de los voice over (mismo criterio de mezcla).
 // El original de 48k queda al lado como who_put_the_light_out_orig48k.wav.
+// (05/12) ROM en espanol: gen_lang_res.py cambia la ruta de who_put_light_vo por audio/6650/es/caida_hueco.wav (tools/gen_voice_es.py).
 WAV who_put_light_vo "audio/6650/who_put_the_light_out.wav" XGM2 6650
 
 // --- TV de la vidriera (2-1, 27/09) ----------------------------------------
@@ -306,6 +337,7 @@ WAV who_put_light_vo "audio/6650/who_put_the_light_out.wav" XGM2 6650
 //   dinne_turtle            2,765s  pico 96,9%  rms 22,0%  30.479 B
 // La toma nueva sin procesar queda como dinne_turtle_orig.wav. La tele mide
 // la fase de Shredder con sizeof(), asi que se adapta sola al largo nuevo.
+// (04/12) ROM en espanol: gen_lang_res.py cambia esta ruta por audio/6650/es/cenare_tortuga.wav (tools/gen_voice_es.py).
 WAV dinne_turtle_vo "audio/6650/dinne_turtle.wav" XGM2 6650
 
 // --- Voice over del 2-1 (11/10) ----------------------------------------------
@@ -317,6 +349,8 @@ WAV dinne_turtle_vo "audio/6650/dinne_turtle.wav" XGM2 6650
 //   any_prettier            1,363s  pico 90,6%  rms 22,0%  15.031 B  (tortuga)
 //   shut_your_mouth         2,034s  pico 96,9%  rms 22,0%  22.421 B  (Bebop)
 // Van en CH3 con prioridad 15 (como la tele): en CH2 los cortarian los golpes.
+// (06/12) ROM en espanol: gen_lang_res.py cambia youre_dead_vo por audio/6650/es/estas_muerto.wav y shut_your_mouth_vo por
+// audio/6650/es/cuida_tu_boca_baboso.wav y any_prettier_vo por audio/6650/es/y_no_se_ponen.wav (tools/gen_voice_es.py). level2_1.c (dlgUpdate) deja el globo hasta que termina la voz.
 WAV pizza_time_vo      "audio/6650/pizza_time.wav" XGM2 6650
 WAV youre_dead_vo      "audio/6650/youre_dead_shell_brain.wav" XGM2 6650
 WAV any_prettier_vo    "audio/6650/any_prettier.wav" XGM2 6650
@@ -401,6 +435,16 @@ WAV car_highway_sfx         "audio/6650/gen/car_highway.wav" XGM2 6650
 // 6650 Hz. Suena una vez por tanda de motos, cuando entra la primera (level5_1.c, CH2 prio 13). Reportes de testers: las
 // motos no tenian ningun sonido. Se puede reemplazar por una muestra real con el mismo nombre de archivo.
 WAV motorcycle_sfx          "audio/6650/gen/motorcycle.wav" XGM2 6650
+// (08/12) El choque de la camioneta del final del skate (cut_scenes.c, showCutVan): el comando 0x1A del arcade (efecto FM del Z80),
+// renderizado con tools/arcade_sfx/snd.c desde la placa de sonido del port de PC; tools/gen_sfx_arcade.py -> audio/gen/van_crash.wav
+// y de ahi a 6650 Hz (gen_wav_6650.convert). 3,14 s, 21 KB. LITE no lo lleva (gen_lite_res.py): encadena 3 explosiones de foot soldiers.
+WAV van_crash_sfx           "audio/6650/gen/van_crash.wav" XGM2 6650
+// (17/12) Rugido de la explosion del Technodrome del EPILOGO (ending.c, epxIntro): el audio de la grabacion del epilogo del arcade,
+// 7,75 s (tools/gen_epilogue_boom.py), 51 KB. Suena una vez, a los 0,95 s de la intro. LITE no lo lleva (gen_lite_res.py): encadena
+// tres explosiones de foot soldiers.
+// (17/12) APAGADO: con esta muestra (51 KB, y va en NEAR porque la lee el Z80) mas el Fire alternativo, lo NEAR paso de 3 MB por 29,9 KB.
+// Se vuelve a prender con EPX_ROAR 1 en src/ending.c cuando haya ~52 KB libres en NEAR.
+//WAV epilogue_boom_sfx       "audio/6650/gen/epilogue_boom.wav" XGM2 6650
 // (18/10) A MEDIA FRECUENCIA (6650 Hz, se toca con halfRate en level8_1.c):
 // son 8 s en loop y a 13300 ocupaban 106 KB; con eso la ROM pasaba los 4 MB.
 // (18/10) LOOP CORTO: 4 ciclos (1,617 s) de elevator_tecnodrome.wav con volumen
@@ -421,11 +465,13 @@ WAV tora_vo "audio/6650/tora.wav" XGM2 6650
 // (27/10) Cutscene de Splinter despues de la fabrica (SCENE_CUT_SPLINTER): "Thank you, my turtles!".
 // WAV mono 8-bit a 8000 Hz (1,24 s): rescomp lo resamplea al rate de XGM2 como a los de 11025 Hz,
 // la duracion no cambia. Ver cut_scenes.c.
+// (05/12) ROM en espanol: gen_lang_res.py cambia la ruta de thank_you_vo por audio/6650/es/gracias_tortugas.wav (tools/gen_voice_es.py).
 WAV thank_you_vo "audio/6650/thank_you_my_turtles.wav" XGM2 6650
 // (27/10) Baxter al aparecer: "Yippee-I-Ay!". WAV mono 8-bit a 8000 Hz (1,2 s).
 WAV yippee_vo "audio/6650/yeepi_a_yey.wav" XGM2 6650
 // (28/10) Cutscene despues de The Sewer (Rocksteady): "Come and get'em" y "shell-brain".
 // WAV mono 8-bit a 8000 Hz (0,76 s y 0,80 s). Ver cut_scenes.c.
+// (05/12) ROM en espanol: gen_lang_res.py cambia la ruta de come_get_vo por audio/6650/es/ven_por_ella.wav (tools/gen_voice_es.py).
 WAV come_get_vo   "audio/6650/come_and_get_them.wav" XGM2 6650
 WAV shell_brain_vo "audio/6650/shell_brain.wav" XGM2 6650
 
@@ -456,10 +502,46 @@ WAV baxter_insult_vo  "audio/6650/thats_final_insult_baxter.wav" XGM2 6650
 // (31/10) "I owe you one": April besa a la tortuga (cut_scenes.c, showCutKiss). Original 8 kHz,
 // ganancia x0,794 hasta rms 22% (el nivel de los otros VO).
 //   i_owe_you_vo           0,880s  pico 79%  rms 22,0%  5.852 B
+// (04/12) ROM en espanol: gen_lang_res.py cambia esta ruta por audio/6650/es/tedebouna.wav (tools/gen_voice_es.py).
 WAV i_owe_you_vo      "audio/6650/i_owe_you_one.wav" XGM2 6650
 // (27/11) Cutscene del Technodrome: Leo dice "There it is" cuando sale su globo (cut_scenes.c, showCutTechnodrome).
 // Llego MONO 16-bit 20000 Hz de 0,72 s (pico 63%, rms 20%): mismo tratamiento que shell_shock (tools/gen_there_is.py:
 // puntas recortadas, 6650 Hz, rms ~21% sobre la voz, rodilla tanh desde el 60% hasta pico 78%). El original queda en
 // res/audio/there_is.wav.
 //   there_is_vo            0,577s  pico 64%  rms 21,0%  3.840 B en ROM (27/11: recortado 26 ms de cola muda por espacio; antes 4.096)
+// (05/12) ROM en espanol: gen_lang_res.py cambia la ruta de there_is_vo por audio/6650/es/technodrome_vo.wav (tools/gen_voice_es.py).
 WAV there_is_vo       "audio/6650/there_is.wav" XGM2 6650
+// (14/12) Cutscene de la ciudad (despues de la nieve): "Spring is here!" cuando sale el globo (cut_scenes.c, showCutCity; solo FULL).
+// Llego MONO float32 24000 Hz de 1,08 s (pico 68%, rms 16% sobre la voz): mismo tratamiento que there_is (tools/gen_spring_is_here.py:
+// puntas recortadas, 6650 Hz, rms ~21% sobre la voz, rodilla tanh desde el 60% hasta pico 78%, largo a multiplo de 256). El original
+// queda en res/audio/spring is here.wav.
+//   spring_vo              0,808s  pico 76%  rms 21,0%  5.376 B en ROM
+WAV spring_vo         "audio/6650/spring_is_here.wav" XGM2 6650
+
+// --- (11/12) Reporte de testers: "missing SFX" -----------------------------------------------------------------------------
+// Tres efectos SINTETIZADOS provisorios (tools/gen_sfx_tester.py: MONO 16 bit 6650 Hz, multiplos de 256 muestras). Se
+// reemplazan por muestras reales con solo cambiar el .wav (mismo nombre).
+//   missile_launch  0,50 s  3.328 B  el misil de la nariz de un snowman (frosty.c, misLaunch; 3-1)
+//   slash_swing     0,19 s  1.280 B  el tajo de la lanza de Shogun (shogun.c, SHOGUN_ATTACK; dojo)
+//   (gun_cock: el "clic-CLAC" sintetizado de Traag se REEMPLAZO el 12/12 por traag_taunt, abajo)
+// LITE no lleva la nieve ni el dojo: missile_launch y slash_swing se sacan ahi (gen_lite_res.py).
+WAV missile_launch_sfx "audio/6650/missile_launch.wav" XGM2 6650
+WAV slash_swing_sfx    "audio/6650/slash_swing.wav"    XGM2 6650
+WAV traag_taunt_sfx     "audio/6650/traag_taunt.wav"    XGM2 6650
+// (12/12) Gesto de Traag (traag.c, TRAAG_TAUNT; 6-1): el sonido REAL del arcade, no sintetizado. En el port de PC (tmnt-port-1.0.5,
+// rock_soldier_technodrome_taunt_start) ese gesto manda el comando de sonido 0xA6 (voz + nota que cae + trino); lo renderiza
+// tools/arcade_sfx/snd.c con la placa de sonido emulada y tools/gen_traag_taunt_sfx.py lo pasa a 6650 Hz: 0,50 s, 3.328 B en la ROM (muestras de 8 bit).
+
+// (11/12) Rugido del tigre del dojo (src/dojo_tiger.c: cada salto/embestida y la muerte). SFX de Gustavo: res/audio/voice_over_es/tiger.wav
+// (MONO 8 bit 8000 Hz, 0,77 s, pico 53%); tools/gen_tiger_sfx.py -> audio/6650/tiger.wav (puntas recortadas, rms 27%, 6650 Hz): 5.120 B.
+// LITE no lleva el dojo: se saca ahi (gen_lite_res.py).
+WAV tiger_sfx "audio/6650/tiger.wav" XGM2 6650
+
+// (11/12) Puertas de madera del dojo (src/dojo_props.c): corrediza japonesa, sintetizada (tools/gen_sfx_tester.py, 0,31 s, 2.048 B).
+// Reemplaza al elevator_door_sfx (metalico) que sonaba ahi. LITE no lleva el dojo: se saca ahi (gen_lite_res.py).
+WAV dojo_door_sfx "audio/6650/dojo_door_slide.wav" XGM2 6650
+
+// (12/12) El rayo de la mano de Shredder (src/shredder_boss.c: la carga y el disparo): electric_shock con ganancia x2,9 (rms 22 %;
+// el original sale con rms 7,6 % y casi no se oia). tools/gen_shredder_ray_sfx.py -> audio/6650/shredder_ray.wav: 7.680 B.
+// LITE no lo lleva: usa electric_shock_sfx (alias en src/audio.h y gen_lite_res.py).
+WAV shredder_ray_sfx "audio/6650/shredder_ray.wav" XGM2 6650

@@ -32,7 +32,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'res/images/rip_arcade/foot_purple'
-OUT = ROOT / 'res/sprites/foot_soldier_purple_13x13.png'
+OUT = ROOT / 'res/sprites/soldiers/foot_soldier_purple_13x13.png'
 OLD = ROOT / 'res/sprites/orig/foot_soldier_purple_13x13_antes_arcade.png'
 CW, CH, FX, FY = 104, 104, 52, 96
 OW, OH, ODX, ODY = 64, 80, 20, 16          # la vieja: celda y corrimiento a la nueva

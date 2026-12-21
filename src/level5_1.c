@@ -39,6 +39,7 @@
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "level5_1.h"          // pal_freeway, bg_freeway_*, fw_* (rescomp)
 #include "level5_1_far.h"     // (14/11) fw_thr_*, fw_missile, fw_tire, fw_bomb_boom, fw_moto_alone, fw_tire_pile (FAR)
@@ -99,15 +100,32 @@ static void sfxHitFoot(void) {
 #define BOOM_T      42      // 7 frames de 6
 static struct { Sprite* s; s16 x, y; u16 t; } boom[BOOM_MAX];
 
-static void boomAt(s16 cx, s16 feet) {
-    sfxBoom(15);
+// (18/12) Si no hay VRAM de sprites para la explosion (64 tiles seguidos) en ese cuadro, queda PENDIENTE y se reintenta
+// cada cuadro hasta BOOM_PEND_T (el misil, la goma y otro soldier liberan lugar y SPR_defragVRAM la junta): antes se
+// perdia en silencio (con 2 jugadores casi nunca aparecia la explosion del misil).
+#define BOOM_PEND_MAX  3
+#define BOOM_PEND_T    120
+static struct { s16 cx, feet; u8 t; bool on; } boomPend[BOOM_PEND_MAX];
+
+static bool boomSpawn(s16 cx, s16 feet) {
     for (u16 i = 0; i < BOOM_MAX; i++) {
         if (boom[i].s) continue;
-        if (!sprVramFits(explosion_sprite.maxNumTile)) return;
+        if (!sprVramFits(explosion_sprite.maxNumTile)) return FALSE;
         boom[i].s = SPR_addSprite(&explosion_sprite, -64, -64, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
-        if (!boom[i].s) return;
+        if (!boom[i].s) return FALSE;
         boom[i].x = (s16)(cx - 32); boom[i].y = (s16)(feet - 60); boom[i].t = 0;
         SPR_setDepth(boom[i].s, SPR_MIN_DEPTH + 1);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void boomAt(s16 cx, s16 feet) {
+    sfxBoom(15);
+    if (boomSpawn(cx, feet)) return;
+    for (u16 i = 0; i < BOOM_PEND_MAX; i++) {
+        if (boomPend[i].on) continue;
+        boomPend[i].on = TRUE; boomPend[i].cx = cx; boomPend[i].feet = feet; boomPend[i].t = 0;
         return;
     }
 }
@@ -117,6 +135,10 @@ static void boomUpdate(s16 camX) {
         if (!boom[i].s) continue;
         if (++boom[i].t >= BOOM_T) { SPR_releaseSprite(boom[i].s); boom[i].s = NULL; continue; }
         SPR_setPosition(boom[i].s, (s16)(boom[i].x - camX), (s16)(boom[i].y - stageCamY));
+    }
+    for (u16 i = 0; i < BOOM_PEND_MAX; i++) {
+        if (!boomPend[i].on) continue;
+        if (boomSpawn(boomPend[i].cx, boomPend[i].feet) || ++boomPend[i].t >= BOOM_PEND_T) boomPend[i].on = FALSE;
     }
 }
 
@@ -202,7 +224,10 @@ static void carUpdate(Player** pls, u8 nPl, s16 camX) {
                            SOUND_PCM_CH3, 13, TRUE, FALSE);
         }
         if (car.gap) car.gap--;
-        if (car.left && !car.gap && sc >= CAR_LEAP_X0 && sc <= CAR_LEAP_X1) {
+        // (20/12) Con 2 jugadores NO saltan del auto: con 2 tortugas + soldiers + el auto no alcanza la VRAM y el soldier del salto
+        // salia a medio cargar (se veia un cuadro suelto del morado debajo). Los que quedan entran caminando por la izquierda
+        // cuando el auto ya se fue (la rama de abajo), asi que no se pierde ninguno.
+        if (car.left && !car.gap && nPl < 2 && sc >= CAR_LEAP_X0 && sc <= CAR_LEAP_X1) {
             s16 lx = (s16)(car.x + 50 + (s16)(random() % 90));
             s16 ly = (s16)(CAR_FEET - 10 + (s16)(random() % 30));
             if (stageSpawnEnemyAt(carRiderType[car.color], STAGE_JUMP_IN, lx, ly)) {
@@ -608,8 +633,28 @@ static s16 pileTake(void) {
 // la tira y pasa a ser un morado comun (stageSpawnEnemyAt STAGE_IN_PLACE).
 // ---------------------------------------------------------------------------
 #define THR_MAX          2
-#define THR_BW          64     // celda del cuerpo (pies en la fila THR_BFEET)
-#define THR_BFEET       64
+// (02/12) El cuerpo ya no es fw_thr_body (rip del arcade, con otra combinacion de colores): es el foot soldier
+// MORADO de la hoja comun (foot_soldier, fila ENEMY_ANIM_MISSILE = bomba sobre la cabeza), en su misma paleta.
+// Celda de 104 (pies en la fila 96, como los enemigos). A diferencia del resto de la hoja, la fila MISSILE mira a la
+// IZQUIERDA (igual que el cuerpo del arcade): se espeja con dir > 0 (08/12: antes estaba al reves). El objeto es el sprite
+// aparte (fw_thr_rocket / fw_thr_tire, arte mirando a la izquierda) y va apoyado en las manos del soldado.
+#define THR_BW         104     // celda del cuerpo (pies en la fila THR_BFEET)
+#define THR_BFEET       96
+// Mano (el guante dorado, el mas alto) de la tortuga-foot en cada cuadro de MISSILE (0-2 marcha, 3 apunta): X respecto
+// de los pies con el arte tal cual (mira a la izquierda, como el del objeto) y alto sobre los pies.
+static const s8 thrHandXL[4] = { 5, 13, 11, -3 };
+static const u8 thrHandUp[4] = { 65,  63,  64, 69 };
+// Objeto respecto de la mano (los mismos corrimientos que tenia con el cuerpo del arcade): misil en marcha / apuntando, goma ídem.
+// (08/12) El misil ya no trae brazos (tools/strip_rocket_arms.py): su borde de abajo apoya en las dos manos del soldado
+// (la dorada y la oscura, ~16 px a su izquierda), centrado entre ellas.
+#define THR_ROCKET_DX   (-41)
+#define THR_ROCKET_DY     13
+#define THR_ROCKET_AIM_DX (-37)
+#define THR_ROCKET_AIM_DY  16
+#define THR_TIRE_DX     (-43)
+#define THR_TIRE_DY       47
+#define THR_TIRE_AIM_DX (-39)
+#define THR_TIRE_AIM_DY   51
 // Objeto en la mano, mirando a la izquierda (ROM): borde izquierdo (ox) y borde de
 // ARRIBA (oy sobre los pies) de su celda (misil 64x32, goma 64x64).
 #define THR_OBJ_W       64
@@ -637,11 +682,23 @@ static s16 pileTake(void) {
 #define THR_BANIM_AIM    1
 #define THR_BANIM_THROW  2
 #define THR_BANIM_WALK   3
-enum { THR_OFF = 0, THR_WALK, THR_THROW, THR_DONE };
+// (20/12) THR_HURT: golpeado con el objeto en la mano (o despues de tirarlo): hace la pose de golpe y pasa a THR_DONE.
+enum { THR_OFF = 0, THR_WALK, THR_THROW, THR_DONE, THR_HURT };
+#define THR_HURT_T      16
 static struct {
     u8 st, kind; s16 x, y; s8 dir; u16 t; u8 accX, accY, hp, cd; Sprite* s; Sprite* o;
     s16 aimX;                    // (13/10) x de la tortuga: ahi apunta la bomba
 } thr[THR_MAX];
+// (20/12) Dos foot soldiers del misil se alineaban en el mismo punto y tiraban a la vez: las dos bombas caian en el mismo
+// lugar y el mismo cuadro y explotaban juntas (la explosion grande es de a una y pide mucha VRAM: se veia solo la chica o
+// ninguna). Ahora (1) cada uno se planta a OTRA distancia y en OTRO carril de la tortuga (por casillero), y (2) la bomba
+// se suelta recien pasado THR_ROCKET_GAP cuadros de la anterior: la primera explota (SHOT_FLIGHT = 36 cuadros) y su
+// explosion dura BIGBOOM_FRAMES x BIGBOOM_TICKS = 32, asi que la siguiente explota despues de que termino. Mientras
+// espera, el soldier queda apuntando.
+#define THR_ROCKET_GAP  36
+static const u8 thrRange[THR_MAX] = { THR_RANGE, 80 };   // distancia de tiro por casillero
+static const s8 thrLane[THR_MAX]  = { -10, 10 };         // desvio de carril respecto de la tortuga (la bomba cae a <= 16)
+static u8 thrRocketGap;                                  // cuadros hasta que otra bomba puede soltarse
 
 // Proyectiles (13/10, como el arcade): los dos salen de la mano y caen en un
 // arco (parabola en z, Q8). La BOMBA cae donde estaba la tortuga y al tocar
@@ -665,14 +722,12 @@ static struct {
 static struct {
     u8 on, kind, ground; s16 x, y; s8 dir; u16 vxq; u8 acc; u16 t;
     s32 zq; s16 vzq; Sprite* s;
+    u8 drop;                     // (20/12) lo soltó un soldier golpeado: cae en el lugar y no lastima
 } shot[SHOT_MAX];
 
 // --- La explosion de la bomba: la de Baxter (fw_bomb_boom, PAL2) ------------
-// Los dos cuartos de la IZQUIERDA (arriba = anim 0, abajo = anim 1) con su
-// arte, y los de la derecha espejados apuntando a sus tiles: 128 tiles. Si no
-// entran, el de arriba y 3 espejos (64). Si SPR_defragVRAM muda a un dueno,
-// sus espejos lo siguen (bigBoomUpdate). Una a la vez; si hay otra en curso o
-// no hay VRAM, sale la explosion chica de siempre.
+// (20/12) Ahora SOLO la mitad de arriba (ver bigBoomAt): el cuarto 0 (arriba-izq, anim 0) y su espejo (cuarto 1). Si SPR_defragVRAM
+// muda al dueno, el espejo lo sigue (bigBoomUpdate). Una a la vez; si hay otra en curso o no hay VRAM, sale la explosion chica.
 // Cuartos: 0 arriba-izq, 1 arriba-der, 2 abajo-izq, 3 abajo-der.
 #define BIGBOOM_FRAMES   8
 #define BIGBOOM_TICKS    4      // 8 x 4 = ~0,5 s
@@ -702,30 +757,24 @@ static Sprite* bigBoomMirror(const Sprite* m, u16 anim, bool hf, bool vf) {
     return s;
 }
 
+// (20/12) Solo la MITAD DE ARRIBA de la explosion de Baxter (como la del misil del skate, level6_1.c halfBoomAt): el cuarto
+// superior izquierdo (anim 0 de fw_bomb_boom, 64 tiles) y su espejo horizontal = 2 sprites en vez de 4, y nunca pide los 128
+// tiles de antes (el pico que dejaba sin VRAM al soldier que entraba o a la segunda explosion en 2P). El borde plano de
+// abajo queda en el piso (cy = feet: y0 = cy - 64).
 static void bigBoomAt(s16 cx, s16 feet) {
     const u16 T = fw_bomb_boom.maxNumTile;
     if (bigBoom.s[0] || !sprVramFits(T)) { boomAt(cx, feet); return; }
-    sfxBoom(15);
     Sprite** sp = bigBoom.s;
     sp[0] = bigBoomMaster(0);
-    if (!sp[0]) return;
-    if (SPR_getLargestFreeVRAMBlock() >= T) sp[2] = bigBoomMaster(1);
-    if (sp[2]) {                                   // mitad izquierda propia
-        sp[1] = bigBoomMirror(sp[0], 0, TRUE, FALSE);
-        sp[3] = bigBoomMirror(sp[2], 1, TRUE, FALSE);
-        bigBoom.owner[1] = 0; bigBoom.owner[2] = 2; bigBoom.owner[3] = 2;
-    } else {                                       // un cuarto y 3 espejos
-        sp[1] = bigBoomMirror(sp[0], 0, TRUE,  FALSE);
-        sp[2] = bigBoomMirror(sp[0], 0, FALSE, TRUE);
-        sp[3] = bigBoomMirror(sp[0], 0, TRUE,  TRUE);
-        bigBoom.owner[1] = bigBoom.owner[2] = bigBoom.owner[3] = 0;
-    }
-    bigBoom.owner[0] = 0;
-    for (u16 q = 0; q < 4; q++) if (sp[q]) {
+    if (!sp[0]) { boomAt(cx, feet); return; }
+    sfxBoom(15);
+    sp[1] = bigBoomMirror(sp[0], 0, TRUE, FALSE);
+    bigBoom.owner[0] = bigBoom.owner[1] = bigBoom.owner[2] = bigBoom.owner[3] = 0;
+    for (u16 q = 0; q < 2; q++) if (sp[q]) {
         SPR_setAutoAnimation(sp[q], FALSE);
         SPR_setDepth(sp[q], SPR_MIN_DEPTH + 1);
     }
-    bigBoom.cx = cx; bigBoom.cy = (s16)(feet - 40);   // el centro del fuego
+    bigBoom.cx = cx; bigBoom.cy = feet;
     bigBoom.frame = 0; bigBoom.tick = 0;
 }
 
@@ -750,7 +799,7 @@ static void bigBoomUpdate(s16 camX) {
                                           (s16)(y0 + (q >> 1) * BIGBOOM_HALF));
 }
 
-static void shotFire(u8 kind, s16 x, s16 y, s8 dir, s16 dist) {
+static void shotFire(u8 kind, s16 x, s16 y, s8 dir, s16 dist, bool drop) {
     for (u16 i = 0; i < SHOT_MAX; i++) {
         if (shot[i].on) continue;
         const SpriteDefinition* d = kind ? &fw_tire : &fw_missile;
@@ -760,11 +809,12 @@ static void shotFire(u8 kind, s16 x, s16 y, s8 dir, s16 dist) {
         SPR_setHFlip(shot[i].s, dir > 0);         // la punta de la bomba mira a la izquierda
         if (dist < SHOT_DIST_MIN) dist = SHOT_DIST_MIN;
         if (dist > SHOT_DIST_MAX) dist = SHOT_DIST_MAX;
-        shot[i].on = 1; shot[i].kind = kind; shot[i].ground = 0;
+        shot[i].on = 1; shot[i].kind = kind; shot[i].ground = 0; shot[i].drop = drop ? 1 : 0;
         shot[i].x = x; shot[i].y = y; shot[i].dir = dir; shot[i].acc = 0; shot[i].t = 0;
         // la bomba llega justo a la tortuga en SHOT_FLIGHT frames
         shot[i].vxq = kind ? TIRE_VX_Q : (u16)((dist * 256) / SHOT_FLIGHT);
         shot[i].zq = (s32)SHOT_Z0 << 8; shot[i].vzq = SHOT_VZ0;
+        if (drop) { shot[i].vxq = 0; shot[i].vzq = 0; }      // (20/12) cae derecho de la mano
         return;
     }
 }
@@ -793,7 +843,7 @@ static void shotUpdate(Player** pls, u8 nPl, s16 camX) {
         if (z <= 0) {                       // toco el piso
             if (shot[i].kind == 0) {        // la bomba explota y pega alrededor
                 bigBoomAt(shot[i].x, shot[i].y);
-                for (u8 k = 0; k < nPl; k++) {
+                for (u8 k = 0; k < nPl && !shot[i].drop; k++) {     // (20/12) la que se le cae a un soldier golpeado explota sin lastimar
                     if (!playerCanBeHitAir(pls[k])) continue;
                     if (a16((s16)(getPlayerY(pls[k]) - shot[i].y)) > BOMB_HIT_DY) continue;
                     if (a16((s16)(getPlayerHurtCX(pls[k]) - shot[i].x)) > BOMB_HIT_DX) continue;
@@ -812,7 +862,7 @@ static void shotUpdate(Player** pls, u8 nPl, s16 camX) {
         }
         bool gone = (shot[i].x < camX - 80 || shot[i].x > camX + SCREEN_W + 80);
         // La goma pega en el aire (saltando bien alto se la esquiva).
-        for (u8 k = 0; k < nPl && !gone && shot[i].kind; k++) {
+        for (u8 k = 0; k < nPl && !gone && shot[i].kind && !shot[i].drop; k++) {
             if (!playerCanBeHitAir(pls[k])) continue;
             if (a16((s16)(getPlayerY(pls[k]) - shot[i].y)) > SHOT_HIT_DY) continue;
             if (a16((s16)(getPlayerHurtCX(pls[k]) - shot[i].x)) > SHOT_HIT_DX) continue;
@@ -832,8 +882,8 @@ static bool thrStart(u8 kind, s8 side, s16 camX) {
     for (u16 i = 0; i < THR_MAX; i++) {
         if (thr[i].st != THR_OFF) continue;
         const SpriteDefinition* od = kind ? &fw_thr_tire : &fw_thr_rocket;
-        if (!sprVramFits((u16)(fw_thr_body.maxNumTile + od->maxNumTile))) return FALSE;
-        thr[i].s = SPR_addSprite(&fw_thr_body, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+        if (!sprVramFits((u16)(foot_soldier.maxNumTile + od->maxNumTile))) return FALSE;
+        thr[i].s = SPR_addSprite(&foot_soldier, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
         if (!thr[i].s) return FALSE;
         thr[i].o = SPR_addSprite(od, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
         SPR_setAutoAnimation(thr[i].s, FALSE);
@@ -871,6 +921,7 @@ static void thrRelease(u16 i) {
 }
 
 static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
+    if (thrRocketGap) thrRocketGap--;
     for (u16 i = 0; i < THR_MAX; i++) {
         if (thr[i].st == THR_OFF) continue;
         // La tortuga mas cercana.
@@ -880,26 +931,31 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
             s16 d = a16((s16)(getPlayerHurtCX(pls[k]) - thr[i].x));
             if (d < best) { best = d; tg = pls[k]; }
         }
-        // Golpes de las tortugas: con THR_HP explota.
+        // Golpes de las tortugas. (20/12) Antes con THR_HP golpes explotaba y lo que cargaba desaparecia. Ahora el primer golpe lo
+        // hace reaccionar (pose de golpe, THR_HURT) y lo que tenia en la mano se le cae ahi (shotFire con drop: la bomba explota al
+        // tocar el piso sin lastimar, la goma queda parpadeando); despues pasa a ser un morado comun (THR_DONE).
         if (thr[i].cd) thr[i].cd--;
-        else for (u8 k = 0; k < nPl; k++) {
+        else if (thr[i].st != THR_HURT) for (u8 k = 0; k < nPl; k++) {
             if (!playerAttackHitsBox(pls[k], thr[i].x, thr[i].y, THR_HALF_W, THR_BODY_H)) continue;
             sfxHitFoot();
             thr[i].cd = THR_HIT_CD;
-            if (--thr[i].hp == 0) {
-                boomAt(thr[i].x, thr[i].y);
-                addPlayerScore(pls[k], 1);
-                thrRelease(i);
+            if (thr[i].o) {                                  // todavia lo carga
+                thrObjFree(i);
+                shotFire(thr[i].kind, (s16)(thr[i].x + thr[i].dir * 8), thr[i].y, thr[i].dir, 0, TRUE);
             }
+            thr[i].st = THR_HURT; thr[i].t = 0;
+            thr[i].dir = (getPlayerHurtCX(pls[k]) < thr[i].x) ? -1 : 1;     // mira a la tortuga que lo golpeo
             break;
         }
-        if (thr[i].st == THR_OFF) continue;
-        thr[i].t++;
+        // (20/12) escalonado: la bomba espera apuntando (t queda en THR_RELEASE_T - 1) hasta que pase el hueco
+        if (!(thr[i].st == THR_THROW && !thr[i].kind && thr[i].t == THR_RELEASE_T - 1 && thrRocketGap)) thr[i].t++;
         s16 ox = 0, oy = 0;          // objeto en la mano (mirando a la izquierda); oy 0 = sin objeto
         u8 ofr = 0;
+        bool rowLeft = TRUE;         // (11/12) la fila MISSILE mira a la izquierda; STANCE y WALK, como el resto de la hoja, a la derecha
         if (thr[i].st == THR_WALK) {
             if (tg) {
-                s16 tx = getPlayerHurtCX(tg), ty = getPlayerY(tg);
+                s16 tx = getPlayerHurtCX(tg), ty = (s16)(getPlayerY(tg) + thrLane[i]);   // (20/12) carril propio
+                const s16 rng = thrRange[i];                                           // (20/12) distancia propia
                 thr[i].aimX = tx;
                 thr[i].dir = (tx < thr[i].x) ? -1 : 1;
                 u16 t = (u16)(thr[i].accX + THR_WALK_Q);
@@ -908,7 +964,7 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
                 // en pantalla, aunque la tortuga este cerca del borde).
                 bool outside = (bool)(thr[i].x < camX + 40 || thr[i].x > camX + SCREEN_W - 40);
                 if (outside) thr[i].dir = (thr[i].x < camX + SCREEN_W / 2) ? 1 : -1;
-                if (outside || a16((s16)(tx - thr[i].x)) > THR_RANGE)
+                if (outside || a16((s16)(tx - thr[i].x)) > rng)
                     thr[i].x = (s16)(thr[i].x + thr[i].dir * (s16)(t >> 8));
                 if (!outside) thr[i].dir = (tx < thr[i].x) ? -1 : 1;
                 t = (u16)(thr[i].accY + THR_LANE_Q);
@@ -917,34 +973,46 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
                 if (thr[i].y < ty) thr[i].y = (s16)((ty - thr[i].y < vy) ? ty : thr[i].y + vy);
                 else if (thr[i].y > ty) thr[i].y = (s16)((thr[i].y - ty < vy) ? ty : thr[i].y - vy);
                 bool inView = (bool)(thr[i].x >= camX + 40 && thr[i].x <= camX + SCREEN_W - 40);
-                bool ready  = (bool)(a16((s16)(tx - thr[i].x)) <= THR_RANGE &&
+                bool ready  = (bool)(a16((s16)(tx - thr[i].x)) <= rng &&
                                      a16((s16)(ty - thr[i].y)) <= THR_ALIGN_DY);
                 if (inView && (ready || thr[i].t >= THR_WALK_MAX)) {
                     thr[i].st = THR_THROW; thr[i].t = 0;
                 }
             }
-            u8 st = (thr[i].t >> 3) & 1;
-            SPR_setAnimAndFrame(thr[i].s, THR_BANIM_CARRY, st);
-            if (thr[i].kind) { ox = THR_TIRE_OX; oy = THR_TIRE_OY; ofr = 0; }
-            else             { ox = THR_ROCKET_OX; oy = (s16)(THR_ROCKET_OY - st); ofr = st; }
+            static const u8 walkSeq[4] = { 0, 1, 2, 1 };
+            u8 st = walkSeq[(thr[i].t >> 3) & 3];
+            SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_MISSILE, st);
+            if (thr[i].kind) { ox = (s16)(thrHandXL[st] + THR_TIRE_DX);   oy = (s16)(thrHandUp[st] + THR_TIRE_DY);   ofr = 0; }
+            else             { ox = (s16)(thrHandXL[st] + THR_ROCKET_DX); oy = (s16)(thrHandUp[st] + THR_ROCKET_DY); ofr = (u8)(st == 1); }
         } else if (thr[i].st == THR_THROW) {
             if (thr[i].t < THR_AIM_T) {
-                SPR_setAnimAndFrame(thr[i].s, THR_BANIM_CARRY, 0);
-                if (thr[i].kind) { ox = THR_TIRE_OX; oy = THR_TIRE_OY; ofr = 0; }
-                else             { ox = THR_ROCKET_OX; oy = THR_ROCKET_OY; ofr = 0; }
+                SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_MISSILE, 0);
+                if (thr[i].kind) { ox = (s16)(thrHandXL[0] + THR_TIRE_DX);   oy = (s16)(thrHandUp[0] + THR_TIRE_DY);   ofr = 0; }
+                else             { ox = (s16)(thrHandXL[0] + THR_ROCKET_DX); oy = (s16)(thrHandUp[0] + THR_ROCKET_DY); ofr = 0; }
             } else if (thr[i].t < THR_RELEASE_T) {
-                SPR_setAnimAndFrame(thr[i].s, THR_BANIM_AIM, 0);
-                if (thr[i].kind) { ox = THR_TIRE_THR_OX; oy = THR_TIRE_THR_OY; ofr = 0; }
-                else             { ox = THR_ROCKET_AIM_OX; oy = THR_ROCKET_AIM_OY; ofr = 2; }
+                SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_MISSILE, 3);
+                if (thr[i].kind) { ox = (s16)(thrHandXL[3] + THR_TIRE_AIM_DX);   oy = (s16)(thrHandUp[3] + THR_TIRE_AIM_DY);   ofr = 0; }
+                else             { ox = (s16)(thrHandXL[3] + THR_ROCKET_AIM_DX); oy = (s16)(thrHandUp[3] + THR_ROCKET_AIM_DY); ofr = 2; }
             } else {
-                u16 f = (u16)((thr[i].t - THR_RELEASE_T) / 6);
-                SPR_setAnimAndFrame(thr[i].s, THR_BANIM_THROW, (s16)(f > 2 ? 2 : f));
+                // Suelta: el brazo queda arriba un momento (cuadro 3) y despues la guardia de espera.
+                if (thr[i].t < THR_RELEASE_T + 6) SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_MISSILE, 3);
+                else { SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_STANCE, 0); rowLeft = FALSE; }
                 thrObjFree(i);
             }
-            if (thr[i].t == THR_RELEASE_T)
+            if (thr[i].t == THR_RELEASE_T) {
+                if (!thr[i].kind) thrRocketGap = THR_ROCKET_GAP;
                 shotFire(thr[i].kind, (s16)(thr[i].x + thr[i].dir * 24), thr[i].y, thr[i].dir,
-                         a16((s16)(thr[i].aimX - thr[i].x - thr[i].dir * 24)));
+                         a16((s16)(thr[i].aimX - thr[i].x - thr[i].dir * 24)), FALSE);
+            }
             if (thr[i].t >= THR_THROW_T) thr[i].st = THR_DONE;
+        } else if (thr[i].st == THR_HURT) {
+            const u8 hitAnim = (u8)(ENEMY_ANIM_HIT_1 + (u8)(i % 3));
+            const u8 nf = thr[i].s->animation->numFrame;
+            u8 f = (u8)(thr[i].t >> 2);
+            if (f >= nf) f = (u8)(nf - 1);
+            SPR_setAnimAndFrame(thr[i].s, hitAnim, f);
+            rowLeft = FALSE;
+            if (thr[i].t >= THR_HURT_T) { thr[i].st = THR_DONE; thr[i].t = 0; }
         } else if (thr[i].x > END_WALL_X - 16) {
             // (23/10) THR_DONE detras de la barricada: primero sale caminando
             // del otro lado de la pared (un morado ahi quedaria trabado).
@@ -952,15 +1020,19 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
             u16 t = (u16)(thr[i].accX + THR_WALK_Q);
             thr[i].accX = (u8)(t & 0xFF);
             thr[i].x = (s16)(thr[i].x - (s16)(t >> 8));
-            SPR_setAnimAndFrame(thr[i].s, THR_BANIM_WALK, (thr[i].t >> 2) & 7);
+            SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_WALK, (thr[i].t >> 2) & 7);
+            rowLeft = FALSE;
         } else {   // THR_DONE: pasa a ser un morado comun apenas haya lugar
-            SPR_setAnimAndFrame(thr[i].s, THR_BANIM_THROW, 2);
+            SPR_setAnimAndFrame(thr[i].s, ENEMY_ANIM_STANCE, 0);
+            rowLeft = FALSE;
             if (stageSpawnEnemyAt(ENEMY_TYPE_FOOT_SOLDIER, STAGE_IN_PLACE, thr[i].x, thr[i].y)) {
                 thrRelease(i);
                 continue;
             }
         }
-        SPR_setHFlip(thr[i].s, thr[i].dir > 0);   // (13/10) el arte mira a la izquierda
+        // (08/12) la fila MISSILE mira a la izquierda, como el objeto. (11/12) STANCE y WALK miran a la derecha: con el
+        // espejo de MISSILE el ultimo cuadro (la guardia despues de tirar) salia dado vuelta.
+        SPR_setHFlip(thr[i].s, rowLeft ? (thr[i].dir > 0) : (thr[i].dir < 0));
         SPR_setPosition(thr[i].s, (s16)(thr[i].x - THR_BW / 2 - camX), (s16)(thr[i].y - THR_BFEET - stageCamY));
         SPR_setDepth(thr[i].s, (s16)-thr[i].y);
         if (thr[i].o) {
@@ -991,13 +1063,15 @@ static void thrUpdate(Player** pls, u8 nPl, s16 camX) {
 #define PZ_PICK_DY      14
 #define PZ_OPEN_T        8
 #define PZ_SHOW_T       68
-#define PZ_BUB_CAM    (PZ_X - 240)
+// (20/12) 240 -> 312: voz y globo apenas la caja entra en camara (el globo, sx-56..sx+8, ya entra entero con sx = 312).
+#define PZ_BUB_CAM    (PZ_X - 312)
 #define PZ_BUB_DX     (-56)
 #define PZ_BUB_DY     (-10)
 #define PZ_BUB_T        64
 enum { PZ_WAIT = 0, PZ_OPEN, PZ_DONE };
 static u8 pzSt; static u16 pzT; static Sprite* pzSpr;
 static u8 pzBubSt; static u16 pzBubT; static Sprite* pzBub;
+static u8 pzVo;     // (10/12) la voz ya se pidio (ver pizzaUpdate)
 
 static void pizzaRelease(void) {
     if (pzSpr) SPR_releaseSprite(pzSpr);
@@ -1014,6 +1088,9 @@ static void pizzaUpdate(Player** pls, u8 nPl, s16 camX) {
         if (pzSt == PZ_OPEN) { pizzaRelease(); pzSt = PZ_DONE; }
         return;
     }
+    // (10/12) Reporte de un tester (no salia "Pizza time!"): la voz iba con el globo, y los dos detras de la VRAM de la
+    // caja y del globo. Ahora la voz sale al llegar la camara, haya o no lugar para los sprites.
+    if (pzSt == PZ_WAIT && !pzVo && camX >= PZ_BUB_CAM) { bossVoPizzaTime(); pzVo = 1; }
     if (!pzSpr) {
         if (!sprVramFits(pizza_box.maxNumTile)) return;
         pzSpr = SPR_addSprite(&pizza_box, -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
@@ -1021,17 +1098,17 @@ static void pizzaUpdate(Player** pls, u8 nPl, s16 camX) {
         SPR_setAutoAnimation(pzSpr, FALSE);
     }
     if (pzSt == PZ_WAIT) {
-        if (pzBubSt == 0 && camX >= PZ_BUB_CAM && sprVramFits(pizza_time_bubble.maxNumTile)) {
-            pzBub = SPR_addSprite(&pizza_time_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        if (pzBubSt == 0 && camX >= PZ_BUB_CAM && sprVramFits(LRES(pizza_time_bubble)->maxNumTile)) {
+            pzBub = SPR_addSprite(LRES(pizza_time_bubble), -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
             if (pzBub) {
                 SPR_setDepth(pzBub, SPR_MIN_DEPTH);
-                bossVoPizzaTime();
                 pzBubSt = 1; pzBubT = 0;
             }
         }
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
             if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+            if (!cpuAllyMayEat(p)) continue;   // (03/12) co-op CPU: solo con la barra baja
             s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
             if (fx < PZ_X + PZ_BOX_X0 - PZ_PICK_DX || fx > PZ_X + PZ_BOX_X1 + PZ_PICK_DX) continue;
             if (a16((s16)(p->y - PZ_FEET)) > PZ_PICK_DY) continue;
@@ -1118,16 +1195,23 @@ static void rodRelease(void) {
     }
 }
 
+static u8 lvl51Pl;                      // (20/12) jugadores de la partida (lo fija lvl51Update)
+static u8 msOpenT;                      // (20/12) cuadros que le quedan a la oleada del misil para sacar a los que faltan
+#define MS_OPEN_FRAMES 150
+
 static void lvl51Init(void) {
+    msOpenT = 0;
     car.on = 0; car.left = 0; car.s[0] = car.s[1] = NULL;
     for (u16 i = 0; i < BIKE_MAX; i++) { bike[i].on = 0; bike[i].s = NULL; }
     bikesOn = 0;
     for (u16 i = 0; i < THR_MAX; i++) { thr[i].st = THR_OFF; thr[i].s = NULL; thr[i].o = NULL; }
+    thrRocketGap = 0;
     for (u16 i = 0; i < ROD_MAX; i++) robotInit(&rod[i]);
     for (u16 i = 0; i < SHOT_MAX; i++) { shot[i].on = 0; shot[i].s = NULL; }
     for (u16 i = 0; i < BOOM_MAX; i++) boom[i].s = NULL;
+    for (u16 i = 0; i < BOOM_PEND_MAX; i++) boomPend[i].on = FALSE;
     for (u16 q = 0; q < 4; q++) bigBoom.s[q] = NULL;
-    pzSt = PZ_WAIT; pzT = 0; pzSpr = NULL; pzBubSt = 0; pzBubT = 0; pzBub = NULL;
+    pzSt = PZ_WAIT; pzT = 0; pzSpr = NULL; pzBubSt = 0; pzBubT = 0; pzBub = NULL; pzVo = 0;
     for (u16 i = 0; i < BIKE_MAX; i++) { rider[i].s = NULL; bike[i].a = NULL; bike[i].alone = 0; }
     for (u16 k = 0; k < VALLA_N; k++) valla[k] = NULL;
     for (u16 j = 0; j < PILE_N; j++) { pile[j] = NULL; pileUsed[j] = 0; }
@@ -1149,6 +1233,8 @@ static void lvl51Release(void) {
 }
 
 static void lvl51Update(Player** pls, u8 nPl, s16 camX) {
+    lvl51Pl = nPl;
+    if (msOpenT) msOpenT--;
     carUpdate(pls, nPl, camX);
     bikesUpdate(pls, nPl, camX);
     riderUpdate(camX);       // (23/10) el que se cae de la moto
@@ -1202,7 +1288,17 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
     case SP_BIKES3:     return bikesStart(3, camX, FALSE);
     case SP_BIKES2W:    return bikesStart(2, camX, TRUE);
     case SP_BIKES3W:    return bikesStart(3, camX, TRUE);
-    case SP_MISSILE:    return thrStart(0, side, camX);
+    // (19/12) Los foot soldiers del misil no salen mientras pasan motos (pedido de Gustavo): esperan (FALSE = se reintenta cada cuadro,
+    // como SP_WAIT) a que se vaya la ultima. Ademas libera la VRAM que se llevan las motos (~100 tiles c/u, ver DEVLOG 472).
+    // (20/12) En 2P los del misil salen SOLO cuando no queda nadie en pantalla (enemigos, auto, Rodney): sumados a otros soldiers la VRAM
+    // no alcanzaba para el misil / la explosion y la bomba caia sin explotar. Una vez que sale el primero, el resto de la oleada (msOpenT)
+    // entra sin esperar: el primero, al tirar, pasa a ser un morado comun y si no el segundo quedaria esperando a que lo maten.
+    case SP_MISSILE:    if (bikesOn) return FALSE;
+                        if (lvl51Pl >= 2 && !msOpenT &&
+                            (stageAliveEnemies() != 0 || car.on || car.left || rodActive() != 0)) return FALSE;
+                        if (!thrStart(0, side, camX)) return FALSE;
+                        msOpenT = MS_OPEN_FRAMES;
+                        return TRUE;
     case SP_TIRE:       return thrStart(1, side, camX);
     case SP_RODNEY:     return rodStart(side, camX);
     default:            return TRUE;
@@ -1220,7 +1316,9 @@ static bool lvl51Special(u8 type, s8 side, s16 x, s16 camX) {
 #define MB51_END_T         30
 // (23/11) PRUEBA: 1 = el 2do jefe sale TAMBIEN con un solo jugador, al mismo tiempo que el 1ro (para ver si el nivel
 // aguanta VRAM / sprites / Mousers de los dos). 0 = como antes: el 2do solo con 2 o mas jugadores, y si hay VRAM.
-#define MB51_TWO_BOSSES_1P  1
+// (19/12) Vuelve a 0 (pedido de Gustavo): con UN jugador un solo Mouser Madre; con DOS (tambien coop con CPU) siguen los dos,
+// el 2do lo suelta bossUpdate51 en el primer cuadro en que hay VRAM (tope MB51_SECOND_WAIT).
+#define MB51_TWO_BOSSES_1P  0
 #define MB51_SETTLE_MAX   90     // cuadros esperando que las tortugas terminen lo que hacian antes del festejo
 static MouserBoss mouser[2];
 static u16  mbT;
@@ -1343,6 +1441,9 @@ static void bossRelease51(void) {
 // que antes iban como blancos de espada eran los Roadkill Rodney (kind 53): ahora son
 // el robot del latigo de verdad (SP_RODNEY); los blancos del arcade de esta area son los
 // del CUCHILLO (kind 03).
+// (20/12) Reparto de lados: el arcade los hace entrar casi todos por la derecha (33 de 43 soldiers). Se pasaron 9 a la izquierda para
+// ~60% derecha / 40% izquierda (contando soldiers y Rodney; sin autos, motos, misiles ni gomas, que no cambian): 29 derecha, 19 izquierda.
+// Las dos ultimas oleadas de cuchillos ya iban 2 a 1 (pedido de Gustavo) y no se tocaron.
 #define P   ENEMY_TYPE_FOOT_SOLDIER
 #define W   ENEMY_TYPE_FOOT_SOLDIER_WHITE
 #define H   ENEMY_TYPE_FOOT_SOLDIER_HAMMER
@@ -1367,9 +1468,9 @@ static const StageWave waves51[] = {
     // x320: tres morados al arrancar
     {    0,    0, 3, { P, P, P }, { +1, +1, +1 }, { 0 } },
     // x384: martillos
-    {  212,   32, 3, { H, H, H }, { +1, +1, +1 }, { 0 } },
+    {  212,   32, 3, { H, H, H }, { +1, -1, +1 }, { 0 } },
     // x480: lanzas
-    {  308,  128, 3, { S, S, S }, { +1, +1, +1 }, { 0 } },
+    {  308,  128, 3, { S, S, S }, { -1, +1, +1 }, { 0 } },
     // cam 256 (layer x >= 0x10000): el auto ROJO; sus 4 morados son los registros p7 x576-593
     {  434,  254, 1, { CR }, { 0 }, { 0 } },
     // x688: tres con misil (entran por la derecha, lentos)
@@ -1377,9 +1478,9 @@ static const StageWave waves51[] = {
     // x736: tres Rodney (kind 53)
     {  564,  384, 3, { RD, RD, RD }, { +1, +1, +1 }, { 0 } },
     // x768: cuchillos
-    {  596,  416, 2, { KN, KN }, { +1, +1 }, { 0 } },
+    {  596,  416, 2, { KN, KN }, { +1, -1 }, { 0 } },
     // x840: tres motos; x872 un morado
-    {  668,  488, 3, { WT, B3W, P }, { 0, 0, +1 }, { 0 } },
+    {  668,  488, 3, { WT, B3W, P }, { 0, 0, -1 }, { 0 } },
     // x896: misiles
     {  724,  544, 2, { MS, MS }, { +1, +1 }, { 0 } },
     // x944: dos motos (de izquierda a derecha)
@@ -1393,25 +1494,26 @@ static const StageWave waves51[] = {
     // x1232: tres con misil (la pizza, x1280, ya esta en el nivel)
     { 1060,  880, 3, { MS, MS, MS }, { +1, +1, +1 }, { 0 } },
     // x1297: martillos y un cuchillo
-    { 1125,  945, 3, { H, H, KN }, { +1, +1, +1 }, { 0 } },
+    { 1125,  945, 3, { H, H, KN }, { -1, +1, +1 }, { 0 } },
     // x1344: martillo, lanza (viene por la izquierda), martillo
     { 1172,  992, 3, { H, S, H }, { +1, -1, +1 }, { 0 } },
     // x1408: lanzas
-    { 1236, 1056, 3, { S, S, S }, { +1, +1, +1 }, { 0 } },
+    { 1236, 1056, 3, { S, S, S }, { +1, -1, +1 }, { 0 } },
     // x1472: cuchillos
-    { 1300, 1120, 3, { KN, KN, KN }, { +1, +1, +1 }, { 0 } },
+    { 1300, 1120, 3, { KN, KN, KN }, { +1, +1, -1 }, { 0 } },
     // x1504
     { 1332, 1152, 3, { H, S, H }, { +1, -1, +1 }, { 0 } },
     // x1568
-    { 1396, 1216, 4, { KN, H, KN, H }, { +1, +1, +1, +1 }, { 0 } },
+    { 1396, 1216, 4, { KN, H, KN, H }, { +1, -1, +1, -1 }, { 0 } },
     // cam 1280 (layer x >= 0x50000): el auto AZUL; sus 3 martilleros son x1632-1634
     { 1460, 1280, 2, { WT, CB }, { 0, 0 }, { 0 } },
-    // x1920: cuchillos; (23/10) todos por la izquierda (a la derecha estan las vallas)
-    { 1748, 1568, 3, { KN, KN, KN }, { -1, -1, -1 }, { 0 } },
+    // x1920: cuchillos; (23/10) todos por la izquierda (a la derecha estan las vallas). (20/12) +3 (son 6) e intercalados: dos por la izquierda y
+    // uno por la derecha, de a uno (entra el siguiente cuando cae uno: tope de vivos del nivel)
+    { 1748, 1568, 6, { KN, KN, KN, KN, KN, KN }, { -1, -1, +1, -1, -1, +1 }, { 0 } },
     // x1968-2004: los de las gomas, de atras de las pilas
     { 1796, 1616, 3, { TR, TR, TR }, { +1, +1, +1 }, { 0 } },
-    // x1977-1992: seis cuchillos por la izquierda
-    { 1832, 1652, 6, { KN, KN, KN, KN, KN, KN }, { -1, -1, -1, -1, -1, -1 }, { 0 } },
+    // x1977-1992: seis cuchillos por la izquierda. (20/12) intercalados: dos por la izquierda y uno por la derecha
+    { 1832, 1652, 6, { KN, KN, KN, KN, KN, KN }, { -1, -1, +1, -1, -1, +1 }, { 0 } },
 };
 #undef P
 #undef W
@@ -1429,6 +1531,22 @@ static const StageWave waves51[] = {
 #undef TR
 #undef RD
 #undef KN
+
+// (18/12) Con 2 jugadores las oleadas del misil salen de a DOS (no 3): cada uno que tira pasa a ser un morado comun
+// (56 tiles) y, con la moto/auto, el misil en el aire y la explosion (64 o 128 tiles seguidos), la VRAM no alcanzaba.
+static u8 lvl51WaveCap2P(s16 i) {
+    return (waves51[i].type[0] == SP_MISSILE) ? 2 : 0;
+}
+
+// (20/12) FRENOS DE CAMARA CON 2 JUGADORES: la oleada siguiente no se dispara hasta que la actual quedo LIMPIA (ni soldiers ni
+// actores: auto y los que le quedan, motos, los del misil / la goma, Rodney). Asi la camara queda clavada en el lockX de cada
+// oleada hasta matar a todos y nunca se juntan dos (antes bastaba con que la oleada hubiera terminado de SALIR: con la camara
+// clavada se caminaba hasta el trigX de la siguiente y entraba con la anterior viva: auto + sus 4 + el del misil, etc.). Es la
+// regla de 2P de este nivel (tope de 3 vivos, misil con la pantalla limpia, sin salto del auto) llevada a todas las oleadas: lo
+// que no entraba era la VRAM de sprites. Con 1 jugador no cambia nada (las oleadas se pisan como en el arcade).
+static bool lvl51WaveBusy(void) {
+    return (bool)(lvl51Pl >= 2 && (stageAliveEnemies() != 0 || lvl51SpecialAlive() != 0));
+}
 
 static const StageLevel level51 = {
     .bg           = NULL,
@@ -1449,6 +1567,8 @@ static const StageLevel level51 = {
     .walkYMin     = LVL51_WALK_Y_MIN,   // borde de abajo del guardarrail
     .walkYMax     = LVL51_WALK_Y_MAX,
     .waves        = waves51,
+    .waveCap2P    = lvl51WaveCap2P,
+    .waveBusy     = lvl51WaveBusy,     // (20/12) 2P: una oleada por vez (ver lvl51WaveBusy)
     .nWaves       = sizeof(waves51) / sizeof(waves51[0]),
     .bossFeetX    = END_WALL_X - 80,   // (23/10) antes de las vallas (2000 ya es pared)
     .bossInit     = bossInit51,        // (22/11) jefe Mouser, solo Mega Mode (en Arcade no hacen nada)

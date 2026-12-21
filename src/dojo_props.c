@@ -1,3 +1,7 @@
+#include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 #include "dojo_props.h"
 #include "level_dojo.h"        // dojo_candle, dojo_cane, dojo_hole (rescomp)
 #include "level_dojo_bg.h"     // LVLDOJO_WALK_Y_MAX
@@ -28,6 +32,15 @@ static s16 leadFeetX(Player** pls, u8 nPl) {
         if (f > lead) lead = f;
     }
     return lead;
+}
+
+// (11/12) Reporte de testers: las puertas que se abren y los huecos de los que saltan los soldiers no tenian sonido.
+// Huecos: suena lo mismo que cuando un soldier rompe la puerta en el 1-1 (sfxBoom = foot_soldier_explode); al aterrizar NO suena nada.
+// Puertas: dojo_door_sfx, corrediza japonesa de madera (sintetizada, tools/gen_sfx_tester.py).
+// dpSfx2: CH2 con prioridad 10 (las explosiones, 12, no se pisan).
+static void dpSfx2(const u8* wav, u32 size) {
+    if (!XGM2_playPCMEx(wav, size, SOUND_PCM_CH2, 10, TRUE, FALSE))
+        XGM2_playPCMEx(wav, size, SOUND_PCM_CH3, 10, TRUE, FALSE);
 }
 
 static void hitSfx(void) {
@@ -74,7 +87,11 @@ static const DojoHole holes[HOLE_N] = {
 //   0 puerta 375 | 1 hueco 430 + puerta 457 | 2 puerta 704 | 3 huecos 724, 748 y 860 | 4 puerta 786
 //   (aca van las 2 oleadas de lanceros de las canas y los 2 tigres) | 5 huecos 1646, 1695 y 1704 (al
 //   morir el 2do tigre) | 6 huecos 1780, 1843 y 1962 | 7 puertas 2100 y 2182 + hueco 2150.
-static const s8 holeStop[HOLE_N] = { 1, 3, 3, 3, -1, 5, 5, 5, 6, 6, 6, 7 };
+// (19/12) NUNCA_ARMA (99): el hueco de x 1330 (tramo de las canas) y los de la parada 5 (1646, 1695, 1704) ya no sacan
+// soldiers: Gustavo saco los foots de las canas y, al morir el 2do tigre, entran 3 oleadas de lanceros / boomerang
+// (level_dojo.c, AFTER_TIGER_*). Ninguna oleada arma la parada 5 ni la 99, asi que esos huecos quedan dormidos.
+#define HOLE_NEVER 99
+static const s8 holeStop[HOLE_N] = { 1, 3, 3, 3, HOLE_NEVER, HOLE_NEVER, HOLE_NEVER, HOLE_NEVER, 6, 6, 6, 7 };
 enum { HS_DORMANT = 0, HS_DIG, HS_PENDING, HS_DONE };
 static u8      hArm[HOLE_N];           // (12/11) su parada ya empezo
 static u8      hSt[HOLE_N];
@@ -115,7 +132,11 @@ static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
         const DojoHole* h = &holes[i];
         // (12/11) solo si sale ya; los de una parada, cuando esta empieza (hArm); el resto, por posicion
         const bool go = (holeStop[i] < 0) ? (lead >= h->trigX) : (hArm[i] != 0);
-        if (hSt[i] == HS_DORMANT && go && !tigerSeg && dpRoomNow(1)) { hSt[i] = HS_DIG; hT[i] = 0; }
+        if (hSt[i] == HS_DORMANT && go && !tigerSeg && dpRoomNow(1)) {
+            hSt[i] = HS_DIG; hT[i] = 0;
+            s16 hsx = (s16)(h->x - camX);
+            if (hsx > 0 && hsx < DP_SCREEN_W) sfxBoom(10);   // (11/12) el piso revienta: el mismo sonido que la puerta que rompe un soldier en el 1-1
+        }
         if (hSt[i] == HS_DIG) {
             if (++hT[i] >= HOLE_DIG_TICKS) hSt[i] = HS_PENDING;
         }
@@ -163,8 +184,8 @@ static void holesUpdate(Player** pls, u8 nPl, s16 camX, s16 lead) {
     if (talking < 0) {
         if (hBubble) { SPR_releaseSprite(hBubble); hBubble = NULL; }
     } else {
-        if (!hBubble && sprVramFits(light_out_bubble.maxNumTile)) {
-            hBubble = SPR_addSprite(&light_out_bubble, -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+        if (!hBubble && sprVramFits(LRES(light_out_bubble)->maxNumTile)) {
+            hBubble = SPR_addSprite(LRES(light_out_bubble), -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
             XGM2_playPCMEx(who_put_light_vo, sizeof(who_put_light_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
         }
         if (hBubble) {
@@ -203,13 +224,32 @@ static const DojoCandle candles[CND_N] = {
     { 1960, 160 },
     { 2330, 166 },
 };
-enum { CS_STAND = 0, CS_HIT, CS_FLY, CS_GONE };
+enum { CS_STAND = 0, CS_HIT, CS_FLY, CS_GONE, CS_FALL };
 static struct {
     Sprite* s;
     s16     x;
+    s16     fy;                 // (15/12) CS_FALL: cuanto bajo desde sus pies
+    s8      vy;
     s8      dir, owner;
     u8      st, t, hitMask;
 } cnd[CND_N];
+
+// (15/12) El hueco secreto del final (level_dojo.c) se abre: el candelabro que quedo parado encima (el 6to, x 2330, no lo
+// golpearon antes de matar al jefe) se caia a mitad de camino -- quedaba flotando sobre el hueco. Ahora, pasados `delay`
+// cuadros (cuando el hueco ya esta casi negro) se inclina hacia el centro del hueco y cae adentro. y1 = borde de abajo del hueco.
+static s16 candleHoleY1;
+void dojoPropsHoleOpen(s16 x0, s16 x1, s16 y0, s16 y1, u8 delay) {
+    candleHoleY1 = y1;
+    for (u16 i = 0; i < CND_N; i++) {
+        if (cnd[i].st != CS_STAND && cnd[i].st != CS_HIT) continue;
+        if (cnd[i].x < x0 || cnd[i].x > x1 || candles[i].y < y0 || candles[i].y > y1) continue;
+        if (!cnd[i].s) { cnd[i].st = CS_GONE; continue; }           // sin sprite (lejos de la camara): ya no se ve
+        cnd[i].dir = (cnd[i].x < (s16)((x0 + x1) / 2)) ? 1 : -1;     // se inclina hacia el centro del hueco
+        cnd[i].fy = 0; cnd[i].vy = 0;
+        cnd[i].t = delay;
+        cnd[i].st = CS_FALL;
+    }
+}
 
 static void candleRelease(u16 i) {
     if (cnd[i].s) { SPR_releaseSprite(cnd[i].s); cnd[i].s = NULL; }
@@ -217,6 +257,9 @@ static void candleRelease(u16 i) {
 
 static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
     Enemy* en = stageEnemies();
+    // (10/12) Ralentizaciones: sin un golpe en curso playerAttackHitsBox da FALSE (y no hace nada); se prueba solo a quien golpea.
+    u8 atk = 0;
+    for (u8 k = 0; k < nPl; k++) if (isPlayerAttackActive(pls[k])) atk |= (u8)(1 << k);
     for (u16 i = 0; i < CND_N; i++) {
         if (cnd[i].st == CS_GONE) continue;
         const s16 y = candles[i].y;
@@ -232,6 +275,7 @@ static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
                 SPR_setAnimAndFrame(cnd[i].s, 0, (u16)(i % 3));    // llamas desfasadas
             }
             for (u8 k = 0; k < nPl; k++) {
+                if (!(atk & (1 << k))) continue;
                 if (!playerAttackHitsBox(pls[k], cnd[i].x, y, CND_HALF_W, CND_BODY_H)) continue;
                 hitSfx();
                 // Sale alejandose de la tortuga (por el lado en que esta, no por
@@ -250,6 +294,23 @@ static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
         } else if (cnd[i].st == CS_HIT) {
             if (cnd[i].t) cnd[i].t--;
             if (!cnd[i].t) cnd[i].st = CS_FLY;
+        } else if (cnd[i].st == CS_FALL) {
+            if (cnd[i].t) {
+                cnd[i].t--;
+                if (!cnd[i].t && cnd[i].s) {                       // arranca: el cuadro inclinado, cae de costado hacia el hueco
+                    SPR_setAnimAndFrame(cnd[i].s, 1, 0);
+                    SPR_setAutoAnimation(cnd[i].s, FALSE);
+                    SPR_setHFlip(cnd[i].s, cnd[i].dir > 0);
+                }
+            } else {
+                if (cnd[i].vy < 8) cnd[i].vy++;
+                cnd[i].fy = (s16)(cnd[i].fy + cnd[i].vy);
+                if (y + cnd[i].fy >= candleHoleY1 - 4) {           // ya paso el borde de abajo del hueco: adentro
+                    candleRelease(i);
+                    cnd[i].st = CS_GONE;
+                    continue;
+                }
+            }
         } else {                                            // CS_FLY
             cnd[i].x = (s16)(cnd[i].x + cnd[i].dir * CND_SPEED);
             sx = (s16)(cnd[i].x - camX);
@@ -271,8 +332,8 @@ static void candlesUpdate(Player** pls, u8 nPl, s16 camX) {
         if (cnd[i].s) {
             // El arte inclinado mira como un golpe hacia la IZQUIERDA: se espeja
             // cuando sale volando a la derecha (igual que el parquimetro).
-            if (cnd[i].st != CS_STAND) SPR_setHFlip(cnd[i].s, cnd[i].dir > 0);
-            SPR_setPosition(cnd[i].s, (s16)(sx - CND_W / 2), (s16)(y - CND_H - stageCamY));
+            if (cnd[i].st != CS_STAND && cnd[i].st != CS_FALL) SPR_setHFlip(cnd[i].s, cnd[i].dir > 0);   // (CS_FALL lo espeja al arrancar)
+            SPR_setPosition(cnd[i].s, (s16)(sx - CND_W / 2), (s16)(y + (cnd[i].st == CS_FALL ? cnd[i].fy : 0) - CND_H - stageCamY));
             SPR_setDepth(cnd[i].s, (s16)(-y));
         }
     }
@@ -529,6 +590,7 @@ static void doorsUpdate(s16 camX, s16 lead) {
         case DS_OPENING:
             if (++dT[i] >= DOOR_STEP) {
                 dT[i] = 0;
+                if (dFrame[i] == 0) dpSfx2(dojo_door_sfx, sizeof(dojo_door_sfx));   // (11/12) la puerta (de madera) se abre deslizandose
                 if (++dFrame[i] >= DOOR_FRAMES - 1) { dFrame[i] = DOOR_FRAMES - 1; dSt[i] = DS_OPEN; dT[i] = 0; }
                 if (dSpr[i]) SPR_setFrame(dSpr[i], dFrame[i]);
             }
@@ -632,48 +694,49 @@ static void palCycleRestore(void) {
 // que ocupaba el lugar antes (se veian los huecos rotos, con restos de otro sprite). Mismo remedio que level6_1.c (staticHeal):
 // unos cuadros despues de cada desfragmentacion (y otra vez mas tarde, por si la cola de DMA estaba llena) se sueltan esos
 // sprites; los bucles de arriba los vuelven a crear en el mismo cuadro con su cuadro actual, y eso los sube de nuevo entero.
-#define PHEAL_DELAY   4
-#define PHEAL_AGAIN  40
-// (29/11, 2) Tambien se repara sola cada PHEAL_PERIOD cuadros (huecos y la puerta/silueta del tigre, que se procesan ANTES
-// que el escorpion en el mismo cuadro: lo soltado se recrea sin que nadie les quite el lugar): una subida perdida sin
-// desfragmentacion de por medio (se vio la puerta del tigre rota hasta que salio) dura como mucho ~2,5 s.
-#define PHEAL_PERIOD 150
-static u16 phealSeen, phealPer;
-static u8  phealT, phealN;
+// (17/12) REPARACION SIN PARPADEO. Antes (157/158) se soltaban y recreaban todos los sprites fijos (huecos, puertas, canas,
+// puerta/silueta del tigre) cada ~2,5 s y despues de cada desfragmentacion. Soltar y recrear pide VRAM de nuevo (puede
+// no haber lugar -> el sprite desaparece unos cuadros) y sube TODOS los tiles juntos en un cuadro (hasta ~2,5 KB por hueco:
+// sumado a lo que ya sube el cuadro pasaba el tope de DMA y la subida se perdia: el sprite quedaba roto hasta la proxima
+// vuelta). Gustavo: "muchos parpadeos de graficos que se rompen y se arreglan, durante todo el nivel".
+// Ahora: de a UN sprite fijo por vez (round-robin) se pide volver a subir su cuadro actual (sprReupload), solo si el cuadro
+// anterior dejo poco DMA en cola (stageLastDma). Nada se suelta. Cada PHEAL_STEP cuadros uno; tras una desfragmentacion
+// (la mudanza si pierde subidas) PHEAL_FAST_T cuadros de a uno por cuadro.
+#define PHEAL_STEP      6          // cuadros entre pedidos en regimen normal
+#define PHEAL_FAST_T   90          // cuadros de ritmo rapido despues de desfragmentar
+#define PHEAL_BUDGET 3000          // si el cuadro anterior encolo mas que esto (bytes), se espera
+#define PHEAL_MAXSPR (HOLE_N + DOOR_N + CANE_LINES * CANE_PER_LINE + 8)
+static u16 phealSeen;
+static u8  phealPer, phealFast, phealRR;
 
 static void propsHeal(void) {
-    if (sprDefragCount != phealSeen) { phealSeen = sprDefragCount; phealT = PHEAL_DELAY; phealN = 2; }
-    if (++phealPer >= PHEAL_PERIOD) {
-        if (DMA_getQueueSize() + 8 < DMA_getMaxQueueSize()) {        // la cola, llena: el proximo cuadro
-            phealPer = 0;
-            if (!phealT) {                                           // (si hay una por desfragmentacion en curso, ella ya lo hace)
-                for (u16 i = 0; i < HOLE_N; i++) {
-                    if (hSpr[i]) { SPR_releaseSprite(hSpr[i]); hSpr[i] = NULL; hLook[i] = 0; }
-                }
-                dojoTigerHeal();
-            }
-        }
-    }
-    if (!phealT) return;
-    if (DMA_getQueueSize() + 8 >= DMA_getMaxQueueSize()) return;     // la cola, llena: despues
-    if (--phealT) return;
-    dojoTigerHeal();
-    for (u16 i = 0; i < HOLE_N; i++) {
-        if (hSpr[i]) { SPR_releaseSprite(hSpr[i]); hSpr[i] = NULL; hLook[i] = 0; }
-    }
-    for (u16 i = 0; i < DOOR_N; i++) doorRelease(i);
-    for (u16 l = 0; l < CANE_LINES; l++) caneReleaseLine(l);
-    if (--phealN) phealT = PHEAL_AGAIN;
+    if (sprDefragCount != phealSeen) { phealSeen = sprDefragCount; phealFast = PHEAL_FAST_T; }
+    if (phealFast) phealFast--;
+    if (phealPer < 255) phealPer++;
+    if (phealPer < (phealFast ? 1 : PHEAL_STEP)) return;
+    if (stageLastDma > PHEAL_BUDGET) return;           // cuadro cargado de DMA: se reintenta el que viene
+    Sprite* list[PHEAL_MAXSPR];
+    u8 n = 0;
+    for (u16 i = 0; i < HOLE_N; i++) if (hSpr[i]) list[n++] = hSpr[i];
+    for (u16 i = 0; i < DOOR_N; i++) if (dSpr[i]) list[n++] = dSpr[i];
+    for (u16 l = 0; l < CANE_LINES; l++)
+        for (u16 k = 0; k < CANE_PER_LINE; k++) if (caneSpr[l][k]) list[n++] = caneSpr[l][k];
+    n = (u8)(n + dojoTigerFixedSprites(&list[n]));
+    phealPer = 0;
+    if (!n) return;
+    if (++phealRR >= n) phealRR = 0;
+    sprReupload(list[phealRR]);
 }
 
 // ===========================================================================
 void dojoPropsInit(void) {
-    phealSeen = sprDefragCount; phealT = 0; phealN = 0; phealPer = 0;      // (29/11)
+    phealSeen = sprDefragCount; phealFast = 0; phealRR = 0; phealPer = 0;      // (29/11; 17/12)
     for (u16 i = 0; i < HOLE_N; i++) { hSt[i] = HS_DORMANT; hT[i] = 0; hSpr[i] = NULL; hLook[i] = 0; hArm[i] = 0; }
     hBubble = NULL;
     for (u16 i = 0; i < CND_N; i++) {
         cnd[i].s = NULL; cnd[i].x = candles[i].x; cnd[i].dir = 1; cnd[i].owner = -1;
         cnd[i].st = CS_STAND; cnd[i].t = 0; cnd[i].hitMask = 0;
+        cnd[i].fy = 0; cnd[i].vy = 0;
     }
     for (u16 l = 0; l < CANE_LINES; l++) for (u16 k = 0; k < CANE_PER_LINE; k++) caneSpr[l][k] = NULL;
     canesReset();
@@ -709,3 +772,4 @@ void dojoPropsRelease(void) {
     dojoTigerRelease();
     dojoScorpionRelease();
 }
+#endif // TMNT_FULL

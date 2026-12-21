@@ -14,7 +14,7 @@ from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SPR = os.path.join(ROOT, 'res', 'sprites')
-PAL_SRC = os.path.join(SPR, 'foot_soldier_purple_13x13.png')   # = foot_soldier (PAL2)
+PAL_SRC = os.path.join(SPR, 'soldiers', 'foot_soldier_purple_13x13.png')   # = foot_soldier (PAL2)
 
 
 def md(c):

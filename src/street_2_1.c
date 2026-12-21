@@ -1,4 +1,5 @@
 #include "street_2_1.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "props_2_1_far.h"   // (12/11) l21_hydrant_spray/jet, l21_bill_front/flat (FAR)
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "enemy.h"    // sprVramFits
@@ -437,13 +438,27 @@ static Sprite* pizzaSpr;
 // (11/10) "PIZZA TIME!": en el video el globo sale en el frame 16173 con la
 // camara en 990 (la caja ya entera en pantalla) y la cola apuntando a la caja
 // (globo en mundo x 1199..1262, y 65..96), 64 frames. Con el voice over.
-#define PIZZA_TIME_CAM    990
+// (20/12) 990 -> 942: voz y globo apenas la caja entra en camara (cuando el globo, mundo 1199..1262, ya entra entero en
+// los 320 px); antes salian con la caja 50 px adentro.
+#define PIZZA_TIME_CAM    942
 #define PIZZA_BUB_X      1199
 #define PIZZA_BUB_Y        65
 #define PIZZA_BUB_T        64
 static u8      pizzaBubSt;     // 0 = todavia no, 1 = en pantalla, 2 = ya fue
 static u16     pizzaBubT;
 static Sprite* pizzaBub;
+// (10/12) Reporte de un tester: en el 2-1 no salia "Pizza time!". La voz iba DENTRO del "si hay VRAM para el globo", y
+// en el 2-1 (la VRAM de sprites mas justa del juego, ver DEVLOG 365) el globo no entraba: ni globo ni voz. Ahora la voz
+// sale siempre al llegar la camara, y el globo aparta su lugar (sprVramReserve: los soldiers que entran esperan) hasta
+// PIZZA_RESERVE_T cuadros; despues se sigue intentando sin trabar a nadie. Lo mismo que la pizza del sewer (27/11).
+#define PIZZA_RESERVE_T   90
+static u8      pizzaVo;        // la voz ya se pidio
+static u16     pizzaWantT;     // cuadros apartando VRAM para el globo
+static bool    pizzaRsv;       // sprVramReserve es nuestro
+
+static void pizzaRsvOff(void) {
+    if (pizzaRsv) { sprVramReserve = 0; pizzaRsv = FALSE; }
+}
 
 static void pizzaBubOff(void) {
     if (pizzaBub) SPR_releaseSprite(pizzaBub);
@@ -452,14 +467,29 @@ static void pizzaBubOff(void) {
 
 static void pizzaBubUpdate(s16 camX, s16 camY) {
     if (pizzaBubSt == 0) {
-        if (pizzaState != PIZZA_WAIT || camX < PIZZA_TIME_CAM) return;
-        if (!sprVramFits(pizza_time_bubble.maxNumTile)) return;   // se reintenta
-        pizzaBub = SPR_addSprite(&pizza_time_bubble, 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-        if (!pizzaBub) return;
-        SPR_setDepth(pizzaBub, SPR_MIN_DEPTH);
-        bossVoPizzaTime();
-        pizzaBubSt = 1;
-        pizzaBubT  = 0;
+        if (pizzaState != PIZZA_WAIT || camX < PIZZA_TIME_CAM) { pizzaRsvOff(); return; }
+        if (!pizzaVo) { bossVoPizzaTime(); pizzaVo = 1; }        // (10/12) la voz, con o sin globo
+        // El globo pide su lugar sin la reserva propia (ver arriba).
+        u16 rsv = sprVramReserve; sprVramReserve = 0;
+        bool fits = sprVramFits(LRES(pizza_time_bubble)->maxNumTile);
+        sprVramReserve = rsv;
+        if (fits) {
+            pizzaBub = SPR_addSprite(LRES(pizza_time_bubble), 0, 0, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+            if (pizzaBub) {
+                SPR_setDepth(pizzaBub, SPR_MIN_DEPTH);
+                pizzaBubSt = 1;
+                pizzaBubT  = 0;
+            }
+        }
+        if (pizzaBubSt == 0) {
+            if (pizzaWantT < PIZZA_RESERVE_T) {
+                pizzaWantT++;
+                sprVramReserve = LRES(pizza_time_bubble)->maxNumTile;
+                pizzaRsv = TRUE;
+            } else pizzaRsvOff();
+            return;                                               // se reintenta
+        }
+        pizzaRsvOff();
     }
     if (pizzaBubSt != 1) return;
     s16 sx = (s16)(PIZZA_BUB_X - camX), sy = (s16)(PIZZA_BUB_Y - camY);
@@ -485,6 +515,7 @@ static void pizzaUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
             if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+            if (!cpuAllyMayEat(p)) continue;   // (03/12) co-op CPU: solo con la barra baja
             s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
             if (fx < PIZZA_BOX_X0 - PIZZA_PICK_DX || fx > PIZZA_BOX_X1 + PIZZA_PICK_DX) continue;
             if (abs(p->y - (PIZZA_FEET + 6)) > PIZZA_PICK_DY) continue;
@@ -555,6 +586,10 @@ void streetInit(void) {
     pizzaBubSt = 0;
     pizzaBubT = 0;
     pizzaBub = NULL;
+    pizzaVo = 0;                      // (10/12)
+    pizzaWantT = 0;
+    if (pizzaRsv) sprVramReserve = 0;
+    pizzaRsv = FALSE;
 }
 
 void streetReleaseAll(void) {
@@ -565,6 +600,7 @@ void streetReleaseAll(void) {
     girlRelease();
     pizzaRelease();
     pizzaBubOff();
+    pizzaRsvOff();                    // (10/12) que la reserva no pase al nivel siguiente
 }
 
 void streetUpdate(Player** pls, u8 nPl, s16 camX, s16 camY) {

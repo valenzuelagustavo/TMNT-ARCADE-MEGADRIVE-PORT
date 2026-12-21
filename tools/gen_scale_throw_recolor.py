@@ -27,5 +27,5 @@ for name, mp, pal in (('foot_scale_throw_white.png', MAP_WHITE, white_pal),
     out = Image.new('P', src.size, 0)
     out.putpalette(pal)
     out.putdata([mp[v] for v in src.getdata()])   # KeyError = indice nuevo en el original: agregarlo al mapa
-    out.save(os.path.join(SPR, name))
+    out.save(os.path.join(SPR, 'soldiers' if name == 'foot_scale_throw_white.png' else '', name))   # (15/12) el blanco vive en res/sprites/soldiers/
     print(name, out.size)

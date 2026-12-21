@@ -16,6 +16,9 @@
 //     cuadros tira UN solo chorro de 60 cuadros SIEMPRE HACIA LA IZQUIERDA; a
 //     los 91 ya no se puede romper y se hunde en 21 (112 en total). Terminado
 //     eso, la fila puede volver a disparar.
+//   - (09/12) La boquilla de ABAJO de cada fila (la de lane mas grande) dispara y congela tambien a
+//     la tortuga que pasa por el borde de abajo del piso (lane mayor que la suya): antes ahi no
+//     llegaba ninguna (un tester pasaba "por debajo" sin que saliera ninguna boquilla).
 //   - El chorro (los 72 px a la izquierda de la boquilla, +-8 de lane, hasta
 //     ~70 px de alto: un saltito no lo esquiva) CONGELA a la tortuga
 //     (playerFreezeHit, ANIM_FROZEN) y le saca TT_DMG barras.

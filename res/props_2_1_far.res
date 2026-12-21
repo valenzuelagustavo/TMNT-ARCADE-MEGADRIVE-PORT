@@ -17,3 +17,5 @@ SPRITE l21_bill_flat     "sprites/l21_bill_flat.png"     16 4  FAST 0
 // (30/11) Vidrios que caen al romperse una ventana (src/glass_fall.c, tools/gen_glass_fall.py desde glass_falen.png). PAL0:
 // el gris es el indice 14 (el gris claro de lvl21_pal). Solo los carga SPR_addSprite: FAR.
 SPRITE l21_glass_fall    "sprites/glass_fall_21.png"     6 6  FAST 0
+// (17/12) Desde props_2_1.res (zona NEAR -> FAR; mas lugar en los primeros 3 MB). tele de April del 2-1; solo SPR_addSprite (level2_1.c).
+SPRITE tv_april "sprites/tv_april.png" 7 6 FAST 30

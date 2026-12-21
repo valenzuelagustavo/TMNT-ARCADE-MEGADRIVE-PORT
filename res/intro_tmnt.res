@@ -63,6 +63,6 @@ IMAGE  intro_quad    "images/intro_tmnt/genesis/intro_quad_tela.png"    NONE
 // 4..15 (va en BG_A, por encima del banner) y el resto desde la 16. Comparten paleta; su color 0 es el
 // celeste del fondo. Reemplazan a intro_banner/intro_logo/intro_konami (los
 // PNG viejos quedan en genesis/ sin declarar).
-IMAGE  title_banner  "images/intro_tmnt/genesis/title_banner.png"  NONE
-IMAGE  title_logo    "images/intro_tmnt/genesis/title_logo.png"    NONE
-IMAGE  title_rest    "images/intro_tmnt/genesis/title_rest.png"    NONE
+// (17/12) title_banner: movido a intro_tmnt_far.res (NEAR -> FAR, mas lugar en los 3 MB)
+// (17/12) title_logo: movido a intro_tmnt_far.res (NEAR -> FAR, mas lugar en los 3 MB)
+// (17/12) title_rest: movido a intro_tmnt_far.res (NEAR -> FAR, mas lugar en los 3 MB)

@@ -26,15 +26,10 @@ int main()
 #define DMA_CAP_NTSC 6000
     if (!IS_PAL_SYSTEM) DMA_setMaxTransferSize(DMA_CAP_NTSC);
 
-    // --- Multitap (14/09) ---------------------------------------------------
-    // El modo secreto de 4 tortugas necesita JOY_3/JOY_4, que solo existen con
-    // un TeamPlayer / Sega Tap conectado. NO hace falta declararlo a mano: el
-    // JOY_init de SGDK ya sondea los dos puertos y, si encuentra un teamplayer
-    // y ningun pad directo, llama solo a JOY_setSupport(..., TEAMPLAYER) (ver
-    // src/joy.c de SGDK v2.11, alrededor de la linea 240).
-    // PROBADO: volver a llamarlo desde aca REVIENTA la consola en el arranque
-    // (excepcion "LINE 1010 EMULATOR" apenas bootea, reproducible en mednafen
-    // con -md.input.multitap tp1). Asi que no se toca.
+    // --- Multitap (14/09; 04/12 SACADO) -------------------------------------
+    // El juego es de 1-2 jugadores: ya no se usa el TeamPlayer / Sega Tap. Ojo: NO llamar a JOY_setSupport
+    // desde aca (el JOY_init de SGDK ya sondea los puertos); probado el 14/09 que revienta la consola en el
+    // arranque ("LINE 1010 EMULATOR").
 
     SceneId currentScene = SCENE_SEGA; // Empezamos por Sega
 #if TMNT_SH_TEST
@@ -48,6 +43,9 @@ int main()
         {
         case SCENE_SEGA:
             currentScene = showSegaIntro();
+            break;
+        case SCENE_LANGUAGE:                // (16/12) selector de idioma (TMNT_MULTILANG)
+            currentScene = showLanguageSelect();
             break;
         case SCENE_KONAMI:
             currentScene = showKonamiIntro();
@@ -150,8 +148,8 @@ int main()
         // Pantallas intermedias y niveles que todavia no tienen arte: una
         // pantalla provisoria con texto (scenes.c, showPendingScene). Cuando
         // llegue el arte, cada una pasa a tener su propio case.
-        case SCENE_CUT_CITY:
-            currentScene = showPendingScene(currentScene);
+        case SCENE_CUT_CITY:                // (07/12) la ciudad se descongela: Spring is here
+            currentScene = showCutCity();
             break;
         case SCENE_DOJO:                    // 5-2 (NES) (04/11) solo el fondo, sin enemigos
             currentScene = showSceneDojo();
@@ -182,6 +180,9 @@ int main()
             break;
         case SCENE_HISCORE_BOARD:
             currentScene = showHiscoreBoard();
+            break;
+        case SCENE_DEMO:                    // (10/12) modo atracto: demo jugada por la CPU (demo.c)
+            currentScene = showDemo();
             break;
         // ... agregar el resto de casos ...
         default:

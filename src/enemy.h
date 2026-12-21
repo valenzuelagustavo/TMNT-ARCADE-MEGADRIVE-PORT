@@ -77,6 +77,11 @@
 #define ENEMY_BODY_H_WHITE         62
 
 #define ENEMY_BODY_HALF_W_PURPLE   13   // (02/10) era 16: ancho de la hurtbox nueva (ver abajo)
+// (11/12) Para los GOLPES DE LAS TORTUGAS todos los foot soldiers usan la caja del arcade: body_boxes 0x053756 + 8 =
+// media anchura 10, alto 58, centrada en los pies (check_attacks: |x_golpe - x_soldier| <= ancho del golpe + 10).
+// Las ENEMY_BODY_HALF_W_* (13-20) quedan para paredes, voladas y objetos que les pegan; con ellas las tortugas
+// alcanzaban 3-10 px mas lejos que en el arcade.
+#define ENEMY_ATK_HALF_W           10
 // (02/10) HURTBOX NUEVA del morado, la marcada en
 // Pruebas_TMNT_Control: cabeza y torso, SIN las piernas, un poco corrida hacia
 // adelante. Desde los PIES, mirando a la DERECHA (se espeja con e->dir):
@@ -107,6 +112,11 @@
 #define ENEMY_SHAKE_TICKS       8
 #define ENEMY_SHAKE_AMP         2
 #define ENEMY_SHAKE_SOFT_TICKS  3
+// (15/12) EMBESTIDA: vibra mucho mas (ENEMY_SHAKE_RUN_TICKS cuadros): +-ENEMY_SHAKE_RUN_AMP px los primeros (hasta que le quedan
+// ENEMY_SHAKE_RUN_BIG_TICKS), despues +-ENEMY_SHAKE_AMP y los ultimos 8 como el golpe comun. Todo se distingue por e->shake > ENEMY_SHAKE_TICKS.
+#define ENEMY_SHAKE_RUN_TICKS      30
+#define ENEMY_SHAKE_RUN_BIG_TICKS  18
+#define ENEMY_SHAKE_RUN_AMP         4
 
 // ---------------------------------------------------------------------------
 // Animaciones del spritesheet del foot soldier (orden de filas en Aseprite).
@@ -116,7 +126,8 @@
 #define ENEMY_ANIM_WALK        1   // Camina a izquierda / derecha / hacia abajo
 #define ENEMY_ANIM_KICK        2   // Patada con salto: se desplaza en X
 #define ENEMY_ANIM_PUNCH       3   // Uppercut
-#define ENEMY_ANIM_WALK_UP     4   // Camina hacia arriba de la pantalla
+#define ENEMY_ANIM_WALK_UP     4   // Camina hacia arriba de la pantalla (02/12: 8 cuadros de espaldas a la camara,
+                                   // tools/add_foot_circle_up_rows.py; antes repetia la caminata de frente)
 #define ENEMY_ANIM_EXPLODE     5   // Muerte (6 frames) — desplaza en X con el golpe
 #define ENEMY_ANIM_PUNCH_FRONT 6   // Golpe de frente / directo con el puño (2 frames)
 #define ENEMY_ANIM_BREAK_DOOR  7   // Rompe la puerta al spawnear (5 frames)
@@ -127,8 +138,7 @@
                                    // mirando a la izquierda (se HFlip con dir)
 #define ENEMY_ANIM_GUARD      12   // Guardia (3f): postura defensiva mientras otros atacan
 #define ENEMY_ANIM_STANCE     13   // Otra postura de espera (3f), parado sin moverse
-#define ENEMY_ANIM_GRAB       14   // Agarre por la espalda (pose visible: el soldier
-                                   // la muestra durante todo el GRAB)
+#define ENEMY_ANIM_GRAB       14   // Agarre por la espalda (ya NO se usa: ver ENEMY_ANIM_HELD)
 #define ENEMY_ANIM_VOLTERETA  15   // Voltereta de entrada (7f), avanza mas en X
 #define ENEMY_ANIM_TNT        16   // (18/09) Tirar DINAMITA (13f): se asoma, se
                                    // planta, tira el cartucho y se recompone.
@@ -142,6 +152,20 @@
 #define ENEMY_ANIM_SWING      19   // swing (4)
 #define ENEMY_ANIM_HIGHKICK   20   // patada alta (5)
 #define ENEMY_ANIM_RUN        21   // corre (dash, 8)
+#define ENEMY_ANIM_CIRCLE     25   // (02/12) RODEA a la tortuga (PA_MV_CIRCLE, solo el morado): guardia con el brazo adelante, 6 cuadros
+#define ENEMY_CIRCLE_TICKS     8   // (11/12) ticks por cuadro de esa fila (la hoja va a 4 y se veia muy rapida): 48 por vuelta
+#define ENEMY_ANIM_HELD       24   // (02/12) el morado SUJETANDO a la tortuga por la espalda (4 cuadros: 0-2 el agarre,
+                                   // 3 el golpe en pleno agarre). Es el mismo cuadro que muestra la tortuga en ANIM_HELD:
+                                   // lo maneja player.c (heldFootFollow, = PLAYER_HELDFOOT_ANIM), a mano.
+// (02/12) Filas nuevas del morado (tools/add_foot_extra_rows.py, del catalogo foot_soldier_purple_13x13-sheet.png):
+#define ENEMY_ANIM_MISSILE      26   // bomba sobre la cabeza (4): 0-2 marcha con el brazo en alto, 3 apunta/tira
+#define ENEMY_ANIM_GUARD_WALK   27   // camina con la guardia alta (3)
+#define ENEMY_ANIM_GETUP_BACK   28   // se levanta si cayo de espaldas (5, el 1ro es el de tirado)
+#define ENEMY_ANIM_GETUP_FRONT  29   // se levanta si cayo boca abajo (5)
+#define ENEMY_ANIM_TUBE_HANG    31   // colgado de las tuberias del sewer, avanzando (2 cuadros): ver initEnemyPipeHangSpawn
+#define ENEMY_ANIM_JUMP_UP      32   // (02/12) EN EL AIRE al saltar a una plataforma y al salir del agua (1 cuadro, solo el morado)
+#define ENEMY_ANIM_JUMP_ENTER   30   // cruza una ventana DE FRENTE sin patada (3): agachado, salto, brazos arriba
+#define ENEMY_GETUP_TICKS        6   // ticks por cuadro al levantarse
 #define ENEMY_ANIM_WALL       22   // contra la pared (2)
 #define ENEMY_ANIM_WALL_SLIDE 23   // baja por la pared (0-1) y, (09/11), cae boca abajo y explota (2-8)
 #define ENEMY_FACEDOWN_EXPLODE_TIME 32   // (09/11) cuadros 2..8 de esa fila: 7 x 4 ticks + 4 el ultimo
@@ -196,7 +220,7 @@
 #define WHITE_ANIM_JUMP         6   // Salto: despegue + giro tipo bolita (5f)
 #define WHITE_ANIM_AIR_SLASH    7   // Espadazo cayendo desde el aire (2f)
 #define WHITE_ANIM_HIT          8   // Golpe recibido (2f)
-#define WHITE_ANIM_EXPLODE      9   // Muerte: cae al piso y explota (6f; 09/11: 2 explosiones mas)
+#define WHITE_ANIM_EXPLODE      9   // Muerte: cae al piso y explota (11f desde el 08/12: 0 volando, 1 tirado, 2-10 explosion)
 #define WHITE_ANIM_KICK        10   // (15/10) Patada voladora (4f: despegue,
                                     // sube, patada, baja; frames a mano)
 // (09/11) Fila 12 (la ultima de la hoja; la 11 es el salto del escalon): el blanco
@@ -225,7 +249,7 @@
 #define KNIFE_ANIM_STAB         4
 #define KNIFE_ANIM_KICK         5
 #define KNIFE_ANIM_HIT          6
-#define KNIFE_ANIM_EXPLODE      7
+#define KNIFE_ANIM_EXPLODE      7   // 11f (08/12), como WHITE_ANIM_EXPLODE
 #define KNIFE_ANIM_FLYKICK      8   // (15/10) Patada voladora (4f, a mano)
 // (09/11) Filas 10-12 (copiadas del purple en la gama del blanco: tools/foot_weapons_purple_rows.py): 10 = salto del
 // escalon (ENEMY_LEDGE_ANIM_KNIFE), 11 = contra la pared (2f), 12 = baja (0-1) y cae boca abajo y explota (2-8).
@@ -263,7 +287,7 @@
                                     // boomerang
 #define YELLOW_ANIM_WALK        3   // Caminar de frente (5f)
 #define YELLOW_ANIM_WALK_UP     4   // Caminar hacia arriba (4f)
-#define YELLOW_ANIM_EXPLODE     5   // Muerte (6f)
+#define YELLOW_ANIM_EXPLODE     5   // Muerte (11f desde el 08/12, como WHITE_ANIM_EXPLODE)
 #define YELLOW_ANIM_HIT_1       6   // (29/09) Golpe recibido, 1f cada una: se
 #define YELLOW_ANIM_HIT_2       7   // alternan 6/7/8 en cada golpe, igual que
 #define YELLOW_ANIM_HIT_3       8   // las tres del morado (hitToggle)
@@ -289,7 +313,7 @@
 // 9 frames duraban 1,2 s).
 #define YELLOW_TICKS             6
 #define YELLOW_THROW_TIME       54   // 9 frames x 6
-#define YELLOW_EXPLODE_TIME     24   // (13/11) 6 frames x 4 (a mano, FW_DEATH_TICKS): a 6 ticks por cuadro se veia lenta
+#define YELLOW_EXPLODE_TIME     FW_DEATH_BACK_TIME   // (08/12) 11 cuadros x 4 (a mano, FW_DEATH_TICKS), como el morado
 // El boomerang se ve en la mano en los frames 2..5 y ya no esta en el 6 (el
 // brazo estirado hacia adelante): sale al EMPEZAR el frame 6. Con el timer
 // contando hacia atras: 54 - 6x6 = 18.
@@ -340,8 +364,8 @@
 // --- Tiempos (el sheet va a FAST 8: 8 ticks por frame) ---
 #define WHITE_SLASH_TIME       24   // 3 frames x 8 (vale para las 3 anims 3/4/5)
 #define WHITE_AIR_SLASH_TIME   16   // 2 frames x 8
-#define WHITE_EXPLODE_TIME     48   // (09/11) 6 frames x 8 (eran 4: se sumaron 2 explosiones)
-#define KNIFE_EXPLODE_TIME     32   // 4 frames x 8 (el blanco del cuchillo conserva su hoja)
+#define WHITE_EXPLODE_TIME     FW_DEATH_BACK_TIME   // (08/12) 11 cuadros x 4 (a mano), como el morado (antes 6 x 8: se veia lenta)
+#define KNIFE_EXPLODE_TIME     FW_DEATH_BACK_TIME   // (08/12) idem (antes 4 x 8)
 #define WHITE_HIT_TIME         16   // 2 frames x 8
 
 // --- Ventanas de hitbox, en valores del timer que cuenta HACIA ATRAS ---
@@ -382,6 +406,7 @@
 #define WHITE_JUMP_BAND_Q      408   // por debajo de 1,59 px/frame: apice/caida
 #define WHITE_FALL_GRAV_Q       96   // (15/10) 0,375 px/frame2, antes 128: cae
                                      // mas lento (40 frames en el aire, ~95 px)
+#define ENEMY_HURT_AIR_GRAV_Q  192   // (07/12) 0,75 px/frame2: caida del blanco golpeado en el aire (~17 cuadros desde 107 px)
 #define WHITE_JUMP_SAFETY       88   // frames: tope de seguridad del arco
 #define WHITE_JUMP_SPEED         3   // px/frame de avance horizontal en el aire
 // Avance horizontal MIENTRAS CAE: mas lento que el de subida para que el
@@ -432,6 +457,19 @@
 #define ENEMY_ATTACK_COOLDOWN 60   // Frames mínimos entre ataques del mismo enemigo
                                    // (se le suma random()&31 → 60..91, ~1-1.5s)
 #define ENEMY_HURT_COOLDOWN   30   // Cooldown tras recibir un golpe (no contraataca ya)
+// (14/12) EMBESTIDA (Mega Mode, correr + golpe): el soldier golpeado queda QUIETO mas tiempo que con un golpe comun (HURT = 12 cuadros,
+// ENEMY_HURT_TICKS en enemy.c): ENEMY_HURT_RUN_TICKS cuadros. El morado lo muestra con los cuadros 1 y 2 de la ultima fila de su hoja
+// (ENEMY_ANIM_JUMP_UP = 32; el 0 es el del salto): el 1 mientras timer > ENEMY_HURT_RUN_POSE2_AT y despues el 2.
+// (15/12) TODOS los tipos tienen sus 2 cuadros, en la ULTIMA fila de cada hoja (enemyRunHitFrames, enemy.c): morado, blanco, cuchillo y
+// amarillo los traen en los cuadros 1 y 2 de la fila KNOCK / JUMP_UP (el 0 es el de siempre); pistola, abanico, martillo y lanza
+// (y el naranja) en una fila nueva con los cuadros 0 y 1. Si una hoja no trae la fila (o le faltan cuadros) queda la pose de golpe comun
+// con el mismo tiempo largo (desde el 15/12 las 9 hojas los traen).
+#define GUN_ANIM_RUNHIT          12   // (15/12) fila nueva de pistola y abanico: 2 cuadros (embestida)
+#define HAMMER_ANIM_RUNHIT       10   // (15/12) idem martillo
+#define SPEAR_ANIM_RUNHIT        11   // (15/12) idem lanza
+#define ORANGE_ANIM_RUNHIT       19   // (15/12) idem naranja
+#define ENEMY_HURT_RUN_TICKS     34
+#define ENEMY_HURT_RUN_POSE2_AT  20
 #define ENEMY_HOLD_RANGE      72   // En cooldown y más cerca que esto → retrocede
 
 // Separación entre enemigos (que no se encimen entre ellos)
@@ -494,7 +532,7 @@
 #define GUN_ANIM_SHOOT           3    // 6f: apunta, fogonazos, apunta
 #define GUN_ANIM_BUTT            4    // 5f: culatazo (pega en el 4to)
 #define GUN_ANIM_HIT             5    // 1f
-#define GUN_ANIM_EXPLODE         6    // 5f: (22/10) la muerte del naranja de los
+#define GUN_ANIM_EXPLODE         6    // 11f (08/12; antes 5f): (22/10) la muerte del naranja de los
                                       // shurikens: vuela, cae, se prende, explota
                                       // (tools/gun_orange_death.py)
 #define GUN_ANIM_TAUNT           7    // 6f: para el fusil
@@ -510,7 +548,7 @@
 #define HAMMER_ANIM_WALK_UP      2    // 8f
 #define HAMMER_ANIM_SWING        3    // 6f: sube, baja, golpea el piso (4to y 5to)
 #define HAMMER_ANIM_HIT          4    // 3f
-#define HAMMER_ANIM_EXPLODE      5    // 9f (08/11, a mano: FW_DEATH_TICKS): (31/10) la muerte del purple (6 frames,
+#define HAMMER_ANIM_EXPLODE      5    // 11f (08/12; antes 9f) (08/11, a mano: FW_DEATH_TICKS): (31/10) la muerte del purple (6 frames,
                                       // repartidos en 8 casillas de 6 ticks; ver
                                       // tools/hammer_purple_death.py)
 // (09/11) Filas 7-9: copiadas del purple (tools/foot_weapons_purple_rows.py). La 6 es un golpeado sin uso.
@@ -525,7 +563,7 @@
 #define SPEAR_ANIM_THRUST        3    // 5f: estocada (pega en el 3ro y 4to)
 #define SPEAR_ANIM_THROW         4    // 6f: la lanza sale al empezar el 4to
 #define SPEAR_ANIM_HIT           5    // 1f
-#define SPEAR_ANIM_EXPLODE       6    // 9f (08/11, a mano: FW_DEATH_TICKS): (29/10) la muerte del purple (6 frames,
+#define SPEAR_ANIM_EXPLODE       6    // 11f (08/12; antes 9f) (08/11, a mano: FW_DEATH_TICKS): (29/10) la muerte del purple (6 frames,
                                       // repartidos en 8 casillas de 6 ticks; ver
                                       // tools/spear_purple_death.py)
 // (09/11) Filas 8-10: idem martillo. La 7 es un golpeado sin uso.
@@ -574,16 +612,22 @@
 // Muerte: la caida de la hoja y despues parpadea hasta desaparecer.
 #define FW_EXPLODE_TIME         48
 // (08/11) Muerte del martillo y la lanza: 9 cuadros del arcade x 4 ticks (la ROM: 0x54DBA).
+// (08/12) Ahora TODOS los foot soldiers menos el morado y el naranja (white, knife, yellow, gun, fan, hammer, spear) llevan la
+// fila de muerte de ESPALDAS completa, de 11 cuadros (0 volando, 1 tirado, 2-10 explosion; tools/gen_foot_death_rows.py), y
+// la cuentan a mano a 4 ticks por cuadro (enemyDeathManual): FW_DEATH_BACK_FRAMES x FW_DEATH_TICKS = FW_DEATH_BACK_TIME,
+// igual que el morado (11 cuadros a 4 ticks de la hoja). La de boca abajo (FW_DEATH_FRAMES, cuadros 2..8) sigue con 9.
 #define FW_DEATH_FRAMES          9
 #define FW_DEATH_TICKS           4
-#define FW_DEATH_TIME           36
+#define FW_DEATH_BACK_FRAMES    11
+#define FW_DEATH_BACK_TIME      44
+#define FW_DEATH_TIME           FW_DEATH_BACK_TIME
 #define FW_FACEDOWN_TIME        28   // (09/11) caida boca abajo: cuadros 2..8 (7) x FW_DEATH_TICKS
 #define FW_BLINK_TIME           24
 // (22/10) El del FUSIL muere con la muerte del naranja (vuela, cae y EXPLOTA):
 // 5 frames x FW_TICKS, sin parpadeo (la explosion lo termina). El cuerpo
 // tirado baja mas que los pies y en la celda de 72 px va GUN_DEATH_DROP px mas
 // arriba: mientras muere, el sprite se dibuja esos px mas abajo.
-#define GUN_EXPLODE_TIME        30
+#define GUN_EXPLODE_TIME        FW_DEATH_BACK_TIME   // (08/12) 11 cuadros x 4, a mano (antes 5 x 6)
 #define GUN_DEATH_DROP           0    // (08/11) la muerte del arcade ya va en la misma celda
 
 // Distancias de decision (centro a centro, px)
@@ -1079,6 +1123,8 @@ typedef struct {
     u8          attackHit;    // 1 = este ataque ya conectó (un golpe por swing)
     u8          hitToggle;    // alterna las 3 anims de golpe recibido (0/1/2)
     u8          hurtPose;     // (21/10) blanco: pose del golpe recibido (0, 1 o 3)
+    u8          hitRun;       // (14/12) 1 = el golpe que viene es una EMBESTIDA (lo pone enemyPlayerDamage, lo consume damageEnemy)
+    u8          hurtRun;      // (14/12) 0 = no; >0 = HURT de la embestida mostrando 2 cuadros a mano (el 1ro es hurtRun-1; ver enemyRunHitFrames)
     u8          attackCooldown; // Frames hasta poder volver a atacar (0 = listo)
     u8          target;       // Jugador asignado: 0 = P1, 1 = P2
     u8          retargetTimer; // Frames hasta la próxima re-evaluación de target
@@ -1174,7 +1220,15 @@ typedef struct {
     bool        deathFaceDown; // (09/11) el morado bajo por la pared: explota boca abajo (fila WALL_SLIDE)
     u8          throwT;       // frames desde que lo agarraron
     u8          kickHits;     // (13/11) patadas voladoras recibidas (a la ENEMY_KICK_HITS-esima muere)
-    u8          knockPh;      // (13/11) thrown == 8 (derribo no letal): 0 volando, 1 tirado
+    u8          knockPh;      // (13/11) thrown == 8 (derribo no letal): 0 volando, 1 tirado, 2 se levanta (02/12, solo el morado)
+    u8          knockFD;      // (02/12) el derribo lo tiro boca abajo (miraba para el lado del golpe): se levanta con GETUP_FRONT
+    u8          winFront;     // (02/12) entra por una ventana DE FRENTE (JUMP_ENTER, ver initEnemyFrontWindowSpawn)
+    u8          pipeHang;     // (02/12) entra COLGADO de una tuberia (sewer): 1 avanza, 2 cae, 3 aterriza (initEnemyPipeHangSpawn)
+    u8          pipeT;        // (02/12) cuadros colgado (alterna los 2 cuadros de TUBE_HANG)
+    u16         pipeAcc;      // (02/12) resto Q8 del avance en X
+    u8          jumpPose;     // (02/12) salida del agua con JUMP_UP: 1 en el aire, 2 aterrizando (ver initEnemyWaterJumpSpawn)
+    u8          hurtAir;      // (07/12) blanco golpeado EN EL AIRE (salto con espadazo): 1 = cae en HURT desde su altura (ver damageEnemy)
+    s16         pipeTgtX;     // (02/12) X de mundo del CENTRO donde se suelta
     s8          throwDir;     // hacia donde mira la tortuga (vuela al reves)
     Player*     thrower;      // la tortuga que lo agarro (se lleva el punto)
 } Enemy;
@@ -1229,6 +1283,24 @@ void initEnemyElevatorSpawn(Enemy* e, s16 doorCenterX, u8 palette);
 // off-screen y se desplaza hacia la pantalla durante ENEMY_KICK_LUNGE frames.
 // dir: +1 entra desde la izquierda, -1 desde la derecha.
 void initEnemyKickSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
+// (02/12) Igual, pero para ventanas DE FRENTE (2-1 la del principio, 7-1): el morado cruza con ENEMY_ANIM_JUMP_ENTER
+// (sin patada); los otros tipos siguen con la patada. Las ventanas laterales (pared en diagonal del 2-1) usan la de arriba.
+// (02/12) TRUE mientras el morado se dibuja como sprite de la tortuga que lo sujeta (player.c heldFootFollow): los niveles
+// que reubican los sprites de los soldiers a mano (2-1, 8-1, stage_level) NO deben pisarle la posicion.
+bool enemyHeldFootDrawn(const Enemy* e);
+// (02/12) Sewer: entra COLGADO de las tuberias del primer plano (ENEMY_ANIM_TUBE_HANG), avanza en X (dir) hasta el centro
+// tgtX (X de mundo) a altura z sobre su lane y se SUELTA (cae y aterriza) para pasar a CHASE. Solo el morado (otro tipo: el
+// que llama usa initEnemyWalkInSpawn).
+// (02/12) Salida del AGUA (sewer): el morado sale saltando con el cuadro JUMP_UP (en el arcade no patea) y aterriza
+// con el cuadro agachado; los demas tipos y las hojas sin la fila usan la patada de siempre (initEnemyKickSpawn).
+void initEnemyWaterJumpSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
+// (02/12) TRUE si este enemigo tiene el cuadro JUMP_UP (el morado con la hoja nueva).
+bool enemyJumpUpAvail(const Enemy* e);
+// (03/12) Cuadro del aire del salto del escalon al subir/bajar de plataforma (morado: JUMP_UP; blanco de espada y
+// cuchillo: 2o cuadro de su patada voladora). FALSE: usar el cuadro de aire de la fila del salto.
+bool enemyLedgeAirPose(const Enemy* e, s16* anim, u8* frame);
+void initEnemyPipeHangSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type, s16 z, s16 tgtX);
+void initEnemyFrontWindowSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type);
 // (13/11) Cae de un andamio desde 'z' px sobre su lane usando la fila del salto del tipo (agachado ->
 // aire -> aterrizaje). Si la hoja no la trae, entra con la patada de siempre.
 void initEnemyScaffoldDropSpawn(Enemy* e, s16 spawnX, s16 y, s8 dir, u8 palette, u8 type, s16 z);
@@ -1347,6 +1419,9 @@ bool enemyCanBeKilledByProp(const Enemy* e);
 #define ENEMY_LEDGE_ANIM_HAMMER    7    // (09/11) antes 6/7 apuntaba al cuadro de golpeado: ahora el salto del purple
 #define ENEMY_LEDGE_ANIM_SPEAR     8
 s16 enemyLedgeJumpAnim(const Enemy* e);
+// (03/12) Pone la pose del salto del escalon (phase 0 parado, 1 inicio, 2 aire, 3 aterrizaje; up = SUBE a la
+// plataforma: en el aire el cuadro de "subiendo", si no el de la fila del salto); FALSE si el tipo no la tiene.
+bool enemyLedgeJumpPose(Enemy* e, u8 phase, bool up);
 s16  getEnemyCenterX(const Enemy* e);
 s16  getEnemyCenterY(const Enemy* e);
 
@@ -1367,6 +1442,9 @@ bool playerAttackHitsEnemy(const Player* p, const Enemy* e);
 // pega aunque este en el aire.
 bool enemyCanHitPlayer(const Enemy* e, const Player* p);
 void enemyDamagePlayer(const Enemy* e, Player* p);
+// (15/12) El sonido del golpe de un soldier al CONECTAR con una tortuga (cuerpo a cuerpo): hit_turtles, y la cuchillada del cuchillo
+// con la del arcade (knife_stab_sfx; LITE y MEGA5 la dejan en hit_turtles). Se llama justo antes de enemyDamagePlayer.
+void enemyHitPlayerSfx(const Enemy* e);
 
 // Intenta conectar el ataque en curso contra un jugador en (px, py) — coords
 // de mundo, px = borde izquierdo del frame (misma grilla de 104px), py = pies.
@@ -1394,6 +1472,9 @@ bool shurikenCheckHitPlayer(s16 px, s16 py, s16* hitX);
 // (01/11) TRUE si el proyectil del ultimo impacto (shurikenCheckHitPlayer == TRUE)
 // fue un shuriken o un cuchillo: pegan con damagePlayerLight (sin derribo).
 bool shurikenLastHitLight(void);
+// (15/12) El sonido del impacto del proyectil del ultimo shurikenCheckHitPlayer == TRUE: hit_turtles, y el CUCHILLO tirado con la
+// cuchillada del arcade (0xA5, knife_stab_sfx; LITE y MEGA5 la dejan en hit_turtles). Reemplaza al XGM2_playPCMEx(hit_turtles...) del impacto.
+void shurikenHitPlayerSfx(void);
 
 // Rompe los shurikens activos alcanzados por la hitbox del ataque del jugador
 // (playerAttackHits: misma geometría que contra los enemigos). El proyectil
@@ -1414,6 +1495,10 @@ const SpriteDefinition* enemySheetDef(u8 type);
 // (08/11) Paleta de PAL2 (foot soldiers). MEGA MODE: la del juego (la de las hojas).
 // ARCADE MODE: los colores del arcade (la paleta de 16 colores sacada de la ROM).
 const u16* enemySheetPalette(void);
+// (10/12) 1-2: la PAL2 de los foot soldiers con 2 slots cambiados (4 -> blanco, 6 -> amarillo del artista) para April y las llamas nuevas
+// (tools/pal_l12.py). showScene12 lo prende despues de clearScene; clearSceneEx lo apaga. Con COLOR MODE / dificultad ARCADE no cambia nada.
+void enemySetFootPal12(bool on);
+void enemySetFootIce(bool on);   // (20/12) nivel de nieve: el naranja (tira estrellas) pasa a CELESTE y tira bolas de nieve
 s16 enemySpriteW(u8 type);
 
 // ---------------------------------------------------------------------------
@@ -1451,6 +1536,20 @@ extern u8 sprDefragLock;
 // todos los sprites movidos y alguna subida se puede perder: los sprites de un solo cuadro (que
 // SGDK no vuelve a subir) los repone el nivel cuando cambia (skate: tablas y sombras).
 extern u16 sprDefragCount;
+// (13/12) Si no es NULL, sprVramFits lo llama justo despues de desfragmentar (antes del SPR_update del cuadro). Lo usa la
+// perforadora de la nieve (snow_drill.c): 240 tiles que la mudanza vuelve a subir de a poco, y mientras tanto se veia basura.
+extern void (*sprDefragHook)(void);
+// (17/12) Pide que el SPR_update siguiente vuelva a subir los tiles del cuadro actual de un sprite (bit NEED_TILES_UPLOAD de
+// sprite_eng.c). Repara un sprite de cuadro fijo cuya subida se perdio por la cola de DMA, SIN soltarlo y recrearlo (eso
+// pedia VRAM de nuevo y hacia parpadear al sprite). NULL se ignora.
+void sprReupload(Sprite* s);
+// (20/12) SPR_update + tapa (solo en la tabla de sprites de ESTE cuadro) a los sprites que SGDK dibujaria con tiles que no son
+// los suyos: (a) el PRIMER cuadro de un sprite nuevo cuando la cola de DMA del cuadro ya paso el tope (SGDK le pone el cuadro
+// igual y no sube los tiles: se veia lo que habia antes en ese bloque de VRAM, casi siempre otro foot) y (b) hasta 30 cuadros
+// despues de una desfragmentacion de sprVramFits, los mudados cuya subida no entro (el HUD con basura). El sprite sigue igual
+// (estado, visibilidad, animacion): solo no se lo ve hasta que tiene sus tiles. sprHideCount cuenta cuantas veces tapo uno.
+void sprUpdateSafe(void);
+extern u16 sprHideCount;
 // (12/10) TRUE en la Scene 6 (patinetas): la caminata usa la pose quieta.
 extern bool enemySkateMode;
 bool sprVramFits(u16 need);
@@ -1577,6 +1676,7 @@ bool lidReflectByPlayerAttack(const Player* p, s8 playerIdx);
 // anchura halfW). Cada tapa golpea a cada enemigo una sola vez. El nivel le
 // pasa el daño a damageEnemy: LID_ENEMY_DMG.
 bool lidHitsEnemy(u16 enemyIdx, s16 ex, s16 ey, s16 halfW, s8* owner);
+bool lidAnyActive(void);            // (10/12) hay alguna tapa en vuelo (la nieve saltea las tapas si no)
 bool lidAnyFriendly(void);          // (26/11) hay alguna tapa devuelta en vuelo (para saltear el barrido de soldiers)
 
 void lidReleaseAll(void);
@@ -1600,5 +1700,11 @@ void lidReleaseAll(void);
 // Antes cada nivel tenia su 'static Enemy enemies[MAX_ENEMIES]' (5 x 1136 B de BSS
 // permanente = heap que se le restaba a MEM_alloc). Devuelve el pool puesto en cero.
 Enemy* enemyPoolAcquire(void);
+// (03/12) El mismo pool para LEER (NULL si el nivel en curso no lo pidio). enemyPoolLive/SetLive: ver cpu_ally.c / revivePlayer.
+Enemy* enemyPool(void);
+bool   enemyPoolLive(void);
+void   enemyPoolSetLive(bool on);
+// (09/12) Hay algun soldier del pool a la vista? (hurry.c: con enemigos en pantalla no sale el cartel HURRY UP!)
+bool   enemyAnyOnScreen(s16 camX);
 
 #endif

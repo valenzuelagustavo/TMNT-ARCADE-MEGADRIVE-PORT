@@ -25,7 +25,8 @@ OUT = os.path.join(ROOT, 'res', 'sprites', 'krang_zap_gen.png')
 KB = os.path.join(ROOT, 'res', 'sprites', 'krang_boss_gen.png')
 CW, CH = 40, 32
 FRAMES = (0, 2, 3)          # celdas del rip: chispa, circulo chico, circulo grande
-MAP = {(255, 255, 255): 6, (0, 255, 255): 6, (0, 197, 255): 9, (0, 164, 255): 9}
+# (10/12) Indices de la paleta nueva del artista (tools/gen_krang_art.py): 13 blanco, 15 celeste 00c6ff (antes 6 y 9).
+MAP = {(255, 255, 255): 13, (0, 255, 255): 13, (0, 197, 255): 15, (0, 164, 255): 15}
 
 
 def main():

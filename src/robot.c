@@ -1,4 +1,6 @@
 #include "robot.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
+#include "cpu_ally.h"   // (03/12) co-op CPU: objetivos
 #include "audio.h"   // electric_shock_sfx (electrocución del látigo)
 #include "sfx_mix.h"
 
@@ -181,17 +183,22 @@ static void robotBubbleOff(Robot* r) {
     if (r->bubble) { SPR_releaseSprite(r->bubble); r->bubble = NULL; }
 }
 
-static void robotBubbleOn(Robot* r) {
+// (17/12) say = 1: el globo de la voz del robot al salir del suelo; 0: el del agarre del latigo.
+static void robotBubbleOn(Robot* r, u8 say) {
     robotBubbleOff(r);
-    r->bubble = SPR_addSprite(&robot_resist_bubble, 0, 0,
+    r->bubble = SPR_addSprite(LRES(robot_resist_bubble), 0, 0,
                               TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     r->bubbleT = 0;
+    r->bubbleSay = say;
     if (r->bubble) SPR_setDepth(r->bubble, SPR_MIN_DEPTH);
 }
 
 static void robotBubbleUpdate(Robot* r) {
     if (!r->bubble) return;
-    if (r->state != ROBOT_GRAB || ++r->bubbleT >= ROBOT_BUBBLE_T) {
+    // (17/12) El de la voz dura ROBOT_SAY_T en cualquier estado (el robot sale del suelo y corre); el del
+    // agarre dura mientras la tortuga esta enganchada.
+    if (r->bubbleSay ? (++r->bubbleT >= ROBOT_SAY_T || r->state == ROBOT_DEAD)
+                     : (r->state != ROBOT_GRAB || ++r->bubbleT >= ROBOT_BUBBLE_T)) {
         robotBubbleOff(r);
         return;
     }
@@ -201,6 +208,31 @@ static void robotBubbleUpdate(Robot* r) {
     if (bx > ROBOT_SCREEN_W - ROBOT_BUBBLE_W) bx = ROBOT_SCREEN_W - ROBOT_BUBBLE_W;
     if (by < ROBOT_BUBBLE_MIN_Y) by = ROBOT_BUBBLE_MIN_Y;
     SPR_setPosition(r->bubble, bx, by);
+}
+
+// (17/12) La voz "Do not resist us" (robot_twip_sfx) suena UNA vez por tanda: si salen 3 robots (o 2 en
+// el 1-1) solo habla el primero. Se mide con el reloj de vblanks (vtimer) y no con el estado de los
+// robots, porque cada nivel tiene su propio arreglo de Robot y se reinician por separado.
+static bool robotSayValid = FALSE;
+static u32  robotSayLast  = 0;
+static bool robotSayOnce(void) {
+    u32 now = vtimer;
+    if (robotSayValid && (u32)(now - robotSayLast) < ROBOT_SAY_GROUP_T) return FALSE;
+    robotSayValid = TRUE;
+    robotSayLast  = now;
+    return TRUE;
+}
+
+// El globo de la voz se pide recien al actualizar (no en robotSpawn): asi no le saca VRAM a los
+// robots que se crean en el mismo cuadro (cada uno son 73 tiles; un robot sin sprite queda GONE).
+static void robotSayUpdate(Robot* r) {
+    if (!r->sayWait) return;
+    if (!r->bubble && SPR_getLargestFreeVRAMBlock() >= ROBOT_BUBBLE_TILES + 8) {
+        robotBubbleOn(r, 1);
+        r->sayWait = 0;
+    } else {
+        r->sayWait--;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -237,6 +269,7 @@ void robotInit(Robot* r) {
     r->hp = ROBOT_HP;
     r->anim = 0xFF;
     r->bubble = NULL;
+    r->bubbleSay = 0;  r->sayWait = 0;
     r->minX = ROBOT_MIN_X;  r->maxX = ROBOT_MAX_X;
     r->laneTop = ROBOT_LANE_TOP;  r->laneBottom = ROBOT_LANE_BOTTOM;
 }
@@ -270,9 +303,13 @@ void robotSpawn(Robot* r, s16 centerX, s16 spawnY) {
     }
     robotRestartAnim(r, ROBOT_ANIM_APPEAR, FALSE);
     robotRender(r);
-    // Grito del robot al salir del suelo. CH2: SOUND_PCM_CH4 NO existe en el
+    // Voz "Do not resist us" del robot al salir del suelo. CH2: SOUND_PCM_CH4 NO existe en el
     // driver XGM2 (solo hay 3 canales PCM reales) y corrompia el comando.
-    XGM2_playPCMEx(robot_twip_sfx, sizeof(robot_twip_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    // (17/12) Una sola vez por tanda (aunque salgan 3) y con su globo (robotSayUpdate).
+    if (robotSayOnce()) {
+        XGM2_playPCMEx(robot_twip_sfx, sizeof(robot_twip_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        r->sayWait = ROBOT_SAY_WAIT;
+    }
 }
 
 bool robotIsActive(const Robot* r) {
@@ -342,6 +379,7 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
     r->cameraOffsetX = cameraX;
     r->timer++;
     if (r->invuln) r->invuln--;
+    switch (r->state) { case ROBOT_FLEE: case ROBOT_BRAKE: case ROBOT_WINDUP: case ROBOT_THROW: case ROBOT_RETRACT: case ROBOT_LASER: case ROBOT_HURT: cpuAllyTarget(r->x, r->y, 0); break; default: break; }   // (03/12) co-op CPU
 
     // Jugador objetivo: el MAS CERCANO en X, entre los que haya (1..4). Los
     // que estan sin vidas no cuentan (salvo que no quede nadie).
@@ -463,7 +501,7 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
                                               + ROBOT_WHIP_GRAB_INSET);
                 playerWhipGrabAt(tgt, pcxNew - PLAYER_SPRITE_W / 2, r->y);
                 robotEnter(r, ROBOT_GRAB);
-                robotBubbleOn(r);              // (11/10) "Do not resist us"
+                robotBubbleOn(r, 0);           // (11/10) "Do not resist us"
                 r->drainTimer = 0;
                 r->electroTgl = 0;
                 // Pose de agarre CONGELADA en la variante elegida.
@@ -597,6 +635,7 @@ void robotUpdateN(Robot* r, s16 cameraX, Player** pls, u8 nPl, u16 fps) {
         r->x = rclamp(r->x, cameraX + ROBOT_SCREEN_PAD, cameraX + ROBOT_SCREEN_W - ROBOT_SCREEN_PAD);
     r->y = rclamp(r->y, r->laneTop, r->laneBottom);
     robotUpdateLaser(r, pls, nPl);
+    robotSayUpdate(r);
     robotBubbleUpdate(r);
     robotRender(r);
 }

@@ -253,5 +253,11 @@ bool baxterRatSpawnAt(const SpriteDefinition* def, const SpriteDefinition* boomD
 bool baxterRatSpawnLeap(const SpriteDefinition* def, const SpriteDefinition* boomDef,
                         s16 x, s16 landY, s16 z, s8 dir, u16 vxQ);   // (22/11) el salto del jefe Mouser
 void baxterRatSetArena(s16 arenaLeft, s16 arenaRight, s16 laneTop, s16 laneBot);
+// (03/12) TRUE = pelea con Baxter: los Mousers (IA del arcade) NO se retiran ni se sientan cuando la tortuga
+// salta o no se puede golpear: siguen pegados a ella (la pelea pide saltar todo el tiempo). FALSE por defecto.
+void baxterRatNoRetreat(bool on);
+// (16/12) Escalon de la cloaca (2-2): pies <= top = piso de arriba, >= bot = piso de abajo. Los Mousers saltan de un piso al otro en vez de
+// caminar la cara del escalon. baxterRatSetArena lo apaga (0, 0): el nivel que lo quiera lo llama DESPUES, todos los cuadros.
+void baxterRatSetLedge(s16 top, s16 bot);
 
 #endif

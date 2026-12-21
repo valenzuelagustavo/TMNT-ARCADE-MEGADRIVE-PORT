@@ -1,3 +1,6 @@
+#include "cpu_ally.h"       // (03/12) co-op CPU
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
+#include "logo_morph.h"    // (19/12) GENESIS <-> MD: la palabra del logo del menu de jugadores se rompe y se arma la otra
 #include "heap_guard.h"      // (26/11) repara el fin del heap si la pila lo piso
 #include "scenes.h"
 #include "cpu_meter.h"   // (25/11) medidor de CPU de la build de testers
@@ -5,6 +8,7 @@
 #include "build_config.h"   // (01/11) TMNT_FULL / TMNT_LITE
 #include "text.h"           // (29/11) textos en ingles / espanol / portugues (TMNT_LANG)
 #include "idle_missile.h"   // (14/10) modo ARCADE: el misil al que se queda quieto
+#include "hurry.h"           // (06/12) cartel HURRY UP! (todos los niveles)
 #include "player_badge.h"   // (12/11) globo "nUP" + parpadeo al empezar el nivel
 #include "intro.h"   // sega_logo_spr, sega_logo_wave_spr (27/11: Rocksteady ahora es rocksteady_boss, de level2_far.h)
 #include "menus.h"   // title_menu_bg, title_cursor, char_select_bg/badge/head
@@ -14,6 +18,7 @@
 #include "audio.h"   // music_sega, golpe, music_level1, music_level2, music_boss, music_charselect, music_profiles, music_credits, music_ending
 #include "player.h"  // sistema del jugador (incluye chars.h internamente)
 #include "enemy.h"   // sistema de enemigos (incluye enemies.h → foot_soldier)
+#include "fast_lerp.h"   // (10/12) lerpDiv16: la pared del sillon del 1-2 sin __mulsi3/__divsi3
 #include "difficulty.h"  // (20/10) oleadas y jefes segun jugadores
 #include "robot.h"   // robot del látigo (mini-jefe del final; robot_whip, whip_waves)
 #include "hud.h"     // HUD compartido (marcos, retratos, barra de vida, puntaje)
@@ -23,12 +28,19 @@
 #include "level2_far.h"    // (15/11) rocksteady_boss (silueta del titulo)
 #include "enemies.h"        // (15/11) bebop_boss
 #include "granitor_res.h"   // (15/11) granitor_boss
+#if TMNT_FULL
 #include "level_snow_far.h" // (15/11) snow_tora
+#endif
 #include "level1_far.h"    // (27/11) iron_ball (FAR)
 #include "final_bosses.h"   // (15/11) shredder_boss
 #include "rocksteady.h"  // jefe final del nivel 2 (cápsula del taladro; rocksteady_boss, boss_bullet)
 #include "sfx_mix.h"
 #include "stage_level.h"   // (14/11) stageShakeStep/Clear: vibracion de la llave contra la pantalla
+#if TMNT_LITE
+#define OPT_COLOR_MAX COLOR_MODE_EASTMAN  // (07/12) LITE: sin las hojas COMICS de las tortugas (COLOR MODE = MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD)
+#else
+#define OPT_COLOR_MAX COLOR_MODE_TOYS     // (17/12) FULL: ... -> COMICS -> TOYS (las mismas hojas con los colores de los munecos)
+#endif
 
 // Compatibilidad entre versiones de SGDK (el macro cambió de nombre)
 #ifndef IS_PAL_SYSTEM
@@ -152,6 +164,11 @@ static u16 sparksVramInd;      // Bloque fijo de VRAM de sparks (puertas)
 static u16 elevSparkVramInd;   // Bloque fijo de VRAM de spark_ascensor
 static u16 sparksFrame;        // Contador compartido; cada variante hace % numFrame
 static u16 sparksTimer;        // Ticks hasta el próximo frame
+// (10/12) Ralentizaciones: cada bloque (puertas / ascensor) se sube solo si hay algun sprite que lo muestre (sparksSetUsers, lo llama
+// showScene11 cada cuadro). Antes se subian los dos (~2 KB por la cola de DMA cada 4 cuadros) todo el nivel, aunque no hubiera
+// ninguna puerta ni ascensor a la vista. Cuando aparece el primer sprite de un bloque se sube en el acto el cuadro que toca: se ve
+// lo mismo que antes. Arrancan en TRUE (como antes, para los bucles del final que no llaman a sparksSetUsers).
+static bool sparksDoorUsed = TRUE, sparksElevUsed = TRUE;
 
 // Sube el frame 0 de las 3 tiras a sus bloques fijos de VRAM. Se llama una
 // vez al arrancar el nivel (junto con fireInit/hudInit); las instancias de
@@ -170,6 +187,7 @@ static void sparksStreamInit(u16 sparksInd, u16 elevInd, bool doorFloorOn) {
     elevSparkVramInd = elevInd;
     sparksFrame = 0;
     sparksTimer = 0;
+    sparksDoorUsed = sparksElevUsed = TRUE;   // (10/12) hasta el primer sparksSetUsers (ver arriba)
 
     if (!doorFloorOn) return;   // 4P: ningun bloque de spark esta reservado
     sparksLoadFrame(&spark_ascensor, elevSparkVramInd, 0, DMA);
@@ -189,8 +207,19 @@ static void sparksStreamUpdate(void) {
     if (++sparksFrame >= 21) sparksFrame = 0;
 
     if (!sparksDoorFloorOn) return;
-    sparksLoadFrame(&spark_ascensor, elevSparkVramInd, sparksFrame, DMA_QUEUE);
-    sparksLoadFrame(&sparks,         sparksVramInd,    sparksFrame, DMA_QUEUE);
+    if (sparksElevUsed) sparksLoadFrame(&spark_ascensor, elevSparkVramInd, sparksFrame, DMA_QUEUE);
+    if (sparksDoorUsed) sparksLoadFrame(&sparks,         sparksVramInd,    sparksFrame, DMA_QUEUE);
+}
+
+// (10/12) Hay sprites de puertas / de ascensor que muestran los bloques? (ver sparksDoorUsed). Al pasar de "nadie" a "alguno" se sube
+// el cuadro actual en el mismo cuadro (el sprite recien creado se ve en el proximo VBlank, con la cola de DMA ya aplicada).
+static void sparksSetUsers(bool door, bool elev) {
+    if (sparksDoorFloorOn) {
+        if (door && !sparksDoorUsed) sparksLoadFrame(&sparks,         sparksVramInd,    sparksFrame, DMA_QUEUE);
+        if (elev && !sparksElevUsed) sparksLoadFrame(&spark_ascensor, elevSparkVramInd, sparksFrame, DMA_QUEUE);
+    }
+    sparksDoorUsed = door;
+    sparksElevUsed = elev;
 }
 
 // Crea una instancia de sparks/spark_ascensor/sparks_2 en modo MANUAL: sin
@@ -274,18 +303,19 @@ static Sprite* sparksAddSprite(const SpriteDefinition* sizeDef, u16 vramInd,
 // ---------------------------------------------------------------------------
 // Secuencia de SALIDA del nivel (tras matar al robot) — AJUSTE FINO
 // ---------------------------------------------------------------------------
-// Al terminar (robot muerto, sin enemigos) el jugador queda quieto un momento
-// y luego camina SOLO (sin control) hacia la puerta del muro del final, y ahí
-// se corta la escena para pasar a la cutscene final.
+// Al terminar (robot muerto, sin enemigos) las tortugas quedan quietas un momento y luego caminan SOLAS (sin control) hacia
+// la puerta del muro del final (el cuarto de April), ENTRAN por ella (de espaldas) y desaparecen; recien entonces se corta la
+// escena para pasar a la cutscene final. (09/12) Antes frenaban 80 px antes de la puerta y se hacia el fundido ahi.
 #define OUTRO_STAND_SECS      1    // Segundos quieto antes de caminar
-#define OUTRO_DOOR_X       1243    // X de mundo destino (frente a la puerta del muro)
-// Escalonado entre jugadores en la caminata final. Con 4 jugadores el ultimo
-// queda a 3*OUTRO_FAN_X = 72px de la puerta y 3*OUTRO_FAN_Y = 18px mas al
-// frente: todos dentro de la pantalla (camara fija en 1056, visible hasta
-// 1376) y sin taparse entre si.
-#define OUTRO_FAN_X          24
-#define OUTRO_FAN_Y           6
-#define OUTRO_DOOR_Y        150    // Lane de pies al llegar a la puerta
+#define OUTRO_DOOR_X       1273    // X del jugador al "entrar": el hueco de la puerta es el blanco de 1312 a 1331 del fondo (centro 1321) y la
+                                   // tortuga se dibuja unos 48 px a la derecha de su X (marco de 104 px, medido en el emulador): 1321 - 48
+#define OUTRO_DOOR_Y        156    // (09/12) Lane de pies al llegar. Antes 138 (encima de la base del hueco, y = 144, y de la lane de arriba, 142:
+                                   // quedaba demasiado alta, fuera del piso). El "corredor" hacia la puerta es el piso gris entre y 150 y 176; 156 es
+                                   // el tramo de arriba, pegado a la base del hueco, y ahi la pared de la derecha (levelEndWallX, x 1318 en y 156) cae
+                                   // en el centro del hueco (1321): la tortuga llega a la puerta sin entrar en la pared.
+// Entran de a una: la tortuga k arranca k*OUTRO_IN_DELAY ticks despues de la primera (con 4 no se encimen en la puerta).
+#define OUTRO_IN_DELAY       20
+#define OUTRO_IN_HOLD        40    // ticks con todas adentro antes del fundido
 
 // ---------------------------------------------------------------------------
 // Volumen de audio (0..100) — requiere el driver XGM2 (recursos XGM2 en
@@ -332,43 +362,23 @@ static Sprite* sparksAddSprite(const SpriteDefinition* sizeDef, u16 vramInd,
 // ---------------------------------------------------------------------------
 // Estado global de selección (necesario entre escenas)
 // ---------------------------------------------------------------------------
-bool slashMode = FALSE;     // (26/10) personaje secreto SLASH en esta partida (1 jugador)
 u8 personajeSeleccionado  = 0;  // P1: 0=Leo 1=Mike 2=Don 3=Raph (columnas de pantalla)
 u8 personaje2Seleccionado = 2;  // P2: 0=Leo 1=Mike 2=Don 3=Raph (columnas de pantalla)
-// (14/09) Modo secreto de CUATRO tortugas: cantidadJugadores puede valer 1..4.
-// Con 4 no se pasa por la seleccion de personaje -- cada joystick tiene su
-// tortuga fija (P1 Leo, P2 Mike, P3 Don, P4 Raph, ver showPlayerSelect).
-u8 cantidadJugadores      = 1;  // 1..4 jugadores
+// (04/12) Se saco el modo de 4 jugadores (multitap): cantidadJugadores vale 1 o 2.
+u8 cantidadJugadores      = 1;  // 1..2 jugadores
 // (03/11) Modo de juego elegido en showModeSelect (GAME_MODE_MEGA / GAME_MODE_ARCADE, scenes.h).
 u8 gameMode               = GAME_MODE_MEGA;
-u8 personaje3Seleccionado = 2;  // P3: Don  (fijo, solo se usa en modo 4P)
-u8 personaje4Seleccionado = 3;  // P4: Raph (fijo, solo se usa en modo 4P)
 
 // ---------------------------------------------------------------------------
-// Joystick de cada jugador (indice 0..3)
+// Joystick de cada jugador (indice 0..1)
 // ---------------------------------------------------------------------------
-// (15/09) ACA ESTABA EL BUG del modo de 4: el jugador 2 no se movia.
-// Con un MULTITAP, SGDK **NO** numera los mandos JOY_1..JOY_4. Su tabla de
-// traduccion (xlt_all en src/joy.c de SGDK v2.11, y la misma en
-// readEa4WayPlay) es:
-//
-//     multitap en el PUERTO 1 -> JOY_1, JOY_3, JOY_4, JOY_5
-//     multitap en el PUERTO 2 -> JOY_2, JOY_6, JOY_7, JOY_8
-//
-// JOY_2 queda RESERVADO para el mando directo del puerto 2. O sea que con el
-// tap en el puerto 1 y el mapeo ingenuo JOY_1..JOY_4 pasaba exactamente lo que
-// pasaba en las pruebas: el jugador 2 (JOY_2) no respondia NUNCA, y los jugadores 3 y
-// 4 en realidad estaban leyendo los pads 2 y 3 del tap -- el pad 4 (JOY_5) no
-// lo leia nadie. Tres se movian y uno no.
-//
-// Vale igual para el Sega Tap / TeamPlayer (PORT_TYPE_TEAMPLAYER) y para el EA
-// 4-Way Play (PORT_TYPE_EA4WAYPLAY): los dos usan la misma tabla.
+// (04/12) Sin multitap: los candidatos son JOY_1 y JOY_2, y los jugadores caen sobre los mandos que
+// realmente hay, en orden (con un solo pad en el puerto 2, el P1 es JOY_2).
 static u16 playerJoyCompute(u8 k);
 
 // (26/11) CACHE POR CUADRO. playerJoy se llama varias veces por cuadro (continuacion, pausa, entrada del P2,
-// ...) y cada llamada arma las listas de mandos y consulta el tipo de puerto/mando (JOY_getPortType x2 +
-// JOY_getJoypadType por candidato): ~3% del CPU en el 2-1. Lo detectado solo cambia en JOY_update (una vez por
-// cuadro), asi que el resultado vale para todo el cuadro. Se recalcula una vez por cuadro y por jugador.
+// ...) y cada llamada consulta el tipo de mando (JOY_getJoypadType): lo detectado solo cambia en JOY_update (una
+// vez por cuadro), asi que el resultado vale para todo el cuadro. Se recalcula una vez por cuadro y por jugador.
 u16 playerJoy(u8 k) {
     static u32 stamp[MAX_PLAYERS];
     static u16 val[MAX_PLAYERS];
@@ -384,55 +394,23 @@ u16 playerJoy(u8 k) {
 }
 
 static u16 playerJoyCompute(u8 k) {
-    static const u16 tap1[MAX_PLAYERS] = { JOY_1, JOY_3, JOY_4, JOY_5 };
-    static const u16 tap2[MAX_PLAYERS] = { JOY_2, JOY_6, JOY_7, JOY_8 };
-    static const u16 pads[MAX_PLAYERS] = { JOY_1, JOY_2, JOY_7, JOY_8 };
-
+    static const u16 cand[MAX_PLAYERS] = { JOY_1, JOY_2 };
     if (k >= MAX_PLAYERS) k = MAX_PLAYERS - 1;
 
-    // (17/09) Ya no se elige UNA tabla y listo: se arma la lista de indices que
-    // PUEDEN tener mando y despues se descartan los que no lo tienen. Asi da
-    // igual si quedo un multitap enchufado de cuando se probo el modo de 4:
-    // los jugadores caen sobre los mandos que hay, en orden.
-    u16 cand[8];
-    u8  nc = 0;
-    u8  t1 = JOY_getPortType(PORT_1);
-    u8  t2 = JOY_getPortType(PORT_2);
-
-    if (t1 == PORT_TYPE_TEAMPLAYER || t1 == PORT_TYPE_EA4WAYPLAY)
-        for (u8 i = 0; i < MAX_PLAYERS; i++) cand[nc++] = tap1[i];
-    else
-        cand[nc++] = JOY_1;
-
-    // El EA 4-Way Play ocupa LOS DOS puertos: no hay un "puerto 2" aparte.
-    if (t1 != PORT_TYPE_EA4WAYPLAY) {
-        if (t2 == PORT_TYPE_TEAMPLAYER)
-            for (u8 i = 0; i < MAX_PLAYERS; i++) cand[nc++] = tap2[i];
-        else
-            cand[nc++] = JOY_2;
-    }
-
-    u16 vivos[8];
+    u16 vivos[MAX_PLAYERS];
     u8  n = 0;
-    for (u8 i = 0; i < nc; i++) {
+    for (u8 i = 0; i < MAX_PLAYERS; i++) {
         u8 tp = JOY_getJoypadType(cand[i]);
         if (tp == JOY_TYPE_PAD3 || tp == JOY_TYPE_PAD6) vivos[n++] = cand[i];
     }
 
-    if (k < n)  return vivos[k];   // caso normal: mandos realmente enchufados
-    if (k < nc) return cand[k];    // red de seguridad, por si la deteccion falla
-    return pads[k];
+    if (k < n) return vivos[k];   // caso normal: mandos realmente enchufados
+    return cand[k];               // red de seguridad, por si la deteccion falla
 }
 
-// Personaje de cada jugador (indice 0..3).
+// Personaje de cada jugador (indice 0..1).
 u8 playerChar(u8 k) {
-    if (slashMode && k == 0) return PLAYER_CHAR_SLASH;   // (26/10)
-    switch (k) {
-        case 1:  return personaje2Seleccionado;
-        case 2:  return personaje3Seleccionado;
-        case 3:  return personaje4Seleccionado;
-        default: return personajeSeleccionado;
-    }
+    return (k == 1) ? personaje2Seleccionado : personajeSeleccionado;
 }
 
 // Cantidad de jugadores CLAMPEADA al maximo soportado.
@@ -469,6 +447,8 @@ void clearSceneEx(bool keepAudio) {
     playerSetWallProbe(NULL);   // (14/11) cada nivel fija sus paredes de voltereta al arrancar
     enemySetWallProbe(NULL);
     enemySetOpenRight(FALSE);          // (15/11)
+    enemySetFootPal12(FALSE);          // (10/12) la PAL2 del 1-2 solo vale en el 1-2 (showScene12 la prende)
+    enemySetFootIce(FALSE);            // (20/12) y la de hielo solo en la nieve (lvlSnowInit la prende)
     PAL_fadeOutAll(20, FALSE);
     while(PAL_isDoingFade()) {
         SYS_doVBlankProcess();
@@ -476,6 +456,7 @@ void clearSceneEx(bool keepAudio) {
     if (!keepAudio) { XGM2_stop(); victoryMusicEnd(); }   // (28/11) cualquier escena que corta el audio cierra la musica de victoria
     SPR_reset();
     hudForgetSprites();   // (27/09) SPR_reset ya los libero: olvidar los punteros
+    hudCompact = 0;   // (18/12) el HUD compacto lo pide cada nivel (StageLevel.compactHud)
     contBigForget();      // (02/11) idem el CONTINUE grande
     // Vaciar YA la tabla de sprites del VDP: SPR_reset() limpia el estado
     // interno del motor (y los tiles del region de sprites) pero NO pisa la
@@ -516,6 +497,8 @@ void clearSceneEx(bool keepAudio) {
 static const u8* lastMusic;
 static u16 lastMusicVol;
 bool bgmEnabled = TRUE;      // (24/11) opcion MUSIC de OPTIONS (ver res/scenes.h)
+u8   bgmLevel   = BGM_LEVEL_MAX;   // (11/12) volumen de la musica 0..BGM_LEVEL_MAX (res/scenes.h); bgmEnabled = (bgmLevel != 0)
+u16 musicScaleVol(u16 vol) { return (u16)(((u32)vol * bgmLevel + BGM_LEVEL_MAX / 2) / BGM_LEVEL_MAX); }
 
 // (28/11) Los temas de music_pack (res/music_ids.h) son punteros DENTRO del paquete XGM2 multi-pista: se cargan una vez
 // (XGM2_load) y se toca la pista por indice. Los demas (music_sega, golpe) son blobs de una sola pista.
@@ -542,6 +525,17 @@ static void playMusicRaw(const u8* track, u16 vol) {
     musicPlayTrack(track);
 }
 
+// (11/12) Cambia en vivo el volumen del tema que ya suena (OPTIONS: se mueve el volumen con el SOUND TEST sonando). Mismo
+// MUSIC_MASTER_PCT que playMusicRaw; vol ya viene escalado por el nivel (musicScaleVol).
+static void musicSetVolLive(u16 vol) {
+    vol = (u16)((vol * MUSIC_MASTER_PCT) / 100);
+    XGM2_setFMVolume(vol);
+    XGM2_setPSGVolume(vol);
+}
+
+// (07/12) Ultimo tema pedido con playMusicVol (la pausa del nivel lo usa para saber si suena el tema del nivel).
+const u8* musicLastTrack(void) { return lastMusic; }
+
 void playMusicVol(const u8* track, u16 vol) {
     lastMusic = track;
     lastMusicVol = vol;
@@ -549,7 +543,7 @@ void playMusicVol(const u8* track, u16 vol) {
         XGM2_stop();             // con MUSIC OFF el tema anterior (si quedaba alguno) tampoco suena
         return;
     }
-    playMusicRaw(track, vol);
+    playMusicRaw(track, musicScaleVol(vol));   // (11/12) volumen elegido en OPTIONS
 }
 
 // (28/11) Musica de victoria: ver res/scenes.h. setLoopNumber(0) va ANTES del play (el driver latchea el numero de
@@ -748,13 +742,17 @@ static void bgUpdate(s16 cameraX) {
 #define SMOKE_SCROLL_DEN     2
 
 static u16 fireVramInd;  // Primer tile de VRAM de la celda del fuego
+static const TileSet* fireTileSet = &fire_tiles;   // (15/12) los cuadros del fuego: fire_tiles (1-1, PAL2) o fire12_tiles (1-2, PAL0)
 static u16 fireFrame;    // Frame de animación actual (0..7)
 static u16 fireTimer;    // Contador hasta el próximo paso
 static s16 fireScrollTbl[FIRE_CELL_TILES_H];  // H-scroll por tile de las 8 filas del fuego
 
 // Carga el frame 0 y dibuja la celda repetida a lo ancho del plano, pegada al
 // borde inferior. 'vramInd' es el primer tile libre (después del fondo).
-static void fireInit(u16 vramInd) {
+// (15/12) 'ts' y 'pal': el 1-1 usa fire_tiles en PAL2 (la paleta de los foot soldiers); la sala del 1-2, fire12_tiles en PAL0
+// (la paleta de la sala, igual que April y el humo).
+static void fireInit(u16 vramInd, const TileSet* ts, u16 pal) {
+    fireTileSet = ts;
     fireVramInd = vramInd;
     fireFrame   = 0;
     fireTimer   = 0;
@@ -762,14 +760,14 @@ static void fireInit(u16 vramInd) {
     // La paleta PAL2 (fuego + foot soldiers) la carga levelFadeIn al final
     // del setup; acá solo se preparan tiles y tilemap.
     // Frame 0 a VRAM (64 tiles)
-    VDP_loadTileData(fire_tiles.tiles, vramInd, FIRE_CELL_TILES, DMA);
+    VDP_loadTileData(ts->tiles, vramInd, FIRE_CELL_TILES, DMA);
 
     // Tilemap: la celda de 8x8 tiles repetida en las 64 columnas del plano.
     // fillTileMapRectInc incrementa el índice tile a tile en el mismo orden
     // (fila por fila) en que rescomp exporta el TILESET.
     for (u16 block = 0; block < BG_PLANE_W / FIRE_CELL_TILES_W; block++) {
         VDP_fillTileMapRectInc(BG_A,
-                               TILE_ATTR_FULL(PAL2, TRUE, FALSE, FALSE, vramInd),
+                               TILE_ATTR_FULL(pal, TRUE, FALSE, FALSE, vramInd),
                                block * FIRE_CELL_TILES_W, FIRE_Y_TILE,
                                FIRE_CELL_TILES_W, FIRE_CELL_TILES_H);
     }
@@ -794,7 +792,7 @@ static void fireUpdate(s16 cameraX) {
         // Pisar los MISMOS 64 tiles de VRAM con el frame siguiente. Cada tile
         // son 8 longwords → el frame N arranca en tiles + N*64*8. DMA_QUEUE:
         // la transferencia real (2KB) se hace en el próximo vblank.
-        VDP_loadTileData(fire_tiles.tiles + (fireFrame * FIRE_CELL_TILES * 8),
+        VDP_loadTileData(fireTileSet->tiles + (fireFrame * FIRE_CELL_TILES * 8),
                          fireVramInd, FIRE_CELL_TILES, DMA_QUEUE);
     }
 
@@ -808,7 +806,7 @@ static void fireUpdate(s16 cameraX) {
 // ===========================================================================
 // BOLA DE HIERRO — obstáculo que cae rebotando por las escaleras
 // ===========================================================================
-// Una esfera de metal de 32x32 (2 frames girando, paleta de las tortugas PAL1)
+// Una esfera de metal de 32x32 (2 frames girando, paleta de los foot soldiers PAL2)
 // aparece cada IRON_BALL_PERIOD frames en lo alto de la ESCALERA del nivel (X de
 // mundo fija) y BAJA rebotando en DIAGONAL hacia el frente-derecha, cruzando las
 // lanes hasta salir por abajo (como en el arcade). Si toca a un jugador le
@@ -886,11 +884,11 @@ static void ironBallGraceTick(const Enemy* en) {
     }
 }
 
-// Crea el sprite (oculto) UNA vez al iniciar el nivel. Usa PAL1 (tortugas), que
-// ya cargó initPlayer -> llamar DESPUÉS de initPlayer, una vez por bola.
+// Crea el sprite (oculto) UNA vez al iniciar el nivel. (06/12) Usa PAL2 (foot soldiers,
+// la carga levelFadeIn): asi los modos de color de las tortugas no le tocan los grises.
 static void ironBallInit(IronBall* b, u16 period) {
     b->sprite = SPR_addSprite(&iron_ball, -IRON_BALL_SIZE, -IRON_BALL_SIZE,
-                              TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+                              TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     if (b->sprite) {
         SPR_setAnim(b->sprite, 0);            // 2 frames girando (auto-anim)
         SPR_setVisibility(b->sprite, HIDDEN);
@@ -1011,18 +1009,10 @@ static void ironBallEnd(IronBall* b) {
 
 static Sprite* hudSprite1    = NULL;
 static Sprite* hudSprite2    = NULL;
+static Sprite* hudSpriteTop  = NULL;   // (08/12) marco TOP (puntaje mas alto)
 static Sprite* portraitSpr1  = NULL;
 static Sprite* portraitSpr2  = NULL;
-// Modo 4 jugadores: cuatro marcos, sin retratos (ver hud.h).
-// (06/10) El marco es UN contorno compartido (hud4_outline: los cuatro
-// sprites apuntan a los mismos tiles) mas el cartel "1UP".."4UP" de cada uno
-// (hud4_label). Antes eran cuatro sprites enteros de 35 tiles cada uno: con
-// 4 jugadores no quedaba VRAM para los foot soldiers en la cloaca y la camara
-// se quedaba clavada esperando la primera oleada. Ahora son 28 + 4 x 6.
-static Sprite* hud4Spr[MAX_PLAYERS] = { NULL, NULL, NULL, NULL };
-static Sprite* hud4Lbl[MAX_PLAYERS] = { NULL, NULL, NULL, NULL };
-// (09/10) Cartel "PUSH START" del marco vacio del P2 (ver p2JoinPoll).
-static Sprite* p2jSpr = NULL;
+// (08/12) El cartel "PRESS START" del marco vacio del P2 ya viene dibujado en el propio marco (anims 4..7 de hud_2p).
 // Fila del spritesheet de los marcos para cada tortuga. (09/10) Los marcos
 // nuevos (tools/gen_hud_select.py) ya vienen en orden de personaje.
 static const u8 hudAnimForChar[] = { 0, 1, 2, 3 };
@@ -1041,27 +1031,35 @@ static const u8 hudAnimForChar[] = { 0, 1, 2, 3 };
 // otro y SPR_update terminaba saltando a un onFrameChange basura.
 // Regla: todo Sprite* static se olvida (NULL) cuando se resetea el motor.
 static bool hudFront = FALSE;       // ver hudFramesToFront
+// (08/12) Los dos jugadores del HUD (para el TOP: el puntaje mas alto). hudPlayerInit los anota.
+static Player* hudPl[2] = { NULL, NULL };
 
 static void hudForgetSprites(void) {
     hudFront     = FALSE;
     hudSprite1   = NULL;
     hudSprite2   = NULL;
+    hudSpriteTop = NULL;
     portraitSpr1 = NULL;
     portraitSpr2 = NULL;
-    for (u8 k = 0; k < MAX_PLAYERS; k++) { hud4Spr[k] = NULL; hud4Lbl[k] = NULL; }
-    p2jSpr       = NULL;
+    hudPl[0] = hudPl[1] = NULL;     // (08/12) los jugadores del TOP los vuelve a dar hudPlayerInit
 }
 
 // Crea los marcos del HUD y los retratos de tortuga como sprites de alto
 // nivel. En 1 jugador solo se crean los de P1. No consume VRAM de planos
 // (los tiles viven en el area de sprites del motor, SPR_initEx). Los sprites
 // se liberan solos en clearScene (SPR_reset) al terminar la escena.
-// Columna de tile donde arranca el HUD del jugador k. Con 1-2 jugadores son
-// las de siempre (los marcos); con 3-4, cuatro bloques pelados de 10 columnas.
+// Columna de tile donde arranca el HUD del jugador k (los marcos).
 u16 hudPlayerCol(u8 k) {
-    if (numJugadores() > 2) return (u16)(HUD4_BASECOL0 + k * HUD4_BLOCK_COLS);
     return (k == 0) ? HUD_P1_BASECOL : HUD_P2_BASECOL;
 }
+
+// (08/12) Anim del marco del P2 mientras esta VACIO: las anims 4..7 de hud_2p (marco con la cabecita y el "PRESS START"
+// de una tortuga). Muestra la tortuga que el P2 tendria por defecto (la primera libre despues de la del P1).
+static u8 hudInviteAnim(void) {
+    return (u8)(4 + (charFirstFree((s8)personajeSeleccionado) & 3));
+}
+
+u8 hudCompact = 0;
 
 static void hudCreateSprites(void) {
     // hudInit va siempre despues del SPR_initEx de la escena: cualquier
@@ -1071,47 +1069,25 @@ static void hudCreateSprites(void) {
     // sobre la grilla de tiles -- ver la nota larga en hud.h -- y los RETRATOS
     // ya no se crean: el HUD de partida va limpio, como el arcade. Vuelven a
     // aparecer solo mientras alguien elige tortuga (continue o entrada del P2).
-    //
-    // MODO 4P (16/09): los cuatro marcos, pegados y centrados (x = 16/88/
-    // 160/232). La fila de color la elige el personaje (hudAnimForChar:
-    // 0=Leo 1=Mike 2=Don 3=Raph -> filas 0/3/2/1 del PNG).
-    if (numJugadores() > 2) {
-        static const u8 hudAnimForChar4[] = { 0, 1, 2, 3 };
-        for (u8 k = 0; k < MAX_PLAYERS; k++) {
-            s16 x = (s16)(HUD4_X0 + k * (HUD_TILE_W * 8));
-            // El contorno: el primero reserva y sube los tiles; los otros
-            // tres apuntan ahi (hudSharedSync los sigue si se mueven).
-            if (k == 0)
-                hud4Spr[0] = SPR_addSprite(&hud4_outline, x, HUD_FRAME_Y,
-                                           TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-            else if (hud4Spr[0])
-                hud4Spr[k] = SPR_addSpriteEx(&hud4_outline, x, HUD_FRAME_Y,
-                                             TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE,
-                                                 hud4Spr[0]->attribut & TILE_INDEX_MASK),
-                                             SPR_FLAG_AUTO_VISIBILITY);
-            // El cartel: fila = jugador, frame = color de la tortuga.
-            hud4Lbl[k] = SPR_addSprite(&hud4_label, (s16)(x + HUD4_LABEL_DX), HUD_FRAME_Y,
-                                       TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-            if (hud4Lbl[k]) {
-                SPR_setAutoAnimation(hud4Lbl[k], FALSE);
-                SPR_setAnimAndFrame(hud4Lbl[k], k, hudAnimForChar4[playerChar(k) & 3]);
-            }
-        }
-        return;
-    }
-
-    hudSprite1 = SPR_addSprite(&hud_1p, HUD_P1_X, HUD_FRAME_Y,
+    hudSprite1 = SPR_addSprite(hudCompact ? &hud_1p_c : &hud_1p, HUD_P1_X, HUD_FRAME_Y,
                                TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (hudSprite1)
         SPR_setAnim(hudSprite1, hudAnimForChar[personajeSeleccionado & 3]);
 
     // El marco del P2 se crea SIEMPRE (17/09): con dos jugadores es el suyo, y
-    // con uno queda vacio para invitarlo a entrar ("PUSH START", ver
-    // p2JoinPoll). Son 36 tiles de sprite que en 1-2 jugadores sobran.
-    hudSprite2 = SPR_addSprite(&hud_2p, HUD_P2_X, HUD_FRAME_Y,
+    // con uno queda vacio para invitarlo a entrar ("PRESS START", ver
+    // p2JoinPoll). (08/12) Anims 0..3 = marco con la tortuga, 4..7 = marco vacio con cabecita y cartel.
+    hudSprite2 = SPR_addSprite((hudCompact == HUDC_ALL) ? &hud_2p_c : &hud_2p, HUD_P2_X, HUD_FRAME_Y,
                                TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (hudSprite2)
-        SPR_setAnim(hudSprite2, (cantidadJugadores == 2) ? hudAnimForChar[personaje2Seleccionado & 3] : 0);
+        SPR_setAnim(hudSprite2, (cantidadJugadores == 2) ? hudAnimForChar[personaje2Seleccionado & 3]
+                                                         : hudInviteAnim());
+
+    // (08/12) Marco TOP: el cartel en el color de la tortuga que va ganando (hudTopUpdate lo cambia).
+    hudSpriteTop = SPR_addSprite((hudCompact == HUDC_ALL || hudCompact == HUDC_P1_TOP) ? &hud_top_c : &hud_top, HUD_TOP_X, HUD_FRAME_Y,
+                                 TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    if (hudSpriteTop)
+        SPR_setAnim(hudSpriteTop, hudAnimForChar[personajeSeleccionado & 3]);
 }
 
 // (30/10) TILES PERDIDOS DEL HUD ("PRESS START" con basura, sin borde). SGDK sube los tiles
@@ -1140,26 +1116,37 @@ static void sprRequestUpload(Sprite* s) {
 #define HUD_HEAL_PERIOD  64    // frames entre pedidos periodicos
 static u32 hudTickT   = 0xFFFFFFFFUL;   // vtimer del ultimo tick (una vez por frame)
 static u16 hudTickN   = 0;              // frames desde hudInit
-static u16 hudIdx[3]  = { 0xFFFF, 0xFFFF, 0xFFFF };   // tile base visto: marco 1, marco 2, contorno 4P
+static u16 hudIdx[3]  = { 0xFFFF, 0xFFFF, 0xFFFF };   // tile base visto: marco 1, marco 2, TOP
 static u8  hudMovedT  = 0xFF;           // frames desde el ultimo cambio (0xFF = nada pendiente)
 
 static void hudRefreshTiles(void) {
     sprRequestUpload(hudSprite1);
     sprRequestUpload(hudSprite2);
-    sprRequestUpload(hud4Spr[0]);          // los otros tres comparten sus tiles
-    for (u8 k = 0; k < MAX_PLAYERS; k++) sprRequestUpload(hud4Lbl[k]);
+    sprRequestUpload(hudSpriteTop);
 }
 
 void hudHealSoon(void) {
     hudMovedT = 0;
 }
 
+// (09/12) PRESS START con BRILLO: mientras el marco del P2 esta VACIO (anims 4..7 de hud_2p) alterna sus 2 cuadros: el
+// cartel de su color y el cartel en blanco, HUD_INVITE_PERIOD frames cada uno (como el "PRESS START" verde / blanco del HUD
+// anterior, 32 frames). El sprite es time 0: se cambia a mano, y el cuadro nuevo sube sus tiles por la cola de DMA (~2 KB;
+// si se perdiera, el repaso periodico de hudHealTick lo vuelve a subir). Al entrar el P2 (SPR_setAnim a 0..3) no se toca.
+#define HUD_INVITE_PERIOD  32
+static void hudInviteTick(void) {
+    if (!hudSprite2 || hudSprite2->animInd < 4) return;
+    s16 f = (s16)((hudTickN / HUD_INVITE_PERIOD) & 1);
+    if (hudSprite2->frameInd != f) SPR_setFrame(hudSprite2, f);
+}
+
 static void hudHealTick(void) {
     if (vtimer == hudTickT) return;        // hay un hudPlayerUpdate por jugador: una vez por frame
     hudTickT = vtimer;
     hudTickN++;
+    hudInviteTick();
 
-    Sprite* watch[3] = { hudSprite1, hudSprite2, hud4Spr[0] };
+    Sprite* watch[3] = { hudSprite1, hudSprite2, hudSpriteTop };
     for (u8 i = 0; i < 3; i++) {
         if (!watch[i]) continue;
         u16 idx = (u16)(watch[i]->attribut & TILE_INDEX_MASK);
@@ -1202,10 +1189,8 @@ static Sprite* hudPortraitShow(u8 k, u8 ch) {
 
 void hudFramesToFront(void) {
     hudFront = TRUE;
-    Sprite* s[] = { hudSprite1, hudSprite2, portraitSpr1, portraitSpr2,
-                    hud4Spr[0], hud4Spr[1], hud4Spr[2], hud4Spr[3],
-                    hud4Lbl[0], hud4Lbl[1], hud4Lbl[2], hud4Lbl[3] };
-    for (u8 i = 0; i < 12; i++)
+    Sprite* s[] = { hudSprite1, hudSprite2, hudSpriteTop, portraitSpr1, portraitSpr2 };
+    for (u8 i = 0; i < 5; i++)
         if (s[i]) SPR_setDepth(s[i], SPR_MIN_DEPTH);
 }
 static void hudPortraitHide(u8 k) {
@@ -1241,15 +1226,27 @@ void hudInitPortraits(void) {
 // fuente está indexada sobre esa misma paleta (indices 11/13 -> lavanda/gris).
 // ---------------------------------------------------------------------------
 // Posiciones (en tiles) RELATIVAS a la columna donde arranca el marco.
-// El interior útil es cols 1..7 (col 0 y col 8 son borde del marco).
-#define HUD_SCORE_ROW   1   // fila superior; el puntaje se alinea a la derecha
-#define HUD_SCORE_LEFT  5   // (09/10) marco nuevo: el puntaje va donde el arte tiene el
-                            // nombre (cols 5..7, 3 digitos)
-#define HUD_SCORE_RIGHT 8   // borde derecho (col 8); el puntaje termina en col 7
-#define HUD_LIVES_COL   3   // (17/09) pegado a la barra, como el arcade
+// (08/12) HUD NUEVO (marcos de 78 px que arrancan en x = 37 y 205, o sea 5 px adentro de su columna base;
+// geometria completa en tools/gen_hud_new.py):
+//   vidas: DOS digitos (decenas y unidades) en las cols 3 y 4, filas 2-3;
+//   barra: bloque de 4x2 tiles desde la col 5, filas 2-3 (la barra arranca 3 px adentro del bloque);
+//   puntaje: texto alineado a la derecha, cols 4..8, fila 1 (09/12; el 08/12 era un digito de continues).
+// El puntaje ya no va en el marco de cada jugador: esta en el TOP (hudTopUpdate).
+#define HUD_LIVES_COL   3   // decenas; las unidades, en la col 4
 #define HUD_LIVES_ROW   2   // el dígito es de 2 filas: ocupa 2 y 3
-#define HUD_BAR_COL     4
+#define HUD_BAR_COL     5
 #define HUD_BAR_ROW     2   // la barra es de 2 filas: ocupa 2 y 3
+// (09/12) PUNTAJE del jugador arriba a la derecha del marco (donde el 08/12 se habia puesto el numerito de continues): fila 1,
+// alineado a la derecha, en las cols 4..8 (5 digitos: un u16 llega a 65535).
+#define HUD_SCORE_COL   4
+#define HUD_SCORE_W     5
+#define HUD_SCORE_ROW   1
+// TOP (marco de 85 px desde x = 118): el puntaje, 4 digitos con la fuente del HUD, en las cols 20..23 de la pantalla.
+#define HUD_TOP_COL     20
+#define HUD_TOP_ROW     1
+#define HUD_TOP_DIGITS  4
+// Fila de texto bajo el TOP (MEGA MODE / ARCADE / CONTINUE? n).
+#define HUD_MSG_ROW     3
 
 // Convierte un u16 a decimal sin ceros a la izquierda. Devuelve la longitud.
 static u16 uintToDec(u16 v, char* out) {
@@ -1295,28 +1292,164 @@ static void hpBarInit(u16 barVram, u16 baseCol, u8 ch) {
                            HPBAR_FRAME_TILES_W, HPBAR_FRAME_TILES_H);
 }
 
-// Vidas: dígito de 8x16, mismo streaming que la barra. (26/09) En el color
-// de la bandana de cada tortuga (lives_digits_turtles, ver level1.res).
-static const u32* hudLivesTiles(u8 ch, u8 d) {
+// Vidas: (08/12) DOS digitos verdes de 8x16 (hud_lives), mismo streaming que la barra. Las vidas pasan de 9
+// pero el tope de OPCIONES es 9: se muestran "00".."99".
+static const u32* hudLivesTiles(u8 d) {
     if (d > 9) d = 9;
-    if (ch > 3) return lives_digits.tiles + (u32)d * HUDLIVES_TILES * 8;
-    return lives_digits_turtles.tiles + (u32)(ch * 10 + d) * HUDLIVES_TILES * 8;
+    return hud_lives.tiles + (u32)d * HUDLIVES_TILES * 8;
 }
-static void hudLivesSetDigit(u16 vram, u8 ch, u8 d) {
-    VDP_loadTileData(hudLivesTiles(ch, d), vram, HUDLIVES_TILES, DMA_QUEUE);
+static void hudLivesSet(u16 vram, s16 lives) {
+    if (lives < 0)  lives = 0;
+    if (lives > 99) lives = 99;
+    VDP_loadTileData(hudLivesTiles((u8)(lives / 10)), vram,                  HUDLIVES_TILES, DMA_QUEUE);
+    VDP_loadTileData(hudLivesTiles((u8)(lives % 10)), (u16)(vram + HUDLIVES_TILES), HUDLIVES_TILES, DMA_QUEUE);
 }
-static void hudLivesInit(u16 vram, u16 baseCol, u8 ch) {
-    VDP_loadTileData(hudLivesTiles(ch, 0), vram, HUDLIVES_TILES, DMA);
-    VDP_fillTileMapRectInc(hudPlane,
-                           TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE, vram),
-                           baseCol + HUD_LIVES_COL, HUD_LIVES_ROW,
-                           HUDLIVES_TILES_W, HUDLIVES_TILES_H);
+static void hudLivesInit(u16 vram, u16 baseCol) {
+    VDP_loadTileData(hudLivesTiles(0), vram,                       HUDLIVES_TILES, DMA);
+    VDP_loadTileData(hudLivesTiles(0), (u16)(vram + HUDLIVES_TILES), HUDLIVES_TILES, DMA);
+    for (u8 i = 0; i < 2; i++)
+        VDP_fillTileMapRectInc(hudPlane,
+                               TILE_ATTR_FULL(PAL1, TRUE, FALSE, FALSE, (u16)(vram + i * HUDLIVES_TILES)),
+                               baseCol + HUD_LIVES_COL + i, HUD_LIVES_ROW,
+                               HUDLIVES_TILES_W, HUDLIVES_TILES_H);
 }
 
-// Borra el contenido dinámico del HUD de un bloque (barra + vidas + puntaje).
-// Lo usa el marco vacío del P2 en 1 jugador.
+// (09/12) Puntaje del jugador (arriba a la derecha del marco). Texto con la fuente del HUD (como el del TOP), alineado a la
+// derecha y con al menos 4 digitos ("0084"); sube a 5 cuando pasa de 9999. (El 08/12 aca iba el numerito de los continues que
+// quedan; no era lo que se queria: el puntaje.)
+static void hudScoreDraw(u16 baseCol, u16 score) {
+    char buf[HUD_SCORE_W + 1];
+    buf[HUD_SCORE_W] = 0;
+    u16 v = score;
+    for (s8 i = HUD_SCORE_W - 1; i >= 0; i--) { buf[i] = (char)('0' + (v % 10)); v /= 10; }
+    const char* shown = buf;
+    while (shown < buf + HUD_SCORE_W - 4 && *shown == '0') shown++;
+    const u16 len = (u16)(buf + HUD_SCORE_W - shown);
+    VDP_clearText(baseCol + HUD_SCORE_COL, HUD_SCORE_ROW, HUD_SCORE_W);
+    VDP_drawText(shown, baseCol + HUD_SCORE_COL + HUD_SCORE_W - len, HUD_SCORE_ROW);
+}
+
+// Borra el contenido dinámico del HUD de un bloque (barra + vidas + continues).
+// Lo usa el marco vacío del P2 en 1 jugador. (08/12) cols base + 3 .. base + 10, filas 1..3.
 static void hudClearBlock(u16 baseCol) {
-    VDP_clearTileMapRect(hudPlane, baseCol + 1, HUD_SCORE_ROW, HUD_TILE_W - 2, 3);
+    VDP_clearTileMapRect(hudPlane, baseCol + HUD_LIVES_COL, HUD_SCORE_ROW, HUD_TILE_W - HUD_LIVES_COL, 3);
+}
+
+// ---------------------------------------------------------------------------
+// (08/12) TOP: el puntaje mas alto de los jugadores en juego, en el marco del centro. El cartel "TOP" va en el
+// color de la tortuga que va ganando (si empatan, la del P1); los 4 digitos son TEXTO con la fuente del HUD
+// (hud_font, PAL1), sin tiles propios; el puntaje de OPCIONES cuenta enemigos y no pasa de 9999.
+// Se redibuja solo cuando cambia el puntaje o quien gana. Lo llama hudPlayerUpdate del P1.
+// Debajo (fila 3) va el texto del modo: MEGA MODE / ARCADE (lo pisa CONTINUE? mientras alguien cuenta).
+// ---------------------------------------------------------------------------
+static s32 hudTopScore = -1;    // ultimo puntaje dibujado (-1 = forzar)
+static s8  hudTopChar  = -1;    // ultima tortuga del cartel
+
+static void hudTopUpdate(void) {
+    s32  best = 0;
+    u8   leader = 0;
+    bool have = FALSE;
+    for (u8 k = 0; k < 2; k++) {
+        if (!hudPl[k]) continue;
+        s32 sc = (s32)getPlayerScore(hudPl[k]);
+        if (!have || sc > best) { best = sc; leader = k; have = TRUE; }   // empate: el primero (P1)
+    }
+    if (best > 9999) best = 9999;
+    u8 ch = hudPl[leader] ? (u8)(hudPl[leader]->charIndex & 3) : 0;
+    if (ch != (u8)hudTopChar) {
+        if (hudSpriteTop) SPR_setAnim(hudSpriteTop, hudAnimForChar[ch]);
+        hudTopChar = (s8)ch;
+    }
+    if (best != hudTopScore) {
+        char buf[HUD_TOP_DIGITS + 1];
+        s32 v = best;
+        for (s8 i = HUD_TOP_DIGITS - 1; i >= 0; i--) { buf[i] = (char)('0' + (v % 10)); v /= 10; }
+        buf[HUD_TOP_DIGITS] = 0;
+        VDP_drawText(buf, HUD_TOP_COL, HUD_TOP_ROW);
+        hudTopScore = best;
+    }
+}
+
+// Texto del modo de juego bajo el TOP, centrado entre los dos marcos (cols 15..24). En LITE no hay seleccion de modo
+// (siempre MEGA MODE). Lo dibuja hudPlayerInit del P1 y lo vuelve a poner contDrawText al terminar un continue.
+#define HUD_MODE_COL_MIN  15
+#define HUD_MODE_COL_MAX  24
+// (09/12) El texto del modo se arma con tiles PROPIOS (hasta 10 en VRAM: 5 en el bloque del P1 y 5 en el del P2, hudModeVram) =
+// copia de los glifos de hud_font: (1) corrida 4 px a la derecha si la cantidad de letras es IMPAR (MEGA MODE / MODO MEGA, 9),
+// para quedar centrada en el marco del TOP (X 118..203, centro 160) sin depender de la grilla de 8 px; (2) BAJADA 1 px, para
+// dejar libre la linea negra de sombra que ahora trae el marco del TOP en y = 23 (el texto arranca en y = 25).
+// La franja del HUD termina en y = 31, asi que un glifo de 8 filas bajado 1 px perderia la fila de abajo (la sombra) y las letras
+// se verian cortadas. Por eso cada glifo se COMPRIME a 7 filas: se le saca la fila interna que menos se nota (la que mas se parece
+// a sus vecinas, hudModeGlyph7) y se conservan la fila de arriba y la sombra de abajo.
+static u16 hudModeVram[2];                   // base de cada mitad (0 = todavia no se asignaron: se usa el texto comun)
+static u32 hudModeBuf[HUD_MODE_TILES_PP * 2 * 8];
+
+// (17/12) Copia el glifo a RAM con FAR_SAFE: en espanol / portugues hud_font_lat esta en la zona FAR (mas alla de los 3 MB) y leer
+// ->tiles crudo daba tiles de otro banco (texto "MODO MEGA" roto; reporte del musico). En ingles la fuente es NEAR y no cambia nada.
+static u32 hudModeGlyphBuf[8];
+static const u32* hudModeGlyph(char c) {
+    const s16 t = (s16)((u8)c - 32);
+    const TileSet* f = LRESLAT(hud_font);
+    if (t < 0 || t >= (s16)f->numTile) return NULL;
+    memcpy(hudModeGlyphBuf, FAR_SAFE(f->tiles + (u32)t * 8, 32), 32);
+    return hudModeGlyphBuf;
+}
+
+// pixeles (nibbles) distintos entre dos filas de tile
+static u16 hudModeRowDiff(u32 x, u32 y) {
+    u32 d = x ^ y;
+    u16 n = 0;
+    while (d) { if (d & 0xF) n++; d >>= 4; }
+    return n;
+}
+
+// Glifo comprimido: out[0..6] = las 8 filas del glifo menos la fila interna (1..6) mas parecida a sus vecinas. Sin glifo: ceros.
+static void hudModeGlyph7(char c, u32* out) {
+    const u32* g = hudModeGlyph(c);
+    if (!g) { for (u16 i = 0; i < 7; i++) out[i] = 0; return; }
+    u16 best = 1, bestCost = 0xFFFF;
+    for (u16 k = 1; k <= 6; k++) {
+        const u16 cost = (u16)(hudModeRowDiff(g[k], g[k - 1]) + hudModeRowDiff(g[k], g[k + 1]));
+        if (cost < bestCost) { bestCost = cost; best = k; }
+    }
+    u16 o = 0;
+    for (u16 i = 0; i < 8; i++) if (i != best) out[o++] = g[i];
+}
+
+static void hudModeLabel(void) {
+    const char* txt = (gameMode == GAME_MODE_ARCADE) ? TXT_HUD_MODE_ARCADE : TXT_HUD_MODE_MEGA;
+    u16 len = 0;
+    while (txt[len]) len++;
+    VDP_clearText(HUD_MODE_COL_MIN, HUD_MSG_ROW, HUD_MODE_COL_MAX - HUD_MODE_COL_MIN + 1);
+    const bool shift = (len & 1) != 0;                           // 4 px a la derecha
+    const u16  nt    = (u16)(len + (shift ? 1 : 0));
+    if (!hudModeVram[0] || nt > HUD_MODE_TILES_PP * 2) {         // sin VRAM asignada: texto comun, centrado en tiles
+        u16 col = (u16)(HUD_MODE_COL_MIN + ((HUD_MODE_COL_MAX - HUD_MODE_COL_MIN + 1) - len) / 2);
+        VDP_drawText(txt, col, HUD_MSG_ROW);
+        return;
+    }
+    for (u16 j = 0; j < nt; j++) {
+        u32 ga[7], gb[7];
+        const bool ha = (shift && j > 0), hb = (j < len);
+        if (ha) hudModeGlyph7(txt[j - 1], ga);                   // tile de la izquierda (su mitad derecha entra)
+        if (hb) hudModeGlyph7(txt[j], gb);
+        u32* d = hudModeBuf + j * 8;
+        d[0] = 0;                                                // fila nueva de arriba, vacia (1 px mas abajo)
+        for (u16 y = 0; y < 7; y++) {
+            const u32 pa = ha ? ga[y] : 0, pb = hb ? gb[y] : 0;
+            d[y + 1] = shift ? (u32)((pa << 16) | (pb >> 16)) : pb;   // 4 px a la derecha (4 bits por pixel: 16 bits)
+        }
+    }
+    const u16 n0 = (nt < HUD_MODE_TILES_PP) ? nt : HUD_MODE_TILES_PP;
+    VDP_loadTileData(hudModeBuf, hudModeVram[0], n0, CPU);
+    if (nt > n0) VDP_loadTileData(hudModeBuf + n0 * 8, hudModeVram[1], (u16)(nt - n0), CPU);
+    const u16 col = (u16)((160 - 4 * len) / 8);                  // 9 letras: col 15 (+4 px)
+    const VDPPlane pl = VDP_getTextPlane();
+    const u16 pal = VDP_getTextPalette(), pri = VDP_getTextPriority();
+    for (u16 j = 0; j < nt; j++) {
+        const u16 vr = (j < HUD_MODE_TILES_PP) ? (u16)(hudModeVram[0] + j) : (u16)(hudModeVram[1] + j - HUD_MODE_TILES_PP);
+        VDP_setTileMapXY(pl, TILE_ATTR_FULL(pal, pri, FALSE, FALSE, vr), (u16)(col + j), HUD_MSG_ROW);
+    }
 }
 
 // Prepara el HUD de un jugador. Llamar DESPUÉS de initPlayer (PAL1 cargada) y
@@ -1326,32 +1459,33 @@ void hudPlayerInit(HudPlayer* h, Player* pl, u16 baseCol, u16 barVram) {
     h->baseCol    = baseCol;
     h->barVram    = barVram;
     h->livesVram  = (u16)(barVram + HPBAR_FRAME_TILES);
+    h->contVram   = (u16)(h->livesVram + 2 * HUDLIVES_TILES);
     h->lastHealth = -1;   // -1 = fuerza el primer redibujo
     h->lastLives  = -1;
-    h->lastScore  = -1;
+    h->lastCont   = -1;
     hudClearBlock(baseCol);
     hpBarInit(barVram, baseCol, pl->charIndex);
-    hudLivesInit(h->livesVram, baseCol, pl->charIndex);
+    hudLivesInit(h->livesVram, baseCol);
+    hudScoreDraw(baseCol, getPlayerScore(pl));
+    h->lastCont   = (s16)getPlayerScore(pl);
+    // (08/12) TOP: se anota el jugador de este marco y se fuerza el redibujo del puntaje y del cartel.
+    const u8 k = (baseCol == HUD_P1_BASECOL) ? 0 : 1;
+    hudPl[k]    = pl;
+    hudTopScore = -1;
+    hudTopChar  = -1;
+    if (k == 0) {
+        // (09/12) tiles del texto del modo: 5 al final del bloque del P1 y 5 al final del bloque del P2 (bloques seguidos).
+        hudModeVram[0] = (u16)(barVram + HUD_MODE_VRAM_OFF);
+        hudModeVram[1] = (u16)(barVram + HUD_VRAM_PER_PLAYER + HUD_MODE_VRAM_OFF);
+        hudModeLabel();
+    }
 }
 
 // Redibuja SOLO los elementos que cambiaron. Llamar una vez por frame.
-// (06/10) Los contornos 1..3 del HUD de 4 jugadores usan los tiles del 0.
-// Si el motor de sprites desfragmenta la VRAM (SPR_defragVRAM, tambien
-// adentro de SPR_addSpriteSafe) el del 0 puede mudarse: se los sigue.
-static void hudSharedSync(void) {
-    if (!hud4Spr[0]) return;
-    u16 idx = hud4Spr[0]->attribut & TILE_INDEX_MASK;
-    for (u8 k = 1; k < MAX_PLAYERS; k++)
-        if (hud4Spr[k] && (hud4Spr[k]->attribut & TILE_INDEX_MASK) != idx)
-            SPR_setVRAMTileIndex(hud4Spr[k], idx);
-}
-
 void hudPlayerUpdate(HudPlayer* h) {
-    hudSharedSync();
     hudHealTick();
     s16 hp    = getPlayerHealth(h->pl);
     s16 lives = (s16)getPlayerLives(h->pl);
-    s32 score = (s32)getPlayerScore(h->pl);
 
     if (hp != h->lastHealth) {
         s16 frame = PLAYER_MAX_HEALTH - hp;
@@ -1361,28 +1495,21 @@ void hudPlayerUpdate(HudPlayer* h) {
         h->lastHealth = hp;
     }
 
-    // (17/09) Las vidas son un DÍGITO pegado a la barra, como el arcade
-    // (antes era un "x3" con la fuente del HUD). El tope de OPCIONES es 7, así
-    // que un dígito alcanza y sobra.
+    // (08/12) Las vidas son DOS digitos verdes a la izquierda de la barra ("03").
     if (lives != h->lastLives) {
-        hudLivesSetDigit(h->livesVram, h->pl->charIndex,
-                         (u8)((lives < 0) ? 0 : lives));
+        hudLivesSet(h->livesVram, lives);
         h->lastLives = lives;
     }
 
-    if (score != h->lastScore) {
-        char buf[6];
-        u16  len = uintToDec((u16)score, buf);   // 1..5 dígitos
-        u16  field = HUD_SCORE_RIGHT - HUD_SCORE_LEFT;   // 3 tiles (cols 5..7)
-        // No invadir el contorno: se ven los ultimos 3 digitos (el puntaje
-        // cuenta enemigos, como el arcade, y no pasa de 999).
-        const char* shown = buf;
-        if (len > field) { shown = buf + (len - field); len = field; }
-        // Alinear a la derecha: el último dígito queda en la col 7.
-        VDP_clearText(h->baseCol + HUD_SCORE_LEFT, HUD_SCORE_ROW, field);
-        VDP_drawText(shown, h->baseCol + HUD_SCORE_RIGHT - len, HUD_SCORE_ROW);
-        h->lastScore = score;
+    // (09/12) Arriba a la derecha: el puntaje del jugador (lastCont guarda el ultimo dibujado, como s16).
+    const u16 sc = getPlayerScore(h->pl);
+    if ((s16)sc != h->lastCont) {
+        hudScoreDraw(h->baseCol, sc);
+        h->lastCont = (s16)sc;
     }
+
+    // (08/12) El TOP lo atiende el P1 (el unico HUD que siempre existe).
+    if (h->baseCol == HUD_P1_BASECOL) hudTopUpdate();
 }
 
 // ===========================================================================
@@ -1407,7 +1534,7 @@ void hudPlayerUpdate(HudPlayer* h) {
 // El texto del continue se dibuja CENTRADO en el hueco entre los dos marcos
 // del HUD (pantalla de 40 columnas; los marcos ocupan 5..13 y 26..34, el
 // centro queda ~20): "CONTINUE?" (9 chars) + el dígito de la cuenta van
-// juntos desde la columna 15, en la fila 1 (HUD_SCORE_ROW). Ambos jugadores
+// juntos desde la columna 15, en la fila 3 (HUD_MSG_ROW, bajo el TOP). Ambos jugadores
 // usan la misma posición central.
 #define CONT_MSG_COL        15  // Columna inicial del mensaje centrado
 #define CONT_MSG_TOTAL_W    11  // "CONTINUE?" (9) + hasta 2 dígitos (cols 15..25; los marcos arrancan en la 26)
@@ -1435,8 +1562,8 @@ static void contMusic(bool on) {
     contMusicOn = on;
     if (on) {
         if (!bgmEnabled) return;     // (24/11) MUSIC OFF
-        XGM2_setFMVolume(CONT_MUSIC_VOL);
-        XGM2_setPSGVolume(CONT_MUSIC_VOL);
+        XGM2_setFMVolume(musicScaleVol(CONT_MUSIC_VOL));   // (11/12) volumen de OPTIONS
+        XGM2_setPSGVolume(musicScaleVol(CONT_MUSIC_VOL));
         musicPlayTrack(music_continue);   // (28/11) del paquete music_pack
     } else if (lastMusic) {
         playMusicVol(lastMusic, lastMusicVol);
@@ -1445,8 +1572,8 @@ static void contMusic(bool on) {
 
 static void contDrawText(HudPlayer* h, s8 seconds) {
     (void)h;
-    VDP_clearText(CONT_MSG_COL, HUD_SCORE_ROW, CONT_MSG_TOTAL_W);
-    if (seconds < 0) { contBigHide(); contMusic(FALSE); contBigFail = 0; return; }
+    VDP_clearText(CONT_MSG_COL, HUD_MSG_ROW, CONT_MSG_TOTAL_W);
+    if (seconds < 0) { contBigHide(); contMusic(FALSE); contBigFail = 0; hudModeLabel(); return; }   // (08/12) vuelve MEGA MODE / ARCADE
     if (contSolo) {
         // (04/11) Un solo jugador: SOLO la cuenta grande, nunca la chica del
         // HUD. Si no hay VRAM de sprites todavia (nivel lleno), no se dibuja
@@ -1460,7 +1587,7 @@ static void contDrawText(HudPlayer* h, s8 seconds) {
     }
     contBigHide();
     if (!contSolo) contMusic(FALSE);
-    VDP_drawText(TXT_CONTINUE_Q, CONT_MSG_COL, HUD_SCORE_ROW);
+    VDP_drawText(TXT_CONTINUE_Q, CONT_MSG_COL, HUD_MSG_ROW);
     // (02/11) hasta 2 digitos: la cuenta del continue grande arranca en 34 y
     // puede pasar al HUD si el companero vuelve a entrar.
     char buf[3];
@@ -1472,14 +1599,13 @@ static void contDrawText(HudPlayer* h, s8 seconds) {
         buf[0] = (char)('0' + seconds);
         buf[1] = 0;
     }
-    VDP_drawText(buf, CONT_MSG_COL + (sizeof(TXT_CONTINUE_Q) - 1), HUD_SCORE_ROW);   // (29/11) EN: 9
+    VDP_drawText(buf, CONT_MSG_COL + (sizeof(TXT_CONTINUE_Q) - 1), HUD_MSG_ROW);   // (29/11) EN: 9
 }
 
 // Revive al jugador con una tortuga nueva (continue): libera el sprite KO,
 // re-inicializa con el personaje elegido en el lugar donde cayó y restaura
 // vidas/barra completas con i-frames para no morir al instante.
 static void revivePlayer(Player* p, u8 ch, u16 joyId) {
-    if (p->isSlash) ch = PLAYER_CHAR_SLASH;   // (26/10) Slash sigue siendo Slash al continuar
     // (26/09) Donde cayo puede haber quedado fuera de camara (el companero
     // siguio avanzando mientras estaba fuera): se lo trae adentro de los
     // bordes que el nivel le fijo este frame.
@@ -1497,7 +1623,9 @@ static void revivePlayer(Player* p, u8 ch, u16 joyId) {
     const s16 camOff = p->cameraOffsetX;
     if (p->sprite) SPR_releaseSprite(p->sprite);
     playerPersistClearOut(p);   // (01/10) si venia fuera del nivel anterior
+    const bool poolLive = enemyPoolLive();   // (03/12) initPlayer lo suelta (arranque de nivel): aca es a mitad de nivel
     initPlayer(p, ch, joyId, PAL1, x, p->y);
+    enemyPoolSetLive(poolLive);
     setPlayerLane(p, laneTop, laneBottom);
     setPlayerEndWall(p, wallTop, wallBottom);
     setPlayerLeftBound(p, bLeft);
@@ -1515,20 +1643,12 @@ static void revivePlayer(Player* p, u8 ch, u16 joyId) {
 // al global del personaje de este jugador (se actualiza al confirmar);
 // 'otherChar' es el personaje del OTRO jugador (se saltea al seleccionar; en
 // 1P pasar 0xFF para no saltar ninguno). 'fps' da el ritmo de la cuenta.
-// Helpers del continue por jugador (14/09, para soportar 1..4).
-// Con 3-4 jugadores NO hay marcos ni retratos (ver hudInit): se pasan NULL, y
-// continuePoll ya los tiene guardados contra NULL.
+// Helpers del continue por jugador (1..2).
 static Sprite* contFrameSpr(u8 k) {
-    if (numJugadores() > 2) return NULL;
     return (k == 0) ? hudSprite1 : hudSprite2;
 }
 static u8* contCharSel(u8 k) {
-    switch (k) {
-        case 1:  return &personaje2Seleccionado;
-        case 2:  return &personaje3Seleccionado;
-        case 3:  return &personaje4Seleccionado;
-        default: return &personajeSeleccionado;
-    }
+    return (k == 1) ? &personaje2Seleccionado : &personajeSeleccionado;
 }
 // Personaje que NO se puede elegir al continuar (el del companero). Con mas de
 // dos jugadores no tiene sentido bloquear uno solo, asi que no se bloquea
@@ -1547,6 +1667,7 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
     contSolo = solo;          // (02/11) donde se dibuja la cuenta (ver contDrawText)
     // Vivo: nada que hacer (y limpiar si quedó texto de un continue previo).
     if (!isPlayerGameOver(p)) {
+        if (p->cpu) (void)cpuAllyContJoy(FALSE);   // (03/12) reinicia el reloj del START virtual
         if (c->state != CONT_NONE) {
             contDrawText(h, -1);
             if (conRetrato) hudPortraitHide(k);
@@ -1556,11 +1677,16 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
     }
 
     u16 joy = JOY_readJoypad(joyId);
+    // (03/12) CO-OP CPU: la CPU no tiene mando; si el P1 sigue en juego aprieta START sola (gasta un continue como una persona).
+    if (p->cpu) joy = cpuAllyContJoy(!solo);
 
+    // (04/12) CO-OP CPU: el continue de la CPU es GRATIS (no resta de los del jugador ni lo frena que no queden) mientras
+    // el P1 siga en juego. Si el P1 tambien esta fuera ('solo') rigen las reglas de siempre (game over).
+    const bool cpuFree = (bool)(p->cpu && !solo);
     // (01/10) SIN continues (o si ya venia fuera del nivel anterior) no hay
     // cuenta: queda fuera directamente y no se muestra nada. Antes el
     // "CONTINUE?" aparecia igual aunque no quedara ningun continue.
-    if (c->state == CONT_NONE && (continuesLeft == 0 || p->outCarried)) {
+    if (c->state == CONT_NONE && !cpuFree && (continuesLeft == 0 || p->outCarried)) {
         if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
         c->state   = CONT_OUT;
         c->prevJoy = joy;
@@ -1580,8 +1706,8 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
 
     if (c->state == CONT_OUT) {
         // Fuera de juego y sin sprite. START con continues lo vuelve a meter.
-        if (continuesLeft > 0 && justPressedJoy(joy, c->prevJoy, BUTTON_START)) {
-            continuesLeft--;
+        if ((cpuFree || continuesLeft > 0) && justPressedJoy(joy, c->prevJoy, BUTTON_START)) {
+            if (!cpuFree) continuesLeft--;      // (04/12) la CPU no gasta
             c->state   = CONT_SELECTING;
             c->sel     = *charSel;
             c->prevJoy = joy;
@@ -1595,7 +1721,7 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
     if (c->state == CONT_COUNTING) {
         // (01/10) El companero gasto el ultimo continue mientras este contaba:
         // se corta la cuenta y queda fuera.
-        if (continuesLeft == 0) {
+        if (continuesLeft == 0 && !cpuFree) {
             contDrawText(h, -1);
             if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
             c->state   = CONT_OUT;
@@ -1603,8 +1729,9 @@ static bool continuePoll(ContPlayer* c, Player* p, HudPlayer* h, Sprite* frameSp
             return TRUE;
         }
         // START del joystick del muerto + continues disponibles -> selección.
-        if (continuesLeft > 0 && justPressedJoy(joy, c->prevJoy, BUTTON_START)) {
-            continuesLeft--;
+        if ((cpuFree || continuesLeft > 0) && justPressedJoy(joy, c->prevJoy, BUTTON_START)) {
+            if (!cpuFree) continuesLeft--;      // (04/12) la CPU no gasta
+
             c->state   = CONT_SELECTING;
             c->sel     = *charSel;
             c->prevJoy = joy;
@@ -1696,6 +1823,14 @@ bool continueStepAll(ContPlayer* conts, Player** pls, HudPlayer* huds,
                      u8 nPl, u16 fps) {
     bool allOut = TRUE;
     for (u8 k = 0; k < nPl; k++) {
+        // (09/12) Ralentizaciones: jugador vivo, sin cuenta en marcha y sin ser CPU = continuePoll no hace nada (devuelve FALSE).
+        // Se evita armar 'solo' (otro bucle) y las 5 llamadas de argumentos (playerJoy, contCharSel, contOtherChar...) por cuadro.
+        // (10/12) CO-OP CPU: la CPU viva tambien (antes iba siempre por el camino largo); de continuePoll solo hace falta que
+        // reinicie el reloj de su START virtual. Mismo resultado.
+        if (conts[k].state == CONT_NONE && !isPlayerGameOver(pls[k])) {
+            if (pls[k]->cpu) (void)cpuAllyContJoy(FALSE);
+            allOut = FALSE; continue;
+        }
         // (02/11) "Solo": ningun otro jugador sigue en la partida (todos los
         // demas estan fuera). Entonces la cuenta va grande, en el centro.
         // (04/11) El otro cuenta como "fuera" tambien si todavia no paso por
@@ -1737,14 +1872,9 @@ bool continueStepAll(ContPlayer* conts, Player** pls, HudPlayer* huds,
 // cada nivel tiene sus propios limites; p2JoinPoll solo devuelve el personaje
 // elegido el frame en que se confirma.
 // ---------------------------------------------------------------------------
-// (09/10) La invitacion es un SPRITE con las letras del "INSERT COIN(S)" del
-// arcade (push_start, level1.res): 2 frames, verde y blanco, que el motor
-// alterna solo cada 32 frames. Va adelante del marco (SPR_MIN_DEPTH) porque
-// pisa los bordes, como en el arcade. Se crea al mostrar la invitacion y se
-// suelta cuando el P2 entra a elegir.
-#define P2J_TEXT_DX   5    // x del marco dentro de su celda de 72 px
-#define P2J_TEXT_DY  14    // el texto (y 2..13 del frame) cae en las filas 16..27 del marco
-
+// (08/12) La invitacion es el propio marco del P2 en su version VACIA (anims 4..7 de hud_2p): cabecita de la tortuga
+// y el cartel "PRESS START" en su color, dibujados por el artista (el cartel queda en ingles en todos los idiomas).
+// Reemplaza al sprite push_start de antes (verde / blanco alternado).
 typedef enum { P2J_INVITE, P2J_SELECTING, P2J_DONE } P2JoinState;
 
 static P2JoinState p2jState;
@@ -1752,47 +1882,34 @@ static u8   p2jSel;
 static u16  p2jPrevJoy;
 
 void p2JoinReset(void) {
-    // (26/10) Con Slash no entra un segundo jugador: ni invitacion ni seleccion.
-    p2jState   = slashMode ? P2J_DONE : P2J_INVITE;
+    p2jState   = P2J_INVITE;
     p2jSel     = 0;
     p2jPrevJoy = 0;
 }
 
-static void p2InviteShow(u16 baseCol) {
-    if (p2jSpr) return;
-    p2jSpr = SPR_addSprite(&push_start, (s16)(baseCol * 8 + P2J_TEXT_DX),
-                           HUD_FRAME_Y + P2J_TEXT_DY, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-    if (!p2jSpr) return;
-    SPR_setDepth(p2jSpr, SPR_MIN_DEPTH);
-    // (15/10) Con los marcos tambien en SPR_MIN_DEPTH (hudFramesToFront, los
-    // niveles de stage_level: cloaca, garage...) el empate lo gana el que esta
-    // antes en la lista del motor, y el texto, recien creado, quedaba atras
-    // del marco. Se reordenan los marcos detras del texto: pasarlos a +1 los
-    // manda despues de todos los de profundidad minima, y al volver a la
-    // minima se quedan ahi (SGDK no reordena entre iguales).
-    if (hudFront) {
-        Sprite* f[] = { hudSprite1, hudSprite2, hud4Spr[0], hud4Spr[1],
-                        hud4Spr[2], hud4Spr[3], hud4Lbl[0], hud4Lbl[1],
-                        hud4Lbl[2], hud4Lbl[3] };
-        for (u8 i = 0; i < 10; i++)
-            if (f[i]) { SPR_setDepth(f[i], SPR_MIN_DEPTH + 1); SPR_setDepth(f[i], SPR_MIN_DEPTH); }
-    }
+// Muestra la invitacion: el marco vacio con la cabecita de la primera tortuga libre.
+static void p2InviteShow(void) {
+    if (hudSprite2) SPR_setAnim(hudSprite2, hudInviteAnim());
 }
 
-static void p2InviteHide(void) {
-    if (p2jSpr) { SPR_releaseSprite(p2jSpr); p2jSpr = NULL; }
+// (12/12) Hay lugar en el motor de sprites para el sprite del P2? Un jefe grande (los dos Mouser de 4-1, 112x112) mas los
+// soldados y el KO del P1 pueden dejar sin bloque libre: initPlayer devolvia un jugador SIN sprite (invisible y, antes del
+// arreglo de playerCanBeHitRaw, un crash al pegarle). sprVramFits desfragmenta si hace falta; mientras no hay lugar el START
+// del P2 no confirma (la seleccion sigue abierta: se aprieta de nuevo).
+static bool p2RoomForSprite(u8 ch) {
+    return sprVramFits(playerSheetDef((u8)(ch < 4 ? ch : 0))->maxNumTile);
 }
 
 u8 p2JoinPoll(u16 baseCol) {
     u16 joy = JOY_readJoypad(playerJoy(1));
 
+    (void)baseCol;
     if (p2jState == P2J_INVITE) {
-        p2InviteShow(baseCol);
+        p2InviteShow();
         if (justPressedJoy(joy, p2jPrevJoy, BUTTON_START)) {
             // Arranca en la primera tortuga libre (la del P1 no se puede).
             p2jSel    = charFirstFree((s8)personajeSeleccionado);
             p2jState  = P2J_SELECTING;
-            p2InviteHide();
             hudPortraitShow(1, p2jSel);
             if (hudSprite2) SPR_setAnim(hudSprite2, hudAnimForChar[p2jSel & 3]);
         }
@@ -1804,7 +1921,7 @@ u8 p2JoinPoll(u16 baseCol) {
         hudPortraitShow(1, p2jSel);
         if (hudSprite2) SPR_setAnim(hudSprite2, hudAnimForChar[p2jSel & 3]);
 
-        if (justPressedJoy(joy, p2jPrevJoy, BUTTON_START)) {
+        if (justPressedJoy(joy, p2jPrevJoy, BUTTON_START) && p2RoomForSprite(p2jSel)) {
             hudPortraitHide(1);
             // (09/10) La tortuga del P2 queda anotada ACA, para todos los
             // niveles: los que no la guardaban (8-1, 9-1, stage_level) dejaban
@@ -1842,6 +1959,16 @@ u8 p2JoinPoll(u16 baseCol) {
 #define SEGA_WAVE_Y       90
 
 SceneId showSegaIntro() {
+    // (03/12) AUDIO COMO EN EL ARRANQUE. Reporte de un tester (v0.7.1a, MD2 PAL + Evergenesis V3): despues de terminar el juego
+    // (creditos -> game over / iniciales -> logo de SEGA -> ... -> titulo) en la partida nueva faltan las voces de Splinter y
+    // la musica de la cinematica (y la musica de la intro del callejon); solo pasa tras terminar el juego, no en el primer
+    // arranque. Todo ese tramo es PCM (XGM2_playPCMEx), asi que se sospecha del estado del driver del Z80 / los chips: en el
+    // primer arranque el driver se carga de cero con el primer XGM2_*, pero despues de una partida larga (temas con streams de
+    // PCM cortados con XGM2_stop, la SRAM de las iniciales con el Z80 frenado) queda el driver sucio y nada lo resetea
+    // (Z80_loadDriver(XGM2) no hace nada si ya esta cargado). Z80_unloadDriver descarga el driver (carga el NULL: resetea YM2612
+    // y PSG y limpia la RAM del Z80) y el primer XGM2_* de abajo lo vuelve a cargar de cero, como en el arranque. La causa NO
+    // esta confirmada (no reproducido): ver DEVLOG 215.
+    Z80_unloadDriver();
     Sprite *segaLogo   = SPR_addSprite(&sega_logo_spr,  104, 92, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
     // El logo de la ola se crea ahora (oculto) para conservar el orden de capas con Rocksteady
     // (si se creara al golpe quedaria por delante de el).
@@ -1932,6 +2059,11 @@ SceneId showSegaIntro() {
     SYS_doVBlankProcess();
 
     clearScene();
+#if TMNT_MULTILANG
+    // (16/12) Despues del logo de SEGA, una sola vez por encendido: el selector de idioma (lang_select.c)
+    static bool langAsked = FALSE;
+    if (!langAsked) { langAsked = TRUE; return SCENE_LANGUAGE; }
+#endif
     // (14/10) Sigue el logo animado de KONAMI (src/konami_logo.c)
     return SCENE_KONAMI;
 }
@@ -2030,11 +2162,11 @@ static s16 msBgX;
 static void animBgReset(void) { msBgX = 0; }
 
 static u16 animBgLoad(u16 tile, u16 pal, TransferMethod tm) {
-    VDP_loadTileSet(ms2_bg.tileset, tile, tm);
+    VDP_loadTileSet(LRESMD(ms2_bg)->tileset, tile, tm);
     for (u16 cx = 0; cx < 64; cx = (u16)(cx + MS_BG_CELL_W))
-        VDP_setTileMapEx(BG_B, ms2_bg.tilemap, TILE_ATTR_FULL(pal, FALSE, FALSE, FALSE, tile),
-                         cx, 0, 0, 0, MS_BG_CELL_W, ms2_bg.tilemap->h, CPU);
-    return ms2_bg.tileset->numTile;
+        VDP_setTileMapEx(BG_B, LRESMD(ms2_bg)->tilemap, TILE_ATTR_FULL(pal, FALSE, FALSE, FALSE, tile),
+                         cx, 0, 0, 0, MS_BG_CELL_W, LRESMD(ms2_bg)->tilemap->h, CPU);
+    return LRESMD(ms2_bg)->tileset->numTile;
 }
 
 // Avanza el fondo un cuadro. Llamar justo despues de SYS_doVBlankProcess (todavia en el VBlank).
@@ -2056,22 +2188,27 @@ static void animBgStep(void) {
 // el "VERSION ..." de la build TESTER, que es mas largo y llega a las 2 columnas del logo de Konami de la
 // fila 27) y el fondo va en el plano B con su paleta en PAL3 (indices 1 y 2). Con 0 queda como antes.
 #define PLAYER_SELECT_ANIM_BG  1
-static void titleBgLoad(void) {
-    PAL_setPalette(PAL0, title_menu_bg.palette->data, CPU);
+// (19/12) `bg` es el fondo a dibujar: title_menu_bg (OPCIONES) o, en la pantalla de jugadores de la FULL con selector, title_menu_base[_md] (el
+// mismo arte SIN la palabra GENESIS / MD, que la animan los sprites de logo_morph.c).
+static void titleBgLoadEx(const Image *bg) {
+    PAL_setPalette(PAL0, bg->palette->data, CPU);
     VDP_setBackgroundColor(0);
-    VDP_loadTileSet(title_menu_bg.tileset, TILE_USER_INDEX, CPU);
+    VDP_loadTileSet(bg->tileset, TILE_USER_INDEX, CPU);
 #if PLAYER_SELECT_ANIM_BG
-    VDP_setTileMapEx(BG_A, title_menu_bg.tilemap,
+    VDP_setTileMapEx(BG_A, bg->tilemap,
                      TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
-                     0, 0, 0, 0, title_menu_bg.tilemap->w, title_menu_bg.tilemap->h, CPU);
-    PAL_setPalette(PAL3, ms2_bg.palette->data, CPU);
+                     0, 0, 0, 0, bg->tilemap->w, bg->tilemap->h, CPU);
+    PAL_setPalette(PAL3, LRESMD(ms2_bg)->palette->data, CPU);
     animBgReset();
-    animBgLoad((u16)(TILE_USER_INDEX + title_menu_bg.tileset->numTile), PAL3, CPU);
+    animBgLoad((u16)(TILE_USER_INDEX + bg->tileset->numTile), PAL3, CPU);
 #else
-    VDP_setTileMapEx(BG_B, title_menu_bg.tilemap,
+    VDP_setTileMapEx(BG_B, bg->tilemap,
                      TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
-                     0, 0, 0, 0, title_menu_bg.tilemap->w, title_menu_bg.tilemap->h, CPU);
+                     0, 0, 0, 0, bg->tilemap->w, bg->tilemap->h, CPU);
 #endif
+}
+static void titleBgLoad(void) {
+    titleBgLoadEx(LRESMD(title_menu_bg));
 }
 
 // ---------------------------------------------------------------------------
@@ -2085,24 +2222,7 @@ static void titleBgLoad(void) {
 // = 73 frames NTSC / 61 PAL; se toman 78 para dejar cola.
 #define COWABUNGA_HOLD_FRAMES     78
 
-// ---------------------------------------------------------------------------
-// CODIGO SECRETO: modo de CUATRO tortugas (14/09)
-// ---------------------------------------------------------------------------
-// IZQ ABAJO IZQ DER ABAJO DER IZQ IZQ DER DER en la pantalla de cantidad de
-// jugadores. Al acertarlo suena el "COWABUNGA!" y aparece la opcion "4
-// TURTLES". El menu pasa de 3 a 4 filas, asi que se sube una fila (la de mas
-// abajo ya estaba en la 26, la ultima de la pantalla de 28).
-// OJO: ABAJO tambien mueve el cursor mientras se tipea el codigo. Es a
-// proposito: asi funciona cualquier codigo de arcade, y no molesta porque al
-// final se elige la opcion igual.
-// El desbloqueo es STATIC: sobrevive a entrar y salir de OPCIONES o del modo
-// atracto dentro de la misma partida encendida.
-#define SECRET_LEN  10
-static const u16 secretSeq[SECRET_LEN] = {
-    BUTTON_LEFT, BUTTON_DOWN, BUTTON_LEFT,  BUTTON_RIGHT, BUTTON_DOWN,
-    BUTTON_RIGHT, BUTTON_LEFT, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_RIGHT
-};
-static bool secret4P = FALSE;
+// (04/12) Aca estaba el codigo secreto del modo de CUATRO tortugas (multitap): se saco.
 
 // (27/09) CODIGO KONAMI: prende el selector de niveles de la pausa (ver
 // pause_menu.h). Arriba y abajo tambien mueven el cursor del menu, no
@@ -2125,57 +2245,43 @@ static const u16 godSeq[GOD_LEN] = {
 // (23/11) El menu de cantidad de jugadores ahora es TEXTO con title_font (la
 // misma fuente arcade que usa todo el resto del juego), en vez de la imagen
 // con las letras del arte (title_menu3/4, sacadas de ROM). Renglones cada 16 px
-// (2 filas de tiles): filas 18, 20 y 22 (y = 144, 160, 176). Con el secreto de
-// 4 jugadores "4 TURTLES" entra en el tercer renglon y todo sube una fila
-// (filas 16..22), porque el "(C) KONAMI 1989" y el logo de Konami quedan en
-// y = 198 (ver 14/10).
+// (2 filas de tiles): filas 18, 20 y 22 (y = 144, 160, 176). (04/12) Ya no hay
+// opcion de 4 jugadores: siempre son 3 renglones. (12/12) Ahora son 4 (1 TURTLE, 2 TURTLES, CO-OP CPU, OPTIONS): el
+// primero sube una fila de tiles (17, y = 136) para que el ultimo (fila 23) no pise el "(C) KONAMI 1989" del arte.
 #define MENU_COL         17   // texto desde x = 136 (la cabecita termina en x = 126)
-#define MENU_ROW         18   // primer renglon con 3 opciones (y = 144)
-#if TMNT_LANG == TMNT_LANG_EN
-#define MENU4_ROW        16   // primer renglon con 4 opciones (y = 128)
-#else
-// (29/11) ES/PT: el logo "TURTLES MD" (lang/md/title_menu_bg.png) baja hasta y = 138 (el de Genesis llega a y = 120) y
-// tapaba "1 TORTUGA"/"2 TORTUGAS" del menu de 4: ahi el menu arranca en la misma fila que el de 3 (y = 144) y el 4o
-// renglon (y = 192..198) queda 5 px arriba del "(C) KONAMI 1989" (y >= 204; el logo de Konami en y = 198 esta en x < 83).
-#define MENU4_ROW        18   // primer renglon con 4 opciones (y = 144)
-#endif
-#if TMNT_LANG == TMNT_LANG_EN
-#define MENU_ROWS_SPAN    8   // filas de tiles que ocupa el menu (para limpiar)
-#else
-// (29/11) ES/PT: el menu arranca en la fila 18 (ver MENU4_ROW) y el ultimo renglon del de 4 opciones es la fila 24: limpiar 8
-// filas borraba tambien la 25 del plano A, o sea la mitad de arriba del "(C) KONAMI 1989" del arte (y = 200..207).
-#define MENU_ROWS_SPAN    7
-#endif
+#define MENU_ROW         17   // primer renglon de 4 opciones (y = 136)
+// (04/12) renglones desde la fila MENU_ROW: se limpian sus filas de tiles y no se toca la 25 del plano A (la mitad de arriba
+// del "(C) KONAMI 1989" del arte, y = 200..207). (12/12) 4 renglones: filas 17, 19, 21, 23 -> se limpian 17..24 (8 filas).
+#define MENU_ROWS_SPAN    8
+#define MENU_N            4    // 1 TURTLE | 2 TURTLES | CO-OP CPU | OPTIONS
+#define MENU_OPT_COOP     2
+#define MENU_OPT_OPTIONS  3
 #define MENU_TEXT_W      12   // ancho a limpiar, en tiles
 #define MENU_ITEM_Y0    (MENU_ROW * 8)
-#define MENU4_ITEM_Y0   (MENU4_ROW * 8)
-#define MENU_Y0(f4)     ((f4) ? MENU4_ITEM_Y0 : MENU_ITEM_Y0)
 #define MENU_ITEM_STEP   16
 #define MENU_CURSOR_X   104   // la cabecita, como en el arte
 #define MENU_CURSOR_DY   -6   // la cabecita (16 px) centrada en el renglon de texto
 
-// Dibuja el menu de cantidad de jugadores. Con el secreto desbloqueado son 4
-// filas (y arrancan una fila mas arriba, porque la ultima ya estaba al borde).
+// Dibuja el menu de cantidad de jugadores (4 renglones).
 // La fuente es title_font con PAL2 (cargada en showPlayerSelect).
-static void menuDraw4P(bool with4P) {
-    // Borrar las dos variantes: al desbloquear en vivo hay que sacar la
-    // version de 3 filas antes de dibujar la de 4.
-    VDP_clearTileMapRect(BG_A, MENU_COL, MENU4_ROW, MENU_TEXT_W, MENU_ROWS_SPAN);
-    static const char* const labels3[3] = { TXT_MENU_1P, TXT_MENU_2P, TXT_MENU_OPTIONS };
-    static const char* const labels4[4] = { TXT_MENU_1P, TXT_MENU_2P, TXT_MENU_4P, TXT_MENU_OPTIONS };
-    const u8 n = with4P ? 4 : 3;
-    const u16 row0 = with4P ? MENU4_ROW : MENU_ROW;
-    for (u8 i = 0; i < n; i++)
-        VDP_drawText(with4P ? labels4[i] : labels3[i], MENU_COL, (u16)(row0 + i * 2));
+static void menuDraw(void) {
+    VDP_clearTileMapRect(BG_A, MENU_COL, MENU_ROW, MENU_TEXT_W, MENU_ROWS_SPAN);
+    // (12/12) "CO-OP CPU" (2 tortugas, la segunda de la CONSOLA; 03/12) es un renglon propio, visible, entre 2 TURTLES y OPTIONS
+    // (antes se escondia detras de DERECHA sobre "2 TURTLES").
+    const char* const labels[MENU_N] = { TXT_MENU_1P, TXT_MENU_2P, TXT_MENU_COOP, TXT_MENU_OPTIONS };
+    for (u8 i = 0; i < MENU_N; i++)
+        VDP_drawText(labels[i], MENU_COL, (u16)(MENU_ROW + i * 2));
 }
 
 // (26/10) Version del juego + fecha de compilacion en el menu de titulo, para
 // que los jugadores la indiquen al reportar bugs. Subir GAME_VERSION al
 // publicar una version nueva.
-#define GAME_VERSION "0.7.1"
+#define GAME_VERSION "1.0.0"
 // (01/11) La edicion LITE (sin mapper) lo dice en el titulo; la FULL queda igual.
 #if TMNT_LITE
 #define GAME_EDITION_BASE "LITE "
+#elif TMNT_MEGA5
+#define GAME_EDITION_BASE "MEGA5 "     // (12/12)
 #else
 #define GAME_EDITION_BASE ""
 #endif
@@ -2188,7 +2294,9 @@ static void buildVersionDraw(void) {
     char buf[40];
     const char* d = __DATE__;            // "Oct 27 2026"
     u16 n = 0;
-    const char* v = TXT_VERSION GAME_VERSION " " GAME_EDITION_TAG;
+    const char* v = TXT_VERSION;     // (16/12) TXT_VERSION ya no es un literal (selector de idioma): se copian por separado
+    for (u16 i = 0; v[i]; i++) buf[n++] = v[i];
+    v = GAME_VERSION " " GAME_EDITION_TAG;
     for (u16 i = 0; v[i]; i++) buf[n++] = v[i];
     for (u16 i = 0; d[i] && n < 39; i++) buf[n++] = (d[i] >= 'a' && d[i] <= 'z') ? (char)(d[i] - 32) : d[i];
     buf[n] = 0;
@@ -2219,35 +2327,43 @@ SceneId showPlayerSelect() {
 
     // Fondo: 320x224 px en BG_B. CPU para evitar condiciones de carrera.
     // El celeste es el color 0 de la paleta: el backdrop del VDP.
+#if TMNT_MULTILANG
+    titleBgLoadEx(LRESMD(title_menu_base));      // (19/12) sin la palabra: la ponen los sprites de logo_morph.c
+#else
     titleBgLoad();
+#endif
 
     // Fuente arcade en PAL2. OJO: title_font_pal tiene 64 entradas
     // (rescomp exporta la paleta completa del PNG). Si copiamos las 64 con
     // PAL_setColors a partir de PAL2 (índice 32), la escritura envuelve en
     // CRAM (que es de 64 colores) y pisa PAL0/PAL1 → el fondo desaparece.
     // Usamos PAL_setPalette que escribe exactamente 16 colores (una línea).
-    VDP_loadFont(&title_font, CPU);
+    VDP_loadFont(LRESLAT(title_font), CPU);
     PAL_setPalette(PAL2, title_font_pal.data, CPU);
     VDP_setTextPalette(PAL2);
 
-    // Menu (3 filas, o 4 con el secreto de 4 jugadores desbloqueado).
-    menuDraw4P(secret4P);
+    // Menu (4 filas).
+    menuDraw();
 
     buildVersionDraw();   // (26/10) version del build, abajo a la derecha
 
     Sprite *cursor = SPR_addSprite(&title_cursor, MENU_CURSOR_X,
-                                   MENU_Y0(secret4P) + MENU_CURSOR_DY,
+                                   MENU_ITEM_Y0 + MENU_CURSOR_DY,
                                    TILE_ATTR(PAL0, TRUE, FALSE, FALSE));
+#if TMNT_MULTILANG
+    logoMorphInit();        // (19/12) GENESIS <-> MD cada tanto
+#endif
 
     u8  selectedOption = 0;
     u16 prev = 0;
-    u8  secretStep = 0;   // progreso dentro de secretSeq
     u16 konamiLast[KONAMI_LEN] = { 0 };   // ultimas entradas (la mas nueva al final)
     u16 godLast[GOD_LEN] = { 0 };         // (30/11) idem para el codigo de prueba (A B A C A B B)
 
     // Modo ATRACTO: si nadie toca nada durante PLAYER_SELECT_IDLE_SECS, la
     // pantalla se va sola a los perfiles de las tortugas (SCENE_PROFILES), que
     // al volver reentra aca y reinicia la cuenta -> cada timeout muestra otra.
+    // (10/12) Antes de los perfiles va la DEMO (SCENE_DEMO, demo.c): un nivel al azar jugado por la CPU unos
+    // segundos; despues sigue a los perfiles, y con un boton vuelve aca.
     u16 idleTicks = 0;
     bool goToProfiles = FALSE;
 
@@ -2259,37 +2375,13 @@ SceneId showPlayerSelect() {
 #if PLAYER_SELECT_ANIM_BG
         animBgStep();       // (25/11) fondo animado (justo despues del VBlank)
 #endif
-        // (17/09) por playerJoy(), no JOY_1 a mano: con un multitap enchufado
-        // el mando del jugador 1 NO es JOY_1 (ver playerJoy).
+        // (17/09) por playerJoy(), no JOY_1 a mano: si solo hay un pad en el puerto 2
+        // el mando del jugador 1 es JOY_2 (ver playerJoy).
         u16 value = JOY_readJoypad(playerJoy(0));
 
         // Cualquier boton de cualquiera de los dos joysticks resetea la cuenta
         if (value | JOY_readJoypad(playerJoy(1))) idleTicks = 0;
         else if (++idleTicks >= PLAYER_SELECT_IDLE_TICKS) { goToProfiles = TRUE; break; }
-
-        // --- Codigo secreto de 4 jugadores ---
-        // Se mira UNA direccion por frame (la que se acaba de presionar). Si
-        // no es la esperada, el progreso se reinicia -- pero se vuelve a
-        // probar contra el PRIMER paso, para que tipear el codigo dos veces
-        // seguidas funcione sin tener que soltar nada.
-        if (!secret4P) {
-            u16 dir = 0;
-            if      (justPressedJoy(value, prev, BUTTON_LEFT))  dir = BUTTON_LEFT;
-            else if (justPressedJoy(value, prev, BUTTON_RIGHT)) dir = BUTTON_RIGHT;
-            else if (justPressedJoy(value, prev, BUTTON_UP))    dir = BUTTON_UP;
-            else if (justPressedJoy(value, prev, BUTTON_DOWN))  dir = BUTTON_DOWN;
-            if (dir) {
-                if (dir == secretSeq[secretStep]) secretStep++;
-                else                              secretStep = (dir == secretSeq[0]) ? 1 : 0;
-                if (secretStep >= SECRET_LEN) {
-                    secret4P   = TRUE;
-                    secretStep = 0;
-                    XGM2_playPCMEx(cowabunga_vo, sizeof(cowabunga_vo),
-                                   SOUND_PCM_CH2, 15, TRUE, FALSE);
-                    menuDraw4P(TRUE);
-                }
-            }
-        }
 
         // --- Codigo Konami: selector de niveles en la pausa ---
         // Una entrada por frame; se guardan las ultimas 10 y se comparan con
@@ -2342,17 +2434,20 @@ SceneId showPlayerSelect() {
             }
         }
 
-        u8 nOpts = secret4P ? 4 : 3;
+        const u8 nOpts = MENU_N;
         if (justPressedJoy(value, prev, BUTTON_UP))   selectedOption = (u8)((selectedOption + nOpts - 1) % nOpts);
         if (justPressedJoy(value, prev, BUTTON_DOWN)) selectedOption = (u8)((selectedOption + 1) % nOpts);
         if (selectedOption >= nOpts) selectedOption = 0;
 
         SPR_setPosition(cursor, MENU_CURSOR_X,
-                        MENU_Y0(secret4P) + selectedOption * MENU_ITEM_STEP + MENU_CURSOR_DY);
+                        MENU_ITEM_Y0 + selectedOption * MENU_ITEM_STEP + MENU_CURSOR_DY);
 
         if (value & BUTTON_START) break;
 
         prev = value;
+#if TMNT_MULTILANG
+        logoMorphUpdate();
+#endif
         SPR_update();
         SYS_doVBlankProcess();
     }
@@ -2361,26 +2456,15 @@ SceneId showPlayerSelect() {
         FONT_DEFAULT_LOAD();
         SPR_end();
         SPR_initEx(752);
-        return SCENE_PROFILES;
+        return SCENE_DEMO;              // (10/12) la demo, y de ahi a los perfiles
     }
 
-    // Sin el secreto: 0 -> 1 jugador | 1 -> 2 jugadores | 2 -> OPCIONES.
-    // Con el secreto:  0 -> 1 | 1 -> 2 | 2 -> 4 jugadores | 3 -> OPCIONES.
+    // 0 -> 1 jugador | 1 -> 2 jugadores | 2 -> 2 jugadores con la CPU (CO-OP CPU) | 3 -> OPCIONES.
     // (OPCIONES no toca cantidadJugadores: vuelve acá al salir.)
-    u8 optOptions = secret4P ? 3 : 2;
+    const u8 optOptions = MENU_OPT_OPTIONS;
     if (selectedOption < optOptions) {
-        cantidadJugadores = (selectedOption == 2) ? 4 : (u8)(selectedOption + 1);
-        slashMode = FALSE;   // (27/11) truco de SLASH desactivado
-        if (cantidadJugadores == 4) {
-            // El multitap ya se declaro al arrancar (ver main.c): los 4 mandos
-            // salen del TeamPlayer del puerto 1 y se leen como JOY_1..JOY_4.
-            // Tortuga fija por jugador: no se pasa por la seleccion de
-            // personaje.
-            personajeSeleccionado  = 0;   // Leo
-            personaje2Seleccionado = 1;   // Mike
-            personaje3Seleccionado = 2;   // Don
-            personaje4Seleccionado = 3;   // Raph
-        }
+        cantidadJugadores = (u8)(selectedOption == 0 ? 1 : 2);
+        coopCpu = (selectedOption == MENU_OPT_COOP);   // (03/12) CO-OP CPU; (12/12) ahora es su propio renglon
         // "COWABUNGA!" al confirmar la cantidad de jugadores (14/09).
         // Se sostiene la pantalla lo que dura el wav ANTES de irse a
         // la seleccion de personaje: la escena siguiente arranca su propia
@@ -2391,6 +2475,9 @@ SceneId showPlayerSelect() {
         for (u16 t = 0; t < COWABUNGA_HOLD_FRAMES; t++) {
 #if PLAYER_SELECT_ANIM_BG
             animBgStep();
+#endif
+#if TMNT_MULTILANG
+            logoMorphUpdate();
 #endif
             SPR_update();
             SYS_doVBlankProcess();
@@ -2403,8 +2490,7 @@ SceneId showPlayerSelect() {
     SPR_end();
     SPR_initEx(752);
 
-    // En 4 jugadores se SALTEA la seleccion de tortuga: cada joystick ya tiene
-    // la suya. OPCIONES es siempre la ultima fila.
+    // OPCIONES es siempre la ultima fila.
     if (selectedOption == optOptions) return SCENE_OPTIONS;
     // (03/11) Despues de la cantidad de jugadores se elige el MODO (MEGA / ARCADE).
     // De ahi sale a la seleccion de personaje, o directo a la cinematica con Slash o
@@ -2437,6 +2523,15 @@ SceneId showPlayerSelect() {
 //            OPCIONES se saco, ahora la fija el modo).
 // Textos en INGLES, como el resto del juego.
 // ---------------------------------------------------------------------------
+#if TMNT_SLIM
+// (07/12) LITE y (12/12) MEGA5: no hay seleccion de modo (siempre MEGA MODE, dificultad NORMAL): se pasa de largo a la seleccion de personaje.
+// Las imagenes del selector (ms2_banner / ms2_mega / ms2_arcade) no estan en la ROM (tools/gen_lite_res.py).
+SceneId showModeSelect() {
+    gameMode   = GAME_MODE_MEGA;
+    dificultad = DIFICULTAD_NORMAL;
+    return SCENE_CHAR_SELECT;
+}
+#else
 #define MS_BANNER_COL    7      // banner de 26x4 tiles (208x32, con 6 px de margen a la izquierda)
 #define MS_BANNER_ROW    2
 #define MS_PANEL_ROW     7      // paneles de 17x18 tiles (136x144, con margen para caer en la grilla)
@@ -2517,9 +2612,9 @@ SceneId showModeSelect() {
     u16 tile = TILE_USER_INDEX;
     tile = (u16)(tile + animBgLoad(tile, PAL0, DMA));
 
-    VDP_drawImageEx(BG_A, &ms2_banner, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, tile),
+    VDP_drawImageEx(BG_A, LRES(ms2_banner), TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, tile),
                     MS_BANNER_COL, MS_BANNER_ROW, FALSE, TRUE);
-    tile = (u16)(tile + ms2_banner.tileset->numTile);
+    tile = (u16)(tile + LRES(ms2_banner)->tileset->numTile);
     VDP_drawImageEx(BG_A, &ms2_mega, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, tile),
                     MS_MEGA_COL, MS_PANEL_ROW, FALSE, TRUE);
     tile = (u16)(tile + ms2_mega.tileset->numTile);
@@ -2532,7 +2627,7 @@ SceneId showModeSelect() {
     VDP_setTextPriority(0);
     msDrawCentered(TXT_MODE_HINT, MS_HINT_ROW);
 
-    static const char* const desc[2] = {
+    LSTATIC const char* const desc[2] = {     // (16/12) LSTATIC: ver text.h
         TXT_MODE_DESC_MEGA,
         TXT_MODE_DESC_ARC,
     };
@@ -2602,6 +2697,9 @@ SceneId showModeSelect() {
     gameMode  = sel;
     dificultad = (sel == GAME_MODE_ARCADE) ? DIFICULTAD_ARCADE : DIFICULTAD_NORMAL;
 
+    // (08/12) Al confirmar MEGA / ARCADE suena el mismo SFX que al poner pausa en el juego (pause_sfx).
+    XGM2_playPCMEx(pause_sfx, sizeof(pause_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+
     // Parpadeo del panel elegido (blanco y normal) y a la partida.
     for (u8 i = 0; i < MS_BLINKS; i++) {
         msApply(sel, pal, MS_DIM_STEPS, (i & 1) ? 0 : MS_FLASH_MAX);
@@ -2610,27 +2708,18 @@ SceneId showModeSelect() {
     msApply(sel, pal, MS_DIM_STEPS, 0);
     SYS_doVBlankProcess();
 
-    // Los cierres que antes hacia showPlayerSelect: con Slash o con 4 jugadores no hay
-    // seleccion de personaje (partida nueva, igual que al confirmar showCharSelect).
-    if (slashMode) {
-        personajeSeleccionado = 0;
-        playerPersistReset();
-        continuesLeft = continuesIniciales;
-        return SCENE_CINEMATIC_FIRE;
-    }
-    if (cantidadJugadores == 4) {
-        playerPersistReset();
-        continuesLeft = continuesIniciales;
-        return SCENE_CINEMATIC_FIRE;
-    }
     return SCENE_CHAR_SELECT;
 }
+#endif // TMNT_LITE (seleccion de modo)
 
 // (03/11) Recorrido del modo ARCADE: en lugar de Central Park (y de la cutscene de la ciudad,
 // que todavia no existe) se va al garage, y en lugar del dojo (5-2, tampoco existe), a la
 // cutscene del Technodrome. En MEGA no cambia nada.
+// (07/12) LITE tampoco los lleva (no estan en la ROM): el recorrido salta siempre, sea cual sea el modo.
 SceneId gameModeSkip(SceneId s) {
+#if TMNT_FULL
     if (gameMode != GAME_MODE_ARCADE) return s;
+#endif
     switch (s) {
         case SCENE_SNOW:
         case SCENE_CUT_CITY: return SCENE_4_1;
@@ -2652,11 +2741,11 @@ SceneId gameModeSkip(SceneId s) {
 //   (GAME LEVEL NORMAL / ARCADE se saco el 03/11: la dificultad la fija el modo, showModeSelect)
 //   PLAYER REST   01..09                 -> vidasIniciales  (player.c)
 //   CONTINUE      00..09                 -> continuesIniciales
-//   CONTROL PAD   TYPE A / B / C / D     -> controlTipo     (player.c)
+//   CONTROL PAD   TYPE A / B / C / D / E / F -> controlTipo (player.c; 13/12 E y F: C = especial, doble toque = correr)
 //                 A.xxx / B.xxx / C.xxx     (que hace cada boton, solo texto)
-//   SOUND TEST    BGM00..BGM28           -> A o C = play/stop (todas las pistas, sin codigos)
-//   MUSIC         ON / OFF               -> bgmEnabled (24/11; izquierda/derecha o A/C)
-//   COLOR MODE    NORMAL / IDW           -> colorMode (29/11; ver playerSheetPalette en player.c)
+//   SOUND TEST    BGM00..BGM31 (sin la 01) -> A o C = play/stop (todas las pistas, sin codigos)
+//   MUSIC VOLUME  OFF, 01..10            -> bgmLevel / bgmEnabled (24/11 ON/OFF; 11/12 volumen: izquierda/derecha; A/C = silenciar y volver)
+//   COLOR MODE    MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD / COMICS / TOYS -> colorMode (29/11; ver playerSheetPalette en player.c)
 //   EXIT          START (o B en cualquier fila) vuelve a players
 // Los textos en pantalla van en INGLES, como el resto del juego.
 //
@@ -2670,15 +2759,21 @@ SceneId gameModeSkip(SceneId s) {
 #define OPT_ROW_CONTINUE   1
 #define OPT_ROW_PAD        2
 #define OPT_ROW_SOUNDTEST  3
-#define OPT_ROW_MUSIC      4    // (24/11) MUSIC ON / OFF (bgmEnabled)
-#define OPT_ROW_COLOR      5    // (29/11) COLOR MODE NORMAL / IDW (colorMode)
+#define OPT_ROW_MUSIC      4    // (24/11) MUSIC ON / OFF (bgmEnabled); (11/12) ahora VOLUMEN (bgmLevel)
+#if TMNT_MEGA5
+// (12/12) MEGA5: sin la fila COLOR MODE (no hay ARCADE, MIRAGE ni COMICS: colorMode queda siempre en MEGA). EXIT sube al lugar que tenia COLOR MODE.
+#define OPT_ROW_SALIR      5
+#define OPT_ROW_COUNT      6
+#else
+#define OPT_ROW_COLOR      5    // (29/11) COLOR MODE MEGA / ARCADE / MIRAGE (IDW) / COMICS (colorMode; antes se llamaba IDW)
 #define OPT_ROW_SALIR      6
 #define OPT_ROW_COUNT      7
+#endif
 
 #define OPT_TEXT_HSCROLL   4    // BG_A corrido 4 px (columnas en x = 8c + 4)
 #define OPT_LABEL_COL      7    // x = 60
 #define OPT_VALUE_COL      24   // x = 196
-#define OPT_VALUE_W        11   // ancho del campo de valor (hasta la col 34)
+#define OPT_VALUE_W        13   // ancho del campo de valor (hasta la col 36; 13/12: EASTMAN-LAIRD son 13 letras, antes 11)
 #define OPT_CURSOR_X       40
 #define OPT_HEAD_Y         7
 #define OPT_SPR_TILES      64   // flecha (1) + 4 cabecitas (6 c/u)
@@ -2688,22 +2783,32 @@ SceneId gameModeSkip(SceneId s) {
 
 // Fila de texto (en tiles) de cada opcion. CONTROL PAD ocupa 4 renglones
 // (TYPE + los tres botones), por eso SOUND TEST salta a la 18.
+#include "text_static_on.h"   // (16/12) optLabels es una tabla estatica de LStr (text.h)
+#if TMNT_MEGA5
+static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20, 22 };   // EXIT sube al lugar de COLOR MODE
+static const LStr optLabels[OPT_ROW_COUNT] = {
+    TXT_OPT_REST, TXT_OPT_CONTINUE, TXT_OPT_PAD, TXT_OPT_SOUND, TXT_OPT_MUSIC, TXT_OPT_EXIT
+};
+#else
 static const u8 optTileRow[OPT_ROW_COUNT] = { 6, 8, 10, 18, 20, 22, 24 };
-static const char* const optLabels[OPT_ROW_COUNT] = {
+static const LStr optLabels[OPT_ROW_COUNT] = {
     TXT_OPT_REST, TXT_OPT_CONTINUE, TXT_OPT_PAD, TXT_OPT_SOUND, TXT_OPT_MUSIC, TXT_OPT_COLOR, TXT_OPT_EXIT
 };
+#endif
+#include "text_static_off.h"
 static const s16 optHeadX[4] = { 45, 73, 227, 255 };
 
 // Sound test: TODOS los VGM de musica del juego (29/11: sin codigo secreto ni
 // pistas bloqueadas). El numero BGMnn es el del archivo de res/music ("NN - Titulo.vgm",
 // nombres estandarizados y correlativos, ver tools/music_rename_map.txt), asi que el
-// INDICE de soundTracks coincide con el numero: BGM00 = soundTracks[0].
+// numero es el del archivo (optDrawSound lo calcula del indice de soundTracks).
+// (04/12) Sin la 01 "Opening Demo": la intro cantada va como PCM (INTRO_TITLE_PCM) y el vgm viejo salio de la ROM; el
+// sound test salta de BGM00 a BGM02 y el resto conserva su numero.
 // Solo queda afuera la variante tecnica "01b - Opening Demo (FM6 libre)" (es el 01 con
 // FM6 libre para la voz de la intro) y el jingle del logo de SEGA (musica_intro.vgm,
 // que no es del paquete XGM2 multi-pista y no se toca con playMusicRaw).
 static const u8* const soundTracks[] = {
     music_credits,          // 00 SanSenpai Credit
-    music_intro_arcade,     // 01 Opening Demo
     music_profiles,         // 02 Character Profiles
     music_charselect,       // 03 Choose Your Turtle
     music_level1,           // 04 Fire
@@ -2731,16 +2836,31 @@ static const u8* const soundTracks[] = {
     music_turtle_boogie,    // 26 Turtle Boogie
     music_continue,         // 27 Continue
     music_gameover,         // 28 Game Over
+    music_hiscore,          // 29 Enter Your Name (02/12)
+    music_level3_mega,      // 30 The Sewers (Mega Mode) (03/12)
+    music_skate_mega,       // 31 Highway Chaser (Mega Mode) (16/12)
 };
 #define SOUND_TRACK_COUNT  (sizeof(soundTracks) / sizeof(soundTracks[0]))
 
 // Que hace cada boton en cada TYPE (mismo orden que controlTipo, player.c).
-static const char* const optPadText[CONTROL_TIPOS][3] = {
-    { "A." TXT_BTN_SPECIAL, "B." TXT_BTN_ATTACK, "C." TXT_BTN_JUMP    },   // TYPE A (el de siempre)
-    { "A." TXT_BTN_ATTACK,  "B." TXT_BTN_JUMP,   "C." TXT_BTN_SPECIAL },   // TYPE B
-    { "A." TXT_BTN_JUMP,    "B." TXT_BTN_ATTACK, "C." TXT_BTN_SPECIAL },   // TYPE C (el de por defecto)
-    { "A." TXT_BTN_SPECIAL, "B." TXT_BTN_JUMP,   "C." TXT_BTN_ATTACK  },   // TYPE D (02/11)
+// (16/12) Ahora son ids de boton: el texto "A.RUN" se arma al dibujar (TXT_BTN_* ya no son literales para pegar: selector de idioma).
+enum { PB_RUN, PB_ATTACK, PB_JUMP, PB_SPECIAL };
+static const u8 optPadBtn[CONTROL_TIPOS][3] = {
+    { PB_RUN,    PB_ATTACK, PB_JUMP    },   // TYPE A (el de siempre)
+    { PB_ATTACK, PB_JUMP,   PB_RUN     },   // TYPE B
+    { PB_JUMP,   PB_ATTACK, PB_RUN     },   // TYPE C (el de por defecto)
+    { PB_RUN,    PB_JUMP,   PB_ATTACK  },   // TYPE D (02/11)
+    { PB_JUMP,   PB_ATTACK, PB_SPECIAL },   // TYPE E (13/12; correr: doble toque)
+    { PB_ATTACK, PB_JUMP,   PB_SPECIAL },   // TYPE F (13/12; correr: doble toque)
 };
+static const char* optPadBtnName(u8 id) {
+    switch (id) {
+        case PB_RUN:    return TXT_BTN_RUN;
+        case PB_ATTACK: return TXT_BTN_ATTACK;
+        case PB_JUMP:   return TXT_BTN_JUMP;
+        default:        return TXT_BTN_SPECIAL;
+    }
+}
 
 static void optDrawValue(u8 row, const char* text) {
     VDP_clearText(OPT_VALUE_COL, optTileRow[row], OPT_VALUE_W);
@@ -2753,20 +2873,39 @@ static void optDraw2Digits(u8 row, u8 n) {
 }
 
 static void optDrawPad(void) {
-    char buf[8] = TXT_PAD_TYPE "A";
-    buf[sizeof(TXT_PAD_TYPE) - 1] = (char)('A' + controlTipo);   // (29/11) EN: buf[5]
+    char buf[8];
+    {   // (16/12) "TYPE " / "TIPO " + la letra (TXT_PAD_TYPE ya no es un literal: selector de idioma). EN: buf[5]
+        const char* t = TXT_PAD_TYPE;
+        u8 k = 0;
+        for (; t[k] && k < 6; k++) buf[k] = t[k];
+        buf[k++] = (char)('A' + controlTipo);
+        buf[k] = 0;
+    }
     optDrawValue(OPT_ROW_PAD, buf);
     for (u8 b = 0; b < 3; b++) {
         u8 r = optTileRow[OPT_ROW_PAD] + 2 * (b + 1);
         VDP_clearText(OPT_VALUE_COL, r, OPT_VALUE_W);
-        VDP_drawText(optPadText[controlTipo][b], OPT_VALUE_COL, r);
+        char line[16];
+        line[0] = (char)('A' + b);
+        line[1] = '.';
+        const char* bt = optPadBtnName(optPadBtn[controlTipo][b]);
+        u8 k = 2;
+        for (; bt[k - 2] && k < 15; k++) line[k] = bt[k - 2];
+        line[k] = 0;
+        VDP_drawText(line, OPT_VALUE_COL, r);
+    }
+    // (13/12) TYPE E / F: aviso de como se corre, en la columna de las etiquetas (vacia a esa altura), a la altura de la linea B.
+    {
+        u8 r = optTileRow[OPT_ROW_PAD] + 4;
+        VDP_clearText(OPT_LABEL_COL, r, OPT_VALUE_COL - OPT_LABEL_COL - 1);
+        if (CONTROL_DTAP_RUN(controlTipo)) VDP_drawText(TXT_PAD_DTAP, OPT_LABEL_COL, r);
     }
 }
 
 static void optDrawSound(u8 trackIdx, bool playing) {
     char buf[9] = "BGM01   ";
-    // El numero es el del archivo de res/music = el indice de soundTracks.
-    u8 n = trackIdx;
+    // El numero es el del archivo de res/music: el indice de soundTracks, +1 desde la 2da pista (falta la 01).
+    u8 n = (u8)(trackIdx + ((trackIdx >= 1) ? 1 : 0));
     buf[3] = (char)('0' + n / 10);
     buf[4] = (char)('0' + n % 10);
     if (playing) { buf[6] = 'O'; buf[7] = 'N'; }
@@ -2774,12 +2913,18 @@ static void optDrawSound(u8 trackIdx, bool playing) {
 }
 
 static void optDrawMusic(void) {
-    optDrawValue(OPT_ROW_MUSIC, bgmEnabled ? TXT_ON : TXT_OFF);
+    if (bgmLevel) optDraw2Digits(OPT_ROW_MUSIC, bgmLevel);   // (11/12) 01..10
+    else          optDrawValue(OPT_ROW_MUSIC, TXT_OFF);
 }
 
+#if !TMNT_MEGA5
 static void optDrawColor(void) {
-    optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "IDW" : "NORMAL");
+    // (08/12) NORMAL se llama MEGA (default) y se suma ARCADE
+    optDrawValue(OPT_ROW_COLOR, (colorMode == COLOR_MODE_IDW) ? "MIRAGE" : (colorMode == COLOR_MODE_COMICS) ? "COMICS" : (colorMode == COLOR_MODE_TOYS) ? "TOYS"
+                              : (colorMode == COLOR_MODE_EASTMAN) ? "EASTMAN-LAIRD"
+                              : (colorMode == COLOR_MODE_ARCADE) ? "ARCADE" : "MEGA");
 }
+#endif
 
 // Suma 'dir' a un valor en [lo, hi] dando la vuelta en los extremos.
 static u8 optWrap(u8 v, s8 dir, u8 lo, u8 hi) {
@@ -2804,15 +2949,15 @@ SceneId showOptions() {
     SYS_doVBlankProcess();
 
     // clearScene dejo las paletas en negro: se arma todo y se revela con fade.
-    VDP_drawImageEx(BG_B, &option_bg,
+    VDP_drawImageEx(BG_B, LRES(option_bg),
                     TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
                     0, 0, FALSE, TRUE);
-    VDP_loadFont(&option_font, DMA);
+    VDP_loadFont(LRESLAT(option_font), DMA);
     VDP_setTextPalette(PAL0);
     VDP_setTextPriority(1);
 
     for (u8 r = 0; r < OPT_ROW_COUNT; r++)
-        VDP_drawText(optLabels[r], OPT_LABEL_COL, optTileRow[r]);
+        VDP_drawText(LSTR(optLabels[r]), OPT_LABEL_COL, optTileRow[r]);
 
     // Cabecitas (PAL1 = paleta de la seleccion de personaje, que tiene los
     // colores de las cuatro bandanas).
@@ -2831,19 +2976,22 @@ SceneId showOptions() {
     // Estado del soundtest. Se lleva LOCAL: XGM2_isPlaying() lee el status del
     // Z80 y tarda ~1 frame en reflejar un play/stop (el indicador mentiria).
     bool sndPlaying = FALSE;
+    u8   lastLevel  = bgmLevel ? bgmLevel : BGM_LEVEL_MAX;   // (11/12) nivel al que vuelve A/C despues de silenciar
 
     optDraw2Digits(OPT_ROW_REST, vidasIniciales);
     optDraw2Digits(OPT_ROW_CONTINUE, continuesIniciales);
     optDrawPad();
     optDrawSound(trackIdx, FALSE);
     optDrawMusic();
+#if !TMNT_MEGA5
     optDrawColor();
+#endif
     SPR_update();
 
     u16 target[32];
     for (u8 i = 0; i < 16; i++) {
-        target[i]      = option_bg.palette->data[i];
-        target[16 + i] = char_select_bg.palette->data[i];
+        target[i]      = LRES(option_bg)->palette->data[i];
+        target[16 + i] = LRES(char_select_bg)->palette->data[i];
     }
     PAL_fadeIn(0, 31, target, 20, FALSE);
 
@@ -2898,7 +3046,7 @@ SceneId showOptions() {
                         SYS_doVBlankProcess();
                         SYS_doVBlankProcess();
                         XGM2_setLoopNumber(-1);
-                        playMusicRaw(soundTracks[trackIdx], 100);   // (24/11) el SOUND TEST suena aun con MUSIC OFF
+                        playMusicRaw(soundTracks[trackIdx], bgmLevel ? musicScaleVol(100) : 100);   // (24/11) el SOUND TEST suena aun con MUSIC OFF; (11/12) con el volumen elegido
                     }
                     optDrawSound(trackIdx, sndPlaying);
                 }
@@ -2906,24 +3054,39 @@ SceneId showOptions() {
                     if (sndPlaying) { XGM2_stop(); sndPlaying = FALSE; }
                     else {
                         XGM2_setLoopNumber(-1);
-                        playMusicRaw(soundTracks[trackIdx], 100);
+                        playMusicRaw(soundTracks[trackIdx], bgmLevel ? musicScaleVol(100) : 100);   // (11/12) con el volumen elegido (OFF = pleno, como antes)
                         sndPlaying = TRUE;
                     }
                     optDrawSound(trackIdx, sndPlaying);
                 }
                 break;
             case OPT_ROW_MUSIC:
-                if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
-                    bgmEnabled = (bool)!bgmEnabled;
-                    optDrawMusic();
+                // (11/12) Izquierda/derecha: volumen 0..BGM_LEVEL_MAX (sin dar la vuelta: 0 = OFF y 10 = tope).
+                // A/C: silencia (OFF) y, otra vez, vuelve al nivel de antes (como el ON/OFF de antes).
+                {
+                    u8 lv = bgmLevel;
+                    if (dir > 0)      { if (lv < BGM_LEVEL_MAX) lv++; }
+                    else if (dir < 0) { if (lv > 0) lv--; }
+                    else if (justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C))
+                        lv = lv ? 0 : lastLevel;
+                    if (lv != bgmLevel) {
+                        bgmLevel   = lv;
+                        bgmEnabled = (bool)(lv != 0);
+                        if (lv) lastLevel = lv;
+                        optDrawMusic();
+                        if (sndPlaying) musicSetVolLive(musicScaleVol(100));   // el tema del SOUND TEST sube/baja al instante (OFF = mudo)
+                    }
                 }
                 break;
+#if !TMNT_MEGA5
             case OPT_ROW_COLOR:
                 if (dir || justPressedJoy(value, prev, BUTTON_A) || justPressedJoy(value, prev, BUTTON_C)) {
-                    colorMode = (u8)((colorMode == COLOR_MODE_IDW) ? COLOR_MODE_NORMAL : COLOR_MODE_IDW);
+                    // (06/12) MEGA -> ARCADE -> MIRAGE -> EASTMAN-LAIRD (13/12) -> COMICS -> TOYS (17/12) (izquierda: al reves; 08/12 NORMAL pasa a MEGA y entra ARCADE)
+                    colorMode = optWrap(colorMode, (dir < 0) ? -1 : 1, COLOR_MODE_MEGA, OPT_COLOR_MAX);
                     optDrawColor();
                 }
                 break;
+#endif
         }
 
         if (cursor) SPR_setPosition(cursor, OPT_CURSOR_X, optTileRow[sel] * 8);
@@ -2973,13 +3136,14 @@ SceneId showOptions() {
 // ---------------------------------------------------------------------------
 // Seleccion de personaje (08/10): geometria de char_select_bg (320x224)
 // ---------------------------------------------------------------------------
-// Retratos de 64x128 en x = 13, 90, 167, 244 (paso de 77 px), y = 66..193.
-// Cabezas de los marcos: 21x16 en x = 15 + 77*t, y = 20.
-#define CSEL_COL_STEP       77
-#define CSEL_PORTRAIT_X0    13
+// Retratos de 64x128 en x = 10, 89, 168, 247 (paso de 79 px), y = 66..193.
+// Cabezas de los marcos: 21x16 en x = 10 + 79*t, y = 18.
+// (15/12) Arte nuevo del artista: antes x = 13 + 77*t (retratos) y 15 + 77*t, y = 20 (cabezas).
+#define CSEL_COL_STEP       79
+#define CSEL_PORTRAIT_X0    10
 #define CSEL_PORTRAIT_Y     66
-#define CSEL_HEAD_X0        15
-#define CSEL_HEAD_Y         20
+#define CSEL_HEAD_X0        10
+#define CSEL_HEAD_Y         18
 // Globo "nUP" (30x29, la punta en la columna 10 de la celda): arranca 17 px
 // adentro del retrato y 8 px arriba de su borde superior (el tope del globo
 // queda debajo de "SELECT YOUR TURTLES"), asi la punta entra ~20 px en el
@@ -3000,6 +3164,15 @@ static s16 csBadgeX(s8 turtle) {
 // ---------------------------------------------------------------------------
 // 6. Selección de personaje
 // ---------------------------------------------------------------------------
+// (15/12) Los mismos sonidos que la seleccion de modo (showModeSelect): al mover el cursor la barrita
+// de vida que se rellena (refill_life_sfx) y al confirmar el SFX de la pausa (pause_sfx).
+static void csCursorSfx(void) {
+    XGM2_playPCMEx(refill_life_sfx, sizeof(refill_life_sfx), SOUND_PCM_CH3, 10, TRUE, FALSE);
+}
+static void csConfirmSfx(void) {
+    XGM2_playPCMEx(pause_sfx, sizeof(pause_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+}
+
 SceneId showCharSelect() {
     // (08/10) Pantalla nueva, armada como la del arcade a partir del arte de
     // Gustavo "res/images/hud/select player_15 CORES.png" (ver
@@ -3030,7 +3203,7 @@ SceneId showCharSelect() {
 
     // clearScene dejo las paletas en negro: se dibuja todo y se revela con un
     // fade, asi no se ve la imagen armandose.
-    VDP_drawImageEx(BG_B, &char_select_bg,
+    VDP_drawImageEx(BG_B, LRES(char_select_bg),
                     TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, TILE_USER_INDEX),
                     0, 0, FALSE, TRUE);
 
@@ -3047,8 +3220,10 @@ SceneId showCharSelect() {
 
     // Jugadores: 1 o 2 (con 4 esta pantalla se saltea, ver showPlayerSelect).
     const u8 nSel = (cantidadJugadores >= 2) ? 2 : 1;
+    const bool cpu2 = cpuAllyActive();   // (03/12) co-op CPU
     s8      sel[2]   = { 0, 2 };            // P2 arranca en Don
     bool    ready[2] = { FALSE, FALSE };
+    bool    cpuPicking = FALSE;      // co-op CPU: ya empezo la eleccion de la tortuga de la CPU
     u16     prev[2]  = { 0, 0 };
     Sprite* badge[2] = { NULL, NULL };
     for (u8 k = 0; k < nSel; k++) {
@@ -3061,7 +3236,7 @@ SceneId showCharSelect() {
     }
     SPR_update();
 
-    PAL_fadeIn(0, 15, char_select_bg.palette->data, 20, FALSE);
+    PAL_fadeIn(0, 15, LRES(char_select_bg)->palette->data, 20, FALSE);
     playMusicVol(music_charselect, VOL_MUSIC_SELECT);
 
     // START puede venir apretado de la pantalla anterior.
@@ -3071,17 +3246,55 @@ SceneId showCharSelect() {
     while (1) {
         tick++;
         for (u8 k = 0; k < nSel; k++) {
+            // (04/12) CO-OP CPU: el P1 elige su tortuga y despues, con el mismo mando, la de la CPU
+            // (globo "CPU", fila 5 del badge). La CPU no puede repetir la del P1.
+            if (cpu2 && k == 1) {
+                if (!ready[0]) {
+                    if (badge[1]) SPR_setVisibility(badge[1], HIDDEN);
+                } else if (!ready[1]) {
+                    u16 v = JOY_readJoypad(playerJoy(0));
+                    if (!cpuPicking) {
+                        // Primer cuadro de la 2da eleccion: arranca en la primera libre; el START que
+                        // confirmo al P1 no cuenta como confirmacion de la CPU.
+                        cpuPicking = TRUE;
+                        sel[1]  = (s8)charFirstFree(sel[0]);
+                        prev[1] = v;
+                        if (badge[1]) {
+                            SPR_setAnimAndFrame(badge[1], 4, sel[1]);
+                            SPR_setPosition(badge[1], csBadgeX(sel[1]), CSEL_BADGE_Y);
+                        }
+                    }
+                    s8 before = sel[1];
+                    if (justPressedJoy(v, prev[1], BUTTON_RIGHT)) sel[1] = charMove(sel[1], sel[0], +1);
+                    if (justPressedJoy(v, prev[1], BUTTON_LEFT))  sel[1] = charMove(sel[1], sel[0], -1);
+                    if (sel[1] != before) csCursorSfx();
+                    if (sel[1] != before && badge[1]) {
+                        SPR_setAnimAndFrame(badge[1], 4, sel[1]);
+                        SPR_setPosition(badge[1], csBadgeX(sel[1]), CSEL_BADGE_Y);
+                    }
+                    if (justPressedJoy(v, prev[1], BUTTON_START)) { ready[1] = TRUE; csConfirmSfx(); }
+                    prev[1] = v;
+                    if (badge[1])
+                        SPR_setVisibility(badge[1],
+                            (ready[1] || (tick % CSEL_BADGE_BLINK) < (CSEL_BADGE_BLINK * 2 / 3))
+                                ? VISIBLE : HIDDEN);
+                } else if (badge[1]) {
+                    SPR_setVisibility(badge[1], VISIBLE);
+                }
+                continue;
+            }
             u16 v = JOY_readJoypad(playerJoy(k));
             if (!ready[k]) {
-                s8 other = (nSel == 2) ? sel[k ^ 1] : -1;
+                s8 other = (nSel == 2 && !cpu2) ? sel[k ^ 1] : -1;
                 s8 before = sel[k];
                 if (justPressedJoy(v, prev[k], BUTTON_RIGHT)) sel[k] = charMove(sel[k], other, +1);
                 if (justPressedJoy(v, prev[k], BUTTON_LEFT))  sel[k] = charMove(sel[k], other, -1);
+                if (sel[k] != before) csCursorSfx();
                 if (sel[k] != before && badge[k]) {
                     SPR_setAnimAndFrame(badge[k], k, sel[k]);
                     SPR_setPosition(badge[k], csBadgeX(sel[k]), CSEL_BADGE_Y);
                 }
-                if (justPressedJoy(v, prev[k], BUTTON_START)) ready[k] = TRUE;
+                if (justPressedJoy(v, prev[k], BUTTON_START)) { ready[k] = TRUE; csConfirmSfx(); }
             }
             // Titila mientras elige, fijo una vez confirmado.
             if (badge[k])
@@ -3177,8 +3390,13 @@ static HudPlayer titleHud[MAX_PLAYERS];
 
 // (29/11) Columna para centrar 'text' en las 40 columnas. En INGLES devuelve 'enX', el x que ya tenia
 // cada texto a mano (asi la ROM en ingles no cambia ni un tile); en los demas idiomas se centra por largo.
+// (17/12) FULL con selector (TMNT_MULTILANG): la ROM es "EN" por compilacion pero el idioma se elige al ejecutar, asi que en ES / PT
+// tambien se centra por largo (antes usaban el x del ingles y los creditos iniciales quedaban corridos).
 static u16 txtCenterX(const char* text, u16 enX) {
 #if TMNT_LANG == TMNT_LANG_EN
+#if TMNT_MULTILANG
+    if (gameLang != LANG_EN) return (u16)((40 - strlen(text)) / 2);
+#endif
     (void)text;
     return enX;
 #else
@@ -3218,7 +3436,11 @@ typedef struct { const SpriteDefinition* def; u8 anim; s16 cx; s16 bottom; } Tit
 static const TitleSil titleSils[6] = {
     { &rocksteady_boss, 1,  48, 104 },   // SCENE 1: Rocksteady (caminar = fila 1)
     { &bebop_boss,      2,  67, 120 },   // SCENE 2: Bebop
+#if TMNT_FULL
     { &snow_tora,       0,  50, 104 },   // SCENE 3: Tora
+#else
+    { &rocksteady_boss, 1,  48, 104 },   // SCENE 3: (07/12) LITE no tiene Central Park: el titulo no se muestra, relleno
+#endif
     { &granitor_boss,   2,  90, 143 },   // SCENE 4: Granitor
     { &granitor_boss,   2,  90, 143 },   // SCENE 5: Granitor
     { &shredder_boss,   1,  82,  95 },   // SCENE 6: Shredder
@@ -3262,8 +3484,8 @@ static void titleSilEnd(void) {
 
 static void titleHudBegin(void) {
     titleNPl = numJugadores();
-    VDP_loadTileSet(&title_font, TITLE_FONT_VRAM, DMA);
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadTileSet(LRESLAT(title_font), TITLE_FONT_VRAM, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -3418,7 +3640,7 @@ static bool pbWait(u16 frames) {          // TRUE = START
 SceneId showPoweredByIntro() {
     clearScene();
 
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -3466,13 +3688,13 @@ SceneId showSGDKIntro() {
     clearScene();
 
     // Fuente arcade + su paleta (blanco con sombreado azul, fondo negro)
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
 
     // Líneas centradas en las 40 columnas de pantalla: x = (40 - len) / 2
-    static const struct { const char* text; u16 x; u16 y; } lines[] = {
+    LSTATIC const struct { const char* text; u16 x; u16 y; } lines[] = {     // (16/12) LSTATIC: ver text.h
         //   texto                                     x   y     len
         // (26/11) Credito nuevo: equipo del port + agradecimientos especiales
         // (sin los ripeadores de sprites, por ahora). Filas impares, la 15 vacia
@@ -3534,13 +3756,17 @@ SceneId showSGDKIntro() {
 #define CREDITS_LOGO_Y  128
 #define CREDITS_SKEL_X  220
 #define CREDITS_SKEL_Y  100
-#define CREDITS_HOLD_SECS  2
+#define CREDITS_HOLD_SECS  3   // (02/12) el jingle nuevo dura 2,98 s (antes 2,8 con 2 s de pausa: se cortaba)
 
+#if TMNT_LITE
+// (07/12) LITE: sin el credito de SanSenpai35 (ni su logo, ni el esqueleto, ni el jingle: tools/gen_lite_res.py).
+SceneId showCredits() { return SCENE_INTRO_ARCADE; }
+#else
 SceneId showCredits() {
     clearScene();
 
     // Fuente arcade + su paleta (blanco con sombreado azul, fondo negro)
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -3593,6 +3819,7 @@ SceneId showCredits() {
     clearScene();
     return SCENE_INTRO_ARCADE;
 }
+#endif // TMNT_LITE (credito de SanSenpai35)
 
 static bool title11MusicOff;
 static void title11StopMusic(void) {
@@ -3616,7 +3843,7 @@ SceneId showScene11Title() {
         SYS_doVBlankProcess();
 
     // Cargar la fuente arcade en VRAM (ocupa el lugar de la fuente de SGDK)
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
 
     // Paleta de la fuente (blanco con sombreado azul; color 0 = negro).
     // PAL_setColors respeta la longitud real de la paleta exportada (4 colores).
@@ -3690,7 +3917,7 @@ SceneId showScene21Title() {
     while (JOY_readJoypad(JOY_1) & BUTTON_START)
         SYS_doVBlankProcess();
 
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -3738,7 +3965,7 @@ static SceneId showStageTitle(const char* line1, const char* line2, SceneId next
     while (JOY_readJoypad(JOY_1) & BUTTON_START)
         SYS_doVBlankProcess();
 
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     PAL_setColors(0, title_font_pal.data, title_font_pal.length, DMA);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -3770,7 +3997,11 @@ static SceneId showStageTitle(const char* line1, const char* line2, SceneId next
 SceneId showSceneS3Title() {
     // (03/11) En modo ARCADE no hay Central Park: el titulo ("LET'S MELT THE SNOW...") se saltea
     // y se sigue al garage (gameModeSkip).
+#if TMNT_LITE
+    return gameModeSkip(SCENE_SNOW);   // (07/12) LITE: sin Central Park
+#else
     if (gameMode == GAME_MODE_ARCADE) return gameModeSkip(SCENE_SNOW);
+#endif
     return showStageTitle(TXT_SCENE_3, SCENE_S3_LINE2, SCENE_SNOW);
 }
 SceneId showSceneS4Title() { return showStageTitle(TXT_SCENE_4, SCENE_S4_LINE2, SCENE_5_1); }
@@ -3797,7 +4028,7 @@ typedef struct {
 static const PendingScene pendingScenes[] = {
     // (28/10) SCENE_CUT_SHREDDER_APRIL ya tiene su imagen: showCutShredderApril (cut_scenes.c).
     { SCENE_SNOW,               "SCENE 3-1: SNOW IN N.Y.",       "(LEVEL COMING SOON)",    SCENE_CUT_CITY },
-    { SCENE_CUT_CITY,           "THE CITY IS BACK TO NORMAL",    "(CUTSCENE COMING SOON)", SCENE_4_1 },
+    // (07/12) SCENE_CUT_CITY ya tiene su cutscene: showCutCity (cut_scenes.c; imagenes provisorias).
     // (23/10) SCENE_CUT_VAN ya tiene su imagen: showCutVan (cut_scenes.c).
     { SCENE_CUT_SPLINTER,       "SPLINTER HAS SOMETHING TO SAY", "(CUTSCENE COMING SOON)", SCENE_DOJO },
     // (04/11) SCENE_DOJO ya tiene su fondo: showSceneDojo (level_dojo.c).
@@ -3816,7 +4047,7 @@ SceneId showPendingScene(SceneId id) {
         SYS_doVBlankProcess();
 
     VDP_setScreenWidth320();
-    VDP_loadFont(&title_font, DMA);
+    VDP_loadFont(LRESLAT(title_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPalette(PAL0);
     VDP_setBackgroundColor(0);
@@ -4004,8 +4235,7 @@ SceneId showScene11() {
     const bool sparksFullOn = (nPlSetup <= 2);   // 4P apaga puertas y piso
     const u16  bgUserTiles  = TILE_USER_INDEX + bg_level1.tileset->numTile
                               + FIRE_CELL_TILES;
-    const u16  barTiles     = (u16)((nPlSetup > 2) ? MAX_PLAYERS : 2)
-                              * HUD_VRAM_PER_PLAYER;
+    const u16  barTiles     = (u16)2 * HUD_VRAM_PER_PLAYER;
     // (16/09) Con 4 jugadores NO va ningun spark: ni puertas, ni piso, ni
     // ascensor. Sus tres bloques de VRAM de fondo (16+13+35 = 64 tiles) se los
     // queda entero el motor de sprites.
@@ -4029,7 +4259,7 @@ SceneId showScene11() {
 
     // --- Fuego en primer plano (BG_A, prioridad alta) ---
     // Los tiles del fuego van a VRAM justo después del tileset del fondo.
-    fireInit(TILE_USER_INDEX + bg_level1.tileset->numTile);
+    fireInit(TILE_USER_INDEX + bg_level1.tileset->numTile, &fire_tiles, PAL2);
 
     // --- Marcos del HUD (sprites de alto nivel, franja superior de 32px) ---
     // Los marcos ya NO consumen tiles de plano: viven en el area de sprites
@@ -4068,24 +4298,17 @@ SceneId showScene11() {
     // (26/11) STATIC: 4 Player en el stack = 672 B de los 2,5 KB (STACK_SIZE 0xA00) del stack de SGDK. Con eso la pila
     // se pasaba ~56 B del limite, pisaba el fin del heap (0xFFF5FE) y MEM_pack (SPR_initEx / SPR_releaseSprite de la cutscene
     // de Shredder) quedaba en bucle infinito. Los inicializa initPlayer justo abajo, como antes.
-    static Player p1, p2, p3, p4;
-    Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
+    static Player p1, p2;
+    Player* pls[MAX_PLAYERS] = { &p1, &p2 };
     initPlayer(&p1, playerChar(0), JOY_1, PAL1, 40, 182);   // 5 tiles desde el borde izq
     setPlayerRightBound(&p1, SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
     playerSetWallProbe(playerEndWallProbe);   // (14/11) voltereta contra la pared diagonal del 1-1
 
-    // Jugadores 2..4: se reparten en X para no nacer uno encima del otro.
-    // (17/09) Nacian en 160 / 200 / 240, o sea FUERA de la franja muerta de la
-    // camara (CAM_DEAD_ZONE_RIGHT = 120). Como la camara sigue al que mas
-    // avanzo, el nivel arrancaba solo: 40px de scroll involuntario con 2
-    // jugadores y 120px con 4. Ahora nacen pegados al P1 y todos adentro.
-    {
-        const s16 spreadX = (nPl > 2) ? 26 : 64;   // 104 / 66-92-118
-        for (u8 k = 1; k < nPl; k++) {
-            initPlayer(pls[k], playerChar(k), playerJoy(k), PAL1,
-                       (s16)(40 + k * spreadX), 182);
-            setPlayerRightBound(pls[k], SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
-        }
+    // Jugador 2: nace pegado al P1, adentro de la franja muerta de la camara (CAM_DEAD_ZONE_RIGHT = 120) para que
+    // el nivel no arranque solo con scroll involuntario (17/09).
+    if (nPl >= 2) {
+        initPlayer(pls[1], playerChar(1), playerJoy(1), PAL1, 104, 182);
+        setPlayerRightBound(pls[1], SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
     }
 
     // --- Bola de hierro (obstáculo que cae rebotando) ---
@@ -4102,7 +4325,7 @@ SceneId showScene11() {
     // las tortugas: la fuente está indexada sobre esa misma paleta). La barra
     // usa PAL1 (ya cargada por initPlayer). Cada jugador tiene su bloque de
     // barra en VRAM: P1 en hudVramFree, P2 a +8.
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -4124,7 +4347,7 @@ SceneId showScene11() {
     // (15/09) Y con 4 jugadores los bloques de las puertas y del piso NI SE
     // RESERVAN: el ascensor arranca directo, y esos 56 tiles se los queda el
     // motor de sprites (ver el calculo del presupuesto arriba).
-    u16 barBlocks = (u16)((nPl > 2) ? MAX_PLAYERS : 2) * HUD_VRAM_PER_PLAYER;
+    u16 barBlocks = (u16)2 * HUD_VRAM_PER_PLAYER;
     if (sparksFullOn)
         sparksStreamInit(hudVramFree + barBlocks,
                          hudVramFree + barBlocks + SPARKS_TILES,
@@ -4177,13 +4400,11 @@ SceneId showScene11() {
     }
 
     // --- Robot(es) del látigo (mini-jefe del final del nivel) ---
-    // 1 jugador -> 1 robot · 2 jugadores -> 2 (mismo X, distinto lane) ·
-    // 4 jugadores -> CUATRO, uno por lane (pedido del 16/09: "quiero ver como
-    // lo maneja la consola y si el parpadeo inevitable es tolerable").
+    // 1 jugador -> 1 robot · 2 jugadores -> 2 (mismo X, distinto lane).
     // Los que no se spawnean quedan ROBOT_INACTIVE, y robotUpdateN /
     // robotCanBeHit son no-op en ese estado.
     // nRobots: cuantos salen de verdad en esta partida.
-    const u8 nRobots = (nPlSetup > 2) ? LEVEL1_MAX_ROBOTS : nPlSetup;
+    const u8 nRobots = nPlSetup;
     static Robot robots[LEVEL1_MAX_ROBOTS];
     for (u8 r = 0; r < LEVEL1_MAX_ROBOTS; r++) robotInit(&robots[r]);
 
@@ -4253,7 +4474,7 @@ SceneId showScene11() {
     levelFadeIn(bg_level1.palette->data,
                 playerSheetPalette(),
                 enemySheetPalette(),
-                foot_soldier_white.palette->data);
+                foot_soldier_white_mega.palette->data);
 
     // --- Intro scriptada: se dispara YA, apenas arranca el nivel ---
     // Globo + voice over + primer foot soldier, sin esperar nada. El globo va en
@@ -4265,7 +4486,7 @@ SceneId showScene11() {
 
     // Globo en posición fija (PAL1 = paleta de las tortugas; depth mínimo →
     // siempre delante de sprites y planos).
-    Sprite* bubble = SPR_addSprite(&attack_bubble,
+    Sprite* bubble = SPR_addSprite(LRES(attack_bubble),
                                    BUBBLE_X_TILES * 8, BUBBLE_SCREEN_Y,
                                    TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (bubble) SPR_setDepth(bubble, SPR_MIN_DEPTH);
@@ -4293,14 +4514,7 @@ SceneId showScene11() {
 
     bool win = FALSE;     // TRUE al matar al robot y limpiar enemigos (fin del nivel)
 
-    // --- "HURRY UP!": aparece si la camara no avanza durante N segundos ---
-    #define HURRY_CAM_STILL_SECS  6
-    #define HURRY_X               256
-    #define HURRY_Y               40
-    Sprite* hurrySpr = NULL;
-    u16     hurryTimer = 0;
-    s16     hurryLastCamX = -1;
-    const u16 hurryStillFrames = fps * HURRY_CAM_STILL_SECS;
+    // (06/12) "HURRY UP!" ahora vive en hurry.c (lo usan todos los niveles).
 
     // --- Zonas de combate ---
     s16  cameraLockX = -1;    // -1 = sin bloqueo; >=0 = cameraX no puede superar este valor
@@ -4318,6 +4532,7 @@ SceneId showScene11() {
     SceneId jump = PAUSE_NO_JUMP;   // (26/09) nivel elegido en el menu de pausa
     pauseReset();
     idleMissileReset();
+    hurryReset();
     playerBadgeReset();   // (12/11)
     while (1) {
         // 0. Pausa (START del control 1). Va ANTES de los continues: el START
@@ -4355,22 +4570,9 @@ SceneId showScene11() {
             if (newCam > cameraX) cameraX = newCam;   // nunca retrocede
         }
 
-        // 2b. "HURRY UP!": si la camara NO se movio durante 6 segundos,
-        //     mostrar el aviso en la esquina superior derecha (debajo del HUD).
-        //     Desaparece en cuanto la camara vuelve a avanzar.
-        if (cameraX != hurryLastCamX) {
-            hurryTimer = 0;
-            if (hurrySpr) { SPR_releaseSprite(hurrySpr); hurrySpr = NULL; }
-        } else {
-            if (++hurryTimer >= hurryStillFrames) {
-                if (!hurrySpr) {
-                    hurrySpr = SPR_addSprite(&hurry_sheet, HURRY_X, HURRY_Y,
-                                             TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-                    if (hurrySpr) SPR_setDepth(hurrySpr, SPR_MIN_DEPTH);
-                }
-            }
-        }
-        hurryLastCamX = cameraX;
+        // 2b. "HURRY UP!": si la camara NO se movio durante 6 segundos, el aviso
+        //     en la esquina superior derecha (debajo del HUD). Ver hurry.c.
+        hurryUpdate(cameraX, 0, !win);
 
         // 3. Notificar a cada jugador la cámara y los bordes de movimiento.
         //    - Izquierdo: nadie sale de pantalla por la izquierda (= cameraX).
@@ -4714,8 +4916,6 @@ SceneId showScene11() {
                 // el que pide VRAM de sprites primero se la queda.
                 // Robot(es): todos en el mismo eje X, cada uno en su lane.
                 //   1 jugador  -> 1 robot   · 2 jugadores -> 2
-                //   4 jugadores-> 4 (16/09, pedido explicito para medir el
-                //                    parpadeo real de la consola)
                 // OJO VRAM: cada robot son 73 tiles de sprite en su frame
                 // pico. Si el presupuesto (SPR_initEx) se agota, SPR_addSprite
                 // devuelve NULL y un robot sin sprite NO ACTUA (robotUpdate
@@ -4725,21 +4925,12 @@ SceneId showScene11() {
                 // espera.
                 {
                     static const s16 robotLane2[LEVEL1_MAX_ROBOTS] = {
-                        ROBOT_SPAWN_Y, ROBOT_SPAWN_Y2, ROBOT_SPAWN_Y, ROBOT_SPAWN_Y2
+                        ROBOT_SPAWN_Y, ROBOT_SPAWN_Y2
                     };
-                    static const s16 robotLane4[LEVEL1_MAX_ROBOTS] = {
-                        ROBOT_SPAWN_Y_4P_0, ROBOT_SPAWN_Y_4P_1,
-                        ROBOT_SPAWN_Y_4P_2, ROBOT_SPAWN_Y_4P_3
-                    };
-                    // Con cuatro, las lanes quedan a 19px una de otra: si
-                    // ademas compartieran el eje X se verian como UN solo
-                    // robot apilado. Se los separa en zigzag (+-56px).
-                    static const s16 robotDx4[LEVEL1_MAX_ROBOTS] = { -56, 56, -56, 56 };
-                    const s16* lane = (nPl > 2) ? robotLane4 : robotLane2;
+                    const s16* lane = robotLane2;
                     for (u8 r = 0; r < nRobots; r++) {
                         if (robots[r].state != ROBOT_INACTIVE) continue;
-                        s16 rx = ROBOT_SPAWN_CENTER + ((nPl > 2) ? robotDx4[r] : 0);
-                        robotSpawn(&robots[r], rx, lane[r]);
+                        robotSpawn(&robots[r], ROBOT_SPAWN_CENTER, lane[r]);
                     }
                 }
 
@@ -4892,7 +5083,7 @@ SceneId showScene11() {
                 if (!enemyCanHitPlayer(e, pls[k])) continue;   // (15/10)
                 if (!enemyTryHitPlayerBox(e, getPlayerHurtX(pls[k]), getPlayerY(pls[k]),
                                           PLAYER_BODY_HALF_W)) continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                enemyHitPlayerSfx(e);   // (15/12) hit_turtles, o la cuchillada del arcade
                 enemyDamagePlayer(e, pls[k]);
                 break;
             }
@@ -4903,8 +5094,8 @@ SceneId showScene11() {
         //     colisión proyectil→jugador: un shuriken roto este frame no pega.
         {
             for (u8 k = 0; k < nPl; k++) {
-                if (shurikenBreakByPlayerAttack(pls[k]))
-                    XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                if (shurikenBreakByPlayerAttack(pls[k]))   // (08/12) romper en el aire: el golpe de los robots del latigo
+                    XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
             }
         }
 
@@ -4914,7 +5105,7 @@ SceneId showScene11() {
             for (u8 k = 0; k < nPl; k++) {
                 if (!playerCanBeHit(pls[k])) continue;
                 if (!shurikenCheckHitPlayer(getPlayerWorldX(pls[k]), getPlayerY(pls[k]), &hitX)) continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                shurikenHitPlayerSfx();   // (15/12) hit_turtles, o la cuchillada del arcade si es el cuchillo
                 if (shurikenLastHitLight()) damagePlayerLight(pls[k], hitX);   // (01/11) shuriken y cuchillo: reaccion liviana
                 else                        damagePlayer(pls[k], hitX);
             }
@@ -4989,6 +5180,13 @@ SceneId showScene11() {
 
         // 8b. Sparks: streaming de tiles constante durante el nivel (puertas +
         //     ascensores + sparks_2), ya NO toca CRAM -- ver sparksStreamUpdate.
+        // (10/12) Solo los bloques que algun sprite muestra (ver sparksSetUsers).
+        {
+            bool dU = FALSE, eU = FALSE;
+            for (u16 d = 0; d < LEVEL1_DOOR_COUNT; d++) if (sparkSpr[d]) dU = TRUE;
+            for (u16 ev = 0; ev < LEVEL1_ELEV_COUNT; ev++) if (elevSparkSpr[ev]) eU = TRUE;
+            sparksSetUsers(dU, eU);
+        }
         sparksStreamUpdate();
 
         // 8c. Fuego del piso: se crea cerca de camara, fijo en el mundo.
@@ -5024,16 +5222,18 @@ SceneId showScene11() {
     shurikenReleaseAll();
     tntReleaseAll();   // dinamita de la escalera (18/09)
 
-    // Liberar sparks que pudieran quedar visibles.
-    for (u16 d = 0; d < LEVEL1_DOOR_COUNT; d++) {
-        if (sparkSpr[d]) { SPR_releaseSprite(sparkSpr[d]); sparkSpr[d] = NULL; }
-    }
-    for (u16 ev = 0; ev < LEVEL1_ELEV_COUNT; ev++) {
-        if (elevSparkSpr[ev]) { SPR_releaseSprite(elevSparkSpr[ev]); elevSparkSpr[ev] = NULL; }
-    }
-    for (u16 ff = 0; ff < FLOOR_FIRE_COUNT; ff++)
-        if (floorFireSpr[ff]) { SPR_releaseSprite(floorFireSpr[ff]); floorFireSpr[ff] = NULL; }
-    if (hurrySpr)   { SPR_releaseSprite(hurrySpr);   hurrySpr   = NULL; }
+    // Liberar sparks que pudieran quedar visibles. (09/12) En la victoria NO: el fuego de la puerta del ascensor y el del
+    // piso siguen ardiendo durante la salida (antes desaparecian de golpe al matar al robot); se sueltan al final.
+    #define LEVEL1_RELEASE_SPARKS() do { \
+        for (u16 d = 0; d < LEVEL1_DOOR_COUNT; d++) \
+            if (sparkSpr[d]) { SPR_releaseSprite(sparkSpr[d]); sparkSpr[d] = NULL; } \
+        for (u16 ev = 0; ev < LEVEL1_ELEV_COUNT; ev++) \
+            if (elevSparkSpr[ev]) { SPR_releaseSprite(elevSparkSpr[ev]); elevSparkSpr[ev] = NULL; } \
+        for (u16 ff = 0; ff < FLOOR_FIRE_COUNT; ff++) \
+            if (floorFireSpr[ff]) { SPR_releaseSprite(floorFireSpr[ff]); floorFireSpr[ff] = NULL; } \
+    } while (0)
+    if (!win) LEVEL1_RELEASE_SPARKS();
+    hurryRelease();
 
     // Restaurar atributos de texto por defecto para el resto de las escenas
     // (el HUD los dejó en prioridad alta / PAL3).
@@ -5056,40 +5256,58 @@ SceneId showScene11() {
         // 1) Quieto OUTRO_STAND_SECS segundos
         u16 standT = fps * OUTRO_STAND_SECS;
         while (standT-- > 0) {
-            for (u8 k = 0; k < nPl; k++) playerCutsceneStand(pls[k]);
+            for (u8 k = 0; k < nPl; k++) {
+                if (playerAirborne(pls[k])) playerUpdateNoInput(pls[k]);   // (09/12) en el aire al ganar: termina de caer antes de caminar
+                else                        playerCutsceneStand(pls[k]);
+            }
             bgUpdate(cameraX);
             fireUpdate(cameraX);
+            sparksStreamUpdate();   // el fuego de las puertas / ascensor / piso sigue animado
             SPR_update();
             SYS_doVBlankProcess();
         }
 
-        // 2) Caminan TODOS hacia la puerta, en abanico para no encimarse.
-        // (15/09) Antes el escalonado era de un ANCHO DE SPRITE por jugador
-        // (104px), y con cuatro el tercero y el cuarto terminaban apuntando a
-        // X 1035 y 931 -- o sea, FUERA de la pantalla por la izquierda, porque
-        // la camara esta clavada en ZONE5_ROBOT_LOCK (1056). Se los veia
-        // caminar para el otro lado (o directamente no se los veia) y parecia
-        // que solo el jugador 1 iba a la puerta. Ahora el escalonado es de
-        // OUTRO_FAN_X en X y OUTRO_FAN_Y en la lane: los cuatro quedan en el
-        // mismo grupo delante de la puerta y todos dentro de cuadro.
-        bool walking = TRUE;
-        while (walking) {
-            bool allArrived = TRUE;
-            for (u8 k = 0; k < nPl; k++)
-                if (!playerCutsceneWalkTo(pls[k],
-                                          OUTRO_DOOR_X - (s16)k * OUTRO_FAN_X,
-                                          OUTRO_DOOR_Y + (s16)k * OUTRO_FAN_Y))
-                    allArrived = FALSE;
-            walking = !allArrived;
+        // 2) Caminan hacia la puerta del cuarto de April y ENTRAN de a una: al llegar al hueco la tortuga se oculta
+        // (desaparece por la puerta). Mientras esperan su turno quedan quietas. Todas apuntan al mismo punto; el
+        // arranque escalonado (OUTRO_IN_DELAY) evita que se encimen. (15/09) El escalonado en X de antes se saco: con la
+        // camara clavada en ZONE5_ROBOT_LOCK (1056) las de atras quedaban fuera de pantalla.
+        u8  inMask = 0;                                  // bit k = la tortuga k ya entro
+        u16 inT = 0;
+        bool allIn = FALSE;
+        while (!allIn) {
+            allIn = TRUE;
+            for (u8 k = 0; k < nPl; k++) {
+                if (inMask & (1 << k)) continue;
+                allIn = FALSE;
+                if (inT < (u16)k * OUTRO_IN_DELAY) { playerCutsceneStand(pls[k]); continue; }
+                if (playerCutsceneWalkInto(pls[k], OUTRO_DOOR_X, OUTRO_DOOR_Y)) {
+                    playerCutsceneHide(pls[k]);
+                    inMask |= (u8)(1 << k);
+                }
+            }
+            inT++;
             bgUpdate(cameraX);
             fireUpdate(cameraX);
+            sparksStreamUpdate();
+            SPR_update();
+            SYS_doVBlankProcess();
+        }
+        for (u16 t = 0; t < OUTRO_IN_HOLD; t++) {         // un momento con el pasillo vacio
+            bgUpdate(cameraX);
+            fireUpdate(cameraX);
+            sparksStreamUpdate();
             SPR_update();
             SYS_doVBlankProcess();
         }
 
         // 3) Fundido y al nivel 2 (pasillo en llamas, 2da parte)
         PAL_fadeOutAll(30, FALSE);
-        while (PAL_isDoingFade()) SYS_doVBlankProcess();
+        while (PAL_isDoingFade()) {
+            sparksStreamUpdate();
+            SPR_update();
+            SYS_doVBlankProcess();
+        }
+        LEVEL1_RELEASE_SPARKS();
 
         clearScene();
         return SCENE_1_2;
@@ -5137,7 +5355,7 @@ SceneId showScene11() {
 static s16 sofaWallX(s16 y) {
     s32 laneRange = BOUND_LANE_BOTTOM - BOUND_LANE_TOP;
     s32 wallRange = SOFA_WALL_X_BOTTOM - SOFA_WALL_X_TOP;
-    return SOFA_WALL_X_TOP + (s16)(wallRange * (y - BOUND_LANE_TOP) / laneRange);
+    return SOFA_WALL_X_TOP + lerpDiv16(wallRange, (s32)(y - BOUND_LANE_TOP), (s16)laneRange);   // (10/12) misma cuenta, ver fast_lerp.h
 }
 
 // (22/09, rama bg-nivel1-2-paleta-unica) Humo NUEVO del artista: 3 frames de
@@ -5417,7 +5635,7 @@ static s16 capsuleShake(u16 tick) {
 #define SHREDDER_JUMP_FRAMES   36    // Duración del vuelo en arco (frames) — reducido ~1s
 #define SHREDDER_JUMP_X_END    356   // X de mundo al salir (pantalla 336: FUERA por la derecha)
 #define SHREDDER_JUMP_Y_END    70    // Y de ancla al salir (pies ~150, en la banda del cielo)
-#define SHREDDER_ARC_HEIGHT    24    // Elevación extra del ápice del arco (px)
+#define SHREDDER_ARC_HEIGHT    40    // Elevación extra del ápice del arco (px). (20/12) 24 -> 40: salto más alto hacia la ventana
 // (01/11) Suena el vidrio roto (window_broken_sfx, el mismo de las ventanas del
 // 2-1) cuando Shredder revienta la ventana: en este cuadro del arco (0..JUMP_FRAMES-1),
 // poco antes de que termine el vuelo. Ajustar a ojo si queda adelantado o tarde.
@@ -5460,6 +5678,7 @@ static s16 capsuleShake(u16 tick) {
 
 SceneId showScene12() {
     clearScene();
+    enemySetFootPal12(TRUE);           // (10/12) PAL2 con el blanco y el amarillo de April y las llamas nuevas (tools/pal_l12.py)
 
     // --- Motor de sprites con presupuesto seguro para el nivel 2 ---
     // Los tiles de usuario (fondo 467 + humo 64 + fuego 64 + barra HUD 8, en
@@ -5478,17 +5697,17 @@ SceneId showScene12() {
     // sprite). Con cuatro tortugas de 64 el pico se pasa del presupuesto en
     // los momentos cargados y el motor deja de dibujar algun sprite -- es un
     // modo de PRUEBA y se acepto asi (parpadeo tolerable).
-    SPR_initEx((numJugadores() > 2) ? 760 : 768);
+    SPR_initEx(768);
 
     // --- Fondo (sala de 440px): dibujo completo + scroll (sin streaming) ---
     // Mapa de paletas (igual que el nivel 1):
-    //   PAL0 → fondo | PAL1 → tortugas + humo | PAL2 → foot soldiers (morado + naranja) + fuego | PAL3 → foot soldier blanco
+    //   PAL0 → fondo + humo + fuego + April (15/12: todos con la paleta de la sala) | PAL1 → tortugas | PAL2 → foot soldiers (morado + naranja) | PAL3 → foot soldier blanco
     bgInit2();
 
     // --- Fuego en primer plano (BG_A, prioridad alta) ---
     // VRAM de usuario: fondo, luego humo (64), luego fuego (64), luego barra.
     u16 bgTiles = TILE_USER_INDEX + bg_test.tileset->numTile;
-    fireInit(bgTiles + FIRE_CELL_TILES);
+    fireInit(bgTiles + FIRE_CELL_TILES, &fire12_tiles, PAL0);   // (15/12) fuego en la paleta de la sala
 
     // --- Humo del techo (BG_A, prioridad baja → detrás de los sprites) ---
     // DESPUÉS de fireInit: éste resetea toda la tabla de scroll de BG_A.
@@ -5518,25 +5737,18 @@ SceneId showScene12() {
     // (26/11) STATIC: 4 Player en el stack = 672 B de los 2,5 KB (STACK_SIZE 0xA00) del stack de SGDK. Con eso la pila
     // se pasaba ~56 B del limite, pisaba el fin del heap (0xFFF5FE) y MEM_pack (SPR_initEx / SPR_releaseSprite de la cutscene
     // de Shredder) quedaba en bucle infinito. Los inicializa initPlayer justo abajo, como antes.
-    static Player p1, p2, p3, p4;
-    Player* pls[MAX_PLAYERS] = { &p1, &p2, &p3, &p4 };
+    static Player p1, p2;
+    Player* pls[MAX_PLAYERS] = { &p1, &p2 };
     initPlayer(&p1, playerChar(0), JOY_1, PAL1, 40, 182);
     setPlayerRightBound(&p1, SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
     playerSetWallProbe(scene12WallProbe);   // (14/11) voltereta contra la pared derecha del 1-2
     enemySetWallProbe(scene12EnemyWall);    // (14/11) y los soldiers contra esa pared
 
-    // Jugadores 2..4: se reparten en X para no nacer uno encima del otro.
-    // (17/09) Nacian en 160 / 200 / 240, o sea FUERA de la franja muerta de la
-    // camara (CAM_DEAD_ZONE_RIGHT = 120). Como la camara sigue al que mas
-    // avanzo, el nivel arrancaba solo: 40px de scroll involuntario con 2
-    // jugadores y 120px con 4. Ahora nacen pegados al P1 y todos adentro.
-    {
-        const s16 spreadX = (nPl > 2) ? 26 : 64;   // 104 / 66-92-118
-        for (u8 k = 1; k < nPl; k++) {
-            initPlayer(pls[k], playerChar(k), playerJoy(k), PAL1,
-                       (s16)(40 + k * spreadX), 182);
-            setPlayerRightBound(pls[k], SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
-        }
+    // Jugador 2: nace pegado al P1, adentro de la franja muerta de la camara (CAM_DEAD_ZONE_RIGHT = 120) para que
+    // el nivel no arranque solo con scroll involuntario (17/09).
+    if (nPl >= 2) {
+        initPlayer(pls[1], playerChar(1), playerJoy(1), PAL1, 104, 182);
+        setPlayerRightBound(pls[1], SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W);
     }
 
     // --- April (rehén) atada al fondo de la sala ---
@@ -5554,17 +5766,27 @@ SceneId showScene12() {
     static const s16 APRIL_FOOT_OFFSET = 58;
     Sprite* aprilSpr = SPR_addSprite(&april, APRIL_WORLD_X /*cámara en 0 al inicio*/,
                                      APRIL_LANE_Y - APRIL_FOOT_OFFSET,
-                                     // (15/10) PAL2: la hoja nueva viene con la
-                                     // paleta del fuego y los foot soldiers. En
-                                     // PAL1 cambiaba de color segun la tortuga.
-                                     TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
+                                     // (15/12) PAL0: el arte nuevo de April esta pintado con la
+                                     // paleta de la sala (tools/gen_april_l12.py). (15/10) Antes
+                                     // PAL2 (la del fuego y los foot soldiers); en PAL1 cambiaba
+                                     // de color segun la tortuga.
+                                     TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
     if (aprilSpr) SPR_setDepth(aprilSpr, -APRIL_LANE_Y);
-    u16 aprilTimer = 0;
+    // (09/12) April NO se mueve todo el tiempo: queda quieta (cuadro 0, sin
+    // bobbing) y cada 3-4 segundos hace su animacion (los 2 cuadros del balanceo
+    // + el bobbing) durante APRIL_ANIM_TICKS cuadros = 3 vueltas de la hoja
+    // (2 cuadros x 12 ticks), asi vuelve a la pose de reposo sin salto.
+    // aprilTimer cuenta hacia atras en reposo (3 s + 0..1 s) y hacia arriba durante la animacion.
+    static const u16 APRIL_ANIM_TICKS = 72;
+    const u16 aprilFps = IS_PAL_SYSTEM ? 50 : 60;
+    u16 aprilTimer = aprilFps * 2;          // la primera vez, a los ~2 s
+    bool aprilPlaying = FALSE;
+    if (aprilSpr) { SPR_setAutoAnimation(aprilSpr, FALSE); SPR_setFrame(aprilSpr, 0); }
 
     // --- HUD dinámico: barra de vida + vidas + puntaje ---
     // Mismo esquema que el nivel 1: texto con hud_font en PAL1 (paleta de las
     // tortugas, ya cargada por initPlayer).
-    VDP_loadFont(&hud_font, DMA);
+    VDP_loadFont(LRESLAT(hud_font), DMA);
     VDP_setTextPlane(BG_A);
     VDP_setTextPriority(1);
     VDP_setTextPalette(PAL1);
@@ -5662,7 +5884,7 @@ SceneId showScene12() {
     levelFadeIn(bg_test.palette->data,
                 playerSheetPalette(),
                 enemySheetPalette(),
-                foot_soldier_white.palette->data);
+                foot_soldier_white_mega.palette->data);
 
     // "Help me!" de April apenas se revela la sala (2da parte del nivel 1).
     // CH2 (no CH4: SOUND_PCM_CH4 no existe de verdad en el driver XGM2 de
@@ -5688,6 +5910,7 @@ SceneId showScene12() {
     SceneId jump = PAUSE_NO_JUMP;   // (26/09) nivel elegido en el menu de pausa
     pauseReset();
     idleMissileReset();
+    hurryReset();
     playerBadgeReset();   // (12/11)
     bossVoReset();
     while (1) {
@@ -5703,8 +5926,13 @@ SceneId showScene12() {
         if (cutScene > 0) {
             // La tortuga viva se congela observando; la caída (game over) queda
             // tirada como estaba.
-            for (u8 k = 0; k < nPl; k++)
-                if (!isPlayerGameOver(pls[k])) playerCutsceneWatch(pls[k]);
+            // (09/12) Si estaba en el aire (saltando cuando cayo Rocksteady) primero termina de caer, sin control; recien
+            // al tocar el piso se congela. Antes quedaba colgado a media altura durante toda la cutscene.
+            for (u8 k = 0; k < nPl; k++) {
+                if (isPlayerGameOver(pls[k])) continue;
+                if (playerAirborne(pls[k])) playerUpdateNoInput(pls[k]);
+                else                        playerCutsceneWatch(pls[k]);
+            }
         } else {
             for (u8 k = 0; k < nPl; k++) updatePlayer(pls[k]);
             idleMissileHold(phase == 3);               // (12/11) no en la entrada/pelea del jefe
@@ -5746,6 +5974,9 @@ SceneId showScene12() {
             if (newCam < 0) newCam = 0;
             if (newCam < cameraX) cameraX = newCam;   // retroceder en la sala
         }
+
+        // (06/12) "HURRY UP!": no en la pelea contra Rocksteady (fase 3) ni en la cutscene del final.
+        hurryUpdate(cameraX, 0, phase != 3 && cutScene == 0 && !win);
 
         // 3. Notificar a cada jugador la cámara y los bordes de movimiento.
         s16 rightBound = cameraX + SCREEN_PIXEL_WIDTH - PLAYER_SPRITE_W;
@@ -5987,7 +6218,7 @@ SceneId showScene12() {
                             // globo) MÁS el offset a la izquierda del centro.
                             s16 bubbleX  = (boss.x - cameraX) + ROCKSTEADY_FRAME_W / 2
                                            - BOSS_BUBBLE_W / 2 + BOSS_BUBBLE_X_OFFSET;
-                            sayBubble = SPR_addSprite(&say_your_prayers,
+                            sayBubble = SPR_addSprite(LRES(say_your_prayers),
                                                       bubbleX, bubbleY,
                                                       TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
                             if (sayBubble) {
@@ -6202,8 +6433,8 @@ SceneId showScene12() {
         // PCM, se gana bajando los FM (mismo criterio de mezcla que en audio.res).
         if (boss.state == ROCKSTEADY_DEAD && bossMusicVol > VOL_MUSIC_BOSS_DUCK) {
             bossMusicVol = VOL_MUSIC_BOSS_DUCK;
-            XGM2_setFMVolume(VOL_MUSIC_BOSS_DUCK);
-            XGM2_setPSGVolume(VOL_MUSIC_BOSS_DUCK);
+            XGM2_setFMVolume(musicScaleVol(VOL_MUSIC_BOSS_DUCK));   // (11/12) volumen de OPTIONS
+            XGM2_setPSGVolume(musicScaleVol(VOL_MUSIC_BOSS_DUCK));
         }
 
         // 5d. Balas del disparo del jefe.
@@ -6316,7 +6547,7 @@ SceneId showScene12() {
                 if (!enemyCanHitPlayer(e, pls[k])) continue;   // (15/10)
                 if (!enemyTryHitPlayerBox(e, getPlayerHurtX(pls[k]), getPlayerY(pls[k]),
                                           PLAYER_BODY_HALF_W)) continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                enemyHitPlayerSfx(e);   // (15/12) hit_turtles, o la cuchillada del arcade
                 enemyDamagePlayer(e, pls[k]);
                 break;
             }
@@ -6325,8 +6556,8 @@ SceneId showScene12() {
         // 6c. Shurikens → ataque del jugador (rompe proyectiles) y → jugadores.
         {
             for (u8 k = 0; k < nPl; k++) {
-                if (shurikenBreakByPlayerAttack(pls[k]))
-                    XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                if (shurikenBreakByPlayerAttack(pls[k]))   // (08/12) romper en el aire: el golpe de los robots del latigo
+                    XGM2_playPCMEx(baxter_hit_sfx, sizeof(baxter_hit_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
             }
         }
         {
@@ -6334,7 +6565,7 @@ SceneId showScene12() {
             for (u8 k = 0; k < nPl; k++) {
                 if (!playerCanBeHit(pls[k])) continue;
                 if (!shurikenCheckHitPlayer(getPlayerWorldX(pls[k]), getPlayerY(pls[k]), &hitX)) continue;
-                XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+                shurikenHitPlayerSfx();   // (15/12) hit_turtles, o la cuchillada del arcade si es el cuchillo
                 if (shurikenLastHitLight()) damagePlayerLight(pls[k], hitX);   // (01/11) shuriken y cuchillo: reaccion liviana
                 else                        damagePlayer(pls[k], hitX);
             }
@@ -6379,11 +6610,24 @@ SceneId showScene12() {
 
         for (u8 k = 0; k < nPl; k++) hudPlayerUpdate(&huds[k]);
 
-        // 6d-bis. April (rehén): bobbing suave de "respirando".
+        // 6d-bis. April (rehén): quieta, y cada 3-4 s hace su animacion
+        // (balanceo + bobbing suave de "respirando") durante APRIL_ANIM_TICKS.
         {
-            s16 bob = (s16)((aprilTimer >> 3) & 7);
-            if (bob > 3) bob = 7 - bob;
-            aprilTimer++;
+            s16 bob = 0;
+            if (aprilPlaying) {
+                bob = (s16)((aprilTimer >> 3) & 7);
+                if (bob > 3) bob = 7 - bob;
+                if (++aprilTimer >= APRIL_ANIM_TICKS) {
+                    aprilPlaying = FALSE;
+                    bob = 0;
+                    if (aprilSpr) { SPR_setAutoAnimation(aprilSpr, FALSE); SPR_setFrame(aprilSpr, 0); }
+                    aprilTimer = (u16)(aprilFps * 3 + (random() % aprilFps));   // proxima en 3-4 s
+                }
+            } else if (aprilTimer > 0 && --aprilTimer == 0) {
+                aprilPlaying = TRUE;
+                aprilTimer = 0;
+                if (aprilSpr) { SPR_setFrame(aprilSpr, 0); SPR_setAutoAnimation(aprilSpr, TRUE); }
+            }
             if (aprilSpr)
                 SPR_setPosition(aprilSpr, APRIL_WORLD_X - cameraX,
                                 APRIL_LANE_Y - APRIL_FOOT_OFFSET + bob - 2);
@@ -6477,10 +6721,12 @@ SceneId showScene12() {
             while (PAL_isDoingFade()) SYS_doVBlankProcess();
         }
 
+        hurryRelease();
         clearSceneEx(TRUE);
         return SCENE_ENDING;
     }
 
+    hurryRelease();
     clearScene();
     return (jump != PAUSE_NO_JUMP) ? jump : SCENE_GAME_OVER;
 }
@@ -6553,10 +6799,6 @@ SceneId showEnding() {
         u8 n = 0;
         chars[n++] = personajeSeleccionado & 3;
         if (cantidadJugadores >= 2) chars[n++] = personaje2Seleccionado & 3;
-        if (cantidadJugadores >= 4) {
-            chars[n++] = personaje3Seleccionado & 3;
-            chars[n++] = personaje4Seleccionado & 3;
-        }
         u8 shown = 0;   // mascara de tortugas ya puestas
         for (u8 i = 0; i < n; i++) {
             u8 c = chars[i];

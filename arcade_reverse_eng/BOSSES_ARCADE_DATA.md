@@ -265,3 +265,97 @@ escala es la cantidad de cuadros (proteccion, esperas, duraciones de animaciones
    de Krang).
 5. Vida de Krang = 52 (+2/jugador); Granitor 40 (+2/jugador); Traag 40 (+1/jugador).
 6. Opcional: velocidades y salto a las proporciones del arcade.
+
+## 8. Krang completo (10/12): lo que faltaba para rehacerlo igual que el arcade
+
+Volcado con `Claude outputs/krang_rip/kdump.py` (ROM) y el rip de `tools/rip_arcade.py` (lasers=0x00F760:4,
+fist=0x00F674:2, body=0x00EC98:16, area 9). El arcade mira a la IZQUIERDA por defecto: `x` de las cajas negativo =
+adelante.
+
+Animaciones de Krang (tiempos por cuadro y caja de cuerpo `media ancho x alto` de body_boxes 0x053756):
+
+| Anim | Uso | Cuadros (ticks) | Caja de cuerpo |
+|---|---|---|---|
+| 0 | quieto | 1 | 32x118 |
+| 2 | entrada (brazos) | 32,14,18,8,12,8,12,8 = 112 | 32x118 |
+| 3 | caminar (loop) | 12,12,16,12,12,16 = 80 | 29x112, 22x118, 34x118, 36x112, 38x118, 22x118 |
+| 4 | patada | 2,4,8,16 = 30 (vuelve a la 0) | 38x118, 21x112, 16x112, 16x112 |
+| 5 / 15 | apuntar lasers | 12 x 1 / 8 x 1 (se queda en el ultimo) | 32x118 |
+| 6 | preparar el puño | 5,8,1 = 14 | 32x106 |
+| 7 | pose | 8,14,8,14 = 44 | 32x106 |
+| 8 | golpeado | 8 x 4 = 32 | 48x104 |
+| 9 | cuerpo amarillo, despues la cabeza en el piso | 96, 1 | 32x106, 0 |
+| 10 | la cabeza hablando | 8,8,24,8,8,40,8,8,8,8,8,64 = 200 | – |
+| 11 / 12 | la cabeza baja / se va volando (loop) | 0,4,4 / 4,4 | – |
+| 13 | shock del ultimo golpe (normal / amarillo, loop) | 8 x 3 = 24 | 48x104 |
+| 14 | brazo estirado tras lanzar el puño | 0 + 8 x 1 (queda en el ultimo) | 32x118 |
+
+Puño (`krang_fist_animations` 0x00F674): anim 0 = 8 cuadros quieto en el brazo, sin caja (no pega); anim 1 = 5 cuadros
+de 3 ticks en loop (puño solo, chispa, chispa grande, bola, estela) con caja (x 0, y 2, ancho 10, alto 5, prof 10).
+
+Rayos (`krang_laser_animations` 0x00F760): anims 0 y 1 (angulos 0 y 1) un cuadro con caja (0, 8, 4, 4, 8); anim 2
+(angulo 2) cuadros de 2 ticks con cajas de 2..8 de ancho los primeros 14; anim 3 = la chispa del piso, 13 pasos de 2
+ticks, caja (0, 8, 2..8, 2..4, 8) los primeros 7 pasos (14 cuadros). La chispa la deja el rayo de delay 0, que es el
+ULTIMO creado y el PRIMERO en salir. Los rayos tienen la caja activa desde que nacen (`flags |= 0x84`), tambien
+mientras esperan su turno en los ojos.
+
+Otras tablas: `krang_hover_heights` 0x00E48A (32 valores, 0..0x2000 ida y vuelta, se suman a 0x4000 = la cabeza flota
+entre 64 y 96 px, periodo 64 cuadros); `boss_explosion_x/height` 0x010F1C: (0,16) (-40,64) (40,64) (-80,4) (80,0)
+(0,0) (-80,56) (80,56) (-40,0) (40,0) px; `krang_explode_start` espera 0x8C = 140 cuadros, despues anim 9 y una
+explosion cada 14 cuadros (10), y recien entonces `krang_escape` (anim 10 con "I'm invincible!", baja con 0x280 -
+0x20/cuadro, despega a 0x500 hasta 0xF000).
+
+Colision (`check_attacks`): profundidad `|dy| <= attack_depth + depth del otro` (tortuga 4, Krang 9); horizontal
+`|x_ataque - x_otro| <= attack_width + media caja`; altura: el ataque es `[y - alto, y + alto]` y el cuerpo
+`[0, alto de la caja]` desde los pies. El ataque de Krang a una tortuga en el aire tambien entra si las alturas se tocan.
+
+Detalle del arcade que se respeta: `krang_count_down` corre dentro de los lasers, asi que si el `hit_delay` de un golpe
+anterior se agota mientras dispara, vuelve a ser golpeable aunque `krang_lasers_fire` lo haya bajado.
+
+## 9. Bebop completo (11/12): la pelea del 2-1 igual que el arcade
+
+Fuente: `objects/states.c` del port de PC (enemy_bebop_*, 13454-14909) y la ROM (`bdump.py`). Bebop mira a la
+IZQUIERDA por defecto en el arcade (x negativo = adelante). Velocidades en Q8 (0x100 = 1 px/cuadro, 60 cuadros/s).
+
+Vida (barras << 8 | vida) por dificultad 0..7 (dip + jugadores; nosotros: 1 jugador NORMAL = 2, +1 por jugador o ARCADE):
+
+| Tabla | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| bebop_health 0x054756 (2-1) | 0xC0A | 0xC0A | 0xF0A | 0x120C | 0x150C | 0x180C | 0x180E | 0x1B10 |
+| bebop_health_2 0x054776 (garage; y la vida al levantarse, salvo area 3) | 0xC0A | 0xC0A | 0xC0A | 0xF0C | 0x120C | 0x150C | 0x1510 | 0x1812 |
+
+Golpe de tortuga (turtle_attack_damages): comun 0x302, patada voladora 0x106, especiales 0x307/0x107/0x207. El byte bajo
+se resta de la vida; si la vida no alcanza: vida 0 y se restan barras (byte alto). Vida 0 con barras = CAE; las dos en 0 =
+MUERE. 1 jugador NORMAL: 15 barras / 10 de vida = cae cada 5 golpes comunes, 25 golpes en total.
+
+PENSAR (cada cuadro): objetivo = la tortuga mas cercana, revisado cada 16 cuadros. Si la tortuga no esta siendo golpeada y
+Bebop esta en pantalla: a 40 px o mas, el ataque del plan si `random(100) < chance`, |dy| <= alcance_y y dx <= alcance_x;
+a menos de 40 px y |dy| < 5, golpe. Si no ataca y `move_time` llego a 0, plan nuevo:
+
+| Plan | bebop_far_moves 0x050602 | Movida | bebop_attacks 0x0505E2 (dy, dx, ataque, chance) |
+|---|---|---|---|
+| 0 | 40% | 240 cuadros hacia 0x50 delante de la tortuga (de su lado), apunta cada 4: velocidad 0x200, x/2 (x/4 con dx <= 0x50), y/2 con dy <= 2 | 6, 192, disparo, 40 |
+| 1 | 35% | 240 cuadros hacia 0x30 delante a 0x180 mientras dy > 4; alineado se planta | 6, 44, golpe, 40 |
+| 2 | 10% | 240 cuadros: a su lane a 0x100, despues hacia ella a 0x80 (0x100 con dx >= 0x50) | 16, 128, embestida, 30 |
+| 3 | 15% | 120 cuadros parado mirandola, una de 4 poses al azar | 6, 192, disparo, 40 |
+
+Ataques:
+- GOLPE (anim 0x05A9BE): cuadros 1,1,1,1,1,1,10 + punch_delay cada uno (3; 1 al contragolpear = 37 / 23 cuadros). Cuadro 5:
+  caja (-24, 40, 16, 8, prof 6); cuadro 6: (-24, 72, 16, 8, 6) = le pega a la que salta. Dano 0x203, attack 7 (vuela).
+  Contragolpe: avanza 0x80 por cuadro mientras dx >= 40; con 2 o mas tortugas no se le puede pegar hasta que termina.
+  Al terminar: move_time 0 (plan nuevo).
+- EMBESTIDA: 30 cuadros preparandose, corre a 0x380 hasta la pared siguiendo la lane a 0x200 (si dy >= 3); caja
+  (-8, 32, 16, 16, 4), dano 0x103, attack 7. Intocable de punta a punta. En la pared: plan 0 (al frente de la tortuga).
+- DISPARO: aros a los 20, 32 y 44 cuadros (sonido 2 cada uno); despues, plan nuevo. bebop_shot_record: 54 px adelante,
+  altura 7, 0x400 por cuadro, dano 0x401, attack 0 (golpe liviano); atraviesa hasta salir de pantalla. Caja del aro
+  (0, 32, 4, alto, 6) con alto 4, 8 .. 24 (crece cada 8 cuadros).
+
+Reacciones (enemy_bebop_hit, sonido 0x82; desde el golpe no se le puede pegar hasta que empieza el contragolpe):
+- De frente: flinch 18 cuadros (6,6,6) y contragolpe rapido (plan 1). Por la espalda: trastabilla 48 y contragolpe.
+- CAE: arco 0x050D98 (x 0x400 hacia atras con freno 16, altura +0x200 y gravedad -0x40 hasta -0x400 = ~16 cuadros en el
+  aire, sube 8 px), desliza (anim 6), 20 cuadros tirado, recupera la vida, se levanta (anim 24) y contragolpea.
+- MUERE: el mismo arco, desliza 8, parpadea 120 (invierte la visibilidad cada cuadro mientras la cuenta & 0x10 == 0).
+- Parpadeo de color con 6 barras o menos, cada 4 cuadros (frame_count & 4).
+
+Cuerpo: body_boxes de todos sus cuadros de pie = media ancho 14, alto 68, profundidad 4 (las tortugas le pegan con
+lane +-8).

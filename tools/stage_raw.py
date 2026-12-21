@@ -96,3 +96,107 @@ def build_cols(png, out_dir, name):
         f.write(struct.pack('>%dH' % len(off), *off))
     print(f'{len(uniq)} columnas unicas: {len(data) * 2 + len(off) * 2} bytes (mapa entero {TW * TH * 2})')
     return n, worst
+
+
+# =============================================================================
+# (18/12, DEVLOG 467) Ayudas para los fondos de las patinetas (gen_level6_skate_cols.py)
+# =============================================================================
+
+def unify_md_equivalent(img):
+    """Los indices de la paleta que la Mega Drive ve IGUAL (rescomp trunca cada canal con >> 5) pasan al mas chico.
+    Es SIN PERDIDA en la consola (mismo color en pantalla) y hace que tiles que solo difieren en esos indices cuenten
+    como uno. Nunca se mezcla un indice con el 0 (transparente). Devuelve (imagen P nueva, {indice: indice})."""
+    import numpy as np
+    pal = img.getpalette()[:48]
+    seen, m = {}, {}
+    for i in range(16):
+        k = tuple(pal[i * 3 + c] >> 5 for c in range(3))
+        j = seen.setdefault(k, i)
+        m[i] = j if (i == 0 or j != 0) else i
+    lut = np.array([m[i] for i in range(16)] + [0] * 240, np.uint8)
+    out = Image.fromarray(lut[np.array(img)], 'P')
+    out.putpalette(img.getpalette())
+    return out, m
+
+
+def static_slots(cells, TW, TH, wrap_w, junctions, win=46):
+    """Slot FIJO de VRAM para cada tile (el mismo para todo el recorrido), tal que dos tiles que alguna vez estan a la
+    vez en ventana (win columnas seguidas) nunca comparten slot. La ruta se repite (columnas 0..wrap_w-1, ciclica) y desde
+    cualquiera de las columnas 'junctions' sigue el tramo final (columnas wrap_w..TW-1, la ultima se queda). El tile 0 (vacio)
+    toma el slot 0 y no cuenta. Devuelve (slot_de_cada_tile [len = n tiles], cantidad de slots usados contando el 0)."""
+    import numpy as np
+    tiles_of = []
+    ntile = 0
+    for c in range(TW):
+        s = set(cells[r * TW + c] & 0x1FFF for r in range(TH)) - {0}
+        tiles_of.append(s)
+        if s: ntile = max(ntile, max(s) + 1)
+    U = np.zeros((ntile, TW), bool)
+    for c, s in enumerate(tiles_of):
+        for t in s: U[t, c] = True
+    seqs = [[(p + k) % wrap_w for k in range(win)] for p in range(wrap_w)]      # ventanas de la ruta ciclica
+    tail = list(range(wrap_w, TW))
+    for j in junctions:
+        seq = [(j - win + 1 + k) % wrap_w for k in range(win - 1)] + tail + [TW - 1] * win
+        for p in range(len(seq) - win + 1):
+            seqs.append(seq[p:p + win])
+    L = np.zeros((ntile, len(seqs)), np.float32)
+    for k, cols in enumerate(seqs):
+        L[:, k] = U[:, sorted(set(cols))].any(1)
+    adj = (L @ L.T) > 0
+    np.fill_diagonal(adj, False)
+    used = U.any(1)
+    # DSATUR
+    slot = np.full(ntile, -1, int)
+    deg = adj.sum(1)
+    sat = [set() for _ in range(ntile)]
+    todo = set(int(t) for t in np.nonzero(used)[0])
+    while todo:
+        t = max(todo, key=lambda x: (len(sat[x]), deg[x], -x))
+        c = 1
+        while c in sat[t]: c += 1
+        slot[t] = c
+        todo.discard(t)
+        for u in np.nonzero(adj[t])[0]:
+            sat[int(u)].add(c)
+    slot[~used] = 0
+    # verificacion independiente: en cada ventana, tiles distintos -> slots distintos
+    for cols in seqs:
+        ts = set()
+        for c in set(cols): ts |= tiles_of[c]
+        ss = [int(slot[t]) for t in ts]
+        assert len(ss) == len(set(ss)), 'dos tiles de una misma ventana comparten slot'
+    return slot, int(slot.max()) + 1, max(len(set().union(*[tiles_of[c] for c in set(cols)])) for cols in seqs)
+
+
+def build_cols_static(png, out_dir, name, wrap_w, junctions, win=46):
+    """build_cols + el cache ESTATICO (ver static_slots). Ademas de <name>_cols/_coloff/_tiles/_map escribe:
+       <name>_rcols.bin   mismas columnas unicas (mismo desplazamiento que _coloff) pero RESUELTAS: por celda los flips
+                          (bits 11/12 de un atributo) + el slot fijo del tile; el tile vacio es el slot 0.
+       <name>_up.bin      por columna unica: n y los n tiles distintos (no vacios) que usa (u16).
+       <name>_upoff.bin   por columna de la imagen: donde empieza su lista en _up (u16).
+       <name>_slot.bin    por tile: su slot fijo (u16).
+    Devuelve (cantidad de tiles, cantidad de slots incluido el 0)."""
+    n, worst = build_cols(png, out_dir, name)
+    cells, TW, TH = build.cells
+    slot, nslots, wmax = static_slots(cells, TW, TH, wrap_w, junctions, win)
+    uniq, up, upoff, rc = {}, [], [], []
+    for c in range(TW):
+        col = tuple(cells[r * TW + c] for r in range(TH))
+        if col not in uniq:
+            ts = sorted(set(e & 0x1FFF for e in col) - {0})
+            uniq[col] = len(up)
+            up.extend([len(ts)] + ts)
+            rc.extend(((e & 0x6000) >> 2) | int(slot[e & 0x1FFF]) if (e & 0x1FFF) else 0 for e in col)
+        upoff.append(uniq[col])
+    assert len(up) < 65536 and len(rc) < 65536
+    nt = len(slot)
+    # la tabla de slots cubre TODOS los tiles del tileset (los que ninguna columna usa quedan en 0)
+    nt = max(nt, n)
+    slots16 = [int(slot[i]) if i < len(slot) else 0 for i in range(nt)]
+    for fn, data in (('_rcols', rc), ('_up', up), ('_upoff', upoff), ('_slot', slots16)):
+        with open(os.path.join(out_dir, name + fn + '.bin'), 'wb') as f:
+            f.write(struct.pack('>%dH' % len(data), *data))
+    print(f'cache estatico: {nslots} slots (peor ventana de {win} columnas: {wmax} tiles), '
+          f'rcols {len(rc) * 2} B + up {len(up) * 2} B + upoff {len(upoff) * 2} B + slot {len(slots16) * 2} B')
+    return n, nslots

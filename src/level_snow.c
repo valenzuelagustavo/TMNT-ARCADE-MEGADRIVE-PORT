@@ -1,3 +1,7 @@
+#include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 // ===========================================================================
 // level_snow.c - Scene 3-1: CENTRAL PARK con nieve (del port de NES) (21/10)
 // ===========================================================================
@@ -50,6 +54,7 @@
 #include "level1_far.h"      // (30/11) sprites mudados a FAR
 #include "tora.h"              // (23/10) el jefe y las esferas de hielo
 #include "level_snow_far.h"    // (23/10, mapper) snow_disco, snow_disco_sh, (30/11) bg_snow_tiles
+#include "snow_drill.h"        // (11/12) la perforadora de la que sale Tora
 #include "frosty.h"             // (27/10) el muneco de nieve robot
 #include "baxter_res.h"         // (23/10) baxter_boom / rat_boom: el disco explota
 #include "boss_vo.h"            // (24/10) la voz de Tora antes del tema
@@ -75,13 +80,12 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 // caiga alguno y a los 2,5 s sin nadie vivo lo saltea.
 // (16/11) 3/3 -> 5/4: el piso nuevo (todo nieve) libero 112 tiles de VRAM de fondo (bgSlots 496 -> 384), asi
 // que con 2 jugadores quedan ~723 tiles de sprites (2 tortugas 128 + retratos 32 + 4 soldiers ~224 + los
-// 28 copos y el tractor). Con 3-4 jugadores sigue en 3 (LVLSNOW_MAX_ALIVE_4P). Ojo con el limite de
+// 28 copos y el tractor). Ojo con el limite de
 // sprites por linea (copos + soldiers): si parpadea, bajar a 4/3.
 // (23/11) 1P 5 -> 4: la oleada de 5 (x 2700) juntaba 5 foot soldiers a la vez; ahora entran 4 y el quinto espera a que caiga uno.
 #define LVLSNOW_MAX_ALIVE_1P   4
 // (17/11) 2P 4 -> 3: con 2 jugadores se sentian ralentizaciones (CPU/DMA, no VRAM). 1P queda en 5.
 #define LVLSNOW_MAX_ALIVE_2P   3
-#define LVLSNOW_MAX_ALIVE_4P   3
 // (22/10) EL TRACTOR (SP_TRACTOR, ver mas abajo) es una oleada propia: con la
 // camara clavada cruza de derecha a izquierda y recien al salir se suelta la
 // camara. Sale solo con la pantalla SIN soldiers (y la oleada siguiente no
@@ -103,16 +107,18 @@ static s16 a16(s16 v) { return (v < 0) ? (s16)-v : v; }
 #define FY SP_FROSTY
 static const StageWave wavesSnow[] = {
     {  450,  270, 2, { P, P },             { +1, -1 },                 { 0 } },
-    {  760,  580, 3, { O, O, O },          { +1, +1, -1 },             { 0 } },   // (29/11) 3 que tiran estrellas, junto al tacho (x 790)
+    {  760,  580, 3, { O, O, O },          { +1, +1, -1 },             { 0 } },   // (29/11) 3 que tiran estrellas, junto al tacho (x 790). (20/12) O = el foot de HIELO (celeste, tira bolas de nieve)
     { 1000,  850, 1, { TR },               { +1 },                     { 0 } },
     { 1130, 1050, 1, { FY },               { +1 },                     { 0 } },   // (27/10) Frosty, pasado el tractor
-    { 1420, 1240, 3, { P, P, P },          { +1, +1, -1 },             { 0 } },
+    { 1420, 1240, 3, { P, O, P },          { +1, +1, -1 },             { 0 } },   // (20/12) mezcla con los de hielo
     { 1640, 1480, 1, { RN },               { +1 },                     { 0 } },   // (24/10) lluvia
-    { 1880, 1700, 4, { P, P, P, P },       { +1, -1, +1, -1 },         { 0 } },
+    { 1880, 1700, 4, { O, P, O, P },       { +1, -1, +1, -1 },         { 0 } },   // (20/12) mezcla
+    { 2085, 1905, 3, { O, O, O },          { +1, -1, +1 },             { 0 } },   // (20/12) NUEVA: el tramo 1880-2290 (410 px) quedaba sin enemigos
     { 2290, 2140, 1, { TR },               { +1 },                     { 0 } },
     { 2480, 2330, 1, { RN },               { +1 },                     { 0 } },   // (24/10) lluvia
-    { 2700, 2520, 5, { P, P, P, P, P },    { +1, +1, -1, +1, -1 },     { 0 } },
-    { 3060, 2880, 4, { P, P, P, P },       { +1, -1, +1, -1 },         { 0 } },   // (24/10) 6 -> 4
+    { 2700, 2520, 5, { P, O, P, O, P },    { +1, +1, -1, +1, -1 },     { 0 } },   // (20/12) mezcla
+    { 2880, 2700, 3, { O, O, O },          { +1, -1, +1 },             { 0 } },   // (20/12) NUEVA: el tramo 2700-3060 (360 px) quedaba sin enemigos
+    { 3060, 2880, 4, { P, O, P, O },       { +1, -1, +1, -1 },         { 0 } },   // (24/10) 6 -> 4. (20/12) mezcla
 };
 #undef P
 #undef O
@@ -144,7 +150,7 @@ static const StageBands snowBands = {
 // ---------------------------------------------------------------------------
 #define SNOW_N_MANY        28      // copos con 1 jugador
 #define SNOW_N_TWO         18      // (17/11) con 2 jugadores (antes 28): ralentizaciones, menos sprites que actualizar
-#define SNOW_N_FEW         12      // con 3-4 (menos sprites de VDP libres)
+#define SNOW_N_FEW         12      // durante el jefe (menos sprites de VDP libres)
 #define SNOW_N             SNOW_N_MANY
 #define SNOW_NEAR_DIV       3      // 1 de cada 3 es de los cercanos
 #define SNOW_TOP           32      // debajo del HUD (filas 0-3)
@@ -365,7 +371,18 @@ static bool tracStart(s16 camX) {
     return TRUE;
 }
 
+// (19/12) El tractor al atropellar: el golpe (hit_turtles, CH3) y, unos cuadros despues, el "Shell shock!" de las tortugas (CH2, prio 13:
+// pisa al grito de vida perdida que ya puso playerEnterKO; si era la ultima vida es el mismo VO y solo se reinicia).
+#define TRAC_VO_DELAY   10
+static u8 tracVoT;
+
+static void tracVoTick(void) {
+    if (tracVoT && --tracVoT == 0)
+        XGM2_playPCMEx(shell_shock_vo, sizeof(shell_shock_vo), SOUND_PCM_CH2, 13, TRUE, FALSE);
+}
+
 static void tracUpdate(Player** pls, u8 nPl, s16 camX) {
+    tracVoTick();
     if (!trac.on) return;
     trac.xq -= TRAC_SPEED_Q4;
     trac.t++;
@@ -398,6 +415,8 @@ static void tracUpdate(Player** pls, u8 nPl, s16 camX) {
         // viene de la derecha: la empuja hacia la izquierda
         playerHitBarsKnockdown(pls[k], (s16)(pcx + 16), TRAC_BARS);
         trac.hitMask |= (u8)(1 << k);
+        XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
+        tracVoT = TRAC_VO_DELAY;
     }
 }
 
@@ -546,8 +565,8 @@ static void mhUpdate(Player** pls, u8 nPl, s16 camX) {
     if (talking < 0) {
         if (mhBubble) { SPR_releaseSprite(mhBubble); mhBubble = NULL; }
     } else {
-        if (!mhBubble && sprVramFits(light_out_bubble.maxNumTile)) {
-            mhBubble = SPR_addSprite(&light_out_bubble, -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
+        if (!mhBubble && sprVramFits(LRES(light_out_bubble)->maxNumTile)) {
+            mhBubble = SPR_addSprite(LRES(light_out_bubble), -128, -128, TILE_ATTR(PAL1, FALSE, FALSE, FALSE));
             XGM2_playPCMEx(who_put_light_vo, sizeof(who_put_light_vo), SOUND_PCM_CH2, 15, TRUE, FALSE);
         }
         if (mhBubble) {
@@ -563,11 +582,14 @@ static void mhUpdate(Player** pls, u8 nPl, s16 camX) {
 
     // Las tapas que tiran (como en el 2-1): un golpe cuerpo a cuerpo las
     // devuelve y ahi barren soldiers; si no, pegan a las tortugas.
+    // (10/12) Ralentizaciones: sin ninguna tapa en vuelo (casi todo el nivel: las alcantarillas estan al principio) no hay nada que
+    // mover ni con que chocar; antes se recorrian igual los soldiers y las tortugas en cada cuadro. Mismo resultado.
+    if (!lidAnyActive()) return;
     lidUpdate(camX, stageCamY);
     for (u8 k = 0; k < nPl; k++)
         if (lidReflectByPlayerAttack(pls[k], (s8)k))
             XGM2_playPCMEx(hit_turtles, sizeof(hit_turtles), SOUND_PCM_CH3, 15, TRUE, FALSE);
-    Enemy* en = stageEnemies();
+    Enemy* en = lidAnyFriendly() ? stageEnemies() : NULL;   // (10/12) solo una tapa devuelta barre soldiers
     for (u16 i = 0; en && i < MAX_ENEMIES; i++) {
         if (!enemyCanBeHit(&en[i])) continue;
         s8 owner = -1;
@@ -752,8 +774,10 @@ static void rainUpdate(Player** pls, u8 nPl, s16 camX) {
 // (snow_disco, 3 cuadros, con su sombra en el piso). Decorado; (23/10) en
 // PAL0, la del fondo, para no parpadear con el jefe. Aparece cuando entra en
 // camara.
+// (11/12) Arte nuevo del artista (56x48 en vez de 64x64, menos VRAM) y corrido a la izquierda: a su derecha sale del piso
+// la perforadora (snow_drill.c) de la que sale Tora.
 // ---------------------------------------------------------------------------
-#define DISCO_X        (LVLSNOW_W - 104)   // centro (mundo)
+#define DISCO_X        (LVLSNOW_W - 176)   // centro (mundo)
 #define DISCO_LANE      150                // donde esta la sombra
 #define DISCO_TOP        54                // borde de arriba (pantalla), sin vaiven
 #define DISCO_ANIM        8
@@ -782,8 +806,9 @@ static void discoUpdate(s16 camX) {
     }
     disco.t++;
     SPR_setFrame(disco.s, (s16)((disco.t / DISCO_ANIM) % 3));
-    SPR_setPosition(disco.s, (s16)(sx - 32),
-                    (s16)(DISCO_TOP + discoBob[(disco.t >> 3) & 15] - stageCamY));
+    // (11/12) celda de 56x48 con la esfera apoyada abajo: su centro queda en DISCO_TOP + 34 (como antes, END_DISCO_CY)
+    SPR_setPosition(disco.s, (s16)(sx - 28),
+                    (s16)(DISCO_TOP + 8 + discoBob[(disco.t >> 3) & 15] - stageCamY));
     if (disco.sh) SPR_setPosition(disco.sh, (s16)(sx - 28), (s16)(DISCO_LANE - 8 - stageCamY));
 }
 
@@ -796,19 +821,86 @@ static void endFlashOff(void);
 static bool endWhite;            // (24/10) flash blanco del final
 static void endRelease(void);
 
+// (11/12) La perforadora (snow_drill.c) sale del piso a la derecha del disco, se abre y de adentro sale Tora.
+// bossPh: 0 = esperando lugar en la VRAM para la perforadora, 1 = temblor / subida / puerta, 2 = Tora ya salio.
+#define SDR_AXIS_WX       (LVLSNOW_W - 72)    // eje de la perforadora (mundo)
+// (11/12) Apoya en la linea de la sombra del disco (DISCO_LANE; antes 204, mas abajo). Como el cuerpo mide ~170 px de alto, la
+// punta del taladro y la parte de arriba quedan por encima del borde de la pantalla / tapadas por el HUD.
+#define SDR_FLOOR_WY      DISCO_LANE
+// (11/12) NO SE CAMINA SOBRE ELLA: entre los costados del cuerpo (+ SDR_WALL_PAD de cada lado) los pies no pasan de SDR_FLOOR_WY +
+// SDR_WALL_FRONT (como los canteros del nivel, tope 156): hay que pasar por delante.
+#define SDR_WALL_PAD      4
+#define SDR_WALL_FRONT    6
+#define SDR_WAIT_MAX      180                 // sin lugar en la VRAM tanto tiempo: Tora entra caminando como antes
+#define TORA_DOOR_WAIT    30                  // frames asomado por la puerta antes de salir
+#define TORA_DOOR_WALK_DX 90                  // cuanto camina hacia la izquierda desde la puerta
+// (13/12) Mientras camina baja este tanto (px): el piso del hueco esta en la linea de la sombra del disco (DISCO_LANE) y Tora
+// quedaba un pixel DETRAS de la esfera cuando se frenaba justo debajo de ella (prof. -y). Asi termina por delante.
+#define TORA_DOOR_DROP    12
+static u8  bossPh;
+static u16 bossPhT;
+
+// (11/12) Con la perforadora ya a la vista: su huella es un obstaculo para las tortugas (y para Tora ya afuera).
+static void drillSolid(void) {
+    if (sdrSolid())
+        stageSolidSet((s16)(sdrBodyL() - SDR_WALL_PAD), (s16)(sdrBodyR() + SDR_WALL_PAD), (s16)(SDR_FLOOR_WY + SDR_WALL_FRONT));
+}
+// Tora sale por la puerta DENTRO de esa huella (su piso del hueco queda en SDR_FLOOR_WY - 1): mientras sale (TORA_ENTER) solo
+// cuenta la tabla del nivel; despues, tambien el obstaculo.
+static s16 toraTopAtSnow(s16 x) { return (tora.state == TORA_ENTER) ? stageWalkTopBase(x) : stageWalkTopAt(x); }
+
 static void bossInitSnow(void) {
     toraInit(&tora);
+    sdrInit();
+    bossPh = 0; bossPhT = 0;
     endReset();             // (23/10) el final con el disco
 }
 
 static void bossStartSnow(s16 camX, s16 levelW) {
-    (void)levelW;
+    (void)levelW; (void)camX;
     // Menos copos: el jefe usa hasta 12 sprites de VDP y cada esfera 8.
     if (!snowOff) snowDestroy();
     snowN = SNOW_N_FEW;
     snowCreate();
-    toraSpawn(&tora, (s16)(camX + 24), (s16)(camX + SCREEN_W - 24),
-              LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, stageWalkTopAt);
+    bossPh = 0; bossPhT = 0;          // (11/12) Tora sale en bossUpdateSnow, cuando se abre la perforadora
+}
+
+// (11/12) Fase de la perforadora. TRUE mientras Tora todavia no esta en juego.
+static bool bossDrillPhase(s16 camX) {
+    const s16 aL = (s16)(camX + 24), aR = (s16)(camX + SCREEN_W - 24);
+    if (bossPh == 0) {
+        bossPhT++;
+        if (sdrStart(SDR_AXIS_WX, SDR_FLOOR_WY)) { bossPh = 1; return TRUE; }
+        if (bossPhT >= SDR_WAIT_MAX) {      // no entra nunca: que el jefe no se pierda
+            toraSpawn(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, stageWalkTopAt);
+            bossPh = 2;
+            return FALSE;
+        }
+        return TRUE;
+    }
+    if (bossPh == 1) {
+        sdrUpdate(camX);
+        drillSolid();
+        if (sdrOpened()) {
+            // Sale por el hueco: asoma tapado por el cuerpo (sdrCover) y despues camina hacia afuera.
+            sdrCover(TRUE);
+            toraSpawnAt(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, toraTopAtSnow,
+                        sdrDoorX(), sdrDoorY(), (s16)(sdrDoorX() - TORA_DOOR_WALK_DX),
+                        (s16)(sdrDoorY() + TORA_DOOR_DROP), TORA_DOOR_WAIT);
+            bossPh = 2;
+        }
+        return TRUE;
+    }
+    // bossPh == 2
+    sdrUpdate(camX);
+    drillSolid();
+    if (!tora.sprite && tora.state == TORA_ENTER) {   // sin VRAM para Tora: se reintenta (la puerta ya solto sus tiles); muerto = GONE, no vuelve
+        toraSpawnAt(&tora, aL, aR, LVLSNOW_WALK_Y_MIN, LVLSNOW_WALK_Y_MAX, toraTopAtSnow,
+                    sdrDoorX(), sdrDoorY(), (s16)(sdrDoorX() - TORA_DOOR_WALK_DX),
+                        (s16)(sdrDoorY() + TORA_DOOR_DROP), TORA_DOOR_WAIT);
+    }
+    if (sdrActive() && !toraDoorWaiting(&tora)) sdrCover(FALSE);    // ya salio: la perforadora vuelve atras de todos
+    return FALSE;
 }
 
 // ---------------------------------------------------------------------------
@@ -1101,6 +1193,7 @@ static bool endUpdate(Player** pls, u8 nPl, s16 camX) {
 }
 
 static bool bossUpdateSnow(Player** pls, u8 nPl, s16 camX) {
+    if (bossDrillPhase(camX)) return FALSE;     // (11/12) todavia sale la perforadora
     toraUpdate(&tora, pls, nPl, camX);
     // (24/10) "Time to put you on ice!" al llegar; el tema entra despues.
     if (toraJustArrived(&tora))
@@ -1114,16 +1207,20 @@ static bool bossUpdateSnow(Player** pls, u8 nPl, s16 camX) {
 
 static bool bossDyingSnow(void) { return toraIsDying(&tora); }
 
-static void bossReleaseSnow(void) { toraRelease(&tora); endRelease(); }
+static void bossReleaseSnow(void) { toraRelease(&tora); endRelease(); sdrRelease(); stageSolidClear(); }
 
 static void lvlSnowInit(void) {
+    enemySetFootIce(TRUE);          // (20/12) el naranja de la nieve es de hielo y tira bolas de nieve (enemy.c)
+    hudFramesToFront();             // (12/12) la perforadora asoma por la franja del HUD: los marcos van por delante
+    stageSolidClear();              // (11/12) la perforadora de una partida anterior
     signsInit();
     trac.on = FALSE;
+    tracVoT = 0;
     trac.s[0] = trac.s[1] = NULL;
     VDP_loadTileData((const u32*) snow_flakes, stageExtraVram(), LVLSNOW_FLAKES, DMA);
     snowCamX = 0;
     snowT    = 0;
-    snowN    = (numJugadores() > 2) ? SNOW_N_FEW : (numJugadores() == 2) ? SNOW_N_TWO : SNOW_N_MANY;
+    snowN    = (numJugadores() == 2) ? SNOW_N_TWO : SNOW_N_MANY;
     for (u16 i = 0; i < SNOW_N; i++) flakes[i].spr = NULL;
     snowCreate();
     mhInit();                       // (23/10) alcantarillas
@@ -1186,6 +1283,8 @@ static void lvlSnowRelease(void) {
     toraIceReleaseAll();
     frostyRelease();                // (27/10)
     discoRelease();
+    sdrRelease();                   // (11/12)
+    stageSolidClear();              // (11/12)
 }
 
 static const StageLevel levelSnow = {
@@ -1199,6 +1298,9 @@ static const StageLevel levelSnow = {
     .walkCols     = LVLSNOW_BG_W,
     .walkYMin     = LVLSNOW_WALK_Y_MIN,
     .walkYMax     = LVLSNOW_WALK_Y_MAX,
+    .waveBgY      = LVLSNOW_RIV_ROW0 * 8,   // (07/12) oleaje del rio (misma ola del sewer), solo las filas de la banda del rio
+    .waveRows     = LVLSNOW_RIV_ROWS,
+    .waveAmp      = 2,
     .waves        = wavesSnow,
     .nWaves       = sizeof(wavesSnow) / sizeof(wavesSnow[0]),
     .bossFeetX    = LVLSNOW_END_FEET_X,
@@ -1218,14 +1320,21 @@ static const StageLevel levelSnow = {
     .nextScene    = SCENE_CUT_CITY,
     .maxAlive1P   = LVLSNOW_MAX_ALIVE_1P,
     .maxAlive2P   = LVLSNOW_MAX_ALIVE_2P,
-    .maxAlive4P   = LVLSNOW_MAX_ALIVE_4P,   // sigue en 3 con 3-4 jugadores
     .specialSpawn = lvlSnowSpecial,     // (22/10) el tractor
     .specialAlive = lvlSnowSpecialAlive,
     .waveBusy     = lvlSnowWaveBusy,    // (27/10) la oleada siguiente espera a Frosty
     .waveAliveCap = lvlSnowWaveAliveCap, // (26/11) ultima oleada: 3 vivos a la vez
     .specialFallback = lvlSnowFallback,
+    // (18/12) Con 2 jugadores la esfera de hielo de Tora (65 tiles + 17 de la sombra) no entraba en la VRAM de sprites (quedaban 75): Tora
+    // levantaba los brazos y no caia nada. El marco del P1 y el de arriba compactos dan +19 tiles (DEVLOG 470).
+    .compactHud   = HUDC_P1_TOP,
 };
 
 SceneId showSceneSnow() {
     return stageLevelRun(&levelSnow);
 }
+#else   // TMNT_LITE
+#include "scenes.h"
+// (07/12) LITE: sin Central Park con nieve; el recorrido sigue en el garage (gameModeSkip tambien lo hace)
+SceneId showSceneSnow() { return SCENE_4_1; }
+#endif // TMNT_FULL

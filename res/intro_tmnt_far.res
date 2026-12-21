@@ -17,3 +17,7 @@ SPRITE intro_nube_chica  "images/intro_tmnt/genesis/intro_nube_chica.png"  11 4 
 //     Filas: 0=Leo 1=Mike 2=Don 3=Raph (mismo orden que personajeSeleccionado).
 //     time 0 = animacion manual desde el codigo. ---
 SPRITE intro_turtles "images/intro_tmnt/genesis/intro_turtles.png" 9 10 FAST 0
+// (17/12) Desde intro_tmnt.res (zona NEAR -> FAR; mas lugar en los primeros 3 MB). pantalla del titulo; solo VDP_loadTileSet / VDP_setTileMapEx con DMA o CPU (intro_arcade.c).
+IMAGE  title_banner  "images/intro_tmnt/genesis/title_banner.png"  NONE
+IMAGE  title_logo    "images/intro_tmnt/genesis/title_logo.png"    NONE
+IMAGE  title_rest    "images/intro_tmnt/genesis/title_rest.png"    NONE

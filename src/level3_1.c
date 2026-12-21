@@ -22,20 +22,25 @@
 // ledgeTop/ledgeBot en stage_level.h).
 //
 // JEFE: BAXTER STOCKMAN (baxter.c). Con las oleadas limpias y la camara en el
-// fondo entra volando por la izquierda; el nivel se gana cuando su nave
-// explota y no quedan ratas. PAL3 es suya.
-// Musica: music_level3 (res/audio.res), el tema del sewer.
+// fondo entra volando por la izquierda; cuando su nave explota y no quedan ratas
+// (04/12) sale SLASH (slash_boss.c: entra nadando por la derecha, salta a la
+// plataforma y pelea solo ahi) y, al hundirse, empieza la escena final.
+// PAL3 es del jefe de turno.
+// Musica: music_level3 (res/audio.res), el tema del sewer; en Mega Mode music_level3_mega (03/12).
 // ===========================================================================
 
 #include <genesis.h>
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "scenes.h"
 #include "level3_1.h"          // pal_sewer, bg_sewer_map, bg_sewer_fg (rescomp)
 #include "level3_1_far.h"      // (18/11) bg_sewer_tiles (FAR)
 #include "level3_1_limits.h"   // lvl31WalkTop (generado)
 #include "level3_1_fgtop.h"    // lvl31FgTopX (generado, tools/gen_level3_1_bg.py)
 #include "stage_level.h"
+#include "hud.h"               // (20/12) HUDC_P1
 #include "enemy.h"             // ENEMY_TYPE_*
 #include "baxter.h"
+#include "slash_boss.h"      // (04/12) Slash: la pelea entre Baxter y la escena final
 #include "props_2_1.h"        // (03/11) pizza_time_bubble
 #include "pizza_far.h"        // (12/11) pizza_box: la caja de pizza de todos los niveles (PAL1, la de las tortugas)
 #include "boss_vo.h"           // (01/10)
@@ -84,11 +89,20 @@ static const StageWave waves31[] = {
     {  204,   32, 3, { H, KN, H }, { +1, -1, +1 }, { 0, 0, 0 } },
     {  332,  160, 3, { SWD, H, KN }, { +1, +1, -1 }, { 0, 0, 0 } },
     {  396,  224, 5, { H, H, KN, KN, MO }, { +1, +1, -1, -1, 4 }, { 0, 0, 0, 0, 0 } },
-    {  540,  368, 6, { P, P, P, P, P, MO }, { WA, WA, WA, +1, -1, 7 }, { 643, 599, 555, 0, 0, 1 } },
+    // (02/12) Los dos morados de los canos entran COLGADOS (STAGE_PIPE_R el 4to, STAGE_PIPE_L el 5to): uno por
+    // cada lado, avanzan hasta casi el centro y se sueltan. Camara trabada en 396 (antes 368) para que las
+    // tuberias del primer plano (x 385..721 de la imagen) cubran toda la pantalla.
+    {  568,  396, 6, { P, P, P, P, P, MO }, { WA, WA, WA, STAGE_PIPE_R, STAGE_PIPE_L, 7 }, { 643, 599, 555, 0, 0, 1 } },
     {  658,  486, 1, { MO }, { 6 }, { 2 } },
-    {  748,  576, 3, { SWD, SWD, SWD }, { +1, +1, +1 }, { 0, 0, 0 } },
+    // (20/12) La reja de los postes: 2 foots de espada (antes 3, los del arcade; pedido de Gustavo tras un reporte de un tester).
+    // Son 2 en TOTAL con cualquier cantidad de jugadores y dificultad: lvl31WaveCap no deja que los extras los suban.
+    {  748,  576, 2, { SWD, SWD }, { +1, +1 }, { 0, 0 } },
     {  844,  672, 4, { KN, KN, KN, MO }, { +1, +1, +1, 5 }, { 0, 0, 0, 3 } },
-    {  972,  800, 7, { P, P, P, H, KN, KN, MO }, { WA, WA, WA, +1, -1, -1, 5 }, { 1100, 1074, 1048, 0, 0, 0, 4 } },
+    // (04/12) Camara trabada en 816 (antes 800): con 800 el ultimo poste (x 797..813, la reja) asomaba en el borde izquierdo de
+    // la pantalla; con 816 sale entero, se sueltan los postes (SW_POLE_CAM1) y se libera su VRAM. trigX = lockX + 172 (la camara
+    // sigue a los pies con 120 px de zona muerta y los pies estan 52 px a la derecha de x), como en las demas; los X de las que
+    // salen del agua corren los mismos 16 px para quedar en el mismo lugar de la pantalla.
+    {  988,  816, 7, { P, P, P, H, KN, KN, MO }, { WA, WA, WA, +1, -1, -1, 5 }, { 1116, 1090, 1064, 0, 0, 0, 4 } },
     { 1068,  896, 6, { P, P, P, KN, KN, KN }, { WA, WA, WA, -1, -1, -1 }, { 1196, 1170, 1144, 0, 0, 0 } },
 };
 #undef P
@@ -97,6 +111,9 @@ static const StageWave waves31[] = {
 #undef H
 #undef WA
 #undef MO
+
+#define LVL31_WAVE_GATE   6     // (20/12) indice en waves31 de la oleada de la reja (x 748)
+static u8 lvl31WaveCap(s16 i) { return (i == LVL31_WAVE_GATE) ? 2 : 0; }
 
 // ---------------------------------------------------------------------------
 // MISILES DEL AGUA (29/09)
@@ -135,12 +152,13 @@ static const StageWave waves31[] = {
 // ---------------------------------------------------------------------------
 // AGUA ANIMADA (29/09): como en el arcade, los dos colores del agua que no son
 // el violeta se intercambian cada SW_WATER_CYCLE frames. El agua tiene sus
-// propios indices en PAL0 (1 y 14, ver tools/gen_level3_1_bg.py): los grises
-// originales (4 y 5) siguen siendo de los caños y las escaleras, que no se
-// tocan. Son 2 palabras de CRAM por cambio, por la cola de DMA.
+// propios indices en PAL0 (14 y 15 desde el fondo nuevo del 09/12, ver
+// tools/gen_level3_1_bg.py): los azules originales (2 y 4) siguen siendo de
+// los caños y las escaleras, que no se tocan. Son 2 palabras de CRAM por
+// cambio, por la cola de DMA.
 // ---------------------------------------------------------------------------
-#define SW_WATER_A          1
-#define SW_WATER_B         14
+#define SW_WATER_A         14
+#define SW_WATER_B         15
 #define SW_WATER_CYCLE      8
 
 static u16 swWaterTick;
@@ -436,7 +454,8 @@ static void swGatorUpdate(Player** pls, u8 nPl, s16 camX) {
 #define SW_POLE_H        176        // alto del sprite (la punta es la ultima fila)
 #define SW_POLE_HALF       8
 #define SW_POLE_CAM0     410        // la camara los crea desde aca (x de pantalla del primero = 328)
-#define SW_POLE_CAM1     830        // y los suelta pasando esto (el ultimo ya salio por la izquierda)
+#define SW_POLE_CAM1     812        // y los suelta pasando esto (el ultimo, centro 805 + 8, ya salio por la izquierda: sus 44 tiles de VRAM quedan libres)
+                                    // (04/12) antes 830 y la camara se trababa en 800 con la reja (el ultimo poste) asomando en el borde izquierdo
 #define SW_POLE_UP_T     110        // frames arriba, esperando
 #define SW_POLE_GRAV_Q     5        // cuartos de px/f^2 de la caida (~14 frames desde arriba)
 #define SW_POLE_DOWN_T    70        // frames clavados en el piso
@@ -501,7 +520,7 @@ static void swPoleUpdate(Player** pls, u8 nPl, s16 camX) {
         SPR_setAutoAnimation(s, FALSE);
         SPR_setVisibility(s, VISIBLE);              // siempre: sube los tiles ya
         // PAL3 = foot blanco (como el salpicon de stage_level.c): sin Baxter en pantalla es suya.
-        PAL_setPalette(PAL3, foot_soldier_white.palette->data, DMA_QUEUE);
+        PAL_setPalette(PAL3, foot_soldier_white_mega.palette->data, DMA_QUEUE);
         swPole[0] = s;
         swPoleS.st = POLE_UP; swPoleS.offq = swPoleUpQ(); swPoleS.vq = 0; swPoleS.t = 0; swPoleS.hitMask = 0;
     }
@@ -592,7 +611,8 @@ static void swPoleUpdate(Player** pls, u8 nPl, s16 camX) {
 #define SW_PZ_SHOW_T      68
 // (27/11) 264 y no 240: la oleada que traba la camara en x=576 dejaba la camara en 576 < 596 y el globo
 // (con su voz) no salia hasta despejarla; con 264 el globo (sx-56 .. sx+8) entra entero en los 320 px.
-#define SW_PZ_BUB_CAM   (SW_PZ_X - 264)
+// (20/12) 264 -> 312: voz y globo apenas la caja entra en camara (el globo, sx-56..sx+8, ya entra entero con sx = 312).
+#define SW_PZ_BUB_CAM   (SW_PZ_X - 312)
 #define SW_PZ_RESERVE_T   90        // cuadros que se aparta VRAM para el globo antes de resignarse
 #define SW_PZ_BUB_DX    (-56)
 #define SW_PZ_BUB_DY    (-10)
@@ -633,18 +653,19 @@ static void swPizzaUpdate(Player** pls, u8 nPl, s16 camX) {
             // El globo pide su lugar sin la reserva propia; si no entra, se aparta VRAM (los spawns esperan)
             // durante SW_PZ_RESERVE_T cuadros y despues se sigue intentando sin trabar a nadie.
             u16 rsv = sprVramReserve; sprVramReserve = 0;
-            bool fits = sprVramFits(pizza_time_bubble.maxNumTile);
+            bool fits = sprVramFits(LRES(pizza_time_bubble)->maxNumTile);
             sprVramReserve = rsv;
             if (fits) {
-                swPzBub = SPR_addSprite(&pizza_time_bubble, -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+                swPzBub = SPR_addSprite(LRES(pizza_time_bubble), -128, -128, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
                 if (swPzBub) { SPR_setDepth(swPzBub, SPR_MIN_DEPTH); swPzBubSt = 1; swPzBubT = 0; }
             }
-            if (swPzBubSt == 0 && swPzWantT < SW_PZ_RESERVE_T) { swPzWantT++; sprVramReserve = pizza_time_bubble.maxNumTile; }
+            if (swPzBubSt == 0 && swPzWantT < SW_PZ_RESERVE_T) { swPzWantT++; sprVramReserve = LRES(pizza_time_bubble)->maxNumTile; }
             else sprVramReserve = 0;
         }
         for (u8 k = 0; k < nPl; k++) {
             Player* p = pls[k];
             if (isPlayerGameOver(p) || p->state == STATE_KO) continue;
+            if (!cpuAllyMayEat(p)) continue;   // (03/12) co-op CPU: solo con la barra baja
             s16 fx = (s16)(p->x + PLAYER_SPRITE_W / 2);
             if (fx < SW_PZ_X + SW_PZ_BOX_X0 - SW_PZ_PICK_DX || fx > SW_PZ_X + SW_PZ_BOX_X1 + SW_PZ_PICK_DX) continue;
             s16 dy = (s16)(p->y - SW_PZ_FEET); if (dy < 0) dy = (s16)-dy;
@@ -894,6 +915,7 @@ static void swUpdate(Player** pls, u8 nPl, s16 camX) {
     // (13/10) Mousers de los huecos (con Baxter los mueve bossUpdate31).
     if (!swBoss) {
         baxterRatSetArena(camX, (s16)(camX + SCREEN_W), LVL31_WALK_MIN, 216);   // como con Baxter
+        baxterRatSetLedge(LVL31_LEDGE_TOP, LVL31_LEDGE_BOT);                      // (16/12) los Mousers saltan el escalon
         swHolesUpdate();
         baxterRatUpdateAll(pls, nPl, camX, stageWalkTopAt);
         baxterRatPlayerHits(pls, nPl);
@@ -1037,7 +1059,152 @@ static void yipUpdate(s16 camX) {
     SPR_setPosition(yipSay, bx, by);
 }
 
-enum { XT_OFF, XT_SETTLE, XT_WALK, XT_CHEER, XT_JUMP, XT_HOLD };   // (17/11) XT_CHEER: salto de alegria antes de salir
+// ---------------------------------------------------------------------------
+// FINAL: LAS RATAS DEL CANAL Y EL REY RATA (03/12)
+// ---------------------------------------------------------------------------
+// Cuando las ultimas tortugas saltaron fuera de pantalla, por el AGUA del fondo (la franja violeta
+// de abajo) empiezan a cruzar de derecha a izquierda muchas ratas -las mismas sewer_rat de la
+// primera parte-, por 4 carriles superpuestos, a distintas velocidades. Al rato entra por la
+// derecha el REY RATA (sewer_ratking, 80x96 con el arte de 74x90, PAL3), avanza despacio y se queda en el lado derecho
+// subiendo y bajando unos pixeles, como si flotara en el agua. Despues se corta la escena como
+// siempre (XT_HOLD). Puramente estetico: nada choca ni se golpea.
+//   - La camara vertical se fuerza a 0 (stageCamYForce): sin eso, si una tortuga termino arriba
+//     en la vereda la camara queda subida y el agua se sale de la pantalla.
+//   - Pool de XR_RAT_N sprites que se reciclan (cada uno gasta VRAM y los 320 px por linea del VDP
+//     alcanzan para ~8 ratas de 32 px). El Rey Rata se pide primero (es el grande); si no entra
+//     en VRAM la escena sigue solo con las ratas.
+#define XR_RAT_N        8
+#define XR_LANES        4
+#define XR_RATS_T     300      // cuadros en los que siguen saliendo ratas nuevas (sin rey; con rey, hasta el final)
+#define XR_KING_AT    240      // cuadro en que entra el Rey Rata (todavia pasan ratas)
+#define XR_KING_W      80      // lienzo (el arte son 74 px + 6 vacios a la derecha)
+#define XR_KING_H      96
+#define XR_KING_BOT   227      // borde de abajo del sprite (mundo): 3 px por debajo de la pantalla, asi el
+                               // vaiven (hasta -3) nunca deja un hueco bajo el
+#define XR_KING_STOP    6      // queda a esta distancia del borde derecho (+6 vacios: el arte a ~12 px)
+#define XR_KING_HOLD  180      // cuadros que se queda quieto (flotando) antes de cortar
+#define XR_SPAWN_MIN    8
+#define XR_SPAWN_RAND   9
+#define XR_SPD_MIN    640      // 2,5 px/f (8.8)
+#define XR_SPD_RAND   256      // hasta 3,5 px/f
+#define XR_ANIM_T       3
+// Chillidos del final (04/12): cada vez mas seguidos hasta quedar CONSTANTES. El intervalo (cuadros entre
+// disparos) baja linealmente de XR_SQ_START en xrT=0 a XR_SQ_END en xrT=XR_SQ_CONST_T y de ahi queda fijo
+// (el chillido dura ~9 cuadros: a 10 se encadenan uno tras otro). Suena hasta el corte, haya ratas o no.
+#define XR_SQ_START    80
+#define XR_SQ_END      10
+#define XR_SQ_CONST_T 380      // cuadro desde el que es constante (la escena corta ~500: ~2 s de sonido continuo)
+#define XR_SQ_JIT       3      // +/- de azar mientras acelera
+// Y de mundo del borde de abajo de la rata en cada carril (la pantalla llega a 223 con la camara en 0;
+// el agua empieza en la fila 214).
+static const s16 xrLaneBot[XR_LANES] = { 212, 216, 220, 224 };
+// Vaiven del rey (px, solo hacia arriba), un paso cada 2 cuadros.
+static const s8 xrBob[16] = { 0, -1, -1, -2, -2, -3, -3, -3, -3, -2, -2, -1, -1, 0, 0, 0 };
+static struct { Sprite* spr; u8 on, lane, frame, tick, acc; s16 x; u16 spd; } xrRat[XR_RAT_N];
+static Sprite* xrKing;
+static u8  xrKingSt;           // 0 afuera, 1 entrando, 2 quieto
+static s16 xrKingX;
+static u16 xrT, xrSpawnT, xrSq, xrArriveT;
+
+static void xrRelease(void) {
+    for (u16 i = 0; i < XR_RAT_N; i++) {
+        if (xrRat[i].spr) { SPR_releaseSprite(xrRat[i].spr); xrRat[i].spr = NULL; }
+        xrRat[i].on = 0;
+    }
+    if (xrKing) { SPR_releaseSprite(xrKing); xrKing = NULL; }
+    xrKingSt = 0;
+}
+
+static void xrBegin(void) {
+    xrT = 0; xrSpawnT = 0; xrSq = 0; xrKingSt = 0; xrArriveT = 0;
+    stageCamYForce = 0;
+    if (!xrKing && sprVramFits(sewer_ratking.maxNumTile)) {
+        PAL_setPalette(PAL3, sewer_ratking.palette->data, DMA);     // Baxter ya no esta: PAL3 es libre
+        xrKing = SPR_addSprite(&sewer_ratking, SCREEN_W, 0, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+        if (xrKing) SPR_setDepth(xrKing, -(XR_KING_BOT + 4));      // delante de las ratas
+    }
+}
+
+// TRUE cuando termino la escena (el rey se quedo flotando XR_KING_HOLD cuadros).
+static bool xrUpdate(s16 camX) {
+    xrT++;
+    // Ratas nuevas.
+    if (xrSpawnT) xrSpawnT--;
+    if (!xrSpawnT && (xrKing || xrT < XR_RATS_T)) {   // (04/12) con el rey siguen saliendo hasta que corta la escena
+        for (u16 i = 0; i < XR_RAT_N; i++) {
+            if (xrRat[i].on) continue;
+            if (!xrRat[i].spr) {
+                if (!sprVramFits(sewer_rat.maxNumTile)) break;
+                xrRat[i].spr = SPR_addSprite(&sewer_rat, -64, -64, TILE_ATTR(PAL0, FALSE, FALSE, FALSE));
+                if (!xrRat[i].spr) break;
+                SPR_setAutoAnimation(xrRat[i].spr, FALSE);
+            }
+            u8 lane = (u8)(random() % XR_LANES);
+            xrRat[i].on = 1;
+            xrRat[i].lane = lane;
+            xrRat[i].x = (s16)(camX + SCREEN_W + (random() & 15));
+            xrRat[i].spd = (u16)(XR_SPD_MIN + (random() % XR_SPD_RAND));
+            xrRat[i].acc = 0;
+            xrRat[i].frame = (u8)(random() % 3);
+            xrRat[i].tick = 0;
+            SPR_setDepth(xrRat[i].spr, -xrLaneBot[lane]);          // el carril de abajo tapa al de arriba
+            SPR_setAnimAndFrame(xrRat[i].spr, 1, xrRat[i].frame);
+            SPR_setVisibility(xrRat[i].spr, VISIBLE);
+            break;
+        }
+        xrSpawnT = (u16)(XR_SPAWN_MIN + (random() % XR_SPAWN_RAND));
+    }
+    // Ratas en camino (la hoja mira a la izquierda: no se espeja).
+    bool anyRat = FALSE;
+    for (u16 i = 0; i < XR_RAT_N; i++) {
+        if (!xrRat[i].on) continue;
+        u16 q = (u16)(xrRat[i].acc + xrRat[i].spd);
+        xrRat[i].acc = (u8)(q & 0xFF);
+        xrRat[i].x = (s16)(xrRat[i].x - (s16)(q >> 8));
+        if (++xrRat[i].tick >= XR_ANIM_T) {
+            xrRat[i].tick = 0;
+            if (++xrRat[i].frame >= 3) xrRat[i].frame = 0;
+            SPR_setAnimAndFrame(xrRat[i].spr, 1, xrRat[i].frame);
+        }
+        s16 sx = (s16)(xrRat[i].x - camX);
+        if (sx < -SW_RAT_W) {
+            xrRat[i].on = 0;
+            SPR_setVisibility(xrRat[i].spr, HIDDEN);
+            continue;
+        }
+        SPR_setPosition(xrRat[i].spr, sx, (s16)(xrLaneBot[xrRat[i].lane] - 16 - stageCamY));
+        anyRat = TRUE;
+    }
+    // Chillidos: el intervalo se acorta con el tiempo hasta quedar constante (ver XR_SQ_*).
+    if (xrSq) xrSq--;
+    else if (XGM2_playPCMEx(little_mouse_sfx, sizeof(little_mouse_sfx), SOUND_PCM_CH2, SW_RAT_SQ_PRIO, TRUE, FALSE)) {
+        u16 t = (xrT < XR_SQ_CONST_T) ? xrT : XR_SQ_CONST_T;
+        u16 iv = (u16)(XR_SQ_START - (u16)(((u32)(XR_SQ_START - XR_SQ_END) * t) / XR_SQ_CONST_T));
+        if (xrT < XR_SQ_CONST_T) {
+            iv = (u16)(iv + (random() % (2 * XR_SQ_JIT + 1)));
+            iv = (iv > XR_SQ_JIT) ? (u16)(iv - XR_SQ_JIT) : 1;
+            if (iv < XR_SQ_END) iv = XR_SQ_END;
+        }
+        xrSq = iv;
+    } else
+        xrSq = 2;                                                   // canal ocupado: reintenta enseguida
+    // El Rey Rata: entra a 1 px/f y se queda flotando.
+    if (xrKing) {
+        if (xrKingSt == 0 && xrT >= XR_KING_AT) { xrKingSt = 1; xrKingX = (s16)(camX + SCREEN_W); }
+        if (xrKingSt == 1) {
+            xrKingX--;
+            if (xrKingX <= camX + SCREEN_W - XR_KING_W - XR_KING_STOP) { xrKingSt = 2; xrArriveT = xrT; }
+        }
+        if (xrKingSt)
+            SPR_setPosition(xrKing, (s16)(xrKingX - camX),
+                            (s16)(XR_KING_BOT - XR_KING_H - stageCamY + xrBob[(xrT >> 1) & 15]));
+        return xrKingSt == 2 && (u16)(xrT - xrArriveT) >= XR_KING_HOLD;
+    }
+    // Sin rey (no entro en VRAM): termina cuando se fue la ultima rata.
+    return xrT >= XR_RATS_T && !anyRat;
+}
+
+enum { XT_OFF, XT_SETTLE, XT_WALK, XT_CHEER, XT_JUMP, XT_RATS, XT_HOLD };   // (17/11) XT_CHEER: salto de alegria antes de salir
 #define FOOT_DX  (PLAYER_SPRITE_W / 2)   // de x (borde del frame) al eje de los pies
 #define XT_STAND_X      24     // el centro de la tortuga, desde el borde izquierdo (3 tiles)
 #define XT_OUT_X       112     // y el salto la deja a esta distancia fuera del borde
@@ -1050,10 +1217,20 @@ static u8  xtSt;
 static u16 xtT;
 static u8  xtDone;             // bit k: la tortuga k ya salio
 static u8  xtCheerDone;        // (17/11) bit k: la tortuga k ya termino su salto de alegria
+// (04/12) Fases del jefe: 0 Baxter (y sus Mousers), 1 esperando VRAM para Slash, 2 Slash, 3 escena final (bossExit31)
+static u8  slPhase;
+static u16 slWaitT;
+#define SL31_PLAT_L       972      // hasta donde camina Slash (X de mundo): la camara del jefe esta en 928 y la plataforma
+#define SL31_PLAT_R      1128      //   llena hasta ~1130; despues viene la diagonal (el tope sube a 192 desde x 1184)
+#define SL31_WATER_LANE   204      // carril por donde nada Slash al entrar (el canal: 190..216)
+#define SL31_WAIT_MAX     240      // sin VRAM despues de esto: se salta la pelea (no se cuelga el nivel)
 
 static void bossInit31(void) {
     yipSay = NULL;
     xtSt = XT_OFF; xtT = 0; xtDone = 0; xtCheerDone = 0;
+    slPhase = 0; slWaitT = 0; slInit();
+    xrRelease(); stageCamYForce = STAGE_CAMY_FREE;
+    baxterRatNoRetreat(FALSE);
     baxterInit(&baxter);
     baxterRatInitAll();
 }
@@ -1061,13 +1238,14 @@ static void bossInit31(void) {
 static void bossStart31(s16 camX, s16 levelW) {
     (void)levelW;
     swBoss = TRUE;
+    baxterRatNoRetreat(TRUE);   // (03/12) los Mousers siguen a la tortuga aunque salte
     baxterSpawn(&baxter, (s16)(camX + 16), (s16)(camX + SCREEN_W - 16), LVL31_WALK_MIN, 216);
     // (14/10) El "I'm invincible!" es de Krang, no de Baxter.
     // (27/10) Baxter si tiene voz propia: "Yippee-I-Ay!" (yeepi_a_yey.wav) con
     // su globo. El tema entra cuando termina (bossMusicByVo = TRUE).
     bossVoStart(yippee_vo, sizeof(yippee_vo), music_boss, 80);
     if (!yipSay)
-        yipSay = SPR_addSprite(&baxter_yippee_bubble, -128, -128,
+        yipSay = SPR_addSprite(LRES(baxter_yippee_bubble), -128, -128,
                                TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     if (yipSay) SPR_setDepth(yipSay, SPR_MIN_DEPTH);
     yipUpdate(camX);
@@ -1086,6 +1264,7 @@ static bool bossExit31(Player** pls, u8 nPl, s16 camX) {
     xtT++;
     switch (xtSt) {
     case XT_OFF:
+        stageLedgeOff();                 // (03/12) Baxter cayo: la escena de salida va sobre una franja sola, como antes
         xtSt = XT_SETTLE; xtT = 0; xtDone = 0;
         break;
     case XT_SETTLE: {
@@ -1149,9 +1328,16 @@ static bool bossExit31(Player** pls, u8 nPl, s16 camX) {
                 all = FALSE;
             }
         }
-        if (all) { xtSt = XT_HOLD; xtT = 0; }
+        if (all) {
+            // (03/12) las ratas y el Rey Rata antes de cortar. (20/12) Solo en Mega Mode: en ARCADE se corta apenas saltan.
+            if (gameMode == GAME_MODE_ARCADE) { xtSt = XT_HOLD; xtT = 0; }
+            else { xtSt = XT_RATS; xtT = 0; xrBegin(); }
+        }
         break;
     }
+    case XT_RATS:
+        if (xrUpdate(camX)) { xtSt = XT_HOLD; xtT = 0; }
+        break;
     default:
         return xtT >= XT_HOLD_T;
     }
@@ -1161,21 +1347,48 @@ static bool bossExit31(Player** pls, u8 nPl, s16 camX) {
 static bool bossUpdate31(Player** pls, u8 nPl, s16 camX) {
     baxterUpdate(&baxter, pls, nPl, camX);
     yipUpdate(camX);
+    baxterRatSetLedge(LVL31_LEDGE_TOP, LVL31_LEDGE_BOT);   // (16/12) como en el resto del nivel (ledgeInBoss)
     baxterRatUpdateAll(pls, nPl, camX, stageWalkTopAt);
     s8 killer = -1;
     if (baxterPlayerHits(&baxter, pls, nPl, &killer) && killer >= 0)
         addPlayerScore(pls[(u8)killer], 5);
     baxterRatPlayerHits(pls, nPl);
-    if (!(baxterIsGone(&baxter) && baxterRatBusyCount() == 0)) return FALSE;
+    if (slPhase == 0) {
+        if (!(baxterIsGone(&baxter) && baxterRatBusyCount() == 0)) return FALSE;
+        // (20/12) Slash es exclusivo de Mega Mode: en ARCADE, tras Baxter, las tortugas salen con el salto y listo.
+        slPhase = (gameMode == GAME_MODE_ARCADE) ? 3 : 1; slWaitT = 0;
+    }
+    // (04/12) Baxter cayo: una sombra entra nadando desde la derecha, emerge y salta a la plataforma: Slash.
+    if (slPhase == 1) {
+        if (slVramFits()) {
+            slSpawn(camX, LVL31_WALK_MIN, LVL31_LEDGE_TOP, SL31_PLAT_L, SL31_PLAT_R, SL31_WATER_LANE, LVL31_LEDGE_BOT, music_boss, 80);
+            slPhase = 2;
+        } else if (++slWaitT > SL31_WAIT_MAX) {
+            slPhase = 3;
+        }
+        return FALSE;
+    }
+    if (slPhase == 2) {
+        slUpdate(pls, nPl, camX);
+        if (slIsGone()) slPhase = 3;
+        return FALSE;
+    }
+    slUpdate(pls, nPl, camX);        // las ultimas explosiones del agua
     return bossExit31(pls, nPl, camX);
 }
 
 static bool bossDying31(void) {
-    return baxter.state == BAXTER_DEAD || baxter.state == BAXTER_GONE;
+    if (slPhase == 0) return baxter.state == BAXTER_DEAD || baxter.state == BAXTER_GONE;
+    if (slPhase == 2) return slIsDying();      // (04/12) peleando con Slash los continues andan; muriendo, no
+    return slPhase == 3;
 }
 
 static void bossRelease31(void) {
     yipRelease();
+    slRelease();
+    xrRelease();
+    stageCamYForce = STAGE_CAMY_FREE;
+    baxterRatNoRetreat(FALSE);
     baxterRelease(&baxter);
 }
 
@@ -1190,7 +1403,9 @@ static const StageLevel level31 = {
     .fgTopF       = lvl31FgTopF,    // frames compartidos (6 columnas distintas)
     .fgTopFrames  = LVL31_FGTOP_FRAMES,
     .camYMin      = -32,            // (29/09) la camara sube 32 px: se ve el techo
-    .bgSlots      = 864,            // >= 861, el peor caso medido (fondo de 32 filas)
+    .waveBgY      = 214,            // (02/12) el agua (morada) empieza en la fila 214 de la imagen: oleaje por fila de tile
+    .waveAmp      = 2,
+    .bgSlots      = 770,            // >= 767, el peor caso medido (fondo de 32 filas, con los tiles casi iguales unificados: gen_level3_1_bg.py, DEVLOG 465; era 864)
     .levelW       = LVL31_W,
     .flipSpans    = lvl31FlipSpans,  // (14/11) voltereta: la diagonal del fondo del canal
     .flipN        = 1,
@@ -1200,10 +1415,20 @@ static const StageLevel level31 = {
     .walkYMax     = 216,            // piso del canal
     .ledgeTop     = LVL31_LEDGE_TOP,
     .ledgeBot     = LVL31_LEDGE_BOT,
+    .ledgeInBoss  = TRUE,           // (03/12) como en el arcade: los dos pisos siguen durante la pelea con Baxter
+    // (18/12) HUD compacto: -28 tiles de sprites; sin esto, con CPU/2P entraba UN solo enemigo (DEVLOG 464).
+    // (20/12) Solo el marco del P1 (HUDC_P1: -14 tiles en vez de -28): los tres compactos usan 22-26 sprites de hardware en vez de
+    // 12 y en la reja de los postes (6 postes de 6 sprites cada uno) se llegaba al tope de 80 del VDP: el parche de la pared del
+    // hueco de los Mousers (sewer_hole_4, el ultimo de la lista porque va detras de todo) se quedaba sin dibujar y parpadeaba
+    // (reporte de un tester; medido en el emulador: 106 de 1500 cuadros sin el parche, 0 con HUDC_P1).
+    .compactHud   = HUDC_P1,
+    .waveCap      = lvl31WaveCap,   // (20/12) la reja: 2 foots de espada en total
+    .maxAlive2P   = 3,              // (04/12) 3 foots a la vez con 2 jugadores (antes el 2 de STAGE_MAX_ALIVE_2P); con 3-4 sigue en 2
     .waves        = waves31,
     .nWaves       = sizeof(waves31) / sizeof(waves31[0]),
     .bossFeetX    = 1000,
-    .music        = music_level3,
+    .music        = music_level3,        // Arcade Mode: "10 - The Sewers"
+    .musicMega    = music_level3_mega,   // (03/12) Mega Mode: "30 - The Sewers (Mega Mode)"
     .musicVol     = 80,
     .bossMusic    = music_boss,
     .bossMusicVol = 80,

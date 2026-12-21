@@ -39,6 +39,9 @@ void dojoPropsBoss(bool on);
 // tope de vivos); dojoStopPending() es TRUE mientras falte salir alguno: con los soldiers vivos
 // mantiene clavada la camara. Los huecos/puertas que no son de ninguna parada siguen por posicion.
 bool dojoStopStart(u8 k);
+// (15/12) Se abre el hueco secreto del final (caja x0..x1, y0..y1 en el mundo): el candelabro que siga parado encima cae adentro
+// pasados `delay` cuadros (en vez de quedar flotando sobre el hueco).
+void dojoPropsHoleOpen(s16 x0, s16 x1, s16 y0, s16 y1, u8 delay);
 bool dojoStopPending(void);
 
 #endif

@@ -11,6 +11,8 @@ Salida:   res/sprites/traag_boss.png      la hoja sin la franja (1440x896), pale
           vieja) queda porque tools/gen_sewer_missile.py parte de ella.
 La hoja vieja quedo en res/sprites/_descartados/traag_boss_paleta_vieja.png.
 (tools/gen_traag_arcade.py y gen_traag_fx.py armaban la hoja vieja: no correrlos, pisan esta.)
+(12/12) La hoja del juego ahora lleva la sombra negra tramada del artista (tools/gen_traag_granitor_shadow.py): NO correr
+este script, la pisaria sin sombra.
 Uso (desde la raiz):  python tools/gen_traag_new_palette.py
 """
 import os

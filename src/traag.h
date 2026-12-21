@@ -54,8 +54,8 @@
 // la 96): con 96 se lo veia una lane mas abajo de donde estaba y la tortuga
 // alineada a ojo no le pegaba.
 #define TRAAG_FOOT_OFFSET   102
-// Arcade (body_boxes + 0x7C): medio ancho 10, alto 90. Aca mas ancho.
-#define TRAAG_BODY_HALF_W    24     // hurtbox
+// Arcade (body_boxes + 0x7C): medio ancho 10, alto 90. (11/12) Igual que el arcade (era 24: le pegaban 14 px mas lejos).
+#define TRAAG_BODY_HALF_W    10     // hurtbox
 #define TRAAG_BODY_H         90
 #define TRAAG_HIT_DY_UP       5     // lane de la tortuga respecto de la suya
 #define TRAAG_HIT_DY_DOWN     7

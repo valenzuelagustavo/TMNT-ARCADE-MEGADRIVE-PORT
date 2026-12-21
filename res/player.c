@@ -2,7 +2,15 @@
 #include "player_hitbox.h"   // playerAtkReach: alcance por frame medido sobre el arte
 #include "player_offsets.h"  // playerFrameDXTab: desplazamiento en X de cada frame
 #include "audio.h"
+#include "build_config.h"   // (08/12) TMNT_LITE
+#include "cpu_ally.h"       // (03/12) co-op CPU: la IA es un joypad virtual
+#include "hud.h"            // playerJoy
+#include "fast_lerp.h"     // (10/12) lerpDiv16: la pared diagonal sin __mulsi3/__divsi3
 #include "scenes.h"        // (28/11) victoryMusicStart: la musica de victoria arranca con el Cowabunga
+
+#if TMNT_SLIM
+#define boss_hit boss_hit_v2_sfx   // (08/12) LITE y MEGA5: SFX unificado (mismo alias que src/audio.h: este archivo incluye el audio.h de res/, que no lo trae)
+#endif
 
 extern bool scaleThrowForce;   // (23/11) enemy.c: la llave siempre va hacia la pantalla (pantalla de control de Baxter)
 
@@ -47,7 +55,12 @@ u16 playerRemapJoy(u16 raw) {
         { BUTTON_B, BUTTON_C, BUTTON_A },   // TYPE B: A golpe, B salto, C especial
         { BUTTON_C, BUTTON_B, BUTTON_A },   // TYPE C: A salto, B golpe, C especial
         { BUTTON_A, BUTTON_C, BUTTON_B },   // TYPE D: A especial, B salto, C golpe (02/11)
+        // (13/12) TYPE E / F: el C fisico = tecla de especial (X) + golpe + salto a la vez: donde el codigo espera B+C (especial) o
+        // solo mira X (Raph: giro con patada; cancelar un golpe en el especial) funciona sin tocar el resto.
+        { BUTTON_C, BUTTON_B, BUTTON_X | BUTTON_B | BUTTON_C },   // TYPE E: A salto, B golpe, C especial
+        { BUTTON_B, BUTTON_C, BUTTON_X | BUTTON_B | BUTTON_C },   // TYPE F: A golpe, B salto, C especial
     };
+    raw &= (u16)~BUTTON_X;   // (13/12) el X fisico del pad de 6 botones no hace nada: X es la tecla logica de especial
     if (controlTipo == CONTROL_TIPO_A || controlTipo >= CONTROL_TIPOS) return raw;
     u16 out = raw & (u16)~(BUTTON_A | BUTTON_B | BUTTON_C);
     if (raw & BUTTON_A) out |= dst[controlTipo][0];
@@ -130,34 +143,75 @@ static void playerOnFrameChange(Sprite* s) {
 
 static void jumpShadowFollow(Player* p, s16 sx, s16 sy);   // (14/11) ver "SOMBRA DEL SALTO"
 static void hitButtonsFollow(Player* p, s16 sx, s16 sy);   // (30/11) ver "CARTEL HIT BUTTONS"
+static void heldFootFollow(Player* p, s16 sx, s16 sy);     // (02/12) ver "FOOT QUE SUJETA"
+
+bool playerDeferPlace = FALSE;   // (10/12) ver player.h
 
 // Ubica el sprite de la tortuga: (sx, sy) = esquina del frame en pantalla.
 void playerSetSpritePos(Player* p, s16 sx, s16 sy) {
     if (!p->sprite) return;
-    p->sprite->data = ((u32)(p->isSlash ? 0xFF : p->charIndex) << 16) | (u16)sx;
+    p->sprite->data = ((u32)p->charIndex << 16) | (u16)sx;
     SPR_setPosition(p->sprite, sx + playerFrameDX(p->sprite, p->charIndex), sy);
     // (14/11) La sombra del salto sigue a quien ubica a la tortuga con la camara VERTICAL
     // (2-1, 8-1, 9-1 y el stage_level lo hacen a mano despues de updatePlayer, que solo
     // conoce stageCamY, y en el 2-1/8-1 vale 0).
     if (p->jumpShSpr) jumpShadowFollow(p, sx, sy);
     if (p->hitBtnSpr) hitButtonsFollow(p, sx, sy);
+    if (p->heldFoot)  heldFootFollow(p, sx, sy);
+}
+
+// ---------------------------------------------------------------------------
+// (02/12) FOOT QUE SUJETA: sprite propio, detras de la tortuga
+// ---------------------------------------------------------------------------
+// Antes el foot venia dibujado en la fila ANIM_HELD de las hojas de las tortugas (y su sprite se ocultaba):
+// eso mezclaba sus colores con la paleta de las tortugas. Ahora la fila ANIM_HELD es solo de la tortuga y el
+// foot es un sprite de su hoja (fila PLAYER_HELDFOOT_ANIM, 4 cuadros = los de ANIM_HELD) pegado a su celda:
+// misma celda de 104x104, asi que alcanza con un corrimiento. heldFootOX[tortuga][cuadro] = dx del foot dentro
+// de la celda de la tortuga (el dy es siempre HELDFOOT_DY); sale de tools/strip_foot_from_held.py (la MISMA
+// tabla: ahi se midio buscando donde calzan las piezas del foot sobre los cuadros viejos). Con la tortuga
+// espejada la celda se espeja entera, asi que el corrimiento cambia de signo. Detras: profundidad +1.
+#define HELDFOOT_DY 7
+static const s8 heldFootOX[4][4] = {
+    { -9, -9, -9,  7 },   // Leo
+    { -6, -6, -6,  1 },   // Mike
+    { -3, -3, -2,  6 },   // Don
+    { -6, -6, -6, -6 },   // Raph
+};
+
+bool playerHeldFootOn(Player* p, Sprite* footSprite) {
+    if (!footSprite || !p->sprite || p->charIndex >= 4) return FALSE;
+    if (p->state != STATE_GRABBED || p->grabType != GRAB_TYPE_FOOT) return FALSE;
+    p->heldFoot  = footSprite;
+    p->heldFootT = 2;
+    return TRUE;
+}
+
+static void heldFootFollow(Player* p, s16 sx, s16 sy) {
+    Sprite* f = p->heldFoot;
+    if (!f || !p->heldFootT || !p->sprite) return;
+    if (p->state != STATE_GRABBED || p->grabType != GRAB_TYPE_FOOT || p->sprite->animInd != ANIM_HELD) return;
+    s16 fr = p->sprite->frameInd;
+    if (fr < 0) fr = 0;
+    if (fr > 3) fr = 3;
+    const bool flip = (p->sprite->attribut & TILE_ATTR_HFLIP_MASK) != 0;
+    // Esquina de la celda de la tortuga tal como se dibuja (con su corrimiento por cuadro).
+    s16 tx  = (s16)(sx + playerFrameDX(p->sprite, p->charIndex));
+    s16 off = heldFootOX[p->charIndex][fr];
+    SPR_setVisibility(f, AUTO_FAST);
+    SPR_setHFlip(f, flip);
+    SPR_setAnimAndFrame(f, PLAYER_HELDFOOT_ANIM, fr);
+    SPR_setPosition(f, (s16)(tx + (flip ? -off : off)), (s16)(sy + HELDFOOT_DY));
+    SPR_setDepth(f, (s16)(-(p->y) + 1));
 }
 
 // ---------------------------------------------------------------------------
 // FUNCIÓN DE INICIALIZACIÓN
 // ---------------------------------------------------------------------------
 void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 startX, s16 startY) {
-    const SpriteDefinition* spriteDef = &leo_player;
+    const SpriteDefinition* spriteDef = playerSheetDef(0);
 
-    switch(selectedCharacter) {
-        case 0: spriteDef = &leo_player;  break;
-        case 1: spriteDef = &mike_player; break;
-        case 2: spriteDef = &don_player;  break;
-        case 3: spriteDef = &raph_player; break;
-        // (27/11) SLASH sin arte (se saco slash_player para ganar ROM)
-    }
-    p->isSlash    = (selectedCharacter == PLAYER_CHAR_SLASH);
-    p->slashGuard = 0;
+    // (06/12) por playerSheetDef: segun colorMode (MEGA / ARCADE / MIRAGE / EASTMAN-LAIRD: las hojas de siempre; COMICS: las recoloreadas).
+    if (selectedCharacter < 4) spriteDef = playerSheetDef(selectedCharacter);
     // Indexa playerAtkReach (el alcance por frame medido sobre el arte).
     p->charIndex = (selectedCharacter < PHB_CHARS) ? selectedCharacter : 0;
 
@@ -192,9 +246,14 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->isJumpKicking = FALSE;
     p->kickCarry     = 0;
     p->flipPhase     = 0;            // (14/11)
+    p->ledgeFall     = 0;            // (03/12)
     p->flipT         = 0;
     p->flipSide      = 0;
     p->joyId         = joyId;
+    // (03/12) Co-op CPU: el P2 (joyId = playerJoy(1)) lo maneja la IA en una partida de 2.
+    // (10/12) Demo del modo atracto (demo.c): el P1 tambien es de la IA.
+    p->cpu           = (u8)(((cpuAllyActive() && joyId == playerJoy(1)) || (demoMode && joyId == playerJoy(0))) ? 1 : 0);
+    cpuAllyRegister(p);
     p->dmgCarry      = 0;
     p->prevJoy       = 0;
     p->dir           = 1;
@@ -259,6 +318,14 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     p->walkAccX      = 0;
     p->walkAccY      = 0;
     p->walkTick      = 0;
+    p->heldFoot      = NULL;     // (02/12) foot que sujeta (sprite del enemigo; el motor de sprites ya se reinicio)
+    p->heldFootT     = 0;
+    p->running       = 0;        // (02/12) correr / embestida / doble toque (Mega Mode)
+    p->runStrike     = 0;
+    p->runT          = 0;
+    p->chainT        = 0;
+    p->tapDir        = 0;
+    p->tapTimer      = 0;
     p->kdArcade      = 0;
     p->kdFly         = 0;
     p->kdIdx         = 0;
@@ -283,7 +350,7 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
     // una anim (HURT, ATTACKING) se cuelgan para siempre.
     if (p->sprite) {
         SPR_setAnim(p->sprite, ANIM_IDLE);
-        p->sprite->data = ((u32)(p->isSlash ? 0xFF : p->charIndex) << 16) | (u16)p->x;   // 0xFF: sin tablas de la hoja de Leo
+        p->sprite->data = ((u32)p->charIndex << 16) | (u16)p->x;
         SPR_setFrameChangeCallback(p->sprite, playerOnFrameChange);
     }
 
@@ -299,6 +366,9 @@ void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 star
         p->health     = 0;
         p->state      = STATE_KO;
         p->koTimer    = 0;
+        // (19/12) FUERA DE JUEGO (koArcadeStep, rama default). Con koPhase = 0 (volando) corria volteoStep sin haber pasado por
+        // startVolteo (kdAirTotal = 0) y T * T = 0 -> ZERO DIVIDE al empezar el nivel siguiente (reporte: co-op, tras el Mouser).
+        p->koPhase    = 4;
         if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
     }
 }
@@ -364,7 +434,7 @@ static s16 levelEndWallX(const Player* p, s16 y) {
     s16 laneRange = p->laneBottom - p->laneTop;
     if (laneRange <= 0) return p->wallXTop;
     s32 wallRange = p->wallXBottom - p->wallXTop;
-    return p->wallXTop + (s16)(wallRange * (y - p->laneTop) / laneRange);
+    return p->wallXTop + lerpDiv16(wallRange, (s32)(y - p->laneTop), laneRange);   // (10/12) misma cuenta, ver fast_lerp.h
 }
 
 // ---------------------------------------------------------------------------
@@ -385,12 +455,28 @@ static void playJumpAttack(const Player* p) {
 // asi mantienen su acento propio.
 // (16/10) Wavs reemplazados por los del arcade (ver audio.res).
 static void playAttackGrunt(const Player* p) {
+#if TMNT_SLIM
     if (p->charIndex == 0 || p->charIndex == 3)
         XGM2_playPCMEx(leo_raph_attack_vo, sizeof(leo_raph_attack_vo),
                        SOUND_PCM_CH2, 8, TRUE, FALSE);
     else
         XGM2_playPCMEx(mike_don_attack_vo, sizeof(mike_don_attack_vo),
                        SOUND_PCM_CH2, 8, TRUE, FALSE);
+#else
+    // (14/12) FULL: el sonido del golpe de CADA tortuga, el del arcade (port de PC, turtle_attack_sounds_by_move; ver audio.res).
+    // Leo tiene dos: el 0x27 para los movimientos 0, 1 y la llave y el 0x2F para el 2, 3 y 4 = patada, A3 y A4 (el orden del enum ARC_*, que se declara mas abajo: ahi un _Static_assert lo vigila).
+    const u8* d; u16 n;
+    switch (p->charIndex) {
+        case 0:
+            if (p->arcAtk && (p->arcMove >= 2 && p->arcMove <= 4)) { d = atk_leo3_vo; n = sizeof(atk_leo3_vo); }
+            else                                                                                       { d = atk_leo1_vo; n = sizeof(atk_leo1_vo); }
+            break;
+        case 1:  d = atk_mike_vo; n = sizeof(atk_mike_vo); break;
+        case 2:  d = atk_don_vo;  n = sizeof(atk_don_vo);  break;
+        default: d = atk_raph_vo; n = sizeof(atk_raph_vo); break;
+    }
+    XGM2_playPCMEx(d, n, SOUND_PCM_CH2, 8, TRUE, FALSE);
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -474,7 +560,7 @@ s16 playerDrawZ(const Player* p) {
     // tabla, no flota PLAYER_SKATE_KO_DROP px arriba de ella.
     if (playerSkateLift && p->state == STATE_KO && p->jumpZ == 0) z -= PLAYER_SKATE_KO_DROP;
     // (09/10) Cada pose del salto a la altura que tiene en el arcade.
-    if (p->state == STATE_JUMPING && p->sprite && p->sprite->animInd == ANIM_JUMP && !p->isSlash &&
+    if (p->state == STATE_JUMPING && p->sprite && p->sprite->animInd == ANIM_JUMP &&
         p->charIndex < PDX_CHARS && p->sprite->frameInd >= 0 && p->sprite->frameInd < PDX_FRAMES)
         z += playerJumpDYTab[p->charIndex][p->sprite->frameInd];
     if (p->state == STATE_ATTACKING && p->attackIsSpecial)
@@ -547,6 +633,49 @@ static bool specialStep(Player* p, s16 effRight) {
     return TRUE;
 }
 
+// (02/12) MEGA MODE: EMBESTIDA = golpe (B) corriendo. Cuadro 3 de ANIM_RUN, avanza hacia donde mira y pega
+// PLAYER_RUN_STRIKE_HIT frames (isPlayerAttackActive / attackReachNow); el resto es la recuperacion.
+// Daño de golpe comun (enemyPlayerDamage: 1). La corta cualquier golpe recibido (runStrike se limpia solo en
+// updatePlayer cuando el estado deja de ser STATE_ATTACKING).
+static void startRunStrike(Player* p) {
+    p->state           = STATE_ATTACKING;
+    p->runStrike       = 1;
+    p->running         = 0;
+    p->runT            = 0;
+    p->chainT          = PLAYER_CHAIN_TICKS;   // (15/12)
+    p->comboStep       = 0;
+    p->comboBuffered   = 0;
+    p->comboLinger     = 0;
+    p->attackIsSpecial = 0;
+    p->specialSpin     = 0;
+    p->arcAtk          = 0;
+    p->arcTarget       = NULL;
+    p->bcWindow        = 0;
+    p->idleTimer       = 0;
+    p->idleTwice       = 0;
+    SPR_setAutoAnimation(p->sprite, FALSE);
+    SPR_setAnimationLoop(p->sprite, FALSE);
+    SPR_setAnimAndFrame(p->sprite, ANIM_RUN, 3);
+    playAttackGrunt(p);
+}
+
+// Un tick de la embestida. Devuelve TRUE cuando termino (ya quedo en IDLE).
+static bool runStrikeStep(Player* p, s16 effRight) {
+    p->runT++;
+    if (p->runT < PLAYER_RUN_STRIKE_TICKS) {
+        if (p->runT < PLAYER_RUN_STRIKE_HIT)
+            p->x = clampS16(p->x + p->dir * PLAYER_RUN_STRIKE_VX, p->boundLeft, effRight);
+        return FALSE;
+    }
+    p->state     = STATE_IDLE;
+    p->runStrike = 0;
+    p->runT      = 0;
+    SPR_setAutoAnimation(p->sprite, TRUE);
+    SPR_setAnimationLoop(p->sprite, TRUE);
+    SPR_setAnim(p->sprite, ANIM_IDLE);
+    return TRUE;
+}
+
 // ---------------------------------------------------------------------------
 // COMBO DEL ARCADE (09/10) -- ver PLAYER_ARC_* en player.h
 // ---------------------------------------------------------------------------
@@ -555,6 +684,7 @@ static bool specialStep(Player* p, s16 effRight) {
 // anim y cuantos frames dura. Los frames van a mano (auto-animacion apagada)
 // porque los tiempos cambian de pose a pose y la patada repite el frame 1.
 enum { ARC_A1, ARC_A2, ARC_KICK, ARC_A3, ARC_A4, ARC_THROW, ARC_MOVES };
+_Static_assert(ARC_KICK == 2 && ARC_A4 == 4, "playAttackGrunt (arriba) usa 2..4 = KICK, A3, A4 para el 2do golpe de Leo");   // (14/12)
 typedef struct { u8 frame, ticks; } AtkPose;
 typedef struct { u8 anim, n; AtkPose pose[8]; } AtkSeq;
 
@@ -755,6 +885,7 @@ static void arcComboStep(Player* p, u16 joy) {
 }
 
 void playerAttackLanded(Player* p, void* target) {
+    if (p->chainT && p->chainT < PLAYER_CHAIN_REFRESH) p->chainT = PLAYER_CHAIN_REFRESH;   // (15/12) cada golpe que conecta sostiene el encadene
     // (20/11) El especial cuesta vida (Mega Mode) solo cuando CONECTA: se cobra en el primer impacto, una vez.
     // Todos los golpes (soldiers, jefes, proyectiles) pasan por aca. Nunca lo deja en 0.
     if (p->state == STATE_ATTACKING && p->attackIsSpecial && !p->specialPaid) {
@@ -799,8 +930,14 @@ static bool walkStep(Player* p, u16 joy, s16 effRight, bool allowX, s8* dyOut) {
     s16 mx, my;
     if (PLAYER_ARCADE_CONTROL) {
         bool diag = (dx != 0) && (dy != 0);
-        if (dx) p->walkAccX += dx * (diag ? PLAYER_DIAG_X_Q : PLAYER_WALK_X_Q);
-        if (dy) p->walkAccY += dy * (diag ? PLAYER_DIAG_Y_Q : PLAYER_WALK_Y_Q);
+        // (02/12) Mega Mode: corriendo (p->running, lo pone el caller) va mas rapido.
+        if (p->running) {
+            if (dx) p->walkAccX += dx * (diag ? PLAYER_RUN_DIAG_X_Q : PLAYER_RUN_X_Q);
+            if (dy) p->walkAccY += dy * (diag ? PLAYER_RUN_DIAG_Y_Q : PLAYER_RUN_Y_Q);
+        } else {
+            if (dx) p->walkAccX += dx * (diag ? PLAYER_DIAG_X_Q : PLAYER_WALK_X_Q);
+            if (dy) p->walkAccY += dy * (diag ? PLAYER_DIAG_Y_Q : PLAYER_WALK_Y_Q);
+        }
         mx = p->walkAccX / 256;  p->walkAccX -= mx * 256;
         my = p->walkAccY / 256;  p->walkAccY -= my * 256;
     } else {
@@ -835,6 +972,18 @@ static void walkAnim(Player* p, u16 anim) {
     SPR_setAutoAnimation(p->sprite, FALSE);
     if (p->walkTick >= n * PLAYER_WALK_TICKS) p->walkTick = 0;
     SPR_setAnimAndFrame(p->sprite, anim, p->walkTick / PLAYER_WALK_TICKS);
+    p->walkTick++;
+}
+
+// (02/12) MEGA MODE: la carrera. ANIM_RUN cuadros 0-2 en loop, a mano (reusa walkTick: walkAnim lo reinicia
+// solo al volver a caminar porque el sprite ya no esta en su fila).
+#define RUN_POSES 3
+static void runAnim(Player* p) {
+    SPR_setAnimationLoop(p->sprite, TRUE);
+    if (p->sprite->animInd != ANIM_RUN || SPR_getAutoAnimation(p->sprite)) p->walkTick = 0;
+    SPR_setAutoAnimation(p->sprite, FALSE);
+    if (p->walkTick >= RUN_POSES * PLAYER_RUN_TICKS) p->walkTick = 0;
+    SPR_setAnimAndFrame(p->sprite, ANIM_RUN, p->walkTick / PLAYER_RUN_TICKS);
     p->walkTick++;
 }
 
@@ -992,7 +1141,7 @@ static void wallFlipStep(Player* p, s16 effRight) {
 static void jumpShadowUpdate(Player* p) {
     if (p->state != STATE_JUMPING || playerSkateLift != 0) { jumpShadowRelease(p); return; }
     if (!p->jumpShSpr) {
-        p->jumpShSpr = SPR_addSprite(&jump_shadow, -128, -128,
+        p->jumpShSpr = SPR_addSprite(jumpShadowDef(), -128, -128,
                                      TILE_ATTR(p->palIdx, FALSE, FALSE, FALSE));
         if (!p->jumpShSpr) return;          // sin VRAM: sin sombra, el salto sigue igual
         SPR_setAutoAnimation(p->jumpShSpr, FALSE);
@@ -1016,106 +1165,9 @@ void playerSetFreezePalette(const u16* iceColors, u16 pal, const u16* restoreCol
 
 bool playerIsFrozen(const Player* p) { return p->state == STATE_FROZEN; }
 
-// ---------------------------------------------------------------------------
-// (26/10) SLASH - personaje secreto. Funciona distinto a las tortugas:
-//   B  ataque en combo de DOS golpes (ANIM_ATTACK_1 -> ANIM_ATTACK_2)
-//   C  salto: la bola de pinches lastima todo lo que toca (updatePlayer, JUMPING)
-//   A  (mantenido) se CUBRE: ANIM_SPECIAL, quieto e intocable (slashGuard)
-// Mata a los foot soldiers de un golpe (isPlayerKillAttack) y al golpearlo suena
-// boss_hit. Usa los mismos estados que las tortugas para que golpes, KO, volteo,
-// vidas y HUD sigan igual; solo IDLE/WALKING/ATTACKING los maneja esta funcion.
-// ---------------------------------------------------------------------------
-static bool slashOwns(const Player* p) {
-    return p->isSlash && (p->state == STATE_IDLE || p->state == STATE_WALKING ||
-                          p->state == STATE_ATTACKING);
-}
-
-static void slashStep(Player* p, u16 joy, s16 effRight) {
-    p->bcWindow = 0;
-    p->attackIsSpecial = 0;
-
-    if (p->state == STATE_ATTACKING) {
-        p->slashGuard = 0;
-        if (justPressed(joy, p->prevJoy, BUTTON_B)) p->comboBuffered = 1;
-        if (!SPR_isAnimationDone(p->sprite)) return;      // el swing sigue
-        if (p->comboStep == 1 && p->comboBuffered) {
-            p->comboStep     = 2;
-            p->comboBuffered = 0;
-            SPR_setAnimAndFrame(p->sprite, ANIM_ATTACK_2, 0);
-            playAttackGrunt(p);
-            return;
-        }
-        p->state         = STATE_IDLE;
-        p->comboStep     = 0;
-        p->comboBuffered = 0;
-        SPR_setAutoAnimation(p->sprite, TRUE);
-        SPR_setAnimationLoop(p->sprite, TRUE);
-        SPR_setAnim(p->sprite, ANIM_IDLE);
-        return;
-    }
-
-    // --- IDLE / WALKING ---
-    if (joy & BUTTON_A) {
-        // Cubrirse: quieto (puede darse vuelta), intocable mientras lo mantiene.
-        p->slashGuard = 1;
-        p->state      = STATE_IDLE;
-        if (joy & BUTTON_RIGHT)     { p->dir =  1; SPR_setHFlip(p->sprite, FALSE); }
-        else if (joy & BUTTON_LEFT) { p->dir = -1; SPR_setHFlip(p->sprite, TRUE);  }
-        p->idleTimer = 0;
-        if (SPR_getAutoAnimation(p->sprite) || p->sprite->animInd != ANIM_SPECIAL) {
-            SPR_setAutoAnimation(p->sprite, FALSE);
-            SPR_setAnimAndFrame(p->sprite, ANIM_SPECIAL, 0);
-        }
-        return;
-    }
-    p->slashGuard = 0;
-
-    s8 moveY = 0;
-    if (walkStep(p, joy, effRight, TRUE, &moveY)) {
-        p->state = STATE_WALKING;
-        walkAnim(p, (moveY < 0) ? ANIM_WALK_BACK : ANIM_WALK_FRONT);
-    } else {
-        p->state = STATE_IDLE;
-        if (p->sprite->animInd != ANIM_IDLE || !SPR_getAutoAnimation(p->sprite)) {
-            SPR_setAutoAnimation(p->sprite, TRUE);
-            SPR_setAnimationLoop(p->sprite, TRUE);
-            SPR_setAnim(p->sprite, ANIM_IDLE);
-        }
-    }
-
-    if (justPressed(joy, p->prevJoy, BUTTON_C)) {
-        // SALTO (mismo arranque que las tortugas; sin patada: el salto ES el ataque).
-        p->state     = STATE_JUMPING;
-        p->jumpVq    = -PLAYER_JUMP_V0_Q;
-        p->jumpZq    = 0;
-        p->jumpZ     = 0;
-        p->jumpT     = 0;
-        if (PLAYER_ARCADE_CONTROL) {
-            p->jumpVq = -PLAYER_AJ_V_Q;
-            p->jumpZq = (s32)PLAYER_AJ_POP << PLAYER_JUMP_Q;
-            p->jumpZ  = PLAYER_AJ_POP;
-        }
-        p->airFrame  = 1;
-        p->dropHold  = 0;
-        p->airTimer  = 0;
-        p->idleTimer = 0;
-        p->idleTwice = 0;
-        p->isJumpKicking = JUMPKICK_NONE;
-        SPR_setAutoAnimation(p->sprite, FALSE);
-        SPR_setAnimAndFrame(p->sprite, ANIM_JUMP, 0);
-    } else if (justPressed(joy, p->prevJoy, BUTTON_B)) {
-        p->state           = STATE_ATTACKING;
-        p->comboStep       = 1;
-        p->comboBuffered   = 0;
-        p->comboLinger     = 0;
-        p->idleTimer       = 0;
-        p->idleTwice       = 0;
-        SPR_setAutoAnimation(p->sprite, TRUE);
-        SPR_setAnimationLoop(p->sprite, FALSE);
-        SPR_setAnimAndFrame(p->sprite, ANIM_ATTACK_1, 0);
-        playAttackGrunt(p);
-    }
-}
+// (09/12) Mientras vale, updatePlayer ignora el control (joy = 0): lo usa playerUpdateNoInput para que una tortuga en el aire
+// termine de caer cuando empieza una cutscene, en vez de quedar congelada a media altura.
+static bool s_noInput = FALSE;
 
 void updatePlayer(Player* p) {
     if (cheatGod && p->health > 0) p->health = PLAYER_MAX_HEALTH;   // (30/11) codigo de prueba: barra siempre llena (tambien contra lo que no pasa por playerCanBeHit)
@@ -1137,7 +1189,17 @@ void updatePlayer(Player* p) {
         if (p->sprite) { SPR_setAutoAnimation(p->sprite, TRUE); SPR_setAnimationLoop(p->sprite, TRUE); }
     }
 
-    u16 joy = playerRemapJoy(JOY_readJoypad(p->joyId));   // (10/10) CONTROL PAD de opciones
+    // (02/12) Mega Mode: carrera y embestida solo valen en su estado; cualquier golpe, salto o agarre que las
+    // corte las limpia aca (no hay que tocar los ~15 lugares que sacan al jugador del ataque).
+    if (p->runStrike && p->state != STATE_ATTACKING) { p->runStrike = 0; p->runT = 0; }
+    if (p->running && p->state != STATE_IDLE && p->state != STATE_WALKING) p->running = 0;
+    if (p->tapTimer) p->tapTimer--;
+    if (p->chainT) p->chainT--;   // (15/12) ventana de encadene tras la embestida
+    if (p->heldFootT) { if (--p->heldFootT == 0) p->heldFoot = NULL; }   // (02/12) el enemigo lo refresca cada cuadro
+
+    // (03/12) La CPU devuelve botones LOGICOS (TYPE A): no pasa por el remapeo del control pad.
+    u16 joy = p->cpu ? cpuAllyJoy(p) : playerRemapJoy(JOY_readJoypad(p->joyId));   // (10/10) CONTROL PAD de opciones
+    if (s_noInput) joy = 0;                                                         // (09/12) ver s_noInput
 
     // Límite derecho EFECTIVO de este frame: el menor entre el borde de
     // pantalla (dinámico, dado por la cámara) y la pared diagonal del
@@ -1169,21 +1231,49 @@ void updatePlayer(Player* p) {
             SPR_setVisibility(p->sprite, VISIBLE);   // asegurar visible al final
     }
 
-    if (p->isSlash && slashOwns(p)) {
-        slashStep(p, joy, effRight);        // (26/10) Slash maneja IDLE/WALKING/ATTACKING
-    } else switch (p->state) {
+    switch (p->state) {
 
         case STATE_IDLE:
         case STATE_WALKING: {
             p->bcWindow = 0;   // la ventana B+C solo vive dentro del golpe/salto
             s8 moveY = 0;
 
+            // (02/12) MEGA MODE: apretar el boton A (la ex-especial) MIENTRAS SE CAMINA = CORRER. (02/12, pedido de
+            // Gustavo) No hace falta mantenerlo: sigue corriendo hasta soltar la direccion (o saltar, golpear, etc.).
+            const bool megaRun = (dificultad != DIFICULTAD_ARCADE) && playerHasRunAnim(p) && !playerSkateLift;
+            const bool dirHeld = (joy & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_UP | BUTTON_DOWN)) != 0;
+
+            // (02/12) Mega Mode, Raph: DOBLE TOQUE a un costado = giro con patada (antes: boton A).
+            // (13/12) TYPE E / F: el doble toque (izquierda o derecha) es CORRER para las cuatro tortugas y el giro de Raph pasa al
+            // boton C. Se cuenta el toque lateral recien apretado; el segundo, del mismo lado y dentro de la ventana, dispara.
+            // (Se evalua antes de caminar para que la carrera empiece en el mismo cuadro del segundo toque.)
+            bool dtapSpin = FALSE, dtapRun = FALSE;
+            if (megaRun) {
+                const bool runCfg = CONTROL_DTAP_RUN(controlTipo) && !p->cpu;   // la CPU sigue con el A logico
+                s8 tap = justPressed(joy, p->prevJoy, BUTTON_RIGHT) ?  1 :
+                         justPressed(joy, p->prevJoy, BUTTON_LEFT)  ? -1 : 0;
+                if (tap) {
+                    if (p->tapTimer && p->tapDir == tap && (runCfg || playerHasRaphSpin(p))) {
+                        if (runCfg) dtapRun  = TRUE;
+                        else        dtapSpin = TRUE;
+                        p->tapTimer = 0;
+                        p->tapDir   = 0;
+                    } else {
+                        p->tapDir   = tap;
+                        p->tapTimer = runCfg ? PLAYER_DTAP_RUN_WINDOW : PLAYER_DTAP_WINDOW;
+                    }
+                }
+            }
+            if (!megaRun || !dirHeld)                              p->running = 0;
+            else if (dtapRun || justPressed(joy, p->prevJoy, BUTTON_A)) p->running = 1;
+
             if (walkStep(p, joy, effRight, TRUE, &moveY)) {
                 p->state = STATE_WALKING;
                 // Reiniciar el timer de la pose de espera: hubo movimiento
                 p->idleTimer = 0;
                 p->idleTwice = 0;
-                walkAnim(p, (moveY < 0) ? ANIM_WALK_BACK : ANIM_WALK_FRONT);
+                if (p->running) runAnim(p);
+                else            walkAnim(p, (moveY < 0) ? ANIM_WALK_BACK : ANIM_WALK_FRONT);
             } else {
                 p->state = STATE_IDLE;
                 // La caminata arcade va con los frames a mano. (22/10) Con la
@@ -1201,7 +1291,9 @@ void updatePlayer(Player* p) {
                     // quieta reproduce la animacion UNA vez y vuelve a la pose
                     // fija (y asi, cada PLAYER_IDLE_ANIM_DELAY).
                     if (p->idleTwice) {
-                        if (SPR_isAnimationDone(p->sprite)) {
+                        // (11/12) Tambien si un golpe (u otra cosa) corto la animacion: antes volvia con la fila IDLE
+                        // andando y la pasaba entera antes de quedar quieta.
+                        if (SPR_isAnimationDone(p->sprite) || p->sprite->animInd != ANIM_IDLE2) {
                             p->idleTwice = 0;
                             p->idleTimer = 0;
                             SPR_setAutoAnimation(p->sprite, FALSE);
@@ -1224,7 +1316,7 @@ void updatePlayer(Player* p) {
                     // vuelve a ANIM_IDLE. En las sheets viejas (Raph/Don) el
                     // índice 1 es otra cosa → quedan "corridas" (aceptado).
                     if (p->idleTwice) {
-                        if (SPR_isAnimationDone(p->sprite)) {
+                        if (SPR_isAnimationDone(p->sprite) || p->sprite->animInd != ANIM_IDLE2) {   // (11/12) idem
                             p->idleTwice = 0;
                             p->idleTimer = 0;
                             SPR_setAnimationLoop(p->sprite, TRUE);
@@ -1251,9 +1343,17 @@ void updatePlayer(Player* p) {
             // Se chequea primero para que no se confunda con salto o golpe solo.
             // Los ataques arrancan SIN loop y desde el frame 0: la anim corre
             // una vez y queda congelada al final (ventana de enlace del combo).
-            if ((bJust && (joy & BUTTON_C)) || (cJust && (joy & BUTTON_B))) {
+            // (13/12) TYPE E / F: C (tecla logica X) en Raph = giro con patada; en los demas llega como B+C = el especial de siempre.
+            if (justPressed(joy, p->prevJoy, BUTTON_X) && playerHasRaphSpin(p)) {
+                startRaphSpin(p);
+            } else if ((bJust && (joy & BUTTON_C)) || (cJust && (joy & BUTTON_B))) {
                 // ESPECIAL (B+C): mata foot soldiers de un golpe
                 startSpecial(p);
+            } else if (dtapSpin) {
+                startRaphSpin(p);
+            } else if (bJust && p->running) {
+                // (02/12) EMBESTIDA: golpe corriendo
+                startRunStrike(p);
             } else if (cJust) {
                 // SALTO: la anim se controla a MANO por fases (subida/ápice/
                 // aterrizaje), así que se apaga la auto-animación del sprite.
@@ -1266,6 +1366,7 @@ void updatePlayer(Player* p) {
                 p->jumpZ     = 0;
                 p->jumpT     = 0;
                 p->jumpCut   = 0;
+                p->ledgeFall = 0;           // (03/12) salto de verdad: puede enganchar la pared
                 if (PLAYER_ARCADE_CONTROL) {
                     // (09/10) Salto del arcade: ver PLAYER_AJ_* en player.h
                     p->jumpVq = -PLAYER_AJ_V_Q;
@@ -1306,10 +1407,11 @@ void updatePlayer(Player* p) {
                 SPR_setAnimationLoop(p->sprite, FALSE);
                 SPR_setAnimAndFrame(p->sprite, ANIM_ATTACK_1, 0);
                 playAttackGrunt(p);
-            } else if (justPressed(joy, p->prevJoy, BUTTON_A)) {
+            } else if (!megaRun && justPressed(joy, p->prevJoy, BUTTON_A)) {
                 // ESPECIAL (A): antes disparaba ANIM_KICK; el kick queda
                 // reservado para otro uso futuro.
                 // (20/10) Raph: el giro con patada (B+C sigue con el sai).
+                // (02/12) Mega Mode: A es correr; la especial es solo B+C y el giro de Raph, doble toque.
                 if (playerHasRaphSpin(p)) startRaphSpin(p);
                 else                      startSpecial(p);
             }
@@ -1317,9 +1419,22 @@ void updatePlayer(Player* p) {
         }
 
         case STATE_ATTACKING: {
+            // (02/12) Embestida corriendo (Mega Mode): frames a mano (ver runStrikeStep).
+            if (p->runStrike) {
+                runStrikeStep(p, effRight);
+                break;
+            }
             // Especial: frames y saltito a mano (ver specialStep).
             if (p->attackIsSpecial) {
                 specialStep(p, effRight);
+                break;
+            }
+            // (13/12) TYPE E / F: C (tecla de especial) en cualquier golpe del combo lo corta y saca el especial
+            // (en Raph, el giro con patada).
+            if (justPressed(joy, p->prevJoy, BUTTON_X)) {
+                arcCut(p);
+                if (playerHasRaphSpin(p)) startRaphSpin(p);
+                else                      startSpecial(p);
                 break;
             }
             // B+C con el C un poco tarde: el primer golpe del combo se
@@ -1394,7 +1509,7 @@ void updatePlayer(Player* p) {
                 wallFlipStep(p, effRight);
                 break;
             }
-            if (flipProbe && playerHasFlipAnim(p) && !p->isSlash && !p->isJumpKicking &&
+            if (flipProbe && playerHasFlipAnim(p) && !p->isJumpKicking && !p->ledgeFall &&
                 p->jumpZ >= PLAYER_FLIP_MIN_Z) {
                 s8 wside = flipProbe(p, (s16)(p->x + PLAYER_SPRITE_W / 2));
                 if ((wside > 0 && (joy & BUTTON_RIGHT)) || (wside < 0 && (joy & BUTTON_LEFT))) {
@@ -1416,7 +1531,7 @@ void updatePlayer(Player* p) {
             if (PLAYER_ARCADE_CONTROL) {
                 // (09/11) Altura variable: si durante la subida recta ya no
                 // esta apretado el salto, la gravedad empieza ahora.
-                if (!p->jumpCut && !p->isSlash && p->jumpT < PLAYER_AJ_RISE_F &&
+                if (!p->jumpCut && p->jumpT < PLAYER_AJ_RISE_F &&
                     !(joy & BUTTON_C))
                     p->jumpCut = 1;
                 // (09/10) Salto del arcade: recto hasta PLAYER_AJ_RISE_F,
@@ -1490,7 +1605,7 @@ void updatePlayer(Player* p) {
             // --- Inicio de la patada en salto (una sola por salto) ---
             // Golpe solo            -> anteultimo frame de ANIM_JUMP_KICK (débil)
             // Golpe + direccion X   -> ultimo frame, con ímpetu (viaja más lejos)
-            if (!p->isSlash && !p->isJumpKicking && (justPressed(joy, p->prevJoy, BUTTON_A) || justPressed(joy, p->prevJoy, BUTTON_B))) {
+            if (!p->isJumpKicking && (justPressed(joy, p->prevJoy, BUTTON_A) || justPressed(joy, p->prevJoy, BUTTON_B))) {
                 if      (joy & BUTTON_RIGHT) { p->dir =  1; SPR_setHFlip(p->sprite, FALSE); }
                 else if (joy & BUTTON_LEFT)  { p->dir = -1; SPR_setHFlip(p->sprite, TRUE);  }
 
@@ -1645,11 +1760,6 @@ void updatePlayer(Player* p) {
                     if (p->airTimer < 255) p->airTimer++;
                 }
                 SPR_setFrame(p->sprite, f);
-            } else if (p->isSlash) {
-                // (26/10) Slash: la bola gira todo el salto (4 cuadros, 3 ticks cada uno).
-                u16 n = p->sprite->animation->numFrame;
-                if (n == 0) n = 1;
-                SPR_setFrame(p->sprite, (s16)((p->jumpT / 3) % n));
             } else if (!p->isJumpKicking) {
                 u16 n = p->sprite->animation->numFrame;
                 if (p->jumpVq < 0) {
@@ -1905,8 +2015,12 @@ void updatePlayer(Player* p) {
             // que no lo vuelvan a agarrar en el acto).
             u16 mash = 0;
             if (justPressed(joy, p->prevJoy, BUTTON_A)) mash += PLAYER_GRAB_MASH_STEP;
-            if (justPressed(joy, p->prevJoy, BUTTON_B)) mash += PLAYER_GRAB_MASH_STEP;
-            if (justPressed(joy, p->prevJoy, BUTTON_C)) mash += PLAYER_GRAB_MASH_STEP;
+            if (justPressed(joy, p->prevJoy, BUTTON_X)) {
+                mash += PLAYER_GRAB_MASH_STEP;     // (13/12) C de los TYPE E / F: un solo paso (llega con B y C logicos a la vez)
+            } else {
+                if (justPressed(joy, p->prevJoy, BUTTON_B)) mash += PLAYER_GRAB_MASH_STEP;
+                if (justPressed(joy, p->prevJoy, BUTTON_C)) mash += PLAYER_GRAB_MASH_STEP;
+            }
 
             // (18/10) Mordida del Mouser: cada boton sacude el brazo un frame
             // (0 -> 1 -> 2 -> 0...). La anim no corre sola: va al ritmo del
@@ -1961,8 +2075,11 @@ void updatePlayer(Player* p) {
         p->biteFlip = 0;
         SPR_setHFlip(p->sprite, p->dir < 0);
     }
-    s16 drawY = p->y - PLAYER_FOOT_OFFSET - playerDrawZ(p);
-    playerSetSpritePos(p, p->x - p->cameraOffsetX, drawY - stageCamY);
+    // (10/12) Con playerDeferPlace lo ubica quien llamo (el 2-1, con su camara vertical; ver player.h).
+    if (!playerDeferPlace) {
+        s16 drawY = p->y - PLAYER_FOOT_OFFSET - playerDrawZ(p);
+        playerSetSpritePos(p, p->x - p->cameraOffsetX, drawY - stageCamY);
+    }
 
     // Prioridad por profundidad (Y-sorting estilo beat-em-up): quien tiene
     // mayor Y de pies está MÁS CERCA de la cámara y debe dibujarse adelante.
@@ -1981,14 +2098,15 @@ static s16 absPS16(s16 v) {
 // HITBOX DE ATAQUE — tortuga → enemigos
 // ---------------------------------------------------------------------------
 bool isPlayerAttackActive(const Player* p) {
-    // (26/10) Slash: saltando es una bola de pinches que lastima a todo lo que toca.
-    if (p->isSlash && p->state == STATE_JUMPING) return TRUE;
     // Swing de ataque en curso. La pose congelada de la ventana de enlace
     // (anim terminada) ya NO pega: la hitbox vive solo durante la animación.
     // El especial corre con la auto-animacion apagada (ver specialStep):
     // pega mientras dura, el alcance de cada frame lo pone attackReachNow.
     if (p->state == STATE_ATTACKING && p->attackIsSpecial)
         return TRUE;
+    // (02/12) Embestida: pega mientras dura la parte activa (despues, recuperacion).
+    if (p->state == STATE_ATTACKING && p->runStrike)
+        return (p->runT < PLAYER_RUN_STRIKE_HIT);
     // Combo del arcade: pega mientras corren las poses (no en la espera del
     // final ni en la llave, que no tiene alcance).
     if (p->state == STATE_ATTACKING && p->arcAtk)
@@ -1999,6 +2117,14 @@ bool isPlayerAttackActive(const Player* p) {
     if (p->state == STATE_JUMPING && p->isJumpKicking)
         return TRUE;
     return FALSE;
+}
+
+// (07/12) Borde cercano de la caja del golpe (px desde el centro, hacia adelante; ver PLAYER_ATK_NEAR en player.h): un objetivo con
+// cuerpo tiene que llegar hasta el frente de la tortuga; uno puntual (shuriken, bala) conserva la tolerancia de antes.
+static inline s16 atkNearEdge(const Player* p, s16 targetHalfW) {
+    if (targetHalfW <= 0) return (s16)(-PLAYER_ATK_BACK);
+    if (p->chainT) return PLAYER_ATK_NEAR_CHAIN;   // (15/12) tras la embestida
+    return PLAYER_ATK_NEAR;
 }
 
 bool playerAttackHits(const Player* p, s16 targetCX, s16 targetFeetY) {
@@ -2016,13 +2142,6 @@ bool playerAttackHits(const Player* p, s16 targetCX, s16 targetFeetY) {
 // los frames de preparacion el golpe no llega, y recien conecta cuando el arma
 // esta de verdad extendida. Vale para el combo, la patada, el especial y la
 // patada en salto sin distinguir casos: todos son animaciones de la misma hoja.
-// (26/10) SLASH: hasta donde llega cada cuadro de sus dos ataques (px desde el
-// centro; medido con tools/gen_slash_sheet.py: la garra/el arco del cuadro) y
-// la bola del salto. PHB_NONE = el cuadro de preparacion no pega.
-#define SLASH_REACH_JUMP  26
-static const s16 slashReach1[3] = { PHB_NONE, 44, 44 };
-static const s16 slashReach2[3] = { PHB_NONE, 36, 36 };
-
 // (29/11) ESPECIAL = alcance del arcade. En la ROM la caja del golpe del giro es x32+w32 = 64 px desde el
 // centro de la tortuga en Leo/Mike/Don (en 2 cuadros seguidos) y x20+w20 = 40 px en Raph (solo el ultimo
 // cuadro, la patada). El arte llega menos (Leo 56, Mike 54, Don 69, Raph 43/31 en el giro del boton A):
@@ -2034,8 +2153,10 @@ static s16 attackReachNow(const Player* p, s16 targetFeetY, s16 targetBodyH);
 static s16 attackReachArt(const Player* p, s16 targetFeetY, s16 targetBodyH);
 
 static s16 attackReachNow(const Player* p, s16 targetFeetY, s16 targetBodyH) {
+    // (02/12) Embestida: la fila ANIM_RUN no tiene tabla de hitbox, el alcance es fijo (todo el cuerpo).
+    if (p->state == STATE_ATTACKING && p->runStrike) return PLAYER_RUN_STRIKE_REACH;
     s16 r = attackReachArt(p, targetFeetY, targetBodyH);
-    if (r == PHB_NONE || p->isSlash || p->state != STATE_ATTACKING) return r;
+    if (r == PHB_NONE || p->state != STATE_ATTACKING) return r;
     if (p->attackIsSpecial && p->charIndex < 4)
         return specialReachArcade[p->charIndex];
     if (p->arcAtk)                       // (29/11) combo: ventana + alcance del arcade
@@ -2047,12 +2168,6 @@ static s16 attackReachArt(const Player* p, s16 targetFeetY, s16 targetBodyH) {
     if (!p->sprite) return PHB_NONE;
     s16 a = p->sprite->animInd;
     s16 f = p->sprite->frameInd;
-    if (p->isSlash) {                      // (26/10) alcance de Slash (no hay tablas medidas)
-        if (p->state == STATE_JUMPING) return SLASH_REACH_JUMP;
-        if (p->state == STATE_ATTACKING && f >= 0 && f < 3)
-            return (p->comboStep == 2) ? slashReach2[f] : slashReach1[f];
-        return PHB_NONE;
-    }
     if (a < 0 || a >= PHB_ANIMS || f < 0 || f >= PHB_FRAMES) return PHB_NONE;
     s8 slot = phbSlotOfAnim[a];
     if (slot < 0) return PHB_NONE;          // esta animacion no golpea
@@ -2135,7 +2250,7 @@ bool playerAttackHitsBand(const Player* p, s16 targetCX, s16 targetFeetY,
     s16 tolY = PLAYER_ATK_TOL_Y;
     if (p->state == STATE_ATTACKING) {
         if (p->attackIsSpecial) tolY = PLAYER_SPECIAL_TOL_Y;
-        else if (p->arcAtk)     tolY = PLAYER_COMBO_TOL_Y;   // (29/11) combo del arcade: +-8
+        else if (p->arcAtk || p->runStrike) tolY = PLAYER_COMBO_TOL_Y;   // (29/11) combo del arcade: +-8 (02/12: tambien la embestida)
     }
     return hitsBandTol(p, targetCX, targetFeetY, targetHalfW, yTop, yBot, tolY);
 }
@@ -2165,7 +2280,7 @@ static bool hitsBandTol(const Player* p, s16 targetCX, s16 targetFeetY,
     // hurtbox del objetivo [dx-halfW, dx+halfW]: el golpe conecta si toca el
     // CUERPO, no sólo si el centro entra en alcance (objetivo puntual con
     // halfW = 0: shurikens, balas del jefe).
-    if (dx + targetHalfW < -PLAYER_ATK_BACK)
+    if (dx + targetHalfW < atkNearEdge(p, targetHalfW))
         return FALSE;
 
     // Alcance de ESTE frame a la ALTURA de ESTE objetivo. PHB_NONE = el arte
@@ -2200,7 +2315,7 @@ bool playerAttackHitsFlying(const Player* p, s16 targetCX, s16 top, s16 bot,
     s16 dx  = (p->dir >= 0) ? (targetCX - pcx) : (pcx - targetCX);
     if (dx - targetHalfW > reach)
         return FALSE;
-    if (dx + targetHalfW < -PLAYER_ATK_BACK)
+    if (dx + targetHalfW < atkNearEdge(p, targetHalfW))
         return FALSE;
     playerAttackLanded((Player*)p, NULL);
     return TRUE;
@@ -2218,31 +2333,30 @@ bool isPlayerRaphSpin(const Player* p) {
 // fuerte). Sirve para dispararle un SFX de impacto sólo cuando el golpe que
 // conecta es la patada aérea, no el combo de tierra ni el especial.
 bool isPlayerJumpKicking(const Player* p) {
-    // (26/10) Slash: el salto entero es el ataque (una sola vez por salto contra jefes).
-    if (p->isSlash && p->state == STATE_JUMPING) return TRUE;
     return (p->state == STATE_JUMPING && p->isJumpKicking != JUMPKICK_NONE);
 }
 
+// (16/12) Colores nuevos del artista ("paleta turtles arcade.act"), salvo el 14 (el rojo de Raph se queda).
 // (08/11) Paleta de las tortugas y el HUD en GAME LEVEL = ARCADE (la de Ray,
 // tools/gen_turtles_arcade.py). Las hojas usan los mismos indices en los dos
-// modos; en NORMAL va la paleta embebida en las hojas.
+// modos; en MEGA va la paleta embebida en las hojas.
 static const u16 turtleArcadePal[16] = {
     RGB24_TO_VDPCOLOR(0x000000),
     RGB24_TO_VDPCOLOR(0x000000),
-    RGB24_TO_VDPCOLOR(0x006A00),
-    RGB24_TO_VDPCOLOR(0x6C4800),
-    RGB24_TO_VDPCOLOR(0x575757),
-    RGB24_TO_VDPCOLOR(0x6AA400),
-    RGB24_TO_VDPCOLOR(0xAE7700),
-    RGB24_TO_VDPCOLOR(0xFFCE00),
-    RGB24_TO_VDPCOLOR(0xA4DE00),
+    RGB24_TO_VDPCOLOR(0x006B00),
+    RGB24_TO_VDPCOLOR(0x736300),
+    RGB24_TO_VDPCOLOR(0x6B6B6B),
+    RGB24_TO_VDPCOLOR(0x609400),
+    RGB24_TO_VDPCOLOR(0xA88B00),
+    RGB24_TO_VDPCOLOR(0xF3BF00),
+    RGB24_TO_VDPCOLOR(0x8DDE00),
     RGB24_TO_VDPCOLOR(0x00BDFF),
-    RGB24_TO_VDPCOLOR(0x929292),
-    RGB24_TO_VDPCOLOR(0x9C0083),
-    RGB24_TO_VDPCOLOR(0xE600FF),
+    RGB24_TO_VDPCOLOR(0xA5A5A5),
+    RGB24_TO_VDPCOLOR(0x6D49B6),   // 11 violeta (Don oscuro; puntas de Leo; (19/12) era el lila 9571C5: el texto lima de los globos casi no se leia)
+    RGB24_TO_VDPCOLOR(0xDC00F3),
     RGB24_TO_VDPCOLOR(0xFFFFFF),
-    RGB24_TO_VDPCOLOR(0xCE0000),
-    RGB24_TO_VDPCOLOR(0xFF5700),
+    RGB24_TO_VDPCOLOR(0xCE0000),   // 14 rojo de Raph: el .act del artista trae 9C0084 (magenta) y Raph quedaba naranja como Mike; se deja el de antes
+    RGB24_TO_VDPCOLOR(0xFF7300),
 };
 
 // (29/11) COLOR MODE = IDW. Las hojas marcan la bandana / munequeras / rodilleras con indices propios de cada
@@ -2252,13 +2366,136 @@ static const u16 turtleArcadePal[16] = {
 // de Mike, el 12 el claro de Don). Limite: el amarillo de las cintas de Mike es el indice 7, el mismo del
 // plastron de todas, asi que a Mike le quedan esas partes amarillas. Tambien cambian los cuadros de efectos y
 // el HUD que usan esos indices en PAL1.
-u8 colorMode = COLOR_MODE_NORMAL;
+// (19/12) Default MEGA otra vez (el 19/12 a la manana se habia puesto ARCADE por el reporte de los testers: en MEGA la bandana y las
+// munequeras de Mike salen rojas, no naranjas; Gustavo pidio volver a MEGA). ARCADE sigue en el menu de OPTIONS (en MEGA5 no existe).
+u8 colorMode = COLOR_MODE_MEGA;      // (08/12) default MEGA (antes NORMAL)
+
+// (06/12) COLOR MODE = COMICS: los colores del artista para las CUATRO tortugas en una sola paleta (PAL1). Cada una
+// tiene su paleta (COMIC_DON/RAPH/MIKE/LEO.act) con los mismos indices pero colores distintos (la piel); como en el
+// juego comparten PAL1, tools/gen_comic_sheets.py reindexa cada hoja por color a esta paleta unica: los colores
+// distintos caben en 15 casillas (010101 se junta con el negro y el 494924 de Raph con el 4C4D25). Asi se ven bien las
+// cuatro a la vez (tambien 2 jugadores). Si se cambia un color, cambiarlo tambien en GLOBAL del script y regenerar.
+// 1 contorno/sombra, 2 verde oscuro, 3 oliva, 4 piel de Mike, 5 piel de Raph (sombra de piel de las otras), 6 marron,
+// 7 arena (plastron), 8 piel de Don, 9 azul (Leo), 10 gris, 11 violeta (Don), 12 piel de Leo, 13 blanco, 14 rojo (Raph),
+// 15 naranja (Mike). OJO: el HUD y otros dibujos de PAL1 que usan esos indices los ven con estos colores.
+static const u16 turtleToysPal[16] = {
+    RGB24_TO_VDPCOLOR(0x000000),
+    RGB24_TO_VDPCOLOR(0x000000),   // 1  contorno y sombra
+    RGB24_TO_VDPCOLOR(0x244924),   // 2  verde oscuro
+    RGB24_TO_VDPCOLOR(0x4C4D25),   // 3  oliva
+    RGB24_TO_VDPCOLOR(0x6DB649),   // 4  piel de Mike
+    RGB24_TO_VDPCOLOR(0x496D24),   // 5  piel de Raph / sombra de piel
+    RGB24_TO_VDPCOLOR(0x80552A),   // 6  marron
+    RGB24_TO_VDPCOLOR(0xDBB66D),   // 7  arena, plastron
+    RGB24_TO_VDPCOLOR(0x92B649),   // 8  piel de Don
+    RGB24_TO_VDPCOLOR(0x0049B6),   // 9  azul, Leo
+    RGB24_TO_VDPCOLOR(0x929292),   // 10 gris
+    RGB24_TO_VDPCOLOR(0x490092),   // 11 violeta, Don
+    RGB24_TO_VDPCOLOR(0x6D9267),   // 12 piel de Leo
+    RGB24_TO_VDPCOLOR(0xFFFFFF),   // 13 blanco
+    RGB24_TO_VDPCOLOR(0xDB2424),   // 14 rojo, Raph
+    RGB24_TO_VDPCOLOR(0xFF9200)    // 15 naranja, Mike
+};
+
+// (17/12) COLOR MODE = TOYS: los colores de los munecos de 1988 sobre las hojas de COMICS (mismos indices que turtleToysPal, sin arte
+// nuevo). Los indices se reparten asi (cada tortuga usa los suyos): 4 piel de Mike, 5 piel de Raph y sombra de piel de las otras,
+// 8 piel de Don, 12 piel de Leo, 9 bandana de Leo, 11 bandana de Don, 14 Raph, 15 Mike. Como las cuatro comparten PAL1 y las sombras
+// (2, 3, 5) son comunes, son un compromiso: la sombra de piel verdosa (5) se nota mas en Don (marron). El Mega Drive solo tiene 8
+// niveles por canal (512 colores): los valores salen de elegir, para cada indice, el color de la paleta MD con menor diferencia
+// (CIELAB) contra los colores de la foto, ponderado por los pixeles que cada tortuga usa de ese indice.
+// 1 contorno / sombra del piso (negro puro, igual que en todos los modos), 2 oliva oscuro, 3 verde oscuro, 4 turquesa (Mike), 5 verde,
+// 6 marron (caparazon, correas), 7 arena (plastron), 8 marron (Don), 9 azul (Leo), 10 gris oscuro (cinturon, armas),
+// 11 azul violaceo (Don), 12 oliva (Leo), 13 blanco hueso (ojos, hojas), 14 carmesi (Raph), 15 naranja cobrizo (Mike).
+static const u16 turtleToyFigPal[16] = {
+    RGB24_TO_VDPCOLOR(0x000000),
+    RGB24_TO_VDPCOLOR(0x000000),   // 1  contorno y sombra
+    RGB24_TO_VDPCOLOR(0x242400),   // 2  oliva oscuro
+    RGB24_TO_VDPCOLOR(0x244924),   // 3  verde oscuro
+    RGB24_TO_VDPCOLOR(0x24926D),   // 4  turquesa, piel de Mike
+    RGB24_TO_VDPCOLOR(0x496D49),   // 5  verde, piel de Raph / sombra de piel de las otras
+    RGB24_TO_VDPCOLOR(0x6D4924),   // 6  marron
+    RGB24_TO_VDPCOLOR(0xB69249),   // 7  arena, plastron
+    RGB24_TO_VDPCOLOR(0xB69249),   // 8  arena, piel de Don ((19/12) era el marron 6D4924: el texto de los globos, indice 8 sobre el 11, no se leia)
+    RGB24_TO_VDPCOLOR(0x0092DB),   // 9  azul, Leo
+    RGB24_TO_VDPCOLOR(0x494949),   // 10 gris oscuro
+    RGB24_TO_VDPCOLOR(0x24006D),   // 11 violeta oscuro, Don ((19/12) era el azul violaceo 244992: relleno de los globos)
+    RGB24_TO_VDPCOLOR(0x6D6D49),   // 12 oliva, piel de Leo
+    RGB24_TO_VDPCOLOR(0xDBDBDB),   // 13 blanco hueso
+    RGB24_TO_VDPCOLOR(0x920024),   // 14 carmesi, Raph
+    RGB24_TO_VDPCOLOR(0xDB6D24)    // 15 naranja cobrizo, Mike
+};
+
+const SpriteDefinition* playerSheetDef(u8 ch) {
+#if !TMNT_SLIM   // (07/12) LITE y (12/12) MEGA5: sin las hojas COMICS (*_player_toys no estan en la ROM, tools/gen_lite_res.py)
+    if (colorMode == COLOR_MODE_COMICS || colorMode == COLOR_MODE_TOYS) {   // (17/12) TOYS usa las mismas hojas con otra paleta
+        switch (ch & 3) {
+            case 0:  return &leo_player_toys;
+            case 1:  return &mike_player_toys;
+            case 2:  return &don_player_toys;
+            default: return &raph_player_toys;
+        }
+    }
+#endif
+    switch (ch & 3) {
+        case 0:  return &leo_player;
+        case 1:  return &mike_player;
+        case 2:  return &don_player;
+        default: return &raph_player;
+    }
+}
+
+const SpriteDefinition* jumpShadowDef(void) {
+    // (06/12) La sombra negra tramada iba en COMICS y en GAME LEVEL = ARCADE (como la sombra del piso de las hojas nuevas
+    // del artista); (07/12) ahora en TODOS los modos: elipse negra con tramado (indice 1 de PAL1, negro en todas las
+    // paletas de las tortugas). El ovalo gris (jump_shadow, indice 4) ya no se usa.
+    return &jump_shadow_toys;
+}
 
 #define IDW_RED_LIGHT  RGB24_TO_VDPCOLOR(0xE61800)
 static u16 idwPal[16];
 
+// (13/12) COLOR MODE = EASTMAN-LAIRD: sin hojas nuevas, solo cambia la paleta de PAL1 (cero ROM, vale tambien en LITE):
+// piel y plastron blancos, caparazon gris muy claro, sombras de piel y del caparazon en grises, contorno / costuras / cinturon negros,
+// bandanas y cintas rojas de Raph (los mismos 14 / IDW_RED_LIGHT que MIRAGE). Que cosa es cada indice (iguales en las
+// cuatro hojas): 1 contorno, 2 sombra de piel, 3 sombra del caparazon, 4 gris oscuro (cinturon, costuras), 5 verde
+// medio (piel), 6 marron (caparazon), 7 amarillo (plastron; en la hoja de Mike tambien las cintas, ver
+// tools/gen_mike_cintas.py), 8 verde claro (piel), 9 / 11 / 14 rojo oscuro (bandana de Leo / Don / Raph), 10 gris
+// (cadenas, armas), 12 / 15 rojo claro (Don / Mike y Raph), 13 blanco. Manda sobre ARCADE (como COMICS). Tambien cambian
+// los cuadros de efectos y el HUD que usan esos indices en PAL1 (igual que MIRAGE).
+static const u16 turtleEastmanPal[16] = {
+    RGB24_TO_VDPCOLOR(0x000000),
+    RGB24_TO_VDPCOLOR(0x000000),   // 1  contorno
+    RGB24_TO_VDPCOLOR(0xB6B6B6),   // 2  sombra de piel
+    RGB24_TO_VDPCOLOR(0x929292),   // 3  sombra del caparazon: gris intermedio (queda gris)
+    RGB24_TO_VDPCOLOR(0x000000),   // 4  gris oscuro -> negro
+    RGB24_TO_VDPCOLOR(0xDBDBDB),   // 5  piel (medio)
+    RGB24_TO_VDPCOLOR(0xDBDBDB),   // 6  caparazon
+    RGB24_TO_VDPCOLOR(0xFFFFFF),   // 7  plastron
+    RGB24_TO_VDPCOLOR(0xFFFFFF),   // 8  piel
+    RGB24_TO_VDPCOLOR(0xCE0000),   // 9  rojo (bandana de Leo)
+    RGB24_TO_VDPCOLOR(0x929292),   // 10 gris (cadenas, armas): igual que siempre
+    RGB24_TO_VDPCOLOR(0xCE0000),   // 11 rojo (bandana de Don)
+    RGB24_TO_VDPCOLOR(0xE61800),   // 12 rojo claro (Don)
+    RGB24_TO_VDPCOLOR(0xFFFFFF),   // 13 blanco
+    RGB24_TO_VDPCOLOR(0xCE0000),   // 14 rojo (Raph)
+    RGB24_TO_VDPCOLOR(0xE61800)    // 15 rojo claro (Mike, Raph)
+};
+
+static u16 megaPal[16];             // (21/12) MEGA con el indice 15 naranja (ver playerSheetPalette)
 const u16* playerSheetPalette(void) {
-    const u16* base = (dificultad == DIFICULTAD_ARCADE) ? turtleArcadePal : leo_player.palette->data;
+    if (colorMode == COLOR_MODE_COMICS) return turtleToysPal;      // (06/12) manda sobre ARCADE
+    if (colorMode == COLOR_MODE_TOYS) return turtleToyFigPal;      // (17/12) idem: las hojas de COMICS con los colores de los munecos
+    if (colorMode == COLOR_MODE_EASTMAN) return turtleEastmanPal;  // (13/12) idem
+    const u16* base = ARCADE_COLORS() ? turtleArcadePal : leo_player.palette->data;   // (08/12) COLOR MODE = ARCADE o modo ARCADE
+    // (21/12) MEGA: el indice 15 (FF5700 en la hoja, FF4900 en el VDP: rojizo) pasa a FF7300 (FF6D00 en el VDP, el naranja de ARCADE) y
+    // queda SOLO para Mike: la hoja de Raph (raph_new_13x13.png) ya no usa el 15, toda su bandana va en el 14 (CE0000, un solo tono rojo),
+    // igual que su marco del HUD (frames_hud fila 3) y su invitacion del P2 (hud_2p anim 7). Historia: el 19/12 se probo FF7300 / FF6D24
+    // con Raph todavia en el 15 (bandana anaranjada) y el 20/12 se volvio a FF5700.
+    if (!ARCADE_COLORS()) {
+        for (u16 i = 0; i < 16; i++) megaPal[i] = base[i];
+        megaPal[15] = RGB24_TO_VDPCOLOR(0xFF7300);
+        base = megaPal;
+    }
     if (colorMode != COLOR_MODE_IDW) return base;
     for (u16 i = 0; i < 16; i++) idwPal[i] = base[i];
     idwPal[9]  = base[14];
@@ -2269,12 +2506,15 @@ const u16* playerSheetPalette(void) {
 }
 
 bool isPlayerSpinAttack(const Player* p) {
-    return (!p->isSlash && p->state == STATE_JUMPING && p->isJumpKicking == JUMPKICK_SPIN);
+    return (p->state == STATE_JUMPING && p->isJumpKicking == JUMPKICK_SPIN);
 }
 
 bool isPlayerKillAttack(const Player* p) {
-    if (isPlayerSpecialAttack(p)) return TRUE;
-    return (p->isSlash && (p->state == STATE_ATTACKING || p->state == STATE_JUMPING));
+    return isPlayerSpecialAttack(p);
+}
+
+bool isPlayerRunStrike(const Player* p) {     // (14/12)
+    return (p->state == STATE_ATTACKING && p->runStrike);
 }
 
 // En el aire saltando (con o sin patada voladora). La usa Rocksteady para
@@ -2303,6 +2543,7 @@ void playerFallTo(Player* p, s16 newFeetY) {
     s16 drop = newFeetY - p->y;
     if (drop <= 0) { p->y = newFeetY; return; }
     p->y      = newFeetY;
+    p->ledgeFall = 1;   // (03/12) cayendo de un escalon: sin voltereta de pared hasta el proximo salto
     p->jumpZ  += drop;
     p->jumpZq  = (s32)p->jumpZ << PLAYER_JUMP_Q;
     // (29/09) Parado: se baja con un SALTITO (PLAYER_DROP_HOP_Q hacia arriba)
@@ -2313,13 +2554,17 @@ void playerFallTo(Player* p, s16 newFeetY) {
         p->state         = STATE_JUMPING;
         p->isJumpKicking = JUMPKICK_NONE;
         p->airFrame      = 1;
-        p->dropHold      = 0;
         p->airTimer      = 0;
         p->jumpT         = PLAYER_AJ_LATE_T;
         SPR_setAutoAnimation(p->sprite, FALSE);
         SPR_setAnimationLoop(p->sprite, FALSE);
         SPR_setAnimAndFrame(p->sprite, ANIM_JUMP, 0);
     }
+    // (04/12) Caida de un escalon: SOLO el frame de aterrizar (el ultimo de ANIM_JUMP) hasta tocar el piso, sin la vuelta
+    // de poses (se veia como un giro). Es el mismo congelado de la entrada cayendo (dropHold, ver playerDropInHold).
+    p->dropHold = 1;
+    if (!p->isJumpKicking && p->sprite->animInd == ANIM_JUMP)
+        SPR_setFrame(p->sprite, (s16)(p->sprite->animation->numFrame - 1));
 }
 
 s8 getPlayerDir(const Player* p) {
@@ -2429,6 +2674,7 @@ static bool volteoStep(Player* p, s16 effRight, bool stopAtFloor) {
     const KdStep* k = &t[p->kdIdx];
     if (k->air) {
         s32 tt = ++p->kdAirT, T = p->kdAirTotal;
+        if (T < 1) T = 1;                                       // (19/12) nunca dividir por 0 (ver initPlayer: koPhase 4)
         s32 kz = p->kdFly ? PLAYER_KD_Z_FLY  : PLAYER_KD_Z;     // (13/11) vuelo del arcade
         s16 kv = p->kdFly ? PLAYER_KD_VX_FLY : PLAYER_KD_VX;
         p->jumpZ = (s16)((4 * kz * tt * (T - tt)) / (T * T));
@@ -2527,11 +2773,14 @@ bool playerCanBeHit(const Player* p) {
 // playerCanBeHit* da siempre FALSE y los soldiers creian que la tortuga estaba siempre en el piso y dejaban de
 // buscarla. El dano sigue cortado por playerCanBeHit/playerCanBeHitAir.
 bool playerCanBeHitRaw(const Player* p) {
+    // (12/12) SIN SPRITE (initPlayer no encontro lugar: un P2 que entra en plena partida con jefes grandes en pantalla) no hay a
+    // quien pegarle: startVolteo / kdShow leian p->sprite->definition con p->sprite == NULL -> ADDRESS ERROR (reporte: 4-1, dos
+    // Mouser, continue + P2 en el mismo START).
+    if (!p->sprite) return FALSE;
     if (p->gameOver) return FALSE;     // (01/10) fuera de juego
     if (p->invincible > 0) return FALSE;
     // Dentro de la boca de tormenta no la alcanza nada (esta bajo tierra).
     if (p->mhPhase != 0) return FALSE;
-    if (p->isSlash && p->slashGuard) return FALSE;   // (26/10) Slash cubriendose
     // (03/11) El giro con patada de Raph (boton A) lo hace intocable; el sai (B+C) no.
     // (20/11) Feedback de un video: el especial deja expuesto (y encima cuesta vida): ahora TODOS los especiales
     // (B+C, A, giro de Raph) son intocables mientras dura el ataque.
@@ -2558,10 +2807,10 @@ bool playerCanBeHitAir(const Player* p) {
 }
 
 bool playerCanBeHitAirRaw(const Player* p) {   // (01/12) sin el codigo de prueba, ver playerCanBeHitRaw
+    if (!p->sprite) return FALSE;      // (12/12) sin sprite no se la golpea (ver playerCanBeHitRaw)
     if (p->gameOver) return FALSE;     // (01/10) fuera de juego
     if (p->invincible > 0) return FALSE;
     if (p->mhPhase != 0) return FALSE;
-    if (p->isSlash && p->slashGuard) return FALSE;
     if (p->state == STATE_ATTACKING && p->attackIsSpecial) return FALSE;   // (03/11, 20/11: todos los especiales)
     if (p->state == STATE_HURT || p->state == STATE_KO ||
         p->state == STATE_KNOCKED_DOWN || p->state == STATE_DEMUTANT || p->state == STATE_FROZEN)
@@ -2634,9 +2883,7 @@ static bool pendingFly = FALSE;    // (13/11) lo arma playerHitBarsFly para el g
 static void playerTakeHitEx(Player* p, s16 attackerX, u8 bars, bool volteo, bool exact) {
     bool fly = pendingFly;
     pendingFly = FALSE;
-    p->slashGuard = 0;
-    // (26/10) Slash: al golpearlo suena lo mismo que cuando le pegan a un jefe.
-    if (p->isSlash) XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
+    if (!p->sprite) return;            // (12/12) por las dudas: golpes que no pasaron por playerCanBeHit* (ver playerCanBeHitRaw)
     // Golpe recibido EN EL AIRE (sólo lo permite playerCanBeHitAir, hoy las
     // balas del jefe): hay que bajar la tortuga al piso a mano, porque el
     // estado pasa a HURT y nadie más vuelve a tocar jumpZ — si no, se queda
@@ -2957,7 +3204,6 @@ void playerHitBarsKnockdown(Player* p, s16 attackerX, u8 bars) {
     p->comboLinger     = 0;
     p->attackIsSpecial = 0;
 
-    if (p->isSlash) XGM2_playPCMEx(boss_hit, sizeof(boss_hit), SOUND_PCM_CH3, 15, TRUE, FALSE);
     bars = playerDiffBars(p, bars);   // (10/10) NORMAL: menos dano
     if (p->health > (s16)bars) p->health -= (s16)bars;
     else                       p->health = 0;
@@ -3003,6 +3249,8 @@ void playerHitBarsKnockdown(Player* p, s16 attackerX, u8 bars) {
 // seguridad por tiempo del grab de foot soldier.
 void playerReleaseGrab(Player* p) {
     if (p->state != STATE_GRABBED) return;
+    p->heldFoot   = NULL;                // (02/12)
+    p->heldFootT  = 0;
     p->state      = STATE_IDLE;
     p->invincible = PLAYER_HURT_INVINCIBLE;
     p->grabTimer  = 0;
@@ -3033,6 +3281,13 @@ void playerHitBarsKnockdownAir(Player* p, s16 attackerX, u8 bars) {
 void playerHitBarsFly(Player* p, s16 attackerX, u8 bars) {
     pendingFly = TRUE;
     playerHitBarsKnockdown(p, attackerX, bars);
+    pendingFly = FALSE;
+}
+
+// (10/12) Igual pero tambien a la tortuga en el aire (Krang: el puno y los rayos del arcade miran la altura).
+void playerHitBarsFlyAir(Player* p, s16 attackerX, u8 bars) {
+    pendingFly = TRUE;
+    playerHitBarsKnockdownAir(p, attackerX, bars);
     pendingFly = FALSE;
 }
 
@@ -3090,6 +3345,8 @@ void playerFootGrab(Player* p) {
     p->comboLinger   = 0;
     p->attackIsSpecial = 0;
 
+    p->heldFoot  = NULL;                 // (02/12) lo registra el foot (playerHeldFootOn) cada cuadro
+    p->heldFootT = 0;
     p->state     = STATE_GRABBED;
     p->grabType  = GRAB_TYPE_FOOT;
     p->grabTimer = PLAYER_GRAB_ESCAPE;   // metro de forcejeo (baja masheando)
@@ -3265,6 +3522,16 @@ static void playerRenderAt(Player* p) {
     SPR_setDepth(p->sprite, -(p->y));
 }
 
+bool playerAirborne(const Player* p) {
+    return p->state == STATE_JUMPING || p->jumpZ > 0;
+}
+
+void playerUpdateNoInput(Player* p) {
+    s_noInput = TRUE;
+    updatePlayer(p);
+    s_noInput = FALSE;
+}
+
 void playerCutsceneStand(Player* p) {
     // (15/09) Guarda de sprite NULO: si el motor de sprites se quedo sin lugar
     // (pasa con 4 tortugas), este jugador no tiene sprite. Sin la guarda, todo
@@ -3280,25 +3547,41 @@ void playerCutsceneStand(Player* p) {
     playerRenderAt(p);
 }
 
-bool playerCutsceneWalkTo(Player* p, s16 targetX, s16 targetY) {
+// (09/12) Nucleo comun de la caminata guionada. 'backAnim': cuando lo que falta es sobre todo ir hacia el fondo (|dy| > |dx|)
+// usa la anim de espaldas (ANIM_WALK_BACK) en vez de la de frente: se usa para ENTRAR por una puerta del fondo.
+static bool cutsceneWalk(Player* p, s16 targetX, s16 targetY, bool backAnim) {
     // Sin sprite (ver la guarda de updatePlayer) se da por LLEGADO: si no, la
     // cutscene de salida se quedaria esperando a un jugador que no existe.
     if (!p->sprite || p->gameOver) return TRUE;
     bool arrived = TRUE;
 
     s16 dx = targetX - p->x;
+    s16 dy = targetY - p->y;
+    const bool back = backAnim && dy < 0 && (s16)(-dy) > (dx < 0 ? (s16)(-dx) : dx);
     if (dx > 0)      { p->x += (dx <  PLAYER_SPEED) ? dx :  PLAYER_SPEED; p->dir =  1; SPR_setHFlip(p->sprite, FALSE); arrived = FALSE; }
     else if (dx < 0) { p->x += (dx > -PLAYER_SPEED) ? dx : -PLAYER_SPEED; p->dir = -1; SPR_setHFlip(p->sprite, TRUE);  arrived = FALSE; }
 
-    s16 dy = targetY - p->y;
     if (dy > 0)      { p->y += (dy <  PLAYER_SPEED) ? dy :  PLAYER_SPEED; arrived = FALSE; }
     else if (dy < 0) { p->y += (dy > -PLAYER_SPEED) ? dy : -PLAYER_SPEED; arrived = FALSE; }
 
     SPR_setAutoAnimation(p->sprite, TRUE);
     SPR_setAnimationLoop(p->sprite, TRUE);
-    SPR_setAnim(p->sprite, arrived ? ANIM_IDLE : ANIM_WALK_FRONT);
+    SPR_setAnim(p->sprite, arrived ? ANIM_IDLE : (back ? ANIM_WALK_BACK : ANIM_WALK_FRONT));
     playerRenderAt(p);
     return arrived;
+}
+
+bool playerCutsceneWalkTo(Player* p, s16 targetX, s16 targetY) {
+    return cutsceneWalk(p, targetX, targetY, FALSE);
+}
+
+bool playerCutsceneWalkInto(Player* p, s16 targetX, s16 targetY) {
+    return cutsceneWalk(p, targetX, targetY, TRUE);
+}
+
+// Oculta la tortuga (ya "entro" por la puerta). Sin sprite no hace nada.
+void playerCutsceneHide(Player* p) {
+    if (p->sprite) SPR_setVisibility(p->sprite, HIDDEN);
 }
 
 // Congela a la tortuga en un frame de "caminar hacia arriba" (ANIM_WALK_BACK):
@@ -3438,6 +3721,7 @@ void playerJumpIn(Player* p) {
     p->jumpZ     = 0;
     p->jumpT     = 0;
     p->jumpCut   = 0;
+    p->ledgeFall = 0;               // (03/12)
     if (PLAYER_ARCADE_CONTROL) {
         p->jumpVq = -PLAYER_AJ_V_Q;
         p->jumpZq = (s32)PLAYER_AJ_POP << PLAYER_JUMP_Q;

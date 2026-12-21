@@ -14,7 +14,7 @@
 typedef enum {
     ANIM_IDLE         = 0,
     ANIM_IDLE2        = 1,   // Nueva pose de espera: se reproduce una vez tras
-                             // ~5s quieto (PLAYER_IDLE_ANIM_DELAY) y vuelve a IDLE
+                             // 24 cuadros quieto (PLAYER_IDLE_ANIM_DELAY) y vuelve a IDLE
     ANIM_KICK         = 2,
     ANIM_ATTACK_1     = 3,   // Combo paso 1
     ANIM_ATTACK_2     = 4,   // Combo paso 2
@@ -79,11 +79,14 @@ typedef enum {
                              // esqueleto y la silueta negra). Por ahora el MISMO
                              // arte (Leo) en las 4 hojas: tools/gen_turtle_electro.py
                              // y tools/add_electro_row.py. Cuadros a mano (STATE_HURT).
-    ANIM_WALL_FLIP    = 31   // (14/11) VOLTERETA CONTRA LA PARED (arcade, turtle_wall_jump):
+    ANIM_WALL_FLIP    = 31,  // (14/11) VOLTERETA CONTRA LA PARED (arcade, turtle_wall_jump):
                              // 6 cuadros: 0 apoyada en la pared, 1-4 vuelta de espaldas en
                              // el aire, 5 pisando el piso. Arte pensado con la pared a la
                              // DERECHA (mira a la derecha y se patea hacia la izquierda);
                              // con la pared a la izquierda se espeja. tools/add_flip_row.py.
+    ANIM_RUN          = 32   // (02/12) SOLO MEGA MODE. Cuadros 0-2: correr (loop a mano); cuadro 3:
+                             // golpe con el cuerpo (embestida) al pegar corriendo. Salen de la fila 0
+                             // de las hojas: tools/add_run_row.py los mueve aca.
 } PlayerAnim;
 
 // Hoja NUEVA (09/10): trae ANIM_ATTACK_4 y ANIM_JUMP_KICK_DIR. Las hojas viejas
@@ -95,7 +98,8 @@ typedef enum {
 #define playerHasDemutAnim(p)   ((p)->numAnims > ANIM_DEMUTANT)
 #define playerHasFrozenAnim(p)  ((p)->numAnims > ANIM_FROZEN_BREAK)
 #define playerHasElectroAnim(p) ((p)->numAnims > ANIM_ELECTRO)
-#define playerHasFlipAnim(p)    ((p)->numAnims > ANIM_WALL_FLIP)   // (14/11) Slash y las hojas viejas no
+#define playerHasRunAnim(p)     ((p)->numAnims > ANIM_RUN)   // (02/12) la hoja trae la fila de correr
+#define playerHasFlipAnim(p)    ((p)->numAnims > ANIM_WALL_FLIP)   // (14/11) las hojas viejas no
 
 // ---------------------------------------------------------------------------
 // Estados lógicos del personaje
@@ -119,11 +123,9 @@ typedef enum {
 // ---------------------------------------------------------------------------
 // Constantes de movimiento y física
 // ---------------------------------------------------------------------------
-// (14/09) Tope de jugadores simultaneos. 2 es el modo normal; 4 es el modo
-// secreto que se habilita con el codigo de la pantalla de cantidad de players
-// (necesita multitap). Vive aca y no en hud.h porque el estado persistente
-// entre niveles (vidas/puntaje/barra) tambien se dimensiona con esto.
-#define MAX_PLAYERS         4
+// Tope de jugadores simultaneos: 2. (04/12) Se saco el modo secreto de 4 con multitap. Vive aca y no en
+// hud.h porque el estado persistente entre niveles (vidas/puntaje/barra) tambien se dimensiona con esto.
+#define MAX_PLAYERS         2
 
 #define PLAYER_SPEED        2       // Píxeles por frame
 // --- Salto (28/09: PUNTO FIJO) ---------------------------------------------
@@ -246,6 +248,25 @@ typedef enum {
 #define PLAYER_RAPH_SPIN_TICKS    3
 #define PLAYER_RAPH_KICK_TICKS   10
 #define PLAYER_RAPH_SPIN_VX       4
+// --- (02/12) SOLO MEGA MODE: correr, embestida y giro de Raph con doble toque ---
+// * Correr: apretar el boton A (el de la especial) mientras se camina (no hace falta mantenerlo: corre hasta soltar la direccion). Anim ANIM_RUN cuadros 0-2.
+//   La especial pasa a ser SOLO salto + golpe (B+C) y el giro de Raph, doble toque a un costado.
+// * Embestida: golpe (B) mientras se corre. Cuadro 3 de ANIM_RUN: avanza PLAYER_RUN_STRIKE_VX px por frame
+//   y pega (1 barra, como un golpe comun) los primeros PLAYER_RUN_STRIKE_HIT frames, con alcance fijo
+//   PLAYER_RUN_STRIKE_REACH desde el centro (no hay tabla de hitbox para esta fila). Dura PLAYER_RUN_STRIKE_TICKS.
+// * Giro de Raph: dos toques a la misma direccion (izq o der) con menos de PLAYER_DTAP_WINDOW frames entre
+//   uno y otro.
+#define PLAYER_RUN_X_Q          768   // 3,0 px/f en X (caminar: 1,75)
+#define PLAYER_RUN_Y_Q          448   // 1,75 px/f en Y (caminar: 1,5)
+#define PLAYER_RUN_DIAG_X_Q     640   // 2,5 px/f en diagonal
+#define PLAYER_RUN_DIAG_Y_Q     400   // 1,56 px/f en diagonal
+#define PLAYER_RUN_TICKS          6   // frames por pose de la carrera (3 poses). (14/12) 4 -> 6: iba demasiado acelerada (15 poses/s); ahora un ciclo de 18 cuadros a 3 px/f = 54 px, lo mismo que el de la caminata (32 cuadros a 1,75 px/f = 56 px)
+#define PLAYER_RUN_STRIKE_TICKS  24   // duracion total de la embestida
+#define PLAYER_RUN_STRIKE_HIT    18   // frames en los que pega (el resto es la recuperacion)
+#define PLAYER_RUN_STRIKE_VX      3   // px/f que avanza embistiendo
+#define PLAYER_RUN_STRIKE_REACH  32   // px desde el centro del frame (el cuerpo llega a +13..+24 del arte)
+#define PLAYER_DTAP_WINDOW       15   // frames maximos entre los dos toques (~0,25 s)
+#define PLAYER_DTAP_RUN_WINDOW   20   // (13/12) idem para correr con doble toque (TYPE E / F): un poco mas holgada
 // (20/10) Patada en el aire de Raph SIN direccion: por debajo de esta altura
 // (px) usa su patada baja (ANIM_JUMP_KICK, el 2do "Jump Attack" del rip); de
 // aca hasta PLAYER_AJ_SPIN_MIN_Z, la patada voladora (ANIM_JUMP_KICK_DIR, el
@@ -449,8 +470,23 @@ typedef enum {
 // por altura y el golpe usa el maximo del frame (objetivos puntuales: shuriken,
 // balas).
 #define PLAYER_TARGET_BODY_H  60
-#define PLAYER_ATK_BACK     12  // Tolerancia hacia atrás (enemigo encimado)
-#define PLAYER_ATK_TOL_Y    20  // |dy| máximo en profundidad (pies)
+// (07/12) El golpe ya NO sale del centro de la tortuga. Antes la caja iba de -12 (detras del centro) al alcance y, como cuenta el CUERPO
+// del enemigo (media anchura 13-20), pegaba a enemigos hasta 25-32 px detras o pegados al cuerpo. Ahora el borde cercano de la caja
+// esta PLAYER_ATK_NEAR px DELANTE del centro (el frente del cuerpo): el cuerpo del enemigo tiene que llegar hasta ahi.
+// Los objetivos PUNTUALES (shurikens, balas: media anchura 0) mantienen la tolerancia de antes (PLAYER_ATK_BACK).
+// Si se siente raro: bajar PLAYER_ATK_NEAR (0 = desde el centro) o pasar a una caja con borde cercano por ventana (opcion 2).
+#define PLAYER_ATK_NEAR     16  // px delante del centro donde empieza la caja del golpe (objetivos con cuerpo)
+#define PLAYER_ATK_BACK     12  // Tolerancia hacia atrás de los objetivos puntuales (enemigo encimado)
+// (15/12) VENTANA DE ENCADENE tras la EMBESTIDA: la embestida sigue avanzando 3 px/f despues de tocar al soldier (que queda quieto
+// por el HURT largo) y la tortuga termina PEGADA o encimada (centro del soldier a menos de 6 px delante del centro): con
+// PLAYER_ATK_NEAR = 16 el golpe siguiente no le llegaba. Mientras p->chainT > 0 el borde cercano de la caja baja a
+// PLAYER_ATK_NEAR_CHAIN (negativo = tambien le pega si el soldier quedo un poco detras del centro). chainT arranca en
+// PLAYER_CHAIN_TICKS al empezar la embestida (24 de embestida + ~1 s de combo) y cada golpe que conecta lo sube a PLAYER_CHAIN_REFRESH.
+#define PLAYER_ATK_NEAR_CHAIN  (-14)
+#define PLAYER_CHAIN_TICKS      84
+#define PLAYER_CHAIN_REFRESH    60
+#define PLAYER_ATK_TOL_Y    12  // |dy| máximo en profundidad (pies). (11/12) 20 -> 12, como el combo y el especial: la patada en
+                                // salto pegaba a soldiers 20 px fuera de su lane (arcade +-8)
 #define PLAYER_SPECIAL_TOL_Y 12 // (29/11) idem para el ESPECIAL: arcade +-8 (attack_depth 4 + depth 4 del foot soldier); a pedido, +-12
 #define PLAYER_COMBO_TOL_Y   12 // (29/11) idem para el combo del arcade (golpes 1-3, patada incluida): arcade +-8, a pedido +-12
 
@@ -541,7 +577,9 @@ typedef enum {
 
 // Pose de espera nueva: tras este tiempo quieto sin atacar/saltar/mover, la
 // tortuga reproduce ANIM_IDLE2 una vez y vuelve a ANIM_IDLE (y repite).
-#define PLAYER_IDLE_ANIM_DELAY 300  // ~5s quieto
+// (11/12) 300 (5 s) -> 24, el del arcade (turtle_stand: idle_time < 0x18): a los 24 cuadros quieta arranca la
+// animacion de espera y, cada vez que termina, 24 cuadros despues arranca otra vez.
+#define PLAYER_IDLE_ANIM_DELAY 24
 
 // ---------------------------------------------------------------------------
 // Vida / vidas / puntaje (HUD)
@@ -578,7 +616,13 @@ extern u8 vidasIniciales;
 #define CONTROL_TIPO_B   1
 #define CONTROL_TIPO_C   2
 #define CONTROL_TIPO_D   3
-#define CONTROL_TIPOS    4
+// (13/12) TYPE E / F: el boton C es el ESPECIAL (en Raph, el giro con patada) y correr = DOBLE TOQUE a izquierda o derecha
+// (ya no hay boton de correr). E: A.JUMP B.ATTACK C.SPECIAL; F: A.ATTACK B.JUMP C.SPECIAL. Salto + golpe sigue dando el
+// especial (en Raph, el del sai). El remapeo pone ademas el boton logico X ("tecla de especial") cuando se aprieta el C fisico.
+#define CONTROL_TIPO_E   4
+#define CONTROL_TIPO_F   5
+#define CONTROL_TIPOS    6
+#define CONTROL_DTAP_RUN(t)  ((t) >= CONTROL_TIPO_E)
 extern u8 controlTipo;
 u16 playerRemapJoy(u16 raw);
 
@@ -716,6 +760,7 @@ typedef struct {
     u8          heldFrame;   // Frame actual del loop manual de ANIM_HELD (0-2)
     u8          biteFlip;    // (03/11) la mordida del Mouser espejo el sprite: restaurar al soltar
     u8          flipPhase;   // (14/11) voltereta de pared: 0 no, 1 apoyada en la pared, 2 en el aire
+    u8          ledgeFall;   // (03/12) 1 = esta en el aire por un ESCALON (playerFallTo): sin voltereta de pared (la pide un salto)
     u8          flipT;       // (14/11) cuadros en la fase actual
     s8          flipSide;    // (14/11) +1 pared a la derecha, -1 a la izquierda
     u8          heldTimer;   // Ticks hasta el próximo paso del loop de HELD
@@ -723,8 +768,6 @@ typedef struct {
     u16         demutT;      // (25/10) Frames en STATE_DEMUTANT
     u8          demutSurvive; // (08/11) 1 = rayo en NORMAL: desmuta pero NO muere al terminar
     u16         frozenT;     // (25/10) Frames en STATE_FROZEN
-    bool        isSlash;     // (26/10) es SLASH (personaje secreto, ver slashStep)
-    u8          slashGuard;  // (26/10) 1 mientras se cubre (mantiene A): intocable
     u8          bossKickSpent; // (24/10) 1 = la patada voladora de este salto ya le pego a un jefe
 
     // --- Caida por la boca de tormenta (20/09, solo 2-1) ---
@@ -746,6 +789,12 @@ typedef struct {
     s16         walkAccX;    // acumuladores Q8 de la caminata
     s16         walkAccY;
     u8          walkTick;    // frames en la caminata (pose = walkTick / PLAYER_WALK_TICKS)
+    u8          running;     // (02/12) 1 = este frame corre (Mega Mode: A + direccion); solo vale en IDLE/WALKING
+    u8          runStrike;   // 1 = embestida en curso (STATE_ATTACKING, ver runStrikeStep)
+    u8          runT;        // frames de la embestida
+    u8          chainT;      // (15/12) ventana de encadene tras la embestida (ver PLAYER_ATK_NEAR_CHAIN)
+    s8          tapDir;      // ultimo toque lateral (-1 izq, +1 der) para el doble toque de Raph
+    u8          tapTimer;    // frames que quedan de la ventana de ese toque
     u8          kdFly;       // (13/11) 1 = el volteo es el VUELO del arcade (reaccion 7: mas lejos y mas alto)
     u8          kdArcade;    // 1 = el derribo en curso es el VOLTEO (tabla KdStep)
     u8          kdIdx;       // paso del volteo
@@ -771,9 +820,13 @@ typedef struct {
     Sprite*     hitBtnSpr;   // hit_buttons arriba de la cabeza (solo agarrada
                              // por la espalda por un foot soldier), o NULL
     u8          hitBtnT;     // ticks para alternar sus dos frames
+    // --- Foot soldier que la sujeta, como sprite propio (02/12) ---
+    Sprite*     heldFoot;    // sprite del foot morado que la agarra (lo registra enemy.c cada cuadro), o NULL
+    u8          heldFootT;   // cuadros de validez del puntero (lo refresca playerHeldFootOn)
     // --- Sombra del salto (13/11) ---
     Sprite*     jumpShSpr;   // ovalo gris en el piso mientras salta (jumpShadowUpdate), o NULL
     u16         throwCd;     // (13/11) frames que faltan para poder volver a hacer la llave
+    u8          cpu;         // (03/12) 1 = la tortuga la maneja la CPU (co-op CPU, ver cpu_ally.h)
 } Player;
 
 // ---------------------------------------------------------------------------
@@ -783,6 +836,8 @@ typedef struct {
 // Inicializa una instancia: crea el sprite del personaje (0-3), lo asocia al
 // joystick joyId (JOY_1/JOY_2) usando la paleta 'palette', en (startX, startY).
 void initPlayer(Player* p, u8 selectedCharacter, u16 joyId, u8 palette, s16 startX, s16 startY);
+// (03/12) Co-op CPU (cpu_ally.h): FALSE = la CPU no agarra la pizza (barra alta). Las personas siempre TRUE.
+bool cpuAllyMayEat(const Player* p);
 
 // Lógica de input + física + render de la instancia, llamar una vez por frame
 void updatePlayer(Player* p);
@@ -904,28 +959,46 @@ bool isPlayerSpecialAttack(const Player* p);
 // (15/11) TRUE en el giro con patada de Raph (boton A, specialSpin): es un especial, pero contra los
 // foot soldiers NO mata de una: cuenta como una patada voladora (enemyPlayerDamage).
 bool isPlayerRaphSpin(const Player* p);
-// (26/10) Golpe que MATA de un toque a los foot soldiers: el especial (como
-// siempre) y, en SLASH, cualquier ataque o el salto. Los sitios que hacen
+// (26/10) Golpe que MATA de un toque a los foot soldiers: el especial. Los sitios que hacen
 // 'isPlayerSpecialAttack(p) ? ENEMY_HP : 1' contra soldiers usan esta.
 bool isPlayerKillAttack(const Player* p);
+// (14/12) TRUE durante la EMBESTIDA (Mega Mode: golpe corriendo): el soldier golpeado queda quieto mas tiempo (enemyPlayerDamage).
+bool isPlayerRunStrike(const Player* p);
 // (13/11) TRUE en el giro de lo alto del salto (JUMPKICK_SPIN, el "ataque con arma volador"): mata a
 // los foot soldiers de una, como el especial (enemyPlayerDamage). Los jefes lo toman como una patada.
 bool isPlayerSpinAttack(const Player* p);
-// (26/10) SLASH: personaje secreto. playerChar(0) devuelve PLAYER_CHAR_SLASH con
-// slashMode (29/11: SIN activador; se saco el codigo A B A C A B B, queda siempre FALSE). Un solo jugador.
-#define PLAYER_CHAR_SLASH  4
-extern bool slashMode;
-// (26/10) La paleta de PAL1 de los niveles (tortugas, HUD): la de las tortugas, o
-// con slashMode la de Slash, con sus colores originales (tools/gen_slash_sheet.py
-// los acomoda para que el HUD, dibujado con los indices de las tortugas, se
-// parezca). Reemplaza a leo_player.palette->data en los niveles.
+// (13/12) Slash ya no es jugable (ahora es un jefe, src/slash_boss.c): se sacaron slashMode, PLAYER_CHAR_SLASH e isSlash.
+// (26/10) La paleta de PAL1 de los niveles (tortugas, HUD): la de las tortugas segun el COLOR MODE.
+// Reemplaza a leo_player.palette->data en los niveles.
 const u16* playerSheetPalette(void);
-// (29/11) COLOR MODE (OPTIONS): NORMAL = bandanas de cada tortuga; IDW = bandanas y cintas de las cuatro en el
-// rojo de Raph (solo cambia la paleta de PAL1: playerSheetPalette() devuelve otra). Se elige en OPTIONS, no se
-// guarda al apagar (igual que las demas opciones).
-#define COLOR_MODE_NORMAL  0
-#define COLOR_MODE_IDW     1
+// (29/11) COLOR MODE (OPTIONS): MEGA = bandanas de cada tortuga (los colores del Mega Drive, el de siempre; antes NORMAL);
+// IDW = bandanas y cintas de las cuatro en el rojo de Raph (solo cambia la paleta de PAL1: playerSheetPalette()
+// devuelve otra). Se elige en OPTIONS, no se guarda al apagar (igual que las demas opciones).
+// (08/12) ARCADE = las paletas del arcade (turtleArcadePal / footArcadePal) tambien eligiendose a mano, en cualquier modo
+// de juego y en LITE; el modo de juego ARCADE (dificultad) las sigue poniendo solo. Los valores se renumeraron
+// (MEGA 0, ARCADE 1, IDW 2, COMICS 3) para que el selector de LITE (que corta en IDW) siga ofreciendo ARCADE.
+#define COLOR_MODE_MEGA    0
+#define COLOR_MODE_ARCADE  1
+#define COLOR_MODE_IDW     2
+// (13/12) EASTMAN-LAIRD (Eastman y Laird, los creadores: los comics en blanco y negro de 1984): tortugas blancas con contorno
+// negro y bandanas / cintas rojas, solo paleta (turtleEastmanPal en player.c; las cintas de Mike las deja en el indice 15
+// tools/gen_mike_cintas.py). Va antes de COMICS para que LITE (sin hojas COMICS) la ofrezca: el selector corta en EASTMAN.
+#define COLOR_MODE_EASTMAN 3
+// (06/12) COMICS (antes TOYS; el IDW de bandanas rojas se llama MIRAGE en el menu): la paleta de prueba del artista (MODELO toy.png): hojas propias (leo_player_toys...) con los colores en los
+// indices de PAL1 de siempre (turtleToysPal en player.c); cada tortuga tiene su piel. Ver tools/gen_player_toy_sheets.py.
+#define COLOR_MODE_COMICS    4    // (13/12) era 3; EASTMAN-LAIRD entra antes
+// (17/12) TOYS: los colores de los munecos de la Playmates de 1988 (Leo oliva con bandana azul, Raph verde jade con roja, Mike turquesa
+// con naranja, Don marron con azul violaceo). Sin arte nuevo ni hojas nuevas: usa las hojas de COMICS (*_player_toys) con OTRA paleta de
+// PAL1 (turtleToyFigPal en player.c), asi que no suma nada a la ROM. Tambien va despues de COMICS y solo en FULL (LITE y MEGA5 no traen las hojas).
+#define COLOR_MODE_TOYS      5
 extern u8 colorMode;
+// (08/12) TRUE si las tortugas y los foot soldiers llevan los colores del arcade: COLOR MODE = ARCADE o el modo de juego ARCADE.
+#define ARCADE_COLORS()  (colorMode == COLOR_MODE_ARCADE || dificultad == DIFICULTAD_ARCADE)
+// (06/12) La hoja de la tortuga 'ch' (0 Leo, 1 Mike, 2 Don, 3 Raph = playerChar()) segun colorMode (COMICS: la recoloreada).
+const SpriteDefinition* playerSheetDef(u8 ch);
+// (06/12) La sombra del salto (jump_shadow); con COMICS la negra tramada (el indice 4 de PAL1 ahi es una piel).
+// (07/12) Siempre la negra tramada (jump_shadow_toys), como la de las hojas nuevas de los enemigos.
+const SpriteDefinition* jumpShadowDef(void);
 // Golpe contra un objetivo EN EL AIRE, sin lane (ver player.c).
 bool playerAttackHitsFlying(const Player* p, s16 targetCX, s16 top, s16 bot,
                             s16 targetHalfW);
@@ -941,6 +1014,10 @@ void playerMouserFace(Player* p, bool flip);
 // frame) sumando el desplazamiento en X del frame actual (playerFrameDXTab).
 // Usarla en vez de SPR_setPosition para los sprites de las tortugas.
 void playerSetSpritePos(Player* p, s16 sx, s16 sy);
+// (10/12) Ralentizaciones: TRUE = updatePlayer NO ubica el sprite al final (lo hace quien lo llama, con su
+// camara vertical). Solo el 2-1 la prende alrededor de su updatePlayer: despues vuelve a ubicar a cada tortuga
+// con cameraY y la primera ubicacion (con stageCamY = 0) se pisaba siempre.
+extern bool playerDeferPlace;
 
 // TRUE si la tortuga está ejecutando la patada con salto (en el aire). Se usa
 // para reproducir el SFX de impacto sólo cuando conecta la patada aérea.
@@ -1011,6 +1088,8 @@ void playerHitBars(Player* p, s16 attackerX, u8 bars);
 // (13/11) Golpe de jefe con attack 7 del arcade: derriba como playerHitBarsKnockdown pero la tortuga
 // sale VOLANDO (mas lejos y mas alto, PLAYER_KD_*_FLY). El resto de los derribos son el comun (attack 0/4).
 void playerHitBarsFly(Player* p, s16 attackerX, u8 bars);
+// (10/12) playerHitBarsFly que tambien alcanza a la tortuga en el aire (la baja y la hace volar).
+void playerHitBarsFlyAir(Player* p, s16 attackerX, u8 bars);
 
 // Golpe de PROYECTIL (14/09): igual que damagePlayer/playerHitBars pero usa
 // playerCanBeHitAir, o sea que TAMBIEN conecta con la tortuga en el aire. Lo
@@ -1100,6 +1179,14 @@ void playerElectroDrain(Player* p);
 // se zafa masheando A/B/C (grabTimer) o si alguien le pega al soldier.
 void playerFootGrab(Player* p);
 
+// (02/12) El foot que sujeta a la tortuga YA NO esta dibujado en su ANIM_HELD: es un sprite aparte (fila
+// ENEMY_ANIM_HELD = PLAYER_HELDFOOT_ANIM de la hoja del morado) que sigue a la tortuga desde
+// playerSetSpritePos (detras de ella, con el mismo cuadro y espejo, corrido heldFootOX[tortuga][cuadro]).
+// enemy.c lo llama cada cuadro del GRAB: devuelve TRUE si la tortuga esta agarrada por un foot y el sprite
+// queda a cargo del jugador (enemy.c no lo posiciona ni lo oculta); FALSE = enemy.c lo oculta como antes.
+#define PLAYER_HELDFOOT_ANIM 24
+bool playerHeldFootOn(Player* p, Sprite* footSprite);
+
 // (18/10) Mordida de un Mouser (baxter.c): mismo agarre con mash, pero con
 // ANIM_MOUSER_BITE y el frame avanzando con cada boton que toca el jugador
 // (cuanto mas rapido toca, mas rapido sacude el brazo).
@@ -1167,12 +1254,26 @@ bool isPlayerGameOver(const Player* p);
 // --- Movimiento SCRIPTEADO para cutscenes (fin del nivel) ---
 // Se llaman EN LUGAR de updatePlayer: mueven/animan sin leer input.
 
+// (09/12) TRUE si la tortuga esta en el aire (saltando o con altura > 0).
+bool playerAirborne(const Player* p);
+
+// Un cuadro de updatePlayer SIN leer el control (joy = 0): para que una tortuga en el aire termine de caer al empezar una
+// cutscene. Cuando aterriza queda en idle y ahi se la puede congelar con playerCutsceneWatch / playerCutsceneStand.
+void playerUpdateNoInput(Player* p);
+
 // Deja la tortuga quieta (idle) y sólo re-renderiza en su posición.
 void playerCutsceneStand(Player* p);
 
 // Camina la tortuga hacia (targetX, targetY) de MUNDO a velocidad normal, con
 // la anim de caminata. Devuelve TRUE cuando ya llegó al destino.
 bool playerCutsceneWalkTo(Player* p, s16 targetX, s16 targetY);
+
+// Igual que playerCutsceneWalkTo, pero cuando el tramo que falta es sobre todo hacia el fondo usa la anim de espaldas
+// (ANIM_WALK_BACK): para que la tortuga ENTRE por una puerta del fondo. Devuelve TRUE cuando llego.
+bool playerCutsceneWalkInto(Player* p, s16 targetX, s16 targetY);
+
+// Oculta el sprite de la tortuga (ya atraveso la puerta). Sin sprite no hace nada.
+void playerCutsceneHide(Player* p);
 
 // Congela la tortuga en un frame de "caminar hacia arriba" (ANIM_WALK_BACK, de
 // espaldas a la cámara) y deja de leer input: da la apariencia de que observa la

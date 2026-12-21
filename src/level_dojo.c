@@ -1,3 +1,6 @@
+#include <genesis.h>
+#include "build_config.h"
+#if TMNT_FULL   // (07/12) LITE no lleva este nivel (tools/gen_lite_res.py): ver DEVLOG 296
 // ===========================================================================
 // level_dojo.c - Scene 5-2: THE DOJO (nivel exclusivo de NES) (04/11, fondo final 05/11)
 // ===========================================================================
@@ -216,7 +219,13 @@ static bool dojoExitStep(Player** pls, u8 nPl, s16 camX) {
         bool clear = TRUE;
         for (u8 k = 0; k < nPl; k++)
             if (dexSt[k] != DX_GONE && dexInZone(pls[k])) clear = FALSE;
-        if (clear || dexT >= DEX_CLEAR_MAX) { dexPhase = DXP_OPEN; dexPhaseT = 0; }
+        if (clear || dexT >= DEX_CLEAR_MAX) {
+            dexPhase = DXP_OPEN; dexPhaseT = 0;
+            // (12/12) Se abre la puerta del piso: el sonido de las puertas de ascensor (el mismo del 1-1 y del Technodrome).
+            XGM2_playPCMEx(elevator_door_sfx, sizeof(elevator_door_sfx), SOUND_PCM_CH3, 15, TRUE, FALSE);
+            // (15/12) El candelabro que no golpearon (el 6to, x 2330) quedaba parado sobre el hueco: cae adentro cuando ya esta casi negro.
+            dojoPropsHoleOpen(DEX_X, (s16)(DEX_X + DEX_W), DEX_Y, (s16)(DEX_Y + DEX_H), (u8)(5 * DEX_FRAME_T));
+        }
     } else if (dexPhase == DXP_OPEN) {
         if (dexPhaseT >= 8 * DEX_FRAME_T + DEX_OPEN_HOLD) { dexPhase = DXP_ENTER; dexPhaseT = 0; }
     }
@@ -323,28 +332,31 @@ static void bossReleaseDojo(void) { shogunRelease(&shogun); dexRelease(); dexOn 
 // Camara clavada con el primer hueco/puerta del grupo ~121 px adentro (como los tigres); la parada se
 // dispara con el que va adelante 21 px pasado ese punto.
 #define STOP_WAVE(lock, k)  { (lock) + 21, (lock), 1, { SP_STOP }, { +1 }, { (k) } }
-// (10/11) Tramo de las canas (x 914..1376, dojo_props.c): 2 oleadas de LANZEROS (foot soldier de la
-// lanza) mientras salen las canas. Van ANTES del tigre de la puerta 0 (trigX 1219); las oleadas
-// se disparan en orden de trigX.
-#define CANE_WAVE_A_X   940         // pies del lider que la disparan / camara clavada
-#define CANE_WAVE_A_LOCK 950
-#define CANE_WAVE_B_X  1060
-#define CANE_WAVE_B_LOCK 1080
+// (19/12) Tramo de las canas (x 914..1376, dojo_props.c): SIN foot soldiers (antes 2 oleadas de lanceros y el
+// hueco de x 1330; Gustavo los saco). Quedan las canas y el primer tigre.
+// Al morir el 2do tigre la camara queda clavada (lock 1525) y entran 3 oleadas que se alternan: lanceros,
+// boomerang (el amarillo) y lanceros; al morir la ultima se suelta la camara. Reemplazan a la parada 5 (los
+// soldiers de los huecos 1646, 1695 y 1704, que ya no se arman). Las oleadas se disparan en orden de trigX.
+#define AFTER_TIGER_X     1546      // pies del lider que las disparan (= parada 5 de antes: 1525 + 21)
+#define AFTER_TIGER_LOCK  1525      // camara clavada aca
 static const StageWave dojoWaves[] = {
     STOP_WAVE( 254, 0),             // (12/11) puerta 375
     STOP_WAVE( 309, 1),             // hueco 430 + puerta 457
     STOP_WAVE( 583, 2),             // puerta 704
     STOP_WAVE( 603, 3),             // huecos 724, 748 y 860
     STOP_WAVE( 665, 4),             // puerta 786
-    { CANE_WAVE_A_X, CANE_WAVE_A_LOCK, 2,
-      { ENEMY_TYPE_FOOT_SOLDIER_SPEAR, ENEMY_TYPE_FOOT_SOLDIER_SPEAR },
-      { -1, +1 }, { 0, 0 } },
-    { CANE_WAVE_B_X, CANE_WAVE_B_LOCK, 3,
-      { ENEMY_TYPE_FOOT_SOLDIER_SPEAR, ENEMY_TYPE_FOOT_SOLDIER_SPEAR, ENEMY_TYPE_FOOT_SOLDIER_SPEAR },
-      { +1, -1, +1 }, { 0, 0, 0 } },
     { TG_DOOR0_X - TG_TRIG_DX, TG_DOOR0_X - TG_LOCK_DX, 1, { SP_TIGER }, { +1 }, { 0 } },
     { TG_DOOR1_X - TG_TRIG_DX, TG_DOOR1_X - TG_LOCK_DX, 1, { SP_TIGER }, { +1 }, { 1 } },
-    STOP_WAVE(1525, 5),             // (12/11) huecos 1646, 1695 y 1704 (al morir el 2do tigre)
+    // (19/12) Al morir el 2do tigre: lanceros / boomerang / lanceros (reemplaza la parada 5)
+    { AFTER_TIGER_X, AFTER_TIGER_LOCK, 2,
+      { ENEMY_TYPE_FOOT_SOLDIER_SPEAR, ENEMY_TYPE_FOOT_SOLDIER_SPEAR },
+      { -1, +1 }, { 0, 0 } },
+    { AFTER_TIGER_X, AFTER_TIGER_LOCK, 2,
+      { ENEMY_TYPE_FOOT_SOLDIER_YELLOW, ENEMY_TYPE_FOOT_SOLDIER_YELLOW },
+      { +1, -1 }, { 0, 0 } },
+    { AFTER_TIGER_X, AFTER_TIGER_LOCK, 3,
+      { ENEMY_TYPE_FOOT_SOLDIER_SPEAR, ENEMY_TYPE_FOOT_SOLDIER_SPEAR, ENEMY_TYPE_FOOT_SOLDIER_SPEAR },
+      { +1, -1, +1 }, { 0, 0, 0 } },
     STOP_WAVE(1659, 6),             // huecos 1780, 1843 y 1962
     { SCORP_WAVE_X, SCORP_WAVE_LOCK, 1, { SP_SCORP }, { +1 }, { 0 } },   // (27/11) 4 escorpiones, de a 2
     STOP_WAVE(1979, 7),             // puertas 2100 y 2182 + hueco 2150 (antes del jefe)
@@ -383,7 +395,7 @@ static const StageLevel levelDojo = {
     .fg           = NULL,
     .bgSlots      = LVLDOJO_BG_WORST + 8,
     .maxAlive1P   = 4,               // (25/11) tope pedido: nunca mas de 4 foots a la vez jugando de a 1 (antes 5; VRAM medida con rescomp: tortuga 64 + soldier 53-62 tiles)
-    .maxAlive2P   = 4,
+    .maxAlive2P   = 3,               // (17/12) 3 foots a la vez con 2 jugadores (y con CO-OP CPU: es nPl 2); antes 4 (Gustavo)
     .levelW       = LVLDOJO_W,
     .walkTop      = NULL,           // sin obstaculos: tope parejo (walkYMin)
     .walkCols     = 0,
@@ -415,3 +427,8 @@ static const StageLevel levelDojo = {
 SceneId showSceneDojo() {
     return stageLevelRun(&levelDojo);
 }
+#else   // TMNT_LITE
+#include "scenes.h"
+// (07/12) LITE: sin dojo; el recorrido sigue en la cutscene del Technodrome
+SceneId showSceneDojo() { return SCENE_CUT_TECHNODROME; }
+#endif // TMNT_FULL

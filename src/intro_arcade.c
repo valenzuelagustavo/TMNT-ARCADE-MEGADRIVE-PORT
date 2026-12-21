@@ -53,6 +53,7 @@
 // ===========================================================================
 
 #include "scenes.h"
+#include "lang_res.h"      // (16/12) LRES: imagenes / fuentes por idioma (FULL con selector)
 #include "intro_tmnt.h"   // intro_dolly, intro_luz, intro_tapa, intro_turtles,
 #include "intro_tmnt_far.h"      // (30/11) sprites mudados a FAR
                           // intro_quad, title_banner, title_logo, title_rest,
@@ -391,8 +392,8 @@ static bool introTick(void) {
         if (XGM2_getElapsed() >= at) {
             XGM2_playPCMEx(v->pcm, v->len, (SoundPCMChannel)v->ch, 15, TRUE, FALSE);   // (27/11) halfRate: las 3 voces estan a 6650 Hz
             if (introVoNext == 0) {
-                XGM2_setFMVolume(INTRO_MUSIC_DUCK);
-                XGM2_setPSGVolume(INTRO_MUSIC_DUCK);
+                XGM2_setFMVolume(musicScaleVol(INTRO_MUSIC_DUCK));   // (11/12) volumen de OPTIONS
+                XGM2_setPSGVolume(musicScaleVol(INTRO_MUSIC_DUCK));
             }
             introVoNext++;
         }
@@ -838,19 +839,19 @@ static bool introBlockLogo(void) {
     VDP_setScreenWidth320();
 
     u16 vram = TILE_USER_INDEX;
-    VDP_loadTileSet(title_banner.tileset, vram, DMA);
+    VDP_loadTileSet(LRESMD(title_banner)->tileset, vram, DMA);
     u16 bannerAttr = TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, vram);
-    vram += title_banner.tileset->numTile;
+    vram += LRESMD(title_banner)->tileset->numTile;
 
-    VDP_loadTileSet(title_logo.tileset, vram, DMA);
+    VDP_loadTileSet(LRESMD(title_logo)->tileset, vram, DMA);
     u16 logoAttr = TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, vram);
-    vram += title_logo.tileset->numTile;
+    vram += LRESMD(title_logo)->tileset->numTile;
 
-    VDP_loadTileSet(title_rest.tileset, vram, DMA);
+    VDP_loadTileSet(LRESMD(title_rest)->tileset, vram, DMA);
     u16 restAttr = TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE, vram);
 
     // Corte duro al celeste: paleta compartida + backdrop (su color 0)
-    PAL_setPalette(PAL0, title_banner.palette->data, DMA);
+    PAL_setPalette(PAL0, LRESMD(title_banner)->palette->data, DMA);
     VDP_setBackgroundColor(0);
     if (introWait(INTRO_T_SKY_HOLD)) return FALSE;
 
@@ -860,9 +861,9 @@ static bool introBlockLogo(void) {
     // Como en BG_A no hay nada mas todavia, mover el plano entero es gratis.
     // Al aterrizar se vuelca a BG_B en su fila definitiva y BG_A queda limpio
     // para el wipe del logo.
-    VDP_setTileMapEx(BG_A, title_banner.tilemap, bannerAttr,
+    VDP_setTileMapEx(BG_A, LRESMD(title_banner)->tilemap, bannerAttr,
                      BANNER_COL, BANNER_ROW, 0, 0,
-                     title_banner.tilemap->w, title_banner.tilemap->h, DMA);
+                     LRESMD(title_banner)->tilemap->w, LRESMD(title_banner)->tilemap->h, DMA);
     VDP_setVerticalScroll(BG_A, BANNER_FALL_FROM);
 
     {
@@ -888,30 +889,30 @@ static bool introBlockLogo(void) {
 
     // Aterrizo: pasa a BG_B (fijo) y BG_A vuelve a cero para el logo
     VDP_setVerticalScroll(BG_A, 0);
-    VDP_setTileMapEx(BG_B, title_banner.tilemap, bannerAttr,
+    VDP_setTileMapEx(BG_B, LRESMD(title_banner)->tilemap, bannerAttr,
                      BANNER_COL, BANNER_ROW, 0, 0,
-                     title_banner.tilemap->w, title_banner.tilemap->h, DMA);
+                     LRESMD(title_banner)->tilemap->w, LRESMD(title_banner)->tilemap->h, DMA);
     VDP_clearPlane(BG_A, TRUE);
     if (introWait(INTRO_T_BANNER)) return FALSE;
 
     // ---- Escena F: "TURTLES" entra revelandose de derecha a izquierda ----
-    s16 cols = (s16)title_logo.tilemap->w;
+    s16 cols = (s16)LRESMD(title_logo)->tilemap->w;
     s16 done = cols;
     for (u16 t = 1; t <= INTRO_T_LOGO_WIPE; t++) {
         s16 target = cols - (s16)(((s32)cols * t) / INTRO_T_LOGO_WIPE);
         while (done > target) {
             done--;
-            VDP_setTileMapEx(BG_A, title_logo.tilemap, logoAttr,
+            VDP_setTileMapEx(BG_A, LRESMD(title_logo)->tilemap, logoAttr,
                              LOGO_COL + done, LOGO_ROW, done, 0,
-                             1, title_logo.tilemap->h, CPU);
+                             1, LRESMD(title_logo)->tilemap->h, CPU);
         }
         if (introTick()) return FALSE;
     }
 
     // ---- Composicion final: se suma el resto (TM, Konami y copyright) ----
-    VDP_setTileMapEx(BG_B, title_rest.tilemap, restAttr,
+    VDP_setTileMapEx(BG_B, LRESMD(title_rest)->tilemap, restAttr,
                      REST_COL, REST_ROW, 0, 0,
-                     title_rest.tilemap->w, title_rest.tilemap->h, DMA);
+                     LRESMD(title_rest)->tilemap->w, LRESMD(title_rest)->tilemap->h, DMA);
     return !introWait(INTRO_T_LOGO_HOLD);
 }
 

@@ -33,7 +33,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPR = os.path.join(ROOT, "res", "sprites")
 
-PURPLE = os.path.join(SPR, "foot_soldier_purple_13x13.png")
+PURPLE = os.path.join(SPR, "soldiers", "foot_soldier_purple_13x13.png")
 ORANGE = os.path.join(SPR, "Foot_Soldier_Orange_new.png")
 
 # Color del indice 0. No se dibuja nunca (en Megadrive el 0 de un tile es
